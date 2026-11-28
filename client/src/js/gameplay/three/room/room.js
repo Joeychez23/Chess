@@ -13,6 +13,7 @@ import { Group, MeshBasicMaterial, TextureLoader, SRGBColorSpace, RepeatWrapping
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { findClock, CLOCK_NAMES } from "./clock.js";
+import { BODY_NAMES } from "../monitor/body.js";
 
 const ASSETS = `${process.env.CHESS_ASSETS_URL}/images/3d`; // S3 / CLOUDFRONT LIKE THE PIECES, ONLY FETCHED WITH 3D ON
 const TIMEOUT_MS = 15000; // LIKE THE PIECE MODELS: A STALLED DOWNLOAD LEAVES THE BAIZE TABLE UP
@@ -25,7 +26,7 @@ const LIGHT_GAIN = { books: 4 }; // THE BOOKS BAKE AT A FIFTH OF WHITE SO THEY D
 const SCREEN = "screen"; // THE MONITOR'S GLASS, screen.js DRAWS ON IT
 const FIRE = "fire"; // THE FIREPLACE'S & CANDLES' FLAMES, fire.js MOVES THEM
 const CARD = "card"; // THE BLANK PROMOTION CARD: A TEMPLATE THE GAME CLONES & DRAWS THE FACES ON
-export const OWN_MATERIALS = ["screen", "fire", "card", ...CLOCK_NAMES]; // THE OBJECTS THAT KEEP THEIR OWN MATERIALS: screen.js, fire.js, the cards & clock.js
+export const OWN_MATERIALS = ["screen", "fire", "card", ...CLOCK_NAMES, ...BODY_NAMES]; // THE OBJECTS THAT KEEP THEIR OWN MATERIALS: screen.js, fire.js, the cards, clock.js & the monitor's lamps & tray (monitor/body.js)
 const LIGHT_TEXEL = "vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );"; // WHERE three.js's BASIC MATERIAL READS ITS LIGHT MAP
 
 /* ---------------------------------------------------------------- */
