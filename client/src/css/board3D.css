@@ -144,11 +144,3 @@ body.replay #board3D { /* THE REPLAY BAR'S STRIP AT THE BOTTOM (css/style.css --
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 	pointer-events: none;
 }
-
-/* ---------------------------------------------------------------- */
-/* 3D Tile Hover (gameplay/three/pointer/tileHover.js) */
-/* ---------------------------------------------------------------- */
-
-.tileHover > canvas { /* OVER A BOARD TILE THE HOVER BOX IS THE POINTER: THE MOUSE CURSOR HIDES THERE & COMES BACK OFF THE BOARD */
-	cursor: none;
-}
