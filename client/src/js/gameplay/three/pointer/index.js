@@ -10,7 +10,8 @@ import { MOUSE, TOUCH } from "three";
 import { dismissHint } from "../hint.js";
 import { isTap } from "../monitor/controls.js";
 import { tapStatuses } from "../statusFx/index.js";
-import { monitorIdle, monitorInput, glassHit, hoverGlass, setCursor, glassDown, glassDrag, glassUp, glassHeld } from "./pointer.monitor.js";
+import { setBody, lampsFor } from "../monitor/body.js";
+import { monitorIdle, monitorInput, glassHit, onBezel, hoverGlass, setCursor, glassDown, glassDrag, glassUp, glassHeld } from "./pointer.monitor.js";
 import { PROMOTION_DEAD_ZONE, PROMOTION_DEAD_ZONE_TOUCH, cardAt, tableAt, tableCovers, pickCard, togglePile, inPromotionDeadZone, baizePoint }
 	from "./pointer.cards.js";
 
@@ -416,7 +417,7 @@ function monitorTap(e) {
 	const at = glassHit(e);
 	if (monitor.state === "idle") { return Boolean(at) && enterMonitor(); }
 	if (at && monitor.state === "zoomed") { monitor.pointer("press", at.x, at.y); }
-	else if (!at && (monitor.state === "zoomed" || monitor.state === "zooming")) { leaveMonitor(); }
+	else if (!at && !onBezel(e) && (monitor.state === "zoomed" || monitor.state === "zooming")) { leaveMonitor(); } // The black face around the glass isn't a way out
 	return true;
 }
 
@@ -468,6 +469,7 @@ export function setMonitor(data) {
 	if (!view) { return; }
 	view.monitorData = data;
 	if (view.monitor) { view.monitor.update(monitorInput(data)); }
+	setBody(lampsFor(data)); // The lamps on the monitor's body: nothing before the room is up
 }
 
 /**

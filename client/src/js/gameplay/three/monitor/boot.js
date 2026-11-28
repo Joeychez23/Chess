@@ -12,8 +12,8 @@ import { fitText } from "../pixelFont.js";
 import { plies } from "./events.js";
 
 const FAULT_MS = 5000, SPLASH_MS = 3000, LINE_MS = 400, CHAR_MS = 45; // HOW LONG EACH PART HOLDS, ONE BOOT LINE & ONE TYPED LETTER OF THE FAULT
-const BOOT_X = 47, BOOT_Y = 57, BOOT_W = 242, NAME_MAX = 12; // THE BOOT LINES' PLACE (INSIDE THE FRAME screen.js DRAWS) & THE LONGEST NAME THAT LEAVES THE CLEARANCE WHOLE
-const FAULT = [["A fault has occurred.", 60, 44, 500], ["The session will resume shortly.", 60, 56, 2500]]; // TEXT, x, y, WHEN IT STARTS TYPING (ms)
+const BOOT_X = 100, BOOT_Y = 57, BOOT_W = 242, NAME_MAX = 12; // THE BOOT LINES' PLACE (INSIDE THE FRAME screen.js DRAWS) & THE LONGEST NAME THAT LEAVES THE CLEARANCE WHOLE
+const FAULT = [["A fault has occurred.", 113, 44, 500], ["The session will resume shortly.", 113, 56, 2500]]; // TEXT, x, y, WHEN IT STARTS TYPING (ms)
 
 // The phase after `phase`, `elapsed` ms after it began: fault, splash, boot (`lines` of them, LINE_MS each), then none; the fault holds for
 // as long as the link is down
@@ -74,9 +74,9 @@ function drawFault(ctx, T, elapsed, reduce) {
 // The maker's screen: a splash block, MERIDIAN & its version in the background colour
 function drawSplash(ctx, T) {
 	px(ctx, 0, 0, W, H, T.bg);
-	px(ctx, 16, 4, 288, 228, T.splash);
-	drawText(ctx, "MERIDIAN", 160, 102, T.bg, 0, 3);
-	drawText(ctx, "VERSION 4.02", 234, 132, T.bg, 1);
+	px(ctx, 16, 4, W - 32, 228, T.splash);
+	drawText(ctx, "MERIDIAN", 213, 102, T.bg, 0, 3);
+	drawText(ctx, "VERSION 4.02", 287, 132, T.bg, 1);
 }
 
 export { FAULT_MS, SPLASH_MS, LINE_MS, CHAR_MS, nextPhase, bootLines, bootRows, drawBoot, typed, faultRows, drawFault, drawSplash };

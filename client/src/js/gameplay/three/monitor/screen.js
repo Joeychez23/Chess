@@ -6,7 +6,7 @@
  *	their frames, three/monitor/screens their contents, each clipped to its window's inside & scrolled) or, after a fault, the fault text
  *	& the maker's screen (boot.js). What to draw comes from the monitor's state machine
  *	(three/monitor/monitor.js view(), handed over by setMonitorView).
- *	Everything is drawn on a 320 x 240 grid & scaled up 2 times. Lit pixels get a soft glow (a blurred copy mixed in at 20%, plain source-over:
+ *	Everything is drawn on a 426 x 240 grid & scaled up 2 times. Lit pixels get a soft glow (a blurred copy mixed in at 20%, plain source-over:
  *	solid colours stay exactly as set) &, while the camera is at the monitor, scanlines at 10% with the material's brightness raised by what
  *	they take away. It only redraws when something changes, at most once a frame; one timer steps what moves (the cursor, a phase, a meter)
  *
@@ -23,11 +23,11 @@ const UP = 2; // HOW MANY TIMES THE SCREEN'S GRID (kit.js) IS SCALED UP FOR THE 
 const STATION = "TERMINAL 03 - READING ROOM"; // THE TOP BAR
 const BLINK_MS = 500; // THE CURSOR: THIS LONG ON, THIS LONG OFF
 const PHASE_MS = 50; // A FAULT, THE MAKER'S SCREEN & THE BOOT LINES STEP THIS OFTEN
-const BOOT_WIN = { x: 40, y: 38, w: 252, h: 172 }; // THE FRAME THE BOOT LINES TYPE INTO, BEFORE THE DESKTOP COMES UP
+const BOOT_WIN = { x: 93, y: 38, w: 252, h: 172 }; // THE FRAME THE BOOT LINES TYPE INTO, BEFORE THE DESKTOP COMES UP
 const GLOW = 0.2; // HOW MUCH OF THE BLURRED COPY IS MIXED OVER THE SHARP PICTURE
 const SCAN = 0.1; // HOW DARK A SCANLINE IS. EVERY OTHER TEXTURE ROW, SO THE PICTURE LOSES HALF OF IT
 const LIFT = 1 / (1 - SCAN / 2); // THE MATERIAL'S BRIGHTNESS WHILE THE SCANLINES SHOW: WHAT THEY TAKE AWAY, PUT BACK
-const EDGE = { x: 15, y: 3, w: 290, h: 230 }; // THE DESK'S BORDER (THE KEYBOARD'S FOCUS, THE POINTER ON THE GLASS): JUST OUTSIDE THE TOP BAR & THE FOOTER, INSIDE WHAT THE BEZEL HIDES
+const EDGE = { x: 15, y: 3, w: 396, h: 230 }; // THE DESK'S BORDER (THE KEYBOARD'S FOCUS, THE POINTER ON THE GLASS): JUST OUTSIDE THE TOP BAR & THE FOOTER, INSIDE WHAT THE BEZEL HIDES
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let screen = null; // EVERYTHING ONE createScreen() MADE, null WHEN THERE'S NO MONITOR
@@ -74,7 +74,7 @@ function drawWindow(ctx, T, w, extra) {
 }
 
 /**
- * @description The terminal on the 320 x 240 grid, from the monitor's view
+ * @description The terminal on the 426 x 240 grid, from the monitor's view
  * @param  {[CanvasRenderingContext2D]} ctx
  * @param  {[object|null]} view [monitor.js view(), null before there's a monitor]
  * @param  {[object]} extra [what only the screen knows, added to every window's data: cursorOn, now & reduce]

@@ -29,7 +29,7 @@ group("kit", () => {
 	const same = (c, r) => c.x === r.x && c.y === r.y && c.w === r.w && c.h === r.h;
 
 	// A WINDOW'S PARTS, AS windows.js parts() GIVES THEM
-	const P = { frame: { x: 40, y: 38, w: 252, h: 172 }, title: { x: 40, y: 38, w: 252, h: 13 }, close: { x: 279, y: 40, w: 10, h: 10 }, view: { x: 41, y: 51, w: 243, h: 151 }, grip: { x: 284, y: 202, w: 7, h: 7 }, vbar: { x: 284, y: 51, w: 7, h: 151 }, hbar: { x: 41, y: 202, w: 243, h: 7 }, vthumb: { x: 284, y: 51, w: 7, h: 40 }, hthumb: { x: 41, y: 202, w: 80, h: 7 } };
+	const P = { frame: { x: 93, y: 38, w: 252, h: 172 }, title: { x: 93, y: 38, w: 252, h: 13 }, close: { x: 332, y: 40, w: 10, h: 10 }, view: { x: 94, y: 51, w: 243, h: 151 }, grip: { x: 337, y: 202, w: 7, h: 7 }, vbar: { x: 337, y: 51, w: 7, h: 151 }, hbar: { x: 94, y: 202, w: 243, h: 7 }, vthumb: { x: 337, y: 51, w: 7, h: 40 }, hthumb: { x: 94, y: 202, w: 80, h: 7 } };
 	// THE SAME LAYOUT FOR ANY FRAME (THE SMALLEST WINDOW IS 60 x 40)
 	function partsOf(x, y, w, h) {
 		return { frame: { x, y, w, h }, title: { x, y, w, h: 13 }, close: { x: x + w - 13, y: y + 2, w: 10, h: 10 }, view: { x: x + 1, y: y + 13, w: w - 9, h: h - 21 }, grip: { x: x + w - 8, y: y + h - 8, w: 7, h: 7 }, vbar: { x: x + w - 8, y: y + 13, w: 7, h: h - 21 }, hbar: { x: x + 1, y: y + h - 8, w: w - 9, h: 7 }, vthumb: { x: x + w - 8, y: y + 13, w: 7, h: 8 }, hthumb: { x: x + 1, y: y + h - 8, w: 20, h: 7 } };
@@ -39,12 +39,12 @@ group("kit", () => {
 
 	describe("drawing kit", () => {
 		test("the grid, the line pitch and the layout match the brief", () => {
-			assert.deepEqual([W, H, LINE], [320, 240, 9]);
-			assert.deepEqual(BAR, { x: 16, y: 4, w: 288, h: 11 });
-			assert.deepEqual(FOOT, { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 244, y: 219, w: 60, h: 12 } });
-			assert.deepEqual(WIN.session, { x: 40, y: 38, w: 252, h: 172 });
-			for (const id of ["log", "mail", "systems"]) { assert.deepEqual(WIN[id], { x: 20, y: 20, w: 280, h: 194 }); }
-			assert.deepEqual(WIN.diag, { x: 26, y: 26, w: 268, h: 180 });
+			assert.deepEqual([W, H, LINE], [426, 240, 9]);
+			assert.deepEqual(BAR, { x: 16, y: 4, w: 394, h: 11 });
+			assert.deepEqual(FOOT, { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 350, y: 219, w: 60, h: 12 } });
+			assert.deepEqual(WIN.session, { x: 93, y: 38, w: 252, h: 172 });
+			for (const id of ["log", "mail", "systems"]) { assert.deepEqual(WIN[id], { x: 73, y: 20, w: 280, h: 194 }); }
+			assert.deepEqual(WIN.diag, { x: 79, y: 26, w: 268, h: 180 });
 			assert.deepEqual(TAB_NAMES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS" });
 		});
 
@@ -89,7 +89,7 @@ group("kit", () => {
 		});
 
 		test("closeBox sits in a window's top right corner", () => {
-			assert.deepEqual(closeBox(WIN.session), { x: 279, y: 40, w: 10, h: 10 });
+			assert.deepEqual(closeBox(WIN.session), { x: 332, y: 40, w: 10, h: 10 });
 		});
 
 		test("drawPointer uses only pure white and pure black and stays inside 10 x 10", () => {

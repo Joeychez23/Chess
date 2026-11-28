@@ -96,7 +96,7 @@ group("termStore", () => {
 		const far = clean({ ...full(), wins: [{ id: "log", x: 9999, y: -50, w: 5, h: 5, open: true, min: false }] }).wins;
 		assert.equal(far.length, 7);
 		const log = far.find((w) => w.id === "log");
-		assert.ok(log.x + log.w <= 320 && log.y >= 16 && log.w >= 60 && log.h >= 40);
+		assert.ok(log.x + log.w <= 426 && log.y >= 16 && log.w >= 60 && log.h >= 40);
 	});
 
 	test("malformed lines, log entries and mails are dropped", () => {
@@ -240,7 +240,7 @@ group("windows", () => {
 			assert.deepEqual(IDS, ["session", "log", "mail", "systems", "diag", "theme", "admin"]);
 			assert.deepEqual(TABBED, ["session", "log", "mail", "systems"]);
 			assert.deepEqual(TITLES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL" });
-			assert.deepEqual(DESK, { x: 8, y: 16, w: 304, h: 202 });
+			assert.deepEqual(DESK, { x: 8, y: 16, w: 410, h: 202 });
 			assert.deepEqual([MIN_W, MIN_H, TITLE_H, BAR, GRIP], [60, 40, 13, 7, 7]);
 		});
 	});
@@ -251,13 +251,13 @@ group("windows", () => {
 		});
 		test("all seven back to front with mail and session open", () => {
 			assert.deepEqual(w.defaults(), [
-				{ id: "admin", x: 56, y: 62, w: 208, h: 106, open: false, min: false },
-				{ id: "systems", x: 20, y: 20, w: 280, h: 194, open: false, min: false },
-				{ id: "log", x: 20, y: 20, w: 280, h: 194, open: false, min: false },
-				{ id: "diag", x: 26, y: 70, w: 268, h: 80, open: false, min: false },
-				{ id: "theme", x: 80, y: 60, w: 160, h: 100, open: false, min: false },
-				{ id: "mail", x: 20, y: 20, w: 280, h: 194, open: true, min: false },
-				{ id: "session", x: 40, y: 38, w: 252, h: 172, open: true, min: false },
+				{ id: "admin", x: 109, y: 62, w: 208, h: 106, open: false, min: false },
+				{ id: "systems", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
+				{ id: "log", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
+				{ id: "diag", x: 79, y: 70, w: 268, h: 80, open: false, min: false },
+				{ id: "theme", x: 133, y: 60, w: 160, h: 100, open: false, min: false },
+				{ id: "mail", x: 73, y: 20, w: 280, h: 194, open: true, min: false },
+				{ id: "session", x: 93, y: 38, w: 252, h: 172, open: true, min: false },
 			]);
 		});
 		test("a fresh list and fresh objects each call", () => {
@@ -265,7 +265,7 @@ group("windows", () => {
 			assert.notEqual(a, b);
 			a.forEach((x, i) => assert.notEqual(x, b[i]));
 			a[0].x = 99;
-			assert.equal(w.defaults()[0].x, 56);
+			assert.equal(w.defaults()[0].x, 109);
 		});
 		test("every default lies on the desk", () => w.defaults().forEach((x) => assert.ok(onDesk(x), x.id)));
 	});
@@ -285,7 +285,7 @@ group("windows", () => {
 			assert.deepEqual(w.clamp({ ...WIN, x: 20.4, y: 19.6, w: 100.5, h: 80.2 }), { ...WIN, x: 20, y: 20, w: 101, h: 80 });
 		});
 		test("non-finite numbers fall back to that id's default", () => {
-			assert.deepEqual(w.clamp({ ...WIN, id: "theme", x: NaN, y: Infinity, w: "50", h: undefined }), { ...WIN, id: "theme", x: 80, y: 60, w: 160, h: 100 });
+			assert.deepEqual(w.clamp({ ...WIN, id: "theme", x: NaN, y: Infinity, w: "50", h: undefined }), { ...WIN, id: "theme", x: 133, y: 60, w: 160, h: 100 });
 		});
 	});
 
@@ -302,7 +302,7 @@ group("windows", () => {
 			assert.deepEqual(w.move(win, 0, -500), { ...win, y: DESK.y });
 			assert.deepEqual(w.move(win, 0, 500), { ...win, y: DESK.y + DESK.h - win.h });
 			assert.equal(w.move(win, -500, 0).x, 8);
-			assert.equal(w.move(win, 500, 0).x + win.w, 312);
+			assert.equal(w.move(win, 500, 0).x + win.w, 418);
 			for (const [dx, dy] of [[-999, -999], [999, 999], [-999, 999], [999, -999]]) assert.ok(onDesk(w.move(win, dx, dy)));
 		});
 	});
@@ -366,22 +366,22 @@ group("windows", () => {
 			assert.equal(w.front(none), null);
 		});
 		test("at picks the topmost of two overlapping windows", () => {
-			assert.equal(w.at(w.defaults(), 50, 50).id, "session");
-			assert.equal(w.at(w.defaults(), 25, 25).id, "mail");
-			assert.equal(w.at(w.raise(w.defaults(), "mail"), 50, 50).id, "mail");
+			assert.equal(w.at(w.defaults(), 103, 50).id, "session");
+			assert.equal(w.at(w.defaults(), 78, 25).id, "mail");
+			assert.equal(w.at(w.raise(w.defaults(), "mail"), 103, 50).id, "mail");
 			assert.equal(w.at(w.defaults(), 5, 5), null);
 		});
 		test("at skips closed windows", () => {
-			assert.equal(w.at(w.close(w.defaults(), "session"), 50, 50).id, "mail");
-			assert.equal(w.at(w.close(w.defaults(), "session"), 50, 50).id, "mail");
-			assert.equal(w.at(w.close(w.close(w.defaults(), "session"), "mail"), 50, 50), null);
+			assert.equal(w.at(w.close(w.defaults(), "session"), 103, 50).id, "mail");
+			assert.equal(w.at(w.close(w.defaults(), "session"), 103, 50).id, "mail");
+			assert.equal(w.at(w.close(w.close(w.defaults(), "session"), "mail"), 103, 50), null);
 		});
 		test("the frame's right and bottom edges are outside it", () => {
-			const wins = w.close(w.defaults(), "mail"); // session 40,38,252,172
-			assert.equal(w.at(wins, 40, 38).id, "session");
-			assert.equal(w.at(wins, 291, 209).id, "session");
-			assert.equal(w.at(wins, 292, 100), null);
-			assert.equal(w.at(wins, 100, 210), null);
+			const wins = w.close(w.defaults(), "mail"); // session 93,38,252,172
+			assert.equal(w.at(wins, 93, 38).id, "session");
+			assert.equal(w.at(wins, 344, 209).id, "session");
+			assert.equal(w.at(wins, 345, 100), null);
+			assert.equal(w.at(wins, 153, 210), null);
 		});
 	});
 
@@ -406,7 +406,7 @@ group("windows", () => {
 			assert.deepEqual(out.slice(4), [
 				{ id: "theme", x: DESK.x, y: 60, w: DESK.w, h: 40, open: false, min: false },
 				{ id: "diag", x: DESK.x + DESK.w - 101, y: DESK.y, w: 101, h: 50, open: true, min: false }, // A KEPT min IS DROPPED: NOTHING MINIMIZES
-				{ id: "log", x: 20, y: 20, w: 280, h: 194, open: false, min: false },
+				{ id: "log", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
 			]);
 		});
 		test("never throws and does not mutate", () => {
@@ -547,14 +547,14 @@ group("controls", () => {
 	function box(id, x, y, enabled = true) { return { id, x, y, w: 40, h: 12, label: id.toUpperCase(), enabled }; }
 
 	describe("controls", () => {
-		test("glass UV maps to the 320 x 240 grid, clamped, and lands on the tab under it", () => {
+		test("glass UV maps to the 426 x 240 grid, clamped, and lands on the tab under it", () => {
 			assert.deepEqual(uvToGrid(0, 0), { x: 0, y: 0 });
-			assert.deepEqual(uvToGrid(0.5, 0.5), { x: 160, y: 120 });
-			assert.deepEqual(uvToGrid(1, 1), { x: 319, y: 239 });
+			assert.deepEqual(uvToGrid(0.5, 0.5), { x: 213, y: 120 });
+			assert.deepEqual(uvToGrid(1, 1), { x: 425, y: 239 });
 			assert.deepEqual(uvToGrid(-0.1, 1.2), { x: 0, y: 239 });
 			const tabs = tabButtons("session");
 			const mail = tabs.find((b) => b.id === "tab:mail");
-			const at = uvToGrid((mail.x + 1) / 320, (mail.y + 1) / 240);
+			const at = uvToGrid((mail.x + 1) / 426, (mail.y + 1) / 240);
 			assert.equal(hit(tabs, at.x, at.y).id, "tab:mail");
 		});
 		test("the four footer tabs sit at x 16 + i * 56, y 219, 55 by 12, in order with the kit's names", () => {

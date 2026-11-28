@@ -10,7 +10,7 @@
 import { btn, boxW } from "../kit.js";
 import { THEME_IDS, themeFor } from "../themes.js";
 
-const PAD = 6, PITCH = 15, BTN_H = 13, W = 158; // W: THE INSIDE OF THE DEFAULT { 80, 60, 160, 100 } WINDOW
+const PAD = 6, PITCH = 15, BTN_H = 13, W = 158; // W: THE INSIDE OF THE DEFAULT { 133, 60, 160, 100 } WINDOW
 
 /* ---------------------------------------------------------------- */
 // Screen module

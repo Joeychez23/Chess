@@ -136,8 +136,8 @@ test("the start layout: Mail open behind Session, Session in front, the two tabs
 	assert.equal(frontId(m), "session");
 	assert.deepEqual(m.view().tabs.filter((t) => t.lit).map((t) => t.id), ["tab:session", "tab:mail"]);
 	assert.deepEqual(m.view().tabs.filter((t) => t.selected).map((t) => t.id), ["tab:session"]);
-	assert.deepEqual(win(m, "session").p.frame, { x: 40, y: 38, w: 252, h: 172 });
-	assert.deepEqual(win(m, "mail").p.frame, { x: 20, y: 20, w: 280, h: 194 });
+	assert.deepEqual(win(m, "session").p.frame, { x: 93, y: 38, w: 252, h: 172 });
+	assert.deepEqual(win(m, "mail").p.frame, { x: 73, y: 20, w: 280, h: 194 });
 	assert.equal(win(m, "session").title, "SESSION");
 	assert.equal(m.view().focus, "console");
 	valid(m);
@@ -155,7 +155,7 @@ test("the view's shape: wins with parts, content & v, the front window's buttons
 	assert.equal(view.wins[0].v.focus, null);
 	assert.equal(view.v, s.v);
 	assert.deepEqual(view.buttons.map((b) => b.id), ["console", "win:close"]);
-	assert.deepEqual(view.buttons[0], { id: "console", x: 41, y: 51, w: 250, h: 158, label: "Console", enabled: true });
+	assert.deepEqual(view.buttons[0], { id: "console", x: 94, y: 51, w: 250, h: 158, label: "Console", enabled: true });
 	assert.deepEqual(view.buttons[1], { id: "win:close", ...s.p.close, label: "Close", enabled: true });
 });
 
@@ -292,12 +292,12 @@ test("a command confirmation is dropped by a fault", () => {
 
 test("a monitor made from the saved state has the same windows, sizes & order", () => {
 	const m = zoomed();
-	m.pointer("down", 100, 44);
-	m.pointer("drag", 90, 50);
-	m.pointer("up", 90, 50);
-	m.pointer("down", 277, 211); // THE GRIP OF THE MOVED WINDOW
-	m.pointer("drag", 267, 201);
-	m.pointer("up", 267, 201);
+	m.pointer("down", 153, 44);
+	m.pointer("drag", 143, 50);
+	m.pointer("up", 143, 50);
+	m.pointer("down", 330, 211); // THE GRIP OF THE MOVED WINDOW
+	m.pointer("drag", 320, 201);
+	m.pointer("up", 320, 201);
 	press(m, "tab:log");
 	press(m, "tab:mail");
 	press(m, "tab:mail"); // MAIL CLOSED
@@ -306,7 +306,7 @@ test("a monitor made from the saved state has the same windows, sizes & order", 
 	again.enter(); again.arrived();
 	assert.deepEqual(again.view().wins.map((w) => [w.id, w.p.frame]), m.view().wins.map((w) => [w.id, w.p.frame]));
 	assert.deepEqual(again.view().tabs.map((t) => [t.id, t.lit]), m.view().tabs.map((t) => [t.id, t.lit]));
-	assert.deepEqual(win(again, "session").p.frame, { x: 30, y: 44, w: 242, h: 162 });
+	assert.deepEqual(win(again, "session").p.frame, { x: 83, y: 44, w: 242, h: 162 });
 	valid(again);
 });
 
@@ -677,12 +677,12 @@ test("W/A/S/D move the focus over the front window's buttons, its boxes & the ta
 test("a title-bar drag moves the window & stops at the desk's edges, with one save at up & none during the drag", () => {
 	const m = zoomed();
 	const n = m.terms.length, s = m.shown();
-	m.pointer("down", 100, 44);
+	m.pointer("down", 153, 44);
 	m.pointer("drag", -100, -56);
 	assert.deepEqual(win(m, "session").p.frame, { x: 8, y: 16, w: 252, h: 172 });
 	m.pointer("drag", 300, 244);
 	const right = DESK.x + DESK.w - 252;
-	assert.equal(right, 60);
+	assert.equal(right, 166);
 	assert.deepEqual(win(m, "session").p.frame, { x: right, y: 46, w: 252, h: 172 });
 	assert.equal(m.terms.length, n);
 	assert.ok(m.shown() >= s + 2);
@@ -696,22 +696,22 @@ test("a title-bar drag moves the window & stops at the desk's edges, with one sa
 
 test("a grip drag resizes down to 60 x 40 & no further; a drag from the close box starts nothing", () => {
 	const m = zoomed();
-	m.pointer("down", 287, 205);
+	m.pointer("down", 340, 205);
 	m.pointer("drag", 0, 0);
 	m.pointer("up", 0, 0);
-	assert.deepEqual(win(m, "session").p.frame, { x: 40, y: 38, w: 60, h: 40 });
+	assert.deepEqual(win(m, "session").p.frame, { x: 93, y: 38, w: 60, h: 40 });
 	const n = m.terms.length;
 	const c = win(m, "session").p.close;
 	m.pointer("down", c.x + 2, c.y + 2);
 	m.pointer("drag", 0, 100);
 	m.pointer("up", 0, 100);
-	assert.deepEqual(win(m, "session").p.frame, { x: 40, y: 38, w: 60, h: 40 });
+	assert.deepEqual(win(m, "session").p.frame, { x: 93, y: 38, w: 60, h: 40 });
 	assert.equal(m.terms.length, n);
 });
 
 test("a down on a window behind brings it to the front", () => {
 	const m = zoomed();
-	m.pointer("down", 25, 100);
+	m.pointer("down", 78, 100);
 	assert.equal(frontId(m), "mail");
 	valid(m);
 });
@@ -781,7 +781,7 @@ test("a content button the focus moves to is scrolled into view", () => {
 
 test("a press on a window behind raises it & presses its button", () => {
 	const m = zoomed();
-	m.pointer("press", 30, 165); // MAIL'S REQ:HINT, LEFT OF SESSION
+	m.pointer("press", 83, 165); // MAIL'S REQ:HINT, LEFT OF SESSION
 	assert.equal(frontId(m), "mail");
 	assert.deepEqual(m.calls.map((c) => c[0]), ["hint"]);
 	assert.equal(m.view().focus, "req:hint");
@@ -905,10 +905,10 @@ test("a drag of a window behind saves once, at up; a down & up on it with no dra
 	assert.equal(m.last().wins.find((w) => w.id === "mail").x, t.x + 10);
 	const o = zoomed();
 	n = o.terms.length;
-	o.pointer("down", 25, 100); // MAIL'S BODY, LEFT OF SESSION
+	o.pointer("down", 78, 100); // MAIL'S BODY, LEFT OF SESSION
 	assert.equal(frontId(o), "mail");
 	assert.equal(o.terms.length, n);
-	o.pointer("up", 25, 100);
+	o.pointer("up", 78, 100);
 	assert.equal(o.terms.length, n + 1);
 	assert.equal(o.last().wins[o.last().wins.length - 1].id, "mail");
 });
@@ -979,9 +979,9 @@ test("on the desk a press returns zoom & the view has no pointer", () => {
 	assert.equal(m.pointer("press", 100, 100), "zoom");
 	assert.equal(m.view().pointer, null);
 	assert.equal(m.view().hover, null);
-	m.pointer("down", 100, 44);
+	m.pointer("down", 153, 44);
 	m.pointer("drag", 0, 0);
-	assert.deepEqual(m.view().wins.find((w) => w.id === "session").p.frame.x, 40);
+	assert.deepEqual(m.view().wins.find((w) => w.id === "session").p.frame.x, 93);
 	assert.equal(make().pointer("press", 1, 1), null); // NO DATA YET
 });
 
@@ -1032,10 +1032,10 @@ test("during a phase presses, drags & the wheel do nothing & the view has no but
 	assert.deepEqual(m.view().buttons, []);
 	assert.equal(m.pointer("press", ...centre(tabButtons()[1])), null);
 	assert.deepEqual(ids(m), ["mail", "session"]);
-	m.pointer("down", 100, 44);
+	m.pointer("down", 153, 44);
 	m.pointer("drag", 0, 0);
 	m.pointer("up", 0, 0);
-	assert.equal(win(m, "session").p.frame.x, 40);
+	assert.equal(win(m, "session").p.frame.x, 93);
 	assert.equal(m.key("1"), false);
 	valid(m);
 });

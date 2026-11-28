@@ -14,6 +14,7 @@ import { createCardTable, deskInView } from "./cardTable/index.js"; // A Chess C
 import { createAnimations } from "./animations.js"; // Their slides
 
 import { createScreen, pauseScreen, disposeScreen, setMonitorView } from "./monitor/screen.js";
+import { createBody, setBody, lampsFor, pauseBody, disposeBody } from "./monitor/body.js"; // The monitor's lamps and keyboard tray
 import { createMonitor } from "./monitor/monitor.js"; // The monitor as the game's menu: its states, buttons and keys
 import { loadPrefs, savePrefs } from "./monitor/prefs.js";
 import { createFire, stepFire, pauseFire, disposeFire } from "./room/fire.js"; // The fireplace's flames, embers and flicker
@@ -107,6 +108,7 @@ async function addRoom(mountedView) {
 		mountedView.container.style.backgroundColor = mountedView.scene.background.getStyle();
 		turnRoom(group, mountedView.cameraTurn ? mountedView.cameraTurn.roomFrom : sideAngle(mountedView.side));
 		createScreen(screen, requestRender);
+		createBody(group, requestRender); // Nothing in an old library.glb
 		mountedView.glass = screen;
 		mountedView.monitor = createMonitor({
 			show: () => onMonitorShow(mountedView),
@@ -119,8 +121,10 @@ async function addRoom(mountedView) {
 		mountedView.monitorSeen = "idle";
 		setMonitorView(mountedView.monitor.view);
 		if (mountedView.monitorData) { mountedView.monitor.update(monitorInput(mountedView.monitorData)); }
+		setBody(lampsFor(mountedView.monitorData));
 		mountedView.monitorOptions.onChange({ ready: true, state: "idle" });
 		pauseScreen(document.hidden || mountedView.lost);
+		pauseBody(document.hidden || mountedView.lost);
 		if (fire) { // Not on phones: they have no fireplace
 			createFire(fire, requestRender);
 			pauseFire(document.hidden || mountedView.lost);
@@ -191,6 +195,7 @@ function frame(now) {
 
 function onVisibility() {
 	pauseScreen(document.hidden); // The monitor's face stops blinking in a hidden tab
+	pauseBody(document.hidden); // And its drive lamps
 	pauseFire(document.hidden); // And the fire stops asking for frames
 	pauseClock(document.hidden); // And the clock
 	if (!document.hidden) {
@@ -208,6 +213,7 @@ function onContextLost(e) {
 	perfLost();
 	view.lost = true;
 	pauseScreen(true);
+	pauseBody(true);
 	pauseFire(true);
 	pauseClock(true);
 	cancelAnimationFrame(view.frameId);
@@ -422,6 +428,7 @@ export function unmount() {
 	removeHint();
 	perfStop();
 	disposeScreen();
+	disposeBody();
 	setMonitorView(null); // After disposeScreen(): nothing left to redraw
 	const { leaving, monitor, monitorOptions } = view;
 	disposeFire();

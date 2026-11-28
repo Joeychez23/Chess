@@ -14,7 +14,7 @@ import { DEFAULT_THEME, themeFor } from "../themes.js";
 import { plies } from "../events.js";
 import { fitText, textWidth } from "../../pixelFont.js";
 
-const W = 278; // THE INSIDE OF THE DEFAULT { 20, 20, 280, 194 } WINDOW: THE TWO COLUMNS NEED IT
+const W = 278; // THE INSIDE OF THE DEFAULT { 73, 20, 280, 194 } WINDOW: THE TWO COLUMNS NEED IT
 const SMALL = 140; // UNDER THIS WIDTH ONLY THE METERS & THE BUTTONS
 const PAD = 6, COL = 119, BTN_H = 12, PITCH = 15;
 const SIDE = 122; // THE READOUT'S & THE GRAPH'S WIDTH BESIDE THE LEFT COLUMN

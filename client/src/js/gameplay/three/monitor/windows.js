@@ -10,22 +10,22 @@
 const IDS = ["session", "log", "mail", "systems", "diag", "theme", "admin"];
 const TABBED = ["session", "log", "mail", "systems"]; // THE ONES WITH A FOOTER TAB
 const TITLES = { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL" };
-const DESK = { x: 8, y: 16, w: 304, h: 202 }; // BETWEEN THE TOP BAR & THE FOOTER, & IN FROM THE SIDES: THE BEZEL HIDES THE GRID'S OUTER 8 px
+const DESK = { x: 8, y: 16, w: 410, h: 202 }; // BETWEEN THE TOP BAR & THE FOOTER, & IN FROM THE SIDES: THE BEZEL HIDES THE GRID'S OUTER 8 px
 const MIN_W = 60, MIN_H = 40;
 const TITLE_H = 13;
 const BAR = 7; // A SCROLL BAR'S THICKNESS
 const GRIP = 7;
 const THUMB_MIN = 6;
 
-const LOG_WIN = { x: 20, y: 20, w: 280, h: 194 };
+const LOG_WIN = { x: 73, y: 20, w: 280, h: 194 };
 const START = [ // BACK TO FRONT
-	{ id: "admin", x: 56, y: 62, w: 208, h: 106, open: false },
+	{ id: "admin", x: 109, y: 62, w: 208, h: 106, open: false },
 	{ id: "systems", ...LOG_WIN, open: false },
 	{ id: "log", ...LOG_WIN, open: false },
-	{ id: "diag", x: 26, y: 70, w: 268, h: 80, open: false },
-	{ id: "theme", x: 80, y: 60, w: 160, h: 100, open: false },
+	{ id: "diag", x: 79, y: 70, w: 268, h: 80, open: false },
+	{ id: "theme", x: 133, y: 60, w: 160, h: 100, open: false },
 	{ id: "mail", ...LOG_WIN, open: true },
-	{ id: "session", x: 40, y: 38, w: 252, h: 172, open: true },
+	{ id: "session", x: 93, y: 38, w: 252, h: 172, open: true },
 ];
 
 /* ---------------------------------------------------------------- */

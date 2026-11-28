@@ -1,7 +1,7 @@
 /*
  *  kit.js  --  chess frontend
  *	The Meridian Terminal's Drawing Kit
- *	What every screen shares: the 320 x 240 grid, its layout, pixel text, the wall, the top bar, the footer tabs, windows (the desktop's
+ *	What every screen shares: the 426 x 240 grid, its layout, pixel text, the wall, the top bar, the footer tabs, windows (the desktop's
  *	chrome drawn from windows.js parts), buttons,
  *	scroll bars, meters, lamps & the pointer. Every part takes the theme T it draws in; nothing reads a global theme
  *	Everything draws on a 2D context handed in, so no DOM & no three.js here: the tests load it in Node (client/test/monitor/kit.test.js)
@@ -10,12 +10,12 @@
 
 import { HEIGHT as FONT_HEIGHT, textWidth, textCells, fitText } from "../pixelFont.js";
 
-const W = 320, H = 240; // THE SCREEN'S GRID
+const W = 426, H = 240; // THE SCREEN'S GRID
 const LINE = 9; // THE LINE PITCH
-const BAR = { x: 16, y: 4, w: 288, h: 11 }; // THE TOP BAR
-const FOOT = { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 244, y: 219, w: 60, h: 12 } }; // TAB i SITS AT x + i * pitch; THE MAKER'S BLOCK AT THE RIGHT
-const LOG_WIN = { x: 20, y: 20, w: 280, h: 194 };
-const WIN = { session: { x: 40, y: 38, w: 252, h: 172 }, log: LOG_WIN, mail: { ...LOG_WIN }, systems: { ...LOG_WIN }, diag: { x: 26, y: 26, w: 268, h: 180 } };
+const BAR = { x: 16, y: 4, w: 394, h: 11 }; // THE TOP BAR
+const FOOT = { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 350, y: 219, w: 60, h: 12 } }; // TAB i SITS AT x + i * pitch; THE MAKER'S BLOCK AT THE RIGHT
+const LOG_WIN = { x: 73, y: 20, w: 280, h: 194 };
+const WIN = { session: { x: 93, y: 38, w: 252, h: 172 }, log: LOG_WIN, mail: { ...LOG_WIN }, systems: { ...LOG_WIN }, diag: { x: 79, y: 26, w: 268, h: 180 } };
 const TAB_NAMES = { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS" };
 const POINTER = ["XX........", "XoXXX.....", ".XoooXXX..", ".XooooooXX", ".XooooXXX.", "..XooX....", "..XoX.....", "..XoX.....", "...XX.....", "...X......"]; // A DART: X THE THIN WHITE EDGE, o THE BLACK FILL
 
@@ -84,7 +84,7 @@ function wall(ctx, T) {
 	for (let y = 12; y < H; y += 16) { for (let x = 8; x < W; x += 16) { px(ctx, x, y, 1, 1, T.faint); } }
 	for (const r of [50, 85, 120, 155, 190]) {
 		for (let a = 0; a < 6.3; a += 0.006) {
-			const x = Math.round(262 + Math.cos(a) * r), y = Math.round(196 + Math.sin(a) * r);
+			const x = Math.round(368 + Math.cos(a) * r), y = Math.round(196 + Math.sin(a) * r);
 			if (x >= 0 && x < W && y >= 0 && y < H) { px(ctx, x, y, 1, 1, T.faint); } // ONLY WHAT LANDS ON THE GRID
 		}
 	}

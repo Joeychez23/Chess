@@ -670,7 +670,7 @@ group("boot", () => {
 		return { calls, fillStyle: "", fillRect(x, y, w, h) { calls.push({ x, y, w, h, color: this.fillStyle }); } };
 	}
 	const whole = (c) => [c.x, c.y, c.w, c.h].every(Number.isInteger);
-	const onGrid = (c) => c.x >= 0 && c.y >= 0 && c.x + c.w <= 320 && c.y + c.h <= 240;
+	const onGrid = (c) => c.x >= 0 && c.y >= 0 && c.x + c.w <= 426 && c.y + c.h <= 240;
 
 	describe("boot timing", () => {
 		test("the timing constants match the plan", () => {
@@ -689,7 +689,7 @@ group("boot", () => {
 			const lines = boot.bootLines({});
 			assert.deepEqual(boot.bootRows(lines, 0, false).map((r) => r.text), [""]);
 			assert.deepEqual(boot.bootRows(lines, 399, false).map((r) => r.text), [lines[0]]);
-			assert.deepEqual(boot.bootRows(lines, 400, false).map((r) => [r.x, r.y]), [[47, 57], [47, 66]]);
+			assert.deepEqual(boot.bootRows(lines, 400, false).map((r) => [r.x, r.y]), [[100, 57], [100, 66]]);
 			assert.deepEqual(boot.bootRows(lines, 1e6, false).map((r) => r.text), lines);
 			assert.deepEqual(boot.bootRows(lines, 0, true).map((r) => r.text), lines);
 			assert.deepEqual(boot.bootRows(lines, -200, false).map((r) => r.text), [""]);
@@ -759,26 +759,26 @@ group("boot", () => {
 	describe("boot drawing", () => {
 		test("the fault fills the grid in the background, then types its two lines in ink", () => {
 			assert.deepEqual(faultRows(0, false).map((r) => r.text), ["", ""]);
-			assert.deepEqual(faultRows(100000, false).map((r) => [r.text, r.x, r.y]), [["A fault has occurred.", 60, 44], ["The session will resume shortly.", 60, 56]]);
+			assert.deepEqual(faultRows(100000, false).map((r) => [r.text, r.x, r.y]), [["A fault has occurred.", 113, 44], ["The session will resume shortly.", 113, 56]]);
 			assert.deepEqual(faultRows(0, true).map((r) => r.text), ["A fault has occurred.", "The session will resume shortly."]);
 			const ctx = fake();
 			drawFault(ctx, T, 100000, false);
-			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 320, h: 240, color: T.bg });
+			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 426, h: 240, color: T.bg });
 			assert.ok(ctx.calls.length > 1 && ctx.calls.slice(1).every((c) => c.color === T.ink && whole(c) && onGrid(c)));
 		});
 		test("the maker's screen is a splash block with MERIDIAN and the version in the background colour", () => {
 			const ctx = fake();
 			drawSplash(ctx, T);
-			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 320, h: 240, color: T.bg });
-			assert.deepEqual(ctx.calls[1], { x: 16, y: 4, w: 288, h: 228, color: T.splash });
+			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 426, h: 240, color: T.bg });
+			assert.deepEqual(ctx.calls[1], { x: 16, y: 4, w: 394, h: 228, color: T.splash });
 			const rest = ctx.calls.slice(2);
 			assert.ok(rest.every((c) => c.color === T.bg && whole(c)));
 			const name = rest.filter((c) => c.y >= 102 && c.y < 102 + 21);
 			const left = Math.min(...name.map((c) => c.x)), right = Math.max(...name.map((c) => c.x + c.w));
 			assert.equal(right - left, textWidth("MERIDIAN") * 3);
-			assert.deepEqual([left, right], [90, 231]); // MIDDLE COLUMN 160
+			assert.deepEqual([left, right], [143, 284]); // MIDDLE COLUMN 213
 			const ver = rest.filter((c) => c.y >= 132 && c.y < 139);
-			assert.equal(Math.max(...ver.map((c) => c.x + c.w)), 234);
+			assert.equal(Math.max(...ver.map((c) => c.x + c.w)), 287);
 		});
 	});
 });

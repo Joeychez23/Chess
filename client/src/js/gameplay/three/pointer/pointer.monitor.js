@@ -3,6 +3,8 @@
 import { view, requestRender, pointer, raycaster, forward, offset } from "../index.js";
 import { zoomTo, setCameraAt, zoomSpot, landHome, landTurn, landDealEase } from "../camera/index.js";
 import { redrawScreen } from "../monitor/screen.js";
+import { slideTray } from "../monitor/body.js";
+import { REDUCE } from "../constants.js";
 import { uvToGrid } from "../monitor/controls.js";
 import { Vector3 } from "three";
 
@@ -31,6 +33,7 @@ export function onMonitorShow(mountedView) {
 	const was = mountedView.monitorSeen;
 	if (state === was) { return; }
 	mountedView.monitorSeen = state;
+	slideTray(state === "zooming" || state === "zoomed", REDUCE.matches); // The keyboard tray is out while the camera is at the monitor
 	if (state !== "zoomed") { glassUp(); setCursor(""); } // Left in the middle of a drag (Escape): the drag ends and the cursor is back
 	if (was === "idle") { leaveDesk(); }
 	if (state === "zooming") { zoomTo(false); }
@@ -92,7 +95,21 @@ export function hoverGlass(e) {
 	const near = at || (zoomed ? glassNear(e) : null);
 	if (near) { view.monitor.pointer("move", near.x, near.y); }
 	else { view.monitor.pointer("out"); }
-	setCursor(glassDragging || (at && zoomed) ? "none" : at ? "pointer" : "");
+	setCursor(glassDragging || (zoomed && (at || onBezel(e))) ? "none" : at ? "pointer" : "");
+}
+
+// The screen module's black face around the glass, out to the steel frame, as parts of the glass mesh's width & height
+// (build_library.py: BEZEL 0.76 at the sides & top, MOD_CHIN 1.0 under, less the mesh's 0.25 hidden rim, over 14.4 x 8.33)
+const BEZEL = { side: 0.035, top: 0.061, bottom: 0.09 };
+
+// Zoomed & over that black face or the glass: the system's cursor stays hidden there & a click there doesn't leave the monitor
+export function onBezel(e) {
+	if (!view.monitor || view.monitor.state !== "zoomed") { return false; }
+	const rect = glassRect();
+	if (!rect) { return false; }
+	const w = rect.right - rect.left, h = rect.bottom - rect.top;
+	return e.clientX >= rect.left - w * BEZEL.side && e.clientX <= rect.right + w * BEZEL.side
+		&& e.clientY >= rect.top - h * BEZEL.top && e.clientY <= rect.bottom + h * BEZEL.bottom;
 }
 
 // The glass's box on the page, from its corners through the camera. null with no glass

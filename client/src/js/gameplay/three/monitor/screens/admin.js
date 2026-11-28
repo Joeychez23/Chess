@@ -10,7 +10,7 @@
 import { px, box, drawText, boxW } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
 
-const W = 206, PAD = 6, PANEL_H = 36, PITCH = 44; // W: THE INSIDE OF THE DEFAULT { 56, 62, 208, 106 } WINDOW
+const W = 206, PAD = 6, PANEL_H = 36, PITCH = 44; // W: THE INSIDE OF THE DEFAULT { 109, 62, 208, 106 } WINDOW
 const SMALL = 120; // UNDER THIS WIDTH THE POSTS GO
 const BLINK = 700; // ms, THE OVERRIDE'S QUESTION
 const GRANTED = "Reversal granted. Noted."; // events.js's line
