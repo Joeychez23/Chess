@@ -7,6 +7,7 @@
 
 const router = require('express').Router()
 const { homePage, playPage, gamePage, replayPage, settingsPage, loginPage, signupPage, privacyPage, termsPage } = require('../controllers/pageController.js')
+const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
 
 // PAGES: THE SERVER PICKS THE .html FILE (client/dist) FOR THE URL, THE CLIENT MOVES BETWEEN THEM WITH window.location.href
 
@@ -19,6 +20,10 @@ router.route('/play/:gameId').get(gamePage);    // /play/:gameId  -> A SIGNED IN
 router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME, STEP BY STEP (play.html, READ-ONLY), STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/settings').get(settingsPage);     // /settings      -> SIGNED IN -> settings.html (USERNAME, ACCOUNT, DEFAULT START SETTINGS, DELETE MY ACCOUNT), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/u/:username').get(profilePage);  // /u/:username   -> SIGNED IN -> profile.html (A PLAYER'S RATING, RECORD, RATING HISTORY & RECENT GAMES), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/leaderboard').get(leaderboardPage); // /leaderboard -> SIGNED IN -> leaderboard.html (THE TOP RATED PLAYERS), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/login').get(loginPage);          // /login         -> SIGNED OUT -> login.html, SIGNED IN -> ?returnTo= OR HOME
 

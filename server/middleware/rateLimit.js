@@ -85,6 +85,16 @@ const SEARCH_LIMITS = {
 	searchSite: { burst: 50, refillMs: 200 },
 };
 
+// Profiles and the leaderboard read on-demand tables (a profile is a row plus a batch of games), so these cap what looking costs
+const PROFILE_LIMITS = {
+	// A signed in player: 20 at once, then 1 a second
+	profileSession: { burst: 20, refillMs: 1000 },
+	// An IP: 60 at once, then 4 a second
+	profileIp: { burst: 60, refillMs: 250 },
+	// Everyone: 50 at once, then 5 a second
+	profileSite: { burst: 50, refillMs: 200 },
+};
+
 // Friend actions are a transaction on two rows, and a request shows on someone else's Home
 const FRIEND_LIMITS = {
 	// A signed in player: 10 at once, then 1 every 6 seconds
@@ -125,6 +135,7 @@ const ALL_LIMITS = [
 	ANALYSIS_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
+	PROFILE_LIMITS,
 	FRIEND_LIMITS,
 	ACCOUNT_DELETE_LIMITS,
 	STATUS_DISPLAY_LIMITS,
@@ -260,6 +271,13 @@ const limitPlayerSearch = limiter(SEARCH_LIMITS, "Player search", "searches", (r
 	searchSite: "all",
 }));
 
+// GET /api/user/profile/:username & /api/user/leaderboard. After requireAuth
+const limitProfiles = limiter(PROFILE_LIMITS, "Profile lookup", "profile lookups", (req) => ({
+	profileSession: `user:${req.user.user_id}`,
+	profileIp: ipKey(req.ip),
+	profileSite: "all",
+}));
+
 // POST /api/user/friends/<action>. After requireAuth
 const limitFriends = limiter(FRIEND_LIMITS, "Friend action", "friend requests", (req) => ({
 	friendSession: `user:${req.user.user_id}`,
@@ -293,7 +311,7 @@ const limitSettings = limiter(SETTINGS_LIMITS, "Settings", "settings saves", (re
  * { analysisSession (optional), analysisIp }, { searchSession, searchIp, searchSite } or { friendSession, friendIp }]
  * @param  {[number]} now [epoch ms]
  * @param  {[object]} limits [NEW_GAME_LIMITS (new games, the default), LOGIN_LIMITS, SIGNUP_LIMITS, FORGOT_LIMITS,
- * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
+ * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, PROFILE_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
  * STATUS_DISPLAY_LIMITS or SETTINGS_LIMITS]
  * @return {[object]} result [{ ok: true } | { ok: false, limit (the empty one), retryMs (until it has a token),
  * log (first refusal this minute) }]
@@ -421,6 +439,7 @@ module.exports = {
 	limitAnalysis,
 	limitClientErrors,
 	limitPlayerSearch,
+	limitProfiles,
 	limitFriends,
 	limitAccountDeletes,
 	limitStatusDisplay,
@@ -436,6 +455,7 @@ module.exports = {
 	ANALYSIS_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
+	PROFILE_LIMITS,
 	ACCOUNT_DELETE_LIMITS,
 	FRIEND_LIMITS,
 	STATUS_DISPLAY_LIMITS,

@@ -7,8 +7,9 @@
 
 const router = require('express').Router()
 const { requireAuth } = require('../../middleware/auth.js')
-const { limitPlayerSearch, limitFriends, limitAccountDeletes, limitStatusDisplay, limitSettings } = require('../../middleware/rateLimit.js')
+const { limitPlayerSearch, limitProfiles, limitFriends, limitAccountDeletes, limitStatusDisplay, limitSettings } = require('../../middleware/rateLimit.js')
 const { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveUsername, searchPlayers, getFriends, friendAction, deleteUserData } = require('../../controllers/userController.js')
+const { getProfile, getLeaderboard } = require('../../controllers/profileController.js')
 
 
 router.route('/').get(requireAuth, getUser);    // /api/user -> SIGNED-IN USER & THEIR USERNAME (401 WHEN SIGNED OUT / EXPIRED)
@@ -23,6 +24,8 @@ router.route('/username').put(requireAuth, saveUsername);    // /api/user/userna
 
 router.route('/search').get(requireAuth, limitPlayerSearch, searchPlayers);    // /api/user/search?q= -> USERNAMES STARTING WITH IT (HOME), NAMES ONLY. 429 WHEN A LIMIT IS HIT
 
+router.route('/profile/:username').get(requireAuth, limitProfiles, getProfile);    // /api/user/profile/:username -> A PLAYER'S PROFILE (/u/:username): RATING, RECORD, RECENT GAMES & RATING HISTORY, NAMES ONLY. 404 WHEN NOBODY HAS THE NAME. 429 WHEN A LIMIT IS HIT
+router.route('/leaderboard').get(requireAuth, limitProfiles, getLeaderboard);    // /api/user/leaderboard -> THE 50 HIGHEST RATED PLAYERS WITH 10+ RATED GAMES (/leaderboard), NAMES ONLY. 429 WHEN A LIMIT IS HIT
 router.route('/friends').get(requireAuth, getFriends);    // /api/user/friends -> FRIENDS (WHO'S ONLINE) & REQUESTS (HOME), NAMES ONLY
 
 for (const action of ["request", "accept", "decline", "cancel", "remove"]) {    // /api/user/friends/<action> { username } -> SAVED ON BOTH ROWS & PUSHED TO BOTH PLAYERS. 429 WHEN A LIMIT IS HIT

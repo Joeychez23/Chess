@@ -37,7 +37,7 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Settings"]],
+			["Navigation", ["Profile", "Leaderboard", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
@@ -47,7 +47,17 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms"]],
 		],
 		settings: [
-			["Navigation", ["Home"]],
+			["Navigation", ["Home", "Leaderboard"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		profile: [
+			["Navigation", ["Home", "Leaderboard", "Settings"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		leaderboard: [
+			["Navigation", ["Home", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
@@ -99,7 +109,7 @@ describe("the menus' labels & link types", () => {
 		assert.match(handler, /stopFrames\(\);[\s\S]*leaveGame\(\);[\s\S]*cancelRematch[\s\S]*fillThenGo\(link, link\.href\)/);
 	});
 
-	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
+	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
 	for (const [page, title] of Object.entries(titles)) {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);

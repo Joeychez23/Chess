@@ -1,0 +1,96 @@
+// THE PROFILE PAGE (/u/:username, client/src/js/pages/profile/): THE RATING CHART'S POINTS & LABEL (chart.js), THE RECORD LINE & RESULT WORD (text.js),
+// AND THE PAGE ITSELF (index.js): WHAT THE FRIEND BUTTON SAYS & THAT NOTHING FROM THE SERVER IS WRITTEN AS HTML.
+// EACH PART KEEPS ITS OWN SETUP IN ITS OWN BLOCK
+
+/* ---------------------------------------------------------------- */
+// The rating chart
+/* ---------------------------------------------------------------- */
+{
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { chartPoints, chartLabel } = require("../../src/js/pages/profile/chart.js");
+
+const history = [{ at: 1, rating: 1500 }, { at: 2, rating: 1520 }, { at: 3, rating: 1480 }];
+
+test("points spread evenly across the width, highest rating at the top", () => {
+	assert.equal(chartPoints(history, 100, 50, 0), "0,25 50,0 100,50");
+});
+
+test("padding keeps the line off the edges", () => {
+	assert.equal(chartPoints(history, 100, 50, 10), "10,25 50,10 90,40");
+});
+
+test("a rating that never changed draws a flat line through the middle", () => {
+	assert.equal(chartPoints([{ at: 1, rating: 1500 }, { at: 2, rating: 1500 }], 100, 50, 0), "0,25 100,25");
+});
+
+test("fewer than two points draws nothing", () => {
+	assert.equal(chartPoints([], 100, 50), "");
+	assert.equal(chartPoints([{ at: 1, rating: 1500 }], 100, 50), "");
+	assert.equal(chartPoints(undefined, 100, 50), "");
+});
+
+test("the label says where the rating started, ended and its range", () => {
+	assert.equal(chartLabel(history), "Rating over 2 rated games: from 1500 to 1480, lowest 1480, highest 1520");
+	assert.equal(chartLabel([{ at: 1, rating: 1500 }, { at: 2, rating: 1512 }]), "Rating over 1 rated game: from 1500 to 1512, lowest 1500, highest 1512");
+	assert.equal(chartLabel([]), "No rated games yet");
+	assert.equal(chartLabel(undefined), "No rated games yet");
+});
+
+test("coordinates are whole numbers", () => {
+	const four = [{ at: 1, rating: 1500 }, { at: 2, rating: 1510 }, { at: 3, rating: 1505 }, { at: 4, rating: 1530 }];
+	assert.equal(chartPoints(four, 100, 50, 0), "0,50 33,33 67,42 100,0");
+});
+
+test("one rated game reads as 1 rated game", () => {
+	assert.equal(chartLabel([{ at: 1, rating: 1500 }, { at: 1, rating: 1520 }]), "Rating over 1 rated game: from 1500 to 1520, lowest 1500, highest 1520");
+});
+}
+
+/* ---------------------------------------------------------------- */
+// The record line & result word
+/* ---------------------------------------------------------------- */
+{
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { recordLine, resultWord } = require("../../src/js/pages/profile/text.js");
+
+test("the record line", () => {
+	assert.equal(recordLine({ wins: 3, losses: 1, draws: 2 }), "3 W // 1 L // 2 D");
+	assert.equal(recordLine(undefined), "0 W // 0 L // 0 D");
+});
+
+test("the result is from the profile owner's side", () => {
+	assert.equal(resultWord({ winner: "w", player_color: "w" }), "Won");
+	assert.equal(resultWord({ winner: "w", player_color: "b" }), "Lost");
+	assert.equal(resultWord({ winner: "draw", player_color: "b" }), "Draw");
+});
+}
+
+/* ---------------------------------------------------------------- */
+// The page
+/* ---------------------------------------------------------------- */
+{
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/index.js"), "utf8");
+const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const friendButton = new Function("friends", "username", body("friendButton"));
+
+const friends = { friends: [{ username: "Bob" }], sent: [{ username: "Cara" }], received: [{ username: "Dan" }] };
+
+test("the friend button says what pressing it would do", () => {
+	assert.equal(friendButton(friends, "bob"), null);
+	assert.deepEqual(friendButton(friends, "Cara"), { text: "Request sent", action: null });
+	assert.deepEqual(friendButton(friends, "DAN"), { text: "Accept request", action: "accept" });
+	assert.deepEqual(friendButton(friends, "Eve"), { text: "Add friend", action: "request" });
+	assert.deepEqual(friendButton(undefined, "Eve"), { text: "Add friend", action: "request" });
+});
+
+test("the page never writes server text as HTML", () => {
+	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+});
+}

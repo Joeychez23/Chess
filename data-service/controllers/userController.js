@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveUser, pruneOpenGames, pruneClosedGames, expireFinishedAiGames, anonymizeFriendGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends } = require("../db/index.js");
+const { retrieveUser, pruneOpenGames, pruneClosedGames, expireFinishedAiGames, anonymizeFriendGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { readAiLevel, isColor } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
@@ -107,6 +107,33 @@ async function searchByUsername(req, res) {
 }
 
 /* ---------------------------------------------------------------- */
+// Profile (GET)
+/* ---------------------------------------------------------------- */
+/**
+ * @description A player's profile by username, ignoring capitals: their rating, record, newest finished games & rating history.
+ * The chess server shapes it for the browser & keeps player_id to itself
+ * @param  {[string]} req.params.username [the name as typed]
+ * @return {[object]} response [retrieveProfile's { status: 200, player_id, username, rating, record, games, rating_history, message } | { status: 404, message }]
+ */
+async function getProfile(req, res) {
+	const checked = checkUsername(req.params.username);
+	const found = checked.username ? await findUsername(checked.username) : null;
+	if (!found?.player_id) { return res.json({ status: 404, message: "Username not found" }); }
+	return res.json(await retrieveProfile(found.player_id, found.username));
+}
+
+/* ---------------------------------------------------------------- */
+// Leaderboard (GET)
+/* ---------------------------------------------------------------- */
+/**
+ * @description The highest rated players with 10+ rated games. Names & ratings only, never who holds them
+ * @return {[object]} response [retrieveLeaderboard's { status: 200, players: [{ username, rating, rated_games }], message }]
+ */
+async function getLeaderboard(req, res) {
+	return res.json(await retrieveLeaderboard());
+}
+
+/* ---------------------------------------------------------------- */
 // Friends (#40)
 /* ---------------------------------------------------------------- */
 /**
@@ -161,4 +188,4 @@ async function deleteMe(req, res) {
 }
 
 
-module.exports = { getMe, saveSettings, saveUsername, findByUsername, searchByUsername, getFriends, friendAction, deleteMe };
+module.exports = { getMe, saveSettings, saveUsername, findByUsername, searchByUsername, getProfile, getLeaderboard, getFriends, friendAction, deleteMe };

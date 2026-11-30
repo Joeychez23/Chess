@@ -1,0 +1,55 @@
+/*
+ *  profile.css  --  chess frontend
+ *	Profile & Leaderboard Pages (/u/:username, /leaderboard)
+ *	Only what home.css can't do: a finished game that isn't a link (its opponent's name can be), the rating chart & a long name in the title.
+ *	Colors are nav.css's variables, no new ones
+ *
+ */
+
+.profileTitle {
+	max-width: 100%;
+	overflow-wrap: anywhere; /* A 20 LETTER NAME NEVER WIDENS THE PAGE ON A PHONE */
+}
+
+.gameRows .gameRow { /* A ROW THAT ISN'T A LINK: LAID OUT LIKE .gameRows a */
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 48px;
+	padding: 6px 10px;
+	margin: 0 -10px;
+	color: var(--walnut);
+}
+
+.gameRows .gameRow a { /* THE OPPONENT'S NAME INSIDE A ROW, NOT .gameRows a'S WHOLE-ROW LINK */
+	display: inline;
+	min-height: 0;
+	padding: 0;
+	margin: 0;
+	border-radius: 0;
+	color: var(--walnut);
+	text-decoration: underline;
+}
+
+.gameRows a[aria-current="true"] { /* THE LEADERBOARD: YOUR OWN ROW */
+	background-color: rgba(35, 22, 14, 0.08);
+	font-weight: 700; /* NOT BY COLOR ALONE, HOVER USES THE SAME TINT */
+}
+
+.ratingChart {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.ratingChart polyline {
+	stroke: var(--gold);
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke; /* THE SAME WIDTH AT EVERY SCREEN SIZE */
+}
+
+#recentBox, #topBox { /* A LIST OF ROWS: THE FULL WIDTH, NOT ONE OF TWO COLUMNS */
+	grid-column: 1 / -1;
+}

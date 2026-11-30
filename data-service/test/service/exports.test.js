@@ -21,12 +21,13 @@ describe("db/", () => {
 	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
+	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard)
 	const EXPECTED_EXPORTS = [
-		"acceptInvite", "acceptRematch", "anonymizeFriendGames", "cancelRematch", "changeFriends", "checkTables", "claimUsername",
+		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "cancelRematch", "changeFriends", "checkTables", "claimUsername",
 		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
 		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "rateGame", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
+		"retrieveLeaderboard", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
 		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings",
 	];
 
