@@ -10,6 +10,7 @@
  *  chess.play.js     moves, the AI's moves & the engine's analysis (the one aiTurns & runningAnalyses)
  *  chess.offers.js   takebacks, forfeits, draw offers & rematches
  *  chess.invites.js  invites & challenge links
+ *  chess.watch.js    a friend game for a spectator & the live games
  *  chess.shapers.js  the bodies sent back & the read* helpers
  *  chess.guards.js   reading a game, who the requester is, loadMyGame & answering with the real HTTP status
  *
@@ -19,6 +20,7 @@ const chessGames = require("./chess.games.js");
 const chessPlay = require("./chess.play.js");
 const chessOffers = require("./chess.offers.js");
 const chessInvites = require("./chess.invites.js");
+const chessWatch = require("./chess.watch.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 
@@ -45,6 +47,8 @@ module.exports = {
 	joinGame: chessInvites.joinGame,
 	acceptGame: chessInvites.acceptGame,
 	declineGame: chessInvites.declineGame,
+	getWatchGame: chessWatch.getWatchGame,
+	getLiveGames: chessWatch.getLiveGames,
 	getUserGames: chessGames.getUserGames,
 	getRatings: chessGames.getRatings,
 	leaveAllGames: chessGames.leaveAllGames,

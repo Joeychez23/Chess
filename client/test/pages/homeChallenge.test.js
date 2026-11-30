@@ -25,3 +25,12 @@ test("no name, or one no username could be, challenges nobody", () => {
 test("Home fills the invite form with it once it's drawn", () => {
 	assert.match(source, /challengeFriend\(challenged\)/);
 });
+
+const inviteSource = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/invites.js"), "utf8");
+const spectatorsSetting = (select) => new Function("select", new RegExp(`function spectatorsSetting\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(inviteSource)[1])(select);
+
+test("the invite form's spectators setting is sent only when off", () => {
+	assert.equal(spectatorsSetting({ value: "0" }), 0);
+	assert.equal(spectatorsSetting({ value: "1" }), undefined);
+	assert.equal((inviteSource.match(/spectatorsSetting\(friendSpectatorsSelect\)\);/g) || []).length, 2); // BOTH THE INVITE & THE CHALLENGE LINK SEND IT
+});

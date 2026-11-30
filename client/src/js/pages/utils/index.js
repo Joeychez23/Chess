@@ -180,7 +180,7 @@ export async function loadLevels(gameUrl, select, named = true) {
  * @param  {[string]} playerColor ["w" or "b", the player's side in this game]
  * @param  {[object]} startParams [the game's start settings, { color: "alternate" | "random" | "w" | "b", fen (a set position) }]
  * @return {[string]} text ["You play white", "You play white (random)" when it was drawn, "You play white (alternating)",
- * then " // Set position" for a game from a FEN, " // No takebacks" & " // 3 days per move"]
+ * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" & " // No spectators"]
  */
 export function colorText(playerColor, startParams) {
 	const side = playerColor == "w" ? "white" : "black";
@@ -189,7 +189,8 @@ export function colorText(playerColor, startParams) {
 	const takebacks = startParams?.takebacks === 0 ? " // No takebacks" : ""; // The invite's setting
 	const days = startParams?.days_per_move;
 	const timeLimit = days ? ` // ${days} day${days == 1 ? "" : "s"} per move` : ""; // The invite's setting
-	return `You play ${side}${picked}${position}${takebacks}${timeLimit}`;
+	const spectators = startParams?.spectators === 0 ? " // No spectators" : ""; // The invite's setting, signed in players can watch otherwise
+	return `You play ${side}${picked}${position}${takebacks}${timeLimit}${spectators}`;
 }
 
 /* ---------------------------------------------------------------- */

@@ -3,7 +3,7 @@
  *	Profile Page (/u/:username, signed in)
  *	A player's username & rating, Challenge & a friend button (not on your own profile), then three boxes: Record (friend & AI
  *	wins, losses & draws), Rating history (one SVG line, chart.js) & Recent games (their last 20 finished games, a replay link on
- *	the ones you played in). Everything from the server or the URL is written as text, never as HTML
+ *	the ones you played in). Watch shows beside Challenge while their friend game can be watched. Everything from the server or the URL is written as text, never as HTML
  *
  */
 
@@ -31,6 +31,7 @@ const profileTitle = document.getElementById("profileTitle"); // THE USERNAME, O
 const profileRating = document.getElementById("profileRating"); // "RATING // 1520?"
 const profileActions = document.getElementById("profileActions"); // CHALLENGE & THE FRIEND BUTTON, HIDDEN ON YOUR OWN PROFILE
 const challengeLink = document.getElementById("challengeLink");
+const watchButton = document.getElementById("watchLink"); // THEIR FRIEND GAME'S BOARD, HIDDEN WHEN THEY HAVE NONE THAT CAN BE WATCHED
 const friendBtn = document.getElementById("friendBtn");
 const profileNote = document.getElementById("profileNote"); // WHY A FRIEND ACTION DIDN'T GO THROUGH
 const profileBoxes = document.getElementById("profileBoxes"); // HIDDEN UNTIL A PROFILE LOADS
@@ -98,8 +99,20 @@ async function loadProfile(username) {
 	profileBoxes.hidden = false;
 	if (profile.is_me) { return; } // NO CHALLENGE OR FRIEND BUTTON FOR YOURSELF
 	challengeLink.href = `/?challenge=${encodeURIComponent(profile.username)}`;
+	const watchHref = watchLink(profile.watch_game_id);
+	if (watchHref) { watchButton.href = watchHref; }
+	watchButton.hidden = !watchHref;
 	profileActions.hidden = false;
 	await drawFriendButton();
+}
+
+/**
+ * @description Where Watch goes for a profile's watchable friend game
+ * @param  {[string]} gameId [watch_game_id, null when they have none that can be watched]
+ * @return {[string]} href ["/watch/<game id>", or null]
+ */
+export function watchLink(gameId) {
+	return gameId ? `/watch/${encodeURIComponent(gameId)}` : null;
 }
 
 /**

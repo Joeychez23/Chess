@@ -20,10 +20,12 @@ let lagging = false; // staleReads()
 let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 const failingWrites = new Set(); // failTransactionWrite()
+const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
 const KEYS = { chess_db: "game_id", user_db: "user_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
 const INDEXES = { // MATCH terraform/modules/dynamodb
 	"username-search": { table: "user_db", hash: "search_group", range: "search_name" },
-	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true } // number: THE RANGE KEY IS N, SORTED AS A NUMBER
+	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true }, // number: THE RANGE KEY IS N, SORTED AS A NUMBER
+	"live-games": { table: "chess_db", hash: "live", range: "live_at", number: true }
 };
 
 /* ---------------------------------------------------------------- */
@@ -53,6 +55,7 @@ function reset() {
 	throttledReads = 0;
 	failingReads = false;
 	failingWrites.clear();
+	batchGets.clear();
 }
 
 /**
@@ -98,6 +101,15 @@ function failTransactionWrite(key) {
 function peek(tableName, key) {
 	const item = table(tableName).get(key);
 	return item ? structuredClone(item) : undefined;
+}
+
+/**
+ * @description How many batch gets asked a table for items since reset(), for a check that a read is one batch
+ * @param  {[string]} tableName [table]
+ * @return {[number]} count
+ */
+function batchGetCount(tableName) {
+	return batchGets.get(tableName) || 0;
 }
 
 /**
@@ -208,6 +220,7 @@ async function batchGetItem({ RequestItems }) {
 	const Responses = {};
 	const UnprocessedKeys = {};
 	for (const [TableName, request] of Object.entries(RequestItems)) {
+		batchGets.set(TableName, (batchGets.get(TableName) || 0) + 1);
 		if (new Set(request.Keys.map((key) => keyOf(TableName, key))).size < request.Keys.length) { throw Object.assign(new Error("Provided list of item keys contains duplicates"), { name: "ValidationException" }); }
 		const keys = throttled ? request.Keys.slice(0, -1) : request.Keys;
 		if (throttled) { UnprocessedKeys[TableName] = { ...request, Keys: request.Keys.slice(-1) }; }
@@ -357,4 +370,4 @@ function attributeName(name, names) {
 }
 
 
-module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn };
+module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn, batchGetCount };

@@ -51,6 +51,7 @@ module.exports = {
 	inviterId: onPlain(games.inviterId),
 	startParams: onPlain(games.startParams),
 	takebacksLeft: onPlain(games.takebacksLeft),
+	watchable: onPlain(games.watchable),
 	readRating: onPlain(rating.readRating),
 	toItem
 };

@@ -179,6 +179,16 @@ the backfill after the deploy: those games, and every game of a player who
 signed up since the first run (their row has no `record_backfilled` mark), are
 already counted as they ended and would be counted twice.
 
+### Live games index
+
+`chess_db`'s `live-games` index (#106, the Live Games page) only holds games with
+`live = "friend"`: a friend chess game that can be watched gets it, with
+`live_at`, on every saved move and loses both when it ends. It projects
+`white_name` and `black_name`, never a player id. To add it to the live table:
+`terraform apply`, then deploy. There is nothing to backfill, a game joins the
+list with its next move, and until the index is `ACTIVE` the page only says it
+couldn't load.
+
 ### Moving the tables to us-west-2
 
 Done in October 2026 (#246): Terraform made new, empty tables in us-west-2, next

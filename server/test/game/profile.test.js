@@ -67,7 +67,7 @@ describe("a profile", () => {
 	test("never carries an id or an email", async () => {
 		const { alice } = await aliceBeatsBob();
 		const { http, ...body } = await profile(alice, "Bob");
-		assert.deepEqual(Object.keys(body).sort(), ["is_me", "rating", "rating_history", "recent_games", "record", "status", "username"]);
+		assert.deepEqual(Object.keys(body).sort(), ["is_me", "rating", "rating_history", "recent_games", "record", "status", "username", "watch_game_id"]);
 		assert.deepEqual(Object.keys(body.recent_games[0]).sort(), ["ai", "ai_level", "can_replay", "game_id", "mode", "opponent_name", "player_color", "reason", "winner"]);
 		const sent = JSON.stringify(body);
 		for (const secret of ["bob@test", "alice@test", "auth0|", "player_id", '"bob"', '"alice"']) { assert.ok(!sent.includes(secret), `the profile says ${secret}`); }

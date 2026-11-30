@@ -12,7 +12,7 @@
 
 const { readLevel } = require("../../utils/ai.js");
 const { isColor, newStartParams } = require("../../utils/games.js");
-const { gameOpen, isAiGame, playerName, startParams, takebacksLeft } = require("../../utils/plainItems.js");
+const { gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
 
 /* ---------------------------------------------------------------- */
 // Games
@@ -49,6 +49,8 @@ function playerGame(response, playerId) {
 		b_knight: gameData.b_knight,
 		w_piece: gameData.w_piece,
 		b_piece: gameData.b_piece,
+		// Whether anyone signed in can watch it (the game menu's Copy Watch Link)
+		watchable: watchable(gameData),
 		...gameState(gameData),
 		message: response.message,
 	};
@@ -183,13 +185,13 @@ function receivedInvites(mine) {
  * @description The start settings a request asks for (Home & the guest page's dropdowns & Start position box, the invite form).
  * With a fen, replaying the moves (threefold, PGN, takebacks, replays) has to start from it, not the standard position
  * @param  {[object]} body [req.body, { start_color: "alternate" | "random" | "w" | "b", takebacks (the invite form): 0 = off,
- * days_per_move (the invite form): 1, 3 or 7 }]
+ * days_per_move (the invite form): 1, 3 or 7, spectators (the invite form): 0 = off }]
  * @param  {[string]} fen [the set position from checkStartFen(body.start_fen), false = the standard position]
- * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit) },
+ * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit), spectators (only when off: 0) },
  * any other color is Random (the default)]
  */
 function readStartParams(body, fen) {
-	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move);
+	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move, body?.spectators);
 }
 
 /**

@@ -28,7 +28,8 @@ const chessOffers = require("./chess.offers.js");
  * Signed in players have one friend game open at a time: while one is open this answers 409, unless replace_current forfeits it first
  * @param  {[object]} req.body [{ opponent_username, start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random),
  * start_fen (optional, a set position to start from), takebacks (optional, 0 = off, left out = up to 3 per game),
- * days_per_move (optional, 1, 3 or 7, left out = no limit), replace_current (optional, true = forfeit the open friend game & invite) }]
+ * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = nobody can watch, left out = anyone signed in),
+ * replace_current (optional, true = forfeit the open friend game & invite) }]
  * @return {[object]} response [{ status, game_id, state: "PENDING", message } | { status: 409, game_id (the open one), open: true, message }
  * | { status: 400, message } (start_fen can't be played)]
  */
@@ -67,6 +68,7 @@ async function inviteGame(req, res) {
 		start_fen: params.fen,
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
+		spectators: params.spectators,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
 
@@ -112,7 +114,7 @@ async function dropInvite(gameId) {
  * & join takes it. It's the challenger's one sent invite: a new one deletes the last one. While a friend game is open this answers 409,
  * unless replace_current forfeits it first
  * @param  {[object]} req.body [{ start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random), start_fen (optional),
- * takebacks (optional, 0 = off), days_per_move (optional, 1, 3 or 7, left out = no limit), replace_current (optional) }]
+ * takebacks (optional, 0 = off), days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off), replace_current (optional) }]
  * @return {[object]} response [{ status, game_id, state: "PENDING", message } | { status: 409, game_id (the open one), open: true, message }
  * | { status: 400, message } (start_fen can't be played)]
  */
@@ -137,6 +139,7 @@ async function challengeGame(req, res) {
 		start_fen: params.fen,
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
+		spectators: params.spectators,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
 

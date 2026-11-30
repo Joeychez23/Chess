@@ -57,6 +57,7 @@
 				<li hidden><button class="menuButton" id="optStatusDisplay">Status Display: Effects</button></li> <!-- CARD GAMES ONLY (pages/play/index.js): A PIECE'S STATUSES AS EFFECTS OR BADGES, THE WORDS SAY WHICH IS ON -->
 				<li hidden data-chess-only><button class="menuButton" id="optEvalBar">Turn Eval Bar: On</button></li> <!-- AI GAMES & FINISHED GAMES -->
 				<li data-chess-only><button class="menuButton" id="optPgn">Download PGN</button></li>
+				<li hidden data-chess-only><button class="menuButton" id="optWatchLink">Copy Watch Link</button></li> <!-- A PLAYER'S FRIEND GAME THAT CAN BE WATCHED: COPIES /watch/:gameId (gameplay/menu/index.js) -->
 			</ul>
 			<ul role="group" aria-label="End the game">
 				<li><button class="menuButton" id="optRestart">Restart</button></li>
@@ -98,6 +99,7 @@
 	<div id="gameInfo"> <!-- BOTTOM LEFT, THE MOVE LIST STAYS CLEAR OF IT -->
 		<p id="openingDisplay" hidden></p> <!-- "B90 Sicilian Defense: Najdorf Variation" (gameplay/movelist/index.js) -->
 		<p id="opponentDisplay" hidden></p> <!-- FRIEND GAMES: "vs Bob" (pages/play/index.js) -->
+		<p id="watcherDisplay" hidden></p> <!-- FRIEND GAMES: "3 watching", HIDDEN AT NONE (gameplay/menu/index.js) -->
 		<div id="botDisplay" hidden> <!-- AI GAMES: THE BOT'S AVATAR, NAME & LINES (gameplay/bots/say.js, #76) -->
 			<p id="botLine" aria-live="polite"></p>
 			<div id="botTag"><img id="botAvatar" alt="" width="40" height="40"><span id="botInitial" aria-hidden="true" hidden></span><span id="botName"></span></div>

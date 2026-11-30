@@ -6,6 +6,9 @@
  *  then the client loads the new board with GET /api/chess/game/:gameId.
  *  forfeitGame(), an accepted draw & a game closed on time (tellTimeout) emit "game-over", drawGame() & declineDrawGame() emit "draw-offer" and rematchGame() emits "rematch" (the new game id) to the same room.
  *  The room also hears "player-left" when a player's last tab leaves the game & "player-back" when they return (a rematch request's "left the game" note)
+ *  Spectators (watch-game, any signed in player on a game that can be watched) are in the game's watch room ("watch:<game_id>"): they hear the same events
+ *  without the players' ids & never cause "player-left" or "player-back". Both rooms hear "watchers" (how many players are watching) when one comes or goes.
+ *  A tab is in one game's room at a time, as a player or a spectator
  *  Every socket is also in its player's room ("player:<player_id>"): Home gets "games" when an invite or friend game changes & "friends" when a friend request or friend changes
  *  The access token is only read in the handshake, so a socket is closed when that token runs out, & every socket of a player
  *  is closed when they log out or delete their data (#298). The client re-ups the session & connects again (client/src/js/socket)
@@ -20,9 +23,9 @@ const { Server } = require("socket.io");
 const cookieParser = require("cookie-parser");
 const config = require("./config");
 const { readSession } = require("./middleware/auth.js");
-const { retrieveGame, withRequest } = require("./dataClient.js");
+const { retrieveGame, retrieveWatchGame, withRequest } = require("./dataClient.js");
 
-const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game READS THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
+const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout'S LONGEST WAIT (ms)
 
 let io = null;
@@ -50,10 +53,16 @@ function initSocket(server) {
 	io.on("connection", (socket) => {
 		const expiry = setTimeout(() => socket.disconnect(true), Math.min(Math.max(socket.data.expiresAt - Date.now(), 0), MAX_TIMER)).unref(); // THE ACCESS TOKEN RAN OUT (unref: AN OPEN SOCKET'S TIMER NEVER KEEPS THE PROCESS UP)
 		socket.on("disconnect", () => clearTimeout(expiry));
-		socket.on("disconnecting", () => { for (const room of socket.rooms) { announceLeaving(socket, room); } }); // socket.rooms IS STILL FILLED HERE
+		socket.on("disconnecting", () => { // socket.rooms IS STILL FILLED HERE
+			for (const room of socket.rooms) {
+				announceLeaving(socket, room);
+				if (room.startsWith("watch:")) { tellWatchers(socket, room.slice("watch:".length), socket); }
+			}
+		});
 		socket.data.joins = { tokens: JOIN_LIMIT.burst, at: Date.now() };
 		socket.join(`player:${socket.data.playerId}`); // HOME'S "games" (emitToPlayer)
 		socket.on("join-game", (gameId, ack) => joinGame(socket, gameId, ack));
+		socket.on("watch-game", (gameId, ack) => watchGame(socket, gameId, ack));
 	});
 
 	return io;
@@ -95,7 +104,7 @@ function takeJoin(socket) {
  * @description Puts the socket in a game's room, only if the player is in that game
  * @param  {[object]} socket [player's socket]
  * @param  {[string]} gameId [game id]
- * @param  {[function]} ack [answers the client: { status, message, state, winner, reason }, the result lets a reconnecting client see a forfeit it missed]
+ * @param  {[function]} ack [answers the client: { status, message, state, winner, reason, watchers }, the result lets a reconnecting client see a forfeit it missed]
  */
 async function joinGame(socket, gameId, ack) {
 	if (typeof ack != "function") { return; }
@@ -116,18 +125,93 @@ async function joinGame(socket, gameId, ack) {
 		}
 
 		const gameRoom = `game:${gameId}`;
-		for (const room of socket.rooms) { // ONE GAME AT A TIME PER TAB
-			if (room.startsWith("game:") && room != gameRoom) { announceLeaving(socket, room); socket.leave(room); }
-		}
+		leaveGames(socket, gameRoom);
 		if (!isInGameRoom(gameId, socket.data.playerId)) { socket.to(gameRoom).emit("player-back", { game_id: gameId, player_id: socket.data.playerId }); }
 		socket.join(gameRoom);
-		return ack({ status: 200, message: `Joined game id: ${gameId}`, state: state || "OPEN", winner: winner || null, reason: reason || null });
+		return ack({ status: 200, message: `Joined game id: ${gameId}`, state: state || "OPEN", winner: winner || null, reason: reason || null, watchers: countWatchers(gameId) });
 	} catch (err) {
 		if (err.name == "SessionExpired") { return ack({ status: 401, message: "SESSION EXPIRED" }); }
 		if (err.name == "DataServiceDown") { console.error(err.message); return ack({ status: 503, message: "Try again in a moment" }); }
 		console.log(err);
 		return ack({ status: 500, message: "Join failed" });
 	}
+}
+
+/* ---------------------------------------------------------------- */
+// Watch Game
+/* ---------------------------------------------------------------- */
+/**
+ * @description Puts the socket in a game's watch room, only if the game can be watched (the data service's watchable) & they don't play in it
+ * @param  {[object]} socket [player's socket]
+ * @param  {[string]} gameId [game id]
+ * @param  {[function]} ack [answers the client: { status, message, state, winner, reason, watchers } | 403 can't be watched | 404 | 409 a player of the game]
+ */
+async function watchGame(socket, gameId, ack) {
+	if (typeof ack != "function") { return; }
+	if (typeof gameId != "string" || !gameId) { return ack({ status: 400, message: "Invalid game id" }); }
+	const retryMs = takeJoin(socket);
+	if (retryMs) { return ack({ status: 429, message: `Too many joins, try again in ${Math.ceil(retryMs / 1000)} seconds` }); }
+	if (Date.now() >= socket.data.expiresAt) { return ack({ status: 401, message: "SESSION EXPIRED" }); }
+
+	try {
+		const response = await withRequest(socket.request, () => retrieveWatchGame(gameId));
+		if (response.timed_out) { tellTimeout(response.game_data); }
+		if (!response.game_data) { return ack({ status: response.status, message: response.message }); } // 403 "This game can't be watched", 404
+
+		const { white_player_id, black_player_id, state, winner, reason } = response.game_data;
+		if (socket.data.playerId == white_player_id || socket.data.playerId == black_player_id) {
+			return ack({ status: 409, message: "You're playing this game" });
+		}
+
+		const watchRoom = `watch:${gameId}`;
+		leaveGames(socket, watchRoom);
+		socket.join(watchRoom);
+		tellWatchers(socket, gameId);
+		return ack({ status: 200, message: `Watching game id: ${gameId}`, state: state || "OPEN", winner: winner || null, reason: reason || null, watchers: countWatchers(gameId) });
+	} catch (err) {
+		if (err.name == "SessionExpired") { return ack({ status: 401, message: "SESSION EXPIRED" }); }
+		if (err.name == "DataServiceDown") { console.error(err.message); return ack({ status: 503, message: "Try again in a moment" }); }
+		console.log(err);
+		return ack({ status: 500, message: "Watch failed" });
+	}
+}
+
+/**
+ * @description One game at a time per tab: leaves every game & watch room but the one it's going to. A player's room hears "player-left", a watch room the new count
+ * @param  {[object]} socket [player's socket]
+ * @param  {[string]} keep [the room it's joining]
+ */
+function leaveGames(socket, keep) {
+	for (const room of socket.rooms) {
+		if (room == keep) { continue; }
+		if (room.startsWith("game:")) { announceLeaving(socket, room); socket.leave(room); }
+		if (room.startsWith("watch:")) { socket.leave(room); tellWatchers(socket, room.slice("watch:".length)); }
+	}
+}
+
+/**
+ * @description How many players are watching a game: distinct players, not tabs
+ * @param  {[string]} gameId [game id]
+ * @param  {[object]} leaving [a socket that doesn't count, it's on its way out]
+ * @return {[number]} count
+ */
+function countWatchers(gameId, leaving) {
+	const players = new Set();
+	for (const socketId of io?.sockets.adapter.rooms.get(`watch:${gameId}`) || []) {
+		const socket = io.sockets.sockets.get(socketId);
+		if (socket && socket != leaving) { players.add(socket.data.playerId); }
+	}
+	return players.size;
+}
+
+/**
+ * @description Tells the players & spectators of a game how many are watching ("watchers"), everyone but this socket (it has the count in its ack, or it's leaving)
+ * @param  {[object]} socket [the socket that came or went]
+ * @param  {[string]} gameId [game id]
+ * @param  {[object]} leaving [the same socket while it's still in the room (disconnecting)]
+ */
+function tellWatchers(socket, gameId, leaving) {
+	socket.to(`game:${gameId}`).to(`watch:${gameId}`).emit("watchers", { game_id: gameId, count: countWatchers(gameId, leaving) });
 }
 
 /**
@@ -164,13 +248,17 @@ function isInGameRoom(gameId, playerId, leaving) {
 // Emit To Game
 /* ---------------------------------------------------------------- */
 /**
- * @description Sends an event to everyone watching a game
+ * @description Sends an event to a game's players, & to its spectators without the player's id
  * @param  {[string]} gameId [game id]
  * @param  {[string]} event [event name, "move"]
  * @param  {[object]} data [event data]
  */
 function emitToGame(gameId, event, data) {
-	if (io) { io.to(`game:${gameId}`).emit(event, data); }
+	if (!io) { return; }
+	io.to(`game:${gameId}`).emit(event, data);
+	const seen = { ...data };
+	delete seen.player_id; // A SPECTATOR NEVER GETS A PLAYER'S ID
+	io.to(`watch:${gameId}`).emit(event, seen);
 }
 
 /* ---------------------------------------------------------------- */

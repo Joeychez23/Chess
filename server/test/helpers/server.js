@@ -207,7 +207,7 @@ async function page(path, options = {}) {
  * @param  {[string]} gameId [a game to join (its room's events), left out = only Home's]
  * @param  {[object]} options [{ cookie: a raw Cookie header instead of their access cookie, headers: more handshake headers (Origin) }]
  * @return {[object]} tab [{ events: [{ event, data }], heard(event): resolves with the event's data once it's got,
- * closed: resolves with the disconnect reason, join(gameId): join-game's answer }]
+ * closed: resolves with the disconnect reason, join(gameId): join-game's answer, watch(gameId): watch-game's answer }]
  */
 async function listen(who, gameId, options = {}) {
 	const Cookie = options.cookie || sessionCookie(who.user);
@@ -227,7 +227,8 @@ async function listen(who, gameId, options = {}) {
 		const got = events.find((seen) => seen.event == event);
 		return got ? Promise.resolve(got.data) : new Promise((resolve) => waiting.push({ event, resolve }));
 	};
-	return { events, heard, closed, join, disconnect: () => socket.disconnect() };
+	const watch = (id) => socket.emitWithAck("watch-game", id);
+	return { events, heard, closed, join, watch, disconnect: () => socket.disconnect() };
 }
 
 /**

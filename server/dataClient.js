@@ -303,6 +303,22 @@ function retrieveRatings(gameId) {
 }
 
 /**
+ * @description A friend game for a signed in player who isn't in it (#104, spectating)
+ * @return {[object]} response [{ status, game_data, timed_out } | { status: 403, "This game can't be watched" } | { status: 404 }]
+ */
+function retrieveWatchGame(gameId) {
+	return call("GET", `/games/${pathId(gameId)}/watch`);
+}
+
+/**
+ * @description The friend games being played that can be watched, newest move first (#106)
+ * @return {[object]} response [{ status, games: [{ game_id, white_name, black_name }] }]
+ */
+function retrieveLiveGames() {
+	return call("GET", "/games/live");
+}
+
+/**
  * @description A signed in player's new game vs the AI. The data service draws the side when the color is random.
  * @param  {[object]} settings [{ color, level, start_fen }], the data service makes the game id
  */
@@ -342,7 +358,7 @@ function saveCardsState(gameId, version, state, extra) {
 
 /**
  * @description The requester invites a friend, a PENDING game. The names come from the usernames, else the screennames.
- * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move }], the data service makes the
+ * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators }], the data service makes the
  * game id
  */
 function invite(details) {
@@ -361,7 +377,7 @@ function accept(gameId, replaceCurrent) {
 
 /**
  * @description The requester makes a challenge link, a PENDING game with the other seat empty
- * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move }], the data service makes the game id
+ * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators }], the data service makes the game id
  */
 function challenge(details) {
 	return call("POST", "/games/challenge", details);
@@ -572,6 +588,8 @@ module.exports = {
 	declineDraw,
 	answerAiDraw,
 	retrieveRatings,
+	retrieveWatchGame,
+	retrieveLiveGames,
 	newAiGame,
 	newGuestGame,
 	newCardsGame,

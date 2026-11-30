@@ -50,12 +50,14 @@ function sentRequestRow({ username }) {
 }
 
 /**
- * @description A friend, online or not: Challenge, Profile (/u/:username) & Remove. A Remove pressed once still warns after a redraw
- * @param  {[object]} friend [{ username, online }]
+ * @description A friend, online or not: Watch (/watch/:gameId, when their friend game can be watched), Challenge, Profile (/u/:username) & Remove.
+ * A Remove pressed once still warns after a redraw
+ * @param  {[object]} friend [{ username, online, watch_game_id }]
  * @return {[element]} row
  */
-function friendListRow({ username, online }) {
+function friendListRow({ username, online, watch_game_id }) {
 	return friendRow(username, online ? "Online" : "", [
+		...(watch_game_id ? [{ text: "Watch", press: () => { window.location.href = `/watch/${encodeURIComponent(watch_game_id)}`; } }] : []),
 		{ text: "Challenge", cream: true, press: () => challengeFriend(username) },
 		{ text: "Profile", press: () => { window.location.href = `/u/${encodeURIComponent(username)}`; } },
 		{ text: confirmRemove == username ? "Press again" : "Remove", press: (button) => handleRemoveFriend(username, button) },

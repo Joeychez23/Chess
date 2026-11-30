@@ -187,7 +187,8 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 }
 
 #openingDisplay,
-#opponentDisplay {
+#opponentDisplay,
+#watcherDisplay {
 	margin: 0;
 	padding: 6px 10px;
 	border-radius: 10px;
@@ -198,7 +199,8 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 }
 
 #openingDisplay[hidden],
-#opponentDisplay[hidden] {
+#opponentDisplay[hidden],
+#watcherDisplay[hidden] {
 	display: none;
 }
 

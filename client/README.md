@@ -78,6 +78,8 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/` | Signed in: `home.html`, the Play the AI, Play a friend, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
+| `/watch/:gameId` | Signed in: a friend game someone else is playing, on the read-only board from white's side (play.html with `READ_ONLY` and `WATCH`, `gameplay/watch/`). It follows the game over the socket (`watchGame()`): one new move slides in, anything else is set at once, the result shows when it ends and a rematch moves the page to the new game. A player of the game is sent to `/play/:gameId`. A game that can't be watched (an AI or Chess Cards game, an invite, spectators turned off, or a game that ended more than 10 minutes ago) says so. The game menu's Copy Watch Link, the friends list's and a profile's Watch, and `/live` link here |
+| `/live` | Signed in: `live.html`, up to 50 friend games being played that can be watched, newest move first, each a link to `/watch/:gameId`. Signed out: sign in first, then back here |
 | `/play` | The guest's game. Signed-in players are sent Home |
 | `/settings` | Signed in: `settings.html`, the Username, Account, Default start settings, Friends, Closed games and Delete my account boxes. A player without a username lands here from `/` and goes back Home once it's saved. Signed out, it goes through `/api/auth/resume` and comes back |
 | `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
@@ -101,7 +103,7 @@ different ones per page load. 4xx answers are left out because they're normal, a
 
 The client side is `client/src/js/socket/index.js`. `renderCanvas()` calls
 `joinGame()` for friend games (also when a rematch loads), and the Home and Settings links call `leaveGame()`. Home opens its own socket
-with `watchGames()`. If
+with `watchGames()`. A spectator's board (`/watch/:gameId`) calls `watchGame()`, the same socket code sending `watch-game`: it only listens. Both get `watchers` (how many players are watching). If
 the server turns the socket away because the access token expired, the client
 re-ups the session once and reconnects. While a friend game's socket is down, the play page's message area says so
 (`handlers.connectionLost`, `reconnected`, `connectionFailed`).
@@ -157,6 +159,7 @@ client/
   src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
   src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
   src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
+  src/js/pages/live/                   Live Games page (/live): index.js, live.html
   src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, menu (Home)
   src/js/pages/login/signup.html  Signup markup: Create account, link to login, menu (Home), shares the login bundle
   src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), menu (Play the AI / Login/Signup)

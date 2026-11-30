@@ -190,17 +190,17 @@ describe("the friends list", () => {
 
 	test("has names and who's online, never an id or email", async () => {
 		const { alice, bob } = await friends();
-		assert.deepEqual(await list(alice), { status: 200, friends: [{ username: "Bobby", online: false }], sent: [], received: [] });
+		assert.deepEqual(await list(alice), { status: 200, friends: [{ username: "Bobby", online: false, watch_game_id: null }], sent: [], received: [] });
 		await listen(bob);
 		const seen = await list(alice);
-		assert.deepEqual(seen.friends, [{ username: "Bobby", online: true }]);
+		assert.deepEqual(seen.friends, [{ username: "Bobby", online: true, watch_game_id: null }]);
 		assert.ok(!JSON.stringify(seen).includes("@") && !JSON.stringify(seen).includes('"bob"'));
 	});
 
 	test("a friend who renames shows the new name, the old one can't be used for them", async () => {
 		const { alice, bob } = await friends();
 		await pick(bob, "Robert");
-		assert.deepEqual((await list(alice)).friends, [{ username: "Robert", online: false }]);
+		assert.deepEqual((await list(alice)).friends, [{ username: "Robert", online: false, watch_game_id: null }]);
 		assert.equal((await act(alice, "remove", "Bobby")).http, 404);
 		assert.equal((await act(alice, "remove", "Robert")).http, 200);
 	});

@@ -1,0 +1,216 @@
+/*
+ *  watch.test.js  --  chess server tests
+ *	Spectating (#104, #105, #106)
+ *  Real requests through the routes & the data service: a friend game read from white's side by anyone signed in, with names only,
+ *  every game that can't be watched refused the same way, no way for a spectator to play, a player's game saying whether it can be watched,
+ *  the live list, friends & profiles carrying the game to watch, and the /watch/:gameId & /live pages
+ *
+ */
+
+require("../helpers/env.js");
+const { test, describe, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const express = require("express");
+const testServer = require("../helpers/server.js");
+const { call, page, player, named } = testServer;
+
+let server;
+let sentPage; // THE PAGE A ROUTE SENT, THE SERVER TESTS DON'T BUILD client/dist
+const sendFile = express.response.sendFile;
+before(async () => {
+	server = await testServer.start();
+	express.response.sendFile = function (file) { sentPage = path.basename(file); return this.status(200).end(); };
+});
+after(() => { express.response.sendFile = sendFile; testServer.reset(); server.close(); });
+beforeEach(() => { testServer.reset(); sentPage = null; });
+
+const REFUSED = "This game can't be watched";
+const body = async (...args) => { const { http, retry_after, ...rest } = await call(...args); return { http, ...rest }; };
+const watch = (who, gameId) => body("GET", `/api/chess/game/${gameId}/watch`, { as: who });
+
+/**
+ * @description Alice (white, "Alice") invites Bob ("Bob"), Bob accepts
+ * @param  {[object]} extra [more invite fields ({ spectators: 0 })]
+ * @return {[object]} game [{ gameId, alice, bob }]
+ */
+async function friendGame(extra = {}) {
+	const alice = player("alice");
+	const bob = player("bob");
+	await named(alice);
+	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", ...extra } });
+	assert.equal((await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} })).status, 200);
+	return { gameId: invite.game_id, alice, bob };
+}
+
+const move = (who, gameId, from, to) => call("PUT", `/api/chess/game/${gameId}`, { as: who, body: { move: [from, to] } });
+
+/* ---------------------------------------------------------------- */
+// The Spectator Read
+/* ---------------------------------------------------------------- */
+
+describe("watching a game", () => {
+	test("anyone signed in gets a friend game from white's side", async () => {
+		const { gameId, alice } = await friendGame();
+		assert.equal((await move(alice, gameId, "e2", "e4")).status, 200);
+		const seen = await watch(player("carol"), gameId);
+		assert.equal(seen.http, 200);
+		assert.equal(seen.game_id, gameId);
+		assert.equal(seen.player_color, "w");
+		assert.equal(seen.white_name, "Alice");
+		assert.equal(seen.black_name, "Bob");
+		assert.equal(seen.watching, true);
+		assert.deepEqual(seen.moves, ["e4"]);
+		for (const list of ["w_knight", "b_knight", "w_piece", "b_piece"]) { assert.ok(list in seen, `no ${list}`); }
+		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], [null, null, null]);
+	});
+
+	test("the body names no player id", async () => {
+		const { gameId } = await friendGame();
+		const sent = JSON.stringify(await watch(player("carol"), gameId));
+		for (const secret of ['"alice"', '"bob"', "auth0|", "player_id", "@test"]) { assert.ok(!sent.includes(secret), `the watch read says ${secret}`); }
+	});
+
+	test("signed out answers 401", async () => {
+		const { gameId } = await friendGame();
+		assert.equal((await call("GET", `/api/chess/game/${gameId}/watch`)).http, 401);
+	});
+
+	test("an AI game, a card game, an invite and a game with spectators off answer 403 \"This game can't be watched\"", async () => {
+		const carol = player("carol");
+		const { gameId: offId, alice } = await friendGame({ spectators: 0 });
+		const ai = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w", ai_level: 3 } });
+		const dave = player("dave");
+		const cards = await call("POST", "/api/chess/cards", { as: dave, body: { start_color: "w" } });
+		const erin = player("erin");
+		await named(erin);
+		await named(carol);
+		const invite = await call("POST", "/api/chess/invite", { as: erin, body: { opponent_username: "Carol", start_color: "w" } }); // NEVER ACCEPTED: PENDING
+		for (const gameId of [offId, ai.game_id, cards.game_id, invite.game_id]) {
+			assert.ok(gameId);
+			assert.deepEqual(await watch(carol, gameId), { http: 403, status: 403, message: REFUSED }, gameId);
+		}
+	});
+
+	test("a game that isn't there answers 404", async () => {
+		const seen = await watch(player("carol"), "no-such-game");
+		assert.equal(seen.http, 404);
+		assert.equal(seen.status, 404);
+	});
+
+	test("watching gives no way to play", async () => {
+		const { gameId, alice } = await friendGame();
+		const carol = player("carol");
+		assert.equal((await move(carol, gameId, "e2", "e4")).http, 403);
+		assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: carol })).http, 403);
+		assert.deepEqual((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).moves || [], []);
+	});
+
+	test("a finished game can be watched for 10 minutes after it ends, then never", async () => {
+		const { gameId, alice } = await friendGame();
+		const carol = player("carol");
+		assert.equal((await move(alice, gameId, "e2", "e4")).status, 200);
+		assert.equal((await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: alice })).status, 200);
+		const justOver = await watch(carol, gameId);
+		assert.equal(justOver.http, 200);
+		assert.equal(justOver.state, "CLOSED");
+
+		testServer.poke("chess_db", gameId, { ended_at: { N: `${Math.floor(Date.now() / 1000) - 11 * 60}` } });
+		const later = await watch(carol, gameId);
+		assert.equal(later.http, 403);
+		assert.equal(later.message, REFUSED);
+		assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).watchable, false);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// A Player's Game
+/* ---------------------------------------------------------------- */
+
+describe("a player's game", () => {
+	test("says whether it can be watched", async () => {
+		const { gameId, alice } = await friendGame();
+		assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).watchable, true);
+		const ai = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w", ai_level: 3 } });
+		assert.equal((await call("GET", `/api/chess/game/${ai.game_id}`, { as: alice })).watchable, false);
+	});
+
+	test("an invite sent with spectators off makes a game nobody can watch", async () => {
+		const { gameId, alice } = await friendGame({ spectators: 0 });
+		assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).watchable, false);
+		assert.equal((await watch(player("carol"), gameId)).http, 403);
+	});
+
+	test("a challenge link sent with spectators off makes a game nobody can watch", async () => {
+		const alice = player("alice");
+		const bob = player("bob");
+		const link = await call("POST", "/api/chess/challenge", { as: alice, body: { start_color: "w", spectators: 0 } });
+		assert.equal((await call("POST", `/api/chess/game/${link.game_id}/join`, { as: bob, body: {} })).status, 200);
+		assert.equal((await watch(player("carol"), link.game_id)).http, 403);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Finding A Game
+/* ---------------------------------------------------------------- */
+
+describe("finding a game to watch", () => {
+	test("the live list has names and game ids only", async () => {
+		const { gameId, alice } = await friendGame();
+		assert.equal((await move(alice, gameId, "e2", "e4")).status, 200);
+		assert.deepEqual(await body("GET", "/api/chess/live", { as: player("carol") }), { http: 200, status: 200, games: [{ game_id: gameId, white_name: "Alice", black_name: "Bob" }] });
+	});
+
+	test("the live list answers 401 signed out", async () => {
+		assert.equal((await call("GET", "/api/chess/live")).http, 401);
+	});
+
+	test("friends and profiles carry the game to watch", async () => {
+		const { gameId, alice } = await friendGame();
+		const carol = player("carol");
+		await named(carol);
+		await call("POST", "/api/user/friends/request", { as: carol, body: { username: "Alice" } });
+		await call("POST", "/api/user/friends/accept", { as: alice, body: { username: "Carol" } });
+		const friends = await body("GET", "/api/user/friends", { as: carol });
+		assert.deepEqual(friends.friends, [{ username: "Alice", online: false, watch_game_id: gameId }]);
+		const profile = await body("GET", "/api/user/profile/Alice", { as: carol });
+		assert.equal(profile.watch_game_id, gameId);
+		assert.equal((await body("GET", "/api/user/profile/Carol", { as: carol })).watch_game_id, null);
+		for (const sent of [JSON.stringify(friends), JSON.stringify(profile)]) {
+			for (const secret of ["player_id", '"alice"', '"bob"', "auth0|"]) { assert.ok(!sent.includes(secret), `says ${secret}`); }
+		}
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Pages
+/* ---------------------------------------------------------------- */
+
+describe("the watch and live pages", () => {
+	test("signed out goes through sign in and comes back", async () => {
+		for (const url of ["/watch/abc", "/live"]) {
+			assert.equal((await page(url)).location, `/api/auth/resume?returnTo=${encodeURIComponent(url)}`);
+		}
+	});
+
+	test("a spectator gets play.html, a player of the game goes to its board", async () => {
+		const { gameId, alice } = await friendGame();
+		await page(`/watch/${gameId}`, { as: player("carol") });
+		assert.equal(sentPage, "play.html");
+		assert.equal((await page(`/watch/${gameId}`, { as: alice })).location, `/play/${gameId}`);
+	});
+
+	test("a game that can't be watched or isn't there still sends the page", async () => {
+		const { gameId } = await friendGame({ spectators: 0 });
+		for (const id of [gameId, "no-such-game"]) {
+			sentPage = null;
+			await page(`/watch/${id}`, { as: player("carol") });
+			assert.equal(sentPage, "play.html");
+		}
+	});
+
+	test("/live signed in gets live.html", async () => {
+		await page("/live", { as: player("carol") });
+		assert.equal(sentPage, "live.html");
+	});
+});

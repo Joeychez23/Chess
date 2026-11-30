@@ -1,0 +1,163 @@
+/*
+ *  index.js  --  chess frontend
+ *	Spectator Board (#104)
+ *	Follows a friend game someone else is playing (/watch/:gameId) on the read-only board. The socket joins the game's room with "watch-game";
+ *	every move, forfeit, takeback or reconnect fetches the game again & watch/rules.js decides: one new move slides in, anything else is set
+ *	at once. A rematch goes to the new game's /watch page. The board slides & draws like the replay's (replay/index.js)
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
+const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE'S SIDE, NO PLAYER IDS (GET /api/chess/game/:gameId/watch)
+const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
+const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
+const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
+const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
+const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
+const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
+const { watchStep, refetchOutcome } = require("./rules.js"); // SLIDE, JUMP OR NOTHING & WHETHER A FAILED FETCH TRIES AGAIN
+
+const RETRY_TIME = 5000; // A FAILED FETCH TRIES AGAIN AFTER THIS (ms)
+let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
+let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
+let busy = false; // A FETCH OR A SLIDE IS GOING: ANOTHER EVENT ONLY MARKS again, SO THE BOARD ENDS ON THE NEWEST GAME & NEVER A HALF-APPLIED ONE
+let again = false;
+let retry = null;
+
+/* ---------------------------------------------------------------- */
+// Start
+/* ---------------------------------------------------------------- */
+/**
+ * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. The
+ * connection's messages & the watcher count are the players' own (menu socketHandlers), a draw offer or a player leaving isn't shown
+ * @param  {[object]} response [the game, from renderCanvas()]
+ */
+export function startWatch(response) {
+	shown = shownOf(response);
+	if (response.state == "CLOSED") { showEnd(response); }
+	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
+	const nothing = function () { };
+	watchGame(game.GAME_ID, {
+		move: function () { refresh(); },
+		gameOver: function () { refresh(); },
+		takeback: function () { refresh(); },
+		rematch: function (newId) { window.location.replace("/watch/" + encodeURIComponent(newId)); },
+		drawOffer: nothing,
+		opponentLeft: nothing,
+		opponentBack: nothing,
+		connectionLost: socketHandlers.connectionLost,
+		reconnected: socketHandlers.reconnected,
+		connectionFailed: socketHandlers.connectionFailed,
+		watchers: socketHandlers.watchers,
+	});
+}
+
+/**
+ * @description What watchStep compares a fetched game with
+ * @param  {[object]} response [game from the server]
+ * @return {[object]} shown [{ moves, board, state }]
+ */
+function shownOf(response) {
+	return { moves: response.moves || [], board: response.game_board, state: response.state };
+}
+
+/* ---------------------------------------------------------------- */
+// Refresh
+/* ---------------------------------------------------------------- */
+/**
+ * @description Fetches the game again & brings the board to it: one new move slides, anything else is set at once. While a fetch or a slide
+ * is going it only marks again, & runs once more when that's done. A fetch with no answer says so & tries again in 5 seconds; a
+ * refusal (403, 404) says the game can't be watched & stops
+ */
+async function refresh() {
+	if (busy) {
+		again = true;
+		return;
+	}
+	busy = true;
+	again = false;
+	clearTimeout(retry);
+	const fetched = await getWatchGame(game.GAME_URL, game.GAME_ID);
+	const outcome = refetchOutcome(fetched);
+	if (outcome == "stop") { // THE SERVER SAID NO (403, 404): ASKING AGAIN WON'T CHANGE THAT, busy STAYS SET SO LATER EVENTS DON'T FETCH
+		console.log(fetched.message || "The game can't be watched");
+		return showStatus("server", "This game can't be watched any more.");
+	}
+	if (outcome == "retry") {
+		console.log(fetched?.message || "The game didn't load");
+		showStatus("server", "The game couldn't be loaded. Trying again…");
+		busy = false;
+		retry = setTimeout(refresh, RETRY_TIME);
+		return;
+	}
+	clearStatus("server");
+	const step = watchStep(shown, fetched);
+	if (step.kind === "slide") { // SLIDES LIKE THE OPPONENT'S MOVE IN A GAME (KNIGHTS HOP), THE GAME IS SHOWN WHEN IT LANDS
+		sliding = fetched;
+		game.moveObj = { from: step.move.from, to: step.move.to, promotion: step.move.promotion };
+		return startSlide(step.move.from, step.move.to);
+	}
+	if (step.kind === "jump") {
+		skipNextAnimation3D();
+		show(fetched);
+	}
+	done();
+}
+
+/**
+ * @description The slide landed: its sound (the menu's Sound setting), then the fetched game. It lands halfway through drawing a frame
+ * (gameplay/draw), so the game is set a tick later, once that frame is done (like replay/index.js landStep)
+ */
+function land() {
+	if (!sliding) { return; }
+	const to = sliding;
+	playMoveSound();
+	setTimeout(function () {
+		sliding = null;
+		show(to);
+		done();
+	});
+}
+
+/**
+ * @description A fetch or a slide is done: another event that came meanwhile fetches again
+ */
+function done() {
+	busy = false;
+	if (again) { refresh(); }
+}
+
+/* ---------------------------------------------------------------- */
+// Show
+/* ---------------------------------------------------------------- */
+/**
+ * @description Puts a fetched game on the board at once: its position, facing & last move, the move list, the opening & a result
+ * @param  {[object]} fetched [game from the server]
+ */
+function show(fetched) {
+	game.response = fetched; // showPosition KEEPS THE REST OF game.response: THE NEW MOVES, STATE & OPENING
+	showPosition({
+		fen: fetched.game_board,
+		facing: facingLists(fetched),
+		lastMove: fetched.prev_move?.length == 2 ? fetched.prev_move : null
+	});
+	setMoves(fetched.moves, fetched.start_params?.fen);
+	showOpening(fetched.opening);
+	shown = shownOf(fetched);
+	if (fetched.state == "CLOSED") { showEnd(fetched); }
+}
+
+/**
+ * @description The game is over: the result in the menu's title & in the message area (the menu doesn't open by itself)
+ * @param  {[object]} fetched [game from the server]
+ */
+function showEnd(fetched) {
+	game.gameOver = true;
+	game.result = { winner: fetched.winner, reason: fetched.reason }; // THE 3D ROOM'S MONITOR SHOWS IT
+	showResult(game.result);
+	showStatus("watch", `${resultDisplay.textContent} ${resultReason.hidden ? "" : resultReason.textContent}`.trim());
+}

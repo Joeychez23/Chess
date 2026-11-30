@@ -21,14 +21,14 @@ describe("db/", () => {
 	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
-	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard)
+	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating)
 	const EXPECTED_EXPORTS = [
 		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "cancelRematch", "changeFriends", "checkTables", "claimUsername",
 		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
 		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "rateGame", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
-		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
+		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 
 	const DB_FOLDER = path.join(__dirname, "..", "..", "db");
@@ -97,11 +97,11 @@ describe("controllers/game/", () => {
 	const { test } = require("node:test");
 	const assert = require("node:assert/strict");
 
-	// The export list taken before the split (t26-exports.json, gameController.after)
+	// The export list taken before the split (t26-exports.json, gameController.after) & what's been added since: liveGames, watchGame (spectating)
 	const EXPECTED_EXPORTS = [
 		"acceptGame", "aiDrawGame", "aiMoveGame", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
-		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getGame", "getRatings", "inviteGame", "joinGame", "moveGame",
-		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "rematchGame", "saveCardsGame", "takebackGame",
+		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
+		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "rematchGame", "saveCardsGame", "takebackGame", "watchGame",
 	];
 
 	test("controllers/game/index.js exports the pre-split set", () => {

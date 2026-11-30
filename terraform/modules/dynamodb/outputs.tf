@@ -8,6 +8,10 @@ output "rating_index_arn" {
   value = "${aws_dynamodb_table.user_table.arn}/index/rating-board" # THE LEADERBOARD, THE DATA SERVICE CAN ALSO Query THIS
 }
 
+output "live_index_arn" {
+  value = "${aws_dynamodb_table.chess_table.arn}/index/live-games" # THE LIVE GAMES LIST, THE DATA SERVICE CAN ALSO Query THIS
+}
+
 output "table_arns" {
   value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn] # THE SERVER MODULE'S IAM POLICY IS LIMITED TO THESE
 }

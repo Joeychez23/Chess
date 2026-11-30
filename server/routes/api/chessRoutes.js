@@ -33,6 +33,8 @@ const {
 	declineGame,
 	getUserGames,
 	getRatings,
+	getWatchGame,
+	getLiveGames,
 } = require('../../controllers/chess/index.js');
 
 // The player is whoever is signed in (req.user). Guests can only play their AI game (the one in their guest_game
@@ -46,6 +48,10 @@ router.route('/game').post(optionalAuth, limitNewGames, newGame);
 
 // /api/chess/game/:gameId: the board and the player's color
 router.route('/game/:gameId').get(optionalAuth, getGame);
+
+// /api/chess/game/:gameId/watch: a friend game for anyone signed in, from white's side with names only (403 when it can't be
+// watched: spectators off, an AI or card game, an invite)
+router.route('/game/:gameId/watch').get(requireAuth, getWatchGame);
 
 // /api/chess/game/:gameId/pgn: the game as a PGN file, the game menu's Download PGN
 router.route('/game/:gameId/pgn').get(optionalAuth, getPgn);
@@ -100,6 +106,9 @@ router.route('/game/:gameId/decline').post(requireAuth, declineGame);
 // /api/chess/game/:gameId/ratings: both players' ratings for the game menu (friend games), and this game's rating
 // change once it's over
 router.route('/game/:gameId/ratings').get(requireAuth, getRatings);
+
+// /api/chess/live: the friend games being played that can be watched, newest move first, names only
+router.route('/live').get(requireAuth, getLiveGames);
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);

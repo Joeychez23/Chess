@@ -97,7 +97,7 @@ async function searchPlayers(req, res) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Home's Friends box. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home or in a friend game
- * @return {[object]} response [{ status: 200, friends: [{ username, online }], sent: [{ username }], received: [{ username }] }]
+ * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }] }]
  */
 async function getFriends(req, res) {
 	const response = await retrieveFriends();
@@ -105,7 +105,7 @@ async function getFriends(req, res) {
 	const names = (players) => players.map(({ username }) => ({ username }));
 	return res.json({
 		status: 200,
-		friends: response.friends.map(({ player_id, username }) => ({ username, online: isOnline(player_id) })),
+		friends: response.friends.map(({ player_id, username, watch_game_id }) => ({ username, online: isOnline(player_id), watch_game_id: watch_game_id || null })),
 		sent: names(response.sent),
 		received: names(response.received)
 	});

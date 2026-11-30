@@ -14,6 +14,7 @@ const { readRecord } = require("../utils/record.js");
 const { readRating } = require("../utils/rating.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
+const dbWatch = require("./db.watch.js");
 
 const PROFILE_GAMES = 20; // Recent games a profile lists
 const HISTORY_GAMES = 100; // Newest closed games read for the list & the rating history (one batch get holds 100 keys)
@@ -27,7 +28,8 @@ const RATING_INDEX = "rating-board"; // Rows with board = "rating" (10+ rated ga
  * @description A player's profile from their row & their newest closed games
  * @param  {[string]} userId [the player's user_id]
  * @param  {[string]} username [their username, as the caller found it]
- * @return {[object]} response [status 200 with player_id, username, rating, record, games (newest first), rating_history (oldest first), 404 when the row is gone]
+ * @return {[object]} response [status 200 with player_id, username, rating, record, games (newest first), rating_history (oldest first),
+ * watch_game_id (their open friend game when it can be watched, else null, db.watch.js), 404 when the row is gone]
  */
 async function retrieveProfile(userId, username) {
 	const user = await dbUsers.retrieveUser(userId);
@@ -37,6 +39,7 @@ async function retrieveProfile(userId, username) {
 	const games = ids.map((id) => found.get(id))
 		.filter((item) => item?.state?.S == "CLOSED" && (item.white_player_id?.S == userId || item.black_player_id?.S == userId))
 		.reverse(); // THE NEWEST ID IS LAST IN closed_games
+	const watchIds = await dbWatch.watchGameIds([user.user_data]);
 	return {
 		status: 200,
 		player_id: userId,
@@ -45,6 +48,7 @@ async function retrieveProfile(userId, username) {
 		record: readRecord(user.user_data),
 		games: games.slice(0, PROFILE_GAMES),
 		rating_history: ratingHistory([...games].reverse(), userId),
+		watch_game_id: watchIds[userId],
 		message: `Profile: ${username}`
 	};
 }
@@ -69,7 +73,7 @@ function ratingHistory(games, userId) {
 }
 
 /**
- * @description Reads games by id in one batch get, asking again for keys a throttled read left (like db.friends.js's batchReadUsernames)
+ * @description Reads games by id in one batch get, asking again for keys a throttled read left (like db.friends.js's batchReadPlayers)
  * @param  {[array]} gameIds [at most 100 game ids]
  * @return {[Map]} games [game_id -> game item, games that are gone aren't in it]
  */

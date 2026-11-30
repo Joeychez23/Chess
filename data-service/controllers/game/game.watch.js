@@ -1,0 +1,47 @@
+/*
+ *  game.watch.js  --  data service
+ *	Game Routes: spectating
+ *  A friend game read by a signed in player who isn't in it (watchable, utils/games.js) & the friend games being played that can be watched.
+ *  Nothing here saves: a spectator can never change a game
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+
+const { retrieveGame, retrieveLiveGames } = require("../../db/index.js");
+const { watchable } = require("../../utils/games.js");
+const { refuse } = require("../../utils/refuse.js");
+
+/* ---------------------------------------------------------------- */
+// Watch Game (GET)
+/* ---------------------------------------------------------------- */
+/**
+ * @description A game for any signed in player, only when it can be watched. Every game that can't answers one refusal, whatever the reason.
+ * Always a consistent read: a spectator reads right after a room event & must see the save that sent it
+ * @param  {[string]} req.params.gameId [game id]
+ * @return {[object]} response [retrieveGame's { status, game_data, message, timed_out? }, "Game data not found" is { status: 404, message } |
+ * { status: 403, message: "This game can't be watched" }]
+ */
+async function watchGame(req, res) {
+	const response = await retrieveGame(req.params.gameId, true);
+	// Game not found
+	if (!response.game_data) { return res.json(response); }
+	if (!watchable(response.game_data)) { return refuse(req, res, 403, "This game can't be watched"); }
+	return res.json(response);
+}
+
+/* ---------------------------------------------------------------- */
+// Live Games (GET)
+/* ---------------------------------------------------------------- */
+/**
+ * @description The friend games being played that can be watched, for any signed in player: names & game ids only
+ * @return {[object]} response [retrieveLiveGames' { status: 200, games: [{ game_id, white_name, black_name }], message }]
+ */
+async function liveGames(req, res) {
+	return res.json(await retrieveLiveGames());
+}
+
+
+module.exports = { watchGame, liveGames };

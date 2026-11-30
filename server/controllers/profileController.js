@@ -30,7 +30,7 @@ const NO_PLAYER = "No player has that username";
  * @return {[object]} response [{ status: 200, username, is_me, rating ({ rating, provisional, rated_games }),
  * record ({ friend: { wins, losses, draws }, ai: { wins, losses, draws } }),
  * recent_games ([{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay }], newest first, at most 20),
- * rating_history ([{ at, rating }], oldest first) } | { status: 404, message }]
+ * rating_history ([{ at, rating }], oldest first), watch_game_id (their friend game anyone can watch | null) } | { status: 404, message }]
  */
 async function getProfile(req, res) {
 	const checked = checkUsername(req.params.username);
@@ -48,6 +48,7 @@ async function getProfile(req, res) {
 		record: response.record,
 		recent_games: response.games.map((game) => recentGame(game, response.player_id, viewerId)),
 		rating_history: response.rating_history.map(({ at, rating }) => ({ at, rating })),
+		watch_game_id: response.watch_game_id || null,
 	});
 }
 
