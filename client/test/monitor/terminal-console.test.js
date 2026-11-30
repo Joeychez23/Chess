@@ -446,6 +446,24 @@ group("commands", () => {
 	test("new is no longer a command", () => {
 		assert.deepEqual(run("new", { data: { over: true, actions: [] }, handlers: {}, term: { flipped: false, confirm: null } }), [["Unknown command. Type help.", "hot"]]);
 	});
+
+	// A watched friend game: carol watches alice (White) and bob (Black)
+	const WATCH = { watching: true, who: "carol", signedIn: true, ai: false, yourTurn: false, playerColor: "w", opponent: "bob", white: "alice", black: "bob" };
+
+	test("status on a watched game awaits the side to move by name and names both players", () => {
+		assert.deepEqual(go("status", WATCH).out, [["Move 1. Awaiting [alice].", "ink"], ["White: alice", "dim"], ["Black: bob", "dim"]]);
+		const moves = [{ number: 1, white: "e4" }];
+		assert.equal(go("status", { ...WATCH, moves, fen: "x b - - 0 1" }).out[0][0], "Move 1. Awaiting [bob].");
+	});
+
+	test("move and resign on a watched game play nothing and ask nothing", () => {
+		for (const line of ["e2e4", "move e2e4", "resign"]) {
+			const { out, calls, term } = go(line, WATCH);
+			assert.deepEqual(out, [["Watching only.", "dim"]], line);
+			assert.deepEqual(calls, [], line);
+			assert.equal(term.confirm, null, line);
+		}
+	});
 });
 
 // /
@@ -650,6 +668,33 @@ group("termEvents", () => {
 		const prev = base({ moves: [{ number: 1, white: "e4", black: "e5" }] });
 		const next = base({ moves: [{ number: 1, white: "e4", black: "c5" }] });
 		assert.deepEqual(eventsFrom(prev, next), [one("[UNIT] c5", "ink"), one("Reversal granted. Noted.", "ink")]);
+	});
+
+	// A watched friend game: carol watches alice (White) and bob (Black)
+	const watched = (over = {}) => base({ watching: true, who: "carol", signedIn: true, ai: false, yourTurn: false, opponent: "bob", white: "alice", black: "bob", ...over });
+
+	test("a watched game names White's and Black's moves by their players", () => {
+		const e4 = watched({ moves: [{ number: 1, white: "e4" }] });
+		assert.deepEqual(eventsFrom(watched(), e4), [one("[alice] e4", "ink")]);
+		assert.deepEqual(eventsFrom(e4, watched({ moves: [{ number: 1, white: "e4", black: "e5" }] })), [one("[bob] e5", "ink")]);
+	});
+
+	test("a capture by either side of a watched game mails nothing", () => {
+		const prev = watched({ moves: [{ number: 1, white: "e4", black: "d5" }] });
+		const white = watched({ moves: [{ number: 1, white: "e4", black: "d5" }, { number: 2, white: "exd5" }] });
+		assert.deepEqual(eventsFrom(prev, white), [one("[alice] exd5", "ink")]);
+		const before = watched({ moves: [{ number: 1, white: "e4", black: "d5" }, { number: 2, white: "Nc3" }] });
+		const black = watched({ moves: [{ number: 1, white: "e4", black: "d5" }, { number: 2, white: "Nc3", black: "dxe4" }] });
+		assert.deepEqual(eventsFrom(before, black), [one("[bob] dxe4", "ink")]);
+	});
+
+	test("a takeback in a watched game is noted, not granted", () => {
+		assert.deepEqual(eventsFrom(watched({ moves: [{ number: 1, white: "e4" }] }), watched()), [one("Moves taken back. Noted.", "ink")]);
+	});
+
+	test("check in a watched game is noticed but never mailed", () => {
+		const next = watched({ moves: [{ number: 1, white: "e4" }], fen: "z w - - 0 2", check: true });
+		assert.deepEqual(eventsFrom(watched(), next), [one("[alice] e4", "ink"), one("Notice: check.", "hot")]);
 	});
 });
 

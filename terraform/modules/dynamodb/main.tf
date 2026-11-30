@@ -21,6 +21,25 @@ resource "aws_dynamodb_table" "chess_table" {
     type = "S"
   }
 
+  attribute {
+    name = "live" # ONLY ON A WATCHABLE FRIEND GAME THAT'S GOING
+    type = "S"
+  }
+
+  attribute {
+    name = "live_at" # ITS LAST MOVE (EPOCH SECONDS)
+    type = "N"
+  }
+
+  # LIVE GAMES (#106): ONLY GAMES WITH live = "friend" (A WATCHABLE FRIEND GAME THAT'S GOING, updateGame IN data-service/db). NO PLAYER ID IS PROJECTED
+  global_secondary_index {
+    name               = "live-games"
+    hash_key           = "live" # ALWAYS "friend"
+    range_key          = "live_at"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["white_name", "black_name"]
+  }
+
   ttl {
     attribute_name = "expireAt" # SET BY THE CHESS LAMBDA, 25 DAYS AFTER THE LAST MOVE (EPOCH SECONDS)
     enabled        = true

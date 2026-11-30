@@ -44,3 +44,8 @@ variable "rating_index_arn" {
   description = "The rating-board index (the leaderboard), the other thing the data service can Query"
   type        = string
 }
+
+variable "live_index_arn" {
+  description = "The live-games index on chess_db (the live games list), also Queried by the data service"
+  type        = string
+}

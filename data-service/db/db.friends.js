@@ -13,6 +13,7 @@ const { usernameKey, searchFields } = require("../utils/username.js");
 const { unlinkFriends } = require("../utils/friends.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
+const dbWatch = require("./db.watch.js");
 
 const USERNAME_INDEX = "username-search"; // username#<name> items by name in lowercase, matches terraform/modules/dynamodb
 const SEARCH_RESULTS = 10; // Names one search shows
@@ -131,15 +132,18 @@ function saveFriendLists(userData, lists) {
  * @description A player's friends & requests with each one's current username (a rename shows straight away). A row that's gone isn't listed
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status: 200, friends, sent, received, message },
- * each list [{ player_id, username }] sorted by name, ignoring capitals]
+ * each list [{ player_id, username }] sorted by name, ignoring capitals. A friend also has watch_game_id: their open friend game when it can be
+ * watched, else null (db.watch.js)]
  */
 async function retrieveFriends(userId) {
 	const user = await dbUsers.retrieveUser(userId, true); // Consistent: Home reads it right after a save
 	const lists = readFriendLists(user.user_data);
-	const names = await batchReadUsernames([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
+	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
+	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
+	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)));
 	return {
 		status: 200,
-		friends: namedPlayers(lists.friends, names),
+		friends: namedPlayers(lists.friends, names).map((friend) => ({ ...friend, watch_game_id: watchIds[friend.player_id] })),
 		sent: namedPlayers(lists.sent, names),
 		received: namedPlayers(lists.received, names),
 		message: `Retrieved friends: ${userId}`
@@ -147,32 +151,32 @@ async function retrieveFriends(userId) {
 }
 
 /**
- * @description Reads players' usernames in one batch get (utils/friends.js keeps a row to 100 ids). Keys DynamoDB didn't read are asked for again
- * with backoff, so a friend is never left off the list
+ * @description Reads players' usernames & open games in one batch get (utils/friends.js keeps a row to 100 ids). Keys DynamoDB didn't read are
+ * asked for again with backoff, so a friend is never left off the list
  * @param  {[array]} userIds [player ids, no duplicates]
- * @return {[object]} names [Map: player id -> username, players with a row & a username]
+ * @return {[object]} rows [Map: player id -> { user_id, username, open_games } as DynamoDB returns it, players with a row & a username]
  * @throws when some keys are still unread after BATCH_READ_TRIES (the route answers 500, the chess server 503)
  */
-async function batchReadUsernames(userIds) {
-	const names = new Map();
+async function batchReadPlayers(userIds) {
+	const rows = new Map();
 	let keys = userIds.map((userId) => ({ user_id: { S: userId } }));
 	for (let i = 0; i < dbClient.BATCH_READ_TRIES && keys.length; i++) {
 		if (i > 0) { await new Promise((resolve) => setTimeout(resolve, dbClient.BATCH_READ_DELAY * 2 ** (i - 1))); }
-		const params = { RequestItems: { [dbClient.USER_TABLE]: { Keys: keys, ProjectionExpression: "user_id, username" } } };
+		const params = { RequestItems: { [dbClient.USER_TABLE]: { Keys: keys, ProjectionExpression: "user_id, username, open_games" } } };
 		const response = await dbClient.connection.batchGetItem(params);
 		for (const item of response.Responses?.[dbClient.USER_TABLE] || []) {
-			if (item.username) { names.set(item.user_id.S, item.username.S); }
+			if (item.username) { rows.set(item.user_id.S, item); }
 		}
 		keys = response.UnprocessedKeys?.[dbClient.USER_TABLE]?.Keys || [];
 	}
 	if (keys.length) { throw new Error(`Friend names throttled: ${keys.length} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	return names;
+	return rows;
 }
 
 /**
  * @description Players with their usernames, sorted by name ignoring capitals. A player without a name (their row is gone) is left out
  * @param  {[array]} playerIds [player ids]
- * @param  {[object]} names [batchReadUsernames' Map]
+ * @param  {[object]} names [Map: player id -> username]
  * @return {[array]} players [{ player_id, username }]
  */
 function namedPlayers(playerIds, names) {

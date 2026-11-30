@@ -61,8 +61,8 @@ export function readout(v) {
 	return [
 		["Session", clock(since(v, v.startedAt)), "ink"],
 		["Moves", String(plies(v).length), "ink"],
-		[`Lost: ${v.who || "GUEST"}`, String(losses[mine]), "ink"],
-		[v.ai ? "Lost: unit" : "Lost: remote", String(losses[mine === "w" ? "b" : "w"]), "ink"],
+		[v.watching ? `Lost: ${v.white || "Player"}` : `Lost: ${v.who || "GUEST"}`, String(losses[mine]), "ink"], // A watcher's board is White's side
+		[v.watching ? `Lost: ${v.black || "Player"}` : v.ai ? "Lost: unit" : "Lost: remote", String(losses[mine === "w" ? "b" : "w"]), "ink"],
 		["Material", v.material ? String(v.material) : "even", "ink"],
 		v.offline ? ["Link", "down", "hot"] : ["Link", "stable", "ink"],
 		["Record", v.saving ? "saving" : "idle", "ink"],

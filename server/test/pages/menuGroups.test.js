@@ -29,7 +29,7 @@ describe("the menus' groups", () => {
 		play: [
 			["Current game", ["Resume"]],
 			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Monitor"]],
-			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN"]],
+			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN", "Copy Watch Link"]],
 			["End the game", ["Restart", "Cancel", "Replay"]],
 			["Navigation", ["Home", "Settings"]],
 			["Account", ["Exit"]],
@@ -37,7 +37,7 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Profile", "Leaderboard", "Settings"]],
+			["Navigation", ["Profile", "Leaderboard", "Live Games", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
@@ -47,17 +47,22 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms"]],
 		],
 		settings: [
-			["Navigation", ["Home", "Leaderboard"]],
+			["Navigation", ["Home", "Leaderboard", "Live Games"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
 		profile: [
-			["Navigation", ["Home", "Leaderboard", "Settings"]],
+			["Navigation", ["Home", "Leaderboard", "Live Games", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
 		leaderboard: [
-			["Navigation", ["Home", "Settings"]],
+			["Navigation", ["Home", "Live Games", "Settings"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		live: [
+			["Navigation", ["Home", "Leaderboard", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],

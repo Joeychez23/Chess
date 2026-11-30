@@ -1,0 +1,89 @@
+/*
+ *  rules.js  --  chess frontend
+ *	Spectator Board Rules (#104)
+ *	What the spectator board (/watch/:gameId, watch/index.js) does with a game it just fetched again: slide its one new move in,
+ *	set it at once or change nothing. Plus the watcher count's & the title's texts. No page state, the client tests run it
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+const { buildPositions } = require("../replay/positions.js"); // EVERY POSITION OF A GAME, WITH THE MOVE THAT LED TO IT
+
+/* ---------------------------------------------------------------- */
+// Watch Step
+/* ---------------------------------------------------------------- */
+/**
+ * @description How the board gets from what it shows to the game just fetched. Exactly one new move after the same moves slides; anything
+ * else that changed (several moves, a takeback, another line, a result with no move, a board that differs) is set at once
+ * @param  {[object]} shown [{ moves, board, state }: what the board shows]
+ * @param  {[object]} fetched [the game from the server: { moves, game_board, state, start_params }]
+ * @return {[object]} step [{ kind: "none" } | { kind: "jump" } | { kind: "slide", move } (move: { from, to, promotion, ... } from buildPositions)]
+ */
+function watchStep(shown, fetched) {
+	const before = shown.moves || [];
+	const after = fetched.moves || [];
+	const samePrefix = before.every(function (san, i) { return after[i] === san; });
+	if (samePrefix && after.length === before.length) {
+		return fetched.state === shown.state && fetched.game_board === shown.board ? { kind: "none" } : { kind: "jump" };
+	}
+	if (!samePrefix || after.length !== before.length + 1) { return { kind: "jump" }; }
+	try {
+		const positions = buildPositions(after, fetched.start_params?.fen);
+		return { kind: "slide", move: positions[positions.length - 1].move };
+	} catch (err) { // SAVED MOVES THAT CAN'T BE PLAYED: THE SERVER'S BOARD IS SET AS IT IS
+		return { kind: "jump" };
+	}
+}
+
+/* ---------------------------------------------------------------- */
+// Texts
+/* ---------------------------------------------------------------- */
+/**
+ * @description The watcher count under the opponent's name, empty (hidden) at none
+ * @param  {[number]} count [distinct players watching]
+ * @return {[string]}
+ */
+function watcherText(count) {
+	return count > 0 ? `${count} watching` : "";
+}
+
+/**
+ * @description The spectator board's title, "alice vs bob"
+ * @param  {[string]} white [white's name, missing = "Player"]
+ * @param  {[string]} black [black's name, missing = "Player"]
+ * @return {[string]}
+ */
+function watchTitle(white, black) {
+	return `${white || "Player"} vs ${black || "Player"}`;
+}
+
+/* ---------------------------------------------------------------- */
+// Room Events & Refetches
+/* ---------------------------------------------------------------- */
+/**
+ * @description Whether a room event (socket/index.js) came from someone else. A player skips their own (their request already answered);
+ * a spectator has no player id & the server sends it the events without one, so it hears them all. An event with no player id (a
+ * timeout's game-over) is never a player's own
+ * @param  {[object]} data [the event: { game_id, player_id? }]
+ * @param  {[string]} playerId [this player, null for a spectator]
+ * @return {[boolean]}
+ */
+function othersEvent(data, playerId) {
+	return !playerId || data.player_id != playerId;
+}
+
+/**
+ * @description What the spectator board does with a refetch's answer: a 200 is shown, no answer (the network or a 5xx, the same rule as
+ * status/index.js noAnswer) tries again, any other answer (403, 404: the game can't be watched any more) stops
+ * @param  {[object]} fetched [from validate/index.js getWatchGame]
+ * @return {[string]} "ok" | "retry" | "stop"
+ */
+function refetchOutcome(fetched) {
+	if (fetched?.status == 200) { return "ok"; }
+	return !fetched || fetched.serverError ? "retry" : "stop";
+}
+
+
+module.exports = { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome };

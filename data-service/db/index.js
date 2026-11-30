@@ -20,6 +20,7 @@ const dbPrune = require("./db.prune.js");
 const dbFriends = require("./db.friends.js");
 const dbRecords = require("./db.records.js");
 const dbProfiles = require("./db.profiles.js");
+const dbWatch = require("./db.watch.js");
 
 module.exports = {
 	// Health
@@ -81,5 +82,9 @@ module.exports = {
 	// Records, profiles and the leaderboard
 	addToRecords: dbRecords.addToRecords,
 	retrieveProfile: dbProfiles.retrieveProfile,
-	retrieveLeaderboard: dbProfiles.retrieveLeaderboard
+	retrieveLeaderboard: dbProfiles.retrieveLeaderboard,
+
+	// Spectating
+	retrieveLiveGames: dbWatch.retrieveLiveGames,
+	watchGameIds: dbWatch.watchGameIds
 };

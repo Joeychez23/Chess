@@ -38,7 +38,7 @@ const { listenersFor } = require("./input/modes.js"); // Which listeners go on: 
 const {
 	addMenuListeners, handleResume, handleSound, loadSound, loadView, showView, handleView, handleResetView, handleFlip, flipWhenDone,
 	handleDownloadPgn, handleHint, handleTakeback, handleDeclineTakeback, handleOfferDraw, handleDeclineDraw, handleRestart,
-	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu
+	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu, handleWatchLink
 } = require("./menu/index.js"); // The menu buttons' handlers & the friend game socket's handlers
 const { joinGame } = require("../socket/index.js"); // Friend games: the server pushes moves, forfeits & rematches
 const { showStatus, clearStatus, MESSAGE_TIME } = require("./status/index.js"); // The message area on the play page
@@ -70,9 +70,10 @@ const AI_RETRY_TIME = 5000; // Asks for the AI's move again after this when it d
  * @description Starts a game: adds the canvas to main & starts the game (startGame) once the images are loaded.
  * The rest of the game is in the files next to this one (see the top of this file), the state they share is game (gameplay/state/index.js)
  * @param  {[object]} playerData [{ GAME_URL, GAME_ID, PLAYER_ID, REMOTE_ONLY_CONDITIONAL, SIGNED_IN, VIEW, READ_ONLY,
- * CARD_GAME }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
+ * WATCH, CARD_GAME }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
  * on the 3D board (left out: the player's saved view, loadView). READ_ONLY = a board that only shows the game (a replay):
- * no piece is picked up, no move or AI request is sent & no socket is opened. CARD_GAME = a Chess Cards game's
+ * no piece is picked up, no move or AI request is sent & no socket is opened. WATCH = a spectator's read-only board (/watch/:gameId,
+ * watch/index.js opens its socket). CARD_GAME = a Chess Cards game's
  * { startColor }: cards/flow.js plays it, not chess.js]
  * @return {[Promise<object|false>]} [the game (game.response) once it's started, false when it couldn't be loaded]
  */
@@ -84,6 +85,7 @@ export async function renderCanvas(playerData) {
 	game.SIGNED_IN = playerData.SIGNED_IN; // A signed in player (not a guest): restart changes the URL, exit logs out
 	game.GAME_ID = playerData.GAME_ID; // Changes when an AI game restarts or a friend game rematches
 	game.readOnly = Boolean(playerData.READ_ONLY); // A replay: the board only shows the game
+	game.watching = Boolean(playerData.WATCH); // A spectator (#104): read-only too, the game comes from the watch route
 	game.cardGame = playerData.CARD_GAME || null; // Chess Cards: the card routes & cards/flow.js, not the chess ones
 
 	optBtn.style.display = "flex";
@@ -175,6 +177,7 @@ async function startGame(view) {
 	// gameplay/input/index.js, handleWindowResize in gameplay/layout/index.js, the menu's in gameplay/menu/index.js
 	const listeners = listenersFor({
 		readOnly: game.readOnly,
+		watching: game.watching,
 		remoteOnly: game.REMOTE_ONLY_CONDITIONAL,
 		override: OVERRIDE_REMOTE_ONLY,
 		cards: Boolean(game.cardGame)
@@ -207,6 +210,9 @@ async function startGame(view) {
 	// Remote-only mode can't reach it, a remote-only device has nowhere to save a file
 	if (listeners.pgn) { optPgnBtn.addEventListener("click", handleDownloadPgn); }
 	else { optPgnBtn.parentElement.hidden = true; }
+	const optWatchLinkBtn = document.getElementById("optWatchLink"); // A PLAYER'S FRIEND GAME THAT CAN BE WATCHED: ITS /watch LINK
+	optWatchLinkBtn.parentElement.hidden = !(game.response?.watchable && !game.readOnly);
+	optWatchLinkBtn.addEventListener("click", handleWatchLink);
 	if (listeners.gameActions) {
 		document.getElementById("optHint").addEventListener("click", handleHint);
 		document.getElementById("optEvalBar").addEventListener("click", handleEvalBar);

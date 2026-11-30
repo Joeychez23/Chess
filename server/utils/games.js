@@ -164,25 +164,43 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
  * @param  {[string]} fen [the checked set position (checkStartFen), false for the standard position]
  * @param  {[number]} takebacks [0 turns friend game takebacks off, anything else leaves the limit (MAX_TAKEBACKS)]
  * @param  {[number]} daysPerMove [1, 3 or 7 days to make each move, anything else is no limit]
- * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit) }]
+ * @param  {[number]} spectators [0 turns watching a friend game off (#104), anything else leaves it on]
+ * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit),
+ * spectators (only when off: 0) }]
  */
-function newStartParams(color, fen, takebacks, daysPerMove) {
+function newStartParams(color, fen, takebacks, daysPerMove, spectators) {
 	let params = { color: isColor(color) ? color : "random" };
 	if (fen) { params.fen = fen; }
 	if (takebacks === 0) { params.takebacks = 0; }
 	if (DAYS_PER_MOVE.includes(daysPerMove)) { params.days_per_move = daysPerMove; }
+	if (spectators === 0) { params.spectators = 0; }
 	return params;
 }
 
 /**
  * @description A game's saved start settings, games from before start_params are random from the standard position
  * @param  {[object]} gameData [game item]
- * @return {[object]} params [{ color, fen, takebacks, days_per_move }]
+ * @return {[object]} params [{ color, fen, takebacks, days_per_move, spectators }]
  */
 function startParams(gameData) {
 	let params = {};
 	try { params = JSON.parse(gameData.start_params?.S || "{}"); } catch { }
-	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move);
+	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators);
+}
+
+const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
+
+/**
+ * @description True for a game signed in players who aren't in it may watch (#104): a friend chess game that was accepted & whose inviter
+ * left spectators on, while it's going and for WATCH_AFTER_END after it ends (a finished game with no ended_at never). Never an AI game,
+ * a Chess Cards game or an invite
+ * @param  {[object]} gameData [game item]
+ * @param  {[number]} now [epoch milliseconds]
+ * @return {[boolean]} watchable
+ */
+function watchable(gameData, now = Date.now()) {
+	if (isAiGame(gameData) || gameData.mode?.S == "cards" || gamePending(gameData) || startParams(gameData).spectators === 0) { return false; }
+	return gameOpen(gameData) || (!!gameData.ended_at?.N && now / 1000 - Number(gameData.ended_at.N) <= WATCH_AFTER_END);
 }
 
 /**
@@ -250,4 +268,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };

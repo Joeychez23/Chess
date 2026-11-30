@@ -25,6 +25,7 @@ const { setUnavailable, setFill, stopFill } = require("../../pages/utils/menuIte
 const { setView, currentView, resetCamera, onViewChange, can3D, VIEWS } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { timeLeftText } = require("../../pages/utils/timeLeft.js"); // A TIME LIMIT'S TIME LEFT
 const statusPref = require("../cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
+const { watcherText } = require("../watch/rules.js"); // "3 watching" (#104)
 import { showGameOver, handleDrawEvent, handleTakebackEvent } from "./offers.js";
 import { setAutoLean } from "../three/camera/autoLean.js"; // NO three.js IN IT: STAYS IN THIS BUNDLE, THE 3D CHUNK USES THE SAME MODULE
 import { loadRematch, showOpponentLeft } from "./endGame.js";
@@ -34,6 +35,8 @@ export { handleRestart, setRestartLoading, handleCancelRematch, showReadOnlyMenu
 export const optBtn = document.getElementById("optBtn"); // MENU BUTTON (3 LINES, TOP RIGHT), OPENS THE MENU
 export const optResumeBtn = document.getElementById("optResume"); // MENU: RESUME
 const optPgnBtn = document.getElementById("optPgn"); // MENU: DOWNLOAD PGN
+const optWatchLinkBtn = document.getElementById("optWatchLink"); // MENU: COPY WATCH LINK, A PLAYER'S FRIEND GAME THAT CAN BE WATCHED (#104)
+const watcherDisplay = document.getElementById("watcherDisplay"); // "3 watching" UNDER "vs Bob", HIDDEN AT NONE
 const optSoundBtn = document.getElementById("optSound"); // MENU: SOUND ON / OFF
 const optViewBtn = document.getElementById("optView"); // MENU: VIEW 3D / 2D
 const optResetViewBtn = document.getElementById("optResetView"); // MENU: RESET VIEW, ONLY ON 3D
@@ -53,6 +56,9 @@ const DEADLINE_TICK = 30 * 1000; // HOW OFTEN THE TIME LEFT IS REDRAWN (ms)
 const moveDeadlineText = document.getElementById("moveDeadline");
 let deadlineTimer = null; // REDRAWS THE TIME LEFT WHILE A GAME WITH A TIME LIMIT IS GOING
 let pgnLoading = false; // A SECOND PRESS WHILE THE PGN LOADS WOULD SAVE TWO FILES
+let copiedTimer = null; // PUTS "Copy Watch Link" BACK AFTER "Copied"
+const COPIED_TIME = 2000; // HOW LONG THE BUTTON SAYS "Copied" (ms)
+const LINK_TIME = 15000; // HOW LONG A WATCH LINK THE CLIPBOARD REFUSED STAYS IN THE MESSAGE AREA, LONG ENOUGH TO COPY BY HAND (ms)
 export const socketHandlers = { // SOCKET EVENT -> HANDLER
 	move: checkOpponentMove,
 	gameOver: showGameOver,
@@ -64,7 +70,20 @@ export const socketHandlers = { // SOCKET EVENT -> HANDLER
 	connectionLost: function () { setOffline(true); showStatus("connection", "Connection lost. Reconnecting…"); },
 	reconnected: function () { setOffline(false); showStatus("connection", "Reconnected", 3000); },
 	connectionFailed: function () { setOffline(true); showStatus("connection", "Connection lost. Reload the page to reconnect."); },
+	watchers: showWatchers,
 };
+
+/* ---------------------------------------------------------------- */
+// Watchers
+/* ---------------------------------------------------------------- */
+/**
+ * @description The watcher count under the opponent's name (#104), from the socket's join & its "watchers" event. Hidden at none
+ * @param  {[number]} count [distinct players watching]
+ */
+function showWatchers(count) {
+	watcherDisplay.textContent = watcherText(count);
+	watcherDisplay.hidden = !watcherDisplay.textContent;
+}
 
 /* ---------------------------------------------------------------- */
 // Connection
@@ -283,6 +302,28 @@ export function handleFlip(e) {
  */
 export function flipWhenDone() {
 	if (game.flipPending && !moveInFlight()) { flipBoard(); }
+}
+
+/* ---------------------------------------------------------------- */
+// Copy Watch Link Button (Menu)
+/* ---------------------------------------------------------------- */
+/**
+ * @description Copies the game's /watch link for someone to watch it (#104), the menu stays open. The button says "Copied" for 2 seconds;
+ * when the clipboard refuses (no permission, not a secure page) the message area shows the link instead, for 15 seconds
+ */
+export async function handleWatchLink(e) {
+	e.preventDefault();
+	e.stopPropagation();
+	const link = `${location.origin}/watch/${encodeURIComponent(game.GAME_ID)}`;
+	try {
+		await navigator.clipboard.writeText(link);
+	} catch (err) {
+		console.log(err);
+		return showStatus("watch", link, LINK_TIME);
+	}
+	optWatchLinkBtn.innerText = "Copied";
+	clearTimeout(copiedTimer);
+	copiedTimer = setTimeout(function () { optWatchLinkBtn.innerText = "Copy Watch Link"; }, COPIED_TIME);
 }
 
 /* ---------------------------------------------------------------- */

@@ -291,5 +291,6 @@ module.exports = {
 	pruneClosedGames,
 	pruneInvites,
 	expireFinishedAiGames,
-	anonymizeFriendGames
+	anonymizeFriendGames,
+	batchReadGames
 };

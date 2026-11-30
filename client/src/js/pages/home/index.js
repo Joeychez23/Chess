@@ -59,6 +59,7 @@ const playerSearchNote = document.getElementById("playerSearchNote"); // Nobody 
 export const multiEmailBtn = document.getElementById("enterMultiSubmit");
 export const friendColorSelect = document.getElementById("friendColor"); // The inviter's color, the invite shows it & rematches keep it
 export const friendTakebacksSelect = document.getElementById("friendTakebacks"); // The game's takeback setting, rematches keep it
+export const friendSpectatorsSelect = document.getElementById("friendSpectators"); // Whether signed-in players may watch the game, rematches keep it
 export const friendDaysSelect = document.getElementById("friendDays"); // The game's time per move, rematches keep it
 export const friendFenInput = document.getElementById("friendFen"); // Start position (FEN) for the invite, blank is the standard position
 export const createChallengeBtn = document.getElementById("createChallenge"); // A link anyone signed in can open to play you, same settings

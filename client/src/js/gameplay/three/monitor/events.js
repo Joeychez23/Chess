@@ -40,8 +40,22 @@ function sentence(text) {
 	return String(text).toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (all, gap, letter) => gap + letter.toUpperCase());
 }
 
-// The colour to move, from the FEN's second field; without one, by whose turn it is
-function toMove(d) {
+/**
+ * @description A watched game's tag for one side: its player's name
+ * @param {object} d game data (watching, white, black)
+ * @param {string} side "w" or "b"
+ * @return {string} "[alice]"; a missing name is "[Player]"
+ */
+export function sideTag(d, side) {
+	return `[${(side === "w" ? d.white : d.black) || "Player"}]`;
+}
+
+/**
+ * @description The colour to move, from the FEN's second field; without one, by whose turn it is
+ * @param {object} d game data
+ * @return {string} "w" or "b"
+ */
+export function toMove(d) {
 	const side = String(d.fen || "").split(" ")[1];
 	if (side === "w" || side === "b") { return side; }
 	return d.yourTurn ? d.playerColor : (d.playerColor === "w" ? "b" : "w");
@@ -74,7 +88,9 @@ export function eventsFrom(prev, next) {
 	while (from < before.length && from < after.length && before[from].san === after[from].san) { from++; }
 	const reversal = from < before.length && !next.over;
 	for (const { san, side } of after.slice(from)) {
-		if (side === next.playerColor) {
+		if (next.watching) {
+			say(`${sideTag(next, side)} ${san}`, "ink"); // A watcher owns no side: no loss is theirs
+		} else if (side === next.playerColor) {
 			say(`[${next.who || "GUEST"}] ${san}`, "ink");
 		} else {
 			say(`${tag} ${san}`, "ink");
@@ -83,8 +99,8 @@ export function eventsFrom(prev, next) {
 	}
 	// Mate is told by the closing line; a takeback onto check is not a new check, so it is not mailed
 	const moved = next.fen !== prev.fen || from < Math.max(before.length, after.length);
-	if (next.check && moved && !next.over) { say("Notice: check.", "hot", toMove(next) === next.playerColor && !reversal ? "check" : null); }
-	if (reversal) { say("Reversal granted. Noted.", "ink"); }
+	if (next.check && moved && !next.over) { say("Notice: check.", "hot", toMove(next) === next.playerColor && !reversal && !next.watching ? "check" : null); }
+	if (reversal) { say(next.watching ? "Moves taken back. Noted." : "Reversal granted. Noted.", "ink"); }
 	if (next.over && !prev.over) {
 		const result = next.result ? sentence(next.result).replace(/[.\s]+$/, "") : "";
 		say(result ? `${result}. Session closed.` : "Session closed.", "hot");

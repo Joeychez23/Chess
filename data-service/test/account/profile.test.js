@@ -33,7 +33,7 @@ const closedGames = (userId, ids) => poke("user_db", userId, { closed_games: { S
 test("a player with no games: starting rating, zero record, no history", async () => {
 	signIn("alice");
 	assert.deepEqual(await retrieveProfile("alice", "Alice"), { status: 200, player_id: "alice", username: "Alice",
-		rating: { rating: 1500, rated_games: 0 }, record: readRecord(undefined), games: [], rating_history: [], message: "Profile: Alice" });
+		rating: { rating: 1500, rated_games: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, message: "Profile: Alice" });
 });
 
 test("the record and rating come from the player's row", async () => {

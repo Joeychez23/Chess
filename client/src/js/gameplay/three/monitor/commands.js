@@ -6,7 +6,7 @@
  *
  */
 
-import { tagOf, plies } from "./events.js";
+import { tagOf, plies, sideTag, toMove } from "./events.js";
 
 export const INPUT_MAX = 36;
 
@@ -14,6 +14,7 @@ const WRAP = 38;
 const BARE_MOVE = /^([a-h][1-8x]|[KQRBN]|O-O|0-0)/;
 const UNKNOWN = ["Unknown command. Type help.", "hot"];
 const CLOSED = ["Session closed. Type init.", "dim"];
+const WATCHING = ["Watching only.", "dim"]; // A watched game: nothing typed plays or ends it
 
 // [name, help line, what it does, example]; names with a help line are the ones help lists
 const COMMANDS = [
@@ -86,16 +87,17 @@ function moveLines(d) {
 
 function status(d) {
 	const n = Math.floor(plies(d).length / 2) + 1;
-	const out = [[d.over ? "Session closed." : `Move ${n}. Awaiting ${d.yourTurn ? `[${d.who || "GUEST"}]` : tagOf(d)}.`, "ink"]];
+	const out = [[d.over ? "Session closed." : `Move ${n}. Awaiting ${d.watching ? sideTag(d, toMove(d)) : d.yourTurn ? `[${d.who || "GUEST"}]` : tagOf(d)}.`, "ink"]];
 	if (d.check) { out.push(["Notice: check.", "hot"]); }
 	if (d.opening && d.opening.name) { out.push(dim(`Opening: ${[d.opening.eco, d.opening.name].filter(Boolean).join(" ")}`)); }
-	if (!d.ai && d.opponent) { out.push(dim(`Remote: ${d.opponent}`)); }
+	if (d.watching) { out.push(dim(`White: ${d.white || "Player"}`), dim(`Black: ${d.black || "Player"}`)); } else if (!d.ai && d.opponent) { out.push(dim(`Remote: ${d.opponent}`)); }
 	return out;
 }
 
 function move(m, d, h) {
 	if (!m) { return [dim("Usage: move e2e4")]; }
 	if (d.over) { return [CLOSED]; }
+	if (d.watching) { return [WATCHING]; }
 	if (!d.yourTurn) { return [dim(`Awaiting ${tagOf(d)}.`)]; }
 	if (d.cards) { return [dim("Moves are made on the board here.")]; }
 	let r;
@@ -157,6 +159,7 @@ export function run(line, { data, handlers, term } = {}) {
 		return [dim("Terms sent.")];
 	case "resign":
 		if (d.over) { return [CLOSED]; }
+		if (d.watching) { return [WATCHING]; }
 		if (pending !== "resign") { t.confirm = "resign"; return [["End the session? Type resign again to confirm.", "hot"]]; }
 		call("forfeit");
 		return [];

@@ -1,7 +1,7 @@
 // Owns the friend box's invites: the invite form & challenge link, the invites list, decline & cancel
 const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
 const { colorText } = require("../utils/index.js");
-import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendDaysSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
+import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
 let confirmInvite = false; // INVITE NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
@@ -25,7 +25,7 @@ export async function handleMultiSubmit(e) {
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
 	try {
-		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined);
+		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
 		if (response?.status == 200) {
 			multiEmailInput.value = "";
 			friendFenInput.value = "";
@@ -56,7 +56,7 @@ export async function handleCreateChallenge(e) {
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
-	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined);
+	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
 	if (response?.status == 200) {
 		friendFenInput.value = "";
 		resetInviteBtn();
@@ -82,6 +82,15 @@ export async function handleCopyChallenge() {
 		challengeLinkInput.select();
 		inviteNote.innerText = "Couldn't copy, the link is selected to copy by hand";
 	}
+}
+
+/**
+ * @description The invite form's spectators setting as the server takes it: only "off" is sent
+ * @param  {[element]} select [#friendSpectators]
+ * @return {[number]} spectators [0 when off, undefined when allowed]
+ */
+export function spectatorsSetting(select) {
+	return select.value == "0" ? 0 : undefined;
 }
 
 /**

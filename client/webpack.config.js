@@ -33,6 +33,7 @@ module.exports = (env, argv) => {
 			settings: './src/js/pages/settings/index.js', // /settings  SIGNED IN
 			profile: './src/js/pages/profile/index.js', // /u/:username SIGNED IN
 			leaderboard: './src/js/pages/leaderboard/index.js', // /leaderboard SIGNED IN
+			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
 			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
 			legal: './src/js/pages/legal/index.js'   // /privacy, /terms ANYONE
 		},
@@ -50,6 +51,7 @@ module.exports = (env, argv) => {
 			new HtmlWebpackPlugin({ template: './src/js/pages/settings/settings.html', filename: 'settings.html', chunks: ['settings'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/profile/profile.html', filename: 'profile.html', chunks: ['profile'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/leaderboard/leaderboard.html', filename: 'leaderboard.html', chunks: ['leaderboard'] }),
+			new HtmlWebpackPlugin({ template: './src/js/pages/live/live.html', filename: 'live.html', chunks: ['live'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/login/login.html', filename: 'login.html', chunks: ['login'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/login/signup.html', filename: 'signup.html', chunks: ['login'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/privacy.html', filename: 'privacy.html', chunks: ['legal'] }),
@@ -103,7 +105,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/privacy' || pathname == '/terms', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/privacy' || pathname == '/terms', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

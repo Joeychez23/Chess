@@ -1,7 +1,7 @@
 /*
  *  fakeDynamo.test.js  --  data service tests
  *	The In-Memory DynamoDB (helpers/fakeDynamo.js)
- *  ADD in an update, duplicate keys in a batch get, the rating-board index, and the username-search index working as before
+ *  ADD in an update, duplicate keys in a batch get, the rating-board & live-games indexes, and the username-search index working as before
  *
  */
 
@@ -47,6 +47,16 @@ test("the rating index lists only rows with board, highest rating first, by numb
 		ExpressionAttributeValues: { ":board": { S: "rating" } }, ProjectionExpression: "username, rating, rated_games", ScanIndexForward: false, Limit: 50 });
 	assert.deepEqual(page.Items.map((item) => item.username.S), ["b", "a"]); // 1500 before 900: numbers, not strings
 	assert.deepEqual(page.Items[0], { username: { S: "b" }, rating: { N: "1500" }, rated_games: { N: "12" } });
+});
+
+test("the live-games index returns only items with live, newest live_at first, with the limit", async () => {
+	const game = (id, liveAt) => connection.putItem({ TableName: "chess_db", Item: { game_id: { S: id }, white_name: { S: "alice" }, black_name: { S: "bob" }, white_player_id: { S: "alice" },
+		...(liveAt ? { live: { S: "friend" }, live_at: { N: `${liveAt}` } } : {}) } });
+	await game("a", 900); await game("b", 1500); await game("c", 0); await game("d", 10000);
+	const page = await connection.query({ TableName: "chess_db", IndexName: "live-games", KeyConditionExpression: "live = :live",
+		ExpressionAttributeValues: { ":live": { S: "friend" } }, ProjectionExpression: "game_id, white_name, black_name", ScanIndexForward: false, Limit: 2 });
+	assert.deepEqual(page.Items.map((item) => item.game_id.S), ["d", "b"]); // c HAS NO live, 10000 BEFORE 1500: NUMBERS
+	assert.deepEqual(page.Items[0], { game_id: { S: "d" }, white_name: { S: "alice" }, black_name: { S: "bob" } });
 });
 
 test("the rating index honors Limit after sorting", async () => {

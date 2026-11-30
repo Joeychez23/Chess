@@ -90,6 +90,12 @@ test("the friend button says what pressing it would do", () => {
 	assert.deepEqual(friendButton(undefined, "Eve"), { text: "Add friend", action: "request" });
 });
 
+test("a profile's watch link", () => {
+	const watchLink = new Function("gameId", body("watchLink"));
+	assert.equal(watchLink("abc"), "/watch/abc");
+	assert.equal(watchLink(null), null);
+});
+
 test("the page never writes server text as HTML", () => {
 	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
 });

@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // The game's shared state, the board that's drawn & the scratch board
 const { game, chessInst, fillTiles } = require("../state/index.js");
-const { validate } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
+const { validate, getWatchGame } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
 const { playAi } = require("../ai/index.js");
 const { setTiles, countStartPieces } = require("../utils/index.js");
 const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
@@ -101,13 +101,14 @@ export async function setInitialData(loaded) {
 // Read-Only Board
 /* ---------------------------------------------------------------- */
 /**
- * @description Loads the game for a board that only shows it (a replay): the player's side at the bottom, the move list,
+ * @description Loads the game for a board that only shows it (a replay, or a spectator's game from white's side, game.watching): the player's side at the bottom, the move list,
  * the opening & the bot, then the saved board with its facing & last move. The board stays locked, no move, AI or socket
  * request is made
  * @return {[boolean]} loaded [false: the game couldn't be loaded, the message area says so]
  */
 export async function loadReadOnly() {
-	game.response = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
+	game.response = game.watching ? await getWatchGame(game.GAME_URL, game.GAME_ID)
+		: await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
 	if (game.response?.status != 200) {
 		console.log(game.response?.message || "The game didn't load");
 		showStatus("server", "The game couldn't be loaded. Reload the page to try again.");
@@ -140,7 +141,7 @@ export async function loadReadOnly() {
  * @param  {[object]} response [game from the server]
  * @return {[object]} facing [{ w_knight, b_knight, w_piece, b_piece } arrays of { from, to }]
  */
-function facingLists(response) {
+export function facingLists(response) {
 	return {
 		w_knight: JSON.parse(response.w_knight),
 		b_knight: JSON.parse(response.b_knight),

@@ -4,13 +4,15 @@
  *  The server pushes "move" when a friend game's board changes, "game-over" when the opponent forfeits or accepts a draw,
  *  "draw-offer" when a draw is offered or declined, "takeback" when a takeback is asked for, declined or accepted,
  *  "rematch" when both players asked for one & "player-left" / "player-back" when the opponent leaves or returns to the
- *  game page (server/socket.js).
+ *  game page (server/socket.js) & "watchers" when a spectator joins or leaves the room.
+ *  A spectator's board (/watch/:gameId, #104) joins the same room with "watch-game" (watchGame): it hears the same events & can't send any.
  *  The socket is only open while a friend game is on screen. Guests & AI games never open one.
  *  Home opens its own (watchGames) & gets "games" when an invite or friend game changes, "friends" when a friend request or friend does.
  *
  */
 
 import { io } from "socket.io-client";
+const { othersEvent } = require("../gameplay/watch/rules.js"); // A player skips their own room events, a spectator hears them all
 
 let socket = null;
 let homeSocket = null; // Home's socket (watchGames)
@@ -25,9 +27,11 @@ let homeSocket = null; // Home's socket (watchGames)
  * @param  {[object]} handlers [{ move() opponent moved, gameOver(result) opponent forfeited or accepted a draw,
  * drawOffer({ state, mine }) a draw was offered or declined, takeback({ state, mine, board }) a takeback was asked for, declined
  * or accepted, rematch(newGameId) both asked for a rematch, opponentLeft() the opponent left the game page, opponentBack() they
- * returned, connectionLost() trying to reconnect, reconnected() back in the room, connectionFailed() it won't come back without a reload }]
+ * returned, connectionLost() trying to reconnect, reconnected() back in the room, connectionFailed() it won't come back without a reload,
+ * watchers(count) how many players are watching, from the join's answer & the "watchers" event (optional) }]
+ * @param  {[string]} event [the join's socket event: "join-game" (a player) or "watch-game" (a spectator, watchGame)]
  */
-export function joinGame(gameId, playerId, handlers) {
+export function joinGame(gameId, playerId, handlers, event = "join-game") {
 	leaveGame();
 	const gameSocket = io({ withCredentials: true }); // Same origin, the session cookie signs in the socket
 	let joined = false;
@@ -41,13 +45,14 @@ export function joinGame(gameId, playerId, handlers) {
 	}
 
 	gameSocket.on("connect", function () {
-		gameSocket.emit("join-game", `${gameId}`, function (response) { // The game id goes as a string
+		gameSocket.emit(event, `${gameId}`, function (response) { // The game id goes as a string
 			if (response?.status == 401 && !refreshed) { return refreshAndReconnect(); } // The handshake's access token ran out
 			if (response?.status != 200) { // Still not in the room, no moves will arrive
 				console.log(`[SOCKET] ${response?.message}`);
 				return handlers.connectionFailed();
 			}
 			refreshed = false;
+			handlers.watchers?.(response.watchers);
 			if (lost) {
 				lost = false;
 				handlers.reconnected();
@@ -63,11 +68,11 @@ export function joinGame(gameId, playerId, handlers) {
 	});
 
 	gameSocket.on("move", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.move(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.move(); }
 	});
 
 	gameSocket.on("game-over", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.gameOver(data); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.gameOver(data); }
 	});
 
 	gameSocket.on("draw-offer", function (data) { // Another of this player's tabs stays in step
@@ -84,12 +89,16 @@ export function joinGame(gameId, playerId, handlers) {
 		if (data?.game_id == `${gameId}`) { handlers.rematch(data.new_game_id); }
 	});
 
+	gameSocket.on("watchers", function (data) {
+		if (data?.game_id == `${gameId}`) { handlers.watchers?.(data.count); }
+	});
+
 	gameSocket.on("player-left", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.opponentLeft(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentLeft(); }
 	});
 
 	gameSocket.on("player-back", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.opponentBack(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentBack(); }
 	});
 
 	/**
@@ -119,6 +128,19 @@ export function joinGame(gameId, playerId, handlers) {
 		if (refreshed) { return handlers.connectionFailed(); } // Closed again with the new cookie
 		refreshAndReconnect();
 	});
+}
+
+/* ---------------------------------------------------------------- */
+// Watch Game
+/* ---------------------------------------------------------------- */
+/**
+ * @description A spectator's socket (#104): joins a friend game's room without playing it. Every move, forfeit & takeback arrives as a player's
+ * would (no player id, so none is skipped)
+ * @param  {[string]} gameId [game id]
+ * @param  {[object]} handlers [the same as joinGame's]
+ */
+export function watchGame(gameId, handlers) {
+	joinGame(gameId, null, handlers, "watch-game");
 }
 
 /* ---------------------------------------------------------------- */
