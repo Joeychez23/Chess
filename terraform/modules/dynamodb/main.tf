@@ -59,6 +59,16 @@ resource "aws_dynamodb_table" "user_table" {
     type = "S"
   }
 
+  attribute {
+    name = "board"
+    type = "S"
+  }
+
+  attribute {
+    name = "rating"
+    type = "N"
+  }
+
   # PLAYER SEARCH (#120): ONLY THE username#<name> ITEMS HAVE THESE KEYS, BEGINS_WITH ON THE NAME IN LOWERCASE.
   # IT HOLDS THE NAMES BUT NOT owner_id, SO A SEARCH CAN'T RETURN AN AUTH0 ID
   global_secondary_index {
@@ -67,6 +77,15 @@ resource "aws_dynamodb_table" "user_table" {
     range_key          = "search_name"
     projection_type    = "INCLUDE"
     non_key_attributes = ["username"]
+  }
+
+  # LEADERBOARD (#69): ONLY ROWS WITH board = "rating" (10+ RATED GAMES, rateGame IN data-service/db). NO EMAIL OR ID IS PROJECTED BEYOND THE KEY
+  global_secondary_index {
+    name               = "rating-board"
+    hash_key           = "board" # ALWAYS "rating"
+    range_key          = "rating"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["username", "rated_games"]
   }
 
   point_in_time_recovery {

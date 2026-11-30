@@ -80,6 +80,8 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
 | `/play` | The guest's game. Signed-in players are sent Home |
 | `/settings` | Signed in: `settings.html`, the Username, Account, Default start settings, Friends, Closed games and Delete my account boxes. A player without a username lands here from `/` and goes back Home once it's saved. Signed out, it goes through `/api/auth/resume` and comes back |
+| `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
+| `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
 | `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from every menu and the login and signup pages |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
@@ -153,6 +155,8 @@ To add an expression: add its parts to `PARTS` if it needs new ones, add an entr
 client/
   src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
   src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
+  src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
+  src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
   src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, menu (Home)
   src/js/pages/login/signup.html  Signup markup: Create account, link to login, menu (Home), shares the login bundle
   src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), menu (Play the AI / Login/Signup)

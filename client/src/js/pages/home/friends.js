@@ -50,13 +50,14 @@ function sentRequestRow({ username }) {
 }
 
 /**
- * @description A friend, online or not: Challenge & Remove. A Remove pressed once still warns after a redraw
+ * @description A friend, online or not: Challenge, Profile (/u/:username) & Remove. A Remove pressed once still warns after a redraw
  * @param  {[object]} friend [{ username, online }]
  * @return {[element]} row
  */
 function friendListRow({ username, online }) {
 	return friendRow(username, online ? "Online" : "", [
 		{ text: "Challenge", cream: true, press: () => challengeFriend(username) },
+		{ text: "Profile", press: () => { window.location.href = `/u/${encodeURIComponent(username)}`; } },
 		{ text: confirmRemove == username ? "Press again" : "Remove", press: (button) => handleRemoveFriend(username, button) },
 	]);
 }
@@ -133,7 +134,7 @@ export async function handleAddFriend(e) {
  * @description Challenge: fills their username in the invite form, the player picks a color & presses Invite
  * @param  {[string]} username [the friend's username]
  */
-function challengeFriend(username) {
+export function challengeFriend(username) {
 	multiEmailInput.value = username;
 	clearPlayerSearch();
 	resetInviteBtn(); // A forfeit warning was about the last name, the next press warns again

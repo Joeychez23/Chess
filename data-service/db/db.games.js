@@ -11,11 +11,12 @@
 
 const { Chess } = require("chess.js");
 const { startPieces } = require("../utils/validate.js");
-const { newRating, scoreFor, isRated, readRating } = require("../utils/rating.js");
+const { newRating, scoreFor, isRated, readRating, PROVISIONAL_GAMES } = require("../utils/rating.js");
 const { newGameId, moveDeadline, overdue, timeoutWinner, OPEN_SEAT } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbInvites = require("./db.invites.js");
 const dbUsers = require("./db.users.js");
+const dbRecords = require("./db.records.js");
 
 // A draw offer: who offered, and which colors used their offer this move. A takeback request: who asked.
 // A move, a card game save or the game closing removes them
@@ -437,7 +438,7 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 }
 
 /**
- * @description The work after the write that closed a game: moves it from open_games to closed_games for both players, then rates it (rateGame,
+ * @description The work after the write that closed a game: moves it from open_games to closed_games for both players, counts it on their records (addToRecords), then rates it (rateGame,
  * friend games once both sides moved) & adds ratings to gameData. Only the write that closed the game may call this, so a game is rated once
  * @param  {[object]} gameData [the closed game item]
  * @param  {[string]} winner ["w", "b" or "draw"]
@@ -446,6 +447,7 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 async function finishClosedGame(gameData, winner) {
 	const gameId = gameData.game_id.S;
 	const listError = await dbInvites.movePlayersGame(gameData, gameId, "open_games", "closed_games");
+	await dbRecords.addToRecords(gameData, winner); // Wins, losses & draws (profiles). It logs a failed write instead of throwing
 
 	if (isRated(gameData)) {
 		try {
@@ -520,12 +522,14 @@ async function rateGame(gameData, winner) {
  * @return {[object]} update [a transaction Update]
  */
 function ratingUpdate(userId, userData, rating, after) {
+	const ranked = rating.rated_games + 1 >= PROVISIONAL_GAMES;
 	const update = {
 		TableName: dbClient.USER_TABLE,
 		Key: {
 			user_id: { S: userId }
 		},
-		UpdateExpression: 'SET rating = :rating, rated_games = :rated_games',
+		// With their 10th rated game they join the rating-board index (the leaderboard only lists settled ratings)
+		UpdateExpression: `SET rating = :rating, rated_games = :rated_games${ranked ? ", board = :board" : ""}`,
 		// Their first rated game, or no other game was rated since the read
 		ConditionExpression: userData.rated_games
 			? 'rated_games = :old_rated_games'
@@ -536,6 +540,7 @@ function ratingUpdate(userId, userData, rating, after) {
 		}
 	}
 	if (userData.rated_games) { update.ExpressionAttributeValues[":old_rated_games"] = { N: userData.rated_games.N }; }
+	if (ranked) { update.ExpressionAttributeValues[":board"] = { S: "rating" }; }
 	return update;
 }
 

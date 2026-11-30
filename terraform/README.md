@@ -161,6 +161,24 @@ have `search_group` and `search_name`. To add it to live tables, in this order:
 run `node scripts/backfillUsernameSearch.js` in `data-service/` so names claimed
 earlier are found (safe to run again), then deploy the code.
 
+### Rating board index
+
+`user_db`'s `rating-board` index (#69, the leaderboard) only holds rows with
+`board = "rating"`, written once a player has 10 rated games; it projects
+`username` and `rated_games`, never an email. To add it to live tables, in this
+order: `terraform apply` and wait until the index is `ACTIVE`, then with admin
+credentials run `node scripts/backfillRecords.js` in `data-service/` (it adds
+to each player's win / loss / draw totals the finished games on their
+`closed_games` list that are still in `chess_db`, and sets `board` for 10+ rated
+games; AI games the TTL already deleted are gone and not counted, and a finished
+game left on `open_games` is not counted), then deploy the data service and
+server straight away. If the run fails part way, run it again until it finishes
+before deploying: players already done are marked `record_backfilled` and
+skipped. Games that end between the backfill and the deploy are missed. Never run
+the backfill after the deploy: those games, and every game of a player who
+signed up since the first run (their row has no `record_backfilled` mark), are
+already counted as they ended and would be counted twice.
+
 ### Moving the tables to us-west-2
 
 Done in October 2026 (#246): Terraform made new, empty tables in us-west-2, next

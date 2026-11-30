@@ -505,6 +505,20 @@ function searchUsernames(prefix) {
 }
 
 /**
+ * @description A player's profile by username: { status: 200, player_id, username, rating, record, games, rating_history } | { status: 404 }
+ */
+function retrieveProfile(username) {
+	return call("GET", `/users/profile/${encodeURIComponent(username)}`);
+}
+
+/**
+ * @description The highest rated players with 10+ rated games, { status: 200, players: [{ username, rating, rated_games }] }
+ */
+function retrieveLeaderboard() {
+	return call("GET", "/users/leaderboard");
+}
+
+/**
  * @description The requester's friends and requests, { status: 200, friends, sent, received }, each list
  * [{ player_id, username }]
  */
@@ -533,6 +547,8 @@ function deleteUser() {
 module.exports = {
 	findUsername,
 	searchUsernames,
+	retrieveProfile,
+	retrieveLeaderboard,
 	retrieveFriends,
 	changeFriend,
 	timeouts,

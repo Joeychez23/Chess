@@ -390,6 +390,25 @@ export async function getFriends(userUrl) {
 }
 
 /**
+ * @description A player's profile (GET /api/user/profile/:username), never an email or id
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @param  {[string]} username [their username]
+ * @return {[object]} response [{ status: 200, username, is_me, rating, record, recent_games, rating_history } | { status: 404, message }]
+ */
+export async function getProfile(userUrl, username) {
+	return request(`${userUrl}/profile/${encodeURIComponent(username)}`);
+}
+
+/**
+ * @description The top rated players (GET /api/user/leaderboard)
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @return {[object]} response [{ status: 200, players: [{ rank, username, rating, rated_games }] }]
+ */
+export async function getLeaderboard(userUrl) {
+	return request(`${userUrl}/leaderboard`);
+}
+
+/**
  * @description One friend action on the player holding a username (POST /api/user/friends/:action)
  * @param  {[string]} userUrl [user api, "/api/user"]
  * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove"]

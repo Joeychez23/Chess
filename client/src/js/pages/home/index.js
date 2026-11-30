@@ -31,7 +31,7 @@ const {
 const {
 	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn,
 } = require("./invites.js");
-const { handleAddFriend, loadFriends } = require("./friends.js");
+const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -132,12 +132,25 @@ async function startHome() {
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
 	if (name) { welcome.innerText = `Welcome back, ${name}`; }
 	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
+	if (sessionUser.username) { document.getElementById("menuProfile").href = `/u/${encodeURIComponent(sessionUser.username)}`; } // Until then the item goes to /settings, where a username is picked
 	// One GET /levels for both, Card Guy's by Elo only
 	const levelsLoaded = Promise.all([loadLevels(CHESS_URL, aiLevelSelect), loadLevels(CHESS_URL, cardsLevelSelect, false)]);
 	const homeDrawn = refreshHome(true);
 	const settingsUsed = useSettings(levelsLoaded, homeDrawn);
 	watchGames(refreshHome); // Invites & friend games change without a reload
+	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
+	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
 	showPageWhenDrawn([levelsLoaded, homeDrawn, settingsUsed]);
+}
+
+/**
+ * @description The username a profile's Challenge button asked Home to invite (/?challenge=<username>)
+ * @param  {[string]} search [window.location.search]
+ * @return {[string]} username [null when there's none, or it couldn't be a username]
+ */
+function challengeName(search) {
+	const username = new URLSearchParams(search).get("challenge");
+	return username && validateUsername(username) ? username : null;
 }
 
 /**
