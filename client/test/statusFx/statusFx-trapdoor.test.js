@@ -87,10 +87,10 @@ test("the shut jaws swing up & close around a piece's foot, not through it (the 
 	fx.dispose();
 });
 
-test("the trap lies over the board's marks: the grid, Marked's glow & every tile highlight (0.02 + i * 0.002, up to 0.034)", () => {
+test("the trap lies over the board's marks: the grid, Marked's glow & every tile highlight (0.02 + i * 0.002, up to 0.036)", () => {
 	const opts = setup();
 	const fx = trapdoor.create(null, opts);
-	assert.ok(opts.squareRoot.children[0].position.y > 0.034);
+	assert.ok(opts.squareRoot.children[0].position.y > 0.036);
 	fx.dispose();
 });
 

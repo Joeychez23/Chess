@@ -53,6 +53,7 @@ const STUBS = {
 	"../../pages/utils/confirm.js": "export function confirmPress() { return true; }",
 	"../../pages/utils/menuItem.js": "const S = globalThis.__F10; export function setUnavailable() {} export function setFill() {} export function stopFill() {} export function isBusy() { return false; } export function fillThenGo(btn, href) { S.calls.push(['go', href]); }",
 	"../renderer/index.js": "export function monitorState3D() { return 'off'; }",
+	"../premove/index.js": "export function clearPremove() {}",
 	"./index.js": "const S = globalThis.__F10; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, nav = {}, optResumeBtn = {}, optHomepageBtn = {}, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, socketHandlers = {}, optExitBtn = {}; export function moveInFlight() { return false; }",
 	"./offers.js": "const S = globalThis.__F10; export function showGameOver(r) { S.calls.push('gameOver'); } export const optTakebackBtn = {}, optDrawBtn = {};",
 };

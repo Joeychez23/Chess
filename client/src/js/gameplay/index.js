@@ -32,6 +32,7 @@ const {
 } = require("./input/index.js");
 const { handleKeyPress, handleCardKey } = require("./input/keys.js"); // The keyboard & remote-only mode
 const { setInitialData, loadReadOnly, startSlide } = require("./moves/index.js"); // Loads the game from the server (to play, or read-only)
+const { dropPremovePicker } = require("./premove/clicks.js"); // Closes a premove's open promotion picker when the AI's move starts to slide in
 const { startCards } = require("./cards/flow.js"); // A Chess Cards game runs there instead
 const { getCardsGame } = require("./cards/api.js"); // & loads from the card routes
 const { listenersFor } = require("./input/modes.js"); // Which listeners go on: the mouse, remote-only mode or the read-only board
@@ -249,7 +250,8 @@ async function startGame(view) {
 /* ################################################################ */
 
 /**
- * @description Asks the server for the AI's move & starts its slide. No frames are drawn while the server picks the move
+ * @description Asks the server for the AI's move & starts its slide. While the server picks the move renderLoop only draws what the
+ * player does (a premove), it never asks for a second move
  */
 async function startAiSlide() {
 	aiThinking = true;
@@ -261,6 +263,7 @@ async function startAiSlide() {
 		const played = validateState.move(game.moveObj);
 		sayLine(momentFor(played, validateState, game.playerColor == "w" ? "b" : "w")); // A capture, check or mate
 		clearStatus("ai");
+		dropPremovePicker(game); // A premove's open picker closes so the slide draws & lands (Decision 4)
 		startSlide(game.moveObj.from, game.moveObj.to); // Stops any other slide
 		game.aiTurn = false;
 	} catch (err) {
@@ -330,7 +333,14 @@ function fadeInOn3D() {
  * Asks for the next frame only while there's more to draw, setting refresh, currSlide or restartSlide starts it again
  */
 async function renderLoop() {
-	if (aiThinking) { return; } // startAiSlide asks for the next frame below when it's done
+	if (aiThinking) { // The server is picking the AI's move (startAiSlide asks for the next frame when it's done)
+		// Only what the player does meanwhile is drawn: a piece picked up for a premove, its squares & the queued premove's highlight (#82)
+		if (game.refresh && !game.boardReset && !game.restartSlide) {
+			drawBoard();
+			game.refresh = false;
+		}
+		return;
+	}
 	try {
 		if (game.restartSlide) { // Restart & rematch: the pieces slide home
 			drawRestartSlide();

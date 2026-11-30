@@ -34,6 +34,7 @@ export const HIGHLIGHTS = { // highlight() KINDS: [color, opacity], LATER KINDS 
 	legal: [0xFFEA00, 0.35],
 	capture: [0xFF3B30, 0.45],
 	hint: [0x55C8FF, 0.45],
+	premove: [0x3D8BFF, 0.45], // THE QUEUED PREMOVE'S TWO SQUARES: AFTER last, legal, capture & hint SO IT STAYS ON TOP OF THEM
 	check: [0xFF0000, 0.55],
 	cards: [0xFFEA00, 0.35], // A CHESS CARDS PLAY'S NEXT SQUARES (highlightSquares), LIKE legal
 	cardFocus: [0xFFC83D, 1], // ITS KEYBOARD SQUARE: A RING LIKE focus

@@ -9,6 +9,8 @@ const { game, chessInst } = require("../state/index.js");
 const { stepBetween, tileToSquare } = require("../utils/index.js");
 const { pickable } = require("../three/pointer/hoverRules.js"); // The pieces the 3D hover fades for. No three.js in it
 const { capturesAt } = require("../captures/index.js");
+const { canPremoveNow } = require("../premove/index.js");
+const { premoveMarks } = require("../premove/marks.js"); // The held piece's & the queued premove's 3D marks
 const { Chess } = require("chess.js");
 const statusPref = require("../cards/statusPref.js"); // How a Chess Cards piece's statuses show: effects or badges (three/statusFx)
 const rendererState = require("./renderer.state.js");
@@ -87,20 +89,24 @@ function syncMarks3D() {
 /**
  * @description The squares the 2D board highlights, by 3D highlight kind: the opponent's last move, the hint, the king in check
  * and the held piece's moves (captures apart), like drawLastMove, drawHint, the check highlight and checkAvailableMoves. focus is
- * the keyboard's (remote-only mode's) selected square while the menu is closed: 2D only lifts the piece on it, 3D needs a visible ring
- * @return {[object]} { last, hint, check, legal, capture, focus } [lists of squares]
+ * the keyboard's (remote-only mode's) selected square while the menu is closed: 2D only lifts the piece on it, 3D needs a visible ring.
+ * premove is the queued premove's two squares; a piece held for one shows its premove squares as legal (premove/marks.js)
+ * @return {[object]} { last, hint, check, legal, capture, focus, premove } [lists of squares]
  */
 function marks3D() {
-	const marks = { last: game.lastOpponentMove || [], hint: game.hint || [], check: [], legal: [], capture: [], focus: [] };
+	const held = heldPiece();
+	const { premove, legal, capture } = premoveMarks({
+		chess: chessInst,
+		premove: game.premove,
+		held: held && !game.currPromotion ? held.square : null,
+		premoving: canPremoveNow(),
+	});
+	const marks = { last: game.lastOpponentMove || [], hint: game.hint || [], check: [], legal, capture, focus: [], premove };
 	const keyboard = game.keyboardTile && !game.menuToggled && tileToSquare(game.keyboardTile.x, game.keyboardTile.y, game.viewColor);
 	if (keyboard) { marks.focus.push(keyboard); }
 	if (chessInst.isCheck()) {
 		const king = chessInst.board().flat().find((piece) => piece && piece.type === "k" && piece.color === chessInst.turn());
 		if (king) { marks.check.push(king.square); }
-	}
-	const held = heldPiece();
-	if (held && !game.currPromotion) {
-		chessInst.moves({ square: held.square, verbose: true }).forEach((move) => marks[move.captured ? "capture" : "legal"].push(move.to));
 	}
 	return marks;
 }
@@ -170,25 +176,28 @@ function leftOrRight(from, to) {
 }
 
 // The squares the player can pick a piece up from in a normal game, null while they can't act: the 3D hover only fades covering
-// pieces for those. The player's colour, not game.viewColor: Flip Board only turns the camera
+// pieces for those. The player's colour, not game.viewColor: Flip Board only turns the camera. On the opponent's turn while a
+// premove may be queued too (the board stays locked for the opponent's move then)
 function pickable3D(fen) {
-	const open = !game.gameOver && game.response?.state !== "CLOSED" && !game.readOnly && !game.opposingMove && !game.currPromotion;
-	const key = `${fen}|${game.playerColor}|${open}`;
+	const premove = canPremoveNow();
+	const open = !game.gameOver && game.response?.state !== "CLOSED" && !game.readOnly && (!game.opposingMove || premove) && !game.currPromotion;
+	const key = `${fen}|${game.playerColor}|${open}|${premove}`;
 	if (key !== pickableKey) {
 		pickableKey = key;
-		pickableNow = pickable({ board: chessInst.board(), player: game.playerColor, turn: chessInst.turn(), open });
+		pickableNow = pickable({ board: chessInst.board(), player: game.playerColor, turn: chessInst.turn(), open, premove });
 	}
 	return pickableNow;
 }
 
 /**
  * @description The piece the player holds, as the 2D board lifts it: picked up by a click (clickedTile) or pressed
- * (mousedownTile, the press is still down so it drags). Nothing once the board is locked for the move just sent (opposingMove)
+ * (mousedownTile, the press is still down so it drags). Nothing once the board is locked for the move just sent (opposingMove),
+ * unless a premove may be queued: a piece held for one is lifted like any other
  * @return {[object|null]} { square, dragging } [its square ("e2"), null when nothing is held]
  */
 function heldPiece() {
 	const tile = game.mousedownTile || game.clickedTile;
-	if (!tile || game.opposingMove) { return null; }
+	if (!tile || (game.opposingMove && !canPremoveNow())) { return null; }
 	const square = tileToSquare(tile.originX, tile.originY, game.viewColor);
 	return square ? { square, dragging: Boolean(game.mousedownTile) } : null;
 }

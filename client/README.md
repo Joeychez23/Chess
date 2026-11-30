@@ -189,8 +189,9 @@ client/
     layout/index.js          renderBoard(): sizes the canvas & board to the window, draws the table, board & coordinates; resize
     draw/index.js            drawScreen (handleInitialData): pieces, highlights, slides, taken piece trays & material count, right-click marks & arrows, which way pieces face
     animate/index.js         stepSlide(): where a sliding piece is from the time, knight hop height, the pieces sliding home after Restart & Rematch
-    input/index.js           Mouse, touch & remote-only mode handlers
+    input/index.js           Mouse, touch & remote-only mode handlers. On the opponent's turn a drop queues a premove instead of sending a move
     input/modes.js           listenersFor(): which listeners go on for the mouse, remote-only mode & the read-only board (no page state, the server tests run it)
+    premove/                 Premoves (#82): rules.js (when one can be queued, where a piece can be premoved, whether it plays), queue.js (the one queued move: queue, clear, fire), clicks.js (what a click does while one can be queued), marks.js (the 3D board's squares), index.js (queue.js on the page's state). No page state in the first four, the client tests run them
     moves/index.js           Loads the game, sends the player's moves, finishes the AI's & a friend's (socket move event), refreshData()
     menu/index.js            Menu buttons, draw offers, Forfeit / Restart / Rematch (loads the new board in place), game over, socketHandlers
     status/index.js          The play page's message area (#gameStatus): refused moves, lost connection, server or AI not answering

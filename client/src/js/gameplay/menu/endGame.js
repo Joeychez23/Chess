@@ -12,6 +12,7 @@ const { confirmPress } = require("../../pages/utils/confirm.js"); // FORFEIT & L
 const { setUnavailable, setFill, stopFill, isBusy, fillThenGo } = require("../../pages/utils/menuItem.js"); // THE MENU ITEMS' STATES, LIKE THE OTHER PAGES
 const { monitorState3D } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE GAME ENDED, SHARED WITH HOME'S FINISHED GAMES
+const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
 import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
 import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
 
@@ -40,6 +41,7 @@ export async function handleRestart(e) {
 	if (!game.ai) { return await handleRematch(); }
 	const fromPieces = getRestartPieces(true); // WHERE THE PIECES ARE NOW, THEY SLIDE HOME FROM HERE
 	game.boardReset = true; // STOP DRAWING, THE OLD BOARD STAYS ON SCREEN UNDER THE MENU WHILE THE NEW ONE LOADS
+	clearPremove(); // NEVER PLAYED INTO THE NEW GAME
 	game.refresh = false;
 	optBtn.style.display = "none"
 	setRestartLoading(0.15); // "Loading" & THE FILL
@@ -313,6 +315,7 @@ export async function loadRematch(newGameId) {
 	history.replaceState(null, "", `/play/${game.GAME_ID}`); // THE URL FOLLOWS THE REMATCH
 	endRematchWait();
 	game.boardReset = true; // STOP DRAWING, THE OLD BOARD STAYS ON SCREEN WHILE THE NEW ONE LOADS
+	clearPremove(); // NEVER PLAYED INTO THE NEW GAME
 	game.refresh = false;
 	optBtn.style.display = "none"
 	setRestartLoading(0.5); // "Loading" & THE FILL (THE MENU IS OPEN AFTER A GAME ENDS), "Forfeit" WHEN THE SLIDE IS DONE

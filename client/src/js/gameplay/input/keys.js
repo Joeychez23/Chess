@@ -4,6 +4,8 @@ const { isCameraGesture, onCardPick } = require("../renderer/index.js"); // IS A
 const { validateMove, refreshData } = require("../moves/index.js"); // SENDS THE PLAYER'S MOVE, RESETS THE BOARD TO A SERVER GAME
 const { openMenu } = require("../menu/index.js"); // REMOTE-ONLY MODE OPENS THE MENU
 const { menuItems, itemForKey } = require("../../pages/utils/nav.js"); // THE MENU'S ITEMS, READ FROM THE PAGE
+const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js"); // A MOVE MADE NOW IS QUEUED (THE OPPONENT'S TURN), NOT PLAYED
+const { promotionPick } = require("../premove/clicks.js"); // WHETHER THE OPEN PICKER'S PIECE QUEUES A PREMOVE, IS DROPPED OR SENDS THE PLAYER'S MOVE
 const { CARD_ORDER, nextCard } = require("../three/cardLayout.js"); // THE PROMOTION CARDS' ORDER & HOW THE ARROWS WALK THEM (NO three.js IN IT: THE 3D CHUNK STAYS LAZY)
 import { optBtn, handleCanvasClick } from "./index.js";
 
@@ -100,11 +102,12 @@ export async function handleKeyPress(e) {
 			for (let i = 0; i < game.tiles.length; i++) {
 				let tile = game.tiles[i];
 				tile.isHovering = false;
-				tile.isHovering = (!tile.isSliding) && (remoteNavBox.x == tile.originX && remoteNavBox.y == tile.originY) && ((tile.color == game.playerColor || !tile.color)) && (!game.opposingMove && !game.menuToggled)
+				tile.isHovering = (!tile.isSliding) && (remoteNavBox.x == tile.originX && remoteNavBox.y == tile.originY) && ((tile.color == game.playerColor || !tile.color)) && ((!game.opposingMove || canPremoveNow()) && !game.menuToggled)
 			}
 		}
 
-		if (code == 27 && !game.menuToggled) { // ESCAPE (THE ZOOMED MONITOR KEEPS ITS OWN): DROP THE 3D RING & ITS HOVER UNTIL THE NEXT KEY
+		if (code == 27 && !game.menuToggled) { // ESCAPE (THE ZOOMED MONITOR KEEPS ITS OWN): DROP THE 3D RING & ITS HOVER UNTIL THE NEXT KEY, & CANCEL A QUEUED PREMOVE
+			clearPremove();
 			game.tiles.forEach((tile) => { tile.isHovering = false; });
 			game.keyboardTile = null;
 			game.refresh = true;
@@ -172,12 +175,23 @@ export async function handleKeyPress(e) {
 // Promotion Cards
 /* ---------------------------------------------------------------- */
 /**
- * @description Finishes the player's pawn move with the piece they picked: the flat picker's tile or the 3D room's card
+ * @description Finishes the player's pawn move with the piece they picked: the flat picker's tile or the 3D room's card. A premove's
+ * picker (holdPremovePromotion, game.premovePromotion) queues it with the piece, or drops it once the opponent's move is landing:
+ * nothing is sent & game.moveObj (the opponent's move) is never touched
  * @param  {[string]} type [the piece, "q", "r", "b" or "n"]
  */
 export async function choosePromotion(type) {
-	if (!game.currPromotion) { return; } // ALREADY PICKED: A SECOND CLICK BEFORE THE NEXT FRAME MUST NOT SEND THE MOVE AGAIN
+	if (!game.currPromotion) { return; } // ALREADY PICKED, OR THE OPPONENT'S MOVE LANDED & CLOSED IT (refreshData): A SECOND CLICK BEFORE THE NEXT FRAME MUST NOT SEND THE MOVE AGAIN
 	if (game.cardGame) { return require("../cards/flow.js").promote(type); } // A CHESS CARDS MOVE CARD'S PROMOTION: ITS PLAY IS SENT, NOT A CHESS MOVE. HERE, NOT ABOVE: flow.js REACHES THE MENU, WHICH REQUIRES THIS FILE
+	const held = game.premovePromotion;
+	const pick = promotionPick(held, canPremoveNow());
+	if (pick !== "send") { // A PREMOVE'S PICKER
+		game.premovePromotion = null;
+		game.currPromotion = false;
+		game.refresh = true;
+		if (pick === "queue") { queuePremove({ from: held.from, to: held.to, promotion: type }); }
+		return;
+	}
 	game.revert = game.response;
 	try { // TEST MOVE CLIENT SIDE TO JUSTIFY SERVER CALL
 		game.moveObj.promotion = type;
@@ -185,6 +199,12 @@ export async function choosePromotion(type) {
 		await validateMove();
 	} catch (err) { console.log(err); game.opposingMove = false; return refreshData(game.revert); }
 }
+/**
+ * @description The promotion picker opens for a premove's pawn (input/index.js dropPremove): choosePromotion queues this move with the piece picked
+ * @param  {[object]} move [{ from, to }]
+ */
+export function holdPremovePromotion(move) { game.premovePromotion = { from: move.from, to: move.to }; } // FORGOTTEN WHEN THE PICKER CLOSES (refreshData, putDownPremove, THE OPPONENT'S LANDING) OR A NEW BOARD LOADS
+
 onCardPick(choosePromotion); // THE 3D BOARD'S CARDS CALL IT. input ALREADY REQUIRES THE RENDERER, SO THIS ADDS NO CYCLE
 
 /**
