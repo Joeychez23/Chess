@@ -20,6 +20,7 @@ const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
 const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // The message area on the play page
 const { showBot, sayLine } = require("../bots/say.js"); // The AI's bot beside the board
 const { setMoves, addMove, showOpening } = require("../movelist/index.js"); // The move list panel & the opening under it
+const { clearPremove } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
 import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
 
 /* ---------------------------------------------------------------- */
@@ -34,6 +35,8 @@ import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
  * @return {[boolean]} false [the game couldn't be loaded]
  */
 export async function setInitialData(loaded) {
+	clearPremove(); // A new board (reload, restart, rematch, a takeback): never played into it
+	game.premovePromotion = null; // & a premove's picker held for the old board
 	if (!loaded && game.PLAYER_ID === game.GAME_ID && game.PLAYER_ID && game.GAME_ID) { // A guest (a guest's player id is their game id)
 		game.response = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
 		if (!game.response?.game_board) { // No game yet: a new game against the AI
@@ -286,6 +289,12 @@ export async function validateMove() {
 		game.opposingMove = true; // Lock the board
 		const moveObj = game.moveObj;
 		const playedMove = chessInst.move(moveObj); // The local board first so it draws right away (throws if it's not legal)
+		for (let i = 0; i < game.tiles.length; i++) { // Every piece down: a dropped promotion's pawn stays picked up until here
+			game.tiles[i].isClicked = false;
+			game.tiles[i].isMousedown = false;
+		}
+		game.clickedTile = false;
+		game.mousedownTile = false;
 		game.annotations = []; // Any move clears the marks & arrows
 		game.hint = null; // & the hint
 		if (game.playerColor == 'w') { // Keep the local knight & piece lists in step until the server's come back
@@ -404,6 +413,8 @@ export async function validateMove() {
 
 		if (game.ai) {
 			game.tiles = await setTiles();
+			game.clickedTile = false; // A piece picked up or dragged during the save was on the old tiles
+			game.mousedownTile = false;
 			game.refresh = true;
 			game.aiTimer = setTimeout(function () { // The AI moves half a second later (renderLoop)
 				game.aiTurn = true;
@@ -414,6 +425,7 @@ export async function validateMove() {
 		else { return refreshData(game.response); } // A friend game: the socket says when they move
 	} catch (err) {
 		console.log(err);
+		clearPremove(); // Queued on top of a move that never went through
 		game.opposingMove = false;
 		game.mousedownTile = false;
 		game.clickedTile = false;
@@ -434,6 +446,7 @@ function moveFailed(response) {
 	}
 	else { showStatus("move", "That move wasn't accepted. The board was reset.", MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board
+	clearPremove(); // Queued on top of the move that was turned down
 	game.opposingMove = false;
 	game.mousedownTile = false;
 	game.clickedTile = false;
@@ -456,6 +469,7 @@ export function refreshData(response) {
 		game.clickedTile = false;
 		game.mousedownTile = false;
 		game.currPromotion = false;
+		game.premovePromotion = null; // The picker it was held for closed
 		game.currSlide = false;
 		game.slideStart = false;
 		game.refresh = true;
@@ -478,6 +492,8 @@ export function refreshData(response) {
  * dragged piece, an open promotion picker or the player's pawn sliding to the last rank (no piece is chosen yet). In a
  * Chess Cards game the card being played goes down.
  * Any other slide of the player's lands & is sent, the click committed it. A move already sent & the opponent's slides stay.
+ * On the opponent's turn a piece picked up for a premove or a premove's open picker goes down & the board stays locked (a queued
+ * premove stays).
  * !NOTE: opposingMove is also true during the player's own slide, so the sliding piece's color says whose slide it is
  */
 export function revertUnfinishedMove() {
@@ -485,11 +501,29 @@ export function revertUnfinishedMove() {
 	// A Chess Cards game: the card being played goes down (& its promotion cards go back).
 	// Required here, not at the top: flow.js reaches the menu, which requires this file
 	if (game.cardGame) { return require("../cards/flow.js").putDown(); }
-	// The turn check: a dropped promotion keeps clickedTile after it's sent
+	if (chessInst.turn() !== game.playerColor) { return putDownPremove(); }
+	// The turn check: a move being saved isn't the player's turn (validateMove puts its piece down too)
 	const heldPiece = !game.opposingMove && (game.clickedTile || game.mousedownTile);
 	const promotionSlide = game.currSlide && game.moveObj.promotion && !game.moveObj.typed
 		&& game.tiles.some(function (tile) { return tile.isSliding && tile.color == game.playerColor; });
 	if (!heldPiece && !game.currPromotion && !promotionSlide) { return; }
 	game.opposingMove = false; // Still the player's turn
 	refreshData(game.response);
+}
+
+/**
+ * @description The opponent's turn: a piece held for a premove goes back to its square & a premove's open picker closes. Not
+ * refreshData: the opponent's move may be sliding in, & the board stays locked
+ */
+function putDownPremove() {
+	if (!game.clickedTile && !game.mousedownTile && !game.currPromotion) { return; }
+	for (let i = 0; i < game.tiles.length; i++) {
+		game.tiles[i].isClicked = false;
+		game.tiles[i].isMousedown = false;
+	}
+	game.clickedTile = false;
+	game.mousedownTile = false;
+	game.currPromotion = false;
+	game.premovePromotion = null; // The picker it was held for closed
+	game.refresh = true;
 }

@@ -96,6 +96,7 @@ const STUBS = {
 			const s = side == 'right' ? 'Right' : 'Left';
 			game[color + 'KnightImg'] = color + s + 'KnightImg'; game[color + 'KnightShdw'] = color + s + 'KnightShdw'; game[color + 'KnightRefl'] = color + s + 'KnightRefl';
 		}`,
+	"../premove/index.js": "export function canPremoveNow() { return Boolean(globalThis.__DRAW.premoveOpen); }",
 	"./taken.js": "const G = globalThis.__DRAW; export function setTakenPieceArr(c) { G.log.push(['setTakenPieceArr', c]); return ['taken-' + c]; } export function renderTakenPieces(t, c, b) { G.log.push(['renderTakenPieces', t, c, b.length]); }",
 };
 
@@ -379,3 +380,68 @@ for (const [name, run] of Object.entries(SCENARIOS)) {
 		assert.equal(hash, HASHES[name], `${name} frames hash ${hash}: the frames drew something else`);
 	});
 }
+
+/* ---- premoves: what is drawn, checked on the calls (not hashed) ---- */
+
+/** The squares (screen column, row) a fill or image at the given alpha & color landed on in this log */
+function filledTiles(entries) {
+	const tiles = [];
+	for (const [name, ...args] of entries) {
+		if (name !== "ctx.fillRect") continue;
+		tiles.push({ x: (args[0] - 13) / 80, y: (args[1] + 7 - 17) / 70 });
+	}
+	return tiles;
+}
+
+test("a queued premove fills its two squares blue, from either side of the board", async () => {
+	for (const [view, expected] of [["w", [{ x: 6, y: 7 }, { x: 5, y: 5 }]], ["b", [{ x: 1, y: 0 }, { x: 2, y: 2 }]]]) {
+		reset(OPEN, view, { premove: { from: "g1", to: "f3" } });
+		G.log.length = 0;
+		await frame("premove " + view);
+		const fills = G.log.filter(([name]) => name === "ctx.fillRect");
+		assert.deepEqual(filledTiles(fills), expected, view);
+		const colors = G.log.filter(([name]) => name === "ctx.fillStyle=").map(([, value]) => value);
+		assert.ok(colors.includes("#3D8BFF"), view);
+		assert.ok(G.log.some(([name, value]) => name === "ctx.globalAlpha=" && value === 0.45), view);
+	}
+});
+
+test("no premove, no blue squares", async () => {
+	reset(OPEN, "w");
+	G.log.length = 0;
+	await frame("no premove");
+	assert.equal(G.log.filter(([name]) => name === "ctx.fillRect").length, 0);
+});
+
+test("a piece held for a premove shows its premove squares, not its legal moves", async () => {
+	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true });
+	G.premoveOpen = true;
+	try {
+		const q = tileIndex("g1");
+		G.game.clickedTile = { type: "n", square: "g1", color: "w" };
+		G.game.tiles[q].isClicked = true;
+		G.log.length = 0;
+		await frame("held for a premove");
+		assert.equal(G.log.some(([name]) => name === "chess.moves"), false);
+		const dots = G.log.filter(([name, image]) => name === "ctx.drawImage" && image === "img:moveHighlight")
+			.map(([, , x, y]) => ({ x: (x - 13) / 80, y: (y + 7 - 17) / 70 }));
+		assert.deepEqual(dots.sort((a, b) => a.y - b.y || a.x - b.x), [{ x: 5, y: 5 }, { x: 7, y: 5 }, { x: 4, y: 6 }]); // f3, h3 & e2
+	} finally { G.premoveOpen = false; }
+});
+
+test("the opponent's slide lands and is drawn once a premove's picker is dropped", async () => {
+	const { dropPremovePicker } = require("../../src/js/gameplay/premove/clicks.js");
+	for (const [from, to] of [["e7", "e5"], ["c8", "f5"]]) {
+		reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true, currPromotion: true, premovePromotion: { from: "a7", to: "a8" } });
+		const q = slide(from, to, 1);
+		G.log.length = 0;
+		await frame(`premove picker open, ${from}-${to} landed`);
+		assert.equal(G.log.some(([name]) => name === "landSlide"), false, "the picker holds the slide (the freeze it is dropped for)");
+		const pickerImages = G.log.filter(([name]) => name === "ctx.drawImage").length;
+		dropPremovePicker(G.game);
+		G.log.length = 0;
+		await frame(`premove picker dropped, ${from}-${to}`);
+		assert.ok(G.log.some(([name, index]) => name === "landSlide" && index === q), `${from}-${to} lands`);
+		assert.ok(G.log.filter(([name]) => name === "ctx.drawImage").length > pickerImages + 16, "the board's pieces are drawn again");
+	}
+});

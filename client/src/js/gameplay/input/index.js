@@ -19,9 +19,12 @@ const { tileToSquare, squareToTile, toggleAnnotation } = require("../utils/index
 const { currentView, VIEWS, squareUnder3D, isCameraGesture, monitorState3D } = require("../renderer/index.js");
 const { validateMove, refreshData } = require("../moves/index.js");
 const { closeMenu } = require("../menu/index.js");
+// A move made now is queued (the opponent's turn), not played: queues, cancels it & what a click does then
+const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js");
+const { premoveDrop, clickCancels, opponentSliding } = require("../premove/clicks.js");
 // Only the order: cardLayout.js has no three.js in it, so the 3D chunk stays lazy
 const { CARD_ORDER } = require("../three/cardLayout.js");
-import { choosePromotion, remoteNavBox } from "./keys.js";
+import { choosePromotion, remoteNavBox, holdPremovePromotion } from "./keys.js";
 
 export const optBtn = document.getElementById("optBtn"); // Menu button (3 lines, top right), opens the menu
 
@@ -100,7 +103,9 @@ function squareUnder(e) {
  * @description If piece is clicked, based on new positions or if piece is set back in original position, etc...
  * While promoting, a click on a piece in the picker finishes the move. Otherwise a click on the player's piece picks it up
  * (or puts it back down on its own square), a click on another square slides the picked up piece there & a dragged piece
- * is dropped where it's let go. Mouse up, touch end & remote-only mode's enter all end up here
+ * is dropped where it's let go. Mouse up, touch end & remote-only mode's enter all end up here.
+ * While a premove may be queued (canPremoveNow, the opponent's move may be sliding in) a drop queues it (dropPremove) & a click
+ * with nothing in hand off the player's pieces cancels the queued one
  */
 export async function handleCanvasClick(e) {
 	e.preventDefault();
@@ -126,7 +131,6 @@ export async function handleCanvasClick(e) {
 	}
 
 	if (game.currPromotion) { // Look for a click on a piece in the picker
-		game.revert = game.response;
 		let takenPieces // The picker (drawScreen puts it in this list while promoting)
 		if (game.playerColor == 'w') { takenPieces = game.bTakenPieces }
 		else if (game.playerColor == 'b') { takenPieces = game.wTakenPieces }
@@ -137,7 +141,7 @@ export async function handleCanvasClick(e) {
 				await choosePromotion(takenPiece.type);
 			}
 		}
-	} else if (!game.currSlide) {
+	} else if (!game.currSlide || canPremoveNow()) { // Not while the player's own piece slides
 		// Let go or clicked off the board: not a move, the piece goes back to its square
 		if (e.clientX !== undefined && !tileToSquare(game.tileX, game.tileY, game.viewColor)) {
 			for (let i = 0; i < game.tiles.length; i++) {
@@ -149,7 +153,11 @@ export async function handleCanvasClick(e) {
 			game.refresh = true;
 			return;
 		}
-		game.revert = game.response;
+		const clicked = game.tiles[game.tileY * 8 + game.tileX]; // The square's tile (tiles go row by row on screen)
+		const holding = game.tiles.some(function (tile) { return tile.isClicked; });
+		if (clickCancels({ premove: game.premove, holding, pieceColor: clicked?.color, playerColor: game.playerColor })) {
+			return clearPremove();
+		}
 		for (let i = 0; i < game.tiles.length; i++) {
 			let tile = game.tiles[i];
 			if (tile.isHovering && tile.type && tile.color == game.playerColor) { // Drag & drop, or a click on the hovered piece
@@ -163,6 +171,8 @@ export async function handleCanvasClick(e) {
 
 				// Dropped on a new square
 				if (tile.isClicked && tile.color == game.playerColor && (game.tileX != tile.originX || game.tileY != tile.originY)) {
+					if (canPremoveNow()) { return dropPremove(tile, game.tileX, game.tileY); }
+					game.revert = game.response; // Only on the player's turn: during their own save it's validateMove's copy
 					try { // Tested here first so a move that can't be played never reaches the server
 						game.moveObj = playerMove(game.playerColor, game.viewColor, tile); // { from, to } from where it was dropped
 						if (game.moveObj.promotion) { // A pawn on the last rank: open the picker
@@ -204,6 +214,8 @@ export async function handleCanvasClick(e) {
 							return;
 						}
 					}
+					if (canPremoveNow()) { return dropPremove(tile, game.tileX, game.tileY); }
+					game.revert = game.response; // Only on the player's turn: during their own save it's validateMove's copy
 					tile.x = game.tileX; // Clicked a square: slide the picked up piece there (the move is sent when it lands)
 					tile.y = game.tileY;
 					game.moveObj = playerMove(game.playerColor, game.viewColor, tile);
@@ -239,12 +251,47 @@ export async function handleCanvasClick(e) {
 	}
 };
 
+/**
+ * @description While a premove may be queued: the piece let go on a screen square is queued, opens the promotion picker (the piece
+ * picked is queued with it, choosePromotion) or goes back down. Nothing slides, is sent or unlocks the board, & every piece is put
+ * down on its own square
+ * @param  {[object]} tile [the held tile]
+ * @param  {[number]} x [screen column it was let go on]
+ * @param  {[number]} y [screen row]
+ */
+function dropPremove(tile, x, y) {
+	const move = playerMove(game.playerColor, game.viewColor, { ...tile, x, y }); // A copy: the tile isn't moved
+	const drop = premoveDrop(tile, move);
+	putDown();
+	if (drop === "queue") { queuePremove(move); }
+	if (drop === "picker") {
+		clearPremove(); // The new premove replaces the queued one from the moment its picker opens, picked or not (Decision 2)
+		if (opponentSliding(game.tiles, game.playerColor)) { return; } // Their move is already landing: the picker would hold it, nothing is queued (Decision 4)
+		holdPremovePromotion(move);
+		game.currPromotion = true;
+	}
+}
+
+// Every piece goes back down on its own square, nothing in hand
+function putDown() {
+	for (let i = 0; i < game.tiles.length; i++) {
+		const tile = game.tiles[i];
+		tile.isClicked = false;
+		tile.isMousedown = false;
+		if (tile.originX !== undefined && !tile.isSliding) { tile.x = tile.originX; tile.y = tile.originY; } // A drag or touch drop moved it
+	}
+	game.clickedTile = false;
+	game.mousedownTile = false;
+	game.refresh = true;
+}
+
 /* ---------------------------------------------------------------- */
 // On Mouse Move (hover)
 /* ---------------------------------------------------------------- */
 /**
  * @description Conditializes hover of piece based on color. Tracks the square under the mouse (tileX, tileY, a held piece
- * follows it) & sets isHovering on the player's piece under it, or on the promotion picker while promoting.
+ * follows it) & sets isHovering on the player's piece under it (on their turn or while a premove may be queued, never on the
+ * opponent's pieces), or on the promotion picker while promoting.
  * Asks for a new frame when the hover changes
  */
 export function handleMouseMove(e) {
@@ -272,14 +319,14 @@ export function handleMouseMove(e) {
 				}
 				if (takenPiece.color != game.playerColor && takenPiece.color) { game.refresh = true }
 			}
-		} else { // Hover the player's piece under the mouse (only on their turn, with the menu closed)
+		} else { // Hover the player's piece under the mouse (on their turn or while a premove may be queued, with the menu closed)
 			for (let i = 0; i < game.tiles.length; i++) {
 				let tile = game.tiles[i];
 				tile.isHovering =
 					(!tile.isSliding) &&
 					(tile.x === game.tileX && tile.y === game.tileY) &&
 					((tile.color == game.playerColor || !tile.color) || tile.isMousedown) &&
-					(!game.opposingMove && !game.menuToggled)
+					((!game.opposingMove || canPremoveNow()) && !game.menuToggled)
 				if (tile.isHovering || tile.isClicked) {
 					game.refresh = true;
 					offBoardRefresh = true;
@@ -341,7 +388,8 @@ export async function handleMouseDown(e) {
 /**
  * @description Sets positions based on mouse up event position. Lets go of the held piece. The click event comes right
  * after & handleCanvasClick() drops it on the square (a drag) or keeps it picked up (a quick click).
- * The right button finishes a mark (same square) or arrow (another square), letting go off the board cancels it
+ * The right button finishes a mark (same square) or arrow (another square), letting go off the board cancels it. With a premove
+ * queued it only cancels that
  */
 export async function handleMouseUp(e) {
 	e.preventDefault();
@@ -349,6 +397,10 @@ export async function handleMouseUp(e) {
 	window.removeEventListener("mouseup", releaseOffBoard); // Released on the board
 	if (isCameraGesture()) { return; } // The camera owns the pointer
 	if (e.button == 2) {
+		if (game.premove && !game.menuToggled) { // No mark or arrow (with the menu open the premove stays)
+			annotationStart = null;
+			return clearPremove();
+		}
 		const to = squareUnder(e);
 		if (annotationStart && to) {
 			game.annotations = toggleAnnotation(game.annotations, annotationStart, to);

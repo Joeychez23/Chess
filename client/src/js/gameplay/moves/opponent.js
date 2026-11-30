@@ -5,6 +5,8 @@ const { lastMoveBy } = require("../utils/index.js"); // A SIDE'S LAST MOVE
 const { showGameOver, syncDrawOffer, loadTakeback } = require("../menu/offers.js"); // THE GAME OVER SCREEN (CHECKMATE, DRAW OR FORFEIT), THE DRAW OFFER'S BUTTONS
 const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
+const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
+const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMOVE'S OPEN PROMOTION PICKER WHEN THEIR MOVE STARTS TO SLIDE IN
 import { startSlide, playMoveSound, refreshData } from "./index.js";
 
 const OPPONENT_RETRY_TIME = 5000; // ASKS FOR A FRIEND'S MOVE AGAIN AFTER THIS WHEN THE SERVER DIDN'T ANSWER (ms)
@@ -49,6 +51,7 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 			}
 
 			validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
+			dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
 			startSlide(game.moveObj.from, game.moveObj.to);
 		}
 	} catch (err) { console.log(err); }
@@ -73,13 +76,14 @@ function opponentMoveFailed(response) {
 /**
  * @description Updates board data on slide completion for opposing player (AI or friend). Plays the move sound, moves the
  * piece on the local board, knight list & piece list, then loads the saved game (the AI's came with its move, a friend game is fetched)
- * & gives the turn back to the player
+ * & gives the turn back to the player, then plays a queued premove
  * !NOTE: KEEP THE AWAIT ON THE AI LINE, WITHOUT IT refreshData() RESETS THE TILES WHILE THE FRAME IS STILL DRAWING
  * & A TAKEN PIECE CAN BE LEFT ON THE BOARD
  * @param  {[number]} index [tile that slid]
  */
 export async function updateOpponentStateSlide(index) {
 	try {
+		if (game.premovePromotion) { game.premovePromotion = null; game.currPromotion = false; } // A PREMOVE'S OPEN PICKER CLOSES, NOTHING IS QUEUED (DECISION 4)
 		playMoveSound();
 		game.tiles[index].xSlideTo = 0;
 		game.tiles[index].ySlideTo = 0;
@@ -143,6 +147,7 @@ export async function updateOpponentStateSlide(index) {
 		game.opposingMove = false;
 		refreshData(game.response);
 		if (game.response.state == "CLOSED") { showGameOver(game.response); } // CHECKMATE OR DRAW
+		setTimeout(firePremove); // A TICK LATER: THE LANDING IS MID-FRAME (SEE THE AWAIT ABOVE). A GAME THAT ENDED HAS NONE (showGameOver)
 	} catch (err) {
 		game.currSlide = false;
 		console.log(err);

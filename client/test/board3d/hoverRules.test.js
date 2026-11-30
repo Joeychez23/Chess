@@ -68,3 +68,10 @@ test("a fade turned round halfway takes half the time, & reduced motion takes no
 	assert.equal(fadeMs(half, FADE_OPACITY, false), FADE_OUT_MS / 2);
 	assert.equal(fadeMs(1, FADE_OPACITY, true), 0);
 });
+
+test("the player's pieces can be picked up on the opponent's turn while a premove may be queued", () => {
+	assert.deepEqual(pickable({ board, player: "w", turn: "b", open: true, premove: true }), ["e2", "a1"]);
+	assert.equal(pickable({ board, player: "w", turn: "b", open: true, premove: false }), null);
+	assert.equal(pickable({ board, player: "w", turn: "b", open: false, premove: true }), null);
+	assert.equal(pickable({ board, player: "w", turn: "b", open: false, premove: false }), null);
+});

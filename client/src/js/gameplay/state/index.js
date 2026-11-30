@@ -95,6 +95,8 @@ export const game = {
 	cards3D: false, // THE 3D ROOM HAS ITS DECK & CARDS: THEY ARE THE PROMOTION PICKER
 	cardFocus: null, // THE KEYBOARD'S PROMOTION CARD (INDEX IN queen, rook, bishop, knight ORDER), null FOR NONE
 	evalBarShown: false, // THE EVALUATION BAR IS ON SCREEN, THE MOVE LIST MAKES ROOM FOR IT (gameplay/analysis/index.js)
+	premove: null, // THE MOVE QUEUED WHILE THE OPPONENT IS TO MOVE (#82): { from, to, promotion } IN BOARD SQUARES, null FOR NONE (gameplay/premove)
+	premovePromotion: null, // A PREMOVE'S PAWN MOVE WHILE ITS PROMOTION PICKER IS OPEN: { from, to }, QUEUED WITH THE PIECE THAT'S PICKED (input/keys.js choosePromotion), null OTHERWISE
 	annotations: [], // THE PLAYER'S RIGHT-CLICK MARKS & ARROWS { from, to } IN BOARD SQUARES (from == to IS A MARK), DRAWN BY drawAnnotations()
 	tiles: setTiles(), // 64 TILE STATES IN SCREEN ORDER (ROW * 8 + COLUMN), FILLED WITH THE PIECE ON EACH SQUARE WHILE DRAWING
 	startPieceCount: countStartPieces(), // { w, b } PIECES EACH SIDE STARTED WITH (THE STANDARD SET, OR A SET POSITION'S, setInitialData())

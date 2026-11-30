@@ -12,6 +12,7 @@ const { setUnavailable, setFill, stopFill } = require("../../pages/utils/menuIte
 const { offerFrom } = require("../monitor/data.js"); // PURE, NO DOM
 const { endMomentFor } = require("../bots/index.js"); // WHAT THE AI'S BOT SAYS WHEN THE GAME ENDS (#76)
 const { sayLine } = require("../bots/say.js"); // & SAYS IT BESIDE THE BOARD
+const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
 import { moveInFlight, optBtn, syncDeadline, optRestartBtn, optResumeBtn, openMenu } from "./index.js";
 import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, optReplayBtn, resultAnnouncement, resultDisplay, resultReason } from "./endGame.js";
 
@@ -327,6 +328,7 @@ export async function handleDeclineDraw(e) {
 export function showGameOver(result, onLoad) {
 	if (game.gameOver) { return; } // ALREADY SHOWN
 	game.gameOver = true;
+	clearPremove(); // NEVER PLAYED INTO A FINISHED GAME
 	game.result = result; // THE 3D ROOM'S MONITOR SHOWS IT (gameplay/renderer)
 	if (game.ai && !onLoad) { sayLine(endMomentFor(result, game.playerColor == "w" ? "b" : "w")); } // THE BOT WON OR LOST, A DRAW SAYS NOTHING
 	syncDeadline(null);
