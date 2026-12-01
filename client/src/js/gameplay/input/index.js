@@ -25,6 +25,8 @@ const { premoveDrop, clickCancels, opponentSliding } = require("../premove/click
 // Only the order: cardLayout.js has no three.js in it, so the 3D chunk stays lazy
 const { CARD_ORDER } = require("../three/cardLayout.js");
 import { choosePromotion, remoteNavBox, holdPremovePromotion } from "./keys.js";
+const { pickerPointTile } = require("./pickerHit.js"); // The tile under the pointer while the flat promotion picker is up, a picker piece's is its drawn art
+const { trayNudge } = require("../animate/index.js"); // How far a tray row is drawn below its row
 
 export const optBtn = document.getElementById("optBtn"); // Menu button (3 lines, top right), opens the menu
 
@@ -66,9 +68,14 @@ function pointerTile(e) {
 	return canvasTile(e);
 }
 
-// The screen column & row at the pointer on the 2D canvas
+// The screen column & row at the pointer on the 2D canvas, the picker piece's tray square while the flat picker is up
 function canvasTile(e) {
 	const point = getCanvasPoint(e);
+	if (game.currPromotion && !game.cards3D) {
+		const picker = (game.playerColor == 'w' ? game.bTakenPieces : game.wTakenPieces) || [];
+		const metrics = { tileWidth: game.tileWidth, tileHeight: game.tileHeight, xBoardOff: game.xBoardOff, yBoardOff: game.yBoardOff, xPieceOffset: game.xPieceOffset, yPieceOffset: game.yPieceOffset, nudge: trayNudge };
+		return pickerPointTile(point, picker, metrics) || OFF_3D_BOARD; // In a picker square but off its art: no tile, nothing picked
+	}
 	return {
 		x: Math.floor((point.x - game.xBoardOff) / game.tileWidth),
 		y: Math.floor((point.y - game.yBoardOff) / game.tileHeight)

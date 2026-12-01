@@ -33,7 +33,7 @@ const closedGames = (userId, ids) => poke("user_db", userId, { closed_games: { S
 test("a player with no games: starting rating, zero record, no history", async () => {
 	signIn("alice");
 	assert.deepEqual(await retrieveProfile("alice", "Alice"), { status: 200, player_id: "alice", username: "Alice",
-		rating: { rating: 1500, rated_games: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, message: "Profile: Alice" });
+		rating: { rating: 1500, rated_games: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, names: {}, message: "Profile: Alice" });
 });
 
 test("the record and rating come from the player's row", async () => {
@@ -98,6 +98,43 @@ test("a throttled game read asks again for the games it didn't get", async () =>
 	closedGames("alice", ["game1", "game2"]);
 	fakeDynamo.throttleBatchReads(1);
 	assert.deepEqual((await retrieveProfile("alice", "Alice")).games.map((item) => item.game_id.S), ["game2", "game1"]);
+});
+
+test("a profile carries its opponents' current usernames", async () => {
+	signIn("owner");
+	signIn("p");
+	poke("user_db", "p", { username: { S: "New" } });
+	await game("vsP", { white: "owner", black: "p" });
+	await connection.updateItem({ TableName: "chess_db", Key: { game_id: { S: "vsP" } }, UpdateExpression: "SET black_name = :old", ExpressionAttributeValues: { ":old": { S: "Old" } } });
+	await game("vsP2", { white: "p", black: "owner" }); // THE SAME OPPONENT AGAIN: ONE KEY
+	await game("vsGone", { white: "owner", black: "gone" }); // NO ROW
+	await game("vsAi", { white: "owner", black: "CHESS_AI" });
+	closedGames("owner", ["vsP", "vsP2", "vsGone", "vsAi"]);
+	const profile = await retrieveProfile("owner", "Owner");
+	assert.equal(profile.status, 200);
+	assert.deepEqual(profile.names, { p: "New" });
+});
+
+test("a profile still loads when the names can't be read", async () => {
+	signIn("owner");
+	signIn("p");
+	poke("user_db", "p", { username: { S: "New" } });
+	await game("vsP", { white: "owner", black: "p" });
+	closedGames("owner", ["vsP"]);
+	const dbClient = require("../../db/db.client.js");
+	const batchGetItem = dbClient.connection.batchGetItem;
+	dbClient.connection.batchGetItem = async (params) => {
+		if (params.RequestItems.user_db) { throw new Error("Throughput exceeds the current capacity of your table"); }
+		return batchGetItem.call(dbClient.connection, params);
+	};
+	try {
+		const profile = await retrieveProfile("owner", "Owner");
+		assert.equal(profile.status, 200);
+		assert.equal(profile.games.length, 1);
+		assert.ok(!Object.hasOwn(profile, "names"));
+	} finally {
+		dbClient.connection.batchGetItem = batchGetItem;
+	}
 });
 
 test("a row that is gone answers 404", async () => {

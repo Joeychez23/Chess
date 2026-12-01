@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, DEFAULT_POSITION } = require("chess.js");
-const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome } = require("../../src/js/gameplay/watch/rules.js");
+const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome, catchesUpOnJoin } = require("../../src/js/gameplay/watch/rules.js");
 
 const START = DEFAULT_POSITION;
 
@@ -81,6 +81,13 @@ test("a player skips only their own room events, a spectator hears them all", ()
 	assert.equal(othersEvent({ game_id: "1" }, "me"), true); // A TIMEOUT'S game-over
 	assert.equal(othersEvent({ game_id: "1", player_id: "them" }, null), true);
 	assert.equal(othersEvent({ game_id: "1" }, null), true);
+});
+
+test("a spectator fetches the game again after its first join", () => {
+	assert.equal(catchesUpOnJoin("watch-game", false), true);
+	assert.equal(catchesUpOnJoin("join-game", false), false);
+	assert.equal(catchesUpOnJoin("join-game", true), true);
+	assert.equal(catchesUpOnJoin("watch-game", true), true);
 });
 
 test("a refetch with no answer tries again, a refusal stops", () => {

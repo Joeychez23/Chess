@@ -138,7 +138,7 @@ const LEAN = "virtual:lean-T25-F8";
 const SWAPPED = new Set(["../index.js", "../pointer/index.js", "../room/room.js", "../monitor/monitor.js"]);
 registerHooks({
 	resolve(specifier, context, next) {
-		if (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean)\.js$/.test(context.parentURL)) {
+		if (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean|wheelZoom)\.js$/.test(context.parentURL)) {
 			if (specifier === "./autoLean.js") { return { url: LEAN, shortCircuit: true }; }
 			if (SWAPPED.has(specifier)) { return { url: pathToFileURL(STUB).href, shortCircuit: true }; }
 		}

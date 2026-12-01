@@ -3,7 +3,7 @@ import {
 	view, requestRender, fitCamera, spherical, corner, dealShift, UP, offset, setLabels, glassCentre, glassSize, glassScale,
 	glassNormal, relayPlaques
 } from "../index.js";
-import { monitorIdle } from "../pointer/index.js";
+import { monitorIdle, stopGlide } from "../pointer/index.js";
 import { CARD_Y } from "../cardLayout.js";
 import {
 	PHONE_PIXEL_RATIO, SMALL_SCREEN, SMALL_FOV, FOV, MAX_TILT, MIN_DISTANCE, MAX_DISTANCE, SMALL_TILTS, FIT_NDC, PIECE_TOP,
@@ -18,6 +18,7 @@ import { retryLean } from "./autoLean.js";
 import { openingCamera } from "./openingCamera.js";
 import { dealing, moveDealCamera, landDealEase, setNear } from "./camera.glide.js";
 import { leanBack, takeLean, leanToHome } from "./camera.lean.js";
+import { stopWheelZoom } from "./wheelZoom.js";
 
 export { landDealEase } from "./camera.glide.js";
 export { isCameraGesture } from "./camera.lean.js";
@@ -179,6 +180,8 @@ function framedSpot(home) {
 function aimDeal(animate) {
 	const spot = view.pileBox ? pileSpot(view.dealHome, view.pileBox) : framedSpot(view.dealHome);
 	view.controls.maxDistance = Math.max(view.dealHome.maxDistance, spot.distance);
+	// A target panned to the edge & shifted to the column can be off the board: update() would clamp it back (as framePile). Back in unframeDeal
+	view.controls.maxTargetRadius = Math.max(view.targetRadius, Math.hypot(spot.target.x, spot.target.z));
 	moveDealCamera(spot, animate, () => {});
 }
 
@@ -378,6 +381,8 @@ export function placeCamera(angle) {
 		view.controls.target.set(-ROOM_CAMERA_AIM * Math.sin(angle), 0, -ROOM_CAMERA_AIM * Math.cos(angle));
 		view.camera.position.set(ROOM_CAMERA_DISTANCE * Math.sin(angle), ROOM_CAMERA_HEIGHT, ROOM_CAMERA_DISTANCE * Math.cos(angle));
 	}
+	stopGlide(); // A drag let go just before doesn't push it off the spot
+	stopWheelZoom(); // Nor the last of a wheel notch
 	view.controls.update(); // Looks at the target
 }
 
@@ -399,30 +404,44 @@ function turnCamera(angle, turn) {
 	camera.lookAt(controls.target);
 }
 
-// Turns the camera part of the way to its side (setSide), slow start and landing
+// Reset View's glide part of the way (k eased): what it looks at, its zoom, tilt & angle round it all together
+function glideReset({ reset }, theta, k) {
+	const { camera, controls } = view;
+	controls.target.lerpVectors(reset.fromTarget, reset.toTarget, k);
+	spherical.set(reset.fromRadius + (reset.toRadius - reset.fromRadius) * k, reset.fromPhi + (reset.toPhi - reset.fromPhi) * k, theta);
+	camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
+	camera.lookAt(controls.target);
+}
+
+// Turns the camera part of the way to its side (setSide), or glides it to its default spot (resetCamera), slow start
+// and landing
 export function stepCamera(now) {
 	const turn = view.cameraTurn;
 	if (turn.start === null) { turn.start = now; }
-	const t = MathUtils.clamp((now - turn.start) / FLIP_MS, 0, 1);
-	turnCamera(turn.from + (turn.to - turn.from) * easeInOut(t), turn);
+	const t = MathUtils.clamp((now - turn.start) / (turn.reset ? turn.reset.duration : FLIP_MS), 0, 1);
+	const theta = turn.from + (turn.to - turn.from) * easeInOut(t);
+	if (turn.reset) { glideReset(turn, theta, easeInOut(t)); } else { turnCamera(theta, turn); }
 	// The room comes round with the camera: the board looks to turn on the desk
 	if (view.room) { turnRoom(view.room, turn.roomFrom + (turn.roomTo - turn.roomFrom) * easeInOut(t)); }
 	if (t >= 0.5) { setLabels(view.side); } // Side on to the board: the labels swap unseen
 	if (t === 1) {
 		view.cameraTurn = null;
+		if (turn.reset) { placeCamera(sideAngle(view.side)); } // Exactly on the spot
 		retryLean();
 		// A deal framed from an orbited camera: the room turned by a different angle, frame it again
 		if (view.dealHome && !view.dealHome.back) { aimDeal(true); }
 		view.relayDue = true;
 		// The prompt was laid as the turn began: an orbited camera lands elsewhere relative to the room
 		relayPlaques();
+		if (turn.reset) { reframe(); } // As the instant reset
 	}
 }
 
 // A Flip Board turn in progress lands at once
 export function landTurn() {
 	if (!view.cameraTurn) { return; }
-	turnCamera(view.cameraTurn.to, view.cameraTurn);
+	if (view.cameraTurn.reset) { placeCamera(sideAngle(view.side)); } // Reset View's lands on its default spot
+	else { turnCamera(view.cameraTurn.to, view.cameraTurn); }
 	setLabels(view.side);
 	setRoomSide(view.side);
 	view.cameraTurn = null;
@@ -586,22 +605,58 @@ export function setSide(color, animate) {
 }
 
 /**
- * @description Puts the camera back at its default spot for a side at once (Reset View)
+ * @description Puts the camera back at its default spot for a side (Reset View): at once, or gliding there as Flip
+ * Board turns (stepCamera), from wherever it is
  * @param  {[string]} color ['w' | 'b', the side the player looks from]
+ * @param  {[boolean]} animate [false sets it at once (mount, openCardCamera); reduce motion does too]
  */
-export function resetCamera(color) {
+export function resetCamera(color, animate = false) {
 	if (!view) { return; }
 	landAtDesk();
 	leanBack(false);
 	landDealEase();
+	const roomFrom = view.room ? view.room.rotation.y : sideAngle(view.side); // Mid-turn: the room comes round from where it is
 	view.cameraTurn = null;
 	unframeDeal(false); // The default spot is a deal's new home
 	view.side = color;
-	placeCamera(color === "b" ? Math.PI : 0);
+	if (animate && !REDUCE.matches) {
+		glideToReset(color, roomFrom);
+		return;
+	}
+	placeCamera(sideAngle(color));
 	setLabels(color);
 	setRoomSide(color);
 	reframe();
 	retryLean();
+	requestRender();
+}
+
+// Starts Reset View's glide (a cameraTurn with reset): where it ends is where placeCamera puts the camera, worked out
+// there and put back
+function glideToReset(color, roomFrom) {
+	const { camera, controls } = view;
+	const position = camera.position.clone();
+	const fromTarget = controls.target.clone();
+	placeCamera(sideAngle(color));
+	const to = spherical.setFromVector3(offset.copy(camera.position).sub(controls.target)).clone();
+	const toTarget = controls.target.clone();
+	camera.position.copy(position);
+	controls.target.copy(fromTarget);
+	controls.update();
+	const from = spherical.setFromVector3(offset.copy(position).sub(fromTarget)).clone();
+	const turnBy = Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta)); // The short way
+	view.cameraTurn = {
+		from: from.theta,
+		to: from.theta + turnBy,
+		start: null,
+		roomFrom,
+		roomTo: sideAngle(color),
+		target: fromTarget.clone(),
+		reset: {
+			fromTarget, toTarget, fromRadius: from.radius, toRadius: to.radius, fromPhi: from.phi, toPhi: to.phi,
+			duration: Math.abs(turnBy) > Math.PI / 2 ? FLIP_MS : ZOOM_MS
+		}
+	};
 	requestRender();
 }
 

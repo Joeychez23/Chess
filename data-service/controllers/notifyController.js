@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings } = require("../db/index.js");
+const { retrieveNotifyTarget, savePushSub, removePushSubs, hasPushSub, unsubscribeEmail, claimDueWarnings } = require("../db/index.js");
 const { isId } = require("../utils/games.js");
 const { refuse } = require("../utils/refuse.js");
 
@@ -70,6 +70,17 @@ async function removePush(req, res) {
 }
 
 /**
+ * @description Whether one of the requester's devices is saved (hasPushSub)
+ * @param  {[object]} req.body [{ endpoint }]
+ * @return {[object]} response [{ status: 200, saved }]
+ */
+async function checkPush(req, res) {
+	const endpoint = req.body?.endpoint;
+	if (typeof endpoint != "string") { return refuse(req, res, 400, "Invalid endpoint"); }
+	return res.json(await hasPushSub(req.player.id, endpoint));
+}
+
+/**
  * @description Removes the devices a push service reported gone (404 or 410), from the named player only
  * @param  {[object]} req.body [{ endpoints: [string] }]
  */
@@ -104,4 +115,4 @@ async function claimDue(req, res) {
 }
 
 
-module.exports = { serverOnly, getTarget, savePush, removePush, removeGonePush, unsubscribe, claimDue };
+module.exports = { serverOnly, getTarget, savePush, removePush, checkPush, removeGonePush, unsubscribe, claimDue };

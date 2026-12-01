@@ -104,6 +104,7 @@ module.exports = {
 	retrieveNotifyTarget: dbNotify.retrieveNotifyTarget,
 	savePushSub: dbNotify.savePushSub,
 	removePushSubs: dbNotify.removePushSubs,
+	hasPushSub: dbNotify.hasPushSub,
 	unsubscribeEmail: dbNotify.unsubscribeEmail,
 	claimDueWarnings: dbNotify.claimDueWarnings
 };

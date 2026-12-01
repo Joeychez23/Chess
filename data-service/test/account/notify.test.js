@@ -183,6 +183,16 @@ describe("push subscriptions", () => {
 		assert.deepEqual(subs("alice").map((saved) => saved.endpoint).sort(), [sub(1).endpoint, sub(2).endpoint]);
 	});
 
+	test("a saved endpoint reads as saved and any other as not", async () => {
+		await call("POST", "/users/me/push", { as: alice, body: sub(1) });
+		const saved = await call("POST", "/users/me/push/check", { as: alice, body: { endpoint: sub(1).endpoint } });
+		assert.deepEqual([saved.http, saved.saved], [200, true], saved.message);
+		assert.equal((await call("POST", "/users/me/push/check", { as: alice, body: { endpoint: sub(2).endpoint } })).saved, false);
+		assert.equal((await call("POST", "/users/me/push/check", { as: bob, body: { endpoint: sub(1).endpoint } })).saved, false); // ANOTHER PLAYER'S DEVICE
+		assert.equal((await call("POST", "/users/me/push/check", { as: alice, body: {} })).http, 400);
+		assert.equal((await call("POST", "/users/me/push/check", { body: { endpoint: sub(1).endpoint } })).http, 401);
+	});
+
 	test("the player's own row never answers with their subscriptions", async () => {
 		await call("POST", "/users/me/push", { as: alice, body: sub(1) });
 		const me = await call("GET", "/users/me", { as: alice });
@@ -203,6 +213,17 @@ describe("unsubscribe", () => {
 		assert.equal(answer.user_data, undefined); // NOTHING OF THE ROW GOES BACK
 		assert.deepEqual((await target("alice")).notify.settings, { ...DEFAULTS, push_turn: false });
 		assert.equal(JSON.parse(peek("user_db", "alice").settings.S).chat, "off");
+	});
+
+	test("an unsubscribe that can't be saved says so", async () => {
+		signIn("alice");
+		const dbUsers = require("../../db/db.users.js");
+		const real = dbUsers.updateUserSettings;
+		dbUsers.updateUserSettings = async () => ({ status: 500, message: "Settings changed too often" });
+		try {
+			const answer = await call("POST", "/users/alice/notify/unsubscribe");
+			assert.deepEqual([answer.http, answer.message], [500, "Settings changed too often"]);
+		} finally { dbUsers.updateUserSettings = real; }
 	});
 
 	test("unsubscribe for a player with no row is 404 and makes no row", async () => {

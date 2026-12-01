@@ -46,10 +46,11 @@ async function retrieveLiveGames() {
  * friend game is the one pruneOpenGames calls friend_game_id (one at a time). Every row's open games are read together, in one batch get per
  * 100 ids, and a game TTL already deleted is just not watchable
  * @param  {[array]} userRows [user_db rows as DynamoDB returns them, with user_id & open_games]
+ * @param  {[string]} viewerId [who's looking, left out = nobody: a game they play in has no id (they open it, they don't watch it)]
  * @return {[object]} ids [{ [user_id]: game id | null }, every id null when the games can't all be read: the friends list & the profile
  * still load, without their Watch buttons]
  */
-async function watchGameIds(userRows) {
+async function watchGameIds(userRows, viewerId) {
 	const listOf = (row) => JSON.parse(row.open_games?.S || "[]");
 	const gameIds = [...new Set(userRows.flatMap(listOf))]; // A batch get fails on duplicate keys
 	// Required here: db.prune.js needs db.games.js, which needs this file's LIVE_VALUE
@@ -69,7 +70,8 @@ async function watchGameIds(userRows) {
 		const friendGame = listOf(row).map((gameId) => games.get(gameId))
 			.filter((game) => game && !isAiGame(game) && gameOpen(game) && (game.white_player_id.S == userId || game.black_player_id.S == userId))
 			.at(-1); // The newest is last in open_games
-		ids[userId] = friendGame && watchable(friendGame) ? friendGame.game_id.S : null;
+		const playing = friendGame && (friendGame.white_player_id.S == viewerId || friendGame.black_player_id.S == viewerId);
+		ids[userId] = friendGame && watchable(friendGame) && !playing ? friendGame.game_id.S : null;
 	}
 	return ids;
 }

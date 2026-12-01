@@ -80,11 +80,11 @@ function pageTexts(html) {
 			i = lt + close[0].length;
 			continue;
 		}
-		const open = /^<([a-zA-Z][\w-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>/.exec(html.slice(lt));
+		const open = /^<([a-zA-Z][\w-]*)((?:\s+[^\s"'=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*(\/?)>/.exec(html.slice(lt));
 		if (!open) { add("<"); i = lt + 1; continue; } // A LONE "<" IN TEXT
 		const tag = open[1].toLowerCase();
 		const attrs = {};
-		for (const a of open[2].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+		for (const a of open[2].matchAll(/([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) {
 			attrs[a[1].toLowerCase()] = decode(a[2] ?? a[3] ?? a[4] ?? "");
 		}
 		i = lt + open[0].length;
@@ -128,7 +128,7 @@ test("every text passed to t and tn has a Spanish entry", () => {
 	const lit = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')`;
 	const callT = new RegExp(String.raw`(?<![\w$])t\(\s*${lit}(?:\s*,\s*(?:\{[^{}]*\}|[\w$.]+)\s*,\s*${lit})?\s*[,)]`, "g");
 	const callTn = new RegExp(String.raw`(?<![\w$])tn\(\s*${lit}\s*,\s*${lit}`, "g");
-	const unquote = (s) => (s[0] === "\"" ? JSON.parse(s) : JSON.parse(`"${s.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, "\\\"")}"`));
+	const unquote = (s) => (s[0] === "\"" ? JSON.parse(s) : JSON.parse(`"${s.slice(1, -1).replace(/\\[^]|"/g, (m) => (m === "\\'" ? "'" : m === "\"" ? "\\\"" : m))}"`)); // ONE PASS, SO AN ESCAPED BACKSLASH STAYS A PAIR
 	const misses = [];
 	for (const file of files(SRC, ".js")) {
 		if (file.startsWith(path.join(SRC, "i18n") + path.sep)) { continue; }

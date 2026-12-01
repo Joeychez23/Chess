@@ -88,6 +88,38 @@ describe("push routes", () => {
 		assert.equal((await call("POST", "/api/notify/push/remove", { body: SUB })).http, 401);
 	});
 
+	test("the push check says whether this device's endpoint is saved", async () => {
+		const alice = player("alice");
+		const checked = [];
+		let answer = true;
+		mock.method(dataClient, "checkPush", async (endpoint) => { checked.push(endpoint); return { status: 200, saved: answer }; });
+		assert.deepEqual(await call("POST", "/api/notify/push/check", { as: alice, body: SUB }), { http: 200, retry_after: null, status: 200, saved: true });
+		answer = false;
+		assert.deepEqual(await call("POST", "/api/notify/push/check", { as: alice, body: { endpoint: SUB.endpoint } }), { http: 200, retry_after: null, status: 200, saved: false });
+		assert.deepEqual(checked, [SUB.endpoint, SUB.endpoint]); // ONLY THE ENDPOINT IS PASSED ON
+		const bad = await call("POST", "/api/notify/push/check", { as: alice, body: { endpoint: 7 } });
+		assert.deepEqual([bad.http, bad.message], [400, "Invalid subscription"]);
+		assert.equal((await call("POST", "/api/notify/push/check", { body: SUB })).http, 401);
+		assert.equal(checked.length, 2);
+	});
+
+	test("push checks don't spend the tokens a save or remove needs", async () => {
+		const alice = player("alice");
+		mock.method(dataClient, "checkPush", async () => ({ status: 200, saved: true }));
+		for (let i = 0; i < 5; i++) { assert.equal((await call("POST", "/api/notify/push/check", { as: alice, body: SUB })).http, 200); }
+		assert.equal((await call("POST", "/api/notify/push", { as: alice, body: SUB })).http, 200);
+		assert.equal((await call("POST", "/api/notify/push/remove", { as: alice, body: SUB })).http, 200);
+	});
+
+	test("the push check takes 30 at once per player, then refuses", async () => {
+		const alice = player("alice");
+		mock.method(dataClient, "checkPush", async () => ({ status: 200, saved: true }));
+		for (let i = 0; i < 30; i++) { assert.equal((await call("POST", "/api/notify/push/check", { as: alice, body: SUB })).http, 200, `check ${i}`); }
+		const limited = await call("POST", "/api/notify/push/check", { as: alice, body: SUB });
+		assert.equal(limited.http, 429);
+		assert.ok(limited.retry_after);
+	});
+
 	test("the push routes take 5 changes at once per player, then refuse", async () => {
 		const alice = player("alice");
 		for (let i = 0; i < 5; i++) { assert.equal((await call("POST", "/api/notify/push", { as: alice, body: SUB })).http, 200); }
@@ -128,6 +160,13 @@ describe("unsubscribe", () => {
 		mock.method(dataClient, "unsubscribeEmail", async () => ({ status: 404, message: "Player not found" }));
 		const res = await send("POST", "/api/notify/unsubscribe", {}, { headers: ORIGIN(), body: JSON.stringify({ t: tokenFor("gone") }) });
 		assert.equal(res.http, 200);
+	});
+
+	test("an unsubscribe the data service fails with 500 is answered 500, not 200", async () => {
+		mock.method(dataClient, "unsubscribeEmail", async () => ({ status: 500, message: "Settings changed too often" }));
+		const res = await send("POST", "/api/notify/unsubscribe", {}, { headers: ORIGIN(), body: JSON.stringify({ t: tokenFor("alice") }) });
+		assert.equal(res.http, 500);
+		assert.equal(res.body.message, "Settings changed too often");
 	});
 
 	test("unsubscribe takes 60 posts at once per address, then refuses", async () => {

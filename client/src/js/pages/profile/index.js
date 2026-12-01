@@ -174,14 +174,15 @@ function drawChart(history) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Lists the profile's last 20 finished games, newest first, worded like Home's finished games: "Won" & "vs Bob // White // By Checkmate".
- * A game you played in links to its replay; on the others a friend opponent's name links to their profile
- * @param  {[array]} games [recent_games: { game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay }]
+ * A game you played in links to its replay, a card game you played in to its final board; on the others a friend opponent's name links to their profile
+ * @param  {[array]} games [recent_games: { game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay, can_open }]
  * @param  {[object]} levels [GET /levels, botLevels(): an AI game shows its bot's name]
  */
 function listRecentGames(games, levels) {
 	const rows = games.map(function (game) {
 		const listElement = document.createElement("li");
-		const row = document.createElement(game.can_replay ? "a" : "div");
+		const linked = game.can_replay || game.can_open;
+		const row = document.createElement(linked ? "a" : "div");
 		const result = document.createElement("span");
 		const info = document.createElement("span");
 		result.className = "label";
@@ -189,12 +190,12 @@ function listRecentGames(games, levels) {
 		result.innerText = resultWord(game);
 		const tail = ` // ${game.player_color == "w" ? t("White") : t("Black")}${reasonText(game.reason)}`;
 		const name = game.opponent_name;
-		if (game.can_replay) {
-			row.href = `/replay/${encodeURIComponent(game.game_id)}`;
+		if (linked) {
+			row.href = `/${game.can_replay ? "replay" : "play"}/${encodeURIComponent(game.game_id)}`;
 		} else {
 			row.className = "gameRow";
 		}
-		if (!game.can_replay && game.mode != "cards" && !game.ai && name && name != "Deleted player") {
+		if (!linked && game.mode != "cards" && !game.ai && name && name != "Deleted player") {
 			const nameLink = document.createElement("a");
 			nameLink.href = `/u/${encodeURIComponent(name)}`;
 			nameLink.innerText = name;

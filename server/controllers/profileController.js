@@ -20,6 +20,7 @@ const { ratingSummary } = require("../utils/rating.js");
 
 const BUILD_DIR = path.join(__dirname, "../../client/dist"); // SAME FOLDER pageController.js SENDS ITS PAGES FROM
 const NO_PLAYER = "No player has that username";
+const DELETED_NAME = "Deleted player"; // The data service's name for a deleted account in their friend games (db.prune.js), their id stays
 
 /* ---------------------------------------------------------------- */
 // Profile (GET)
@@ -29,7 +30,7 @@ const NO_PLAYER = "No player has that username";
  * @param  {[string]} req.params.username [the name in the url, one no username could be finds nobody]
  * @return {[object]} response [{ status: 200, username, is_me, rating ({ rating, provisional, rated_games }),
  * record ({ friend: { wins, losses, draws }, ai: { wins, losses, draws } }),
- * recent_games ([{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay }], newest first, at most 20),
+ * recent_games ([{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay, can_open }], newest first, at most 20),
  * rating_history ([{ at, rating }], oldest first), watch_game_id (their friend game anyone can watch | null), blocked (the viewer blocked them) } | { status: 404, message }]
  */
 async function getProfile(req, res) {
@@ -46,7 +47,7 @@ async function getProfile(req, res) {
 		is_me: response.player_id == viewerId,
 		rating: ratingSummary(response.rating),
 		record: response.record,
-		recent_games: response.games.map((game) => recentGame(game, response.player_id, viewerId)),
+		recent_games: response.games.map((game) => recentGame(game, response.player_id, viewerId, response.names)),
 		rating_history: response.rating_history.map(({ at, rating }) => ({ at, rating })),
 		watch_game_id: response.watch_game_id || null,
 		blocked: !!response.blocked,
@@ -58,16 +59,22 @@ async function getProfile(req, res) {
  * @param  {[object]} game [game item]
  * @param  {[string]} ownerId [whose profile it is]
  * @param  {[string]} viewerId [who's looking]
- * @return {[object]} game [{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason,
- * can_replay (the viewer played in it: the replay only loads a player's own games, & a card game has no replay) }]
+ * @param  {[object]} names [{ [player_id]: username } the opponents' current names, undefined when the data service couldn't read them: the saved names show]
+ * @return {[object]} game [{ game_id, mode, ai, ai_level, opponent_name (their name now, null when their row is gone), player_color, winner, reason,
+ * can_replay (the viewer played in it: the replay only loads a player's own games, & a card game has no replay),
+ * can_open (a card game the viewer played in: it opens on its final board) }]
  */
-function recentGame(game, ownerId, viewerId) {
-	const { game_id, mode, ai, ai_level, opponent_name, player_color } = gameSummary(game, ownerId);
+function recentGame(game, ownerId, viewerId, names) {
+	const { game_id, mode, ai, ai_level, opponent_name: savedName, player_color } = gameSummary(game, ownerId);
+	const opponentId = player_color == "w" ? game.black_player_id : game.white_player_id;
+	const opponent_name = names && opponentId && !ai && savedName != DELETED_NAME ? (Object.hasOwn(names, opponentId) && names[opponentId]) || null : savedName;
+	const played = !!viewerId && (viewerId == game.white_player_id || viewerId == game.black_player_id);
 	return {
 		game_id, mode, ai, ai_level, opponent_name, player_color,
 		winner: game.winner || null,
 		reason: game.reason || null,
-		can_replay: mode != "cards" && (viewerId == game.white_player_id || viewerId == game.black_player_id),
+		can_replay: mode != "cards" && played,
+		can_open: mode == "cards" && played,
 	};
 }
 
@@ -107,4 +114,4 @@ function leaderboardPage(req, res) {
 }
 
 
-module.exports = { getProfile, getLeaderboard, profilePage, leaderboardPage };
+module.exports = { getProfile, getLeaderboard, profilePage, leaderboardPage, recentGame };

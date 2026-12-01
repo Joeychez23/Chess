@@ -1,5 +1,5 @@
 // taken.js -- the taken-piece trays beside the board
-const { game, ctx } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS
+const { game, canvas, ctx } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS
 const { countStartPieces, materialDiff } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH, WHO'S AHEAD IN MATERIAL
 const { images } = require("../images/index.js"); // THE LOADED IMAGES BY IMAGE NUMBER
 const {
@@ -9,6 +9,7 @@ const {
 	bFrontKingShdw, bFrontQueenShdw, bFrontBishopShdw, bRightKnightShdw, bFrontRookShdw, bFrontPawnShdw // BLACK SHADOW
 } = require("../sprites/index.js"); // IMAGE NUMBERS, images[number].image IS THE IMAGE
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
+const { pickerRowShift } = require("../input/pickerHit.js"); // HOW MANY ROWS THE PROMOTION PICKER MOVES DOWN TO CLEAR THE MENU BUTTON
 
 let xPos; // TAKEN PIECE TRAY COLUMN (renderTakenPieces)
 let yPos; // TAKEN PIECE TRAY ROW
@@ -95,6 +96,15 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 		}
 	}
 
+	if (game.currPromotion) { // THE PROMOTION PICKER: ONE ROW (A PIECE A ROW DOWN COVERS THE BASE OF THE ONE ABOVE IT), CLEAR OF THE MENU BUTTON
+		if (game.widthGreater) { xPos = 8; } // FOUR FROM COLUMN 9 RUN OFF A WIDE SCREEN, FROM 8 THEY END WHERE THE TRAY DOES
+		const rect = canvas.getBoundingClientRect();
+		const button = document.getElementById("optBtn")?.getBoundingClientRect(); // ALL 0 WHILE IT'S HIDDEN
+		const metrics = { tileWidth: game.tileWidth, tileHeight: game.tileHeight, xBoardOff: game.xBoardOff, yBoardOff: game.yBoardOff, xPieceOffset: game.xPieceOffset, yPieceOffset: game.yPieceOffset, nudge: trayNudge };
+		const onCanvas = button?.width ? { left: button.left - rect.left, top: button.top - rect.top, right: button.right - rect.left, bottom: button.bottom - rect.top } : null;
+		yPos += pickerRowShift(xPos, yPos, takenPieces.length, metrics, onCanvas); // THE DRAWN ART CLEARS IT, NOT JUST THE SQUARES
+	}
+
 	const trayImages = { // [SHADOW, PIECE] FOR EACH COLOR & TYPE, FRONTS ONLY, TRAY KNIGHTS ALWAYS FACE RIGHT
 		w: { k: [wFrontKingShdw, wFrontKingImg], q: [wFrontQueenShdw, wFrontQueenImg], b: [wFrontBishopShdw, wFrontBishopBlackSqImg], n: [wRightKnightShdw, wRightKnightImg], r: [wFrontRookShdw, wFrontRookImg], p: [wFrontPawnShdw, wFrontPawnImg] },
 		b: { k: [bFrontKingShdw, bFrontKingImg], q: [bFrontQueenShdw, bFrontQueenImg], b: [bFrontBishopShdw, bFrontBishopWhiteSqImg], n: [bRightKnightShdw, bRightKnightImg], r: [bFrontRookShdw, bFrontRookImg], p: [bFrontPawnShdw, bFrontPawnImg] }
@@ -106,7 +116,7 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 		if (!imgArr) { continue; } // NO COLOR OR UNKNOWN TYPE: NOT DRAWN & TAKES NO SQUARE
 		drawTakenPiece(takenPieces[i], imgArr);
 		xPos += 1;
-		if (game.widthGreater && xPos - 9 == 3) { yPos += 1; xPos = 9; } // WIDE SCREEN: 3 TO A ROW
+		if (game.widthGreater && xPos - 9 == 3 && !game.currPromotion) { yPos += 1; xPos = 9; } // WIDE SCREEN: 3 TO A ROW
 	}
 
 	const lead = (paramColor == 'w' ? 1 : -1) * materialDiff(board);

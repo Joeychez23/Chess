@@ -126,6 +126,55 @@ describe("POST /users/me/settings", () => {
 		assert.equal((await call("POST", "/users/me/settings", { as: alice, body: { language: "es" } })).status, 200);
 		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { ...others, language: "es" });
 	});
+
+	/**
+	 * @description Runs fn while every settings save first lets another writer save its settings (as an unsubscribe link would), for the first `races` saves
+	 * @param  {[function]} other [(n) => the other writer's settings before save n]
+	 */
+	async function racing(races, other, fn) {
+		const updateItem = DynamoDB.prototype.updateItem;
+		let saves = 0;
+		DynamoDB.prototype.updateItem = async function (params) {
+			if (params.TableName == "user_db" && params.UpdateExpression == "SET settings = :settings" && saves < races) {
+				const settings = JSON.stringify(other(saves++));
+				await updateItem.call(this, { TableName: "user_db", Key: params.Key, UpdateExpression: "SET settings = :s", ExpressionAttributeValues: { ":s": { S: settings } } });
+			}
+			return updateItem.call(this, params);
+		};
+		try { return await fn(); } finally { DynamoDB.prototype.updateItem = updateItem; }
+	}
+
+	test("a settings save that lost a race merges over the newer settings", async () => {
+		await call("POST", "/users/me/settings", { as: alice, body: { email_turn: true } });
+		const saved = await racing(1, () => ({ email_turn: false }), () => call("POST", "/users/me/settings", { as: alice, body: { chat: "off" } }));
+		assert.equal(saved.status, 200);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { email_turn: false, chat: "off" });
+	});
+
+	test("a settings save that keeps losing answers 500 and writes nothing", async () => {
+		await call("POST", "/users/me/settings", { as: alice, body: { email_turn: true } });
+		const saved = await racing(3, (n) => ({ email_turn: false, email_invite: n % 2 == 0 }), () => call("POST", "/users/me/settings", { as: alice, body: { chat: "off" } }));
+		assert.equal(saved.http, 500);
+		assert.equal(saved.status, 500);
+		assert.equal(saved.message, "Settings changed too often");
+		assert.equal(saved.user_data, undefined);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { email_turn: false, email_invite: true });
+	});
+
+	test("a settings save that lost two races still saves on its third try", async () => {
+		await call("POST", "/users/me/settings", { as: alice, body: { email_turn: true } });
+		const saved = await racing(2, (n) => ({ email_turn: false, email_invite: n == 1 }), () => call("POST", "/users/me/settings", { as: alice, body: { chat: "off" } }));
+		assert.equal(saved.status, 200);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { email_turn: false, email_invite: true, chat: "off" });
+	});
+
+	test("a first settings save that lost a race merges over the other writer's settings", async () => {
+		await call("GET", "/users/me?consistent=true", { as: alice }); // HER ROW, NO SETTINGS YET
+		assert.equal(peek("user_db", "alice").settings, undefined);
+		const saved = await racing(1, () => ({ email_turn: false }), () => call("POST", "/users/me/settings", { as: alice, body: { chat: "off" } }));
+		assert.equal(saved.status, 200);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { email_turn: false, chat: "off" });
+	});
 });
 
 /* ---------------------------------------------------------------- */

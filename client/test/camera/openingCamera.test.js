@@ -11,7 +11,7 @@ global.getComputedStyle = () => ({ paddingLeft: "0", paddingRight: "0", paddingT
 const STUB = path.join(__dirname, "../helpers/cameraStub.mjs");
 const SWAPPED = new Set(["../index.js", "../pointer/index.js", "../room/room.js", "../monitor/monitor.js", "./autoLean.js"]);
 registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean)\.js$/.test(context.parentURL) && SWAPPED.has(specifier)
+	resolve: (specifier, context, next) => (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean|wheelZoom)\.js$/.test(context.parentURL) && SWAPPED.has(specifier)
 		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
 });
 const THREE = require("../../../node_modules/three/build/three.module.js");

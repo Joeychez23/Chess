@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, shown, unread, canSend, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, shown, unread, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
 const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
@@ -56,6 +56,9 @@ let sending = false; // A MESSAGE IS WAITING FOR ITS ACK, SEND & THE QUICK BUTTO
 let refusal = ""; // THE LAST REFUSAL'S TEXT, SHOWN UNTIL THE NEXT SEND
 let reportAt = null; // THE MESSAGE BEING REPORTED (ITS at), null = THE PLAYER
 let listenersOn = false;
+let loading = false; // loadChat IS WAITING FOR THE FETCH, A BURST OF MESSAGES MAKES ONE REQUEST
+let loadId = 0; // THE NEWEST loadChat, ONLY IT CLEARS loading
+let loadAgain = false; // AN OPPONENT'S MESSAGE CAME DURING A LOAD, ONE MORE LOAD WHEN IT ENDS
 
 /* ---------------------------------------------------------------- */
 // Start & Stop
@@ -71,6 +74,7 @@ export function startChat({ gameId, playerColor, opponentName }) {
 	chat.seenAt = Number(readStorage(SEEN_KEY)) || 0;
 	sweepStorage();
 	refusal = "";
+	loadAgain = false; // THE LAST GAME'S, NOT THIS ONE'S
 	chatOpponent.textContent = chat.opponentName;
 	if (!listenersOn) { addChatListeners(); }
 	socketHandlers.chat = receiveMessage;
@@ -97,14 +101,21 @@ export function stopChat() {
 /* ---------------------------------------------------------------- */
 /**
  * @description Fetches the game's messages & both chat settings (GET /game/:gameId/chat). The socket's messages that came first are kept
+ * @param  {[boolean]} quiet [started by a message: a failure leaves the note as it was]
  */
-async function loadChat() {
+async function loadChat(quiet = false) {
 	const current = chat;
 	if (!current) { return; }
-	const response = await request(`${CHESS_URL}/game/${encodeURIComponent(current.gameId)}/chat`, { method: "GET" });
+	const id = ++loadId;
+	loading = true;
+	let response;
+	try { response = await request(`${CHESS_URL}/game/${encodeURIComponent(current.gameId)}/chat`, { method: "GET" }); }
+	finally {
+		if (id === loadId) { loading = false; if (loadAgain) { loadAgain = false; loadChat(true); } }
+	}
 	if (chat !== current) { return; } // STOPPED, OR ANOTHER GAME'S CHAT, WHILE IT LOADED
 	if (response?.status != 200) {
-		refusal = response?.message ? tm(response.message) : t("Chat couldn't be loaded");
+		if (!quiet) { refusal = response?.message ? tm(response.message) : t("Chat couldn't be loaded"); }
 		return render();
 	}
 	current.mine = response.mine;
@@ -123,6 +134,7 @@ function receiveMessage(message, gameId) {
 	if (!chat || `${gameId}` !== chat.gameId) { return; }
 	chat.messages = addMessage(chat.messages, message);
 	render();
+	if (refetchOnMessage(message, chat.myColor, chat.theirs)) { if (loading) { loadAgain = true; } else { loadChat(true); } } // THEY TURNED CHAT BACK ON OR UNBLOCKED THE PLAYER
 }
 
 /**

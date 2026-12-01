@@ -152,7 +152,7 @@ async function retrieveFriends(userId) {
 	const lists = readFriendLists(user.user_data);
 	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
 	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
-	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)));
+	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)), userId);
 	const blockedRows = await batchReadPlayers(lists.blocked); // ITS OWN BATCH GET: THE ONE ABOVE CAN ALREADY HOLD 100 KEYS
 	const blockedNames = new Map([...blockedRows].map(([id, row]) => [id, row.username.S]));
 	return {
@@ -222,5 +222,6 @@ module.exports = {
 	readFriendLists,
 	blockedEither,
 	retrieveFriends,
-	leaveFriends
+	leaveFriends,
+	batchReadPlayers
 };

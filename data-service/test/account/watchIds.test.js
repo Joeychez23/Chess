@@ -94,3 +94,15 @@ test("games that can't be read hide the Watch buttons, they don't fail the frien
 	fakeDynamo.failBatchReads(true);
 	assert.deepEqual(await db.watchGameIds(rows), { alice: null, dave: null });
 });
+
+test("a game the viewer is playing in has no watch id", async () => {
+	players();
+	await friendGame("game1", "alice", "carol"); // ALICE'S GAME IS AGAINST CAROL
+	const rows = [peek("user_db", "alice")];
+	assert.deepEqual(await db.watchGameIds(rows, "carol"), { alice: null });
+	assert.deepEqual(await db.watchGameIds(rows, "dave"), { alice: "game1" });
+	assert.deepEqual(await db.watchGameIds(rows), { alice: "game1" });
+	assert.equal((await friendOf("carol", "alice")).watch_game_id, null);
+	assert.equal((await db.retrieveProfile("alice", "Alice", "carol")).watch_game_id, null);
+	assert.equal((await db.retrieveProfile("alice", "Alice", "dave")).watch_game_id, "game1");
+});

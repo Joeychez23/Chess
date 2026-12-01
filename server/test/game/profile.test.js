@@ -60,7 +60,7 @@ describe("a profile", () => {
 		assert.deepEqual(bobs.rating_history.map((point) => point.rating), [1500, 1480]);
 		assert.equal(bobs.recent_games.length, 1);
 		const game = bobs.recent_games[0];
-		assert.deepEqual(game, { game_id: gameId, mode: "chess", ai: false, ai_level: game.ai_level, opponent_name: "Alice", player_color: "b", winner: "w", reason: "forfeit", can_replay: true });
+		assert.deepEqual(game, { game_id: gameId, mode: "chess", ai: false, ai_level: game.ai_level, opponent_name: "Alice", player_color: "b", winner: "w", reason: "forfeit", can_replay: true, can_open: false });
 		assert.deepEqual((await profile(alice, "Alice")).record.friend, { wins: 1, losses: 0, draws: 0 });
 	});
 
@@ -68,7 +68,7 @@ describe("a profile", () => {
 		const { alice } = await aliceBeatsBob();
 		const { http, ...body } = await profile(alice, "Bob");
 		assert.deepEqual(Object.keys(body).sort(), ["blocked", "is_me", "rating", "rating_history", "recent_games", "record", "status", "username", "watch_game_id"]);
-		assert.deepEqual(Object.keys(body.recent_games[0]).sort(), ["ai", "ai_level", "can_replay", "game_id", "mode", "opponent_name", "player_color", "reason", "winner"]);
+		assert.deepEqual(Object.keys(body.recent_games[0]).sort(), ["ai", "ai_level", "can_open", "can_replay", "game_id", "mode", "opponent_name", "player_color", "reason", "winner"]);
 		const sent = JSON.stringify(body);
 		for (const secret of ["bob@test", "alice@test", "auth0|", "player_id", '"bob"', '"alice"']) { assert.ok(!sent.includes(secret), `the profile says ${secret}`); }
 	});
@@ -114,6 +114,18 @@ describe("a profile", () => {
 		assert.equal((await profile(carol, "Bob")).recent_games[0].can_replay, false);
 	});
 
+	test("a card game can be opened by a player in it and by nobody else", async () => {
+		const { gameId, alice, bob } = await aliceBeatsBob();
+		testServer.poke("chess_db", gameId, { mode: { S: "cards" } });
+		for (const [viewer, canOpen] of [[alice, true], [bob, true], [player("carol"), false]]) {
+			const game = (await profile(viewer, "Bob")).recent_games[0];
+			assert.equal(game.mode, "cards");
+			assert.equal(game.can_open, canOpen);
+			assert.equal(game.can_replay, false);
+		}
+		assert.equal((await profile(undefined, "Bob")).http, 401); // SIGNED OUT GETS NO GAMES AT ALL
+	});
+
 	test("is_me is true only on your own profile", async () => {
 		const { alice, bob } = await aliceBeatsBob();
 		assert.equal((await profile(alice, "Alice")).is_me, true);
@@ -133,6 +145,26 @@ describe("a profile", () => {
 		assert.equal((await call("DELETE", "/api/user", { as: bob })).status, 200);
 		assert.equal((await profile(alice, "Bob")).http, 404);
 		assert.equal((await profile(alice, "Alice")).recent_games[0].opponent_name, "Deleted player");
+	});
+
+	test("a recent game shows the opponent's current name", async () => {
+		const { recentGame } = require("../../controllers/profileController.js");
+		const game = { game_id: "g1", white_player_id: "p1", black_player_id: "p2", white_name: "Owner", black_name: "Old", winner: "w", reason: "checkmate" };
+		assert.equal(recentGame(game, "p1", "p1", { p2: "New" }).opponent_name, "New");
+		assert.equal(recentGame(game, "p1", "p1", {}).opponent_name, null);
+		assert.equal(recentGame(game, "p1", "p1", undefined).opponent_name, "Old");
+		const anonymous = { ...game, game_id: "g2", black_player_id: "p3", black_name: "Deleted player" }; // A DELETED ACCOUNT KEEPS ITS ID, ITS ROW IS GONE
+		assert.equal(recentGame(anonymous, "p1", "p1", { p2: "New" }).opponent_name, "Deleted player");
+		const ai = { ...game, game_id: "g3", black_player_id: "CHESS_AI", black_name: undefined };
+		assert.equal(recentGame(ai, "p1", "p1", {}).opponent_name, null); // NO NAME SAVED, NONE LOOKED UP
+
+		const { alice } = await aliceBeatsBob();
+		poke("user_db", "alice", { username: { S: "Alicia" } }); // RENAMED: THE GAME STILL SAYS "Alice"
+		const { http, ...body } = await profile(alice, "Bob");
+		assert.equal(body.recent_games[0].opponent_name, "Alicia");
+		assert.ok(!Object.hasOwn(body, "names"));
+		const sent = JSON.stringify(body);
+		for (const secret of ["player_id", '"bob"', '"alice"']) { assert.ok(!sent.includes(secret), `the profile says ${secret}`); }
 	});
 
 	test("signed out is a 401", async () => {
