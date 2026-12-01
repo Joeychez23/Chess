@@ -313,6 +313,7 @@
 		["^Game is already over: (.+)$", "La partida ya terminó: {1}"]
 	],
 	"notShown": {
+		"Invalid players": "POST /games/match (data-service/controllers/game/game.match.js) is only called by the chess server's matchmaking (server/utils/seeks.js), which tells the browser seek-ended instead",
 		"Invalid lag": "the chess server works out lag_ms itself (playerLag in server/socket.js, always a whole number from 0 to 500), no browser can send one",
 		"Unsigned request": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",
 		"Bad signature headers": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",

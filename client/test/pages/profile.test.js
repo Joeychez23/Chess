@@ -65,6 +65,10 @@ test("the result is from the profile owner's side", () => {
 	assert.equal(resultWord({ winner: "w", player_color: "b" }), "Lost");
 	assert.equal(resultWord({ winner: "draw", player_color: "b" }), "Draw");
 });
+
+test("an aborted game reads Aborted, not Draw", () => {
+	assert.equal(resultWord({ winner: "draw", reason: "abort", player_color: "b" }), "Aborted");
+});
 }
 
 /* ---------------------------------------------------------------- */
@@ -114,6 +118,13 @@ test("a card game you played in links to its final board", () => {
 	assert.equal(plain.className, "gameRow");
 	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
 	assert.ok(!plain.children.some(links));
+});
+
+test("an aborted game's row says so only in its result word, the reason tail is left off", () => {
+	const reasonLine = (r) => ({ abort: "Game aborted", checkmate: "by Checkmate" })[r] || "";
+	const reasonText = (r) => new Function("reasonLine", "t", "reason", body("reasonText"))(reasonLine, t, r);
+	assert.equal(reasonText("abort"), "");
+	assert.equal(reasonText("checkmate"), " // By Checkmate");
 });
 
 test("the page never writes server text as HTML", () => {

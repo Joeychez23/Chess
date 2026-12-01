@@ -75,7 +75,7 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 
 | Url | Page |
 | --- | --- |
-| `/` | Signed in: `home.html`, the Play the AI, Play a friend, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
+| `/` | Signed in: `home.html`, the Play the AI, Play a friend, Play online, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
 | `/analysis` | Anyone, guests too: `analysis.html`, a free board (play.html's board) where both sides move, the stepper steps the line, a form loads a FEN or PGN, and Stockfish runs in the browser (nothing is sent or saved). 2D only for now |
@@ -159,7 +159,7 @@ To add an expression: add its parts to `PARTS` if it needs new ones, add an entr
 
 ```text
 client/
-  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
+  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Play online (five clocks, search timer, Cancel), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
   src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
   src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
   src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
@@ -175,6 +175,7 @@ client/
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, invites (send, accept, decline, cancel), friends (requests, Challenge fills the invite, Remove), color dropdowns, the open AI & friend games (Continue / forfeit)
+    home/online.js           Play online (#86): the five clock buttons, the search timer & Cancel, goes to /play/:gameId on matched, a message for busy / replaced / error, seeks again when the socket reconnects
     guest/index.js           Guest homepage menu, re-ups an expired session, the guest's game board, Play AI / New game
     settings/index.js        Username (first pick goes Home), account info, saves the Default start settings, Delete my account (two presses, then logout)
     play/index.js            Finds the player + game (url or guest localStorage, a missing guest game is made as Random), starts renderCanvas()
@@ -184,7 +185,7 @@ client/
     utils/index.js           table background, showCurrentGame() / hideCurrentGame(), loadLevels(), colorText()
     utils/boardPicture.js    drawBoardPicture(): a still of a game's board, drawn like the play page
   src/js/auth/index.js       login() / logout() / getUser() / refresh() → server auth routes
-  src/js/socket/index.js     joinGame() / leaveGame(): friend game socket, watchGames(): Home's socket
+  src/js/socket/index.js     joinGame() / leaveGame(): friend game socket, watchGames(): Home's socket, startSeek() / cancelSeek(): Play online's search (seek, cancel-seek, matched, seek-ended)
   src/js/gameplay/
     clock/                   Timed games' clocks (#85): rules.js (the text & countdown rules), index.js (two HTML elements over the board, yours at the bottom, tenths & a colour under 10 seconds, one low time beep)
     index.js                 renderCanvas() (sets up the canvas, starts once the sprites are in), startGame() (loads the game, joins a friend game, listeners), renderLoop() (runs on requestAnimationFrame, only while something changes)

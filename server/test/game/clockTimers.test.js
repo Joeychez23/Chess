@@ -139,3 +139,25 @@ test("something that isn't a game, or a clock that isn't a number, arms nothing"
 	armClock({ game_id: "g1", state: "OPEN", game_board: "8/8/8/8/8/8/8/8 w - - 0 1", white_ms: "x", black_ms: 1, turn_started_at: 1, clock_now: 1 });
 	assert.equal(timers.size, 0);
 });
+
+test("an online game's abort gets a timer with no lag window", async () => {
+	const deps = fakeDeps([{ status: 200, game_data: timed({ state: "CLOSED" }), timed_out: true }]);
+	const { turn_started_at, ...unmoved } = timed({ abort_at: 31000 }); // NO MOVE YET: THE CLOCK ISN'T RUNNING
+	armClock(unmoved, deps);
+	assert.equal(timers.size, 1);
+	mock.timers.tick(30_049);
+	await settle();
+	assert.equal(deps.calls.flag.length, 0);
+	mock.timers.tick(1);
+	await settle();
+	assert.deepEqual(deps.calls.flag, ["g1"]);
+	assert.equal(deps.calls.told.length, 1);
+});
+
+test("the abort wins over a later flag", async () => {
+	const deps = fakeDeps([{ status: 200, game_data: timed({ state: "CLOSED" }), timed_out: true }]);
+	armClock(timed({ abort_at: 31000 }), deps); // BLACK'S FIRST MOVE: THE FLAG IS 60 s OUT, THE ABORT 30 s
+	mock.timers.tick(30_050);
+	await settle();
+	assert.deepEqual(deps.calls.flag, ["g1"]);
+});

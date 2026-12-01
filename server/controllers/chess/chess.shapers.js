@@ -13,7 +13,7 @@
 const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
 const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES } = require("../../utils/games.js");
-const { chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { abortAt, chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
 
 const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
 
@@ -93,7 +93,7 @@ function gameResponse(response) {
  * @return {[object]} result [{ state: "PENDING" | "OPEN" | "CLOSED", winner: "w" | "b" | "draw" | null, reason,
  * draw_offer: the color with a standing draw offer | null, takeback_request: the color with a standing takeback request | null,
  * takebacks_left: friend games' takebacks left, AI games have no limit: null, move_deadline: when the next move is due in epoch seconds | null,
- * clock: a timed game's clocks | null, see clock() }]
+ * clock: a timed game's clocks | null, see clock(), abort_ms: ms an online game's side to move has left for its first move | null }]
  */
 function gameState(gameData) {
 	const drawOffer = gameData.draw_offer_player_id;
@@ -107,6 +107,7 @@ function gameState(gameData) {
 		takebacks_left: isAiGame(gameData) ? null : takebacksLeft(gameData),
 		move_deadline: openDeadline(gameData),
 		clock: clock(gameData),
+		abort_ms: abortMs(gameData),
 	};
 }
 
@@ -126,6 +127,16 @@ function clock(gameData) {
 		left[key] = Math.max(0, left[key] - elapsed);
 	}
 	return left;
+}
+
+/**
+ * @description How long the side to move has left for its first move in an online game (#132), counted from clock_now
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} ms [never below 0, null when the game has no abort pending]
+ */
+function abortMs(gameData) {
+	const abort = abortAt(gameData);
+	return abort === null ? null : Math.max(0, abort - (gameData.clock_now ?? Date.now()));
 }
 
 /**

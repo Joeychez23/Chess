@@ -117,3 +117,25 @@ test("a bot's lines are read through localBot before one is picked", () => {
 		if (!saved[1]) { delete require.cache[indexPath]; }
 	}
 });
+
+test("an aborted game's reason reads \"Game aborted\", in Spanish too", () => {
+	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
+	assert.equal(reasonLine("abort"), "Game aborted");
+	assert.equal(spanish.t("Game aborted"), "Partida anulada");
+	assert.equal(require("../../src/js/i18n/es/home.json")["Game aborted"], "Partida anulada", "Home's finished games");
+	assert.ok(game["Make your first move within 30 seconds or the game is aborted."], "the first-move warning has Spanish");
+});
+
+test("the result for an aborted game is \"Game aborted\" with no Draw beside it", () => {
+	const source = fs.readFileSync(path.join(SRC, "gameplay/menu/endGame.js"), "utf8");
+	const body = /export function showResult\(result\) \{([\s\S]*?)\n\}/.exec(source)[1];
+	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
+	const resultDisplay = {};
+	const resultReason = {};
+	new Function("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "abort" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	assert.equal(resultDisplay.innerText, "Game aborted");
+	assert.ok(!`${resultDisplay.innerText} ${resultReason.innerText}`.includes("Draw"));
+	assert.equal(resultReason.hidden, true, "no line under the title");
+	new Function("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "agreement" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	assert.equal(resultDisplay.innerText, "Draw", "another draw still reads Draw");
+});

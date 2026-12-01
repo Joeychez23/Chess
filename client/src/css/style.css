@@ -351,6 +351,31 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	top: calc(50% + 4px);
 }
 
+.clockName { /* THE NAME & RATING BY EACH CLOCK (setClockNames): 2D AT THE BOARD'S LEFT EDGE, LEVEL WITH ITS CLOCK, PLACED BY placeClocks */
+	position: fixed;
+	z-index: 21;
+	margin: 0;
+	padding: 6px 0;
+	border: 1px solid transparent; /* THE CLOCK'S HEIGHT, SO THE TEXT LINES UP */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.clockName:empty { /* NO NAME YET, OR AN UNRATED GAME */
+	display: none;
+}
+
+#clockTopName.clock3d {
+	bottom: calc(50% + 44px);
+}
+
+#clockBottomName.clock3d {
+	top: calc(50% + 44px);
+}
+
 #gameStatus:empty { /* NOT display: none, SCREEN READERS ONLY READ OUT A MESSAGE AREA THAT'S ALREADY THERE */
 	padding: 0;
 	border: 0;

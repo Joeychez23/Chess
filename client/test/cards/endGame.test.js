@@ -18,6 +18,7 @@ test("RESULT_REASONS keeps the chess server's words & adds the card engine's", (
 		"threefold repetition": "by threefold repetition",
 		"agreement": "by agreement",
 		"timeout": "on time",
+		"abort": "Game aborted",
 		"king": "by taking the King",
 		"repetition": "by threefold repetition",
 		"fifty": "by the fifty-move rule",

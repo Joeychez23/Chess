@@ -133,14 +133,26 @@ function moveDeadline(gameData) {
 }
 
 /**
- * @description True for an open game whose player to move ran out of time
+ * @description True for an open game whose player to move ran out of time, or a matched online game past its abort_at
  * @param  {[object]} gameData [game item, the game lists' projection is enough]
  * @return {[boolean]} overdue
  */
 function overdue(gameData) {
 	const flag = flagAt(gameData);
 	if (flag !== null && flag + LAG_CAP_MS <= Date.now()) { return true; }
+	const abort = abortAt(gameData);
+	if (abort !== null && abort <= Date.now()) { return true; }
 	return gameOpen(gameData) && !gamePending(gameData) && !!gameData.move_deadline && Number(gameData.move_deadline.N) * 1000 <= Date.now();
+}
+
+/**
+ * @description When a matched online game is aborted for want of a first move (abort_at, set at the start & again on white's first move)
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} abortAt [epoch ms, null when the game is pending, not open or has no abort_at]
+ */
+function abortAt(gameData) {
+	if (!gameData.abort_at || !gameOpen(gameData) || gamePending(gameData)) { return null; }
+	return Number(gameData.abort_at.N);
 }
 
 /**
@@ -212,6 +224,7 @@ const MAX_TAKEBACKS = 3; // ACCEPTED TAKEBACKS PER FRIEND GAME
 const DAYS_PER_MOVE = [1, 3, 7]; // THE TIME LIMITS A FRIEND GAME CAN HAVE
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const TIME_CONTROLS = [{ initial: 60, increment: 0 }, { initial: 180, increment: 2 }, { initial: 300, increment: 0 }, { initial: 600, increment: 0 }, { initial: 900, increment: 10 }]; // A TIMED FRIEND GAME'S CLOCKS, SECONDS EACH + SECONDS ADDED PER MOVE (#85)
+const ABORT_MS = 30000; // A MATCHED ONLINE GAME IS ABORTED WHEN A SIDE DOESN'T MAKE ITS FIRST MOVE IN THIS LONG
 const LAG_CAP_MS = 500; // MOST OF A MOVE'S MEASURED ROUND TRIP GIVEN BACK, & HOW LONG PAST THE FLAG A GAME STAYS OPEN FOR A MOVE IN FLIGHT (#85)
 
 /**
@@ -348,4 +361,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };
+module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };

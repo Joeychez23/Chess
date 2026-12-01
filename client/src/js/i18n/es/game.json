@@ -156,6 +156,8 @@
 	"White Wins!": "¡Ganan blancas!",
 	"Black Wins!": "¡Ganan negras!",
 	"Draw|result": "Tablas",
+	"Game aborted": "Partida anulada",
+	"Make your first move within 30 seconds or the game is aborted.": "Haz tu primera jugada en 30 segundos o la partida se anula.",
 	"White Forfeits": "Abandonan blancas",
 	"Black Forfeits": "Abandonan negras",
 	"Thinking": "Pensando",

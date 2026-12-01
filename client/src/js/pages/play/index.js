@@ -26,6 +26,7 @@ const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
 const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
 const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
+const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
 
@@ -110,7 +111,7 @@ window.addEventListener("load", async function () {
 /* ---------------------------------------------------------------- */
 /**
  * @description Friend games: both players' ratings under the menu's title, "You 1520? // Bob 1480?" (? while provisional), and the
- * change once the game is over, "You 1532 (+12) // ...". Filled when the page loads (a Rematch keeps the line until the next load)
+ * change once the game is over, "You 1532 (+12) // ...", & the same by the clocks. Filled when the page loads (a Rematch keeps the line until the next load)
  * @param  {[string]} gameId [the friend game]
  */
 async function showRatings(gameId) {
@@ -119,8 +120,10 @@ async function showRatings(gameId) {
 	const text = (rating) => `${rating.rating}${rating.provisional ? "?" : ""}`; // 1520, OR 1520? WHILE PROVISIONAL
 	const change = ratings.rating_change ? ratings.rating_change.after - ratings.rating_change.before : null;
 	const changeText = change == null ? "" : ` (${change >= 0 ? "+" : "-"}${Math.abs(change)})`;
-	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name: ratings.opponent_name || t("Opponent"), them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
+	const name = ratings.opponent_name || t("Opponent");
+	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name, them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
 	ratingDisplay.hidden = false;
+	setClockNames({ top: `${name} ${text(ratings.opponent_rating)}`, bottom: `${t("You")} ${text(ratings.player_rating)}${changeText}` }); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
 }
 
 /* ---------------------------------------------------------------- */

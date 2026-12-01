@@ -11,7 +11,7 @@ const { onlyFields } = require('../middleware/fields.js')
 const {
 	getGame, moveGame, flagGame, aiMoveGame, takebackGame, declineTakebackGame, openingGame, forfeitGame, drawGame, declineDrawGame, aiDrawGame,
 	getRatings, newAiGame, newGuestGame, inviteGame, challengeGame, getChallenge, joinGame, acceptGame, declineGame,
-	rematchGame, cancelRematchGame, newCardsGame, saveCardsGame, watchGame, liveGames, getChat, postChat, reportGame, blockOpponent,
+	rematchGame, cancelRematchGame, matchGame, newCardsGame, saveCardsGame, watchGame, liveGames, getChat, postChat, reportGame, blockOpponent,
 } = require('../controllers/game/index.js')
 
 // Every route acts for req.player (middleware/player.js) & names the body fields it takes, a body with anything else is refused (400)
@@ -30,6 +30,8 @@ router.route('/invite').post(
 );
 // POST /games/challenge -> a challenge link's PENDING game, the other seat is empty
 router.route('/challenge').post(requirePlayer, onlyFields(["color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control"]), challengeGame);
+// POST /games/match -> the chess server's matched pair (signed, no player): an OPEN online timed game. Before /:gameId
+router.route('/match').post(onlyFields(["players", "time_control"]), matchGame);
 // GET /games/live -> the friend games being played that can be watched, newest move first (names & game ids). Before /:gameId
 router.route('/live').get(requirePlayer, onlyFields([]), liveGames);
 // GET /games/:gameId -> the game, only for a player in it (a missing game says so to anyone, ?consistent=true sees a save that just

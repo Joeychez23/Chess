@@ -535,6 +535,16 @@ function retrieveUser(consistent) {
 }
 
 /**
+ * @description Makes the online game of two matched players (#86), for no player: only the chess server pairs
+ * @param  {[array]} players [two player ids]
+ * @param  {[object]} timeControl [one of TIME_CONTROLS]
+ * @return {[object]} response [{ status: 200, game_data } | 409 with busy: [ids in a friend game] | 403 with blocked: true | 400 | 404]
+ */
+function matchGame(players, timeControl) {
+	return context.exit(() => call("POST", "/games/match", { players, time_control: timeControl }));
+}
+
+/**
  * @description The requester's row with expired games and invites pruned, plus ai_game_id, friend_game_id,
  * open_game_list, closed_game_list, sent_invite and received_invites
  */
@@ -740,6 +750,7 @@ module.exports = {
 	cancelRematch,
 	retrieveUser,
 	myGames,
+	matchGame,
 	updateUserSettings,
 	claimUsername,
 	deleteUser,

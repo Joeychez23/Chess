@@ -14,12 +14,15 @@ const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const renderer = require("../renderer/index.js"); // 2D OR 3D, READ AT CALL TIME SO A LOAD CYCLE CAN'T HAND BACK A HALF-BUILT MODULE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { LOW_TIME_MS, clockText, liveClocks, stoppedClock, isLow } = require("./rules.js"); // PURE, NO DOM
+const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE: A MATCHED ONLINE GAME'S FIRST-MOVE WARNING
 
 const TICK = 100; // REDRAW EVERY (ms), TENTHS SHOW UNDER 10 SECONDS
 const FLAG_WAIT = 2000; // A RUNNING CLOCK AT 0 THIS LONG (ms) WITH NO "game-over": LOAD THE GAME
 const GAP = 6; // px BETWEEN A CLOCK & THE BOARD
 const clockTop = document.getElementById("clockTop"); // THE SIDE AT THE TOP OF THE BOARD
 const clockBottom = document.getElementById("clockBottom"); // game.viewColor's CLOCK
+const clockTopName = document.getElementById("clockTopName"); // THE NAME BY THE TOP CLOCK, "Bob 1480?"
+const clockBottomName = document.getElementById("clockBottomName"); // THE NAME BY THE BOTTOM CLOCK
 
 let synced = null; // { clock, at: performance.now() } OF THE LATEST GAME, null WITHOUT A CLOCK
 let ticker = null;
@@ -28,6 +31,7 @@ let flagAsked = false; // THE GAME WAS LOADED FOR THIS clock'S 0
 let lastOwn = null; // THE PLAYER'S OWN CLOCK LAST TICK, THE BEEP IS ON CROSSING LOW_TIME_MS
 let audio = null; // THE BEEP'S AudioContext, MADE ON THE FIRST BEEP
 let placedFor = null;
+let clockNames = { top: "", bottom: "" }; // setClockNames', AS THE UNFLIPPED BOARD SHOWS THEM
 
 /* ---------------------------------------------------------------- */
 // Sync
@@ -38,6 +42,7 @@ let placedFor = null;
  * @param  {[object]} response [game from the server]
  */
 export function syncClocks(response) {
+	syncFirstMove(response);
 	if (game.gameOver && response?.clock?.running) { return stopClocks(); } // A READ FROM BEFORE THE END: THE CLOCKS STAY WHERE THEY STOPPED
 	clearInterval(ticker);
 	ticker = null;
@@ -46,15 +51,24 @@ export function syncClocks(response) {
 	if (!response?.clock) {
 		synced = null;
 		lastOwn = null;
-		clockTop.hidden = true;
-		clockBottom.hidden = true;
+		for (const el of [clockTop, clockBottom, clockTopName, clockBottomName]) { el.hidden = true; }
 		return;
 	}
 	synced = { clock: response.clock, at: performance.now() };
-	clockTop.hidden = false;
-	clockBottom.hidden = false;
+	for (const el of [clockTop, clockBottom, clockTopName, clockBottomName]) { el.hidden = false; }
 	drawClocks();
 	if (response.clock.running) { ticker = setInterval(drawClocks, TICK); } // A STOPPED CLOCK HAS NOTHING TO REDRAW
+}
+
+/**
+ * @description A matched online game waiting on the player's first move says so (static: the server aborts it, the clock doesn't count it).
+ * Every game from the server comes through syncClocks, so the player's move, the opponent's & the end (stopClocks) clear it
+ * @param  {[object]} response [game from the server, abort_ms: ms the side to move has left for its first move | null]
+ */
+function syncFirstMove(response) {
+	const myTurn = response?.game_board?.split(" ")[1] == game.playerColor; // THE FEN'S SIDE TO MOVE, A MOVE'S RESPONSE HAS NO player_color
+	if (!game.watching && typeof response?.abort_ms == "number" && myTurn) { showStatus("abort", t("Make your first move within 30 seconds or the game is aborted.")); }
+	else { clearStatus("abort"); }
 }
 
 /**
@@ -120,6 +134,28 @@ function beepOnLow(ms, running) {
 }
 
 /* ---------------------------------------------------------------- */
+// Names
+/* ---------------------------------------------------------------- */
+/**
+ * @description A caption by each clock, "Bob 1480?" & "You 1520?". Given as the unflipped board shows them (bottom: the player's side,
+ * a spectator's white), so Flip Board takes each name with its own clock
+ * @param  {[object]} names [{ top, bottom }, "" for none]
+ */
+export function setClockNames({ top, bottom }) {
+	clockNames = { top, bottom };
+	drawNames();
+}
+
+/**
+ * @description Puts each name by its own clock, swapped while the board is flipped
+ */
+function drawNames() {
+	const flipped = (game.viewColor || "w") != (game.playerColor || "w");
+	clockTopName.textContent = (flipped ? clockNames.bottom : clockNames.top) || "";
+	clockBottomName.textContent = (flipped ? clockNames.top : clockNames.bottom) || "";
+}
+
+/* ---------------------------------------------------------------- */
 // Place
 /* ---------------------------------------------------------------- */
 /**
@@ -151,5 +187,12 @@ export function placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth) {
 	}
 	clockTop.style.bottom = in3D ? "" : `${game.ch - yBoardStart + GAP}px`;
 	clockBottom.style.top = in3D ? "" : `${yBoardStart + boardHeight + GAP}px`;
+	for (const el of [clockTopName, clockBottomName]) { // THE BOARD'S LEFT EDGE, LEVEL WITH ITS CLOCK. 3D: ABOVE & BELOW THE CLOCKS (style.css)
+		el.classList.toggle("clock3d", in3D);
+		el.style.left = in3D ? "" : `${xBoardStart}px`;
+	}
+	clockTopName.style.bottom = clockTop.style.bottom;
+	clockBottomName.style.top = clockBottom.style.top;
+	drawNames();
 	if (synced) { drawClocks(); } // A FLIP SWAPS THE SIDES: A STOPPED CLOCK HAS NO TICKER TO REDRAW ITS TEXT
 }

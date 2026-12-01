@@ -249,6 +249,10 @@ Spectators sit in their own room, `watch:<gameId>`. They get the game room's `mo
 | `move` | server → client | `{ game_id, player_id }`. Sent to the room after a move is saved. The client skips its own moves |
 | `game-over` | server → client | `{ game_id, player_id, winner, reason }`. Sent when a player forfeits or accepts a draw, and (without `player_id`) when a game ends on time: the clock or the daily limit ran out. The boards open the menu with Rematch |
 | `rtt` | server → client | A ping every 10 seconds to each player's socket in a timed game; the client answers at once. The round trip goes to the data service as `lag_ms` with that player's move (capped at 500 ms there). |
+| `seek` | client → server | `timeControl` (`{ initial, increment }` of one of the five clocks), answered with `{ status }`: `200` queued, `400` unknown clock, `401` the session expired, `409 { game_id, open: true }` a friend game is open, `429` too many (the join limit), `503` the player's row couldn't be read. Play online, #86: one seek per player, a new one replaces the old (that tab gets `seek-ended` `replaced`), and a seek dies with its socket |
+| `cancel-seek` | client → server | Answered with `{ status: 200 }`. Takes this tab's seek out of the queue (never another tab's) |
+| `matched` | server → client | `{ game_id }`. To every tab of both players when the pairing made their game. Home goes to `/play/:gameId` |
+| `seek-ended` | server → client | `{ reason }` to the seeking tab: `busy` (they turned out to be in a friend game when paired), `replaced` (another tab sought) or `error` |
 | `takeback` | server → client | `{ game_id, player_id, state, game_board }`. `state: "requested"` when a player asks (the opponent sees Accept / Decline), `"declined"` when it's turned down, `"accepted"` with the earlier `game_board`: both boards load it |
 | `draw-offer` | server → client | `{ game_id, player_id, state }`. `state: "offered"` when a player offers a draw (the opponent sees Accept / Decline), `"declined"` when one is turned down |
 | `rematch` | server → client | `{ game_id, new_game_id }`. Both players asked for a rematch. Both boards load the new game |
@@ -256,6 +260,8 @@ Spectators sit in their own room, `watch:<gameId>`. They get the game room's `mo
 | `player-back` | server → client | `{ game_id, player_id }`. A player came back to the game page |
 | `games` | server → client | `{ game_id }`. Sent to every tab of both players (each socket is also in a `player:<id>` room) when an invite is sent, accepted, declined or cancelled, and when a friend game moves, ends or rematches. Home redraws Play a friend, Invites and Your games |
 | `friends` | server → client | `{}`. Sent to every tab of both players when a friend request is sent or answered or a friend is removed, and to a leaving player's friends on Delete my data. Home redraws |
+
+**Play online** (#86): the queue lives in this one process, so a restart empties it and Home seeks again when its socket reconnects. Pairing is by clock only. The rating window starts at 100 and grows 50 for every 5 seconds waited, the wider of the two seekers' windows decides and there is no upper limit. The same two players aren't paired twice in a row until both have waited 20 seconds, and blocked players are never paired. Each pair's game is made by the data service's `POST /games/match`; a `409` ends the seek with `busy` for the busy player and queues the other again. Game responses carry `abort_ms` (ms the side to move has left for its first move, `null` otherwise), and `utils/clockTimers.js` is armed for the abort as well as the flag.
 
 ## Result fields
 
@@ -381,6 +387,8 @@ Neither route needs a session. [SETUP.md → Alerts](../SETUP.md#alerts) says wh
 server/
   index.js                   Express: serves the client/dist bundles + the page and /api routes, starts Socket.IO
   utils/clockTimers.js       armClock(): one in-memory timer per timed game that calls the data service's flag route when the flag is due (set again on the next read after a restart)
+  utils/matchmaking.js       createQueue(): the in-memory Play online queue, one entry per player, pairs() by clock and a rating window (no sockets, no timers)
+  utils/seeks.js             Play online's socket handlers (seek, cancel-seek) and tick(), which pairs the queue every second and asks the data service for each game
   socket.js                  Socket.IO: session check, game & player rooms, emitToGame() / emitToPlayer()
   config.js                  Reads server/.env
   dataClient.js              Every read and write through the data service: signed calls for the request's player, 503 when it's down (a write that timed out is read back first)

@@ -10,7 +10,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { clock } = require("../../controllers/chess/chess.shapers.js");
+const { clock, gameState } = require("../../controllers/chess/chess.shapers.js");
 const { saveMove } = require("../../dataClient.js");
 const notifications = require("../../utils/notify/index.js");
 const { call, player, named, peek, listen, dataServiceWillAnswer } = testServer;
@@ -137,4 +137,13 @@ test("saveMove sends lag_ms only when there is some", async () => {
 	} finally { globalThis.fetch = fetch; }
 	assert.equal("lag_ms" in bodies[0], false);
 	assert.equal(bodies[1].lag_ms, 120);
+});
+
+test("abort_ms is the time left for an online game's first move, null without one", () => {
+	const online = { state: "OPEN", game_board: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", white_player_id: "a", black_player_id: "b", white_ms: 60000, black_ms: 60000, clock_now: 1000, abort_at: 31000 };
+	assert.equal(gameState(online).abort_ms, 30000);
+	assert.equal(gameState({ ...online, clock_now: 40000 }).abort_ms, 0);
+	const { abort_at, ...friendly } = online;
+	assert.equal(gameState(friendly).abort_ms, null);
+	assert.equal(gameState({ ...online, state: "CLOSED" }).abort_ms, null);
 });

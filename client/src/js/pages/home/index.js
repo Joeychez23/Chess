@@ -34,6 +34,7 @@ const {
 } = require("./invites.js");
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
+const { startOnline, showOnlineBox } = require("./online.js"); // Play online (#86)
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -145,6 +146,7 @@ async function startHome() {
 	const homeDrawn = refreshHome(true);
 	const settingsUsed = useSettings(levelsLoaded, homeDrawn);
 	watchGames(refreshHome); // Invites & friend games change without a reload
+	startOnline(); // Seeks on the socket watchGames just opened
 	startNotifyPrompt(document.getElementById("notifyPrompt")).catch(() => {}); // Not awaited: Home never waits on it, and without it Home is as before
 	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
 	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
@@ -209,6 +211,7 @@ async function drawHome(firstLoad) {
 		listFinishedGames(gameData, levels);
 		loadInvites(gameData);
 		loadFriends(friendData);
+		showOnlineBox(friendGame);
 		await loadFriendBox(gameData, friendGame);
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
@@ -327,7 +330,7 @@ function listFinishedGames(gameData, levels) {
 		// Step through it. A card game opens on its final board, the replay doesn't know the cards
 		gameLink.href = game.mode === "cards" ? `/play/${encodeURIComponent(game.game_id)}` : `/replay/${encodeURIComponent(game.game_id)}`;
 		gameLink.innerHTML = `<span class="label"></span><span class="spec gameInfo"></span>`;
-		gameLink.querySelector(".label").innerText = game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
+		gameLink.querySelector(".label").innerText = game.reason == "abort" ? t("Aborted") : game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
@@ -345,6 +348,7 @@ function listFinishedGames(gameData, levels) {
  * @return {[string]} text [" // ..." or ""]
  */
 function reasonText(reason) {
+	if (reason == "abort") { return ""; } // THE LABEL ALREADY SAYS ABORTED
 	const text = reasonLine(reason) || (reason && t(reason, {}, "reason")); // A raw word too ("forfeit|reason" in home.json)
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }

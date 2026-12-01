@@ -280,10 +280,11 @@ export function monitorHoldsMenu() {
  */
 export function showResult(result) {
 	if (result?.reason == "forfeit") { resultDisplay.innerText = result.winner == 'w' ? t("Black Forfeits") : t("White Forfeits") } // THE TITLE ONLY FITS ONE LINE
+	else if (result?.reason == "abort") { resultDisplay.innerText = t("Game aborted") } // NOT "Draw": NOBODY PLAYED
 	else if (result?.winner == 'w') { resultDisplay.innerText = t("White Wins!") }
 	else if (result?.winner == 'b') { resultDisplay.innerText = t("Black Wins!") }
 	else { resultDisplay.innerText = t("Draw", {}, "result") } // THE RESULT, NOT THE OFFER
-	resultReason.innerText = reasonLine(result?.reason);
+	resultReason.innerText = result?.reason == "abort" ? "" : reasonLine(result?.reason); // THE TITLE ALREADY SAYS IT
 	resultReason.hidden = !resultReason.innerText;
 }
 

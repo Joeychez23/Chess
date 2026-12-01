@@ -1,7 +1,7 @@
 /*
  *  clockTimers.js  --  chess server
  *	Clock Timers (#126)
- *  One timer per timed game, set to fire LAG_CAP_MS past the moment the side to move runs out. It asks the data service to
+ *  One timer per timed game, set to fire LAG_CAP_MS past the moment the side to move runs out, or when an online game's first move is overdue (its abort). It asks the data service to
  *  flag the game, which closes it on time unless a move landed first. Timers are re-armed on every read, not by a startup scan
  *
  */
@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { flagAt } = require("./plainItems.js");
+const { flagAt, abortAt } = require("./plainItems.js");
 const { LAG_CAP_MS } = require("./games.js");
 
 const timers = new Map(); // game_id -> TIMEOUT
@@ -38,9 +38,11 @@ function armClock(gameData, deps = realDeps, minDelay = 0) {
 	clearTimeout(timers.get(gameId));
 	timers.delete(gameId);
 	const flag = flagAt(gameData);
-	if (flag === null || !gameData.clock_now) { return; }
+	const abort = abortAt(gameData); // AN ONLINE GAME'S FIRST MOVES (#132), NO LAG WINDOW
+	if ((flag === null && abort === null) || !gameData.clock_now) { return; }
 	// RELATIVE TO THE DATA SERVICE'S CLOCK, SO THE TWO MACHINES' CLOCKS NEED NOT AGREE. +50 SO THE READ IS PAST THE WINDOW
-	const delay = Math.max(flag - gameData.clock_now + LAG_CAP_MS + 50, minDelay);
+	const due = Math.min(flag === null ? Infinity : flag + LAG_CAP_MS, abort === null ? Infinity : abort);
+	const delay = Math.max(due - gameData.clock_now + 50, minDelay);
 	if (!Number.isFinite(delay)) { return; } // A CLOCK THAT ISN'T A NUMBER
 	const timer = setTimeout(() => void fire(gameId, deps), delay);
 	timer.unref?.();

@@ -6,7 +6,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readTimeControl, newStartParams, startParams, clockAfterMove, flagAt, overdue, LAG_CAP_MS } = require("../../utils/games.js");
+const { readTimeControl, newStartParams, startParams, clockAfterMove, flagAt, overdue, abortAt, LAG_CAP_MS } = require("../../utils/games.js");
 
 const WHITE_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
@@ -104,4 +104,20 @@ test("an untimed game and a daily game are untouched", () => {
 	const now = Math.floor(Date.now() / 1000);
 	assert.equal(overdue(item({ start_params: { color: "w", days_per_move: 1 }, move_deadline: now - 10 })), true);
 	assert.equal(overdue(item({ start_params: { color: "w", days_per_move: 1 }, move_deadline: now + 3600 })), false);
+});
+
+test("abortAt is null for a pending game, a closed game and a game without abort_at", () => {
+	const at = (data) => abortAt({ ...item(data), abort_at: { N: "50000" } });
+	assert.equal(at(), 50000);
+	assert.equal(at({ state: "PENDING" }), null);
+	assert.equal(at({ state: "CLOSED" }), null);
+	assert.equal(abortAt(item()), null);
+});
+
+test("overdue is true one ms past abort_at", (t) => {
+	const game = { ...item({ white_ms: 60000, black_ms: 60000 }), abort_at: { N: "50000" } };
+	t.mock.method(Date, "now", () => 49999);
+	assert.equal(overdue(game), false);
+	Date.now.mock.mockImplementation(() => 50001);
+	assert.equal(overdue(game), true);
 });

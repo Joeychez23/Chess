@@ -25,14 +25,18 @@ const { Server } = require("socket.io");
 const cookieParser = require("cookie-parser");
 const config = require("./config");
 const { readSession } = require("./middleware/auth.js");
-const { retrieveGame, retrieveWatchGame, sendChat, withRequest } = require("./dataClient.js");
+const { retrieveGame, retrieveWatchGame, sendChat, withRequest, myGames, matchGame } = require("./dataClient.js");
 const { cleanChat } = require("./utils/chatFilter.js");
 const { createChatLimits } = require("./utils/chatLimits.js");
 const { TURN_EMAIL_DELAY } = require("./utils/notify/index.js");
 const { LAG_CAP_MS } = require("./utils/games.js");
 const { armClock } = require("./utils/clockTimers.js");
+const { createQueue } = require("./utils/matchmaking.js");
+const { createSeeks } = require("./utils/seeks.js");
+const { readRating } = require("./utils/plainItems.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
+const SEEK_TICK = 1000; // THE MATCHMAKING QUEUE IS PAIRED THIS OFTEN (ms)
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout'S LONGEST WAIT (ms)
 const LAG_EVERY = 10000; // A TIMED GAME'S PLAYER SOCKET IS PINGED THIS OFTEN (ms)
 const RTT_TIMEOUT = 2000; // A PING NOT ANSWERED IN THIS LONG KEEPS THE LAST ROUND TRIP (ms)
@@ -62,10 +66,24 @@ function initSocket(server) {
 		next();
 	});
 
+	const seeks = createSeeks({ // PLAY ONLINE (#86): utils/seeks.js OVER utils/matchmaking.js
+		queue: createQueue(),
+		myGames: seekerGames,
+		matchGame,
+		emitToPlayer,
+		emitToSocket: (socketId, event, data) => io.to(socketId).emit(event, data),
+		onMatched: (gameData) => { // THE ABORT GETS ITS TIMER, BOTH HOMES REDRAW
+			armClock(gameData);
+			emitToPlayer(gameData.white_player_id, "games", { game_id: gameData.game_id });
+			emitToPlayer(gameData.black_player_id, "games", { game_id: gameData.game_id });
+		},
+	});
+	setInterval(() => void seeks.tick(), SEEK_TICK).unref();
+
 	io.on("connection", (socket) => {
 		markSeen(socket.data.playerId);
 		const expiry = setTimeout(() => socket.disconnect(true), Math.min(Math.max(socket.data.expiresAt - Date.now(), 0), MAX_TIMER)).unref(); // THE ACCESS TOKEN RAN OUT (unref: AN OPEN SOCKET'S TIMER NEVER KEEPS THE PROCESS UP)
-		socket.on("disconnect", () => { clearTimeout(expiry); stopLag(socket); markSeen(socket.data.playerId); });
+		socket.on("disconnect", () => { clearTimeout(expiry); stopLag(socket); seeks.drop(socket); markSeen(socket.data.playerId); });
 		socket.on("disconnecting", () => { // socket.rooms IS STILL FILLED HERE
 			for (const room of socket.rooms) {
 				announceLeaving(socket, room);
@@ -77,9 +95,27 @@ function initSocket(server) {
 		socket.on("join-game", (gameId, ack) => joinGame(socket, gameId, ack));
 		socket.on("watch-game", (gameId, ack) => watchGame(socket, gameId, ack));
 		socket.on("chat", (gameId, text, ack) => sendChatMessage(socket, gameId, text, ack));
+		socket.on("seek", (timeControl, ack) => { // READS THE PLAYER'S ROW, SO IT SHARES THE JOIN LIMIT
+			if (takeJoin(socket)) { return typeof ack == "function" && ack({ status: 429 }); }
+			seeks.seek(socket, timeControl, ack);
+		});
+		socket.on("cancel-seek", (ack) => seeks.cancel(socket, ack));
 	});
 
 	return io;
+}
+
+/**
+ * @description What a seek needs of its player: their rating & the friend game they have open (as the socket's player, like joinGame)
+ * @param  {[object]} socket
+ * @return {[object]} mine [{ rating, friendGameId (null when none) }]
+ * @throws when their row can't be read
+ */
+async function seekerGames(socket) {
+	const response = await withRequest(socket.request, () => myGames());
+	if (response?.status != 200) { throw new Error(response?.message || "No answer"); }
+	for (const gameData of response.user_data?.timed_out_games || []) { tellTimeout(gameData); }
+	return { rating: readRating(response.user_data).rating, friendGameId: response.user_data?.friend_game_id || null };
 }
 
 /**

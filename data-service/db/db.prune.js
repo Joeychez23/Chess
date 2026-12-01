@@ -272,8 +272,8 @@ async function batchReadGames(gameIds, listName) {
 					Keys: keys,
 					// The game exists, who's in it, whether it's an AI game, how it started, how it ended, its opening, when the next move is due
 					// (Your games, Finished games & invites), whether it's a Chess Cards game (Home opens it as one) and a timed game's clocks & board
-					// (whose clock is running, so closeOverdueGames sees a flagged game)
-					ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, inviter_id, opening, move_deadline, #mode, game_board, white_ms, black_ms, turn_started_at",
+					// (whose clock is running, so closeOverdueGames sees a flagged game) and a matched online game's abort_at (so it sees an aborted one)
+					ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, inviter_id, opening, move_deadline, #mode, game_board, white_ms, black_ms, turn_started_at, abort_at",
 					// "mode" is a DynamoDB reserved word, like "state"
 					ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#mode": "mode" }
 				}

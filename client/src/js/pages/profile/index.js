@@ -230,6 +230,7 @@ function opponentText(game, levels) {
  * @return {[string]} text [" // By Checkmate", " // Forfeit" or ""]
  */
 function reasonText(reason) {
+	if (reason == "abort") { return ""; } // THE RESULT WORD ALREADY SAYS ABORTED
 	const text = reasonLine(reason) || t(reason || "", {}, "reason"); // NO LINE FOR A FORFEIT: ITS OWN WORD, IN THE PAGE'S LANGUAGE
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }
