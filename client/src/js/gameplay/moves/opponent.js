@@ -54,6 +54,8 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 			validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
 			dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
 			startSlide(game.moveObj.from, game.moveObj.to);
+		} else if (updatedResponse.state == "CLOSED" && updatedResponse.game_board == game.revert.game_board && !game.gameOver) {
+			showGameOver(updatedResponse); // ENDED WITHOUT A MOVE (OUT OF TIME, A FORFEIT, A DRAW) & THE SOCKET'S "game-over" NEVER CAME (IT WAS DOWN)
 		}
 	} catch (err) { console.log(err); }
 }

@@ -26,7 +26,7 @@ describe("db/", () => {
 	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications)
 	const EXPECTED_EXPORTS = [
 		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
-		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
+		"closeGame", "closeOverdueGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
 		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
 		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "searchUsernames", "startSession",
@@ -102,7 +102,7 @@ describe("controllers/game/", () => {
 	// The export list taken before the split (t26-exports.json, gameController.after) & what's been added since: liveGames, watchGame (spectating)
 	const EXPECTED_EXPORTS = [
 		"acceptGame", "aiDrawGame", "aiMoveGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
-		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
+		"declineTakebackGame", "drawGame", "flagGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
 		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "postChat", "rematchGame", "reportGame", "saveCardsGame", "takebackGame", "watchGame",
 	];
 

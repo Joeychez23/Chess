@@ -31,7 +31,7 @@ const chessInvites = require("./chess.invites.js");
  * @description Returns the board & the player's color. Used to load a game and when the socket says the opponent moved
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [{ status, game_id, game_board, mode ("chess" | "cards"), ai, ai_level, start_params, player_color, opponent_color,
- * opponent_name, moves, prev_move, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, draw_offer, message }]
+ * opponent_name, moves, prev_move, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, draw_offer, clock, message }]
  */
 async function getGame(req, res) {
 	const response = await chessGuards.loadMyGame(req, res);

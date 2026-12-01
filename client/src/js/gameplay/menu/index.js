@@ -55,6 +55,8 @@ const SOUND_KEY = "SOUND"; // localStorage: "off" WHEN THE PLAYER TURNED SOUND O
 const AUTO_LEAN_KEY = "AUTO_LEAN"; // localStorage: "on" WHEN THE PLAYER TURNED AUTO LEAN ON, OFF OTHERWISE
 const DEADLINE_TICK = 30 * 1000; // HOW OFTEN THE TIME LEFT IS REDRAWN (ms)
 const moveDeadlineText = document.getElementById("moveDeadline");
+const OFFLINE_POLL = 5000; // HOW OFTEN THE GAME IS READ WHILE THE SOCKET IS DOWN (ms)
+let offlinePoll = null; // THE TIMER FOR THAT
 let deadlineTimer = null; // REDRAWS THE TIME LEFT WHILE A GAME WITH A TIME LIMIT IS GOING
 let pgnLoading = false; // A SECOND PRESS WHILE THE PGN LOADS WOULD SAVE TWO FILES
 let copiedTimer = null; // PUTS "Copy Watch Link" BACK AFTER "Copied"
@@ -96,6 +98,8 @@ function showWatchers(count) {
 function setOffline(lost) {
 	game.offline = lost;
 	game.refresh = true;
+	clearInterval(offlinePoll); // WITH THE SOCKET DOWN NOTHING SAYS THE OPPONENT MOVED, FORFEITED OR RAN OUT OF TIME: THE GAME IS READ INSTEAD
+	offlinePoll = lost && !game.watching ? setInterval(() => { if (!game.gameOver && !moveInFlight()) { checkOpponentMove(); } }, OFFLINE_POLL) : null; // NOT MID MOVE OR SLIDE: THE PLAYER'S OWN MOVE WOULD READ AS THEIRS
 }
 
 /* ---------------------------------------------------------------- */

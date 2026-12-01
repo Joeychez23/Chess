@@ -72,6 +72,8 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 		});
 	});
 
+	gameSocket.on("rtt", (ack) => { if (typeof ack == "function") { ack(); } }); // The server measures the round trip of a timed game's moves (#128)
+
 	gameSocket.on("move", function (data) {
 		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.move(); }
 	});

@@ -30,7 +30,7 @@ const {
 	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn,
 } = require("../utils/index.js");
 const {
-	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn,
+	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn, handleTimeChange,
 } = require("./invites.js");
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
@@ -62,6 +62,7 @@ export const multiEmailBtn = document.getElementById("enterMultiSubmit");
 export const friendColorSelect = document.getElementById("friendColor"); // The inviter's color, the invite shows it & rematches keep it
 export const friendTakebacksSelect = document.getElementById("friendTakebacks"); // The game's takeback setting, rematches keep it
 export const friendSpectatorsSelect = document.getElementById("friendSpectators"); // Whether signed-in players may watch the game, rematches keep it
+export const friendTimeSelect = document.getElementById("friendTime"); // The game's clock, it turns takebacks & time per move off
 export const friendDaysSelect = document.getElementById("friendDays"); // The game's time per move, rematches keep it
 export const friendFenInput = document.getElementById("friendFen"); // Start position (FEN) for the invite, blank is the standard position
 export const createChallengeBtn = document.getElementById("createChallenge"); // A link anyone signed in can open to play you, same settings
@@ -116,6 +117,8 @@ if (cardsBlocked()) { optNewCardsBtn.disabled = true; cardsNote.innerText = t("C
 muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
 multiEmailInput.addEventListener("input", handlePlayerSearch);
 createChallengeBtn.addEventListener("click", handleCreateChallenge);
+friendTimeSelect.addEventListener("change", handleTimeChange); // A clock turns Takebacks & Time per move off
+handleTimeChange(); // A FORM THE BROWSER RESTORED WITH A CLOCK PICKED FIRES NO change
 copyChallengeBtn.addEventListener("click", handleCopyChallenge);
 cancelInviteBtn.addEventListener("click", handleCancelInvite);
 addFriendForm.addEventListener("submit", handleAddFriend);

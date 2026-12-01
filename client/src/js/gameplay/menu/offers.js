@@ -13,6 +13,7 @@ const { offerFrom } = require("../monitor/data.js"); // PURE, NO DOM
 const { endMomentFor } = require("../bots/index.js"); // WHAT THE AI'S BOT SAYS WHEN THE GAME ENDS (#76)
 const { sayLine } = require("../bots/say.js"); // & SAYS IT BESIDE THE BOARD
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { syncClocks, stopClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 import { moveInFlight, optBtn, syncDeadline, optRestartBtn, optResumeBtn, openMenu } from "./index.js";
 import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, optReplayBtn, resultAnnouncement, resultDisplay, resultReason } from "./endGame.js";
@@ -151,6 +152,7 @@ function showTakebackButtons() {
  */
 function syncTakeback(response) {
 	syncDeadline(response);
+	syncClocks(response);
 	takebacksLeft = response.ai ? null : response.takebacks_left ?? null;
 	optTakebackBtn.parentElement.hidden = response.state != "OPEN" || takebacksLeft === 0;
 	if (response.game_board != takebackBoard) {
@@ -333,6 +335,7 @@ export function showGameOver(result, onLoad) {
 	game.result = result; // THE 3D ROOM'S MONITOR SHOWS IT (gameplay/renderer)
 	if (game.ai && !onLoad) { sayLine(endMomentFor(result, game.playerColor == "w" ? "b" : "w")); } // THE BOT WON OR LOST, A DRAW SAYS NOTHING
 	syncDeadline(null);
+	stopClocks(); // THE FINAL TIMES STAY ON SCREEN
 	disarmConfirm(); // THE GAME THE QUESTION WAS ABOUT ENDED, BEFORE THE BUTTON BECOMES REMATCH
 	stopFill(optRestartBtn); // A FORFEIT WAS WAITING ON THE SERVER, IT'S ANSWERED OR THE GAME ENDED ANOTHER WAY
 	const zoomed = monitorHoldsMenu(); // THE PLAYER IS AT THE 3D ROOM'S MONITOR: IT SHOWS THE RESULT, THE MENU STAYS SHUT UNTIL THEY OPEN IT

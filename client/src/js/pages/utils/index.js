@@ -183,15 +183,16 @@ export async function loadLevels(gameUrl, select, named = true) {
  * @param  {[string]} playerColor ["w" or "b", the player's side in this game]
  * @param  {[object]} startParams [the game's start settings, { color: "alternate" | "random" | "w" | "b", fen (a set position) }]
  * @return {[string]} text ["You play white", "You play white (random)" when it was drawn, "You play white (alternating)",
- * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" & " // No spectators"]
+ * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" or " // 3+2" (a clock) & " // No spectators"]
  */
 export function colorText(playerColor, startParams) {
 	const side = playerColor == "w" ? t("You play white") : t("You play black");
 	const picked = startParams?.color == "random" ? ` (${t("random")})` : startParams?.color == "alternate" ? ` (${t("alternating")})` : "";
 	const position = startParams?.fen ? ` // ${t("Set position")}` : ""; // Started from the start position box
-	const takebacks = startParams?.takebacks === 0 ? ` // ${t("No takebacks")}` : ""; // The invite's setting
+	const clock = startParams?.time_control; // { initial, increment } in seconds
+	const takebacks = startParams?.takebacks === 0 && !clock ? ` // ${t("No takebacks")}` : ""; // The invite's setting, a clock implies it
 	const days = startParams?.days_per_move;
-	const timeLimit = days ? ` // ${tn("{count} day per move", "{count} days per move", days)}` : ""; // The invite's setting
+	const timeLimit = clock ? ` // ${clock.initial / 60}+${clock.increment}` : days ? ` // ${tn("{count} day per move", "{count} days per move", days)}` : ""; // The invite's setting
 	const spectators = startParams?.spectators === 0 ? ` // ${t("No spectators")}` : ""; // The invite's setting, signed in players can watch otherwise
 	return `${side}${picked}${position}${takebacks}${timeLimit}${spectators}`;
 }

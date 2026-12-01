@@ -32,6 +32,7 @@ module.exports = {
 	// Games
 	initializeGame: dbGames.initializeGame,
 	retrieveGame: dbGames.retrieveGame,
+	closeOverdueGame: dbGames.closeOverdueGame,
 	updateGame: dbGames.updateGame,
 	saveOpening: dbGames.saveOpening,
 	saveCardsState: dbGames.saveCardsState,

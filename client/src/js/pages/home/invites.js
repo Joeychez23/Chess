@@ -2,7 +2,7 @@
 const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
 const { colorText } = require("../utils/index.js");
 const { t, tm } = require("../../i18n/index.js");
-import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
+import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
 let confirmInvite = false; // INVITE NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
@@ -25,8 +25,9 @@ export async function handleMultiSubmit(e) {
 	}
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
+	const limits = friendLimits();
 	try {
-		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
+		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
 		if (response?.status == 200) {
 			multiEmailInput.value = "";
 			friendFenInput.value = "";
@@ -57,7 +58,8 @@ export async function handleCreateChallenge(e) {
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
-	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
+	const limits = friendLimits();
+	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
 	if (response?.status == 200) {
 		friendFenInput.value = "";
 		resetInviteBtn();
@@ -92,6 +94,41 @@ export async function handleCopyChallenge() {
  */
 export function spectatorsSetting(select) {
 	return select.value == "0" ? 0 : undefined;
+}
+
+/**
+ * @description The clock select's value as the server takes it
+ * @param  {[string]} value [#friendTime: "180+2" (seconds each + seconds added per move), "" = no clock]
+ * @return {[object]} timeControl [{ initial: 180, increment: 2 }, undefined for no clock]
+ */
+export function readTimeSelect(value) {
+	if (!value) { return undefined; }
+	const [initial, increment] = value.split("+").map(Number);
+	return { initial, increment };
+}
+
+/**
+ * @description The invite form's takebacks, time per move & clock as the server takes them: a clock sends takebacks off & no time per move
+ * whatever the disabled selects hold (a restored form can skip the change event)
+ * @return {[object]} limits [{ takebacks, daysPerMove, timeControl }]
+ */
+function friendLimits() {
+	const timeControl = readTimeSelect(friendTimeSelect.value);
+	if (timeControl) { return { takebacks: 0, daysPerMove: undefined, timeControl }; }
+	return { takebacks: Number(friendTakebacksSelect.value), daysPerMove: Number(friendDaysSelect.value) || undefined, timeControl };
+}
+
+/**
+ * @description Picking a clock sets Takebacks off & Time per move none & disables them, Clock: none enables them again
+ */
+export function handleTimeChange() {
+	const timed = Boolean(friendTimeSelect.value);
+	if (timed) {
+		friendTakebacksSelect.value = "0";
+		friendDaysSelect.value = "";
+	}
+	friendTakebacksSelect.disabled = timed;
+	friendDaysSelect.disabled = timed;
 }
 
 /**

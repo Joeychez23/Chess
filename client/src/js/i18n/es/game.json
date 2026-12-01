@@ -212,5 +212,9 @@
 	"Report sent": "Denuncia enviada",
 	"The report wasn't sent": "La denuncia no se envió",
 	"You blocked {name}": "Bloqueaste a {name}",
-	"They weren't blocked": "No se pudo bloquear"
+	"They weren't blocked": "No se pudo bloquear",
+	"Their clock": "Su reloj",
+	"Your clock": "Tu reloj",
+	"Black's clock": "Reloj de las negras",
+	"White's clock": "Reloj de las blancas"
 }

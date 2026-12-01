@@ -15,7 +15,8 @@ const { aiMove, analyzePosition } = require("../../utils/ai.js");
 const { gameOpen, gamePending, isAiGame, playerName } = require("../../utils/plainItems.js");
 const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
-const { emitToGame } = require("../../socket.js");
+const { emitToGame, tellTimeout, playerLag } = require("../../socket.js");
+const { armClock } = require("../../utils/clockTimers.js");
 const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const notifications = require("../../utils/notify/index.js");
@@ -33,7 +34,8 @@ const runningAnalyses = new Map();
  * so a friend sees it. The requester always moves for themself, the AI's moves come from /ai-move
  * @param  {[string]} req.params.gameId [game id]
  * @param  {[object]} req.body [{ move: [from, to], promotion }]
- * @return {[object]} response [{ status, game_id, ai, game_board, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, message }]
+ * @return {[object]} response [{ status, game_id, ai, game_board, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, clock, message },
+ * a move after the mover's flag fell is 409 "Game is over" (the data service closed the game on time)]
  */
 async function moveGame(req, res) {
 	const { move, promotion } = req.body || {};
@@ -52,7 +54,12 @@ async function moveGame(req, res) {
 
 	// The data service plays it on the stored board, saves it & closes the game on checkmate or a draw
 	const board = gameData.game_board;
-	const saved = await ifSaved(() => saveMove(gameId, move, promotion), () => savedBoardChange(gameId, board));
+	const saved = await ifSaved(() => saveMove(gameId, move, promotion, playerLag(gameId, playerId)), () => savedBoardChange(gameId, board));
+	// Too late in a timed game: the data service closed it on time, both boards & Homes hear game-over
+	if (saved.timed_out) {
+		tellTimeout(saved.game_data);
+		return res.status(409).json({ status: 409, message: "Game is over" });
+	}
 	// Not legal, not their turn, or another move saved first
 	if (saved.status != 200) {
 		const message = saved.message == "Not your turn" ? "Invalid piece movement" : saved.message;
@@ -60,6 +67,7 @@ async function moveGame(req, res) {
 		return res.status(status).json({ status, message });
 	}
 	saved.message = "Validation Successful";
+	armClock(saved.game_data); // THE NEXT PLAYER'S FLAG GETS ITS TIMER, A MOVE THAT ENDED THE GAME CLEARS IT (utils/clockTimers.js)
 	// Before the opponent & Home are told, they load the game
 	await recordOpening(saved);
 	// The opponent's client loads the new board

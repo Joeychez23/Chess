@@ -13,7 +13,7 @@
 const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite, blockedEither } = require("../../db/index.js");
 const {
 	playerInGame, playerColor, inviterId, playerName, gameOpen, gamePending, openSeat, startParams, newStartParams, pickSides, isId,
-	DAYS_PER_MOVE, OPEN_SEAT,
+	readTimeControl, DAYS_PER_MOVE, OPEN_SEAT,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
@@ -33,16 +33,19 @@ const BLOCKED_GAME = "This game isn't open to you";
  * The names are each player's username, or their Auth0 screenname until they pick one (the requester's comes from their token)
  * @param  {[object]} req.body [{ opponent_id, opponent_screenname (optional), color (the requester's pick), start_fen (optional),
  * takebacks (optional, 0 = off, 3 or left out = up to 3), days_per_move (optional, 1, 3 or 7, left out = no limit),
- * spectators (optional, 0 = nobody can watch, 1 or left out = signed in players can) }]. The game id is made here
+ * spectators (optional, 0 = nobody can watch, 1 or left out = signed in players can), time_control (optional, one of TIME_CONTROLS,
+ * not with days_per_move) }]. The game id is made here
  * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
  */
 async function inviteGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't invite"); }
-	const { opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move, spectators } = req.body || {};
+	const { opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move, spectators, time_control } = req.body || {};
 	if (!isId(opponent_id)) { return refuse(req, res, 400, "Invalid opponent"); }
 	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
 	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
 	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
+	const limitError = timeLimitError(time_control, days_per_move);
+	if (limitError) { return refuse(req, res, 400, limitError); }
 	if (opponent_id == req.player.id) { return refuse(req, res, 400, "That's your own id"); }
 	if (opponent_screenname !== undefined && (typeof opponent_screenname != "string" || opponent_screenname.length > NAME_LENGTH)) {
 		return refuse(req, res, 400, "Invalid screenname");
@@ -51,7 +54,7 @@ async function inviteGame(req, res) {
 	if (position.message) { return refuse(req, res, 400, position.message); }
 	if (await blockedEither(req.player.id, opponent_id)) { return refuse(req, res, 403, BLOCKED_INVITE); }
 
-	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators);
+	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators, time_control);
 	// Random is drawn now, the invite says "You play black (random)"
 	const sides = pickSides(params, req.player.id, opponent_id, await gameShared.lastColor(params, req.player.id, false));
 	const namesById = {
@@ -67,6 +70,18 @@ async function inviteGame(req, res) {
 	return gameShared.created(req, res, response);
 }
 
+/**
+ * @description Why an invite's or a challenge link's time limits are refused: a time control that isn't a preset, or one with days per move
+ * @param  {[any]} timeControl [the body's time_control, undefined = untimed]
+ * @param  {[any]} daysPerMove [the body's days_per_move, already checked]
+ * @return {[string]} message [the 400's message, null when they're fine]
+ */
+function timeLimitError(timeControl, daysPerMove) {
+	if (timeControl === undefined) { return null; }
+	if (!readTimeControl(timeControl)) { return "Invalid time control"; }
+	return daysPerMove !== undefined ? "Pick one time limit" : null;
+}
+
 /* ---------------------------------------------------------------- */
 // Challenge Link
 /* ---------------------------------------------------------------- */
@@ -75,19 +90,22 @@ async function inviteGame(req, res) {
  * only on the requester's requested_games. The chess server answers the rules around it (one sent invite, one friend game at a time)
  * before this
  * @param  {[object]} req.body [{ color (the requester's pick), start_fen (optional), takebacks (optional, 0 = off, 3 or left out = up to 3),
- * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off, 1 or left out = on) }]. The game id is made here
+ * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off, 1 or left out = on), time_control (optional,
+ * one of TIME_CONTROLS, not with days_per_move) }]. The game id is made here
  * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
  */
 async function challengeGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't make a challenge link"); }
-	const { color, start_fen, takebacks, days_per_move, spectators } = req.body || {};
+	const { color, start_fen, takebacks, days_per_move, spectators, time_control } = req.body || {};
 	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
 	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
 	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
+	const limitError = timeLimitError(time_control, days_per_move);
+	if (limitError) { return refuse(req, res, 400, limitError); }
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
 
-	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators);
+	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators, time_control);
 	// Random is drawn now, the link says "You play black (random)"
 	const sides = pickSides(params, req.player.id, OPEN_SEAT, await gameShared.lastColor(params, req.player.id, false));
 	const name = (await gameShared.username(req.player.id)) || req.player.user.user_metadata?.screenname;

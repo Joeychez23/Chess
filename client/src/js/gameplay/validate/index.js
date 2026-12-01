@@ -138,10 +138,11 @@ export async function getLiveGames(gameUrl) {
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game, rematches keep it]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit, rematches keep it]
  * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can, rematches keep it]
+ * @param  {[object]} timeControl [{ initial, increment } in seconds, left out = no clock]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
+export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators, timeControl) {
 	let options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -153,7 +154,8 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
 			start_fen: startFen,
 			takebacks,
 			days_per_move: daysPerMove,
-			spectators
+			spectators,
+			time_control: timeControl
 		})
 	};
 	return request(`${gameUrl}/invite`, options);
@@ -169,10 +171,11 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit]
  * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can]
+ * @param  {[object]} timeControl [{ initial, increment } in seconds, left out = no clock]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
+export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators, timeControl) {
 	const options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -182,7 +185,8 @@ export async function createChallenge(gameUrl, replaceCurrent, startColor, start
 			start_fen: startFen,
 			takebacks,
 			days_per_move: daysPerMove,
-			spectators
+			spectators,
+			time_control: timeControl
 		})
 	};
 	return request(`${gameUrl}/challenge`, options);

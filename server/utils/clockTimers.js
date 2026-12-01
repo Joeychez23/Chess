@@ -1,0 +1,67 @@
+/*
+ *  clockTimers.js  --  chess server
+ *	Clock Timers (#126)
+ *  One timer per timed game, set to fire LAG_CAP_MS past the moment the side to move runs out. It asks the data service to
+ *  flag the game, which closes it on time unless a move landed first. Timers are re-armed on every read, not by a startup scan
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+
+const { flagAt } = require("./plainItems.js");
+const { LAG_CAP_MS } = require("./games.js");
+
+const timers = new Map(); // game_id -> TIMEOUT
+
+// REQUIRED ON FIRST USE: socket.js REQUIRES THIS FILE, SO A TOP-LEVEL REQUIRE WOULD BE CIRCULAR
+const realDeps = {
+	flagGame: (...args) => require("../dataClient.js").flagGame(...args),
+	tellTimeout: (...args) => require("../socket.js").tellTimeout(...args),
+};
+
+/* ---------------------------------------------------------------- */
+// Arm
+/* ---------------------------------------------------------------- */
+const REARM_WAIT = 1000; // ms A RE-ARM FROM fire() WAITS AT LEAST
+
+/**
+ * @description Replaces the game's timer with one for its flag. Arms nothing when the game can't flag. The timer is unref'd
+ * @param  {[object]} gameData [plain item from the data service, with clock_now]
+ * @param  {[object]} deps [{ flagGame, tellTimeout }, fakes in tests]
+ * @param  {[number]} minDelay [ms the timer waits at least, a re-arm from fire() never spins on a game that came back past its flag]
+ */
+function armClock(gameData, deps = realDeps, minDelay = 0) {
+	const gameId = gameData?.game_id;
+	if (!gameId || !gameData.game_board) { return; } // NOT A GAME (A FAILED READ)
+	clearTimeout(timers.get(gameId));
+	timers.delete(gameId);
+	const flag = flagAt(gameData);
+	if (flag === null || !gameData.clock_now) { return; }
+	// RELATIVE TO THE DATA SERVICE'S CLOCK, SO THE TWO MACHINES' CLOCKS NEED NOT AGREE. +50 SO THE READ IS PAST THE WINDOW
+	const delay = Math.max(flag - gameData.clock_now + LAG_CAP_MS + 50, minDelay);
+	if (!Number.isFinite(delay)) { return; } // A CLOCK THAT ISN'T A NUMBER
+	const timer = setTimeout(() => void fire(gameId, deps), delay);
+	timer.unref?.();
+	timers.set(gameId, timer);
+}
+
+/**
+ * @description Flags the game & tells both players, or re-arms from the game a move left. Never throws
+ * @param  {[string]} gameId
+ * @param  {[object]} deps [as armClock]
+ */
+async function fire(gameId, deps) {
+	timers.delete(gameId);
+	try {
+		const response = await deps.flagGame(gameId);
+		if (response?.timed_out) { deps.tellTimeout(response.game_data); }
+		else if (response?.game_data) { armClock(response.game_data, deps, REARM_WAIT); }
+	} catch (err) {
+		console.log(`Clock timer for ${gameId} failed: ${err?.message}`); // THE NEXT READ ARMS IT AGAIN
+	}
+}
+
+
+module.exports = { armClock, timers };

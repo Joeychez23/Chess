@@ -27,6 +27,7 @@ const gameChat = require("./game.chat.js");
 module.exports = {
 	getGame: gamePlay.getGame,
 	moveGame: gamePlay.moveGame,
+	flagGame: gamePlay.flagGame,
 	newCardsGame: gameNew.newCardsGame,
 	saveCardsGame: gamePlay.saveCardsGame,
 	aiMoveGame: gamePlay.aiMoveGame,

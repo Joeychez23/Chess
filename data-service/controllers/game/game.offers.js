@@ -11,13 +11,13 @@
 /* ---------------------------------------------------------------- */
 
 const {
-	initializeGame, retrieveGame, updateGame, closeGame, offerDraw, endDrawOffer, requestTakeback, endTakeback, requestRematch, acceptRematch,
+	initializeGame, retrieveGame, closeOverdueGame, updateGame, closeGame, offerDraw, endDrawOffer, requestTakeback, endTakeback, requestRematch, acceptRematch,
 	cancelRematch, movePlayersGame, blockedEither,
 } = require("../../db/index.js");
 const { undoMoves } = require("../../utils/validate.js");
 const {
 	playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, turnColor, startParams, takebacksLeft, pickSides,
-	newGameId,
+	newGameId, flagAt,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
@@ -153,7 +153,8 @@ async function forfeitGame(req, res) {
  * @description A press of Offer Draw. With the opponent's offer standing it accepts it & the game is drawn. Otherwise it's the player's
  * offer, one per player per move. Pressing while their own offer stands changes nothing, so a press that timed out can be repeated
  * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} response [closeGame's { status, game_data, message } when accepted | { status, offered: true, message }]
+ * @return {[object]} response [closeGame's { status, game_data, message } when accepted | { status, offered: true, message },
+ * timed_out: true when the side to move's flag fell before the accept (the game is lost on time)]
  */
 async function drawGame(req, res) {
 	const found = await loadOpenGame(req, res);
@@ -162,6 +163,13 @@ async function drawGame(req, res) {
 	const offeredBy = gameData.draw_offer_player_id?.S;
 
 	if (offeredBy && offeredBy != playerId) {
+		// A timed game whose side to move already flagged: lost on time, not drawn (no lag allowance, the flag is the line)
+		const flag = flagAt(gameData);
+		if (flag !== null && flag <= Date.now()) {
+			const timedOut = await closeOverdueGame(gameData);
+			// A move or another close landed first
+			return timedOut.timed_out ? res.json(timedOut) : refuse(req, res, 409, "That draw offer ended");
+		}
 		const closed = await closeGame(gameData, "draw", "agreement", offeredBy);
 		// A move landed first
 		if (closed.status != 200) { return refuse(req, res, 409, "That draw offer ended"); }

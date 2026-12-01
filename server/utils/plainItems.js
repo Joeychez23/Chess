@@ -53,6 +53,7 @@ module.exports = {
 	takebacksLeft: onPlain(games.takebacksLeft),
 	watchable: onPlain(games.watchable),
 	chatAllowed: onPlain(games.chatAllowed),
+	flagAt: onPlain(games.flagAt),
 	readRating: onPlain(rating.readRating),
 	toItem
 };

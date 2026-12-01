@@ -315,6 +315,42 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	display: none;
 }
 
+.clock { /* THE CHESS CLOCKS (gameplay/clock/index.js): 2D ABOVE & BELOW THE BOARD'S RIGHT EDGE, PLACED BY placeClocks */
+	position: fixed;
+	z-index: 21;
+	margin: 0;
+	padding: 6px 12px;
+	border: 1px solid rgba(201, 163, 90, 0.45);
+	border-radius: 14px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+
+.clockRunning { /* THE SIDE TO MOVE */
+	border-color: var(--maple);
+}
+
+.clock.clockLow { /* UNDER 10 SECONDS, THE TENTHS SAY IT WITHOUT THE COLOUR */
+	color: #ff8a70;
+	border-color: #ff8a70;
+}
+
+.clock3d { /* 3D: THE RIGHT SCREEN EDGE, STACKED AROUND THE MIDDLE */
+	right: calc(env(safe-area-inset-right, 0px) + 16px);
+}
+
+#clockTop.clock3d {
+	bottom: calc(50% + 4px);
+}
+
+#clockBottom.clock3d {
+	top: calc(50% + 4px);
+}
+
 #gameStatus:empty { /* NOT display: none, SCREEN READERS ONLY READ OUT A MESSAGE AREA THAT'S ALREADY THERE */
 	padding: 0;
 	border: 0;

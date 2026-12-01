@@ -45,12 +45,14 @@ test("Play AI & Chess Cards: a 409 without the open game's id loads no game", as
 	}
 });
 
+const NO_CLOCK = () => ({ takebacks: 0, daysPerMove: undefined, timeControl: undefined }); // THE FORM'S LIMITS WITH NO CLOCK PICKED (friendLimits)
+
 async function invite(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "inviteError", "friendSpectatorsSelect", "spectatorsSetting", "t",
+	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "inviteError", "friendSpectatorsSelect", "spectatorsSetting", "t", "friendLimits",
 		`return (async () => {${body(invites, "handleMultiSubmit")}\n})();`);
 	const inviteError = (response) => new Function("response", "t", "tm", body(invites, "inviteError"))(response, t, tm);
-	await run(EVENT, () => {}, { value: "bob" }, () => true, null, false, note, {}, async () => response, "/api/chess", "alice", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, inviteError, { value: "1" }, () => undefined, t);
+	await run(EVENT, () => {}, { value: "bob" }, () => true, null, false, note, {}, async () => response, "/api/chess", "alice", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, inviteError, { value: "1" }, () => undefined, t, NO_CLOCK);
 	return note.innerText;
 }
 
@@ -68,9 +70,9 @@ test("Invite: each refusal keeps its own line, only the open friend game's 409 s
 
 async function challenge(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "friendSpectatorsSelect", "spectatorsSetting", "t", "tm",
+	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "friendSpectatorsSelect", "spectatorsSetting", "t", "tm", "friendLimits",
 		`return (async () => {${body(invites, "handleCreateChallenge")}\n})();`);
-	await run(EVENT, null, false, {}, note, async () => response, "/api/chess", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, { value: "1" }, () => undefined, t, tm);
+	await run(EVENT, null, false, {}, note, async () => response, "/api/chess", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, { value: "1" }, () => undefined, t, tm, NO_CLOCK);
 	return note.innerText;
 }
 

@@ -122,6 +122,8 @@
 		"Invalid opponent": "Rival no válido",
 		"Invalid takebacks": "Opción de deshacer jugada no válida",
 		"Invalid days per move": "Días por jugada no válidos",
+		"Invalid time control": "Reloj no válido",
+		"Pick one time limit": "Elige un solo límite de tiempo",
 		"Invalid spectators": "Opción de espectadores no válida",
 		"That's your own id": "Ese es tu propio id",
 		"Invalid screenname": "Nombre no válido",
@@ -311,6 +313,7 @@
 		["^Game is already over: (.+)$", "La partida ya terminó: {1}"]
 	],
 	"notShown": {
+		"Invalid lag": "the chess server works out lag_ms itself (playerLag in server/socket.js, always a whole number from 0 to 500), no browser can send one",
 		"Unsigned request": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",
 		"Bad signature headers": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",
 		"Bad signature": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",

@@ -183,6 +183,7 @@ client/
   src/js/auth/index.js       login() / logout() / getUser() / refresh() → server auth routes
   src/js/socket/index.js     joinGame() / leaveGame(): friend game socket, watchGames(): Home's socket
   src/js/gameplay/
+    clock/                   Timed games' clocks (#85): rules.js (the text & countdown rules), index.js (two HTML elements over the board, yours at the bottom, tenths & a colour under 10 seconds, one low time beep)
     index.js                 renderCanvas() (sets up the canvas, starts once the sprites are in), startGame() (loads the game, joins a friend game, listeners), renderLoop() (runs on requestAnimationFrame, only while something changes)
     state/index.js           game: the state every gameplay file shares, plus the canvas, ctx & the chess.js boards
     images/index.js          preloadImages() / imageProgress(): loads the sprites into images[] (home, guest + play call it)
