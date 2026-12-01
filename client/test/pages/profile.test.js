@@ -97,7 +97,41 @@ test("a profile's watch link", () => {
 	assert.equal(watchLink(null), null);
 });
 
+test("a card game you played in links to its final board", () => {
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); } });
+	const recentList = { replaceChildren(...rows) { this.rows = rows; } };
+	const listRecentGames = new Function("document", "recentList", "noRecent", "t", "resultWord", "reasonText", "opponentText", "games", "levels", body("listRecentGames"));
+	const row = (game) => {
+		listRecentGames({ createElement: element }, recentList, {}, t, () => "Won", () => "", () => "Chess Cards", [game], {});
+		return recentList.rows[0].children[0];
+	};
+	const game = { game_id: "g 1", mode: "cards", opponent_name: "Bob", can_open: true, can_replay: false };
+	const link = row(game);
+	assert.equal(link.tag, "a");
+	assert.equal(link.href, "/play/g%201");
+	const plain = row({ ...game, can_open: false });
+	assert.equal(plain.tag, "div");
+	assert.equal(plain.className, "gameRow");
+	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
+	assert.ok(!plain.children.some(links));
+});
+
 test("the page never writes server text as HTML", () => {
 	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+});
+
+test("an opponent who was deleted or has no name left is not linked", () => {
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); } });
+	const recentList = { replaceChildren(...rows) { this.rows = rows; } };
+	const listRecentGames = new Function("document", "recentList", "noRecent", "t", "resultWord", "reasonText", "opponentText", "games", "levels", body("listRecentGames"));
+	const row = (game) => {
+		listRecentGames({ createElement: element }, recentList, {}, t, () => "Won", () => "", () => "vs Friend", [game], {});
+		return recentList.rows[0].children[0];
+	};
+	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
+	const game = { game_id: "g1", mode: "chess", ai: false, can_open: false, can_replay: false };
+	assert.ok(row({ ...game, opponent_name: "Bob" }).children.some(links)); // A NAMED FRIEND IS LINKED
+	assert.ok(!row({ ...game, opponent_name: null }).children.some(links));
+	assert.ok(!row({ ...game, opponent_name: "Deleted player" }).children.some(links));
 });
 }

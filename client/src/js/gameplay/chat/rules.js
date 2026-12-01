@@ -85,6 +85,18 @@ function canSend(mine, theirs) {
 }
 
 /**
+ * @description Does a message from the socket ask for the chat settings again? One from the opponent while their setting reads
+ * "off" or "quick": they turned it back on or unblocked the player, & the box stays off until the settings are fetched
+ * @param  {[object]} message [{ color, at, text }]
+ * @param  {[string]} myColor ["w" or "b"]
+ * @param  {[string]} theirs [the opponent's setting as last fetched]
+ * @return {[boolean]}
+ */
+function refetchOnMessage(message, myColor, theirs) {
+	return message.color !== myColor && theirs !== "on";
+}
+
+/**
  * @description Which parts of the form are off. While a message waits for its ack the box stays on (it keeps focus & a phone's
  * keyboard stays up), only Send & the quick buttons wait
  * @param  {[object]} allowed [canSend()]
@@ -156,4 +168,4 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, shown, unread, addMessage, messageText, canSend, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, shown, unread, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };

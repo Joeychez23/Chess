@@ -76,6 +76,17 @@ function othersEvent(data, playerId) {
 }
 
 /**
+ * @description Whether a room join (socket/index.js joinGame) fetches the game again. A rejoin does: anything may have happened while
+ * offline. A spectator's first join does too: a move made between its page's fetch & the join reached no one in the room yet
+ * @param  {[string]} event [the join's socket event: "join-game" (a player) or "watch-game" (a spectator)]
+ * @param  {[boolean]} rejoined [this socket joined before (a reconnect)]
+ * @return {[boolean]}
+ */
+function catchesUpOnJoin(event, rejoined) {
+	return rejoined || event === "watch-game";
+}
+
+/**
  * @description What the spectator board does with a refetch's answer: a 200 is shown, no answer (the network or a 5xx, the same rule as
  * status/index.js noAnswer) tries again, any other answer (403, 404: the game can't be watched any more) stops
  * @param  {[object]} fetched [from validate/index.js getWatchGame]
@@ -87,4 +98,4 @@ function refetchOutcome(fetched) {
 }
 
 
-module.exports = { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome };
+module.exports = { watchStep, watcherText, watchTitle, othersEvent, catchesUpOnJoin, refetchOutcome };

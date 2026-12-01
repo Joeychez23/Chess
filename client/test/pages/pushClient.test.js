@@ -14,18 +14,19 @@ const put = (name, value) => Object.defineProperty(globalThis, name, { value, co
 function browser({
 	ua = "Mozilla/5.0 (X11; Linux x86_64) Chrome/130", platform = "Linux x86_64", touch = 0, standalone, displayStandalone = false,
 	serviceWorker = true, pushManager = true, permission = "default", askAnswer = "granted", key = "AQIDBA", subscribed = false,
-	saveStatus = 200, subscribedKey = [1, 2, 3, 4], askRejects = false, readyHangs = false
+	saveStatus = 200, subscribedKey = [1, 2, 3, 4], askRejects = false, readyHangs = false, checkAnswer
 } = {}) {
-	const seen = { requestPermission: 0, register: [], subscribe: [], fetch: [], unsubscribe: 0, fetchesBeforeAsk: null };
+	const seen = { requestPermission: 0, register: [], subscribe: [], fetch: [], unsubscribe: 0, fetchesBeforeAsk: null, fetchesBeforeUnsubscribe: null };
 	let current = null;
 	let registered = subscribed;
 	/** A subscription made with these key bytes (its options.applicationServerKey is an ArrayBuffer, as in a browser) */
 	const subscriptionFor = (bytes) => {
+		const endpoint = `https://fcm.googleapis.com/fcm/send/abc${String(bytes) === "1,2,3,4" ? "" : `-${bytes.join("-")}`}`; // ANOTHER KEY, ANOTHER ENDPOINT
 		const made = {
-			endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+			endpoint,
 			options: { userVisibleOnly: true, applicationServerKey: new Uint8Array(bytes).buffer },
-			toJSON: () => ({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", expirationTime: null, keys: { p256dh: "p256", auth: "au" } }),
-			unsubscribe: async () => { seen.unsubscribe++; if (current === made) { current = null; } return true; }
+			toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: "p256", auth: "au" } }),
+			unsubscribe: async () => { seen.unsubscribe++; seen.fetchesBeforeUnsubscribe ??= seen.fetch.length; if (current === made) { current = null; } return true; }
 		};
 		return made;
 	};
@@ -70,6 +71,8 @@ function browser({
 		if (url === "/api/notify/key") { return answer(200, { status: 200, key }); }
 		if (url === "/api/notify/push") { return answer(saveStatus, { status: saveStatus, message: saveStatus === 200 ? "Saved" : "Unknown push service" }); }
 		if (url === "/api/notify/push/remove") { return answer(200, { status: 200, message: "Removed" }); }
+		if (url === "/api/notify/push/check" && checkAnswer === "throws") { throw new TypeError("Failed to fetch"); }
+		if (url === "/api/notify/push/check" && checkAnswer) { return answer(checkAnswer.status, checkAnswer); }
 		return answer(404, { status: 404 });
 	});
 	return seen;
@@ -223,6 +226,47 @@ test("a subscription made with an old server key is replaced with one on the cur
 	assert.equal(seen.subscribe.length, 1);
 	assert.deepEqual([...seen.subscribe[0].applicationServerKey], [1, 2, 3, 4]);
 	assert.ok(seen.fetch.some((call) => call.url === "/api/notify/push"));
+});
+
+test("a subscription on an old key is removed from the server before the new one is made", async () => {
+	const seen = browser({ permission: "granted", subscribed: true, subscribedKey: [9, 9, 9] });
+	assert.equal(await turnOnPush(), "on");
+	const posts = seen.fetch.filter((call) => call.method === "POST").map((call) => [call.url, call.body.endpoint]);
+	assert.deepEqual(posts, [["/api/notify/push/remove", "https://fcm.googleapis.com/fcm/send/abc-9-9-9"], ["/api/notify/push", "https://fcm.googleapis.com/fcm/send/abc"]]);
+	assert.ok(seen.fetch.slice(0, seen.fetchesBeforeUnsubscribe).some((call) => call.url === "/api/notify/push/remove"), "the remove is posted before the old subscription is unsubscribed");
+});
+
+test("a failed remove of the old key's subscription still makes the new one", async () => {
+	const seen = browser({ permission: "granted", subscribed: true, subscribedKey: [9, 9, 9] });
+	const fetchOk = globalThis.fetch;
+	put("fetch", async (url, options) => { if (url === "/api/notify/push/remove") { throw new TypeError("Failed to fetch"); } return fetchOk(url, options); });
+	assert.equal(await turnOnPush(), "on");
+	assert.equal(seen.subscribe.length, 1);
+	assert.ok(seen.fetch.some((call) => call.url === "/api/notify/push"));
+});
+
+test("a subscription the server dropped reads off and nothing is saved", async () => {
+	const seen = browser({ permission: "granted", subscribed: true, checkAnswer: { status: 200, saved: false } });
+	assert.equal(await pushState(), "off");
+	assert.deepEqual(seen.fetch.map((call) => [call.method, call.url, call.body]), [
+		["GET", "/api/notify/key", undefined],
+		["POST", "/api/notify/push/check", { endpoint: "https://fcm.googleapis.com/fcm/send/abc" }]
+	]);
+	assert.equal(seen.unsubscribe, 0);
+});
+
+test("a subscription the server still has is not saved again", async () => {
+	const seen = browser({ permission: "granted", subscribed: true, checkAnswer: { status: 200, saved: true } });
+	assert.equal(await pushState(), "on");
+	assert.ok(!seen.fetch.some((call) => call.url === "/api/notify/push"));
+});
+
+test("no answer from the check still reads on", async () => {
+	for (const checkAnswer of ["throws", { status: 429, message: "Too many requests" }, { status: 500, message: "Broke" }]) {
+		const seen = browser({ permission: "granted", subscribed: true, checkAnswer });
+		assert.equal(await pushState(), "on", JSON.stringify(checkAnswer));
+		assert.ok(!seen.fetch.some((call) => call.url === "/api/notify/push"), JSON.stringify(checkAnswer));
+	}
 });
 
 test("a subscription already on the current key is kept and saved again", async () => {

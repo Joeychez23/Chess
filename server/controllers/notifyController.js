@@ -58,6 +58,19 @@ async function removePushSubscription(req, res) {
 }
 
 /**
+ * @description Whether this device's push subscription is on the requester's row. POST, so the endpoint is never in a URL
+ * @param  {[object]} req.body [{ endpoint }]
+ * @return {[object]} response [{ status: 200, saved } | { status, message } | { status: 400, message: "Invalid subscription" }]
+ */
+async function checkPushSubscription(req, res) {
+	const endpoint = req.body?.endpoint;
+	if (typeof endpoint != "string" || !endpoint || endpoint.length > MAX_ENDPOINT) { return res.status(400).json({ status: 400, message: "Invalid subscription" }); }
+	const response = await dataClient.checkPush(endpoint);
+	if (response.status != 200) { return answer(res, response); }
+	return res.json({ status: 200, saved: response.saved === true });
+}
+
+/**
  * @description The data service's answer as the browser gets it: our own line on a 200, since the data service's can name the player id
  */
 function answer(res, response, saved) {
@@ -83,4 +96,4 @@ async function unsubscribe(req, res) {
 }
 
 
-module.exports = { getPushKey, savePushSubscription, removePushSubscription, unsubscribe };
+module.exports = { getPushKey, savePushSubscription, removePushSubscription, checkPushSubscription, unsubscribe };

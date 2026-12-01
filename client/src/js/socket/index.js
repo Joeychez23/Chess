@@ -13,7 +13,7 @@
  */
 
 import { io } from "socket.io-client";
-const { othersEvent } = require("../gameplay/watch/rules.js"); // A player skips their own room events, a spectator hears them all
+const { othersEvent, catchesUpOnJoin } = require("../gameplay/watch/rules.js"); // A player skips their own room events, a spectator hears them all & catches up on joining
 
 let socket = null;
 let homeSocket = null; // Home's socket (watchGames)
@@ -23,7 +23,8 @@ const CHAT_ACK_TIME = 10000; // HOW LONG A CHAT MESSAGE WAITS FOR THE SERVER'S A
 // Join Game
 /* ---------------------------------------------------------------- */
 /**
- * @description Opens the socket & joins a friend game's room. After a reconnect it joins again & catches up on anything missed
+ * @description Opens the socket & joins a friend game's room. After a reconnect it joins again & catches up on anything missed; a spectator
+ * also catches up on its first join (a move between its page's fetch & the join reached no one)
  * @param  {[string]} gameId [game id]
  * @param  {[string]} playerId [this player, their own moves & forfeits already came back from the request so they're skipped]
  * @param  {[object]} handlers [{ move() opponent moved, gameOver(result) opponent forfeited or accepted a draw,
@@ -60,8 +61,8 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 				lost = false;
 				handlers.reconnected();
 			}
+			if (catchesUpOnJoin(event, joined)) { handlers.move(); } // Fetches the game again
 			if (joined) { // Reconnected: the opponent may have moved or forfeited while this page was offline
-				handlers.move();
 				handlers.chatRejoined?.(); // And chatted
 				// The ends that come without a move
 				const endedWithoutMove = response.reason == "forfeit" || response.reason == "agreement" || response.reason == "timeout";
@@ -143,14 +144,15 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 /* ---------------------------------------------------------------- */
 /**
  * @description Sends a chat message on the game's socket (server/socket.js "chat"). It comes back to both players as a "chat" event.
- * No answer in time (offline: Socket.IO keeps it buffered until then) answers 0, the text stays in the box to send again
+ * Offline it isn't sent at all (Socket.IO would buffer it & send it late) & answers 0 at once; no answer in time answers 0 too. The text
+ * stays in the box to send again
  * @param  {[string]} gameId [game id]
  * @param  {[string]} text [the message]
  * @return {[Promise<object>]} ack [{ status, message }: 200, or a refusal (400 bad text, 403 chat off or blocked, 429 too fast)]
  */
 export function sendChat(gameId, text) {
 	return new Promise(function (resolve) {
-		if (!socket) { return resolve({ status: 0, message: "Not connected" }); }
+		if (!socket?.connected) { return resolve({ status: 0, message: "Not sent. Check your connection" }); }
 		socket.timeout(CHAT_ACK_TIME).emit("chat", `${gameId}`, text, function (err, response) {
 			resolve(err ? { status: 0, message: "Not sent. Check your connection" } : response || { status: 0, message: "Not sent" });
 		});

@@ -137,6 +137,12 @@ const PUSH_LIMITS = {
 	pushSession: { burst: 5, refillMs: 2 * 60 * 1000 },
 };
 
+// Push checks (#543), a user_db read each. Every Home & settings load on a device with push on sends one, so they keep off the save & remove bucket
+const PUSH_CHECK_LIMITS = {
+	// A signed in player: 30 at once, then 1 every 10 seconds
+	pushCheckSession: { burst: 30, refillMs: 10 * 1000 },
+};
+
 // Email unsubscribe links (#123): anyone can post one, the token is checked after
 const UNSUBSCRIBE_LIMITS = {
 	// An IP: 60 at once, then 1 a second. Loose on purpose: mail providers send the one-click POSTs from a few shared servers, and an unsubscribe
@@ -161,6 +167,7 @@ const ALL_LIMITS = [
 	SETTINGS_LIMITS,
 	REPORT_LIMITS,
 	PUSH_LIMITS,
+	PUSH_CHECK_LIMITS,
 	UNSUBSCRIBE_LIMITS,
 ];
 
@@ -426,6 +433,11 @@ const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
 	pushSession: `user:${req.user.user_id}`,
 }));
 
+// POST /api/notify/push/check. After requireAuth
+const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
+	pushCheckSession: `user:${req.user.user_id}`,
+}));
+
 // POST /api/notify/unsubscribe & POST /unsubscribe (an email's one-click), signed out
 const limitUnsubscribe = limiter(UNSUBSCRIBE_LIMITS, "Unsubscribe", "unsubscribe requests", (req) => ({
 	unsubscribeIp: ipKey(req.ip),
@@ -483,6 +495,7 @@ module.exports = {
 	limitSettings,
 	limitReports,
 	limitPush,
+	limitPushCheck,
 	limitUnsubscribe,
 	takeTokens,
 	ipKey,
@@ -502,5 +515,6 @@ module.exports = {
 	SETTINGS_LIMITS,
 	REPORT_LIMITS,
 	PUSH_LIMITS,
+	PUSH_CHECK_LIMITS,
 	UNSUBSCRIBE_LIMITS,
 };

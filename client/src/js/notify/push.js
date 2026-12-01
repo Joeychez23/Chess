@@ -52,7 +52,9 @@ async function currentSubscription() {
 }
 
 /**
- * @description Push on this device
+ * @description Push on this device. Saves nothing: a subscription the server dropped (6th device, a 404/410 cleanup, Delete
+ * my data, another player's session) reads "off" until turnOnPush saves it again (POST /api/notify/push/check); no answer
+ * from the check reads "on"
  * @return {[string]} state ["unsupported" (no browser support or the server's key is null) | "ios-install" | "denied" | "off" | "on"]
  */
 export async function pushState() {
@@ -61,10 +63,13 @@ export async function pushState() {
 	if (!(await serverKey())) { return "unsupported"; }
 	if (ios) { return "ios-install"; }
 	if (Notification.permission === "denied") { return "denied"; }
-	// shortcut: a subscription the server dropped (6th device, a 404/410 cleanup, Delete my data) still reads "on" here, until the server can be asked about this endpoint
+	let subscription;
 	try {
-		return Notification.permission === "granted" && (await currentSubscription()) ? "on" : "off";
+		subscription = Notification.permission === "granted" && (await currentSubscription());
 	} catch { return "off"; }
+	if (!subscription) { return "off"; }
+	const check = await request(`${NOTIFY_URL}/push/check`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+	return check?.status === 200 && check.saved === false ? "off" : "on";
 }
 
 
@@ -119,7 +124,10 @@ export async function turnOnPush() {
 		await navigator.serviceWorker.register("/sw.js", { scope: "/" });
 		const registration = await activeWorker(); // subscribe NEEDS AN ACTIVE WORKER
 		const old = await registration.pushManager.getSubscription();
-		if (old && !sameKey(old.options?.applicationServerKey, bytes)) { await old.unsubscribe(); } // ELSE subscribe THROWS ON THE KEY CHANGE
+		if (old && !sameKey(old.options?.applicationServerKey, bytes)) { // ELSE subscribe THROWS ON THE KEY CHANGE
+			await request(`${NOTIFY_URL}/push/remove`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ endpoint: old.endpoint }) }); // NEVER THROWS
+			await old.unsubscribe();
+		}
 		subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
 	} catch { return "off"; }
 	const saved = await request(`${NOTIFY_URL}/push`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(subscription.toJSON()) });

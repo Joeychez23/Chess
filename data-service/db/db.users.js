@@ -14,6 +14,7 @@ const { usernameKey, searchFields } = require("../utils/username.js");
 const dbClient = require("./db.client.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
+const SETTINGS_SAVE_TRIES = 3; // A settings save that lost a race (an unsubscribe link at the same instant) reads the row again
 
 /* ---------------------------------------------------------------- */
 // Initialize user (POST)
@@ -216,36 +217,40 @@ async function saveLastColor(userId, ai, color) {
 /**
  * @description Saves a player's settings (the settings page) on their user_db row, merged over the stored ones so saving one box never wipes another.
  * It's its own attribute, so the game list saves never touch it. A player without a row (Delete my data since their last login) gets one from
- * initializeUser first, so the game lists are there too
+ * initializeUser first, so the game lists are there too. Saved only over the settings read, up to SETTINGS_SAVE_TRIES reads
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @param  {[object]} settings [the fields to change: any of { ai_level, ai_color, friend_color, status_display, chat }, checked in userController.js]
- * @return {[object]} response [{ status, user_data (the row as saved), message }]
+ * @return {[object]} response [{ status, user_data (the row as saved), message } | { status: 500, message } when every try lost a race]
  */
 async function updateUserSettings(userId, settings) {
-	const user = await retrieveUser(userId, true);
-	if (!user.user_data) { await initializeUser(userId); }
-	// shortcut: read then write, two saves at the same instant can lose one's fields; add a condition on the read settings if that ever matters
-	settings = { ...storedSettings(user.user_data?.settings?.S), ...settings };
-
-	const params = {
-		TableName: dbClient.USER_TABLE,
-		Key: {
-			user_id: { S: userId }
-		},
-		UpdateExpression: 'SET settings = :settings',
-		ConditionExpression: 'attribute_exists(user_id)', // Never makes a row without its game lists
-		ExpressionAttributeValues: {
-			':settings': { S: JSON.stringify(settings) }
-		},
-		ReturnValues: "ALL_NEW"
+	for (let tries = 0; tries < SETTINGS_SAVE_TRIES; tries++) {
+		const user = await retrieveUser(userId, true);
+		if (!user.user_data) { await initializeUser(userId); }
+		const read = user.user_data?.settings;
+		const params = {
+			TableName: dbClient.USER_TABLE,
+			Key: {
+				user_id: { S: userId }
+			},
+			UpdateExpression: 'SET settings = :settings',
+			// Never makes a row without its game lists, and only over the settings read (an unsubscribe link may have saved since)
+			ConditionExpression: `attribute_exists(user_id) AND ${read ? "settings = :read" : "attribute_not_exists(settings)"}`,
+			ExpressionAttributeValues: {
+				':settings': { S: JSON.stringify({ ...storedSettings(read?.S), ...settings }) },
+				...(read ? { ':read': read } : {})
+			},
+			ReturnValues: "ALL_NEW"
+		}
+		const saved = await dbClient.updateOrConflict(params, "Settings changed");
+		if (saved.status == 200) {
+			return {
+				status: 200,
+				user_data: saved.response.Attributes,
+				message: `user id: ${userId} settings saved`
+			}
+		}
 	}
-	const response = await dbClient.connection.updateItem(params);
-
-	return {
-		status: 200,
-		user_data: response.Attributes,
-		message: `user id: ${userId} settings saved`
-	}
+	return { status: 500, message: "Settings changed too often" };
 }
 
 /**

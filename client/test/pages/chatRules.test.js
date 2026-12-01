@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, shown, unread, canSend, addMessage, sheetBottom } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, shown, unread, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -28,6 +28,12 @@ test("they have chat off", () => assert.deepEqual(canSend("on", "off"), { text: 
 test("my chat is off", () => assert.deepEqual(canSend("off", "on"), { text: false, quick: false, note: "Your chat is off" }));
 test("my chat off is said before theirs", () => assert.equal(canSend("off", "off").note, "Your chat is off"));
 test("a message that arrives twice is shown once", () => assert.equal(addMessage([m("w", 1)], m("w", 1)).length, 1));
+test("a message from an opponent whose chat read as off or quick asks for the settings again", () => {
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "off"), true);
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "quick"), true);
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "on"), false);
+	assert.equal(refetchOnMessage({ color: "w" }, "w", "off"), false);
+});
 test("the same time from the other color is a different message", () => assert.equal(addMessage([m("w", 1)], m("b", 1)).length, 2));
 test("the list keeps the newest 200", () => assert.equal(addMessage(Array.from({ length: 200 }, (_, i) => m("w", i)), m("b", 999))[0].at, 1));
 test("adding returns a new list and leaves the old one as it was", () => {
@@ -97,14 +103,79 @@ test("the chat never writes HTML", () => {
 });
 
 test("a message from another game's room is ignored", () => {
-	const chat = { gameId: "2", messages: [] };
+	const chat = { gameId: "2", myColor: "w", theirs: "on", messages: [] };
 	let drawn = 0;
-	const receiveMessage = load("gameplay/chat/index.js", "receiveMessage", { chat, addMessage, render: () => drawn++ });
+	const receiveMessage = load("gameplay/chat/index.js", "receiveMessage", { chat, addMessage, render: () => drawn++, loading: false, refetchOnMessage, loadChat: () => {} });
 	receiveMessage({ color: "w", at: 1, text: "old game" }, "1");
 	assert.equal(chat.messages.length, 0);
 	receiveMessage({ color: "w", at: 2, text: "this game" }, 2);
 	assert.equal(chat.messages.length, 1);
 	assert.equal(drawn, 1);
+});
+
+/** receiveMessage & loadChat built together, sharing the file's module state; request() answers only when the test says */
+function chatLoads(theirs, state = { loading: false, loadId: 0, loadAgain: false, refusal: "" }) {
+	const chat = { gameId: "2", myColor: "w", theirs, mine: "on", messages: [] };
+	const pending = [];
+	const request = () => new Promise((resolve) => pending.push(resolve));
+	const lets = Object.entries(state).map(([key, value]) => `let ${key} = ${JSON.stringify(value)};`).join(" ");
+	const bodies = ["loadChat", "receiveMessage"].map((name) => load("gameplay/chat/index.js", name, {}).toString()).join("\n");
+	const scope = { chat, addMessage, render: () => {}, refetchOnMessage, request, CHESS_URL: "/api/chess", t, tm };
+	const built = new Function(...Object.keys(scope), `${lets} ${bodies} return { loadChat, receiveMessage, state: () => ({ ${Object.keys(state).join(", ")} }) };`)(...Object.values(scope));
+	return { ...built, chat, pending };
+}
+const flush = () => new Promise(setImmediate);
+const settings = { status: 200, mine: "on", theirs: "off", messages: [] };
+
+test("a message from an opponent whose chat read as off asks for the settings once", () => {
+	const off = chatLoads("off");
+	off.receiveMessage(m("b", 1), "2");
+	assert.equal(off.pending.length, 1);
+	off.receiveMessage(m("b", 2), "2");
+	assert.equal(off.pending.length, 1, "no second load while one runs");
+	const own = chatLoads("off");
+	own.receiveMessage(m("w", 1), "2");
+	assert.equal(own.pending.length, 0);
+	const on = chatLoads("on");
+	on.receiveMessage(m("b", 1), "2");
+	assert.equal(on.pending.length, 0);
+});
+
+test("an older load ending does not let a message start a load while a newer one runs", async () => {
+	const chat = chatLoads("off");
+	chat.loadChat();
+	chat.loadChat(); // A REJOIN WHILE THE FIRST LOAD RUNS
+	chat.pending[0](settings);
+	await flush();
+	chat.receiveMessage(m("b", 1), "2");
+	assert.equal(chat.pending.length, 2);
+});
+
+test("opponent messages that arrive during a load make exactly one more load when it ends", async () => {
+	const chat = chatLoads("off");
+	chat.loadChat();
+	chat.receiveMessage(m("b", 1), "2");
+	chat.receiveMessage(m("b", 2), "2");
+	assert.equal(chat.pending.length, 1);
+	chat.pending[0](settings);
+	await flush();
+	assert.equal(chat.pending.length, 2);
+	chat.pending[1](settings);
+	await flush();
+	assert.equal(chat.pending.length, 2, "nothing more once that load ends");
+});
+
+test("a load started by a message leaves the note as it was when it fails; the first load shows the error", async () => {
+	const quiet = chatLoads("off");
+	quiet.receiveMessage(m("b", 1), "2");
+	quiet.pending[0](undefined);
+	await flush();
+	assert.equal(quiet.state().refusal, "");
+	const first = chatLoads("off");
+	first.loadChat();
+	first.pending[0](undefined);
+	await flush();
+	assert.equal(first.state().refusal, "Chat couldn't be loaded");
 });
 
 test("Block's first press only asks, the second blocks; no native dialog", async () => {

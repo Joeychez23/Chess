@@ -32,7 +32,7 @@ const HELPERS = [
 ];
 // A ${…} WHOSE RUN-TIME VALUES ARE READ FROM THE SOURCE: rateLimit.js's `Too many ${refused}, …` TAKES EACH limiter()'S NOUN
 const RATE_LIMIT = fs.readFileSync(path.join(ROOT, "server/middleware/rateLimit.js"), "utf8");
-const SLOT_VALUES = { refused: [...RATE_LIMIT.matchAll(/\blimiter\(\w+, "[^"]+", "([^"]+)"/g)].map((match) => match[1]) };
+const SLOT_VALUES = { refused: [...new Set([...RATE_LIMIT.matchAll(/\blimiter\(\w+, "[^"]+", "([^"]+)"/g)].map((match) => match[1]))] }; // TWO LIMITERS MAY SHARE A NOUN
 
 // THE INDEX OF THE STRING'S CLOSING QUOTE
 function stringEnd(source, i) {

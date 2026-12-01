@@ -664,6 +664,15 @@ function removePush(endpoint) {
 	return call("POST", "/users/me/push/remove", { endpoint });
 }
 
+/**
+ * @description Whether one of the requester's push subscriptions is saved (the settings page saves it again when it isn't)
+ * @param  {[string]} endpoint [the subscription's endpoint]
+ * @return {[object]} response [{ status: 200, saved }]
+ */
+function checkPush(endpoint) {
+	return call("POST", "/users/me/push/check", { endpoint });
+}
+
 module.exports = {
 	retrieveNotifyTarget,
 	removeGonePush,
@@ -671,6 +680,7 @@ module.exports = {
 	claimDueWarnings,
 	savePush,
 	removePush,
+	checkPush,
 	findUsername,
 	searchUsernames,
 	retrieveProfile,

@@ -87,6 +87,17 @@ function removePushSubs(playerId, endpoints) {
 }
 
 /**
+ * @description Whether a device's subscription is on the player's row (the settings page asks, so one the server dropped is saved again)
+ * @param  {[string]} playerId [the signed in requester]
+ * @param  {[string]} endpoint [the device's endpoint]
+ * @return {[object]} response [{ status: 200, saved: boolean }, false for a player with no row]
+ */
+async function hasPushSub(playerId, endpoint) {
+	const user = await dbUsers.retrieveUser(playerId, true);
+	return { status: 200, saved: readPushSubs(user.user_data).some((sub) => sub.endpoint == endpoint) };
+}
+
+/**
  * @description Changes a row's push_subs, only if they haven't changed since the read (two devices at once both land), up to PUSH_SAVE_TRIES reads.
  * A player with no row has nothing to change (no row is made)
  * @param  {[string]} playerId [whose]
@@ -117,12 +128,13 @@ async function changePushSubs(playerId, change) {
 /**
  * @description Turns a player's three email switches off, merged like the settings page's save (push & every other setting stay)
  * @param  {[string]} playerId [from the email link's checked token]
- * @return {[object]} response [{ status: 200 | 404, message }]
+ * @return {[object]} response [{ status: 200 | 404, message } | updateUserSettings' { status: 500, message } when the save kept losing races]
  */
 async function unsubscribeEmail(playerId) {
 	const user = await dbUsers.retrieveUser(playerId, true);
 	if (!user.user_data) { return user; } // updateUserSettings WOULD MAKE A ROW
-	await dbUsers.updateUserSettings(playerId, Object.fromEntries(NOTIFY_FIELDS.filter((field) => field.startsWith("email_")).map((field) => [field, false])));
+	const saved = await dbUsers.updateUserSettings(playerId, Object.fromEntries(NOTIFY_FIELDS.filter((field) => field.startsWith("email_")).map((field) => [field, false])));
+	if (saved.status != 200) { return { status: saved.status, message: saved.message }; }
 	return { status: 200, message: "Email notifications are off" };
 }
 
@@ -184,6 +196,7 @@ module.exports = {
 	retrieveNotifyTarget,
 	savePushSub,
 	removePushSubs,
+	hasPushSub,
 	unsubscribeEmail,
 	claimDueWarnings,
 	readPushSubs

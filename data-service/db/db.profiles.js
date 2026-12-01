@@ -12,10 +12,11 @@
 
 const { readRecord } = require("../utils/record.js");
 const { readRating } = require("../utils/rating.js");
+const { isAiGame } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
-const { readFriendLists } = require("./db.friends.js");
+const { readFriendLists, batchReadPlayers } = require("./db.friends.js");
 
 const PROFILE_GAMES = 20; // Recent games a profile lists
 const HISTORY_GAMES = 100; // Newest closed games read for the list & the rating history (one batch get holds 100 keys)
@@ -32,6 +33,7 @@ const RATING_INDEX = "rating-board"; // Rows with board = "rating" (10+ rated ga
  * @param  {[string]} requesterId [who's looking, left out = nobody: no blocked field]
  * @return {[object]} response [status 200 with player_id, username, rating, record, games (newest first), rating_history (oldest first),
  * watch_game_id (their open friend game when it can be watched, else null, db.watch.js), blocked (the requester blocked them, #111),
+ * names ({ [player_id]: username }, the listed friend games' opponents as they're named now, left out when they can't be read),
  * 404 when the row is gone]
  */
 async function retrieveProfile(userId, username, requesterId) {
@@ -42,19 +44,39 @@ async function retrieveProfile(userId, username, requesterId) {
 	const games = ids.map((id) => found.get(id))
 		.filter((item) => item?.state?.S == "CLOSED" && (item.white_player_id?.S == userId || item.black_player_id?.S == userId))
 		.reverse(); // THE NEWEST ID IS LAST IN closed_games
-	const watchIds = await dbWatch.watchGameIds([user.user_data]);
+	const listed = games.slice(0, PROFILE_GAMES);
+	const watchIds = await dbWatch.watchGameIds([user.user_data], requesterId);
+	const names = await opponentNames(listed, userId);
 	return {
 		status: 200,
 		player_id: userId,
 		username,
 		rating: readRating(user.user_data),
 		record: readRecord(user.user_data),
-		games: games.slice(0, PROFILE_GAMES),
+		games: listed,
 		rating_history: ratingHistory([...games].reverse(), userId),
 		watch_game_id: watchIds[userId],
+		...(names ? { names } : {}),
 		...(requesterId ? { blocked: readFriendLists((await dbUsers.retrieveUser(requesterId, true)).user_data).blocked.includes(userId) } : {}),
 		message: `Profile: ${username}`
 	};
+}
+
+/**
+ * @description The current usernames of the opponents in a profile's friend games, in one batch get (a renamed opponent shows their new name)
+ * @param  {[array]} games [game items, at most PROFILE_GAMES]
+ * @param  {[string]} userId [the profile's owner]
+ * @return {[object]} names [{ [player_id]: username }, players whose row is gone aren't in it, undefined when the read failed]
+ */
+async function opponentNames(games, userId) {
+	const ids = [...new Set(games.filter((item) => !isAiGame(item))
+		.map((item) => (item.white_player_id?.S == userId ? item.black_player_id?.S : item.white_player_id?.S)).filter(Boolean))];
+	try {
+		return Object.fromEntries([...await batchReadPlayers(ids)].map(([id, row]) => [id, row.username.S]));
+	} catch (err) {
+		console.log(`Profile opponent names not read: ${err.message}`); // THE SAVED NAMES SHOW INSTEAD
+		return undefined;
+	}
 }
 
 /**
