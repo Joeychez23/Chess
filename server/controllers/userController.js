@@ -12,7 +12,7 @@ const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrie
 const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
-const { NOTIFY_FIELDS } = require("../utils/games.js");
+const { NOTIFY_FIELDS, LANGUAGES } = require("../utils/games.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 
@@ -38,7 +38,7 @@ async function getUser(req, res) {
  * @return {[object]} response [{ status, settings (as saved), message }]
  */
 async function saveSettings(req, res) {
-	const { status_display, chat, ...settings } = readSettings(req.body); // NOT status_display, chat OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
+	const { status_display, chat, language, ...settings } = readSettings(req.body); // NOT status_display, chat, language OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
 	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
 	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
@@ -91,6 +91,18 @@ async function saveNotifySettings(req, res) {
 	const response = await updateUserSettings(settings); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
 	const message = response.status == 200 ? "Notification settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
+}
+
+/**
+ * @description The account's language (Home & the settings page send the page's language, #71): what the player's emails & push are written in
+ * @param  {[object]} req.body [{ language: one of LANGUAGES }]
+ * @return {[object]} response [{ status, message: "Language saved" } | { status: 400, message: "Invalid language" }]
+ */
+async function saveLanguage(req, res) {
+	if (!LANGUAGES.includes(req.body?.language)) { return res.status(400).json({ status: 400, message: "Invalid language" }); }
+	const response = await updateUserSettings({ language: req.body.language }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
+	const message = response.status == 200 ? "Language saved" : response.message;
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -186,4 +198,4 @@ async function deleteUserData(req, res) {
 }
 
 
-module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };
+module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };

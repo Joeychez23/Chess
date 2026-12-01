@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
 const handler = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
 const logoutBody = handler(read("utils/index.js"), "handleLogout");
@@ -32,9 +33,9 @@ async function logout(remove) {
 async function deleteAccount(status, remove) {
 	const s = stubs(remove);
 	const deleteDataBtn = { disabled: false, innerText: "" }, deleteNote = { innerText: "" };
-	const run = new Function("e", "confirmDelete", "deleteDataBtn", "deleteNote", "deleteUserData", "USER_URL", "auth", "removeThisDevice",
+	const run = new Function("e", "confirmDelete", "deleteDataBtn", "deleteNote", "deleteUserData", "USER_URL", "auth", "removeThisDevice", "t",
 		`return (async () => {${deleteBody}\n})();`);
-	await run(click, true, deleteDataBtn, deleteNote, async () => { s.calls.push("delete"); return { status }; }, "/api/user", s.auth, s.removeThisDevice);
+	await run(click, true, deleteDataBtn, deleteNote, async () => { s.calls.push("delete"); return { status }; }, "/api/user", s.auth, s.removeThisDevice, t);
 	return s.calls;
 }
 

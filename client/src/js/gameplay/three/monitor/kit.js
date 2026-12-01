@@ -9,6 +9,7 @@
  */
 
 import { HEIGHT as FONT_HEIGHT, textWidth, textCells, fitText } from "../pixelFont.js";
+import { t } from "../../../i18n/index.js";
 
 const W = 426, H = 240; // THE SCREEN'S GRID
 const LINE = 9; // THE LINE PITCH
@@ -16,7 +17,7 @@ const BAR = { x: 16, y: 4, w: 394, h: 11 }; // THE TOP BAR
 const FOOT = { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 350, y: 219, w: 60, h: 12 } }; // TAB i SITS AT x + i * pitch; THE MAKER'S BLOCK AT THE RIGHT
 const LOG_WIN = { x: 73, y: 20, w: 280, h: 194 };
 const WIN = { session: { x: 93, y: 38, w: 252, h: 172 }, log: LOG_WIN, mail: { ...LOG_WIN }, systems: { ...LOG_WIN }, diag: { x: 79, y: 26, w: 268, h: 180 } };
-const TAB_NAMES = { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS" };
+const TAB_NAMES = { session: t("SESSION"), log: t("LOG"), mail: t("MAIL"), systems: t("SYSTEMS") };
 const POINTER = ["XX........", "XoXXX.....", ".XoooXXX..", ".XooooooXX", ".XooooXXX.", "..XooX....", "..XoX.....", "..XoX.....", "...XX.....", "...X......"]; // A DART: X THE THIN WHITE EDGE, o THE BLACK FILL
 
 /* ---------------------------------------------------------------- */
@@ -318,7 +319,7 @@ function drawPointer(ctx, x, y) {
  * @return {[string]} ["White wins! By checkmate"]
  */
 function sentence(text) {
-	return String(text || "").replace(/[◀▶]/g, "").trim().toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (_, gap, letter) => gap + letter.toUpperCase());
+	return String(text || "").replace(/[◀▶]/g, "").trim().toLowerCase().replace(/(^|[.!?]\s+)([¡¿]?\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase()); // "¡" & "¿" LEAD, SO THE LETTER AFTER THEM IS RAISED
 }
 
 export { W, H, LINE, BAR, FOOT, WIN, TAB_NAMES, px, drawText, box, wall, station, footer, win, closeBox, chrome, grip, btn, boxW, scroll, meter, lamp, drawPointer, sentence };

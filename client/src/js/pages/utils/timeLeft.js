@@ -5,6 +5,8 @@
  *
  */
 
+const { t } = require("../../i18n/index.js"); // In Node (the tests) it's English
+
 /**
  * @description How long until a move is due, in its two largest units
  * @param  {[number]} deadline [epoch seconds]
@@ -13,13 +15,13 @@
  */
 function timeLeftText(deadline, now = Date.now()) {
 	const seconds = deadline - now / 1000;
-	if (seconds <= 0) { return "Out of time"; }
+	if (seconds <= 0) { return t("Out of time"); }
 	const minutes = Math.floor(seconds / 60);
-	if (minutes < 1) { return "Under a minute left"; }
+	if (minutes < 1) { return t("Under a minute left"); }
 	const days = Math.floor(minutes / 1440);
 	const hours = Math.floor(minutes / 60) % 24;
-	if (days) { return `${days}d ${hours}h left`; }
-	return hours ? `${hours}h ${minutes % 60}m left` : `${minutes}m left`;
+	if (days) { return t("{days}d {hours}h left", { days, hours }); }
+	return hours ? t("{hours}h {minutes}m left", { hours, minutes: minutes % 60 }) : t("{minutes}m left", { minutes });
 }
 
 module.exports = { timeLeftText };

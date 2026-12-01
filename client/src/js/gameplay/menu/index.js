@@ -26,6 +26,7 @@ const { setView, currentView, resetCamera, onViewChange, can3D, VIEWS } = requir
 const { timeLeftText } = require("../../pages/utils/timeLeft.js"); // A TIME LIMIT'S TIME LEFT
 const statusPref = require("../cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
 const { watcherText } = require("../watch/rules.js"); // "3 watching" (#104)
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 import { showGameOver, handleDrawEvent, handleTakebackEvent } from "./offers.js";
 import { setAutoLean } from "../three/camera/autoLean.js"; // NO three.js IN IT: STAYS IN THIS BUNDLE, THE 3D CHUNK USES THE SAME MODULE
 import { loadRematch, showOpponentLeft } from "./endGame.js";
@@ -67,9 +68,9 @@ export const socketHandlers = { // SOCKET EVENT -> HANDLER
 	rematch: loadRematch,
 	opponentLeft: showOpponentLeft,
 	opponentBack: function () { clearStatus("rematch"); },
-	connectionLost: function () { setOffline(true); showStatus("connection", "Connection lost. Reconnecting…"); },
-	reconnected: function () { setOffline(false); showStatus("connection", "Reconnected", 3000); },
-	connectionFailed: function () { setOffline(true); showStatus("connection", "Connection lost. Reload the page to reconnect."); },
+	connectionLost: function () { setOffline(true); showStatus("connection", t("Connection lost. Reconnecting…")); },
+	reconnected: function () { setOffline(false); showStatus("connection", t("Reconnected"), 3000); },
+	connectionFailed: function () { setOffline(true); showStatus("connection", t("Connection lost. Reload the page to reconnect.")); },
 	watchers: showWatchers,
 };
 
@@ -153,7 +154,7 @@ export function handleResume(e) {
  */
 export function loadSound() {
 	try { game.soundOn = localStorage.getItem(SOUND_KEY) != "off"; } catch { game.soundOn = true; } // STORAGE BLOCKED (PRIVATE MODE)
-	optSoundBtn.innerText = game.soundOn ? "Turn Sound: Off" : "Turn Sound: On"; // THE WORDS SAY WHAT A PRESS WILL DO
+	optSoundBtn.innerText = game.soundOn ? t("Turn Sound: Off") : t("Turn Sound: On"); // THE WORDS SAY WHAT A PRESS WILL DO
 }
 
 /**
@@ -164,7 +165,7 @@ export function handleSound(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	game.soundOn = !game.soundOn;
-	optSoundBtn.innerText = game.soundOn ? "Turn Sound: Off" : "Turn Sound: On"; // THE WORDS SAY WHAT A PRESS WILL DO
+	optSoundBtn.innerText = game.soundOn ? t("Turn Sound: Off") : t("Turn Sound: On"); // THE WORDS SAY WHAT A PRESS WILL DO
 	try { localStorage.setItem(SOUND_KEY, game.soundOn ? "on" : "off"); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
 }
 
@@ -194,8 +195,8 @@ export function showView(view) {
 // THE WORDS SAY WHAT A PRESS WILL DO, RESET VIEW IS ONLY ON 3D. TEMPORARY (can3D): A PHONE, TABLET OR REMOTE-ONLY MODE CAN'T TURN 3D ON YET, THE BUTTON SAYS SO
 function setViewWords(on) {
 	const no3D = !can3D();
-	const notYet = game.REMOTE_ONLY_CONDITIONAL ? "3D remote in progress..." : "3D touch in progress..."; // WHICH ONE ISN'T BUILT YET
-	optViewBtn.innerText = no3D ? notYet : on === VIEWS.THREE_D ? "View: 2D" : "View: 3D";
+	const notYet = game.REMOTE_ONLY_CONDITIONAL ? t("3D remote in progress...") : t("3D touch in progress..."); // WHICH ONE ISN'T BUILT YET
+	optViewBtn.innerText = no3D ? notYet : on === VIEWS.THREE_D ? t("View: 2D") : t("View: 3D");
 	setUnavailable(optViewBtn, no3D);
 	optResetViewBtn.parentElement.hidden = on !== VIEWS.THREE_D;
 	optAutoLeanBtn.parentElement.hidden = on !== VIEWS.THREE_D;
@@ -218,7 +219,7 @@ let autoLean = false; // KEPT HERE, NOT READ BACK FROM THE BUTTON: innerText COM
 function showAutoLean(on) {
 	autoLean = on;
 	setAutoLean(on);
-	optAutoLeanBtn.innerText = on ? "Turn Auto Lean: Off" : "Turn Auto Lean: On";
+	optAutoLeanBtn.innerText = on ? t("Turn Auto Lean: Off") : t("Turn Auto Lean: On");
 }
 
 /**
@@ -241,7 +242,7 @@ optAutoLeanBtn.addEventListener("click", handleAutoLean);
  */
 export function showStatusDisplay() {
 	optStatusDisplayBtn.parentElement.hidden = false;
-	optStatusDisplayBtn.innerText = statusPref.current() === "badges" ? "Status Display: Badges" : "Status Display: Effects";
+	optStatusDisplayBtn.innerText = statusPref.current() === "badges" ? t("Status Display: Badges") : t("Status Display: Effects");
 }
 
 /**
@@ -321,9 +322,9 @@ export async function handleWatchLink(e) {
 		console.log(err);
 		return showStatus("watch", link, LINK_TIME);
 	}
-	optWatchLinkBtn.innerText = "Copied";
+	optWatchLinkBtn.innerText = t("Copied");
 	clearTimeout(copiedTimer);
-	copiedTimer = setTimeout(function () { optWatchLinkBtn.innerText = "Copy Watch Link"; }, COPIED_TIME);
+	copiedTimer = setTimeout(function () { optWatchLinkBtn.innerText = t("Copy Watch Link"); }, COPIED_TIME);
 }
 
 /* ---------------------------------------------------------------- */
@@ -337,13 +338,13 @@ export async function handleDownloadPgn(e) {
 	e.stopPropagation();
 	if (pgnLoading) { return; }
 	pgnLoading = true;
-	optPgnBtn.innerText = "Downloading";
+	optPgnBtn.innerText = t("Downloading");
 	setFill(optPgnBtn);
 	const response = await getPgn(game.GAME_URL, game.GAME_ID);
 	pgnLoading = false;
-	optPgnBtn.innerText = "Download PGN";
+	optPgnBtn.innerText = t("Download PGN");
 	stopFill(optPgnBtn);
-	if (response?.status != 200) { return showStatus("action", "Couldn't download the PGN. Try again.", MESSAGE_TIME); }
+	if (response?.status != 200) { return showStatus("action", t("Couldn't download the PGN. Try again."), MESSAGE_TIME); }
 
 	const url = URL.createObjectURL(new Blob([response.pgn], { type: "application/x-chess-pgn" }));
 	const link = document.createElement("a"); // NOT ADDED TO THE PAGE, ITS CLICK WOULD REACH THE PAGE & CLOSE THE MENU
@@ -376,7 +377,7 @@ export function syncDeadline(response) {
 	moveDeadlineText.textContent = "";
 	const deadline = response?.state == "OPEN" ? response.move_deadline : null;
 	if (!deadline) { return; }
-	const whose = response.game_board.split(" ")[1] == game.playerColor ? "Your move" : "Their move";
+	const whose = response.game_board.split(" ")[1] == game.playerColor ? t("Your move") : t("Their move");
 	const draw = () => { moveDeadlineText.textContent = `${whose} // ${timeLeftText(deadline)}`; };
 	draw();
 	deadlineTimer = setInterval(() => { // ONLY ON A TICK: THIS LOAD SYNCS AGAIN, A CLOCK AHEAD OF THE SERVER WOULD ASK NON-STOP

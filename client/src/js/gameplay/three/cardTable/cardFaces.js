@@ -2,9 +2,12 @@
 
 import { GLYPHS, CREAM, GOLD, INK, FONT, paintGlyph } from "../cardLayout.js";
 import { PIECE_NAMES } from "../../cards/select.js";
+import { t } from "../../../i18n/index.js";
 
 export const RARITY_COLORS = { common: "#7D7F86", uncommon: "#2E8B57", rare: "#2F6FD0", epic: "#8E44AD", legendary: "#D4741C" }; // THE FRAME, NAME BAR & PROMPT BORDER OF EACH TIER. MOVE CARDS & THE KING CARD KEEP THE PROMOTION CARDS' GOLD
-const TYPE_LABELS = { king: "Move", move: "Move", active: "Active", passive: "Passive", curse: "Curse" }; // ANYTHING ELSE IS AN "Effect"
+const MOVE = t("Move", undefined, "card type"), EFFECT = t("Effect", undefined, "card type");
+const TYPE_LABELS = { king: MOVE, move: MOVE, active: t("Active", undefined, "card type"), passive: t("Passive", undefined, "card type"), curse: t("Curse", undefined, "card type") }; // ANYTHING ELSE IS AN "Effect"
+const RARITY_NAMES = { common: t("Common", undefined, "rarity"), uncommon: t("Uncommon", undefined, "rarity"), rare: t("Rare", undefined, "rarity"), epic: t("Epic", undefined, "rarity"), legendary: t("Legendary", undefined, "rarity") }; // THE TYPE LINE'S RARITY WORD
 const SKULL = "☠";
 const MAX_SKULLS = 3;
 const SUITS = { c: "♣", d: "♦", h: "♥", s: "♠" };
@@ -27,12 +30,12 @@ export function rarityColor(rarity) {
  * @returns {{ name: string, type: string, text: string, skulls: number|null, rarity: string|null, glyph: string|null }} the face
  */
 export function faceOf(card, catalog = {}) {
-	if (card.id === "king" || card.key === "king") { return { name: "King", type: "Move", text: "", skulls: null, rarity: null, glyph: "k" }; }
-	if (card.key === "move") { return { name: PIECE_NAMES[card.piece] || "Move", type: "Move", text: "", skulls: null, rarity: null, glyph: GLYPHS[card.piece] || card.piece === "m" ? card.piece : null }; } // "m": THE KNIGHT / BISHOP CARD, BOTH SYMBOLS (drawPlayFace)
+	if (card.id === "king" || card.key === "king") { return { name: t("King"), type: MOVE, text: "", skulls: null, rarity: null, glyph: "k" }; }
+	if (card.key === "move") { return { name: PIECE_NAMES[card.piece] || MOVE, type: MOVE, text: "", skulls: null, rarity: null, glyph: GLYPHS[card.piece] || card.piece === "m" ? card.piece : null }; } // "m": THE KNIGHT / BISHOP CARD, BOTH SYMBOLS (drawPlayFace)
 	const info = catalog[card.key];
-	if (!info) { return { name: String(card.key || "Card"), type: "Effect", text: "", skulls: null, rarity: null, glyph: null }; }
+	if (!info) { return { name: card.key ? String(card.key) : t("Card"), type: EFFECT, text: "", skulls: null, rarity: null, glyph: null }; }
 	const skulls = info.kind === "active" || info.kind === "passive" ? Number(info.skulls) || 0 : null;
-	return { name: String(info.name), type: TYPE_LABELS[info.kind] || "Effect", text: String(info.text || ""), skulls, rarity: info.rarity || null, glyph: null };
+	return { name: String(info.name), type: TYPE_LABELS[info.kind] || EFFECT, text: String(info.text || ""), skulls, rarity: info.rarity || null, glyph: null };
 }
 
 // THE LARGEST FONT SIZE FROM size DOWN TO min AT WHICH text FITS width
@@ -125,7 +128,7 @@ export function drawPlayFace(ctx, face, color, w, h, barBottom = false) {
 	ctx.fillStyle = INK;
 	ctx.font = `${Math.round(h * 0.04)}px ${FONT}`;
 	const typeY = top + h * 0.045;
-	ctx.fillText(face.rarity ? `${face.type} · ${face.rarity[0].toUpperCase()}${face.rarity.slice(1)}` : face.type, w / 2, typeY);
+	ctx.fillText(face.rarity ? `${face.type} · ${RARITY_NAMES[face.rarity] || `${face.rarity[0].toUpperCase()}${face.rarity.slice(1)}`}` : face.type, w / 2, typeY);
 
 	const skullH = face.skulls === null ? 0 : h * 0.09;
 	if (face.glyph === "m") { // THE KNIGHT / BISHOP CARD: THE KNIGHT UPPER LEFT, THE BISHOP LOWER RIGHT, ONE DIAGONAL LINE BETWEEN THEM

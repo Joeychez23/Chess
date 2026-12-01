@@ -10,9 +10,10 @@
 // Square index <-> "e4", the engine's own (index 0 is a8)
 const { sqName } = require("../../../../../cards-engine/board.js");
 const { isCard, handCards } = require("./cards.fog.js");
+const { t } = require("../../i18n/index.js");
 
 // A piece type's name, and a move card type's (m: the Knight / Bishop card)
-const PIECE_NAMES = { p: "Pawn", n: "Knight", b: "Bishop", m: "Knight / Bishop", r: "Rook", q: "Queen", k: "King" };
+const PIECE_NAMES = { p: t("Pawn"), n: t("Knight"), b: t("Bishop"), m: t("Knight / Bishop"), r: t("Rook"), q: t("Queen"), k: t("King") };
 
 function capital(text) {
 	return String(text).charAt(0).toUpperCase() + String(text).slice(1);
@@ -49,43 +50,43 @@ function promptPlays(plays, { mouse = false, picks = 0, placed = false } = {}) {
 function label(action, view, catalog, taken = null) {
 	switch (action.type) {
 		case "move": return moveLabel(action);
-		case "passive": return "Place in Board Effects (uses your turn)";
+		case "passive": return t("Place in Board Effects (uses your turn)");
 		case "drop": return dropLabel(action, view, catalog);
 		case "discard": return discardLabel(action, view, catalog);
 		case "clear": return clearLabel(action, view, catalog);
 		case "choice": return choiceLabel(action, view, catalog, taken);
 		case "active": return activeLabel(action, view, catalog);
 		// A duel's pick is never a button: its card is clicked on the table
-		case "duel": return action.stop ? "Stop" : "Continue";
+		case "duel": return action.stop ? t("Stop", {}, "duel") : t("Continue", {}, "duel");
 		default: return capital(action.type);
 	}
 }
 
 // A move names its squares, or the piece a promotion makes
 function moveLabel(action) {
-	const move = action.promotion ? PIECE_NAMES[action.promotion] : `${action.from} to ${action.to}`;
-	return move + (action.card === null ? " without a card" : "");
+	const move = action.promotion ? PIECE_NAMES[action.promotion] : t("{from} to {to}", { from: action.from, to: action.to });
+	return action.card === null ? t("{move} without a card", { move }) : move;
 }
 
 // One of the player's placed cards: a passive waiting or an active in effect
 function dropLabel(action, view, catalog) {
 	const placed = [...(view.effects || []).map((effect) => effect && effect.card), ...((view.players[view.you] || {}).spot || [])];
 	const card = placed.find((placedCard) => placedCard && placedCard.id === action.card);
-	return `Discard your ${(card && catalog[card.key] && catalog[card.key].name) || "card"} from the table`;
+	return t("Discard your {name} from the table", { name: (card && catalog[card.key] && catalog[card.key].name) || t("card") });
 }
 
 // A free discard says what comes back for it
 function discardLabel(action, view, catalog) {
 	const hand = handCards(view);
 	const held = action.cards.map((id) => hand.find((card) => card.id === id) || {});
-	if (held[0].kind === "passive") { return `Reroll your ${cardName(view, catalog, action.cards[0]) || "passive"} (new passive now)`; }
+	if (held[0].kind === "passive") { return t("Reroll your {name} (new passive now)", { name: cardName(view, catalog, action.cards[0]) || t("passive") }); }
 	// A move card: the first is remembered, and its pair draws
-	let back = "new one at turn end";
+	let back = t("new one at turn end");
 	if (held[0].kind === "move") {
-		back = view.players[view.you].kept ? drawBack(held, view) : "the next one discarded draws 1";
+		back = view.players[view.you].kept ? drawBack(held, view) : t("the next one discarded draws 1");
 	}
-	const names = action.cards.map((id) => cardName(view, catalog, id) || "card");
-	return `Discard your ${names.join(" & ")} (${back})`;
+	const names = action.cards.map((id) => cardName(view, catalog, id) || t("card"));
+	return t("Discard your {names} ({back})", { names: names.join(" & "), back });
 }
 
 /**
@@ -103,7 +104,7 @@ function discardLabel(action, view, catalog) {
  */
 function drawBack(pair, view) {
 	const best = view.board.sq.some((piece) => piece && piece.c === view.you && piece.t !== "k");
-	return best ? "draw 1" : "no card back"; // A bare king draws none
+	return best ? t("draw 1") : t("no card back"); // A bare king draws none
 	// THE DRAW-BACK FLOOR'S LABEL, DROPPED BY THE USER 2026-11-22 AFTER A TRIAL: THE DRAW-BACK IS RANDOM AGAIN. KEPT FOR REFERENCE:
 	// const low = pair.reduce((a, b) => (PIECE_VALUE[b.piece] < PIECE_VALUE[a.piece] ? b : a)).piece, floor = PIECE_VALUE[low];
 	// const own = Object.keys(CARD_MOVES).filter((t) => view.board.sq.some((p) => p && p.c === view.you && CARD_MOVES[t].includes(p.t))), best = Math.max(0, ...own.map((t) => PIECE_VALUE[t])); // THE CARD TYPES THE PLAYER CAN DRAW
@@ -115,9 +116,9 @@ function drawBack(pair, view) {
 
 // A curse paid off: by skipping this move, or with the cards it costs
 function clearLabel(action, view, catalog) {
-	if (action.discard === undefined) { return "Pay: skip this move"; }
-	const names = [].concat(action.discard).map((id) => cardName(view, catalog, id) || "card");
-	return `Pay with your ${names.join(" & ")}`;
+	if (action.discard === undefined) { return t("Pay: skip this move"); }
+	const names = [].concat(action.discard).map((id) => cardName(view, catalog, id) || t("card"));
+	return t("Pay with your {names}", { names: names.join(" & ") });
 }
 
 // A choice's option: a piece, a card, a piece type, or a slot the player can't see
@@ -128,7 +129,7 @@ function choiceLabel(action, view, catalog, taken) {
 	// Pickpocket's take-back: the card is in Card Guy's hidden hand now, only the card-taken event named it
 	if (pending && pending.stolen === option) {
 		const name = takenName(option, catalog, taken);
-		return name ? `Your ${name} card` : "The card taken from you";
+		return name ? t("Your {name} card", { name }) : t("The card taken from you");
 	}
 	// The duel's first win: Knight or Bishop
 	if (pending && isCard(pending.card, "all-or-nothing") && PIECE_NAMES[option]) { return PIECE_NAMES[option]; }
@@ -136,7 +137,7 @@ function choiceLabel(action, view, catalog, taken) {
 	if (named) { return named; }
 	// "?n": a slot for something the fog or a hidden hand keeps from the player (Opposing Finality's are pieces)
 	if (option[0] === "?") {
-		return pending && isCard(pending.card, "opposing-finality") ? "A hidden piece" : "A hidden card";
+		return pending && isCard(pending.card, "opposing-finality") ? t("A hidden piece") : t("A hidden card");
 	}
 	return option;
 }
@@ -152,27 +153,27 @@ function takenName(option, catalog, taken) {
 function activeLabel(action, view, catalog) {
 	const target = action.target;
 	const board = view.board;
-	if (!target) { return "Play it"; }
-	if (target.curses === "all") { return "Clear all your curses"; }
+	if (!target) { return t("Play it"); }
+	if (target.curses === "all") { return t("Clear all your curses"); }
 	if (target.t) { return PIECE_NAMES[target.t] || target.t; }
-	if (target.s) { return `Remove ${capital(target.s)} from the ${pieceAt(board, target.piece) || "piece"}`; }
-	if (target.mark) { return `Mark the ${pieceAt(board, target.mark) || "piece"}`; }
+	if (target.s) { return t("Remove {status} from the {piece}", { status: t(capital(target.s)), piece: pieceAt(board, target.piece) || t("piece") }); }
+	if (target.mark) { return t("Mark the {piece}", { piece: pieceAt(board, target.mark) || t("piece") }); }
 	if (target.enchant) {
 		const enchantment = (view.enchant || []).find((placed) => placed.id === target.enchant);
-		const name = (enchantment && catalog[enchantment.key] && catalog[enchantment.key].name) || "it";
-		return `End ${name} on the ${pieceAt(board, target.piece) || "piece"}`;
+		const name = (enchantment && catalog[enchantment.key] && catalog[enchantment.key].name) || t("it");
+		return t("End {name} on the {piece}", { name, piece: pieceAt(board, target.piece) || t("piece") });
 	}
-	if (target.move) { return `King to ${target.move.to}`; }
+	if (target.move) { return t("King to {square}", { square: target.move.to }); }
 	if (target.square) { return target.square; }
-	if (Array.isArray(target.pieces)) { return target.pieces.map((id) => pieceAt(board, id) || "a piece").join(" & "); }
-	if (target.piece) { return pieceAt(board, target.piece) || "That piece"; }
-	return "Play it";
+	if (Array.isArray(target.pieces)) { return target.pieces.map((id) => pieceAt(board, id) || t("a piece")).join(" & "); }
+	if (target.piece) { return pieceAt(board, target.piece) || t("That piece"); }
+	return t("Play it");
 }
 
 // The piece with this id and its square ("Knight on f3"), null when it isn't on the board
 function pieceAt(board, id) {
 	const index = board.sq.findIndex((piece) => piece && piece.id === id);
-	return index < 0 ? null : `${PIECE_NAMES[board.sq[index].t] || "Piece"} on ${sqName(index)}`;
+	return index < 0 ? null : t("{piece} on {square}", { piece: PIECE_NAMES[board.sq[index].t] || t("Piece"), square: sqName(index) });
 }
 
 // A card's name, from the player's hand or the opponent's cards shown to them; null when neither holds it
@@ -181,9 +182,9 @@ function cardName(view, catalog, id) {
 	const shown = (view.players[opp] && view.players[opp].hand && view.players[opp].hand.shown) || [];
 	const card = [...handCards(view), ...shown].find((known) => known.id === id);
 	if (!card) { return null; }
-	if (card.key === "move") { return `${PIECE_NAMES[card.piece] || "Move"} card`; }
-	if (card.id === "king") { return "King card"; }
-	return (catalog[card.key] && catalog[card.key].name) || "card";
+	if (card.key === "move") { return t("{piece} card", { piece: PIECE_NAMES[card.piece] || t("Move", undefined, "card type") }); }
+	if (card.id === "king") { return t("King card"); }
+	return (catalog[card.key] && catalog[card.key].name) || t("card");
 }
 
 /**
@@ -208,9 +209,9 @@ function promptFocus(actions) {
  */
 function promptButtons({ skull = null, pick = [], choosing = false }, view, catalog, taken = null) {
 	const buttons = skull
-		? [{ label: "Play", action: skull }]
+		? [{ label: t("Play"), action: skull }]
 		: pick.map((action) => ({ label: label(action, view, catalog, taken), action }));
-	if (skull || !choosing) { buttons.push({ label: "Cancel", action: null }); }
+	if (skull || !choosing) { buttons.push({ label: t("Cancel"), action: null }); }
 	// Not a hand card's id: a plaque is never grabbed as one
 	return buttons.map((button, index) => ({ id: `b${index}`, ...button }));
 }

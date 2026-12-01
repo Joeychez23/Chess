@@ -18,9 +18,10 @@ import { tabButtons } from "./controls.js";
 import { themeFor } from "./themes.js";
 import { drawFault, drawSplash, drawBoot } from "./boot.js";
 import { SCREEN } from "./screens/index.js";
+import { t } from "../../../i18n/index.js";
 
 const UP = 2; // HOW MANY TIMES THE SCREEN'S GRID (kit.js) IS SCALED UP FOR THE TEXTURE
-const STATION = "TERMINAL 03 - READING ROOM"; // THE TOP BAR
+const STATION = t("TERMINAL 03 - READING ROOM"); // THE TOP BAR
 const BLINK_MS = 500; // THE CURSOR: THIS LONG ON, THIS LONG OFF
 const PHASE_MS = 50; // A FAULT, THE MAKER'S SCREEN & THE BOOT LINES STEP THIS OFTEN
 const BOOT_WIN = { x: 93, y: 38, w: 252, h: 172 }; // THE FRAME THE BOOT LINES TYPE INTO, BEFORE THE DESKTOP COMES UP

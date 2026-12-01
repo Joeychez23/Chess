@@ -6,6 +6,8 @@
  *
  */
 
+const { t, tn } = require("../../i18n/index.js");
+
 /* ---------------------------------------------------------------- */
 // Chart
 /* ---------------------------------------------------------------- */
@@ -35,10 +37,11 @@ function chartPoints(history, width, height, pad = 4) {
  * @return {[string]} label ["Rating over 2 rated games: from 1500 to 1480, lowest 1480, highest 1520", "No rated games yet"]
  */
 function chartLabel(history) {
-	if (!history || history.length < 2) { return "No rated games yet"; }
+	if (!history || history.length < 2) { return t("No rated games yet"); }
 	const ratings = history.map((point) => point.rating);
 	const games = history.length - 1;
-	return `Rating over ${games} rated game${games == 1 ? "" : "s"}: from ${ratings[0]} to ${ratings[ratings.length - 1]}, lowest ${Math.min(...ratings)}, highest ${Math.max(...ratings)}`;
+	return tn("Rating over {count} rated game: from {from} to {to}, lowest {low}, highest {high}", "Rating over {count} rated games: from {from} to {to}, lowest {low}, highest {high}", games,
+		{ from: ratings[0], to: ratings[ratings.length - 1], low: Math.min(...ratings), high: Math.max(...ratings) });
 }
 
 module.exports = { chartPoints, chartLabel };

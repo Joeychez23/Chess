@@ -15,6 +15,7 @@ const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
 const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
 const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
@@ -85,11 +86,11 @@ async function refresh() {
 	const outcome = refetchOutcome(fetched);
 	if (outcome == "stop") { // THE SERVER SAID NO (403, 404): ASKING AGAIN WON'T CHANGE THAT, busy STAYS SET SO LATER EVENTS DON'T FETCH
 		console.log(fetched.message || "The game can't be watched");
-		return showStatus("server", "This game can't be watched any more.");
+		return showStatus("server", t("This game can't be watched any more."));
 	}
 	if (outcome == "retry") {
 		console.log(fetched?.message || "The game didn't load");
-		showStatus("server", "The game couldn't be loaded. Trying again…");
+		showStatus("server", t("The game couldn't be loaded. Trying again…"));
 		busy = false;
 		retry = setTimeout(refresh, RETRY_TIME);
 		return;

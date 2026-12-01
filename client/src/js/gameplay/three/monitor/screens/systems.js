@@ -13,12 +13,13 @@ import { px, drawText, box, btn, meter, lamp, boxW } from "../kit.js";
 import { DEFAULT_THEME, themeFor } from "../themes.js";
 import { plies } from "../events.js";
 import { fitText, textWidth } from "../../pixelFont.js";
+import { t } from "../../../../i18n/index.js";
 
 const W = 278; // THE INSIDE OF THE DEFAULT { 73, 20, 280, 194 } WINDOW: THE TWO COLUMNS NEED IT
 const SMALL = 140; // UNDER THIS WIDTH ONLY THE METERS & THE BUTTONS
 const PAD = 6, COL = 119, BTN_H = 12, PITCH = 15;
 const SIDE = 122; // THE READOUT'S & THE GRAPH'S WIDTH BESIDE THE LEFT COLUMN
-const BUTTONS = [["sound", "Sound"], ["theme", "Theme"], ["admin", "Administration"], ["diag", "Diagnostics"]];
+const BUTTONS = [["sound", t("Sound")], ["theme", t("Theme")], ["admin", t("Administration")], ["diag", t("Diagnostics")]];
 
 /* ---------------------------------------------------------------- */
 // Readings
@@ -43,7 +44,7 @@ function lost(fen) {
 	return { w: Math.max(0, 16 - count(/[PNBRQK]/g)), b: Math.max(0, 16 - count(/[pnbrqk]/g)) };
 }
 
-// A label cut to a width; a "Lost: <who>" keeps its "Lost: " and cuts the name
+// A label cut to a width; a "Lost: <who>" keeps its "Lost: " (in either language) and cuts the name
 function cut(label, width) {
 	const at = label.indexOf(": ");
 	if (at < 0) { return fitText(label, width); }
@@ -59,13 +60,13 @@ function cut(label, width) {
 export function readout(v) {
 	const mine = v.playerColor === "b" ? "b" : "w", losses = lost(v.fen);
 	return [
-		["Session", clock(since(v, v.startedAt)), "ink"],
-		["Moves", String(plies(v).length), "ink"],
-		[v.watching ? `Lost: ${v.white || "Player"}` : `Lost: ${v.who || "GUEST"}`, String(losses[mine]), "ink"], // A watcher's board is White's side
-		[v.watching ? `Lost: ${v.black || "Player"}` : v.ai ? "Lost: unit" : "Lost: remote", String(losses[mine === "w" ? "b" : "w"]), "ink"],
-		["Material", v.material ? String(v.material) : "even", "ink"],
-		v.offline ? ["Link", "down", "hot"] : ["Link", "stable", "ink"],
-		["Record", v.saving ? "saving" : "idle", "ink"],
+		[t("Session"), clock(since(v, v.startedAt)), "ink"],
+		[t("Moves"), String(plies(v).length), "ink"],
+		[t("Lost: {name}", { name: v.watching ? v.white || t("Player") : v.who || t("GUEST") }), String(losses[mine]), "ink"], // A watcher's board is White's side
+		[v.watching ? t("Lost: {name}", { name: v.black || t("Player") }) : v.ai ? t("Lost: unit") : t("Lost: remote"), String(losses[mine === "w" ? "b" : "w"]), "ink"],
+		[t("Material"), v.material ? String(v.material) : t("even"), "ink"],
+		v.offline ? [t("Link"), t("down"), "hot"] : [t("Link"), t("stable"), "ink"],
+		[t("Record", null, "recording"), v.saving ? t("saving") : t("idle"), "ink"],
 	];
 }
 
@@ -88,11 +89,11 @@ export function evalSteps(v, n) {
 // The graph in its box: the name, the player's chance now, a dotted middle line & one 5 px step per ply
 function drawEval(ctx, T, v, g) {
 	box(ctx, g.x, g.y, g.w, g.h, T.dim);
-	drawText(ctx, "Evaluation", g.x + 5, g.y + 4, T.dim);
+	drawText(ctx, t("Evaluation"), g.x + 5, g.y + 4, T.dim);
 	const e = v.eval || {}, steps = evalSteps(v, Math.floor((g.w - 10) / 5)), mid = g.y + 25;
 	const last = steps.filter((a) => a !== null).pop();
 	if (!e.allowed || last === undefined) {
-		drawText(ctx, fitText(!e.allowed ? "Not available." : e.failed ? "No signal." : "Standing by.", g.w - 10), g.x + 5, mid - 3, T.dim);
+		drawText(ctx, fitText(!e.allowed ? t("Not available.") : e.failed ? t("No signal.") : t("Standing by."), g.w - 10), g.x + 5, mid - 3, T.dim);
 		return;
 	}
 	drawText(ctx, `${Math.round(50 + last * 50)}%`, g.x + g.w - 5, g.y + 4, T.ink, 1);
@@ -172,8 +173,8 @@ export function press(id, handlers) {
  * @return {string}
  */
 export function speak(v) {
-	const rows = Object.fromEntries(readout(v).map(([label, value]) => [label, value]));
-	return `Link ${rows.Link}, ${rows.Moves} moves played, material ${rows.Material}.`;
+	const [, [, moves], , , [, material], [, link]] = readout(v); // BY PLACE, SINCE THE LABELS ARE TRANSLATED
+	return t("Link {link}, {moves} moves played, material {material}.", { link, moves, material });
 }
 
 /**
@@ -199,7 +200,7 @@ export function draw(ctx, v) {
 	// METERS: CORE LOAD MOVES WITH now WHILE BUSY (STILL UNDER reduce), MOVE TIME 1 CELL PER 2.5 S
 	const core = busy(v) ? (v.reduce ? 18 : 14 + (Math.floor(now / 250) * 5) % 9) : 2;
 	const moved = since(v, v.movedAt);
-	[["Core load", busy(v) ? "busy" : "idle", core], ["Move time", clock(moved), Math.floor(moved / 2500)]].forEach(([label, value, filled], i) => {
+	[[t("Core load"), busy(v) ? t("busy") : t("idle"), core], [t("Move time"), clock(moved), Math.floor(moved / 2500)]].forEach(([label, value, filled], i) => {
 		drawText(ctx, fitText(label, right - PAD - textWidth(value) - 4), PAD, 6 + i * 22, T.dim);
 		drawText(ctx, value, right, 6 + i * 22, T.ink, 1);
 		meter(ctx, T, PAD, 15 + i * 22, p.cells, Math.min(p.cells, Math.round((filled * p.cells) / 24)));
@@ -212,7 +213,7 @@ export function draw(ctx, v) {
 		const r = p.readout, end = r.x + r.w - 4, room = r.w - 9;
 		box(ctx, r.x, r.y, r.w, r.h, T.dim);
 		px(ctx, r.x + 1, r.y + 1, r.w - 2, 11, T.dim);
-		drawText(ctx, "READOUT", r.x + 5, r.y + 3, T.bg);
+		drawText(ctx, t("READOUT"), r.x + 5, r.y + 3, T.bg);
 		readout(v).forEach(([label, value, tone], i) => {
 			const shown = fitText(value, room), y = r.y + 16 + i * 10;
 			drawText(ctx, cut(label, room - textWidth(shown) - 6), r.x + 5, y, T.dim);
@@ -223,7 +224,7 @@ export function draw(ctx, v) {
 
 	// THE LAMPS (REC BLINKS WHILE SAVING, UNLESS reduce)
 	if (p.lamps) {
-		[["LINK", !v.offline], ["REC", Boolean(v.saving) && (v.reduce || Math.floor(now / 500) % 2 === 0)], ["CHECK", Boolean(v.check)]].forEach(([label, on], i) => {
+		[[t("LINK"), !v.offline], [t("REC"), Boolean(v.saving) && (v.reduce || Math.floor(now / 500) % 2 === 0)], [t("CHECK"), Boolean(v.check)]].forEach(([label, on], i) => {
 			const x = p.lamps.x + i * 42;
 			lamp(ctx, T, x, p.lamps.y, on);
 			drawText(ctx, label, x + 9, p.lamps.y - 1, T.dim);

@@ -20,6 +20,7 @@ import { loadPrefs, savePrefs } from "./monitor/prefs.js";
 import { createFire, stepFire, pauseFire, disposeFire } from "./room/fire.js"; // The fireplace's flames, embers and flicker
 import { createClock, stepClock, pauseClock, disposeClock } from "./room/clock.js"; // The longcase clock's hands and pendulum, at the local time
 import { reportError } from "../../pages/utils/reportErrors.js";
+import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 import { showHint, removeHint } from "./hint.js";
 import { perfStart, perfStop, perfFrame, perfMoving, perfLost } from "./perf.js"; // ?perf=1's readout for phone tests
 
@@ -256,7 +257,7 @@ export function mount(container, {
 	canvas.style.display = "block";
 	canvas.style.width = canvas.style.height = "100%";
 	canvas.setAttribute("role", "img");
-	canvas.setAttribute("aria-label", LABEL);
+	canvas.setAttribute("aria-label", t(LABEL));
 	const scene = new Scene();
 	scene.background = new Color(BAIZE_FOG);
 	if (!phone) { scene.fog = new Fog(BAIZE_FOG, 50, 150); } // Past the baize table, fade into the background

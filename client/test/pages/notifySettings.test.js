@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { t, tm } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
 const source = read("settings/index.js");
 const html = read("settings/settings.html");
@@ -20,14 +21,14 @@ function showNotify(boxes, settings) {
 
 async function saveNotify(box, response) {
 	const calls = [], notifySettingNote = el({ textContent: "x" });
-	const run = new Function("e", "request", "notifySettingNote", "NOTIFY_URL", `return (async () => {${body("handleSaveNotify")}\n})();`);
-	await run({ target: box }, async (url, options) => { calls.push({ url, options }); return response; }, notifySettingNote, "/api/user/settings/notify");
+	const run = new Function("e", "request", "notifySettingNote", "NOTIFY_URL", "t", "tm", `return (async () => {${body("handleSaveNotify")}\n})();`);
+	await run({ target: box }, async (url, options) => { calls.push({ url, options }); return response; }, notifySettingNote, "/api/user/settings/notify", t, tm);
 	return { calls, note: notifySettingNote.textContent };
 }
 
 function device() {
 	const row = { notifyDevice: el({ hidden: true }), notifyDeviceBtn: el({ hidden: true }), notifyDeviceText: el({ hidden: true }) };
-	row.show = (state) => new Function("state", "notifyDevice", "notifyDeviceBtn", "notifyDeviceText", body("showDevice"))(state, row.notifyDevice, row.notifyDeviceBtn, row.notifyDeviceText);
+	row.show = (state) => new Function("state", "notifyDevice", "notifyDeviceBtn", "notifyDeviceText", "t", body("showDevice"))(state, row.notifyDevice, row.notifyDeviceBtn, row.notifyDeviceText, t);
 	return row;
 }
 
@@ -129,8 +130,8 @@ test("pressing the device button asks inside the click, then redraws the row", a
 		row.show(state);
 		const note = el();
 		const fakes = { turnOnPush: () => { order.push("on"); return Promise.resolve(answer); }, turnOffPush: () => { order.push("off"); return Promise.resolve(answer); } };
-		const run = new Function("turnOnPush", "turnOffPush", "showDevice", "notifyDeviceBtn", "notifyDeviceNote", `return (async () => {${body("handleDevice")}\n})();`);
-		const done = run(fakes.turnOnPush, fakes.turnOffPush, row.show, row.notifyDeviceBtn, note);
+		const run = new Function("turnOnPush", "turnOffPush", "showDevice", "notifyDeviceBtn", "notifyDeviceNote", "t", `return (async () => {${body("handleDevice")}\n})();`);
+		const done = run(fakes.turnOnPush, fakes.turnOffPush, row.show, row.notifyDeviceBtn, note, t);
 		order.push("returned"); // turnOnPush WAS CALLED BEFORE THE HANDLER FIRST AWAITED: THE BROWSER ONLY ASKS PERMISSION FROM A CLICK
 		await done;
 		return { row, note };
@@ -154,7 +155,7 @@ test("pressing the device button asks inside the click, then redraws the row", a
 });
 
 test("the email column says which address gets the mail, and that it must be verified", () => {
-	const notifyEmailText = new Function("email", body("notifyEmailText"));
+	const notifyEmailText = (email) => new Function("email", "t", body("notifyEmailText"))(email, t);
 	assert.equal(notifyEmailText("joe@example.com"), "Email goes to joe@example.com; it must be verified.");
 	assert.match(notifyEmailText(undefined), /it must be verified\.$/);
 	assert.match(body("startSettings"), /notifyEmail\.textContent = notifyEmailText\(sessionUser\.email\)/);

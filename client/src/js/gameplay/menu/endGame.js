@@ -14,6 +14,7 @@ const { setUnavailable, setFill, stopFill, isBusy, fillThenGo } = require("../..
 const { monitorState3D } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE GAME ENDED, SHARED WITH HOME'S FINISHED GAMES
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 const { startChat, stopChat } = require("../chat/index.js"); // A REMATCH'S CHAT IS THE NEW GAME'S (chat/index.js IMPORTS menu/index.js, NOT require: THIS LOADS IT MID-CYCLE)
 import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
 import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
@@ -54,7 +55,7 @@ export async function handleRestart(e) {
 		optBtn.style.display = "flex";
 		game.refresh = true;
 		console.log(restartResponse?.message || "Restart failed: no answer from the server");
-		showStatus("action", restartResponse?.status === 503 && restartResponse.message ? restartResponse.message : "A new game couldn't be started. Try again.", MESSAGE_TIME); // A 503 SAYS WHY ITSELF: THIS GAME, STILL OPEN ON THE SERVER, COULDN'T BE CLOSED (chessController.js restartGame), OR THE SERVER IS BUSY
+		showStatus("action", restartResponse?.status === 503 && restartResponse.message ? tm(restartResponse.message) : t("A new game couldn't be started. Try again."), MESSAGE_TIME); // A 503 SAYS WHY ITSELF: THIS GAME, STILL OPEN ON THE SERVER, COULDN'T BE CLOSED (chessController.js restartGame), OR THE SERVER IS BUSY
 		return;
 	}
 	setRestartLoading(0.5);
@@ -75,21 +76,21 @@ async function restartCards() {
 	if (response?.status === 409 && response.game_id) { // ANOTHER GAME IS OPEN (FINISHED GAMES OPENED THIS ONE): ASK BEFORE FORFEITING IT
 		replaceOpen = true;
 		setRestartLoading(false);
-		optRestartBtn.innerHTML = "Forfeit & restart"; // AFTER setRestartLoading, IT PUTS BACK "Restart"
-		showStatus("action", "This forfeits your other open game. Press Restart again to start a new one.", MESSAGE_TIME);
+		optRestartBtn.textContent = t("Forfeit & restart"); // AFTER setRestartLoading, IT PUTS BACK "Restart"
+		showStatus("action", t("This forfeits your other open game. Press Restart again to start a new one."), MESSAGE_TIME);
 		return;
 	}
 	if (response?.status === 503 && replaceOpen) { // replace_current'S FORFEIT FAILED, NOTHING WAS MADE: RESTART STAYS AS IT WAS, THE NEXT PRESS TRIES AGAIN. WITH NO REPLACE ASKED A 503 IS THE SERVER'S OWN (THE DATA SERVICE DOWN): THE PLAIN FAILURE BELOW (F10-m1)
 		setRestartLoading(false);
-		optRestartBtn.innerHTML = "Forfeit & restart"; // ONLY replace_current GETS A 503, replaceOpen IS STILL TRUE
-		showStatus("action", "Your other game couldn't be closed. Try again.", MESSAGE_TIME);
+		optRestartBtn.textContent = t("Forfeit & restart"); // ONLY replace_current GETS A 503, replaceOpen IS STILL TRUE
+		showStatus("action", t("Your other game couldn't be closed. Try again."), MESSAGE_TIME);
 		return;
 	}
 	if (response?.status !== 200 || !response.game_id) { // NOT STARTED, THIS GAME STAYS (THE MENU STAYS OPEN)
 		replaceOpen = false; // THE BUTTON SAYS "Restart" AGAIN: A PRESS THAT WOULD STILL FORFEIT ANOTHER GAME GETS THE 409 & ASKS AGAIN
 		setRestartLoading(false);
 		console.log(response?.message || "Restart failed: no answer from the server");
-		showStatus("action", "A new game couldn't be started. Try again.", MESSAGE_TIME);
+		showStatus("action", t("A new game couldn't be started. Try again."), MESSAGE_TIME);
 		return;
 	}
 	stopFrames(); // NOTHING MORE TO DRAW, THE NEW GAME'S PAGE LOADS
@@ -137,10 +138,10 @@ export async function loadNewBoard(fromPieces, loaded) {
 export function setRestartLoading(load) {
 	if (load === false) { // DONE OR FAILED
 		stopFill(optRestartBtn);
-		optRestartBtn.innerHTML = game.ai && game.gameOver ? "Restart" : "Forfeit"; // RESTART FAILED: THE GAME IS STILL OVER
+		optRestartBtn.textContent = game.ai && game.gameOver ? t("Restart") : t("Forfeit"); // RESTART FAILED: THE GAME IS STILL OVER
 		return;
 	}
-	optRestartBtn.innerHTML = "Loading";
+	optRestartBtn.textContent = t("Loading");
 	setFill(optRestartBtn, load);
 }
 
@@ -162,7 +163,7 @@ async function handleForfeit() {
  */
 export async function forfeit() {
 	if (game.readOnly || game.gameOver || game.boardReset || isBusy(optRestartBtn)) { return; } // A REPLAY: THE MENU HIDES ITS BUTTON THERE, THE TERMINAL HAS NONE TO HIDE
-	if (game.ai && ((game.aiTurn && !game.cardGame) || moveInFlight())) { return showStatus("action", "Wait for the AI's move to finish.", MESSAGE_TIME); }
+	if (game.ai && ((game.aiTurn && !game.cardGame) || moveInFlight())) { return showStatus("action", t("Wait for the AI's move to finish."), MESSAGE_TIME); }
 	if (game.ai) { clearTimeout(game.aiTimer); }
 	setFill(optRestartBtn);
 	const forfeitResponse = await forfeitGame(game.GAME_URL, game.GAME_ID);
@@ -173,7 +174,7 @@ export async function forfeit() {
 		game.refresh = true;
 	}
 	console.log(forfeitResponse?.message || "Forfeit failed: no answer from the server");
-	showStatus("action", "The forfeit didn't go through. Try again.", MESSAGE_TIME);
+	showStatus("action", t("The forfeit didn't go through. Try again."), MESSAGE_TIME);
 }
 
 /* ---------------------------------------------------------------- */
@@ -189,23 +190,23 @@ async function handleRematch() {
 	if (rematchResponse?.new_game_id) { return await loadRematch(rematchResponse.new_game_id); } // OPPONENT WAS ALREADY WAITING, THE FILL GOES ON WHILE IT LOADS
 	if (game.boardReset) { return; } // THE SOCKET'S "rematch" LANDED FIRST, THE FILL IS THE NEW BOARD'S
 	stopFill(optRestartBtn);
-	if (rematchResponse?.status == 409) { return optRestartBtn.innerHTML = "Can't rematch"; } // ONE OF YOU IS IN ANOTHER FRIEND GAME, OR THE REMATCH EXPIRED
+	if (rematchResponse?.status == 409) { return optRestartBtn.textContent = t("Can't rematch"); } // ONE OF YOU IS IN ANOTHER FRIEND GAME, OR THE REMATCH EXPIRED
 	if (rematchResponse?.waiting) { // WAIT FOR THE OPPONENT UNTIL THE REQUEST RUNS OUT
 		clearTimeout(rematchWaiting);
-		rematchOpponent = rematchResponse.opponent_name || "your opponent";
-		optRestartBtn.innerText = `Waiting for ${rematchOpponent}`; // innerText, THE NAME IS NEVER READ AS HTML
+		rematchOpponent = rematchResponse.opponent_name || t("your opponent");
+		optRestartBtn.innerText = t("Waiting for {name}", { name: rematchOpponent }); // innerText, THE NAME IS NEVER READ AS HTML
 		setUnavailable(optRestartBtn, true); // ONLY CANCEL CAN ACT UNTIL THE OPPONENT ANSWERS
 		optCancelRematchBtn.parentElement.hidden = false;
 		rematchWaiting = setTimeout(function () {
 			endRematchWait();
-			optRestartBtn.innerHTML = "Rematch";
-			showStatus("action", "The rematch request ran out.", MESSAGE_TIME);
+			optRestartBtn.textContent = t("Rematch");
+			showStatus("action", t("The rematch request ran out."), MESSAGE_TIME);
 		}, rematchResponse.expires_in);
 		if (rematchResponse.opponent_here === false) { showOpponentLeft(); } // THEY LEFT BEFORE THE PRESS, NO "player-left" IS COMING
 		return;
 	}
 	console.log(rematchResponse?.message || "Rematch failed: no answer from the server");
-	showStatus("action", "The rematch request didn't go through. Try again.", MESSAGE_TIME);
+	showStatus("action", t("The rematch request didn't go through. Try again."), MESSAGE_TIME);
 }
 
 /**
@@ -224,7 +225,7 @@ function endRematchWait() {
  * @description Tells the player waiting on a rematch that the opponent isn't on the game page. The request stays open, they can come back
  */
 export function showOpponentLeft() {
-	if (rematchWaiting) { showStatus("rematch", `${rematchOpponent} left the game. You can keep waiting or cancel.`); }
+	if (rematchWaiting) { showStatus("rematch", t("{name} left the game. You can keep waiting or cancel.", { name: rematchOpponent })); }
 }
 
 /**
@@ -240,12 +241,12 @@ export async function handleCancelRematch(e) {
 	if (!rematchWaiting) { return; } // IT STARTED OR RAN OUT MEANWHILE
 	if (response?.cancelled) {
 		endRematchWait();
-		optRestartBtn.innerHTML = "Rematch";
+		optRestartBtn.textContent = t("Rematch");
 		return;
 	}
 	if (response?.status == 200) { return; } // THE OPPONENT PRESSED FIRST
 	console.log(response?.message || "Cancel failed: no answer from the server");
-	showStatus("action", "The rematch request couldn't be cancelled. Try again.", MESSAGE_TIME);
+	showStatus("action", t("The rematch request couldn't be cancelled. Try again."), MESSAGE_TIME);
 }
 
 /* ---------------------------------------------------------------- */
@@ -278,10 +279,10 @@ export function monitorHoldsMenu() {
  * @param  {[object]} result [{ winner: "w" | "b" | "draw", reason }]
  */
 export function showResult(result) {
-	if (result?.reason == "forfeit") { resultDisplay.innerText = result.winner == 'w' ? "Black Forfeits" : "White Forfeits" } // THE TITLE ONLY FITS ONE LINE
-	else if (result?.winner == 'w') { resultDisplay.innerText = "White Wins!" }
-	else if (result?.winner == 'b') { resultDisplay.innerText = "Black Wins!" }
-	else { resultDisplay.innerText = "Draw" }
+	if (result?.reason == "forfeit") { resultDisplay.innerText = result.winner == 'w' ? t("Black Forfeits") : t("White Forfeits") } // THE TITLE ONLY FITS ONE LINE
+	else if (result?.winner == 'w') { resultDisplay.innerText = t("White Wins!") }
+	else if (result?.winner == 'b') { resultDisplay.innerText = t("Black Wins!") }
+	else { resultDisplay.innerText = t("Draw", {}, "result") } // THE RESULT, NOT THE OFFER
 	resultReason.innerText = reasonLine(result?.reason);
 	resultReason.hidden = !resultReason.innerText;
 }
@@ -361,13 +362,13 @@ export async function handleExit(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	if (!game.SIGNED_IN) {
-		optExitBtn.innerText = "Loading";
+		optExitBtn.innerText = t("Loading");
 		setFill(optExitBtn, 1);
 		return new InternalAuth().login();
 	}
 	if (optExitBtn.disabled || !confirmPress(optExitBtn)) { return; } // FIRST PRESS ASKS (REMOTE-ONLY MODE'S ENTER ISN'T STOPPED BY disabled)
 	optExitBtn.disabled = true;
-	optExitBtn.innerText = "Logging Out";
+	optExitBtn.innerText = t("Logging Out");
 	setFill(optExitBtn);
 	if (rematchWaiting) { await cancelRematch(game.GAME_URL, game.GAME_ID); }
 	await removeThisDevice(); // NEEDS THE SESSION, 2 SECONDS AT MOST: THE NEXT PLAYER ON THIS BROWSER MUSTN'T GET THIS ONE'S NOTIFICATIONS

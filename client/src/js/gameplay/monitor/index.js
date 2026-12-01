@@ -30,6 +30,7 @@ const { hideKinds, showing } = require("../status/index.js"); // The 3D monitor 
 const { drawOffer, takebackOffer } = require("../menu/offers.js"); // Whether an offer was sent or is waiting for an answer
 const { forfeit } = require("../menu/endGame.js"); // The console's resign asks twice itself, then forfeits without the menu's question
 const { typeMove } = require("../movebox/index.js"); // A move typed in the console plays as one typed in the move box
+const { t } = require("../../i18n");
 const { actionsFrom, resultText, materialText, whoFrom } = require("./data.js"); // The pure part (client/test/monitor/monitorData.test.js)
 const optBtn = document.getElementById("optBtn"); // Menu button (3 lines): at the monitor it zooms out first
 const optMonitorBtn = document.getElementById("optMonitor"); // Menu: Monitor, zooms in
@@ -102,15 +103,15 @@ function monitorData() {
 		material: materialText(materialDiff(chessInst.board())),
 		moves: rows,
 		opening,
-		opponent: ai ? game.bot?.name || "Computer" : game.response?.opponent_name || "Opponent",
+		opponent: ai ? game.bot?.name || t("Computer") : game.response?.opponent_name || t("Opponent"),
 		hint: game.hint || null,
 		offers: { draw: drawOffer(), takeback: takebackOffer() },
 		sound: Boolean(game.soundOn),
 		eval: evalState(), // { allowed, scores, failed }: White's win chance by ply, for the Systems window's graph
 		actions: actionsFrom(items),
 		watching,
-		white: watching ? whoFrom(game.response?.white_name || "Player") : null,
-		black: watching ? whoFrom(game.response?.black_name || "Player") : null,
+		white: watching ? whoFrom(game.response?.white_name || t("Player")) : null,
+		black: watching ? whoFrom(game.response?.black_name || t("Player")) : null,
 	};
 }
 

@@ -1,6 +1,7 @@
 // Owns the friend box's invites: the invite form & challenge link, the invites list, decline & cancel
 const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
 const { colorText } = require("../utils/index.js");
+const { t, tm } = require("../../i18n/index.js");
 import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
@@ -16,11 +17,11 @@ export async function handleMultiSubmit(e) {
 	e.stopPropagation();
 	clearPlayerSearch();
 	const opponent = multiEmailInput.value.trim();
-	if (!validateUsername(opponent)) { return multiNote.innerText = "Enter a username"; }
+	if (!validateUsername(opponent)) { return multiNote.innerText = t("Enter a username"); }
 	if (FRIEND_GAME_ID && !confirmInvite) { // FIRST PRESS
 		confirmInvite = true;
-		multiEmailBtn.innerText = "Forfeit & invite";
-		return multiNote.innerText = `This forfeits your game vs ${FRIEND_NAME}, they win. Press again to send the invite.`;
+		multiEmailBtn.innerText = t("Forfeit & invite");
+		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to send the invite.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
@@ -33,12 +34,12 @@ export async function handleMultiSubmit(e) {
 			await refreshHome(); // SHOWS THE SENT INVITE IN INVITES
 		} else if (response?.status == 409 && response.open) { // A FRIEND GAME OPENED SINCE (ANOTHER TAB): SHOW IT INSTEAD. "They already invited you" IS A 409 TOO, WITHOUT open
 			await refreshHome();
-			multiNote.innerText = "You already have a friend game open";
+			multiNote.innerText = t("You already have a friend game open");
 		} else {
 			resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
 			multiNote.innerText = inviteError(response);
 		}
-	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = "Couldn't send the invite, try again"; }
+	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = t("Couldn't send the invite, try again"); }
 	multiEmailBtn.disabled = false;
 }
 
@@ -51,8 +52,8 @@ export async function handleCreateChallenge(e) {
 	e.stopPropagation();
 	if (FRIEND_GAME_ID && !confirmChallenge) { // FIRST PRESS
 		confirmChallenge = true;
-		createChallengeBtn.innerText = "Forfeit & create link";
-		return multiNote.innerText = `This forfeits your game vs ${FRIEND_NAME}, they win. Press again to create the link.`;
+		createChallengeBtn.innerText = t("Forfeit & create link");
+		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to create the link.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
@@ -63,10 +64,10 @@ export async function handleCreateChallenge(e) {
 		await refreshHome(); // SHOWS THE LINK IN INVITES
 	} else if (response?.status == 409 && response.game_id) { // A FRIEND GAME OPENED SINCE (ANOTHER TAB): SHOW IT INSTEAD
 		await refreshHome();
-		multiNote.innerText = "You already have a friend game open";
+		multiNote.innerText = t("You already have a friend game open");
 	} else {
 		resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
-		multiNote.innerText = response?.status == 400 || response?.status == 429 ? response.message : "Couldn't create the link, try again"; // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
+		multiNote.innerText = response?.status == 400 || response?.status == 429 ? tm(response.message) : t("Couldn't create the link, try again"); // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
 	}
 	createChallengeBtn.disabled = false;
 }
@@ -77,10 +78,10 @@ export async function handleCreateChallenge(e) {
 export async function handleCopyChallenge() {
 	try {
 		await navigator.clipboard.writeText(challengeLinkInput.value);
-		inviteNote.innerText = "Link copied";
+		inviteNote.innerText = t("Link copied");
 	} catch {
 		challengeLinkInput.select();
-		inviteNote.innerText = "Couldn't copy, the link is selected to copy by hand";
+		inviteNote.innerText = t("Couldn't copy, the link is selected to copy by hand");
 	}
 }
 
@@ -97,12 +98,12 @@ export function spectatorsSetting(select) {
  * @description Why an invite didn't go through, from the server's answer ({ status, message })
  */
 function inviteError(response) {
-	const message = response?.message;
-	if (message == "Opponent not found") { return "No player has that username"; }
-	if (message == "That's your username") { return `${message}, invite a friend`; }
-	if (message == "They already invited you") { return "They already invited you, accept it in Invites"; }
-	if (response?.status == 400 || response?.status == 429) { return message; } // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
-	return "Couldn't send the invite, try again";
+	const message = response?.message; // THE SERVER'S ENGLISH, COMPARED AS IT CAME
+	if (message == "Opponent not found") { return t("No player has that username"); }
+	if (message == "That's your username") { return t("That's your username, invite a friend"); }
+	if (message == "They already invited you") { return t("They already invited you, accept it in Invites"); }
+	if (response?.status == 400 || response?.status == 429) { return tm(message); } // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
+	return t("Couldn't send the invite, try again");
 }
 
 /**
@@ -110,9 +111,9 @@ function inviteError(response) {
  */
 export function resetInviteBtn() {
 	confirmInvite = false;
-	multiEmailBtn.innerText = "Invite";
+	multiEmailBtn.innerText = t("Invite");
 	confirmChallenge = false;
-	createChallengeBtn.innerText = "Create challenge link";
+	createChallengeBtn.innerText = t("Create challenge link");
 	multiNote.innerText = "";
 }
 
@@ -129,11 +130,11 @@ export function loadInvites(gameData) {
 	const sent = gameData?.sent_invite;
 	listInvites(received);
 	SENT_INVITE_ID = sent?.game_id || null;
-	const sentTo = sent?.open_seat ? "Challenge link" : `Invite sent to ${sent?.name || "your friend"}`;
-	sentInviteText.innerText = sent ? `${sentTo} // ${colorText(sent.player_color, sent.start_params)} // Waiting` : "";
+	const sentTo = sent?.open_seat ? t("Challenge link") : t("Invite sent to {name}", { name: sent?.name || t("your friend") });
+	sentInviteText.innerText = sent ? `${sentTo} // ${colorText(sent.player_color, sent.start_params)} // ${t("Waiting")}` : "";
 	challengeLinkField.hidden = !sent?.open_seat;
 	challengeLinkInput.value = sent?.open_seat ? `${window.location.origin}/play/${encodeURIComponent(sent.game_id)}` : "";
-	cancelInviteBtn.innerText = sent?.open_seat ? "Cancel" : "Cancel invite";
+	cancelInviteBtn.innerText = sent?.open_seat ? t("Cancel") : t("Cancel invite");
 	sentInvite.hidden = !SENT_INVITE_ID;
 	noInvites.hidden = Boolean(received.length || SENT_INVITE_ID);
 }
@@ -146,11 +147,12 @@ function listInvites(invites) {
 	const rows = [];
 	for (let i = 0; i < invites.length; i++) {
 		const listElement = document.createElement("li");
-		listElement.innerHTML = `<span class="inviteText"><span class="label inviteName"></span><span class="spec inviteParams"></span></span><span class="inviteButtons"><button class="btn btnCream" type="button">Accept</button><button class="btn btnLine" type="button">Decline</button></span>`;
-		listElement.querySelector(".inviteName").innerText = `${invites[i].name || "A friend"} invited you`; // innerText, THE NAME IS NEVER READ AS HTML
+		listElement.innerHTML = `<span class="inviteText"><span class="label inviteName"></span><span class="spec inviteParams"></span></span><span class="inviteButtons"><button class="btn btnCream" type="button"></button><button class="btn btnLine" type="button"></button></span>`;
+		listElement.querySelector(".inviteName").innerText = invites[i].name ? t("{name} invited you", { name: invites[i].name }) : t("A friend invited you"); // innerText, THE NAME IS NEVER READ AS HTML
 		listElement.querySelector(".inviteParams").innerText = colorText(invites[i].player_color, invites[i].start_params); // THE START SETTINGS THEY PICKED
 		const [acceptBtn, declineBtn] = listElement.querySelectorAll("button");
-		if (confirmAccept == invites[i].game_id) { acceptBtn.innerText = "Forfeit & accept"; } // STILL WARNING AFTER A REDRAW
+		acceptBtn.innerText = confirmAccept == invites[i].game_id ? t("Forfeit & accept") : t("Accept"); // STILL WARNING AFTER A REDRAW
+		declineBtn.innerText = t("Decline");
 		acceptBtn.addEventListener("click", (e) => handleAccept(e, invites[i].game_id, acceptBtn));
 		declineBtn.addEventListener("click", (e) => handleDecline(e, invites[i].game_id, declineBtn));
 		rows.push(listElement);

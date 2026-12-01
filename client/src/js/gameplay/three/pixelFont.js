@@ -2,7 +2,8 @@
  *  pixelFont.js  --  chess frontend
  *	The CRT Monitor's Font
  *	A 5 x 7 pixel font for the monitor's terminal (three/monitor/), so its text is as chunky as its picture. Capitals, lower case,
- *	digits & a little punctuation: accents are dropped (é as e), anything else as a box. Larger text keeps the small text's pixel size
+ *	digits, a little punctuation & the Spanish letters (á é í ó ú ü ñ, their capitals, ¿ ¡): other accents are dropped (ë as e), anything
+ *	else as a box. Larger text keeps the small text's pixel size
  *	and spends the extra pixels smoothing the steps
  *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/pixelFont.test.js)
  *
@@ -98,6 +99,23 @@ const GLYPHS = {
 	"[": ".###. .#... .#... .#... .#... .#... .###.",
 	"]": ".###. ...#. ...#. ...#. ...#. ...#. .###.",
 	">": "#.... .#... ..#.. ...#. ..#.. .#... #....",
+	// SPANISH: LOWER CASE WITH THE ACCENT IN THE TOP ROWS OVER ITS BODY; CAPITALS WITH A ONE-ROW MARK IN ROW 0 OVER A SIX-ROW, FULL-WIDTH LETTER (A FIVE-ROW ONE READ AS LOWER CASE), THE ACUTE OFF THE TOP-RIGHT CORNER WHERE IT CAN BE
+	á: "...#. ..#.. .###. ....# .#### #...# .####",
+	é: "...#. ..#.. .###. #...# ##### #.... .###.",
+	í: "...#. ..#.. .##.. ..#.. ..#.. ..#.. .###.",
+	ó: "...#. ..#.. .###. #...# #...# #...# .###.",
+	ú: "...#. ..#.. #...# #...# #...# #..## .##.#",
+	ü: ".#.#. ..... #...# #...# #...# #..## .##.#",
+	ñ: ".##.# #..#. ..... #.##. ##..# #...# #...#",
+	Á: "....# .###. #...# ##### #...# #...# #...#",
+	É: "....# ####. #.... ####. #.... #.... #####",
+	Í: "....# .###. ..#.. ..#.. ..#.. ..#.. .###.",
+	Ó: "....# .###. #...# #...# #...# #...# .###.",
+	Ú: "..#.. #...# #...# #...# #...# #...# .###.",
+	Ü: ".#.#. #...# #...# #...# #...# #...# .###.",
+	Ñ: ".##.# #...# ##..# #.#.# #..## #...# #...#",
+	"¿": "..#.. ..... ..#.. .#... #.... #...# .###.", // ? TURNED UPSIDE DOWN
+	"¡": "..#.. ..... ..#.. ..#.. ..#.. ..#.. ..#..", // ! TURNED UPSIDE DOWN
 };
 const BOX = "##### #...# #...# #...# #...# #...# #####"; // A CHARACTER THE FONT DOESN'T HAVE
 
@@ -106,12 +124,13 @@ const BOX = "##### #...# #...# #...# #...# #...# #####"; // A CHARACTER THE FONT
 /* ---------------------------------------------------------------- */
 
 /**
- * @description The text without its accents: decomposed, then the combining marks dropped, so "Réti" draws as RETI
+ * @description The text as the font draws it: composed, each character the font has kept (á, ñ), any other decomposed & its combining
+ * marks dropped, so "Zoë" draws as Zoe
  * @param  {[string]} text
  * @return {[string]}
  */
 function plain(text) {
-	return String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+	return [...String(text).normalize("NFC")].map((c) => (Object.hasOwn(GLYPHS, c) ? c : c.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))).join("");
 }
 
 /**

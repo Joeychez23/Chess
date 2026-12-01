@@ -18,6 +18,7 @@ const { playAi } = require("../ai/index.js");
 const { setTiles, countStartPieces } = require("../utils/index.js");
 const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
 const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // The message area on the play page
+const { t } = require("../../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { showBot, sayLine } = require("../bots/say.js"); // The AI's bot beside the board
 const { setMoves, addMove, showOpening } = require("../movelist/index.js"); // The move list panel & the opening under it
 const { clearPremove } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
@@ -84,7 +85,7 @@ export async function setInitialData(loaded) {
 					game.moveObj = await playAi(game.GAME_URL, game.GAME_ID);
 				} catch (err) { // renderLoop keeps asking, the game still opens
 					console.log(err);
-					showStatus("ai", "The AI isn't answering. Trying again…");
+					showStatus("ai", t("The AI isn't answering. Trying again…"));
 				}
 				game.tiles = await setTiles();
 				game.aiTurn = true;
@@ -95,7 +96,7 @@ export async function setInitialData(loaded) {
 		}
 	} else {
 		console.log(game.response?.message || "The game didn't load");
-		showStatus("server", "The game couldn't be loaded. Reload the page to try again.");
+		showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 		return false;
 	}
 }
@@ -114,7 +115,7 @@ export async function loadReadOnly() {
 		: await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
 	if (game.response?.status != 200) {
 		console.log(game.response?.message || "The game didn't load");
-		showStatus("server", "The game couldn't be loaded. Reload the page to try again.");
+		showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 		return false;
 	}
 	const response = game.response;
@@ -442,9 +443,9 @@ export async function validateMove() {
 function moveFailed(response) {
 	console.log(response?.message || "Move failed: no answer from the server");
 	if (noAnswer(response)) { // Stays until a request works
-		showStatus("server", "The server isn't answering. The board was reset, try your move again.");
+		showStatus("server", t("The server isn't answering. The board was reset, try your move again."));
 	}
-	else { showStatus("move", "That move wasn't accepted. The board was reset.", MESSAGE_TIME); }
+	else { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board
 	clearPremove(); // Queued on top of the move that was turned down
 	game.opposingMove = false;

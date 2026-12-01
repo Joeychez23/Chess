@@ -4,13 +4,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/settings/index.js"), "utf8");
 const body = /async function handleSaveUx\(e\) \{([\s\S]*?)\n\}/.exec(source)[1];
 
 async function save(response) {
 	const uxNote = { innerText: "x" }, saveUxBtn = { disabled: false };
-	const run = new Function("e", "request", "uxNote", "saveUxBtn", "statusDisplaySelect", "USER_URL", `return (async () => {${body}\n})();`);
-	await run({ preventDefault() {}, stopPropagation() {} }, async () => response, uxNote, saveUxBtn, { value: "badges" }, "/api/user");
+	const run = new Function("e", "request", "uxNote", "saveUxBtn", "statusDisplaySelect", "USER_URL", "t", `return (async () => {${body}\n})();`);
+	await run({ preventDefault() {}, stopPropagation() {} }, async () => response, uxNote, saveUxBtn, { value: "badges" }, "/api/user", t);
 	return uxNote.innerText;
 }
 

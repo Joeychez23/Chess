@@ -14,6 +14,8 @@ import * as trapdoor from "./trapdoor.js";
 import * as statusFxLists from "./statusFx.lists.js";
 import { REDUCE } from "../constants.js";
 import { setBloom } from "../bloom.js";
+import { t, tn } from "../../../i18n/index.js";
+import { localCard } from "../../../i18n/cards.js";
 export { ringList, wardIds, springSquare, statusList, diffStatuses } from "./statusFx.lists.js";
 
 /**
@@ -60,9 +62,9 @@ export const MODULES = {
 // The rings' hover text, shortened from the cards' text (cards-engine/cards/active/*.js: the client doesn't load the catalog)
 const RINGS = {
 	// One knight, no partner (the two-knight card was removed 2026-11-25): its other knight is Warded
-	"heavy-cavalry": ["Heavy Cavalry", "the friendly pieces this knight could move to are Warded, except the king."],
-	"heretical-subjection": ["Heretical Subjection", "moves without a card, like a bishop or like a king."],
-	"opposing-finality": ["Opposing Finality", "if it's captured, the opponent hands its owner a piece one stage below it."],
+	"heavy-cavalry": ["Heavy Cavalry", t("the friendly pieces this knight could move to are Warded, except the king.")],
+	"heretical-subjection": ["Heretical Subjection", t("moves without a card, like a bishop or like a king.")],
+	"opposing-finality": ["Opposing Finality", t("if it's captured, the opponent hands its owner a piece one stage below it.")],
 };
 const STATUS_TEXT = { ...statusFxLists.STATUSES, ...RINGS };
 // Frames asked for while an effect animates (the board only draws on demand)
@@ -404,7 +406,12 @@ export function liveStatuses() {
  */
 export function statusText(square) {
 	return (shown.get(square) || [])
-		.map((w) => `${STATUS_TEXT[w.s][0]}${w.left === null ? "" : ` (${w.left} turn${w.left === 1 ? "" : "s"} left)`}: ${STATUS_TEXT[w.s][1]}`)
+		.map((w) => {
+			const [name, text] = STATUS_TEXT[w.s];
+			// A ring is a card's: its name in the page's language from the card dictionary (i18n/cards.js)
+			const shownName = RINGS[w.s] ? localCard(w.s, { name }).name : name;
+			return `${shownName}${w.left === null ? "" : ` (${tn("{count} turn left", "{count} turns left", w.left)})`}: ${text}`;
+		})
 		.join("\n");
 }
 

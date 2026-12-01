@@ -17,6 +17,7 @@ const { game, chessInst, validateState, fillTiles } = require("../state/index.js
 const { refreshData } = require("../moves/index.js"); // RESETS THE BOARD TO A SERVER GAME
 const { closeMenu } = require("../menu/index.js"); // A KEY ON TYPE A MOVE CLOSES THE MENU, THE CURSOR GOES IN THE BOX
 const { canLeave, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // LEFT & RIGHT LET GO WITH THE CURSOR AT THAT END
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { moveBlockReason, suggestMoves, exampleMoves, stepHighlight, countMessage } = require("./suggestions.js"); // WHEN THE PLAYER CAN MOVE & WHAT THE LIST SHOWS
 const box = document.getElementById("moveBox"); // THE FORM
 const input = document.getElementById("moveBoxInput"); // WHERE THE MOVE IS TYPED
@@ -107,7 +108,7 @@ function updateSuggestions() {
 	if (key == shownFor) { return; }
 	shownFor = key;
 	suggestions = canMove ? readSuggestions(text) : [];
-	input.placeholder = canMove ? exampleMoves(validateState).join(", ") : blocked || ""; // readSuggestions() LOADED THE SCRATCH BOARD
+	input.placeholder = canMove ? exampleMoves(validateState).join(", ") : blocked ? t(blocked) : ""; // readSuggestions() LOADED THE SCRATCH BOARD
 	highlighted = -1;
 	input.removeAttribute("aria-activedescendant");
 	list.replaceChildren(...suggestions.map(function (move, i) {
@@ -326,7 +327,7 @@ function readTypedMove(text) {
 		validateState.load(game.response.game_board);
 		move = validateState.move(text); // THROWS IF IT'S NOT LEGAL
 	} catch { return { reason: "Illegal move" }; }
-	if (move.promotion && !/[qrbn][+#]?$/i.test(text)) { return { reason: `Add the piece, like ${move.to}=Q` }; } // chess.js PICKS A KNIGHT FOR e7e8
+	if (move.promotion && !/[qrbn][+#]?$/i.test(text)) { return { reason: `Add the piece, like ${move.to}=Q`, square: move.to }; } // chess.js PICKS A KNIGHT FOR e7e8
 	return { move };
 }
 
@@ -373,8 +374,8 @@ function handleSubmit(e) {
  * @param  {[string]} text [the move]
  */
 function playTypedMove(text) {
-	const { reason } = typeMove(text);
-	if (reason) { refusal.textContent = reason; return; }
+	const { reason, square } = typeMove(text);
+	if (reason) { refusal.textContent = square ? t("Add the piece, like {square}=Q", { square }) : t(reason); return; } // reason STAYS ENGLISH: THE MONITOR'S CONSOLE READS IT TOO
 	closeMoveBox();
 }
 
@@ -386,8 +387,8 @@ function playTypedMove(text) {
  */
 export function typeMove(text) {
 	if (game.readOnly || game.cardGame) { return { reason: "Moves can't be typed in this game" }; } // THE BOX ISN'T ON THERE (input/modes.js)
-	const { move, reason } = readTypedMove(text);
-	if (!move) { return { reason }; }
+	const { move, reason, square } = readTypedMove(text);
+	if (!move) { return { reason, square }; }
 	if (game.clickedTile || game.mousedownTile || game.currPromotion) { refreshData(game.response); }
 	game.moveObj = { from: move.from, to: move.to, promotion: move.promotion, typed: true }; // typed: THE PIECE IS ALREADY CHOSEN, NO PICKER WHEN IT LANDS
 	startTypedSlide();

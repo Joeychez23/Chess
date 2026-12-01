@@ -14,6 +14,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // YOUR OWN ROW
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 const { InternalAuth } = require("../../auth/index.js");
+const { t, tn, startLanguage } = require("../../i18n/index.js");
 const { getLeaderboard } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
 
@@ -26,6 +27,7 @@ const playerList = document.getElementById("playerList");
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
+startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 
@@ -40,7 +42,7 @@ startLeaderboard();
 async function startLeaderboard() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/leaderboard"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLeaderboard(sessionUser.username)]);
 }
 
@@ -51,7 +53,7 @@ async function startLeaderboard() {
 async function loadLeaderboard(myName) {
 	const response = await getLeaderboard(USER_URL);
 	if (response?.status != 200) {
-		noPlayers.innerText = "Couldn't load the leaderboard. Try again.";
+		noPlayers.innerText = t("Couldn't load the leaderboard. Try again.");
 		return;
 	}
 	const players = response.players || [];
@@ -66,7 +68,7 @@ async function loadLeaderboard(myName) {
 	});
 	playerList.replaceChildren(...rows);
 	noPlayers.hidden = players.length > 0;
-	if (!players.length) { noPlayers.innerText = "No ranked players yet. A rating is ranked after 10 rated games."; }
+	if (!players.length) { noPlayers.innerText = t("No ranked players yet. A rating is ranked after 10 rated games."); }
 }
 
 /**
@@ -75,5 +77,5 @@ async function loadLeaderboard(myName) {
  * @return {[string]} text ["1 // Bob // 1612 // 14 games"]
  */
 export function rowText(player) {
-	return `${player.rank} // ${player.username} // ${player.rating} // ${player.rated_games} game${player.rated_games == 1 ? "" : "s"}`;
+	return `${player.rank} // ${player.username} // ${player.rating} // ${tn("{count} game", "{count} games", player.rated_games)}`;
 }

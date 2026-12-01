@@ -7,6 +7,7 @@ import { STACK_STEP } from "./promotionCards.js";
 import { DESK_Y } from "../constants.js";
 import { faceOf } from "./cardFaces.js";
 import { pileCards, columnBox, PILES, DISCARD } from "./tableLayout.js";
+import { t } from "../../../i18n/index.js";
 
 // A card's thickness (cards.js STACK_STEP) and a hair, so an overlapping card lies on the one under it
 export const CARD_LAYER = STACK_STEP + 0.001;
@@ -25,11 +26,11 @@ export const DECK_BOXES = [deckBox(DECK), deckBox(GREEN_DECK)];
 export const LANDINGS = { spot: PILES.mineSpot, passive: PILES.mine, discard: DISCARD.mine };
 // What a screen reader hears of an opened pile
 const PILE_NAMES = {
-	mine: "Your passives",
-	his: "Card Guy's passives",
-	mineSpot: "Your actives in effect",
-	hisSpot: "Card Guy's actives in effect",
-	discard: "The last cards on the discard piles"
+	mine: t("Your passives"),
+	his: t("Card Guy's passives"),
+	mineSpot: t("Your actives in effect"),
+	hisSpot: t("Card Guy's actives in effect"),
+	discard: t("The last cards on the discard piles")
 };
 
 /**
@@ -45,7 +46,7 @@ export function pilesPart(table) {
 	}
 
 	function say(card) {
-		if (card.down) { return "a face-down card"; }
+		if (card.down) { return t("a face-down card"); }
 		const face = faceOf(card, table.current.catalog);
 		return `${face.name}, ${face.type}${face.text ? `: ${face.text}` : ""}`;
 	}
@@ -62,9 +63,9 @@ export function pilesPart(table) {
 		const key = JSON.stringify(box);
 		// The discard list is newest first already, and says whose each card was
 		const said = table.openPile === "discard"
-			? list.map((card, i) => `${table.current.view.piled[i].player === table.current.view.you ? "yours" : "Card Guy's"}, ${say(card)}`)
+			? list.map((card, i) => `${table.current.view.piled[i].player === table.current.view.you ? t("yours") : t("Card Guy's")}, ${say(card)}`)
 			: list.slice().reverse().map(say);
-		const text = table.openPile ? `${PILE_NAMES[table.openPile]}, newest first: ${said.join("; ")}` : "";
+		const text = table.openPile ? t("{pile}, newest first: {cards}", { pile: PILE_NAMES[table.openPile], cards: said.join("; ") }) : "";
 		if (table.reader.textContent !== text) { table.reader.textContent = text; }
 		if (key === table.boxKey) { return; }
 		table.boxKey = key;

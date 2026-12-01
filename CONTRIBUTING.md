@@ -36,6 +36,24 @@ Match the code around you:
 - `chess.js` is pinned to `1.4.0` everywhere; change them together.
 - Never commit a `.env`, a key (`*.pem`) or `auth0-jwks.json`.
 
+## Text and translations
+
+The English text in the HTML and scripts is the source, and is also the key a translation is looked up by (`client/src/js/i18n/index.js`).
+
+- Text a script shows goes through `t("Waiting for {name}", { name })`, a count through `tn("{count} suggestion", "{count} suggestions", count)`, and a message from a server through `tm(message)`. Names and typed text only ever go in as values, never as the text itself.
+- Static text in a page's HTML needs nothing: the page walks its own HTML once on load. Mark an element `translate="no"` to leave it alone, and `data-i18n-context="x"` when one English word needs two translations (`"Draw|result"`).
+- Add the Spanish beside it in `client/src/js/i18n/es/` (`home.json`, `pages.json`, `game.json`, `monitor.json`, `cardsUi.json`; a new server message goes in `server.json`, a card in `cards.json`, a bot in `bots.json`). `npm run test:client` fails and names any text that has no entry.
+
+To add a language (the code today knows two, so a third needs code changes as well as text):
+
+- Add its code to `LANGUAGES` in `client/src/js/i18n/index.js` and in both `utils/games.js` files, and its own name to `NAMES` in `i18n/index.js`.
+- Add a `client/src/js/i18n/<code>/` folder with the same files as `es/`, and load it by code: `i18n/index.js` requires and merges the `es/` files by name, and `i18n/cards.js` and `i18n/bots.js` map only `es`.
+- The menu's language item flips between two languages (`startLanguage` in `i18n/index.js`); with three it has to become a list.
+- Add its email texts to `server/utils/notify/emailText.js`, which picks Spanish with `lang === "es"`.
+- Add a `data-lang` block to the two legal pages.
+- Draw any letters the monitor's font lacks in `client/src/js/gameplay/three/pixelFont.js`.
+- Point the tests at the new folder too: `client/test/i18n/coverage.test.js`, `cardText.test.js`, `botText.test.js` and `serverMessages.test.js` read `es/` only.
+
 ## Contributions and the license
 
 This repository isn't open source. You may read the code on GitHub, but you may not reuse it outside this project without written permission (see [LICENSE](LICENSE)).

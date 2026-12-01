@@ -16,6 +16,7 @@ const { showTableButtons3D, focusTableButton3D, pressTableButton3D } = require("
 const { plaqueAnchor } = require("../three/cardTable/tableLayout.js");
 const { rarityColor } = require("../three/cardTable/cardFaces.js");
 const cardsState = require("./cards.state.js");
+const { t } = require("../../i18n/index.js");
 
 export const promptBox = document.getElementById("cardPrompt");
 let shownPrompt = null; // what the prompt shows (its buttons as JSON), so it's only rebuilt when that changes
@@ -34,9 +35,9 @@ function askingCard() {
 		const played = cardsState.state.lastPlayed && catalog[cardsState.state.lastPlayed.key];
 		// A version: the same name, its own rarity
 		if (played && (!asked || played.name === asked.name)) { return { name: played.name, rarity: played.rarity }; }
-		return asked ? { name: asked.name, rarity: asked.rarity } : { name: "Choose", rarity: null };
+		return asked ? { name: asked.name, rarity: asked.rarity } : { name: t("Choose"), rarity: null };
 	}
-	if (dropOffer()) { return { name: "Your placed cards", rarity: null }; }
+	if (dropOffer()) { return { name: t("Your placed cards"), rarity: null }; }
 	const spent = cardsState.state.sel && cardsState.state.sel.actions[0] && hand.find((card) => card.id === cardsState.state.sel.actions[0].card);
 	return cardFace(spent, catalog) || { name: "", rarity: null };
 }
@@ -102,10 +103,10 @@ export function showPrompt(ready, glow) {
 	}
 	title.textContent = asker.name;
 	promptBox.style.borderColor = rarityColor(asker.rarity);
-	promptBox.setAttribute("aria-label", asker.name || "Card choice");
+	promptBox.setAttribute("aria-label", asker.name || t("Card choice"));
 	const lines = [title];
 	if (mode === "skull") {
-		lines.push(promptNote(`This move costs a King skull (${cards.view.players[cards.you]?.kingSkulls ?? 0} left).`));
+		lines.push(promptNote(t("This move costs a King skull ({left} left).", { left: cards.view.players[cards.you]?.kingSkulls ?? 0 })));
 	}
 	const buttons = list.map((item, i) => createButton(item, i, promptAnswer(item, mode)));
 	promptBox.replaceChildren(...lines, ...buttons);
@@ -192,8 +193,8 @@ export function choosing() {
 // A hand card's name and rarity for a prompt's title, null when the catalog doesn't know it
 function cardFace(card, catalog) {
 	if (!card) { return null; }
-	if (card.key === "move") { return { name: `${cardsSelect.PIECE_NAMES[card.piece] || "Move"} card`, rarity: null }; }
-	if (card.id === "king") { return { name: "King card", rarity: null }; }
+	if (card.key === "move") { return { name: t("{piece} card", { piece: cardsSelect.PIECE_NAMES[card.piece] || t("Move", undefined, "card type") }), rarity: null }; }
+	if (card.id === "king") { return { name: t("King card"), rarity: null }; }
 	const entry = catalog[card.key];
 	return entry ? { name: entry.name, rarity: entry.rarity } : null;
 }

@@ -9,6 +9,7 @@
 
 import { btn, boxW } from "../kit.js";
 import { THEME_IDS, themeFor } from "../themes.js";
+import { t } from "../../../../i18n/index.js";
 
 const PAD = 6, PITCH = 15, BTN_H = 13, W = 158; // W: THE INSIDE OF THE DEFAULT { 133, 60, 160, 100 } WINDOW
 
@@ -51,7 +52,7 @@ function press(id, handlers) {
 }
 
 function speak(v) {
-	return `Theme. Current: ${themeOf(v).label}.`;
+	return t("Theme. Current: {theme}.", { theme: themeOf(v).label });
 }
 
 export { size, draw, buttons, press, speak };

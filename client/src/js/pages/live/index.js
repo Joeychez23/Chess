@@ -14,6 +14,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // PLAIN ROWS, AS THE LEADERBOARD'S
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 const { InternalAuth } = require("../../auth/index.js");
+const { t, startLanguage } = require("../../i18n/index.js");
 const { getLiveGames } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
 
@@ -26,6 +27,7 @@ const gameList = document.getElementById("liveList");
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
+startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 
@@ -40,7 +42,7 @@ startLive();
 async function startLive() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/live"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLiveGames()]);
 }
 
@@ -50,7 +52,7 @@ async function startLive() {
 async function loadLiveGames() {
 	const response = await getLiveGames(CHESS_URL);
 	if (response?.status != 200) {
-		noGames.innerText = "Couldn't load the live games. Try again.";
+		noGames.innerText = t("Couldn't load the live games. Try again.");
 		return;
 	}
 	const games = response.games || [];
@@ -65,7 +67,7 @@ async function loadLiveGames() {
 	});
 	gameList.replaceChildren(...rows);
 	noGames.hidden = games.length > 0;
-	if (!games.length) { noGames.innerText = "No games are being played right now."; }
+	if (!games.length) { noGames.innerText = t("No games are being played right now."); }
 }
 
 /**
@@ -74,5 +76,5 @@ async function loadLiveGames() {
  * @return {[object]} row [{ text: "Alice vs Bob" (a missing name is "Player"), href: "/watch/<game id>" }]
  */
 export function liveRow(game) {
-	return { text: `${game.white_name || "Player"} vs ${game.black_name || "Player"}`, href: `/watch/${encodeURIComponent(game.game_id)}` };
+	return { text: t("{white} vs {black}", { white: game.white_name || t("Player"), black: game.black_name || t("Player") }), href: `/watch/${encodeURIComponent(game.game_id)}` };
 }

@@ -3,6 +3,7 @@ const { game, chessInst, validateState } = require("../state/index.js"); // THE 
 const { validate } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { lastMoveBy } = require("../utils/index.js"); // A SIDE'S LAST MOVE
 const { showGameOver, syncDrawOffer, loadTakeback } = require("../menu/offers.js"); // THE GAME OVER SCREEN (CHECKMATE, DRAW OR FORFEIT), THE DRAW OFFER'S BUTTONS
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
@@ -64,8 +65,8 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
  */
 function opponentMoveFailed(response) {
 	console.log(response?.message || "Opponent move failed: no answer from the server");
-	if (!noAnswer(response)) { return showStatus("server", "Your opponent's move couldn't be loaded. Reload the page to try again."); }
-	showStatus("server", "The server isn't answering. Trying again…");
+	if (!noAnswer(response)) { return showStatus("server", t("Your opponent's move couldn't be loaded. Reload the page to try again.")); }
+	showStatus("server", t("The server isn't answering. Trying again…"));
 	clearTimeout(opponentRetry);
 	opponentRetry = setTimeout(checkOpponentMove, OPPONENT_RETRY_TIME);
 }
@@ -151,7 +152,7 @@ export async function updateOpponentStateSlide(index) {
 	} catch (err) {
 		game.currSlide = false;
 		console.log(err);
-		showStatus("move", "Something went wrong. The board was reset.", MESSAGE_TIME);
+		showStatus("move", t("Something went wrong. The board was reset."), MESSAGE_TIME);
 		return refreshData(game.response);
 	}
 }

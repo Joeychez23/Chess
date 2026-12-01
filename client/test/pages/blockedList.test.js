@@ -5,13 +5,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
 const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
 const profile = read("profile/index.js");
 const settings = read("settings/index.js");
 
 test("a blocked profile offers Unblock, any other Block", () => {
-	const blockLabel = new Function("blocked", body(profile, "blockLabel"));
+	const blockLabel = (blocked) => new Function("blocked", "t", body(profile, "blockLabel"))(blocked, t);
 	assert.equal(blockLabel(true), "Unblock");
 	assert.equal(blockLabel(false), "Block");
 	assert.equal(blockLabel(undefined), "Block");

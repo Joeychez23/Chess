@@ -5,6 +5,8 @@
  *
  */
 
+const { t } = require("../../i18n/index.js");
+
 /* ---------------------------------------------------------------- */
 // Text
 /* ---------------------------------------------------------------- */
@@ -15,7 +17,7 @@
  */
 function recordLine(totals) {
 	const { wins = 0, losses = 0, draws = 0 } = totals || {};
-	return `${wins} W // ${losses} L // ${draws} D`;
+	return t("{wins} W // {losses} L // {draws} D", { wins, losses, draws }); // SPANISH: G // P // T
 }
 
 /**
@@ -24,8 +26,8 @@ function recordLine(totals) {
  * @return {[string]} word ["Won", "Lost" or "Draw"]
  */
 function resultWord(game) {
-	if (game.winner == "draw") { return "Draw"; }
-	return game.winner == game.player_color ? "Won" : "Lost";
+	if (game.winner == "draw") { return t("Draw", {}, "result"); }
+	return game.winner == game.player_color ? t("Won") : t("Lost");
 }
 
 module.exports = { recordLine, resultWord };

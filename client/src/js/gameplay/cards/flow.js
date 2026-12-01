@@ -29,6 +29,7 @@ const { sendAction, cardGuyTurn, getCardGuy } = require("./api.js");
 const { showBot } = require("../bots/say.js");
 const { showGameOver } = require("../menu/offers.js");
 const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js");
+const { t } = require("../../i18n/index.js");
 const cardsSelect = require("./select.js");
 const { duelSteps } = require("./duelShow.js");
 const { boardSteps, playSteps } = require("./boardShow.js");
@@ -93,7 +94,7 @@ export function startCards(response) {
 			cardsNetwork.offerForfeit(promptBox, response.game_id);
 			return false;
 		}
-		showStatus("server", "The game couldn't be loaded. Reload the page to try again.");
+		showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 		return false;
 	}
 	setSides(response);
@@ -149,14 +150,14 @@ export async function act(action, again = false) {
 	}
 	if (response.status === 409 && !response.stale && !response.result) {
 		// Not legal. Under fog, a blind move the server refused
-		showStatus("action", cards.hidden ? "That move isn't allowed. The fog hides why." : "That play isn't allowed now.", MESSAGE_TIME);
+		showStatus("action", cards.hidden ? t("That move isn't allowed. The fog hides why.") : t("That play isn't allowed now."), MESSAGE_TIME);
 	}
 	let events = [];
 	try { events = show(response, action); }
 	catch (err) {
 		// The answer is kept (takeResponse ran), so Card Guy is still asked below when he's owed
 		console.warn("The answer couldn't be shown", err);
-		showStatus("action", "That play couldn't be shown. Reload the page if the board looks wrong.", MESSAGE_TIME);
+		showStatus("action", t("That play couldn't be shown. Reload the page if the board looks wrong."), MESSAGE_TIME);
 		redraw();
 	}
 	// Its steps never play while the camera frames a hand card. A stepless answer leaves a card being read alone
@@ -194,7 +195,7 @@ async function runCardGuyLoop() {
 		if (!response?.view) {
 			console.log(response?.message || "Card Guy's turn: no answer from the server");
 			if (cardsNetwork.refused(response, promptBox, true)) { break; }
-			showStatus("ai", "Card Guy isn't answering. Trying again…");
+			showStatus("ai", t("Card Guy isn't answering. Trying again…"));
 			await wait(RETRY_WAIT);
 			continue;
 		}
@@ -208,7 +209,7 @@ async function runCardGuyLoop() {
 			// The answer is kept (takeResponse ran): the loop goes on from it, it isn't stopped for good. No "trying again":
 			// the turn may have come back, and the loop then ends
 			console.warn("Card Guy's answer couldn't be shown", err);
-			showStatus("ai", "Card Guy's play couldn't be shown. Reload the page if the board looks wrong.", MESSAGE_TIME);
+			showStatus("ai", t("Card Guy's play couldn't be shown. Reload the page if the board looks wrong."), MESSAGE_TIME);
 			redraw();
 			await wait(RETRY_WAIT);
 		}
@@ -252,7 +253,7 @@ function show(response, action = null) {
 	// A lost turn (Hunger, Double Time, Unjust Retribution) is told once: each answer is shown once and a re-read has no events
 	for (const event of events) {
 		if (event && event.type === "turn-skipped") {
-			showStatus("action", event.player === cards.you ? "You lose this turn." : "Card Guy loses this turn.", MESSAGE_TIME);
+			showStatus("action", event.player === cards.you ? t("You lose this turn.") : t("Card Guy loses this turn."), MESSAGE_TIME);
 		}
 	}
 	cardsState.state.sel = null; // the game moved on: a pick in progress starts again

@@ -20,7 +20,7 @@ beforeEach(() => service.reset());
 const alice = player("alice");
 const bob = player("bob");
 
-const DEFAULTS = { email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true };
+const DEFAULTS = { email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true, language: "en" };
 const sub = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/device${n}`, keys: { p256dh: `p256dh-${n}`, auth: `auth-${n}` } });
 const target = (playerId, query = "") => call("GET", `/users/${playerId}/notify${query}`);
 const subs = (playerId) => JSON.parse(peek("user_db", playerId).push_subs?.S || "[]");
@@ -89,6 +89,15 @@ describe("notify target", () => {
 		assert.equal((await target("alice", "?game=ai1")).notify.turn, false); // AI
 		await db.initializeGame("cards1", "alice", "bob", false, { start_params: { color: "w" }, cards: { state: "{}", fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" } });
 		assert.equal((await target("alice", "?game=cards1")).notify.turn, false); // CARDS
+	});
+
+	test("the notify target carries the player's language, English when unset or unlisted", async () => {
+		signIn("alice");
+		assert.equal((await target("alice")).notify.settings.language, "en");
+		await call("POST", "/users/me/settings", { as: alice, body: { language: "es" } });
+		assert.equal((await target("alice")).notify.settings.language, "es");
+		require("../helpers/fakeDynamo.js").poke("user_db", "alice", { settings: { S: JSON.stringify({ language: "fr" }) } });
+		assert.equal((await target("alice")).notify.settings.language, "en");
 	});
 
 	test("a target for a player with no row is 404", async () => {
