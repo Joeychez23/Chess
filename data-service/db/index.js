@@ -23,6 +23,7 @@ const dbProfiles = require("./db.profiles.js");
 const dbWatch = require("./db.watch.js");
 const dbChat = require("./db.chat.js");
 const dbReports = require("./db.reports.js");
+const dbNotify = require("./db.notify.js");
 
 module.exports = {
 	// Health
@@ -97,5 +98,12 @@ module.exports = {
 	appendChat: dbChat.appendChat,
 	removeChat: dbChat.removeChat,
 	saveReport: dbReports.saveReport,
-	listReports: dbReports.listReports
+	listReports: dbReports.listReports,
+
+	// Notifications
+	retrieveNotifyTarget: dbNotify.retrieveNotifyTarget,
+	savePushSub: dbNotify.savePushSub,
+	removePushSubs: dbNotify.removePushSubs,
+	unsubscribeEmail: dbNotify.unsubscribeEmail,
+	claimDueWarnings: dbNotify.claimDueWarnings
 };

@@ -1,8 +1,9 @@
 /*
  *  index.js  --  chess frontend
  *	Settings Page (/settings, signed in)
- *	Eight boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
- *	Default start settings (what Home's dropdowns start on), User Experience (Chess Cards' status display, cards/statusPref.js, & the chat setting), Friends (a link Home),
+ *	Nine boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
+ *	Default start settings (what Home's dropdowns start on), User Experience (Chess Cards' status display, cards/statusPref.js, & the chat setting),
+ *	Notifications (email & push switches per event, each saved on tick, & this device's push on or off, notify/push.js), Friends (a link Home),
  *	Blocked players (each with Unblock), Closed games (a placeholder for now)
  *	and Delete my account (deletes the Auth0 login, forfeits & cancels everything, deletes the user_db row & frees the username, then signs out)
  *
@@ -18,9 +19,11 @@ require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MOD
 const { InternalAuth } = require("../../auth/index.js");
 const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
+const { pushState, turnOnPush, turnOffPush, removeThisDevice } = require("../../notify/push.js"); // THIS DEVICE'S PUSH: PERMISSION, THE WORKER & THE SUBSCRIPTION
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js), THE GAME LISTS & SAVED SETTINGS
 const USER_URL = "/api/user"; // USER ROUTES (server/routes/api/userRoutes.js), SAVE THE USERNAME & SETTINGS, DELETE MY ACCOUNT
+const NOTIFY_URL = `${USER_URL}/settings/notify`; // PUT ONE OF THE SIX SWITCHES, e.g. { email_turn: true } -> { status, settings, message }
 
 const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL"
 const settingsTitle = document.getElementById("settingsTitle"); // "SETTINGS", OR "PICK A USERNAME" WHEN HOME SENT THEM HERE
@@ -41,6 +44,13 @@ const saveUxBtn = document.getElementById("saveUx");
 const uxNote = document.getElementById("uxNote"); // "SAVED", OR WHY IT WASN'T
 const chatSelect = document.getElementById("chatSetting"); // USER EXPERIENCE: CHAT ON, QUICK OR OFF, SAVED ON CHANGE
 const chatSettingNote = document.getElementById("chatSettingNote"); // "SAVED", OR WHY IT WASN'T
+const notifyBoxes = document.querySelectorAll("#notifyBox input[type=checkbox]"); // NOTIFICATIONS: ONE PER EVENT & CHANNEL, data-field IS THE SETTING, SAVED ON TICK
+const notifySettingNote = document.getElementById("notifySettingNote"); // "SAVED", OR WHY IT WASN'T
+const notifyEmail = document.getElementById("notifyEmail"); // "EMAIL GOES TO EMAIL; IT MUST BE VERIFIED"
+const notifyDevice = document.getElementById("notifyDevice"); // THIS DEVICE'S ROW, HIDDEN WHEN THE BROWSER CAN'T DO PUSH
+const notifyDeviceText = document.getElementById("notifyDeviceText"); // BLOCKED IN THE BROWSER, OR ADD TO HOME SCREEN (iOS)
+const notifyDeviceBtn = document.getElementById("notifyDeviceBtn"); // TURN ON / TURN OFF ON THIS DEVICE
+const notifyDeviceNote = document.getElementById("notifyDeviceNote"); // WHY IT DIDN'T CHANGE
 const noBlocked = document.getElementById("noBlocked"); // "LOADING...", "YOU HAVEN'T BLOCKED ANYONE" OR THE NO-ANSWER TEXT
 const blockedList = document.getElementById("blockedList"); // ONE ROW PER BLOCKED NAME, EACH WITH UNBLOCK
 const blockedNote = document.getElementById("blockedNote"); // WHY AN UNBLOCK DIDN'T GO THROUGH
@@ -60,6 +70,8 @@ usernameForm.addEventListener("submit", handleSaveUsername); // SAVE BUTTON & EN
 saveSettingsBtn.addEventListener("click", handleSaveSettings);
 saveUxBtn.addEventListener("click", handleSaveUx);
 chatSelect.addEventListener("change", handleSaveChat);
+notifyBoxes.forEach((box) => box.addEventListener("change", handleSaveNotify));
+notifyDeviceBtn.addEventListener("click", handleDevice);
 deleteDataBtn.addEventListener("click", handleDeleteData);
 
 startSettings();
@@ -80,8 +92,9 @@ async function startSettings() {
 		signedInAs.innerText = `Signed in // ${sessionUser.email}`;
 		accountEmail.innerText = sessionUser.email;
 	}
+	notifyEmail.textContent = notifyEmailText(sessionUser.email);
 	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
-	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded), loadBlocked()]);
+	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded), loadBlocked(), pushState().then(showDevice)]);
 }
 
 /**
@@ -100,6 +113,7 @@ async function loadSettings(playerId, levelsLoaded) {
 	statusDisplaySelect.value = gameData.settings.status_display === "badges" ? "badges" : "effects"; // AN OLDER SERVER SENDS NONE: THE DEFAULT
 	chatSelect.value = chatValue(gameData.settings.chat);
 	chatSelect.dataset.saved = chatSelect.value; // A REFUSED CHANGE GOES BACK TO IT
+	showNotify(notifyBoxes, gameData.settings);
 }
 
 /**
@@ -211,6 +225,76 @@ async function handleSaveChat() {
 }
 
 /* ---------------------------------------------------------------- */
+// Notifications
+/* ---------------------------------------------------------------- */
+/**
+ * @description Ticks each switch from the saved settings. A field the server didn't send keeps the default: email off, push on
+ * @param  {[object]} notifyBoxes [the six checkboxes, each with data-field]
+ * @param  {[object]} settings [the user payload's settings]
+ */
+function showNotify(notifyBoxes, settings) {
+	notifyBoxes.forEach((box) => box.checked = typeof settings?.[box.dataset.field] === "boolean" ? settings[box.dataset.field] : box.dataset.field.startsWith("push_"));
+}
+
+/**
+ * @description The line under the switches: where the email goes
+ * @param  {[string]} email [the session's email, none from an older session]
+ * @return {[string]} text
+ */
+function notifyEmailText(email) {
+	return `Email goes to ${email || "the address you sign in with"}; it must be verified.`;
+}
+
+/**
+ * @description Saves the ticked switch as soon as it changes (PUT /api/user/settings/notify), only that field. A refusal puts the box back
+ */
+async function handleSaveNotify(e) {
+	const box = e.target;
+	const field = box.dataset.field;
+	const checked = box.checked;
+	box.disabled = true; // ONE SAVE AT A TIME FOR THIS BOX
+	notifySettingNote.textContent = "";
+	const response = await request(NOTIFY_URL, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: checked }) });
+	if (response?.status === 200) {
+		box.checked = typeof response.settings?.[field] === "boolean" ? response.settings[field] : checked;
+		notifySettingNote.textContent = "Saved.";
+	} else {
+		box.checked = !checked;
+		notifySettingNote.textContent = response?.status === 429 ? "Too many changes. Try again in a few minutes." : response?.status === 400 && response.message ? response.message : "Couldn't save, try again";
+	}
+	box.disabled = false;
+}
+
+/**
+ * @description Draws this device's row from its push state: a Turn on / Turn off button, the browser's block or iOS's Add to Home Screen line, or nothing
+ * @param  {[string]} state [pushState(): "unsupported" | "ios-install" | "denied" | "off" | "on"]
+ */
+function showDevice(state) {
+	const text = state === "denied" ? "Notifications are blocked for this site. Allow them in your browser's site settings, then reload this page."
+		: state === "ios-install" ? "Add this site to your Home Screen to get notifications: Share, then Add to Home Screen." : "";
+	notifyDevice.hidden = state === "unsupported"; // THE PUSH SWITCHES STILL SAVE, FOR THE PLAYER'S OTHER DEVICES
+	notifyDeviceBtn.hidden = state !== "on" && state !== "off";
+	notifyDeviceBtn.dataset.state = state;
+	notifyDeviceBtn.textContent = state === "on" ? "Turn off on this device" : "Turn on notifications on this device";
+	notifyDeviceText.hidden = !text;
+	notifyDeviceText.textContent = text;
+}
+
+/**
+ * @description Turns push on or off for this device, then redraws the row. turnOnPush() is called before anything is awaited: the browser only asks permission inside the click
+ */
+async function handleDevice() {
+	const turningOff = notifyDeviceBtn.dataset.state === "on";
+	const changing = turningOff ? turnOffPush() : turnOnPush();
+	notifyDeviceBtn.disabled = true;
+	notifyDeviceNote.textContent = "";
+	const state = await changing.catch(() => notifyDeviceBtn.dataset.state);
+	showDevice(state);
+	notifyDeviceNote.textContent = state === "on" ? (turningOff ? "Couldn't turn them off, try again" : "On for this device.") : state === "off" ? (turningOff ? "Off for this device." : "Couldn't turn them on, try again") : "";
+	notifyDeviceBtn.disabled = false;
+}
+
+/* ---------------------------------------------------------------- */
 // Blocked Players
 /* ---------------------------------------------------------------- */
 /**
@@ -291,5 +375,6 @@ async function handleDeleteData(e) {
 		deleteDataBtn.innerText = "Delete my account";
 		return deleteNote.innerText = "Couldn't delete your account, try again";
 	}
+	await removeThisDevice(); // THE NEXT PLAYER ON THIS DEVICE DOESN'T GET THIS ACCOUNT'S PUSH, 2 SECONDS AT MOST
 	auth.logout(); // POST /api/auth/logout, THEN THE GUEST PAGE
 }

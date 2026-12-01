@@ -54,3 +54,8 @@ variable "report_table_arn" {
   type        = string
   description = "report_db, the data service can Scan it for the admin's report list"
 }
+
+variable "due_index_arn" {
+  description = "The due-games index on chess_db (the deadline warnings), also Queried by the data service"
+  type        = string
+}

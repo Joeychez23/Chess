@@ -28,12 +28,15 @@ const { readSession } = require("./middleware/auth.js");
 const { retrieveGame, retrieveWatchGame, sendChat, withRequest } = require("./dataClient.js");
 const { cleanChat } = require("./utils/chatFilter.js");
 const { createChatLimits } = require("./utils/chatLimits.js");
+const { TURN_EMAIL_DELAY } = require("./utils/notify/index.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout'S LONGEST WAIT (ms)
 
 let io = null;
 let chatLimits = createChatLimits(); // PER PLAYER, ACROSS THEIR TABS (ONE SERVER PROCESS)
+const SEEN_PRUNE = 100; // OLD lastSeen MARKS DROPPED PER SOCKET CHANGE AT MOST
+const seenAt = new Map(); // PLAYER ID -> ms OF THEIR LAST SOCKET CONNECT OR DISCONNECT (lastSeen, A WAITING TURN EMAIL), OLDEST FIRST
 
 /* ---------------------------------------------------------------- */
 // Init Socket
@@ -56,8 +59,9 @@ function initSocket(server) {
 	});
 
 	io.on("connection", (socket) => {
+		markSeen(socket.data.playerId);
 		const expiry = setTimeout(() => socket.disconnect(true), Math.min(Math.max(socket.data.expiresAt - Date.now(), 0), MAX_TIMER)).unref(); // THE ACCESS TOKEN RAN OUT (unref: AN OPEN SOCKET'S TIMER NEVER KEEPS THE PROCESS UP)
-		socket.on("disconnect", () => clearTimeout(expiry));
+		socket.on("disconnect", () => { clearTimeout(expiry); markSeen(socket.data.playerId); });
 		socket.on("disconnecting", () => { // socket.rooms IS STILL FILLED HERE
 			for (const room of socket.rooms) {
 				announceLeaving(socket, room);
@@ -350,6 +354,34 @@ function isOnline(playerId) {
 }
 
 /* ---------------------------------------------------------------- */
+// Last Seen
+/* ---------------------------------------------------------------- */
+/**
+ * @description When a player last opened or closed a socket, so a waiting turn email knows they came back since the move
+ * @param  {[string]} playerId [auth0 user id without "auth0|"]
+ * @return {[number]} at [epoch ms, 0 when they haven't since the server started]
+ */
+function lastSeen(playerId) {
+	return seenAt.get(playerId) || 0;
+}
+
+/**
+ * @description Marks a player seen now & drops a few marks no waiting turn email can still need (older than its wait, the same as 0 to it)
+ * @param  {[string]} playerId [auth0 user id without "auth0|"]
+ */
+function markSeen(playerId) {
+	const now = Date.now();
+	seenAt.delete(playerId); // RE-ADDED AT THE END, SO THE MAP STAYS OLDEST FIRST
+	seenAt.set(playerId, now);
+	let dropped = 0;
+	for (const [id, at] of seenAt) {
+		if (dropped == SEEN_PRUNE || now - at <= TURN_EMAIL_DELAY) { break; }
+		seenAt.delete(id);
+		dropped++;
+	}
+}
+
+/* ---------------------------------------------------------------- */
 // Disconnect Player
 /* ---------------------------------------------------------------- */
 /**
@@ -361,4 +393,4 @@ function disconnectPlayer(playerId) {
 }
 
 
-module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, isOnline, isInGameRoom, disconnectPlayer, resetChatLimits };
+module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, isOnline, isInGameRoom, lastSeen, disconnectPlayer, resetChatLimits };

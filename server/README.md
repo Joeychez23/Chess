@@ -24,6 +24,10 @@
 | `ENGINE_URL` | Optional. The Stockfish engine API the AI asks for its moves. Defaults to `https://engine.aws-prac-route53.com/v1` (what your Mac uses). On the EC2 instance it's `http://127.0.0.1:3001/v1` |
 | `CHAT_ENABLED` | Optional. `true` turns in-game chat on; anything else (or leaving it out) is off: no Chat tab, and the chat event and route answer 403 |
 | `ADMIN_PLAYER_IDS` | Optional. Comma-separated player ids (the Auth0 id without `auth0|`) who can open `/reports`. The data service needs the same list in its own `.env` |
+| `EMAIL_FROM` | Optional. The notification emails' sender, e.g. `Chess <notify@chess.example.com>`, on the domain SES verified. Email is on only with this and `NOTIFY_SECRET` |
+| `SES_REGION` | Optional. The region of the SES identity (defaults to `us-east-1`) |
+| `NOTIFY_SECRET` | Optional, at least 32 characters. Signs the emails' unsubscribe links; changing it breaks the links already sent |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Browser push is on only with all three. Make the pair once with `npx web-push generate-vapid-keys`; the subject is `mailto:<an address>` or the site's URL |
 | `DATA_SERVICE_URL` | Optional. Where the data service answers. Defaults to `http://127.0.0.1:8090` (`npm run dev` in `data-service`). On AWS it's the data service's private IP |
 | `DATA_SERVICE_SECRET` | Signs every call to the data service. The same value as `DATA_SERVICE_SECRET` in `data-service/.env`, at least 32 characters (the command is in `.env.example`) |
 | `CARDS_TEST_SEED` | Optional, never in production. A whole number (0 to 4294967295): every new Chess Cards game is dealt from it, so a dev server deals one known game. Ignored when `NODE_ENV` is `production` |
@@ -178,6 +182,10 @@ same as the HTTP status. A real 5xx is the server breaking.
 | `POST /api/chess/game/:gameId/block` | | Blocks the opponent. `POST /api/user/friends/block` and `/unblock` take `{ username }`. |
 | `PUT /api/user/settings/chat` | `{ chat }` | `"on"`, `"quick"` or `"off"`. |
 | `GET /api/admin/reports` | | A player id in `ADMIN_PLAYER_IDS`: the newest 100 reports. 403 for anyone else. |
+| `GET /api/notify/key` | | Signed in. `{ key }`: the VAPID public key a browser subscribes with, `null` when push is off. |
+| `POST /api/notify/push` | `{ endpoint, keys: { p256dh, auth } }` | Signed in. Saves this device's push subscription (5 per player). 400 `Unknown push service` unless the endpoint is on Google's, Mozilla's, Microsoft's or Apple's push service. `POST /api/notify/push/remove` takes `{ endpoint }`. 5 at once, then 1 every 2 minutes per player. |
+| `POST /api/notify/unsubscribe` | `{ t }` or `?t=` | Anyone, no origin check: the token from an email's link turns that player's three email switches off. 400 `That link isn't valid`. `/unsubscribe` is its page, and `POST /unsubscribe` takes the same token (a mail provider's one-click unsubscribe posts to the email's link). 60 at once, then 1 a second per address. |
+| `PUT /api/user/settings/notify` | any of `email_turn`, `email_invite`, `email_deadline`, `push_turn`, `push_invite`, `push_deadline` | Booleans. Email defaults off, push on. |
 | `GET /api/chess/live` | | Signed in. Up to 50 friend games being played that can be watched, newest move first: `{ games: [{ game_id, white_name, black_name }] }` |
 | `GET /api/user/profile/:username` | | Signed in. A player's profile for `/u/:username`, found by username in any capitals: `{ username, is_me, rating: { rating, provisional, rated_games }, record: { friend: { wins, losses, draws }, ai: { wins, losses, draws } }, recent_games: [{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay }], rating_history: [{ at, rating }] }`. The last 20 finished games, told from the profile owner's side; `can_replay` only for games the requester played in. Never an email or an Auth0 id. `404` "No player has that username", `429` when a limit is hit |
 | `GET /api/user/leaderboard` | | Signed in. The 50 highest rated players with 10 or more rated games: `{ players: [{ rank, username, rating, rated_games }] }`. `429` when a limit is hit |

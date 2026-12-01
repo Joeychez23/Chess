@@ -22,14 +22,15 @@ describe("db/", () => {
 
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
 	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
-	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat)
+	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat),
+	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications)
 	const EXPECTED_EXPORTS = [
-		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimUsername",
+		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
 		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
 		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "listReports", "movePlayersGame", "offerDraw", "pruneClosedGames",
-		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "saveReport", "searchUsernames", "startSession",
-		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
+		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "searchUsernames", "startSession",
+		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 
 	const DB_FOLDER = path.join(__dirname, "..", "..", "db");

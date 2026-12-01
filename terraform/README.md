@@ -189,6 +189,14 @@ already counted as they ended and would be counted twice.
 list with its next move, and until the index is `ACTIVE` the page only says it
 couldn't load.
 
+### Due games index
+
+`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. Apply it before deploying 1.23.0.
+
+### Email
+
+`modules/server` makes the SES identity for the site's domain in us-east-1, its three DKIM records, a `_dmarc` TXT record (`p=none`) and the server role's `ses:SendEmail` on that identity only. After `apply`, wait for the identity to show Verified in the SES console. A new account is in the SES sandbox: it can only send to verified addresses. Ask to leave it in the console (SES -> Account dashboard -> Request production access), saying the mail is opt-in game notifications with an unsubscribe link. If the zone already has a `_dmarc` record for the site's domain, import it or remove the resource before `apply`.
+
 ### Moving the tables to us-west-2
 
 Done in October 2026 (#246): Terraform made new, empty tables in us-west-2, next

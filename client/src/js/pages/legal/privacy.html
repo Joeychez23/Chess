@@ -8,6 +8,7 @@
 	<link rel="icon" type="image/png" sizes="32x32" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-32.png" />
 	<link rel="icon" type="image/png" sizes="192x192" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-192.png" />
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
+	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,6 +62,8 @@
 				<p class="boxText">Your play: your username, games and moves, rating, default start settings, and friends and friend requests.</p>
 				<p class="boxText">Guests: the game you are playing, with no account.</p>
 				<p class="boxText">Chat messages you send in a friend game are stored with that game and deleted with it. If a player reports you or one of your messages, the report (who reported whom, their note and up to 10 messages around it) is kept for up to 90 days so it can be reviewed, even if you delete your account in that time.</p>
+				<p class="boxText">Notification emails are off until you turn them on in Settings. When one is sent, your address is read from Auth0 at that moment; the game never stores it. The email is sent through Amazon Simple Email Service (SES). Each email has a link that turns notification emails off, and you can also untick them in Settings.</p>
+				<p class="boxText">If you turn on notifications on a device, your browser gives us a push subscription: an address at your browser's push service (Google, Mozilla, Apple or Microsoft) and the keys to encrypt messages to it. It is stored with your account, for up to five devices. Each notification, such as "It's your move against Bob", goes to you through that push service. Turning notifications off on the device removes its subscription, and deleting your account removes them all.</p>
 				<p class="boxText">Technical data: your IP address, used to stop abuse, and error reports with the page and your browser's name. Server logs are kept for about 30 days.</p>
 			</div>
 			<div class="box boxMaple legalBox">
@@ -73,11 +76,11 @@
 			</div>
 			<div class="box boxWalnut legalBox">
 				<div class="boxHead"><h2 class="label">Who handles it</h2><span class="spec">No. 05</span></div>
-				<p class="boxText">Auth0 handles sign in. Amazon Web Services hosts the site and stores the data. Google Fonts serves the site's fonts, so your browser asks Google for them. We share data with others only when the law requires it.</p>
+				<p class="boxText">Auth0 handles sign in. Amazon Web Services hosts the site and stores the data. Google Fonts serves the site's fonts, so your browser asks Google for them. Notification emails go out through Amazon Simple Email Service, and notifications on a device go through your browser's push service (Google, Mozilla, Apple or Microsoft). We share data with others only when the law requires it.</p>
 			</div>
 			<div class="box boxMaple legalBox">
 				<div class="boxHead"><h2 class="label">Cookies &amp; storage</h2><span class="spec">No. 06</span></div>
-				<p class="boxText">Cookies keep you signed in and tie a guest to their game. Your browser also stores a guest's game id and your choices for sound, the evaluation bar and the move list. None of these track you across other sites.</p>
+				<p class="boxText">Cookies keep you signed in and tie a guest to their game. Your browser also stores a guest's game id and your choices for sound, the evaluation bar and the move list, and whether you dismissed Home's notifications prompt. Turning on notifications adds a small script (a service worker) that only shows them. None of these track you across other sites.</p>
 			</div>
 			<div class="box boxBaize legalBox">
 				<div class="boxHead"><h2 class="label">How long we keep it</h2><span class="spec">No. 07</span></div>

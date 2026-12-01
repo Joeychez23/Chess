@@ -31,6 +31,16 @@ resource "aws_dynamodb_table" "chess_table" {
     type = "N"
   }
 
+  attribute {
+    name = "due" # ONLY ON AN OPEN FRIEND GAME WITH A MOVE DEADLINE WHOSE WARNING HASN'T GONE OUT
+    type = "S"
+  }
+
+  attribute {
+    name = "warn_at" # WHEN ITS DEADLINE WARNING IS DUE (EPOCH SECONDS)
+    type = "N"
+  }
+
   # LIVE GAMES (#106): ONLY GAMES WITH live = "friend" (A WATCHABLE FRIEND GAME THAT'S GOING, updateGame IN data-service/db). NO PLAYER ID IS PROJECTED
   global_secondary_index {
     name               = "live-games"
@@ -38,6 +48,15 @@ resource "aws_dynamodb_table" "chess_table" {
     range_key          = "live_at"
     projection_type    = "INCLUDE"
     non_key_attributes = ["white_name", "black_name"]
+  }
+
+  # DEADLINE WARNINGS (#121): ONLY GAMES WITH due = "friend" (updateGame IN data-service/db), THE DATA SERVICE TAKES THE ONES WHOSE warn_at HAS PASSED.
+  # KEYS ONLY: NO PLAYER ID IS PROJECTED
+  global_secondary_index {
+    name            = "due-games"
+    hash_key        = "due" # ALWAYS "friend"
+    range_key       = "warn_at"
+    projection_type = "KEYS_ONLY"
   }
 
   ttl {
