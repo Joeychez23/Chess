@@ -57,7 +57,7 @@ The data service signs every session and guest token with its private key (ES256
 
    ```bash
    curl -s https://<AUTH0_ISSUER_BASE_URL_ORIGIN>/.well-known/jwks.json -o data-service/auth0-jwks.json
-   scp -J ubuntu@52.11.177.148 data-service/auth0-jwks.json ubuntu@172.31.64.10:/tmp/
+   scp -J ubuntu@<chess-ip> data-service/auth0-jwks.json ubuntu@<data-service-ip>:/tmp/
    ```
 
    Then on the data service:
@@ -81,7 +81,7 @@ The data service signs every session and guest token with its private key (ES256
    <the two AUTH0_ lines>
    EOF
    rm /tmp/session-key.pem
-   sudo systemctl restart data-service && journalctl -u data-service -n 5   # "Data service on http://172.31.64.10:8090"
+   sudo systemctl restart data-service && journalctl -u data-service -n 5   # "Data service on http://<data-service-ip>:8090"
    ```
 
 4. **On Chess-Stockfish, deploy the new server code** ([SETUP.md → Deploy by hand](SETUP.md#deploy-by-hand), the chess server part, without the restart), **add the public half** (from step 1) and restart the chess server:

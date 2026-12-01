@@ -209,7 +209,7 @@ Delete the old us-east-1 tables once nothing is needed from them
 
 `modules/data_service` makes the data service's instance and network (#246).
 The values (`Chess-Stockfish`'s security group, its zone, the key pair, the
-subnet range and the fixed private IP `172.31.64.10`) are in `locals.tf`.
+subnet range and the fixed private IP `<data-service-ip>`) are in `locals.tf`.
 
 The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
@@ -233,7 +233,7 @@ The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
    ```bash
    ssh-add ~/path/to/key.pem
-   ssh -J ubuntu@52.11.177.148 ubuntu@172.31.64.10
+   ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>
    ```
 
 3. Check that only `Chess-Stockfish` reaches port 8090. Until the data service
@@ -241,7 +241,7 @@ The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
    ```bash
    python3 -m http.server 8090              # on the data service instance
-   curl -s -o /dev/null -w "%{http_code}\n" http://172.31.64.10:8090/   # on Chess-Stockfish: 200
+   curl -s -o /dev/null -w "%{http_code}\n" http://<data-service-ip>:8090/   # on Chess-Stockfish: 200
    ```
 
    From your Mac the address can't be reached at all: it's private and the

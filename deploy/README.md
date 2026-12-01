@@ -90,7 +90,7 @@ every sprite, sound, and the favicon load from it.
 | `CLIENT_URL` | `https://chess.aws-prac-route53.com/` |
 | `ENGINE_URL` | `http://127.0.0.1:3001/v1` |
 | `SESSION_PUBLIC_KEY` | The public half of the live data service's key ([Making the session keys](../data-service/README.md#making-the-session-keys)), not your Mac's, so a session made on your Mac can't be used on the live site |
-| `DATA_SERVICE_URL` | `http://172.31.64.10:8090`, the data service's private IP ([Data service instance](../terraform/README.md#data-service-instance)) |
+| `DATA_SERVICE_URL` | `http://<data-service-ip>:8090`, the data service's private IP ([Data service instance](../terraform/README.md#data-service-instance)) |
 | `DATA_SERVICE_SECRET` | A new one (the command is in `server/.env.example`). The same value goes in the data service's `.env` in step 10 |
 
 The server won't start without `SESSION_PUBLIC_KEY` and `DATA_SERVICE_SECRET`.
@@ -197,14 +197,14 @@ The data service's instance needs no AMI: Terraform makes it again
 
 ## 10. The data service
 
-The data service runs on its own private instance (`172.31.64.10`, made by
+The data service runs on its own private instance (`<data-service-ip>`, made by
 Terraform in [Data service instance](../terraform/README.md#data-service-instance)), as its own user
 `dataservice`. It has no internet, so the installs happen in an upkeep window.
 Everything is copied from your Mac through `Chess-Stockfish`, and SSH goes
 through it too. Put the key in your agent first: `ssh-add ~/path/to/key.pem`.
 
 1. **Open an upkeep window**, then on the data service
-   (`ssh -J ubuntu@52.11.177.148 ubuntu@172.31.64.10`), update it and install
+   (`ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>`), update it and install
    Node 24 where its user can run it. nvm goes in `/opt/nvm`, not a home
    folder, because the service can't read home folders:
 
@@ -228,8 +228,8 @@ through it too. Put the key in your agent first: `ssh-add ~/path/to/key.pem`.
    ```bash
    # on your Mac, in this folder
    rsync -av --delete --exclude node_modules --exclude .env --exclude auth0-jwks.json --exclude test --exclude .DS_Store --exclude '* 2*' \
-     -e "ssh -J ubuntu@52.11.177.148" data-service/ ubuntu@172.31.64.10:/opt/data-service/
-   scp -J ubuntu@52.11.177.148 deploy/data-service.service ubuntu@172.31.64.10:/tmp/
+     -e "ssh -J ubuntu@<chess-ip>" data-service/ ubuntu@<data-service-ip>:/opt/data-service/
+   scp -J ubuntu@<chess-ip> deploy/data-service.service ubuntu@<data-service-ip>:/tmp/
 
    # on the data service
    cd /opt/data-service && . /opt/nvm/nvm.sh && npm ci --omit=dev
@@ -248,7 +248,7 @@ through it too. Put the key in your agent first: `ssh-add ~/path/to/key.pem`.
 
    | Variable | On the data service |
    | --- | --- |
-   | `DATA_SERVICE_HOST` | `172.31.64.10`, its private IP (it never listens on `0.0.0.0`) |
+   | `DATA_SERVICE_HOST` | `<data-service-ip>`, its private IP (it never listens on `0.0.0.0`) |
    | `DATA_SERVICE_PORT` | `8090` |
    | `SESSION_PRIVATE_KEY` | A new key made on this instance ([Making the session keys](../data-service/README.md#making-the-session-keys)). Its public half goes in the server's `.env` as `SESSION_PUBLIC_KEY` |
    | `AUTH0_ISSUER_BASE_URL_ORIGIN` / `AUTH0_CLIENT_ID` | The same values as the server's `.env` |
@@ -270,10 +270,10 @@ through it too. Put the key in your agent first: `ssh-add ~/path/to/key.pem`.
    # on the data service
    sudo cp /tmp/data-service.service /etc/systemd/system/
    sudo systemctl daemon-reload && sudo systemctl enable --now data-service
-   journalctl -u data-service -n 5                              # "Data service on http://172.31.64.10:8090"
+   journalctl -u data-service -n 5                              # "Data service on http://<data-service-ip>:8090"
 
    # on Chess-Stockfish
-   curl -s http://172.31.64.10:8090/health                     # {"status":200,"message":"OK"}
+   curl -s http://<data-service-ip>:8090/health                     # {"status":200,"message":"OK"}
    ```
 
    `/health` doesn't touch DynamoDB. The first real check is step 11.

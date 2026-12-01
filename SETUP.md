@@ -9,10 +9,10 @@ Commands for deploying the live site and fixing what goes wrong. Each command sa
 | Name | Where | Prompt | Runs |
 |---|---|---|---|
 | **Your Mac** | your laptop | — | the repo, Terraform |
-| **Chess-Stockfish** | public, `52.11.177.148` | `ubuntu@ip-172-31-44-94` | nginx, `chess` (the chess server), the engine |
-| **Data service** | private, `172.31.64.10` | `ubuntu@ip-172-31-64-10` | `data-service`, the only access to DynamoDB |
+| **Chess-Stockfish** | public, `<chess-ip>` | `ubuntu@ip-<chess-private-ip>` | nginx, `chess` (the chess server), the engine |
+| **Data service** | private, `<data-service-ip>` | `ubuntu@ip-<data-service-ip>` | `data-service`, the only access to DynamoDB |
 
-Run `hostname` when you're not sure which one you're on.
+Run `hostname` when you're not sure which one you're on. Fill in the placeholders: `<chess-ip>` is Chess-Stockfish's public IP (EC2 console), `<data-service-ip>` is the data service's private IP (`terraform output data_service_private_ip` in `terraform/aws-enviroment`). In the prompts, the IP is written with dashes.
 
 ### Log in
 
@@ -23,12 +23,12 @@ ssh-add ~/.ssh/key-10-14-26.pem
 
 **On your Mac:** Chess-Stockfish, with your key forwarded (so it can reach the data service)
 ```bash
-ssh -A ubuntu@52.11.177.148
+ssh -A ubuntu@<chess-ip>
 ```
 
 **On your Mac:** the data service, through Chess-Stockfish
 ```bash
-ssh -J ubuntu@52.11.177.148 ubuntu@172.31.64.10
+ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>
 ```
 
 ## Deploy a new version
@@ -78,9 +78,9 @@ set -e
 rm -rf /tmp/chess-new && git clone --depth 1 --branch main https://github.com/Joeychez23/Chess.git /tmp/chess-new
 
 # DATA SERVICE: KEEPS ITS .env, auth0-jwks.json & node_modules
-rsync -a --delete --exclude node_modules --exclude .env --exclude auth0-jwks.json --exclude test /tmp/chess-new/data-service/ ubuntu@172.31.64.10:/opt/data-service/
-ssh ubuntu@172.31.64.10 'sudo systemctl restart data-service && sleep 2 && journalctl -u data-service -n 5 --no-pager'
-curl -s http://172.31.64.10:8090/health; echo
+rsync -a --delete --exclude node_modules --exclude .env --exclude auth0-jwks.json --exclude test /tmp/chess-new/data-service/ ubuntu@<data-service-ip>:/opt/data-service/
+ssh ubuntu@<data-service-ip> 'sudo systemctl restart data-service && sleep 2 && journalctl -u data-service -n 5 --no-pager'
+curl -s http://<data-service-ip>:8090/health; echo
 
 # CHESS SERVER: KEEPS ITS .env, node_modules, images & audio
 rsync -a --delete --exclude .env --exclude node_modules --exclude dist --exclude /.git --exclude /stockfish --exclude /terraform --exclude /data-service --exclude /client/src/images --exclude /client/src/audio /tmp/chess-new/ /opt/chess/
@@ -91,7 +91,7 @@ rm -rf /tmp/chess-new
 ```
 
 It worked when:
-- the data service's journal says `Data service on http://172.31.64.10:8090`;
+- the data service's journal says `Data service on http://<data-service-ip>:8090`;
 - `/health` prints `{"status":200,"message":"OK"}`;
 - the chess journal has no `Missing required environment variable`.
 
@@ -109,11 +109,11 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/data-service/.env; ls -l /opt/data-service/aut
 
 | `server/.env` (Chess-Stockfish) needs | `/opt/data-service/.env` needs |
 |---|---|
-| `API_PORT` (`8080`) | `DATA_SERVICE_HOST` (`172.31.64.10`) |
+| `API_PORT` (`8080`) | `DATA_SERVICE_HOST` (`<data-service-ip>`) |
 | `AUTH0_ISSUER_BASE_URL_ORIGIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | `DATA_SERVICE_PORT` (`8090`) |
 | `CLIENT_URL` | `DATA_SERVICE_SECRET` (the same as the server's) |
 | `ENGINE_URL` (`http://127.0.0.1:3001/v1`) | `SESSION_PRIVATE_KEY` |
-| `DATA_SERVICE_URL` (`http://172.31.64.10:8090`) | `AUTH0_ISSUER_BASE_URL_ORIGIN`, `AUTH0_CLIENT_ID` (the same as the server's) |
+| `DATA_SERVICE_URL` (`http://<data-service-ip>:8090`) | `AUTH0_ISSUER_BASE_URL_ORIGIN`, `AUTH0_CLIENT_ID` (the same as the server's) |
 | `DATA_SERVICE_SECRET` | `DYNAMODB_REGION` (optional, `us-west-2`) |
 | `SESSION_PUBLIC_KEY` | and the file `auth0-jwks.json` next to it |
 | `CHAT_ENABLED` (`true` turns in-game chat on; left out, chat is off) | `ADMIN_PLAYER_IDS` (the same as the server's) |
@@ -182,7 +182,7 @@ If the data service has no `SESSION_PRIVATE_KEY` either, make the key first ([Ma
 sudo grep '^DATA_SERVICE_SECRET=' /opt/data-service/.env
 ```
 
-**On Chess-Stockfish:** add it with `DATA_SERVICE_URL=http://172.31.64.10:8090`, then restart
+**On Chess-Stockfish:** add it with `DATA_SERVICE_URL=http://<data-service-ip>:8090`, then restart
 ```bash
 sudo nano /opt/chess/server/.env
 cd /opt/chess/server && npm ci --omit=dev && sudo systemctl restart chess
@@ -215,8 +215,8 @@ sudo systemctl restart data-service && journalctl -u data-service -n 5 --no-page
 
 **On your Mac**
 ```bash
-curl -s https://<AUTH0_ISSUER_BASE_URL_ORIGIN>/.well-known/jwks.json -o /Users/josephsanchez/Desktop/TimeLost/Portfolio/chess-frontend/data-service/auth0-jwks.json
-scp -J ubuntu@52.11.177.148 /Users/josephsanchez/Desktop/TimeLost/Portfolio/chess-frontend/data-service/auth0-jwks.json ubuntu@172.31.64.10:/tmp/
+curl -s https://<AUTH0_ISSUER_BASE_URL_ORIGIN>/.well-known/jwks.json -o data-service/auth0-jwks.json
+scp -J ubuntu@<chess-ip> data-service/auth0-jwks.json ubuntu@<data-service-ip>:/tmp/
 ```
 
 **On the data service**
@@ -243,14 +243,14 @@ sudo nano /opt/data-service/.env
 
 **`Unit data-service.service not found`:** you're on Chess-Stockfish, not the data service. Run `hostname`, then log in to the right one.
 
-**`scp: stat local "data-service/auth0-jwks.json": No such file or directory`:** your shell isn't in `chess-frontend`. Use the full path (`/Users/josephsanchez/Desktop/TimeLost/Portfolio/chess-frontend/data-service/auth0-jwks.json`).
+**`scp: stat local "data-service/auth0-jwks.json": No such file or directory`:** your shell isn't in `chess-frontend`. Use the full path (`data-service/auth0-jwks.json`).
 
-**`ubuntu@172.31.64.10: Permission denied (publickey)`, from Chess-Stockfish:** Chess-Stockfish has no key for the data service. It uses your Mac's, forwarded.
+**`ubuntu@<data-service-ip>: Permission denied (publickey)`, from Chess-Stockfish:** Chess-Stockfish has no key for the data service. It uses your Mac's, forwarded.
 
 **On your Mac**
 ```bash
 ssh-add ~/.ssh/key-10-14-26.pem
-ssh -A ubuntu@52.11.177.148
+ssh -A ubuntu@<chess-ip>
 ```
 
 Or do the step on the data service itself (`ssh -J` from your Mac).
@@ -273,14 +273,14 @@ git checkout -- <file>   # only files that were just rebuilt (package-lock.json,
 
 **On Chess-Stockfish**
 ```bash
-curl -s http://172.31.64.10:8090/health; echo
-sudo grep '^DATA_SERVICE_URL=' /opt/chess/server/.env    # http://172.31.64.10:8090
+curl -s http://<data-service-ip>:8090/health; echo
+sudo grep '^DATA_SERVICE_URL=' /opt/chess/server/.env    # http://<data-service-ip>:8090
 ```
 
 **On the data service**
 ```bash
 sudo systemctl status data-service --no-pager
-sudo grep '^DATA_SERVICE_HOST=' /opt/data-service/.env       # 172.31.64.10, never 127.0.0.1
+sudo grep '^DATA_SERVICE_HOST=' /opt/data-service/.env       # <data-service-ip>, never 127.0.0.1
 ```
 
 **The chess journal says `refused the signature (Bad signature)`:** the two `DATA_SERVICE_SECRET` values differ. Make them the same in both `.env` files and restart both.
@@ -345,7 +345,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://chess.aws-prac-route53.com/; cu
 | --- | --- | --- |
 | `502` or no answer | The chess server or nginx | `sudo systemctl status chess nginx` and `journalctl -u chess -n 30`, then [`chess` won't start](#chess-wont-start) |
 | `"engine":"down"` | The engine. Every AI level plays at about level 1 | `sudo systemctl status chess-engine-api`, `sudo systemctl restart chess-engine-api` |
-| `"dynamodb":"down"` | The data service or DynamoDB | `journalctl -u chess -n 30 \| grep HEALTH` says why. `curl -s http://172.31.64.10:8090/health` tells the data service apart from DynamoDB, then [`data-service` won't start](#data-service-wont-start). On the data service: `journalctl -u data-service -n 30 \| grep HEALTH` |
+| `"dynamodb":"down"` | The data service or DynamoDB | `journalctl -u chess -n 30 \| grep HEALTH` says why. `curl -s http://<data-service-ip>:8090/health` tells the data service apart from DynamoDB, then [`data-service` won't start](#data-service-wont-start). On the data service: `journalctl -u data-service -n 30 \| grep HEALTH` |
 
 **`chess-stockfish-failed`:** the AI played a weak backup move. One now and then is a slow engine. If it repeats, treat it as `"engine":"down"` above.
 
@@ -436,7 +436,7 @@ sudo cp /opt/chess/deploy/chess.service /etc/systemd/system/ && sudo systemctl d
 
 **On your Mac**
 ```bash
-scp -J ubuntu@52.11.177.148 /Users/josephsanchez/Desktop/TimeLost/Portfolio/chess-frontend/deploy/data-service.service ubuntu@172.31.64.10:/tmp/
+scp -J ubuntu@<chess-ip> deploy/data-service.service ubuntu@<data-service-ip>:/tmp/
 ```
 
 **On the data service**

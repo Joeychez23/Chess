@@ -172,7 +172,7 @@ has no internet, so they're saved next to it as `auth0-jwks.json`
 curl -s https://<tenant domain>/.well-known/jwks.json -o data-service/auth0-jwks.json
 
 # on AWS, then on the data service
-scp -J ubuntu@52.11.177.148 data-service/auth0-jwks.json ubuntu@172.31.64.10:/tmp/
+scp -J ubuntu@<chess-ip> data-service/auth0-jwks.json ubuntu@<data-service-ip>:/tmp/
 sudo install -o dataservice -g dataservice -m 644 /tmp/auth0-jwks.json /opt/data-service/auth0-jwks.json && sudo systemctl restart data-service
 ```
 

@@ -23,7 +23,7 @@
 
 ---
 
-A chess game drawn on an HTML5 canvas: sprite pieces with shadows and
+A chess game drawn on an HTML5 canvas (or in 3D, in a library room with a CRT monitor): sprite pieces with shadows and
 reflections on a wooden table, sliding moves and move sounds. Play Stockfish at
 27 levels, 100 Elo apart, or a friend by username or challenge link.
 
@@ -49,6 +49,9 @@ AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
 | **Chess Cards** | A card game against Card Guy, in 3D only. See [Chess Cards](#chess-cards). |
 | **Play a friend** | Invite by username with your color. They Accept or Decline on Home, and moves arrive live over Socket.IO. One sent invite and one open friend game at a time; starting another forfeits after a second press. Forfeit asks first. |
 | **Set positions** | An optional FEN in **Start position**. The server refuses broken or finished positions with the reason, and Restart and Rematch keep it. |
+| **Captured pieces** | Each side's captured pieces sit beside the board, and a promotion is chosen from yours. |
+| **Replay and analysis** | `/replay/:gameId` steps through a finished game on a read-only board (bar, arrow keys, move list). Finished games can show the eval bar. Download PGN is in the game menu. |
+| **Spectating** | Watch a friend game from `/watch/:gameId` (Copy Watch Link in the game menu), or pick one from `/live`, which lists up to 50 games being played. Spectators only listen, and the chat is hidden from them. |
 | **Game over** | Checkmate, stalemate, insufficient material, the fifty-move rule, threefold repetition, a forfeit, a draw by agreement or running out of time (`timeout`). Both boards show the result. |
 | **Hints** | In AI games, Hint in the game menu highlights a good move from the engine, and Turn Eval Bar shows who's winning in a bar beside the board. Finished games can show the bar too. Friend games that are still going show neither. |
 | **Takebacks** | Takeback in the game menu. AI games, guests too: your last move and the AI's reply go back, with no limit per game. Friend games: your opponent can accept or decline, once per move, and the next move cancels it. Accepted, your last move goes back, and their reply if they made one, up to 3 per game. The invite can turn them off. |
@@ -60,6 +63,7 @@ AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
 | **Rematch** | Both players press within 5 minutes and a new game loads on both boards. The first sees "Waiting for <name>" with Cancel, and hears if the other player leaves. "Can't rematch" when either is in another friend game, or that rematch expired. |
 | **Ratings** | Elo from 1500. Only finished friend games (both sides moved, not from a set position) count. Shown on Home and in a friend game's menu. |
 | **Usernames** | 3 to 20 letters, numbers, `_` or `-`, unique in any capitals, some reserved. Picked on Settings after the first sign-in. |
+| **Profiles and leaderboard** | `/u/:username` shows a player's rating, record, rating history and last 20 finished games; `/leaderboard` lists the 50 highest rated players with 10 or more rated games. Both need a sign-in. |
 | **Friends** | Home's Friends box: send, accept, decline and cancel friend requests by username, see who's online, and Challenge (fills in the invite) or Remove each friend. |
 | **Settings** | `/settings`: username, account, default start settings, and Delete my account (deletes your Auth0 login, forfeits your games, deletes your row, frees your username and anonymizes your finished friend games). `/privacy` and `/terms` hold the policies. |
 | **Guests** | Play the AI without an account: one game, kept to the browser that made it. |
@@ -70,14 +74,16 @@ AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
 The board is 2D by default. To turn on 3D, open the game menu and press **View: 3D**; **View: 2D** switches back. Your choice is saved in your browser, and 2D players never download the 3D code.
 
 **Controls**
-- Mouse: left-drag moves a piece, or pans when it starts off a piece. Right-drag rotates and scroll zooms.
-- Touch: drag moves a piece, two fingers rotate and pinch zooms.
+- Mouse: left-drag moves a piece, or pans when it starts off a piece. Right-drag rotates and the wheel zooms, eased over a few frames; the camera glides to a stop.
+- Touch (a touch screen on a desktop-class browser): drag moves a piece, two fingers rotate and pinch zooms.
 - Keyboard: press `/` and type a move, as on 2D.
 - **Reset View** in the game menu puts the camera back, and **Flip Board** turns it to the other side.
 
-**Supported browsers:** any browser with WebGL 2, which includes current Chrome, Edge, Firefox and Safari 15 or later, on desktop and phone.
+**The room:** with 3D on, the board sits in a library with a fire and a longcase clock, and a CRT monitor across the board shows the opponent's face and doubles as the game's menu ([client README](client/README.md#the-3d-rooms-monitor)).
 
-**Fallback:** if WebGL isn't available or the 3D code can't download, you stay on 2D and a message says why. If the browser loses the 3D board's WebGL context, as iPhones can when the page is in the background, the board comes back on its own; after 3 losses within 2 minutes it switches to 2D. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for screen readers and reduced motion.
+**Supported browsers:** any desktop browser with WebGL 2, which includes current Chrome, Edge, Firefox and Safari 15 or later. 3D is not offered yet on phones, tablets or in remote-only mode.
+
+**Fallback:** if WebGL isn't available or the 3D code can't download, you stay on 2D and a message says why. If the browser loses the 3D board's WebGL context, the board comes back on its own; after 3 losses within 2 minutes it switches to 2D. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for screen readers and reduced motion.
 
 ## Chess Cards
 
@@ -153,6 +159,7 @@ package with `npm install` in its folder and commit the lock file with it.
 | [deploy/](deploy/README.md) | The AWS deploy, step by step, and updating it |
 | [terraform/](terraform/README.md) | The AWS resources, restoring a table, the data service instance and its upkeep windows |
 | [SETUP.md](SETUP.md) | Deploy commands and a fix for each error |
+| [GitHub wiki](https://github.com/Joeychez23/Chess/wiki) | Longer guides: architecture, gameplay, 3D board, Chess Cards, social features, deployment |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md) | Contributing, reporting security problems and the session key rules, accessibility |
 
 ## Project layout
@@ -160,12 +167,14 @@ package with `npm install` in its folder and commit the lock file with it.
 ```text
 client/          The browser game: pages, canvas gameplay, Socket.IO client (client/README.md)
 server/          Express + Socket.IO: pages, auth, the chess API, the AI (server/README.md)
+cards-engine/    The Chess Cards rules engine (cards, hands, statuses), shared by the server and the browser
 data-service/    The only code that reads and writes DynamoDB, on a private instance (data-service/README.md)
 deploy/          The deploy script, systemd units and the nginx site (deploy/README.md)
 terraform/       The AWS resources (terraform/README.md)
 .github/
   workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client build, ESLint and npm audit on every pull request
   workflows/codeql.yml       CodeQL scan of the JavaScript on every pull request and weekly
+  workflows/version.yml      Bumps the version in package.json when a pull request merges into develop
   dependabot.yml             Weekly update PRs for the npm packages and the pinned GitHub Actions
 eslint.config.js  ESLint flat config for the whole repo (npm run lint); rules are warnings for now
 ```

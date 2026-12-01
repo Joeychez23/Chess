@@ -19,7 +19,7 @@
 **Images and audio aren't in the repo** (`client/src/images` and `client/src/audio`
 are git-ignored). They're in the `aws-prac-chess-s3` bucket and CloudFront serves
 them; every asset url starts with `CHESS_ASSETS_URL`. That includes the 3D board's
-textures, `pieces.glb` and the library room (`library*.glb`, `library-*.webp`, [docs/3d-room.md](../docs/3d-room.md)), under `images/3d/`. Those need CloudFront's CORS headers
+textures, `pieces.glb` and the library room (`library*.glb`, `library-*.webp`), under `images/3d/`. Those need CloudFront's CORS headers
 (`terraform/modules/cloudfront`). The `.blend` sources in `images/3d/blend/` stay local.
 
 To use local copies instead of CloudFront, put them in `client/dist`, which the
@@ -130,7 +130,7 @@ leaveGame();
 
 ## The 3D room's monitor
 
-With 3D on, a CRT monitor across the board shows the opponent (`three/monitor/screen.js`, fed by `screen3D()` in `gameplay/renderer`). It is also the game's menu in 3D (channels, zoom, keys, what it hides, its `MONITOR` localStorage setting): see `docs/3d-room.md`, "The monitor". On the desk it shows:
+With 3D on, a CRT monitor across the board shows the opponent (`three/monitor/screen.js`, fed by `screen3D()` in `gameplay/renderer`). It is also the game's menu in 3D (channels, zoom, keys, what it hides, its `MONITOR` localStorage setting). On the desk it shows:
 
 - **Before a game has loaded:** colour bars.
 - **Friend games:** the opponent's username and `your move` / `their move`, or the result. Players have no pictures.
@@ -205,7 +205,7 @@ client/
     bots/index.js            The AI's bot: botFor(), when it speaks (momentFor, endMomentFor, pickLine) & the face the 3D room's monitor makes (faceFor, endFaceFor). No DOM, tested in client/test
     bots/say.js              Shows the bot beside the board (#botDisplay) & its lines
     renderer/index.js        Picks the 2D canvas or the 3D board (not on a phone, tablet or in remote-only mode yet: can3D(), the menu's View button says "3D touch in progress..." or "3D remote in progress..."). On 3D it keeps the pieces, camera side, highlights & the room's monitor (screen3D, setFace, syncMonitor3D) in step with the game
-    monitor/index.js         The game's side of the 3D room's monitor (docs/3d-room.md): its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
+    monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
     replay/positions.js      Every position of a game with its facing (the server's faceMove), move labels, facePair, stepPlan (no page state, the server tests run it)
     replay/keys.js           replayKeyAction(): what a key does in the replay (no page state, the server tests run it)
@@ -213,16 +213,16 @@ client/
     three/load.js            load3D(): downloads the lazy "three" chunk the first time 3D is turned on
     three/index.js           The 3D board: mount / unmount, camera, picking, piece slides, highlights. Loads the library room & lights its fire after the board is up (addRoom)
     three/board/board.js     The board's frame, gold inlay & labels, and the baize table (the fallback when the room doesn't load)
-    three/board/pieces.js    Piece meshes from pieces.glb (docs/3d-pieces.md), blob shadows
+    three/board/pieces.js    Piece meshes from pieces.glb, blob shadows
     three/materials.js       Piece & board materials
-    three/room/room.js       The library room & CRT monitor from library.glb & library-room.glb (docs/3d-room.md): detail texture x baked light map, unlit
+    three/room/room.js       The library room & CRT monitor from library.glb & library-room.glb: detail texture x baked light map, unlit
     three/room/fire.js       The library's fire: swaying flames, embers & the flicker of its light on the room, 30 frames a second
     three/room/clock.js      The library's longcase clock: its hands show the local time, stepping each second, & its pendulum swings
     three/monitor/screen.js  What the monitor shows, on a canvas used as its glass's texture: test card, name & status, the face
     three/monitor/faces.js   The monitor's pixel faces as data: PARTS (pixel grids) & FACES (frames, timings). No DOM, tested in client/test
     three/pixelFont.js       The monitor's 5 x 7 font. No DOM, tested in client/test
     three/hint.js            The controls hint, the first time 3D opens
-    three/perf.js            The ?perf=1 readout (docs/3d-phone-test.md)
+    three/perf.js            The ?perf=1 readout
     user/index.js            Converts a dropped tile into a { from, to, promotion } move
     utils/index.js           Per-square tile state
 ```
