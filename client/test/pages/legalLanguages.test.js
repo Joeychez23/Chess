@@ -1,0 +1,60 @@
+// THE PRIVACY & TERMS PAGES (pages/legal/): EACH HOLDS ITS BODY IN ENGLISH & IN SPANISH, ONE data-lang BLOCK EACH, & startLanguage() SHOWS THE PAGE'S ONE
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages/legal", file), "utf8");
+const count = (html, re) => (html.match(re) || []).length;
+const hrefs = (html) => [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]);
+
+function blocks(html) {
+	const open = [...html.matchAll(/<div ([^>]*)data-lang="(en|es)"([^>]*)>/g)];
+	const start = (lang) => open.find((m) => m[2] === lang);
+	const en = start("en"), es = start("es");
+	return {
+		open,
+		en: { tag: en[0], body: html.slice(en.index + en[0].length, es.index) },
+		es: { tag: es[0], body: html.slice(es.index + es[0].length, html.indexOf("</main>")) },
+	};
+}
+
+for (const file of ["privacy.html", "terms.html"]) {
+	test(`${file} holds its text in English and in Spanish`, () => {
+		const html = read(file);
+		const { open, en, es } = blocks(html);
+		assert.equal(open.filter((m) => m[2] === "en").length, 1, "one English block");
+		assert.equal(open.filter((m) => m[2] === "es").length, 1, "one Spanish block");
+		assert.match(en.tag, /translate="no"/);
+		assert.doesNotMatch(en.tag, /\bhidden\b/, "English shows before any script runs");
+		assert.match(es.tag, /lang="es"/);
+		assert.match(es.tag, /translate="no"/);
+		assert.match(es.tag, /\bhidden\b/, "Spanish is hidden before any script runs");
+		const first = /<p[^>]*>([\s\S]*?)<\/p>/.exec(es.body);
+		assert.equal(first[1], "Esta traducción se ofrece para tu comodidad. Si hay alguna diferencia, prevalece la versión en inglés.", "the Spanish block first says the English version governs");
+		const translated = es.body.slice(first.index + first[0].length); // THE NOTICE IS THE ONE PARAGRAPH ONLY THE SPANISH HAS
+		for (const [name, re] of [["headings", /<h[1-6][\s>]/g], ["paragraphs", /<p[\s>]/g], ["list items", /<li[\s>]/g]]) {
+			assert.equal(count(translated, re), count(en.body, re), `same number of ${name}`);
+		}
+		assert.ok(count(en.body, /<p[\s>]/g) > 3, "the English body is inside its block");
+		assert.deepEqual(hrefs(es.body), hrefs(en.body), "the same links");
+		assert.match(html, /<button [^>]*id="langBtn"/, "the menu has the language button");
+	});
+}
+
+const LANGUAGE_EN = "The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account (your choice, or your browser's language if the account has none yet), a device with no saved choice takes your account's language and saves it in the browser, and your account's language is used to write your emails and notifications.";
+const LANGUAGE_ES = "El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta (tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno), un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador, y el idioma de tu cuenta se usa para redactar tus correos electrónicos y notificaciones.";
+
+test("the privacy policy says how the language is picked, where it is saved and what uses it, in both languages", () => {
+	const { en, es } = blocks(read("privacy.html"));
+	assert.ok(en.body.includes(`<p class="boxText">${LANGUAGE_EN}</p>`), "the English language sentence");
+	assert.ok(es.body.includes(`<p class="boxText">${LANGUAGE_ES}</p>`), "the Spanish language sentence");
+	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list and the site's language,"), "Cookies & storage names the language choice");
+	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+});
+
+test("the legal pages start their language first", () => {
+	const source = read("index.js");
+	assert.match(source, /startLanguage\(\);/);
+	assert.ok(source.indexOf("startLanguage();") < source.indexOf("startNav();"), "before the menu is wired");
+});

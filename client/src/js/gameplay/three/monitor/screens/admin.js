@@ -9,11 +9,12 @@
 
 import { px, box, drawText, boxW } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
+import { t } from "../../../../i18n/index.js";
 
 const W = 206, PAD = 6, PANEL_H = 36, PITCH = 44; // W: THE INSIDE OF THE DEFAULT { 109, 62, 208, 106 } WINDOW
 const SMALL = 120; // UNDER THIS WIDTH THE POSTS GO
 const BLINK = 700; // ms, THE OVERRIDE'S QUESTION
-const GRANTED = "Reversal granted. Noted."; // events.js's line
+const GRANTED = t("Reversal granted. Noted."); // events.js's line
 
 /* ---------------------------------------------------------------- */
 // Answers
@@ -29,11 +30,11 @@ const lastLog = (v) => { const log = (v.term && Array.isArray(v.term.log) && v.t
  */
 function request(v) {
 	const offer = (v.offers || {}).takeback, a = action(v, "takeback");
-	if (offer === "sent") { return { line: "Reversal - under review", enabled: false, granted: false }; }
-	if (offer === "incoming") { return { line: "Reversal - answer in Mail", enabled: false, granted: false }; }
+	if (offer === "sent") { return { line: t("Reversal - under review"), enabled: false, granted: false }; }
+	if (offer === "incoming") { return { line: t("Reversal - answer in Mail"), enabled: false, granted: false }; }
 	const enabled = Boolean(a && a.shown && a.enabled);
-	if (lastLog(v) === GRANTED) { return { line: "Reversal - granted. Noted.", enabled, granted: true }; } // NOTHING HAPPENED SINCE
-	return { line: enabled ? "Reversal - press to request" : "Reversal - not permitted", enabled, granted: false };
+	if (lastLog(v) === GRANTED) { return { line: t("Reversal - granted. Noted."), enabled, granted: true }; } // NOTHING HAPPENED SINCE
+	return { line: enabled ? t("Reversal - press to request") : t("Reversal - not permitted"), enabled, granted: false };
 }
 
 /**
@@ -42,9 +43,9 @@ function request(v) {
  * @return {[object]} { line, enabled, asking }
  */
 function override(v) {
-	if (v.over) { return { line: "Session closed.", enabled: false, asking: false }; }
+	if (v.over) { return { line: t("Session closed."), enabled: false, asking: false }; }
 	const asking = Boolean(v.ui && v.ui.confirm);
-	return { line: asking ? "End session - confirm?" : "End session", enabled: true, asking };
+	return { line: asking ? t("End session - confirm?") : t("End session"), enabled: true, asking };
 }
 
 /* ---------------------------------------------------------------- */
@@ -63,8 +64,8 @@ function size(v) {
 function buttons(v) {
 	const w = boxW(v, W) - 2 * PAD, r = request(v), o = override(v);
 	return [
-		{ id: "request", x: PAD, y: PAD, w, h: PANEL_H, label: `Request: ${r.line}`, enabled: r.enabled },
-		{ id: "override", x: PAD, y: PAD + PITCH, w, h: PANEL_H, label: `Override: ${o.line}`, enabled: o.enabled },
+		{ id: "request", x: PAD, y: PAD, w, h: PANEL_H, label: t("Request: {line}", { line: r.line }), enabled: r.enabled },
+		{ id: "override", x: PAD, y: PAD + PITCH, w, h: PANEL_H, label: t("Override: {line}", { line: o.line }), enabled: o.enabled },
 	];
 }
 
@@ -91,7 +92,7 @@ function tick(v) {
 function draw(ctx, v) {
 	const T = v.T, r = request(v), o = override(v), posts = boxW(v, W) >= SMALL;
 	const blink = o.asking && !v.reduce && Math.floor((Number(v.now) || 0) / BLINK) % 2 === 1;
-	const rows = [["REQUEST", r.line, r.granted, r.enabled ? T.ink : T.dim], ["OVERRIDE", o.line, false, blink || !o.enabled ? T.dim : T.ink]];
+	const rows = [[t("REQUEST"), r.line, r.granted, r.enabled ? T.ink : T.dim], [t("OVERRIDE"), o.line, false, blink || !o.enabled ? T.dim : T.ink]];
 	buttons(v).forEach(function ({ id, x, y, w, h }, i) {
 		const [name, line, lampOn, color] = rows[i];
 		box(ctx, x, y, w, h, id === v.focus || id === v.hover ? T.hot : T.ink);

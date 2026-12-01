@@ -14,6 +14,8 @@
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
+startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
 const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:gameId: STEPS THROUGH THE FINISHED GAME
 const { startWatch } = require("../../gameplay/watch/index.js"); // /watch/:gameId: FOLLOWS SOMEONE ELSE'S FRIEND GAME
@@ -70,7 +72,7 @@ window.addEventListener("load", async function () {
 		const playerId = sessionUser.userId.split("auth0|")[1];
 		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
 			: await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
-		if (response?.status != 200) { return gameNotFound(watching ? "This game can't be watched" : undefined); }
+		if (response?.status != 200) { return gameNotFound(watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
 		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; } // innerText, THE NAME IS NEVER READ AS HTML
 		if (!response.ai && !watching) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
@@ -94,7 +96,7 @@ window.addEventListener("load", async function () {
 	playerData.READ_ONLY = replay || watching; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET (A SPECTATOR'S IS startWatch's)
 	playerData.WATCH = watching;
 
-	optExitBtn.innerHTML = sessionUser ? "Logout" : "Login/Signup"; // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
+	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 
 	const loaded = await renderCanvas(playerData);
 	if (replay && loaded) { startReplay(loaded); }
@@ -117,7 +119,7 @@ async function showRatings(gameId) {
 	const text = (rating) => `${rating.rating}${rating.provisional ? "?" : ""}`; // 1520, OR 1520? WHILE PROVISIONAL
 	const change = ratings.rating_change ? ratings.rating_change.after - ratings.rating_change.before : null;
 	const changeText = change == null ? "" : ` (${change >= 0 ? "+" : "-"}${Math.abs(change)})`;
-	ratingDisplay.innerText = `You ${text(ratings.player_rating)}${changeText} // ${ratings.opponent_name || "Opponent"} ${text(ratings.opponent_rating)}`;
+	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name: ratings.opponent_name || t("Opponent"), them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
 	ratingDisplay.hidden = false;
 }
 
@@ -161,7 +163,7 @@ async function newGuestGame(gameId) {
  * The game never starts, so startNav() runs the menu button
  * @param  {[string]} title [the menu's title, "Game not found" when left out]
  */
-function gameNotFound(title = "Game not found") {
+function gameNotFound(title = t("Game not found")) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	showTable();
 	resultDisplay.innerText = title;
@@ -172,7 +174,7 @@ function gameNotFound(title = "Game not found") {
 	optTypeMoveBtn.parentElement.hidden = true; // NO GAME: THEIR LISTENERS ARE ADDED WHEN IT STARTS
 	optPgnBtn.parentElement.hidden = true;
 	optRestartBtn.parentElement.hidden = true;
-	optExitBtn.innerHTML = "Logout";
+	optExitBtn.textContent = t("Logout");
 	optExitBtn.classList.add("logoutBtn");
 	startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
 	const toggleNav = startNav();

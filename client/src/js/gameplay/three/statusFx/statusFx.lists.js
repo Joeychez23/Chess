@@ -1,14 +1,15 @@
 // The status lists: what a Chess Cards view shows on the 3D board (statuses, rings, wards, a sprung trap) and the diff against the live ones
 import { fileOf, rowOf } from "../index.js";
+import { t } from "../../../i18n/index.js";
 
 // The hover text: no client file describes a status (the catalog describes cards), so a fixed table from the engine's rules
 // (cards-engine/rules.js, turn/, ctx.js capture)
 export const STATUSES = {
-	warded: ["Warded", "can't be captured."],
-	frozen: ["Frozen", "can't move."],
-	shaken: ["Shaken", "can't capture."],
-	marked: ["Marked", "whoever captures it draws a move card, and its owner discards 2 random cards."],
-	hexed: ["Hexed", "no card can move it."],
+	warded: [t("Warded"), t("can't be captured.")],
+	frozen: [t("Frozen"), t("can't move.")],
+	shaken: [t("Shaken"), t("can't capture.")],
+	marked: [t("Marked"), t("whoever captures it draws a move card, and its owner discards 2 random cards.")],
+	hexed: [t("Hexed"), t("no card can move it.")],
 };
 // A change to one of these is an update, not a re-create (compared as strings: siblings is a new list each sync)
 const UPDATE_FIELDS = ["left", "by", "square", "slot", "slots", "siblings", "ringSlot", "ringSlots"];

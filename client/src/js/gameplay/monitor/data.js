@@ -6,6 +6,8 @@
  *
  */
 
+const { t } = require("../../i18n"); // THE FALLBACK WORDS ONLY; A NAME IS NEVER LOOKED UP
+
 // THE LETTERS OF A NAME THE MONITOR'S FONT DRAWS: a-z PLUS THE KEYS OF GLYPHS IN three/pixelFont.js, WITHOUT ITS ARROWS & ELLIPSIS (THOSE ARE THE SCREEN'S OWN). KEPT HERE, NOT IMPORTED, SO THIS FILE STAYS PURE
 const DRAWN = new Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-_':/+#=%()");
 const ACTION_IDS = ["hint", "takeback", "draw", "restart", "pgn"]; // THE MONITOR'S ACTIONS, IN ITS ORDER (THE MENU'S optHint, optTakeback, optDraw, optRestart, optPgn)
@@ -49,7 +51,7 @@ function resultText(title, reason) {
  */
 function materialText(diff) {
 	if (!diff) { return ""; }
-	return `${diff > 0 ? "WHITE" : "BLACK"} +${Math.abs(diff)}`;
+	return t(diff > 0 ? "WHITE +{n}" : "BLACK +{n}", { n: Math.abs(diff) });
 }
 
 /* ---------------------------------------------------------------- */
@@ -94,9 +96,9 @@ function trimScores(scores, plies) {
  * @return {[string]} who ["Zoe" from "Zoë", "GUEST" when nothing drawable is left]
  */
 function whoFrom(username) {
-	if (typeof username !== "string") { return "GUEST"; }
+	if (typeof username !== "string") { return t("GUEST"); }
 	const plain = Array.from(username.normalize("NFD").replace(/\p{M}/gu, "")).filter((c) => DRAWN.has(c)).join("").trim();
-	return plain || "GUEST";
+	return plain || t("GUEST");
 }
 
 /* ---------------------------------------------------------------- */

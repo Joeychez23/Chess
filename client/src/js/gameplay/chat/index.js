@@ -13,7 +13,8 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, shown, unread, canSend, formDisabled, addMessage, staleChatKeys, sheetBottom } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, shown, unread, canSend, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
 // import, NOT require: menu/endGame.js (WHICH menu/index.js IMPORTS) LOADS THIS FILE WHILE menu/index.js IS STILL LOADING, THESE ARE READ ONLY WHEN USED
@@ -64,7 +65,7 @@ let listenersOn = false;
  * @param  {[object]} options [{ gameId, playerColor: "w" | "b", opponentName }]
  */
 export function startChat({ gameId, playerColor, opponentName }) {
-	chat = { gameId: `${gameId}`, myColor: playerColor, opponentName: opponentName || "Your opponent", messages: [], mine: "on", theirs: "on", muted: false, seenAt: 0 };
+	chat = { gameId: `${gameId}`, myColor: playerColor, opponentName: opponentName || t("Your opponent"), messages: [], mine: "on", theirs: "on", muted: false, seenAt: 0 };
 	chat.muted = Boolean(readStorage(MUTED_KEY));
 	if (chat.muted) { writeStorage(MUTED_KEY, `${Date.now()}`); } // ITS TIME IS WHEN IT WAS LAST OPENED, SO THE SWEEP KEEPS IT
 	chat.seenAt = Number(readStorage(SEEN_KEY)) || 0;
@@ -103,7 +104,7 @@ async function loadChat() {
 	const response = await request(`${CHESS_URL}/game/${encodeURIComponent(current.gameId)}/chat`, { method: "GET" });
 	if (chat !== current) { return; } // STOPPED, OR ANOTHER GAME'S CHAT, WHILE IT LOADED
 	if (response?.status != 200) {
-		refusal = response?.message || "Chat couldn't be loaded";
+		refusal = response?.message ? tm(response.message) : t("Chat couldn't be loaded");
 		return render();
 	}
 	current.mine = response.mine;
@@ -151,12 +152,12 @@ function render() {
 	if (atBottom) { chatRows.scrollTop = chatRows.scrollHeight; }
 
 	const allowed = canSend(chat.mine, chat.theirs);
-	chatNote.textContent = refusal || allowed.note.replace("{name}", chat.opponentName);
+	chatNote.textContent = refusal || (allowed.note && t(allowed.note, { name: chat.opponentName }));
 	const disabled = formDisabled(allowed, sending); // THE BOX STAYS ON WHILE SENDING: DISABLED IT WOULD DROP FOCUS & CLOSE A PHONE'S KEYBOARD
 	chatInput.disabled = disabled.input;
 	chatSend.disabled = disabled.send;
 	for (const button of chatQuick.children) { button.disabled = disabled.quick; }
-	chatMute.textContent = chat.muted ? "Unmute" : "Mute";
+	chatMute.textContent = chat.muted ? t("Unmute") : t("Mute");
 	if (chatOnScreen()) { markSeen(); } else { showUnread(); }
 }
 
@@ -171,18 +172,18 @@ function messageRow(message) {
 	row.className = mine ? "mine" : "theirs";
 	const who = document.createElement("span");
 	who.className = "chatWho";
-	who.textContent = mine ? "You" : chat.opponentName;
+	who.textContent = mine ? t("You") : chat.opponentName;
 	const text = document.createElement("span");
 	text.className = "chatText";
-	text.textContent = message.text;
+	text.textContent = messageText(message.text, t); // A QUICK MESSAGE IN THE READER'S LANGUAGE, ANY OTHER AS TYPED
 	row.append(who, text);
 	if (!mine) {
 		const report = document.createElement("button");
 		report.type = "button";
 		report.className = "chatReportMessage";
 		report.dataset.at = `${message.at}`;
-		report.textContent = "Report";
-		report.setAttribute("aria-label", `Report this message from ${chat.opponentName}`);
+		report.textContent = t("Report");
+		report.setAttribute("aria-label", t("Report this message from {name}", { name: chat.opponentName }));
 		row.append(report);
 	}
 	return row;
@@ -198,8 +199,8 @@ function showUnread() {
 	const text = count ? ` ${count}` : "";
 	chatUnread.textContent = text;
 	optChatUnread.textContent = text;
-	chatTab.setAttribute("aria-label", count ? `Chat, ${count} unread` : "Chat");
-	optChat.setAttribute("aria-label", count ? `Chat, ${count} unread` : "Chat");
+	chatTab.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
+	optChat.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
 	syncMenuItem();
 }
 
@@ -231,7 +232,7 @@ async function send(text, fromBox) {
 	if (ack?.status == 200) {
 		if (fromBox && chatInput.value == text) { chatInput.value = ""; } // TEXT TYPED WHILE IT WAS SENDING STAYS
 	} else {
-		refusal = ack?.message || "Not sent";
+		refusal = ack?.message ? tm(ack.message) : t("Not sent");
 		if (ack?.status == 403) { loadChat(); }
 	}
 	render();
@@ -295,7 +296,7 @@ function openReport(at) {
 	setOptions(false);
 	if (!chat) { return; }
 	reportAt = at;
-	chatReportTitle.textContent = at == null ? `Report ${chat.opponentName}` : `Report this message from ${chat.opponentName}`;
+	chatReportTitle.textContent = at == null ? t("Report {name}", { name: chat.opponentName }) : t("Report this message from {name}", { name: chat.opponentName });
 	chatReportForm.reset(); // ABUSE, NO NOTE, BLOCK TOO (THE DEFAULTS IN play.html)
 	chatReport.showModal();
 }
@@ -317,7 +318,7 @@ async function handleReportSubmit(e) {
 		body: JSON.stringify(body),
 	});
 	if (chat !== current) { return; }
-	refusal = response?.status == 200 ? (body.block && !/^Reported\. /.test(response.message || "") ? `Report sent. You blocked ${current.opponentName}` : response.message && /^Reported\. /.test(response.message) ? response.message : "Report sent") : (response?.message || "The report wasn't sent");
+	refusal = response?.status == 200 ? (body.block && !/^Reported\. /.test(response.message || "") ? t("Report sent. You blocked {name}", { name: current.opponentName }) : response.message && /^Reported\. /.test(response.message) ? tm(response.message) : t("Report sent")) : (response?.message ? tm(response.message) : t("The report wasn't sent"));
 	if (response?.status == 200 && body.block) { return loadChat(); } // THEIRS NOW READS OFF
 	render();
 }
@@ -333,7 +334,7 @@ async function handleBlock(e) {
 	const current = chat;
 	const response = await request(`${CHESS_URL}/game/${encodeURIComponent(current.gameId)}/block`, { method: "POST" });
 	if (chat !== current) { return; }
-	refusal = response?.status == 200 ? `You blocked ${current.opponentName}` : (response?.message || "They weren't blocked");
+	refusal = response?.status == 200 ? t("You blocked {name}", { name: current.opponentName }) : (response?.message ? tm(response.message) : t("They weren't blocked"));
 	if (response?.status == 200) { return loadChat(); }
 	render();
 }
@@ -404,7 +405,7 @@ function addChatListeners() {
 		const button = document.createElement("button");
 		button.type = "button";
 		button.dataset.text = text;
-		button.textContent = text;
+		button.textContent = t(text); // THE READER'S LANGUAGE, dataset.text STILL SENDS THE ENGLISH (THE SERVER ONLY TAKES THOSE)
 		return button;
 	}));
 	chatForm.addEventListener("submit", handleSubmit);

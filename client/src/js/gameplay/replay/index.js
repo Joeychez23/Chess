@@ -12,6 +12,7 @@
 const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A STEP & ITS SOUND
 const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT & ITS CLICKS
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
@@ -46,7 +47,7 @@ export function startReplay(response) {
 	} catch (err) {
 		console.log(err);
 		positions = [];
-		return showStatus("replay", "This game's moves can't be replayed. Showing its final position.");
+		return showStatus("replay", t("This game's moves can't be replayed. Showing its final position."));
 	}
 	document.body.classList.add("replay"); // THE BAR'S STRIP: THE BOARD, TRAYS & MOVE LIST MOVE UP (css/style.css --replay-bar-height)
 	bar.hidden = false;
@@ -152,7 +153,8 @@ function show(i) {
 	const { fen, facing, move } = positions[i];
 	showPosition({ fen, facing, lastMove: move ? [move.from, move.to] : null });
 	index = i;
-	moveText.textContent = moveLabel(positions, i);
+	const label = moveLabel(positions, i);
+	moveText.textContent = label === "Start" ? t("Start", {}, "replay") : label; // A MOVE (SAN) IS NEVER LOOKED UP
 	setCurrentPly(i || null); // THE START HAS NO MOVE
 	const focused = document.activeElement;
 	firstBtn.disabled = backBtn.disabled = i === 0;

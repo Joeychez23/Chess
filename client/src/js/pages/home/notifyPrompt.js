@@ -5,12 +5,12 @@
  *
  */
 import { pushState, turnOnPush } from "../../notify/push.js";
+import { t } from "../../i18n/index.js";
 
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
 const DISMISSED = "notify-prompt-dismissed";
-const IOS_LINE = "Add this site to your Home Screen to get notifications: Share, then Add to Home Screen.";
 
 
 /* ---------------------------------------------------------------- */
@@ -42,15 +42,15 @@ export async function startNotifyPrompt(container) {
 	const show = (...children) => { container.replaceChildren(...children); container.hidden = !children.length; };
 	if (state !== "off" && state !== "ios-install") { return show(); }
 
-	const notNow = make("button", "btn btnLine", "Not now");
+	const notNow = make("button", "btn btnLine", t("Not now"));
 	notNow.type = "button";
 	notNow.addEventListener("click", () => {
 		try { localStorage.setItem(DISMISSED, "1"); } catch {}
 		show();
 	});
-	if (state === "ios-install") { return show(make("p", "spec note", IOS_LINE), notNow); }
+	if (state === "ios-install") { return show(make("p", "spec note", t("Add this site to your Home Screen to get notifications: Share, then Add to Home Screen.")), notNow); }
 
-	const turnOn = make("button", "btn btnLine", "Notify me when it's my turn");
+	const turnOn = make("button", "btn btnLine", t("Notify me when it's my turn"));
 	const note = make("p", "spec note", "");
 	turnOn.type = "button";
 	note.setAttribute?.("role", "status");
@@ -60,7 +60,7 @@ export async function startNotifyPrompt(container) {
 		const result = await turnOnPush(); // ASKS PERMISSION, SO ONLY FROM THIS CLICK
 		if (result !== "off") { return show(); } // ON, DENIED OR UNSUPPORTED
 		turnOn.disabled = false;
-		if (Notification.permission === "granted") { note.textContent = "Couldn't turn on notifications. Try again."; } // ELSE THE BROWSER'S PROMPT WAS CLOSED
+		if (Notification.permission === "granted") { note.textContent = t("Couldn't turn on notifications. Try again."); } // ELSE THE BROWSER'S PROMPT WAS CLOSED
 	});
 	show(turnOn, notNow, note);
 }

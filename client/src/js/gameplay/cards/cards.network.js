@@ -14,6 +14,7 @@ const { cards } = require("./store.js");
 const { getCardsGame } = require("./api.js");
 const { showStatus, MESSAGE_TIME } = require("../status/index.js");
 const { forfeitGame } = require("../validate/index.js");
+const { t } = require("../../i18n/index.js");
 
 /* ---------------------------------------------------------------- */
 // Refusals
@@ -34,7 +35,7 @@ function refused(response, promptBox, loop = false) {
 		offerForfeit(promptBox, response.game_id);
 		return true;
 	}
-	showStatus("server", "The game couldn't be loaded. Reload the page to try again.");
+	showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 	return true;
 }
 
@@ -45,13 +46,13 @@ function refused(response, promptBox, loop = false) {
  * @param  {[string]} gameId
  */
 function offerForfeit(promptBox, gameId) {
-	showStatus("server", "This Chess Cards game is from an older version and can't go on.");
+	showStatus("server", t("This Chess Cards game is from an older version and can't go on."));
 	if (!promptBox) { return; }
 	const title = document.createElement("p");
 	const forfeit = document.createElement("button");
-	title.textContent = "Older version";
+	title.textContent = t("Older version");
 	forfeit.type = "button";
-	forfeit.textContent = "Forfeit it & go Home";
+	forfeit.textContent = t("Forfeit it & go Home");
 	forfeit.addEventListener("click", async function () {
 		forfeit.disabled = true;
 		const done = await forfeitGame(game.GAME_URL, gameId);
@@ -60,7 +61,7 @@ function offerForfeit(promptBox, gameId) {
 			return;
 		}
 		forfeit.disabled = false;
-		showStatus("action", "The forfeit didn't go through. Try again.", MESSAGE_TIME);
+		showStatus("action", t("The forfeit didn't go through. Try again."), MESSAGE_TIME);
 	});
 	promptBox.replaceChildren(title, forfeit);
 	promptBox.hidden = false;
@@ -79,7 +80,7 @@ async function readAfterLostAnswer() {
 	const was = JSON.stringify(cards.view);
 	const response = await getCardsGame(game.GAME_URL, game.GAME_ID);
 	if (!response?.view || JSON.stringify(response.view) === was) {
-		showStatus("action", "That didn't go through. Try again.", MESSAGE_TIME);
+		showStatus("action", t("That didn't go through. Try again."), MESSAGE_TIME);
 	}
 	return response;
 }

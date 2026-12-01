@@ -144,6 +144,7 @@ function overdue(gameData) {
 const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
 const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
 const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
+const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
 const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
 
 /**
@@ -298,4 +299,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };

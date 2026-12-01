@@ -12,6 +12,7 @@
 const { sqName, sqIndex } = require("../../../../../cards-engine/board.js"); // the engine's own; nothing else of it is loaded
 const { cards } = require("./store.js");
 const { showStatus, MESSAGE_TIME } = require("../status/index.js");
+const { t } = require("../../i18n/index.js");
 const cardsSelect = require("./select.js");
 const { holdTablePiece3D, dropTablePiece3D } = require("../renderer/index.js");
 const cardsState = require("./cards.state.js");
@@ -83,7 +84,7 @@ export function clickCard(id) {
 	cardsState.state.readCard = read ? id : null;
 	// The mouse's click only zooms an active or the passive: it's played by dragging (dropCard). The pick before it goes down
 	cardsState.state.sel = cardsState.state.byMouse && (kind === "active" || kind === "passive") ? null : next.actions.length ? next : null;
-	if (!cardsState.state.sel && !read) { showStatus("action", "That card can't be played now.", MESSAGE_TIME); } // not for a card being read
+	if (!cardsState.state.sel && !read) { showStatus("action", t("That card can't be played now."), MESSAGE_TIME); } // not for a card being read
 	cardsState.state.squareFocus = null;
 	cardsState.calls.refreshTable();
 	return zoom;

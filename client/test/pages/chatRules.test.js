@@ -81,6 +81,7 @@ test("chat keys older than a game lasts are swept, the current game's and other 
 const fs = require("node:fs");
 const path = require("node:path");
 const source = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
 
 /** A top-level function from a file, built with the given names in its scope */
 function load(file, name, scope) {
@@ -115,7 +116,7 @@ test("Block's first press only asks, the second blocks; no native dialog", async
 		confirmPress: (btn) => { assert.equal(btn, chatBlock); return ++pressed === 2; },
 		setOptions: (open) => calls.push(`options ${open}`),
 		request: async (url, options) => { calls.push(`${options.method} ${url}`); return { status: 200 }; },
-		loadChat: () => calls.push("loadChat"), render: () => calls.push("render"), refusal: "",
+		loadChat: () => calls.push("loadChat"), render: () => calls.push("render"), refusal: "", t, tm,
 		window: { confirm: () => { throw new Error("native confirm"); } },
 	});
 	const click = () => { const e = { stopped: false, stopPropagation() { e.stopped = true; } }; return e; };

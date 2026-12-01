@@ -10,7 +10,7 @@ Chess should be playable by as many people as possible, including people who use
 
 **Pages and menus** (Home, the guest homepage and the game menu)
 
-- The page language is set (`lang="en"`), so screen readers use the right voice.
+- The page language is set (`lang="en"` or `lang="es"`, following the language the page is shown in), so screen readers use the right voice. The menu's language item carries the `lang` of the language it names.
 - Every form field and dropdown has a label: the AI level, your color and your friend's username or email.
 - The picture of the board on the homepage has a text description, and each board preview ("The board of your current AI game") is labelled.
 - Messages about invites and errors are announced by screen readers as they appear. On the play page that includes a refused move, a lost connection and the server or AI not answering.

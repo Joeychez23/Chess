@@ -2,7 +2,7 @@
  *  settings.test.js  --  chess server tests
  *	Account Settings (#39)
  *  The settings page's routes: PUT /api/user/settings (Default start settings, read back by GET /api/chess/user/:userId),
- *  PUT /api/user/settings/notify (the six notification switches, #124)
+ *  PUT /api/user/settings/notify (the six notification switches, #124), PUT /api/user/settings/language (what emails & push are written in, #71)
  *  and DELETE /api/user (Delete my data: leave every game, then the user_db row goes)
  *
  */
@@ -45,7 +45,7 @@ describe("default start settings", () => {
 		assert.deepEqual(saved.settings, { ai_level: 2200, ai_color: "b", friend_color: "w" });
 
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
-		assert.deepEqual(home.settings, { ai_level: 2200, ai_color: "b", friend_color: "w", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS });
+		assert.deepEqual(home.settings, { ai_level: 2200, ai_color: "b", friend_color: "w", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS, language: null });
 		assert.equal(home.games_finished, 0);
 	});
 
@@ -126,8 +126,73 @@ describe("notify settings", () => {
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
 		assert.deepEqual(home.settings, {
 			ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on",
-			email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true,
+			email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true, language: null,
 		});
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Language
+/* ---------------------------------------------------------------- */
+
+/**
+ * @description Records the bodies the chess server sends the data service's settings save, while run() runs
+ * @return {[array]} bodies [the JSON bodies, in order]
+ */
+async function settingsSaves(run) {
+	const bodies = [];
+	const fetch = globalThis.fetch;
+	globalThis.fetch = (url, options) => {
+		if (new URL(url).pathname.endsWith("/users/me/settings")) { bodies.push(JSON.parse(options.body)); }
+		return fetch(url, options);
+	};
+	try { await run(); } finally { globalThis.fetch = fetch; }
+	return bodies;
+}
+
+describe("language setting", () => {
+	test("the language route saves one listed language", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } }); // SO SHE HAS A ROW
+		let ok;
+		const sent = await settingsSaves(async () => { ok = await call("PUT", "/api/user/settings/language", { as: alice, body: { language: "es" } }); });
+		assert.deepEqual([ok.http, ok.status, ok.message], [200, 200, "Language saved"]);
+		assert.deepEqual(sent, [{ language: "es" }]);
+		assert.equal(JSON.parse(peek("user_db", "alice").settings.S).language, "es");
+		assert.equal((await call("PUT", "/api/user/settings/language", { body: { language: "es" } })).http, 401);
+	});
+
+	test("anything else is refused", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
+		const sent = await settingsSaves(async () => {
+			for (const body of [{ language: "fr" }, {}, { language: ["es"] }]) {
+				const res = await call("PUT", "/api/user/settings/language", { as: alice, body });
+				assert.deepEqual([res.http, res.status, res.message], [400, 400, "Invalid language"], JSON.stringify(body));
+			}
+		});
+		assert.deepEqual(sent, []);
+	});
+
+	test("settings read back the saved language, null when there is none", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
+		assert.equal((await call("GET", "/api/chess/user/alice", { as: alice })).settings.language, null);
+		await call("PUT", "/api/user/settings/language", { as: alice, body: { language: "es" } });
+		assert.equal((await call("GET", "/api/chess/user/alice", { as: alice })).settings.language, "es");
+	});
+
+	test("the general settings save leaves the language alone", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
+		await call("PUT", "/api/user/settings/language", { as: alice, body: { language: "es" } });
+		let res;
+		const sent = await settingsSaves(async () => { res = await call("PUT", "/api/user/settings", { as: alice, body: { ai_level: 1500, language: "en" } }); });
+		assert.equal(res.http, 200);
+		assert.deepEqual(res.settings, { ai_level: 1500, ai_color: "alternate", friend_color: "alternate" });
+		assert.equal(sent.length, 1);
+		assert.ok(!("language" in sent[0]), JSON.stringify(sent[0]));
+		assert.equal(JSON.parse(peek("user_db", "alice").settings.S).language, "es");
 	});
 });
 
@@ -208,6 +273,6 @@ describe("delete my data", () => {
 		const game = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
 		assert.equal(game.status, 200);
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
-		assert.deepEqual(home.settings, { ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS }); // THE OLD SETTINGS WENT WITH THE ROW
+		assert.deepEqual(home.settings, { ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS, language: null }); // THE OLD SETTINGS WENT WITH THE ROW
 	});
 });

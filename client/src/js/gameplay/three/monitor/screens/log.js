@@ -9,6 +9,7 @@
 
 import { LINE, px, drawText } from "../kit.js";
 import { fitText, HEIGHT } from "../../pixelFont.js";
+import { t, tn } from "../../../../i18n/index.js";
 
 const HEAD = 11; // THE HEADER BAR'S HEIGHT; THE FIRST ROW'S y
 const GAP = 4; // BETWEEN THE LAST ROW & THE COUNT LINE
@@ -57,8 +58,7 @@ function rows(v) {
  * @return {[string]} e.g. "1 entry. Recording."
  */
 function countLine(v) {
-	const n = entries(v).length;
-	return `${n} ${n === 1 ? "entry" : "entries"}. Recording.`;
+	return tn("{count} entry. Recording.", "{count} entries. Recording.", entries(v).length);
 }
 
 /* ---------------------------------------------------------------- */
@@ -81,16 +81,16 @@ function size(v) {
 function draw(ctx, v) {
 	const T = v.T, c = cols(v);
 	px(ctx, 0, 0, width(v), HEAD, T.ink);
-	if (c.no !== null) { drawText(ctx, "NO.", c.no, 2, T.bg); }
-	if (c.time !== null) { drawText(ctx, "TIME", c.time, 2, T.bg); }
-	drawText(ctx, "ENTRY", c.entry, 2, T.bg);
+	if (c.no !== null) { drawText(ctx, t("NO."), c.no, 2, T.bg); }
+	if (c.time !== null) { drawText(ctx, t("TIME"), c.time, 2, T.bg); }
+	drawText(ctx, t("ENTRY"), c.entry, 2, T.bg);
 	const all = rows(v);
 	for (const r of all) {
 		if (c.no !== null) { drawText(ctx, r.no, c.no, r.y, T.dim); }
 		if (c.time !== null) { drawText(ctx, r.time, c.time, r.y, T.dim); }
 		drawText(ctx, r.text, c.entry, r.y, (r.tone === "dim" || r.tone === "hot") ? T[r.tone] : T.ink); // ONLY THE THREE TONES ARE COLOURS
 	}
-	if (!all.length) { drawText(ctx, "No entries yet.", COL.no, HEAD, T.dim); }
+	if (!all.length) { drawText(ctx, t("No entries yet."), COL.no, HEAD, T.dim); }
 	drawText(ctx, fitText(countLine(v), width(v) - COL.no - 6), COL.no, countY(all.length), T.dim); // CUT IN A NARROW WINDOW, AS THE ENTRIES ARE
 }
 
@@ -109,7 +109,7 @@ function press() {}
  */
 function speak(v) {
 	const all = entries(v);
-	return `${countLine(v)} ${all.length ? String(all[all.length - 1][1] ?? "") : "No entries yet."}`;
+	return `${countLine(v)} ${all.length ? String(all[all.length - 1][1] ?? "") : t("No entries yet.")}`;
 }
 
 export { size, draw, buttons, press, speak, rows, cols, countLine };

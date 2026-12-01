@@ -17,7 +17,8 @@ import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 const { InternalAuth } = require("../../auth/index.js");
-const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends } = require("../../gameplay/validate/index.js");
+const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
+const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { newCardsGame } = require("../../gameplay/cards/api.js");
 const { hasWebGL } = require("../../gameplay/three/load.js"); // Chess Cards is 3D only
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
@@ -102,6 +103,7 @@ let searchTurn = 0; // A newer key press makes an older search's answer stale
 let homeDrawing = Promise.resolve(); // One redraw at a time (refreshHome)
 let SETTINGS = null; // The player's default start settings (the Settings page), the dropdowns start on them
 
+startLanguage(); // Before any text is set: the static HTML is translated once & the menu gets its language button
 startBoxNav();
 startDropdowns(); // Enter opens a dropdown, a script can't open a native <select> in Safari
 startLogoutButtons(auth); // Logout in the menu is a POST
@@ -110,7 +112,7 @@ startGameLinks(); // Continue current game & Your games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
 optNewCardsBtn.addEventListener("click", handleNewCardsGame);
 // A card game is 3D only
-if (cardsBlocked()) { optNewCardsBtn.disabled = true; cardsNote.innerText = "Chess Cards needs 3D, which this device can't show."; }
+if (cardsBlocked()) { optNewCardsBtn.disabled = true; cardsNote.innerText = t("Chess Cards needs 3D, which this device can't show."); }
 muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
 multiEmailInput.addEventListener("input", handlePlayerSearch);
 createChallengeBtn.addEventListener("click", handleCreateChallenge);
@@ -132,8 +134,8 @@ async function startHome() {
 	if (!sessionUser) { return auth.login(); } // The server only sends Home to signed in players, this catches a session that ended since
 	PLAYER_ID = sessionUser.userId.split("auth0|")[1];
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
-	if (name) { welcome.innerText = `Welcome back, ${name}`; }
-	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
+	if (name) { welcome.innerText = t("Welcome back, {name}", { name }); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	if (sessionUser.username) { document.getElementById("menuProfile").href = `/u/${encodeURIComponent(sessionUser.username)}`; } // Until then the item goes to /settings, where a username is picked
 	// One GET /levels for both, Card Guy's by Elo only
 	const levelsLoaded = Promise.all([loadLevels(CHESS_URL, aiLevelSelect), loadLevels(CHESS_URL, cardsLevelSelect, false)]);
@@ -193,6 +195,7 @@ async function drawHome(firstLoad) {
 		botLevels(CHESS_URL),
 	]);
 	if (firstLoad) { SETTINGS = gameData?.settings || null; } // Only on load, a redraw doesn't undo a pick
+	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); } // The account's language (emails & push) & this device's agree
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
@@ -206,6 +209,15 @@ async function drawHome(firstLoad) {
 		await loadFriendBox(gameData, friendGame);
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
+}
+
+/**
+ * @description Saves the account's language, the one its emails & push are written in (syncLanguage calls it)
+ * @param  {[string]} code ["en" | "es"]
+ * @return {[object]} response [a promise of PUT /api/user/settings/language's answer]
+ */
+function saveLanguage(code) {
+	return request(`${USER_URL}/settings/language`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: code }) });
 }
 
 /**
@@ -225,10 +237,10 @@ function holdPageHeight() {
  */
 function showRating(rating) {
 	if (!rating) { return; }
-	playerRating.innerText = `Rating // ${rating.rating}${rating.provisional ? "?" : ""}`;
+	playerRating.innerText = t("Rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
 	playerRating.title = rating.provisional
-		? `Provisional until 10 rated games (${rating.rated_games} so far). Friend games change it, AI games don't`
-		: "Friend games change it, AI games don't";
+		? t("Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't", { games: rating.rated_games })
+		: t("Friend games change it, AI games don't");
 	playerRating.hidden = false;
 }
 
@@ -263,7 +275,9 @@ function listGames(gameData, levels) {
 		const gameLink = document.createElement("a");
 		const opponent = opponentText(game, levels);
 		gameLink.href = `/play/${encodeURIComponent(game.game_id)}`; // A card game too: the play page opens it by its mode
-		gameLink.innerHTML = `<span class="label">Game ${i + 1}</span><span class="spec gameInfo"></span><span class="label gameOpen">Open</span>`;
+		gameLink.innerHTML = `<span class="label gameName"></span><span class="spec gameInfo"></span><span class="label gameOpen"></span>`;
+		gameLink.querySelector(".gameName").innerText = t("Game {number}", { number: i + 1 });
+		gameLink.querySelector(".gameOpen").innerText = t("Open");
 		const opening = game.opening ? ` // ${game.opening.eco} ${game.opening.name}` : "";
 		const timeLeft = game.move_deadline ? ` // ${timeLeftText(game.move_deadline)}` : "";
 		const settings = colorText(game.player_color, game.start_params);
@@ -274,7 +288,7 @@ function listGames(gameData, levels) {
 	}
 	gameList.replaceChildren(...rows); // Redrawn when the socket says a game changed: built first, then swapped in one step
 	loadingDiv.hidden = openGames.length > 0;
-	if (!openGames.length) { loadingDiv.innerText = "No open games yet. Start one with the AI or a friend."; }
+	if (!openGames.length) { loadingDiv.innerText = t("No open games yet. Start one with the AI or a friend."); }
 }
 
 /**
@@ -286,7 +300,8 @@ function listGames(gameData, levels) {
  */
 function opponentText(game, levels) {
 	if (game.mode === "cards") { return "Chess Cards"; }
-	return game.ai ? `vs ${botName(levels, game.ai_level) || `AI // Level ${game.ai_level}`}` : `vs ${game.opponent_name || "Friend"}`;
+	if (game.ai) { return botName(levels, game.ai_level) ? t("vs {name}", { name: botName(levels, game.ai_level) }) : t("vs AI // Level {level}", { level: game.ai_level }); }
+	return t("vs {name}", { name: game.opponent_name || t("Friend") });
 }
 
 
@@ -309,7 +324,7 @@ function listFinishedGames(gameData, levels) {
 		// Step through it. A card game opens on its final board, the replay doesn't know the cards
 		gameLink.href = game.mode === "cards" ? `/play/${encodeURIComponent(game.game_id)}` : `/replay/${encodeURIComponent(game.game_id)}`;
 		gameLink.innerHTML = `<span class="label"></span><span class="spec gameInfo"></span>`;
-		gameLink.querySelector(".label").innerText = game.winner == "draw" ? "Draw" : game.winner == game.player_color ? "Won" : "Lost";
+		gameLink.querySelector(".label").innerText = game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
@@ -317,7 +332,7 @@ function listFinishedGames(gameData, levels) {
 	});
 	finishedList.replaceChildren(...rows); // Built first, then swapped in one step, as in listGames
 	noFinished.hidden = games.length > 0;
-	if (!games.length) { noFinished.innerText = "No finished games yet. They show up here when a game ends."; }
+	if (!games.length) { noFinished.innerText = t("No finished games yet. They show up here when a game ends."); }
 }
 
 /**
@@ -327,7 +342,7 @@ function listFinishedGames(gameData, levels) {
  * @return {[string]} text [" // ..." or ""]
  */
 function reasonText(reason) {
-	const text = reasonLine(reason) || reason;
+	const text = reasonLine(reason) || (reason && t(reason, {}, "reason")); // A raw word too ("forfeit|reason" in home.json)
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }
 
@@ -347,7 +362,7 @@ async function loadCurrentGame(gameId) {
 	CURRENT_GAME_ID = gameId;
 	const cards = game.mode === "cards";
 	const button = cards ? optNewCardsBtn : optNewSoloBtn;
-	button.innerText = "New game";
+	button.innerText = t("New game");
 	button.classList.replace("btnCream", "btnLine");
 	await showCurrentGame(cards ? cardsBox : soloBox, game, `/play/${encodeURIComponent(gameId)}`);
 }
@@ -365,8 +380,8 @@ async function handleNewSoloGame(e) {
 	e.stopPropagation();
 	if (CURRENT_GAME_ID && !confirmNewGame) { // First press
 		confirmNewGame = true;
-		optNewSoloBtn.innerText = "Forfeit & start";
-		return soloNote.innerText = "This forfeits your current game. Press again to start a new one.";
+		optNewSoloBtn.innerText = t("Forfeit & start");
+		return soloNote.innerText = t("This forfeits your current game. Press again to start a new one.");
 	}
 	startLoading(optNewSoloBtn); // "Loading" & the fill, one game per press
 	soloNote.innerText = "";
@@ -375,13 +390,13 @@ async function handleNewSoloGame(e) {
 	// The FEN can't be played, or too many new games: nothing was forfeited
 	if (response?.status == 400 || response?.status == 429) {
 		stopLoading();
-		return soloNote.innerText = response.message;
+		return soloNote.innerText = tm(response.message);
 	}
 	// The forfeit failed: nothing was created (as in handleNewCardsGame)
-	if (response?.status == 503) { stopLoading(); return soloNote.innerText = confirmNewGame ? "Your other game couldn't be closed. Try again." : "A new game couldn't be started. Try again."; }
+	if (response?.status == 503) { stopLoading(); return soloNote.innerText = confirmNewGame ? t("Your other game couldn't be closed. Try again.") : t("A new game couldn't be started. Try again."); }
 	if (response?.status == 409 && response.game_id) { // An AI game opened since (another tab): show it instead
 		stopLoading();
-		soloNote.innerText = "You already have an AI game open";
+		soloNote.innerText = t("You already have an AI game open");
 		return loadCurrentGame(response.game_id);
 	}
 	if (response?.status != 200) {
@@ -406,8 +421,8 @@ async function handleNewCardsGame(e) {
 	e.stopPropagation();
 	if (CURRENT_GAME_ID && !confirmNewCards) { // First press
 		confirmNewCards = true;
-		optNewCardsBtn.innerText = "Forfeit & start";
-		return cardsNote.innerText = "This forfeits your current game. Press again to start a new one.";
+		optNewCardsBtn.innerText = t("Forfeit & start");
+		return cardsNote.innerText = t("This forfeits your current game. Press again to start a new one.");
 	}
 	startLoading(optNewCardsBtn); // "Loading" & the fill, one game per press
 	cardsNote.innerText = "";
@@ -415,18 +430,18 @@ async function handleNewCardsGame(e) {
 	const response = await newCardsGame(CHESS_URL, cardsColorSelect.value, cardsLevelSelect.value, confirmNewCards);
 	if (response?.status === 400 || response?.status === 429) { // Too many new games: nothing was forfeited
 		stopLoading();
-		return cardsNote.innerText = response.message;
+		return cardsNote.innerText = tm(response.message);
 	}
 	// The forfeit failed: nothing was created, press again. With no replace asked it's the server's own 503 (the data service is down)
 	if (response?.status === 503) {
 		stopLoading();
 		return cardsNote.innerText = confirmNewCards
-			? "Your other game couldn't be closed. Try again."
-			: "A new game couldn't be started. Try again.";
+			? t("Your other game couldn't be closed. Try again.")
+			: t("A new game couldn't be started. Try again.");
 	}
 	if (response?.status === 409 && response.game_id) { // An AI or card game opened since (another tab): show it instead
 		stopLoading();
-		cardsNote.innerText = "You already have an AI or Chess Cards game open";
+		cardsNote.innerText = t("You already have an AI or Chess Cards game open");
 		return loadCurrentGame(response.game_id);
 	}
 	if (response?.status !== 200) {
@@ -465,7 +480,7 @@ async function loadFriendBox(gameData, friendGame) {
 		}
 	}
 	FRIEND_GAME_ID = friendGameId;
-	FRIEND_NAME = friendGame?.opponent_name || "Friend";
+	FRIEND_NAME = friendGame?.opponent_name || t("Friend");
 	multiEmailBtn.classList.replace(FRIEND_GAME_ID ? "btnCream" : "btnLine", FRIEND_GAME_ID ? "btnLine" : "btnCream");
 
 	if (friendGame) { await showCurrentGame(friendBox, friendGame, `/play/${encodeURIComponent(friendGameId)}`); }
@@ -491,12 +506,12 @@ function handlePlayerSearch() {
 async function showPlayers(prefix, turn) {
 	const response = await searchPlayers(USER_URL, prefix);
 	if (turn != searchTurn) { return; }
-	if (response?.status == 429) { return playerSearchNote.innerText = response.message; }
-	if (response?.status != 200) { return playerSearchNote.innerText = "Couldn't search for players, try again"; }
-	if (!response.usernames.length) { return playerSearchNote.innerText = "No players found"; }
+	if (response?.status == 429) { return playerSearchNote.innerText = tm(response.message); }
+	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players, try again"); }
+	if (!response.usernames.length) { return playerSearchNote.innerText = t("No players found"); }
 	playerResults.replaceChildren(...response.usernames.map(playerResult));
 	playerResults.hidden = false;
-	playerSearchNote.innerText = `${response.usernames.length} player${response.usernames.length == 1 ? "" : "s"} found`;
+	playerSearchNote.innerText = tn("{count} player found", "{count} players found", response.usernames.length);
 }
 
 /**
@@ -552,10 +567,10 @@ export async function handleAccept(e, gameId, acceptBtn) {
 	e.preventDefault();
 	e.stopPropagation();
 	if (FRIEND_GAME_ID && confirmAccept != gameId) { // First press
-		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = "Accept"); // One warning at a time
+		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = t("Accept")); // One warning at a time
 		confirmAccept = gameId;
-		acceptBtn.innerText = "Forfeit & accept";
-		return inviteNote.innerText = `This forfeits your game vs ${FRIEND_NAME}, they win. Press again to accept.`;
+		acceptBtn.innerText = t("Forfeit & accept");
+		return inviteNote.innerText = t("This forfeits your game vs {name}, they win. Press again to accept.", { name: FRIEND_NAME });
 	}
 	startLoading(acceptBtn); // "Loading" & the fill, one game per press
 	inviteNote.innerText = "";
@@ -563,10 +578,10 @@ export async function handleAccept(e, gameId, acceptBtn) {
 	if (response?.status == 200) { return goToPage(`/play/${encodeURIComponent(gameId)}`); } // Once the images are in
 	stopLoading();
 	await refreshHome(); // The invite or the open game changed since
-	if (response?.status == 409 && response.game_id) { inviteNote.innerText = "You already have a friend game open"; }
-	else if (response?.message == "They're in another game now") {
-		inviteNote.innerText = "They're in another game now, the invite was removed";
+	if (response?.status == 409 && response.game_id) { inviteNote.innerText = t("You already have a friend game open"); }
+	else if (response?.message == "They're in another game now") { // The server's English, as it came
+		inviteNote.innerText = t("They're in another game now, the invite was removed");
 	}
-	else if (response?.message == "Invite not found") { inviteNote.innerText = "That invite was cancelled"; }
-	else { inviteNote.innerText = "Couldn't accept, try again"; }
+	else if (response?.message == "Invite not found") { inviteNote.innerText = t("That invite was cancelled"); }
+	else { inviteNote.innerText = t("Couldn't accept, try again"); }
 }

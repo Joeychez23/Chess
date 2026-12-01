@@ -1,4 +1,5 @@
-// How a game ended, as a line under its result: the play page's menu (gameplay/menu/endGame.js) & Home's finished games. Pure, no imports
+// How a game ended, as a line under its result: the play page's menu (gameplay/menu/endGame.js) & Home's finished games
+import { t } from "../../i18n/index.js"; // The line in the page's language, RESULT_REASONS stays English
 
 /**
  * @description The server's reason -> the line under the result. The chess server's words, then the card engine's (cards-engine/turn/). A forfeit is already in the title
@@ -23,5 +24,5 @@ export const RESULT_REASONS = {
  * @return {[string]} [the line, "" when there's none (a forfeit, null, an unknown word)]
  */
 export function reasonLine(reason) {
-	return Object.hasOwn(RESULT_REASONS, reason) ? RESULT_REASONS[reason] : ""; // NOT "toString" & THE LIKE FROM THE PROTOTYPE
+	return Object.hasOwn(RESULT_REASONS, reason) ? t(RESULT_REASONS[reason]) : ""; // NOT "toString" & THE LIKE FROM THE PROTOTYPE
 }

@@ -12,7 +12,7 @@
 
 const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
-const { isColor, newStartParams, NOTIFY_FIELDS } = require("../../utils/games.js");
+const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES } = require("../../utils/games.js");
 const { chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
 
 const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
@@ -205,7 +205,8 @@ function readStartParams(body, fen) {
  * @return {[object]} settings [{ ai_level (600 - 3200 in steps of 100, anything else is the default level),
  * ai_color, friend_color ("alternate" | "random" | "w" | "b", anything else is Alternate),
  * status_display ("effects" | "badges", anything else is Effects), chat ("on" | "quick" | "off", anything else is On),
- * the six NOTIFY_FIELDS switches (a boolean, anything else is false for email_*, true for push_*) }]
+ * the six NOTIFY_FIELDS switches (a boolean, anything else is false for email_*, true for push_*),
+ * language (one of LANGUAGES, anything else is null: not chosen yet) }]
  */
 function readSettings(body) {
 	return {
@@ -215,6 +216,7 @@ function readSettings(body) {
 		status_display: isStatusDisplay(body?.status_display) ? body.status_display : "effects",
 		chat: isChatSetting(body?.chat) ? body.chat : "on",
 		...Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, typeof body?.[field] == "boolean" ? body[field] : field.startsWith("push_")])), // EMAIL OFF, PUSH ON UNTIL SWITCHED (#124)
+		language: LANGUAGES.includes(body?.language) ? body.language : null, // #71
 	};
 }
 

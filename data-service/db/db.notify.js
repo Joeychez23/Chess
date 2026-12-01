@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, isAiGame, gameOpen, gamePending, turnColor, playerColor, playerName } = require("../utils/games.js");
+const { NOTIFY_FIELDS, LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, isAiGame, gameOpen, gamePending, turnColor, playerColor, playerName } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbFriends = require("./db.friends.js");
@@ -28,13 +28,14 @@ const CLAIM_LIMIT = 25; // DEADLINE WARNINGS HANDED OUT PER CLAIM
  * @param  {[string]} playerId [who'd be told]
  * @param  {[string]} fromId [the other player, left out = not blocked]
  * @param  {[string]} gameId [left out = turn is false]
- * @return {[object]} response [{ status: 200, notify: { settings (the six switches, defaults applied), push_subs, blocked, turn } } | { status: 404, message }]
+ * @return {[object]} response [{ status: 200, notify: { settings (the six switches, defaults applied, & language: "en" unless a listed one is saved), push_subs, blocked, turn } } | { status: 404, message }]
  */
 async function retrieveNotifyTarget(playerId, fromId, gameId) {
 	const user = await dbUsers.retrieveUser(playerId, true);
 	if (!user.user_data) { return user; }
 	const stored = dbUsers.storedSettings(user.user_data.settings?.S);
 	const settings = Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, typeof stored[field] == "boolean" ? stored[field] : SWITCH_DEFAULTS[field]]));
+	settings.language = LANGUAGES.includes(stored.language) ? stored.language : "en"; // WHAT THE EMAIL & PUSH ARE WRITTEN IN (#71)
 	const [blocked, turn] = await Promise.all([fromId ? dbFriends.blockedEither(playerId, fromId) : false, gameId ? onTheirMove(playerId, gameId) : false]);
 	return { status: 200, notify: { settings, push_subs: readPushSubs(user.user_data), blocked, turn }, message: "Notify target" };
 }

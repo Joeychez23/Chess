@@ -8,6 +8,7 @@
 
 import { W, H, FOOT, TAB_NAMES, sentence } from "./kit.js";
 import { drawable } from "../pixelFont.js";
+import { t } from "../../../i18n/index.js";
 
 const SCREENS = Object.keys(TAB_NAMES); // SESSION, LOG, MAIL, SYSTEMS: THE FOOTER'S ORDER & THE KEYS 1 TO 4
 const KEYS = { w: "up", a: "left", s: "down", d: "right" };
@@ -165,14 +166,14 @@ export function keyAction(key, typing) {
 export function describe(button, buttons) {
 	const isTab = button.id.startsWith("tab:");
 	let text;
-	if (button.id === "back") { text = "Back, button"; }
+	if (button.id === "back") { text = t("Back, button"); }
 	else if (isTab) {
 		const tabs = buttons.filter((b) => b.id.startsWith("tab:"));
-		text = `${sentence(button.label)}, tab, ${tabs.findIndex((b) => b.id === button.id) + 1} of ${tabs.length}`;
-		if (button.selected) { text += ", selected"; }
+		text = t("{label}, tab, {n} of {total}", { label: sentence(button.label), n: tabs.findIndex((b) => b.id === button.id) + 1, total: tabs.length });
+		if (button.selected) { text = t("{text}, selected", { text }); }
 	} else {
 		const own = buttons.filter((b) => b.id !== "back" && !b.id.startsWith("tab:"));
-		text = `${sentence(button.label)}, button, ${own.findIndex((b) => b.id === button.id) + 1} of ${own.length}`;
+		text = t("{label}, button, {n} of {total}", { label: sentence(button.label), n: own.findIndex((b) => b.id === button.id) + 1, total: own.length });
 	}
-	return button.enabled ? text : `${text}, unavailable`;
+	return button.enabled ? text : t("{text}, unavailable", { text });
 }

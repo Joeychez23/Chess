@@ -10,17 +10,19 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 const { startNav, showPageWhenDrawn } = require("../utils/index.js");
+const { t, startLanguage } = require("../../i18n/index.js"); // THE LANGUAGE ONLY: NOTHING HERE IS SIGNED IN
 
 const UNSUBSCRIBE_URL = "/api/notify/unsubscribe"; // server/routes/api/notifyRoutes.js, THE TOKEN IS ITS PROOF
 const unsubscribeBtn = document.getElementById("unsubscribeBtn");
 const unsubscribeNote = document.getElementById("unsubscribeNote"); // "EMAIL NOTIFICATIONS ARE OFF", OR WHY NOT
 const token = new URLSearchParams(window.location.search).get("t") || ""; // NEVER SHOWN ON THE PAGE
 
+startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startNav();
 unsubscribeBtn.addEventListener("click", handleUnsubscribe);
 if (!token) { // A LINK CUT SHORT: NOTHING TO SEND
 	unsubscribeBtn.disabled = true;
-	unsubscribeNote.textContent = "That link isn't valid";
+	unsubscribeNote.textContent = t("That link isn't valid");
 }
 showPageWhenDrawn([]);
 
@@ -38,7 +40,7 @@ async function handleUnsubscribe(e) {
 	} catch {
 		status = 0; // OFFLINE
 	}
-	if (status === 200) { return unsubscribeNote.textContent = "Email notifications are off"; }
+	if (status === 200) { return unsubscribeNote.textContent = t("Email notifications are off"); }
 	unsubscribeBtn.disabled = false;
-	unsubscribeNote.textContent = status === 400 ? "That link isn't valid" : status === 429 ? "Too many tries. Try again in a few minutes." : "Couldn't reach the server. Try again.";
+	unsubscribeNote.textContent = status === 400 ? t("That link isn't valid") : status === 429 ? t("Too many tries. Try again in a few minutes.") : t("Couldn't reach the server. Try again.");
 }

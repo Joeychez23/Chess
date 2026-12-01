@@ -387,3 +387,30 @@ describe("deadlines", () => {
 		assert.equal(world.pushes.length + world.emails.length, 0);
 	});
 });
+
+describe("language", () => {
+	test("an email and a push are written in the recipient's language", async () => {
+		const langs = [];
+		const deps = fakes();
+		const { emailFor, notifyLine } = deps;
+		deps.emailFor = (event, details) => { langs.push(["email", event, details.lang]); return emailFor(event, details); };
+		deps.notifyLine = (event, details) => { langs.push(["push", event, details.lang]); return notifyLine(event, details); };
+		({ notify } = createNotify(deps));
+
+		world.settings.language = "es";
+		await notify("invite", invite);
+		await notify("turn", turn);
+		mock.timers.tick(TURN_EMAIL_DELAY);
+		await settle();
+		assert.deepEqual(langs, [["push", "invite", "es"], ["email", "invite", "es"], ["push", "turn", "es"], ["email", "turn", "es"]]);
+
+		langs.length = 0;
+		await notify("deadline", { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 });
+		assert.deepEqual(langs, [["push", "deadline", "es"], ["email", "deadline", "es"]]);
+
+		langs.length = 0;
+		delete world.settings.language;
+		await notify("deadline", { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 });
+		assert.deepEqual(langs, [["push", "deadline", "en"], ["email", "deadline", "en"]]);
+	});
+});

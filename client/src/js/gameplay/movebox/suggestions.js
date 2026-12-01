@@ -6,6 +6,8 @@
  *
  */
 
+const { t, tn } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
+
 const PROMOTION_ORDER = "QRBN"; // chess.js LISTS THE KNIGHT FIRST, THE QUEEN IS THE ONE MOST PLAYERS WANT
 const EXAMPLE_COUNT = 3; // HOW MANY MOVES THE EMPTY INPUT SHOWS
 
@@ -76,8 +78,8 @@ function stepHighlight(current, count, step) {
  * @return {[string]} message
  */
 function countMessage(count) {
-	if (count == 0) { return "No suggestions"; }
-	return count == 1 ? "1 suggestion" : `${count} suggestions`;
+	if (count == 0) { return t("No suggestions"); }
+	return tn("{count} suggestion", "{count} suggestions", count);
 }
 
 module.exports = { moveBlockReason, suggestMoves, exampleMoves, stepHighlight, countMessage };

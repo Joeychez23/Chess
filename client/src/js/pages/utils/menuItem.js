@@ -6,6 +6,8 @@
  *
  */
 
+import { t } from "../../i18n/index.js";
+
 const BUSY_FILL = 0.6; // HOW FULL WHILE THE SERVER ANSWERS, THERE'S NO PROGRESS TO SHOW
 const FILL_DELAY = 50; // FROM EMPTY (THE FILL IS DRAWN FIRST, ms)
 const LEAVE_TIME = 250; // THE FILL REACHES THE END BEFORE THE PAGE CHANGES (200MS IN nav.css)
@@ -61,7 +63,7 @@ export function isBusy(item) {
  */
 export function fillThenGo(item, href) {
 	const text = item.innerText;
-	item.innerText = "Loading";
+	item.innerText = t("Loading");
 	setFill(item, 1);
 	window.addEventListener("pageshow", function () {
 		item.innerText = text;

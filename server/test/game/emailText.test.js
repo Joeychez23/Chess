@@ -57,3 +57,60 @@ test("a name with a line break cannot add a header to the subject", () => {
 		assert.ok(!/[\r\n]/.test(subject), JSON.stringify(subject));
 	}
 });
+
+/* ---------------------------------------------------------------- */
+// Spanish
+/* ---------------------------------------------------------------- */
+
+const ana = { ...details, opponentName: "Ana", lang: "es" };
+
+test("in Spanish, each event's line names the other player", () => {
+	assert.equal(notifyLine("invite", ana), "Ana te invitó a una partida");
+	assert.equal(notifyLine("turn", ana), "Te toca mover contra Ana");
+	assert.equal(emailFor("invite", ana).subject, "Ana te invitó a una partida");
+	assert.equal(emailFor("turn", ana).subject, "Te toca mover contra Ana");
+});
+
+test("in Spanish, a deadline says less than an hour, 1 hour or the hours left", () => {
+	assert.equal(notifyLine("deadline", { ...ana, hoursLeft: 0.5 }), "Tu jugada contra Ana vence en menos de una hora");
+	assert.equal(notifyLine("deadline", { ...ana, hoursLeft: 1 }), "Tu jugada contra Ana vence en aproximadamente 1 hora");
+	assert.equal(notifyLine("deadline", { ...ana, hoursLeft: 5 }), "Tu jugada contra Ana vence en aproximadamente 5 horas");
+	assert.equal(emailFor("deadline", { ...ana, hoursLeft: 5 }).subject, "Tu jugada contra Ana vence en aproximadamente 5 horas");
+});
+
+test("a Spanish email's links read Abrir la partida and cancela la suscripción", () => {
+	for (const event of ["invite", "turn", "deadline"]) {
+		const { text, html } = emailFor(event, ana);
+		assert.ok(text.includes(`Abrir la partida: ${details.gameUrl}`), text);
+		assert.ok(text.includes(`Para dejar de recibir estos correos, cancela la suscripción: ${details.unsubscribeUrl}`), text);
+		assert.ok(text.startsWith(notifyLine(event, ana)), text);
+		assert.ok(html.includes(`<a href="${details.gameUrl}">Abrir la partida</a>`), html);
+		assert.ok(html.includes(`<a href="${details.unsubscribeUrl}">cancela la suscripción</a>`), html);
+		assert.ok(!/Open the game|unsubscribe<\/a>|To stop/.test(text + html), `${event}: English left`);
+	}
+});
+
+test("a Spanish email escapes a name with HTML and strips a line break from the subject", () => {
+	const { html, text, subject } = emailFor("turn", { ...ana, opponentName: "<b>x</b>" });
+	assert.ok(!html.includes("<b>x</b>"), html);
+	assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"), html);
+	assert.ok(text.includes("Te toca mover contra <b>x</b>"), text);
+	assert.equal(subject, "Te toca mover contra <b>x</b>");
+	for (const event of ["invite", "turn", "deadline"]) {
+		assert.ok(!/[\r\n]/.test(emailFor(event, { ...ana, opponentName: "Ana\r\nBcc: eve@evil.example\nX" }).subject), event);
+	}
+});
+
+test("English, a missing language and an unlisted one give the same English text", () => {
+	for (const event of ["invite", "turn", "deadline"]) {
+		for (const hoursLeft of [0.5, 1, 5, 11.6]) {
+			const english = emailFor(event, { ...details, hoursLeft });
+			const line = notifyLine(event, { ...details, hoursLeft });
+			for (const lang of ["en", undefined, "fr"]) {
+				assert.deepEqual(emailFor(event, { ...details, hoursLeft, lang }), english, `${event} ${lang}`);
+				assert.equal(notifyLine(event, { ...details, hoursLeft, lang }), line, `${event} ${lang}`);
+			}
+		}
+	}
+	assert.equal(emailFor("turn", details).text, "It's your move against Bob\n\nOpen the game: https://chess.test/play/game-1\n\nTo stop these emails, unsubscribe: https://chess.test/unsubscribe?t=abc.def\n");
+});

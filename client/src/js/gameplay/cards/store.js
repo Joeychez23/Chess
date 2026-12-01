@@ -6,6 +6,8 @@
  *
  */
 
+const { localCard } = require("../../i18n/cards.js");
+
 const cards = { view: null, legal: [], you: null, result: null, cardGuyDue: false, hidden: false, catalog: {} }; // THE SAME OBJECT ALL GAME, flow.js & THE TABLE READ IT. hidden: CARD GUY'S FOG OF WAR KEEPS THE MOVES OUT OF legal, catalog: THE CARD FACES (cardsResponse)
 
 /**
@@ -16,8 +18,15 @@ const cards = { view: null, legal: [], you: null, result: null, cardGuyDue: fals
  */
 function takeResponse(r) {
 	if (!r?.view) { return []; }
-	Object.assign(cards, { view: r.view, legal: r.legal || [], you: r.you, result: r.result || null, cardGuyDue: Boolean(r.card_guy_due), hidden: Boolean(r.legal_hidden), catalog: r.catalog || {} });
+	Object.assign(cards, { view: r.view, legal: r.legal || [], you: r.you, result: r.result || null, cardGuyDue: Boolean(r.card_guy_due), hidden: Boolean(r.legal_hidden), catalog: localCatalog(r.catalog) });
 	return r.events || [];
+}
+
+// The catalog in the page's language (i18n/cards.js), so every reader of cards.catalog gets it
+function localCatalog(catalog) {
+	if (!catalog) { return {}; }
+	const local = Object.fromEntries(Object.entries(catalog).map(([key, card]) => [key, localCard(key, card)]));
+	return Object.keys(local).every((key) => local[key] === catalog[key]) ? catalog : local;
 }
 
 module.exports = { cards, takeResponse };

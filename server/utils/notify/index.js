@@ -14,6 +14,7 @@
 /* ---------------------------------------------------------------- */
 
 const config = require("../../config");
+const { LANGUAGES } = require("../games.js");
 
 const TURN_EMAIL_DELAY = 15 * 60 * 1000; // ms AFTER A MOVE BEFORE ITS TURN EMAIL GOES
 const TURN_EMAIL_GAP = 6 * 60 * 60 * 1000; // ms: AT MOST ONE TURN EMAIL PER GAME & PLAYER IN THIS TIME
@@ -63,7 +64,7 @@ function createNotify(overrides = {}) {
 	 */
 	async function pushAll(event, target, details) {
 		const { toPlayerId, gameId, opponentName } = details;
-		const payload = { title: "Chess", body: deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details) }), url: event == "invite" ? "/" : `/play/${gameId}`, tag: gameId };
+		const payload = { title: "Chess", body: deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details), lang: languageOf(target) }), url: event == "invite" ? "/" : `/play/${gameId}`, tag: gameId };
 		const subs = target.push_subs || [];
 		const results = await Promise.all(subs.map((sub) => deps.sendPush(sub, payload)));
 		const gone = subs.filter((sub, i) => results[i] == "gone").map((sub) => sub.endpoint);
@@ -74,7 +75,7 @@ function createNotify(overrides = {}) {
 	 * @description Emails the player's verified address, when email is on. The address is read from Auth0 now, never kept
 	 * @return {[boolean]} sent [true only when SES took it]
 	 */
-	async function mail(event, details) {
+	async function mail(event, details, lang) {
 		const { toPlayerId, gameId, opponentName } = details;
 		if (!config.emailEnabled) { return false; }
 		const token = deps.makeUnsubToken(toPlayerId);
@@ -83,7 +84,7 @@ function createNotify(overrides = {}) {
 		if (!to) { return false; }
 		const unsubscribeUrl = new URL(`unsubscribe?t=${encodeURIComponent(token)}`, config.clientUrl).href;
 		const gameUrl = new URL(event == "invite" ? "" : `play/${encodeURIComponent(gameId)}`, config.clientUrl).href;
-		const message = deps.emailFor(event, { opponentName, gameUrl, hoursLeft: hoursLeft(details), unsubscribeUrl });
+		const message = deps.emailFor(event, { opponentName, gameUrl, hoursLeft: hoursLeft(details), unsubscribeUrl, lang });
 		return (await deps.sendEmail({ to, ...message, unsubscribeUrl })) === true;
 	}
 
@@ -117,7 +118,7 @@ function createNotify(overrides = {}) {
 		lastTurnEmail.set(key, Date.now()); // HELD WHILE IT SENDS, SO TWO FIRES NEVER BOTH SEND
 		let sent = false;
 		try {
-			sent = await mail("turn", details);
+			sent = await mail("turn", details, languageOf(target));
 		} finally {
 			if (sent) { setTimeout(() => lastTurnEmail.delete(key), TURN_EMAIL_GAP).unref?.(); }
 			else { lastTurnEmail.delete(key); } // NOTHING WENT (NO ADDRESS, SES REFUSED OR THREW): THE NEXT MOVE MAY STILL EMAIL
@@ -142,7 +143,7 @@ function createNotify(overrides = {}) {
 			const caught = (send) => send.catch((err) => logFailure(event, err)); // AT ONCE, SO A LATER THROW HERE CAN'T LEAVE IT UNHANDLED
 			if (!looking && settings[`push_${event}`]) { sends.push(caught(pushAll(event, target, details))); }
 			if (event == "turn") { waitToMail(details); }
-			else if (!deps.isOnline(toPlayerId) && settings[`email_${event}`]) { sends.push(caught(mail(event, details))); }
+			else if (!deps.isOnline(toPlayerId) && settings[`email_${event}`]) { sends.push(caught(mail(event, details, languageOf(target)))); }
 			await Promise.all(sends); // ONE CHANNEL FAILING STILL SENDS THE OTHER
 		} catch (err) {
 			logFailure(event, err);
@@ -157,6 +158,13 @@ function createNotify(overrides = {}) {
  */
 function hoursLeft({ moveDeadline }) {
 	return moveDeadline ? (Number(moveDeadline) - Date.now() / 1000) / 3600 : undefined;
+}
+
+/**
+ * @description What a player's notifications are written in: their saved language, English when it isn't a listed one (#71)
+ */
+function languageOf(target) {
+	return LANGUAGES.includes(target?.settings?.language) ? target.settings.language : "en";
 }
 
 /**

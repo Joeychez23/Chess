@@ -103,7 +103,7 @@ describe("the menus' labels & link types", () => {
 	test("Play shows Settings to signed in players & says Login/Signup to guests", () => {
 		const page = read("src/js/pages/play/index.js");
 		assert.match(page, /optSettingsBtn\.parentElement\.hidden = !sessionUser/);
-		assert.match(page, /sessionUser \? "Logout" : "Login\/Signup"/);
+		assert.match(page, /sessionUser \? t\("Logout"\) : t\("Login\/Signup"\)/); // THROUGH t(): THE SAME WORDS IN ENGLISH (i18n)
 	});
 
 	test("Home & Settings leave the game the same way, a new tab leaves it running", () => {

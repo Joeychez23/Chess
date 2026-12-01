@@ -16,6 +16,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 const { InternalAuth } = require("../../auth/index.js");
+const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
@@ -54,6 +55,7 @@ let BLOCKED = false; // YOU HAVE BLOCKED THIS PLAYER (THE PROFILE'S blocked)
 let confirmBlock = false; // BLOCK NEEDS A SECOND PRESS
 let confirmTimer = null; // PUTS THE BUTTON BACK WHEN THE SECOND PRESS NEVER COMES
 
+startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 friendBtn.addEventListener("click", handleFriendButton);
@@ -70,7 +72,7 @@ startProfile();
 async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }
 
@@ -92,14 +94,14 @@ function pathUsername() {
  */
 async function loadProfile(username) {
 	const [profile, levels] = username ? await Promise.all([getProfile(USER_URL, username), botLevels()]) : [{ status: 404 }, null];
-	if (profile?.status == 404) { return showMissing(NOT_FOUND); }
-	if (profile?.status != 200) { return showMissing("Couldn't load this profile. Try again."); }
+	if (profile?.status == 404) { return showMissing(t(NOT_FOUND)); }
+	if (profile?.status != 200) { return showMissing(t("Couldn't load this profile. Try again.")); }
 	USERNAME = profile.username;
 	document.title = `${profile.username} // Chess`;
 	profileTitle.innerText = profile.username;
 	showRating(profile.rating);
-	friendRecord.innerText = `Friends // ${recordLine(profile.record?.friend)}`;
-	aiRecord.innerText = `AI // ${recordLine(profile.record?.ai)}`;
+	friendRecord.innerText = t("Friends // {record}", { record: recordLine(profile.record?.friend) });
+	aiRecord.innerText = t("AI // {record}", { record: recordLine(profile.record?.ai) });
 	drawChart(profile.rating_history || []);
 	listRecentGames(profile.recent_games || [], levels);
 	profileBoxes.hidden = false;
@@ -139,10 +141,10 @@ function showMissing(text) {
  */
 function showRating(rating) {
 	if (!rating) { return; }
-	profileRating.innerText = `Rating // ${rating.rating}${rating.provisional ? "?" : ""}`;
+	profileRating.innerText = t("Rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
 	profileRating.title = rating.provisional
-		? `Provisional until 10 rated games (${rating.rated_games} so far). Friend games change it, AI games don't`
-		: "Friend games change it, AI games don't";
+		? t("Provisional until 10 rated games ({count} so far). Friend games change it, AI games don't", { count: rating.rated_games })
+		: t("Friend games change it, AI games don't");
 	profileRating.hidden = false;
 }
 
@@ -185,7 +187,7 @@ function listRecentGames(games, levels) {
 		result.className = "label";
 		info.className = "spec gameInfo";
 		result.innerText = resultWord(game);
-		const tail = ` // ${game.player_color == "w" ? "White" : "Black"}${reasonText(game.reason)}`;
+		const tail = ` // ${game.player_color == "w" ? t("White") : t("Black")}${reasonText(game.reason)}`;
 		const name = game.opponent_name;
 		if (game.can_replay) {
 			row.href = `/replay/${encodeURIComponent(game.game_id)}`;
@@ -206,7 +208,7 @@ function listRecentGames(games, levels) {
 	});
 	recentList.replaceChildren(...rows);
 	noRecent.hidden = games.length > 0;
-	if (!games.length) { noRecent.innerText = "No finished games yet."; }
+	if (!games.length) { noRecent.innerText = t("No finished games yet."); }
 }
 
 /**
@@ -217,7 +219,8 @@ function listRecentGames(games, levels) {
  */
 function opponentText(game, levels) {
 	if (game.mode === "cards") { return "Chess Cards"; }
-	return game.ai ? `vs ${botName(levels, game.ai_level) || `AI // Level ${game.ai_level}`}` : `vs ${game.opponent_name || "Friend"}`;
+	const friend = game.opponent_name == "Deleted player" ? t("Deleted player") : game.opponent_name || t("Friend"); // THE SERVER'S NAME FOR A DELETED ACCOUNT, NO USERNAME HAS A SPACE
+	return game.ai ? `vs ${botName(levels, game.ai_level) || t("AI // Level {level}", { level: game.ai_level })}` : `vs ${friend}`;
 }
 
 /**
@@ -226,7 +229,7 @@ function opponentText(game, levels) {
  * @return {[string]} text [" // By Checkmate", " // Forfeit" or ""]
  */
 function reasonText(reason) {
-	const text = reasonLine(reason) || reason;
+	const text = reasonLine(reason) || t(reason || "", {}, "reason"); // NO LINE FOR A FORFEIT: ITS OWN WORD, IN THE PAGE'S LANGUAGE
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }
 
@@ -243,9 +246,9 @@ function reasonText(reason) {
 export function friendButton(friends, username) {
 	const listed = (list) => (list || []).some((friend) => String(friend.username).toLowerCase() == String(username).toLowerCase());
 	if (listed(friends?.friends)) { return null; }
-	if (listed(friends?.sent)) { return { text: "Request sent", action: null }; }
-	if (listed(friends?.received)) { return { text: "Accept request", action: "accept" }; }
-	return { text: "Add friend", action: "request" };
+	if (listed(friends?.sent)) { return { text: t("Request sent"), action: null }; }
+	if (listed(friends?.received)) { return { text: t("Accept request"), action: "accept" }; }
+	return { text: t("Add friend"), action: "request" };
 }
 
 /**
@@ -268,8 +271,8 @@ async function handleFriendButton() {
 	if (!FRIEND_ACTION) { return; }
 	friendBtn.disabled = true;
 	const response = await friendAction(USER_URL, FRIEND_ACTION, USERNAME);
-	const done = FRIEND_ACTION == "accept" ? `You and ${USERNAME} are now friends.` : `Friend request sent to ${USERNAME}.`;
-	profileNote.innerText = response?.status == 200 ? done : response?.message || "Couldn't reach the server. Try again."; // role="status": IT'S READ OUT
+	const done = FRIEND_ACTION == "accept" ? t("You and {name} are now friends.", { name: USERNAME }) : t("Friend request sent to {name}.", { name: USERNAME });
+	profileNote.innerText = response?.status == 200 ? done : tm(response?.message) || t("Couldn't reach the server. Try again."); // role="status": IT'S READ OUT
 	await drawFriendButton();
 	if (!friendBtn.hidden && !friendBtn.disabled) { friendBtn.focus(); } // A DISABLED OR HIDDEN BUTTON DROPS THE KEYBOARD'S PLACE
 }
@@ -284,7 +287,7 @@ async function handleFriendButton() {
  * @return {[string]} label ["Unblock" when blocked, else "Block"]
  */
 export function blockLabel(blocked) {
-	return blocked === true ? "Unblock" : "Block";
+	return blocked === true ? t("Unblock") : t("Block");
 }
 
 /**
@@ -302,8 +305,8 @@ function drawBlockButton() {
 async function handleBlockButton() {
 	if (!BLOCKED && !confirmBlock) { // FIRST PRESS
 		confirmBlock = true;
-		blockBtn.innerText = "Press again to block";
-		profileNote.innerText = `Block ${USERNAME}? They won't be able to chat with you, invite you or open your challenge links.`;
+		blockBtn.innerText = t("Press again to block");
+		profileNote.innerText = t("Block {name}? They won't be able to chat with you, invite you or open your challenge links.", { name: USERNAME });
 		clearTimeout(confirmTimer);
 		confirmTimer = setTimeout(function () {
 			if (!confirmBlock) { return; }
@@ -320,7 +323,7 @@ async function handleBlockButton() {
 	const response = await friendAction(USER_URL, action, USERNAME);
 	const done = response?.status == 200 || (action == "block" ? response?.status == 409 && /already/i.test(response.message || "") : response?.status == 404); // 409 ALREADY BLOCKED, 404 NOT BLOCKED (ANOTHER TAB GOT THERE FIRST): THE BUTTON FOLLOWS
 	if (done) { BLOCKED = action == "block"; }
-	profileNote.innerText = response?.status == 200 ? `${USERNAME} is ${BLOCKED ? "blocked" : "unblocked"}.` : response?.message || "Couldn't reach the server. Try again."; // role="status": IT'S READ OUT
+	profileNote.innerText = response?.status == 200 ? (BLOCKED ? t("{name} is blocked.", { name: USERNAME }) : t("{name} is unblocked.", { name: USERNAME })) : tm(response?.message) || t("Couldn't reach the server. Try again."); // role="status": IT'S READ OUT
 	drawBlockButton();
 	await drawFriendButton(); // BLOCKING ENDS THE FRIENDSHIP & ANY REQUEST
 	blockBtn.focus();

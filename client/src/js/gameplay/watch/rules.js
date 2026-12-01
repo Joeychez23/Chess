@@ -10,6 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { buildPositions } = require("../replay/positions.js"); // EVERY POSITION OF A GAME, WITH THE MOVE THAT LED TO IT
+const { t, tn } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (ENGLISH IN NODE)
 
 /* ---------------------------------------------------------------- */
 // Watch Step
@@ -46,7 +47,7 @@ function watchStep(shown, fetched) {
  * @return {[string]}
  */
 function watcherText(count) {
-	return count > 0 ? `${count} watching` : "";
+	return count > 0 ? tn("{count} watching", "{count} watching", count) : "";
 }
 
 /**
@@ -56,7 +57,7 @@ function watcherText(count) {
  * @return {[string]}
  */
 function watchTitle(white, black) {
-	return `${white || "Player"} vs ${black || "Player"}`;
+	return `${white || t("Player")} vs ${black || t("Player")}`;
 }
 
 /* ---------------------------------------------------------------- */

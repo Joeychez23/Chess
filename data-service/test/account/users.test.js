@@ -108,6 +108,24 @@ describe("POST /users/me/settings", () => {
 		await call("POST", "/users/me/settings", { as: alice, body: { status_display: "effects" } });
 		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { status_display: "effects" });
 	});
+
+	test("a listed language is saved and any other is refused", async () => {
+		for (const language of ["fr", "", 7, null]) {
+			const answer = await refused(["alice", "bob"], "POST", "/users/me/settings", { as: alice, body: { language } }, 400);
+			assert.equal(answer.message, "Invalid settings", String(language));
+		}
+		assert.equal(peek("user_db", "alice").settings, undefined);
+		const saved = await call("POST", "/users/me/settings", { as: alice, body: { language: "es" } });
+		assert.equal(saved.status, 200);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { language: "es" });
+	});
+
+	test("saving a language keeps the other settings", async () => {
+		const others = { chat: "quick", email_turn: true, email_invite: true, email_deadline: false, push_turn: false, push_invite: true, push_deadline: false };
+		await call("POST", "/users/me/settings", { as: alice, body: others });
+		assert.equal((await call("POST", "/users/me/settings", { as: alice, body: { language: "es" } })).status, 200);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").settings.S), { ...others, language: "es" });
+	});
 });
 
 /* ---------------------------------------------------------------- */

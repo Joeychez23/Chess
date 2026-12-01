@@ -8,6 +8,7 @@ const path = require("node:path");
 const dir = path.join(__dirname, "../../src/js/pages/unsubscribe");
 const source = fs.readFileSync(path.join(dir, "index.js"), "utf8");
 const html = fs.readFileSync(path.join(dir, "unsubscribe.html"), "utf8");
+const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const TOKEN = "cGxheWVyMQ.c2lnbmF0dXJl";
 
 function load(answer, search = `?t=${TOKEN}`) {
@@ -24,7 +25,8 @@ function load(answer, search = `?t=${TOKEN}`) {
 	const document = { getElementById: element };
 	const window = { location: { search, href: `https://chess.example/unsubscribe${search}` } };
 	const utils = { startNav() {}, showPageWhenDrawn() {} };
-	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : assert.fail(`unexpected require ${name}`);
+	const i18n = { t, startLanguage() {} }; // THE LANGUAGE NEEDS NO SIGN IN
+	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : assert.fail(`unexpected require ${name}`);
 	const code = source.replace(/^import .*$/gm, "");
 	new Function("require", "document", "window", "fetch", code)(fakeRequire, document, window, fetch);
 	const button = Object.values(elements).find((e) => e.listeners.click);

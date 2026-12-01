@@ -77,7 +77,7 @@ beforeEach(() => {
 	S.nextResponse = null;
 	S.turn = "b";
 	for (const k of Object.keys(S.game)) { delete S.game[k]; }
-	BTN.innerHTML = "";
+	BTN.textContent = "";
 });
 
 test("a card game won by taking the King shows its line under the result", () => {
@@ -131,7 +131,7 @@ test("Restart's other failures keep today's line & clear the replace", async () 
 	S.newCards.push({ status: 500 }, { status: 200, game_id: "g3" });
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
-	assert.equal(BTN.innerHTML, "Restart");
+	assert.equal(BTN.textContent, "Restart");
 	S.calls.length = 0;
 	await press();
 	assert.deepEqual(S.calls[0], ["newCards", false]);
@@ -141,11 +141,11 @@ test("Restart's 503 shows its line & leaves Restart as it was (still Forfeit & r
 	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
 	S.newCards.push({ status: 409, game_id: "open1", message: "AI game already open" }, { status: 503, message: "Your other game couldn't be closed. Try again." }, { status: 200, game_id: "g2" });
 	await press();
-	assert.equal(BTN.innerHTML, "Forfeit & restart");
+	assert.equal(BTN.textContent, "Forfeit & restart");
 	S.calls.length = 0;
 	await press();
 	assert.deepEqual(S.calls, [["newCards", true], ["status", "action", "Your other game couldn't be closed. Try again."]]);
-	assert.equal(BTN.innerHTML, "Forfeit & restart");
+	assert.equal(BTN.textContent, "Forfeit & restart");
 	S.calls.length = 0;
 	await press();
 	assert.deepEqual(S.calls, [["newCards", true], "stopFrames", ["go", "/play/g2"]]);
@@ -161,7 +161,7 @@ test("a 503 on a first press (no replace asked: the data service is down) is not
 	S.calls.length = 0;
 	await press();
 	assert.deepEqual(S.calls.filter((c) => c[0] === "newCards"), [["newCards", false]]);
-	assert.equal(BTN.innerHTML, "Forfeit & restart");
+	assert.equal(BTN.textContent, "Forfeit & restart");
 });
 
 test("a 409 without the open game's id (a save conflict, no other game open) is the plain failure, not the forfeit question", async () => {
@@ -171,7 +171,7 @@ test("a 409 without the open game's id (a save conflict, no other game open) is 
 	S.calls.length = 0;
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
-	assert.equal(BTN.innerHTML, "Restart");
+	assert.equal(BTN.textContent, "Restart");
 });
 
 /* ---- a rematch's chat ---- */

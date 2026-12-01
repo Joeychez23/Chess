@@ -7,9 +7,11 @@
  *
  */
 
+import { t } from "../../../i18n/index.js";
+
 const IDS = ["session", "log", "mail", "systems", "diag", "theme", "admin"];
 const TABBED = ["session", "log", "mail", "systems"]; // THE ONES WITH A FOOTER TAB
-const TITLES = { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL" };
+const TITLES = { session: t("SESSION"), log: t("LOG"), mail: t("MAIL"), systems: t("SYSTEMS"), diag: t("DIAGNOSTICS"), theme: t("THEME"), admin: t("ADMIN CONTROL") };
 const DESK = { x: 8, y: 16, w: 410, h: 202 }; // BETWEEN THE TOP BAR & THE FOOTER, & IN FROM THE SIDES: THE BEZEL HIDES THE GRID'S OUTER 8 px
 const MIN_W = 60, MIN_H = 40;
 const TITLE_H = 13;

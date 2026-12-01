@@ -17,10 +17,11 @@ import { nextPhase, bootLines, FAULT_MS, SPLASH_MS, LINE_MS } from "./boot.js";
 import { tabButtons, hit, nextFocus, keyAction, describe } from "./controls.js";
 import { IDS, TABBED, TITLES, open as openWin, close as closeWin, shown, front, at as winAt, move, resize, parts, thumbTo, page } from "./windows.js";
 import { SCREEN, NAMES } from "./screens/index.js";
+import { t } from "../../../i18n/index.js";
 export { uvToGrid, zoomDistance, isTap } from "./controls.js"; // FOR THE CALLERS THAT IMPORTED THEM FROM HERE
 
 const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move"];
-const HINT = ["Type help for commands.", "dim"]; // THE ONE LINE OF A BLANK OR EMPTIED CONSOLE
+const HINT = [t("Type help for commands."), "dim"]; // THE ONE LINE OF A BLANK OR EMPTIED CONSOLE
 
 // A storage read that falls back when the storage throws
 function attempt(fn, fallback) {
@@ -125,7 +126,7 @@ export function createMonitor(deps) {
 			const x = view.x + b.x - s.x, y = view.y + b.y - s.y;
 			return inside(view, x, y) && inside(view, x + b.w - 1, y + b.h - 1) ? { ...b, x, y } : { ...b, x, y, hidden: true };
 		});
-		return [...own, { id: "win:close", ...L.p.close, label: "Close", enabled: true }];
+		return [...own, { id: "win:close", ...L.p.close, label: t("Close"), enabled: true }];
 	}
 
 	const frontLayout = () => (front(term.wins) ? layout(front(term.wins)) : null);
@@ -198,7 +199,7 @@ export function createMonitor(deps) {
 		// Its first button in view
 		const first = winButtons(L).find((b) => b.enabled && !b.hidden && !b.id.startsWith("win:"));
 		focus = id === "session" ? "console" : first ? first.id : home();
-		say(`${NAMES[id]} window. ${SCREEN[id].speak(L.v)}`);
+		say(t("{name} window. {text}", { name: NAMES[id], text: SCREEN[id].speak(L.v) }));
 	}
 
 	// Closes a window: where it is & its size are kept, its ui & scroll reset; the focus goes to the new front window
@@ -207,7 +208,7 @@ export function createMonitor(deps) {
 		ui[id] = {};
 		scroll[id] = { x: 0, y: 0 };
 		if (id === "log") { follow = true; }
-		say(`${NAMES[id]} closed.`);
+		say(t("{name} closed.", { name: NAMES[id] }));
 		save();
 		focusOn(home(id));
 	}
@@ -420,7 +421,7 @@ export function createMonitor(deps) {
 			}
 			input = "";
 			cmd.confirm = null;
-			say("Cancelled.");
+			say(t("Cancelled."));
 		}
 		else if (action.type === "move") { focusOn("tab:session"); }
 		else { runInput(); }
@@ -447,7 +448,7 @@ export function createMonitor(deps) {
 					changed = true;
 				}
 				if ((term.gameId ?? null) !== (d.gameId ?? null)) {
-					record("New session opened.", "ink", null);
+					record(t("New session opened."), "ink", null);
 					term.gameId = d.gameId ?? null;
 					changed = true;
 				}
@@ -467,7 +468,7 @@ export function createMonitor(deps) {
 				if (prev.offline && !d.offline) { onlineAt = now(); }
 			}
 			if (d.offline && !(prev && prev.offline)) {
-				if (!prev) { record("Line fault.", "hot", "fault"); } // LATER DROPS COME THROUGH eventsFrom
+				if (!prev) { record(t("Line fault."), "hot", "fault"); } // LATER DROPS COME THROUGH eventsFrom
 				term.lines = [HINT];
 				input = "";
 				cmd.confirm = null;
@@ -501,7 +502,7 @@ export function createMonitor(deps) {
 			const L = frontLayout();
 			if (L) {
 				focus = home();
-				say(`${NAMES[L.id]} window. ${SCREEN[L.id].speak(L.v)}`);
+				say(t("{name} window. {text}", { name: NAMES[L.id], text: SCREEN[L.id].speak(L.v) }));
 			} else { focusOn(home()); }
 			show();
 		},

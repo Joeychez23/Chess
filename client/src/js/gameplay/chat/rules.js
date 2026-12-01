@@ -55,6 +55,17 @@ function addMessage(messages, message) {
 	return [...messages, message].slice(-CHAT_MAX_MESSAGES);
 }
 
+/**
+ * @description A message as its reader sees it: one of the quick messages in the reader's language (it is always sent in English),
+ * anything else exactly as it was typed, never looked up
+ * @param  {[string]} text [the message's text as the server sent it]
+ * @param  {[function]} t [i18n/index.js t, passed in so this file stays pure]
+ * @return {[string]} text
+ */
+function messageText(text, t) {
+	return QUICK_MESSAGES.includes(text) ? t(text) : text;
+}
+
 /* ---------------------------------------------------------------- */
 // Settings
 /* ---------------------------------------------------------------- */
@@ -145,4 +156,4 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, shown, unread, addMessage, canSend, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, shown, unread, addMessage, messageText, canSend, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };

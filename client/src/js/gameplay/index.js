@@ -43,6 +43,7 @@ const {
 } = require("./menu/index.js"); // The menu buttons' handlers & the friend game socket's handlers
 const { joinGame } = require("../socket/index.js"); // Friend games: the server pushes moves, forfeits & rematches
 const { showStatus, clearStatus, MESSAGE_TIME } = require("./status/index.js"); // The message area on the play page
+const { t } = require("../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { loadMoveList, addMoveListListeners } = require("./movelist/index.js");
 const { addMoveBoxListeners } = require("./movebox/index.js"); // The box for typed moves
 const { loadEvalBar, handleEvalBar } = require("./analysis/index.js");
@@ -152,7 +153,7 @@ async function startGame(view) {
 	if (!game.readOnly && !game.ai && game.response?.status == 200) { // A friend game
 		joinGame(game.GAME_ID, game.PLAYER_ID, socketHandlers); // The server pushes moves, forfeits & rematches (server/socket.js)
 	}
-	if (!game.gameOver && !game.readOnly) { optRestartBtn.innerHTML = "Forfeit"; } // play.html says Restart, what a game that's over offers
+	if (!game.gameOver && !game.readOnly) { optRestartBtn.textContent = t("Forfeit"); } // play.html says Restart, what a game that's over offers
 
 
 	// Just in case
@@ -269,7 +270,7 @@ async function startAiSlide() {
 	} catch (err) {
 		console.log(err);
 		game.aiTurn = false; // playAi already tried again: wait before asking again, not a new request every frame
-		showStatus("ai", "The AI isn't answering. Trying again…");
+		showStatus("ai", t("The AI isn't answering. Trying again…"));
 		game.aiTimer = setTimeout(function () {
 			if (game.ai && !game.gameOver && chessInst.turn() != game.playerColor) { // Still its turn (not restarted since)
 				game.aiTurn = true;
@@ -307,10 +308,10 @@ function fadeInOn3D() {
 			if (!holdFade) { return; }
 			// A card game has no 2D table (hands, piles, prompts): it waits for 3D, with the page shown meanwhile
 			if (game.cardGame) {
-				showStatus("view", "The 3D board is still loading.");
+				showStatus("view", t("The 3D board is still loading."));
 				return release();
 			}
-			showStatus("view", "3D board took too long to load. Showing 2D.", MESSAGE_TIME);
+			showStatus("view", t("3D board took too long to load. Showing 2D."), MESSAGE_TIME);
 			showView(VIEWS.TWO_D); // After the 3D switch still going: a board that comes up late is taken down before it's seen
 			release(); // Nothing on 3D yet: the 2D canvas is the board that's drawn
 		}, FADE_WAIT_MS);
@@ -320,7 +321,7 @@ function fadeInOn3D() {
 		// A touch-first device (Home's start is off there too): said, not a board that can't be played. Any other failure
 		// (no WebGL, a download) keeps the renderer's own line
 		if (on !== VIEWS.THREE_D && game.cardGame && !can3D()) {
-			showStatus("view", "Chess Cards needs 3D, which this device can't show.");
+			showStatus("view", t("Chess Cards needs 3D, which this device can't show."));
 		}
 		// Drawn: the "still loading" line goes
 		return on === VIEWS.THREE_D ? whenDrawn3D().then(function () { if (game.cardGame) { clearStatus("view"); } }) : null;
