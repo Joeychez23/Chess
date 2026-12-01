@@ -17,7 +17,7 @@ import { startYaw } from "./three.facing.js"; // Which way a piece faces
 export {
 	view, fileOf, rowOf, center, toCell, removePiece, shadeOnGround, requestRender, mount, whenDrawn, unmount, setCardTable
 } from "./three.mount.js";
-export { yawToward, yawSide, storedYaw, setYaw, faceTravel, setFacing } from "./three.facing.js";
+export { yawToward, yawSide, storedYaw, setYaw, faceTravel, setFacing, turnTo } from "./three.facing.js";
 import { createPiece, updateShadow } from "./board/pieces.js";
 import { orientLabels } from "./board/board.js";
 import { pileSpots } from "./cardTable/takenPiles.js"; // Where the taken pieces stand on the desk
@@ -92,6 +92,7 @@ function settle(mesh, spot) {
 	mesh.userData.spot = spot.key;
 	mesh.userData.ground = pileY();
 	mesh.userData.yaw = undefined;
+	mesh.userData.turn = null; // A FACING TURN STILL RUNNING (turnTo) WOULD TURN IT OFF ITS SPOT
 	mesh.position.set(spot.x, mesh.userData.ground, spot.z);
 	mesh.rotation.y = spot.yaw;
 	updateShadow(mesh);
@@ -271,6 +272,7 @@ export function setTaken(captures, playerColor) {
 		view.taken.set(spot.key, arrived);
 		arrived.userData.spot = spot.key;
 		arrived.userData.yaw = undefined;
+		arrived.userData.turn = null; // AS settle()
 		arrived.rotation.y = spot.yaw;
 		animate(arrived, spot.x, spot.z, { y1: pileY(), arc: CELL_SIZE * 1.5, delay, duration, onEnd: () => settle(arrived, spot) });
 	}

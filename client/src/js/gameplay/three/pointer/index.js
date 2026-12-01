@@ -4,7 +4,7 @@ import { setRoomSide } from "../camera/index.js";
 import { liftHeld } from "../board/motion.js";
 import { hoverTile } from "./tileHover.js";
 import { hoverOn, cameraFree } from "./hoverRules.js";
-import { MIN_DISTANCE, MAX_DISTANCE, MAX_TILT, BOARD_SIZE, DRAG_PX, DRAG_HOLD_MS, isDrag } from "../constants.js";
+import { MIN_DISTANCE, MAX_DISTANCE, MAX_TILT, BOARD_SIZE, DRAG_PX, DRAG_HOLD_MS, isDrag, DAMPING, REDUCE } from "../constants.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { MOUSE, TOUCH } from "three";
 import { dismissHint } from "../hint.js";
@@ -67,6 +67,9 @@ export function createControls(camera, canvas) {
 	// The camera looks at a point on the board, so panning can't lose it (cursor is the origin). A Chess Cards game at a
 	// narrow window looks past its far edge: camera/index.js resize widens this
 	controls.maxTargetRadius = BOARD_SIZE / 2;
+	// An orbit or pan let go glides on and slows (frame() runs the update). Reduced motion: it stops dead
+	controls.enableDamping = !REDUCE.matches;
+	controls.dampingFactor = DAMPING;
 	controls.addEventListener("start", function () {
 		view.controlsActive = true;
 		view.cameraTurn = null; // The player took the camera mid flip
@@ -102,6 +105,17 @@ export function createControls(camera, canvas) {
 		}
 	});
 	return controls;
+}
+
+/**
+ * @description Drops the glide a drag let go left in the controls, so a scripted camera move (a flip, a reset, a zoom,
+ * placeCamera) isn't pushed off by it. No controls: nothing
+ */
+export function stopGlide() {
+	if (!view || !view.controls) { return; }
+	// shortcut: private OrbitControls fields (three 0.187), recheck on a three upgrade
+	view.controls._sphericalDelta.set(0, 0, 0);
+	view.controls._panOffset.set(0, 0, 0);
 }
 
 // The controls own the pointer from here. The first camera move also dismisses the controls hint
@@ -187,6 +201,7 @@ function followCard(x, y) {
 // A held piece past the drag threshold follows the pointer (dragHeld). Before gameplay/input's mousemove / touchmove,
 // so its square lookup skips the piece too
 export function onPointerMove(e) {
+	view.pointerType = e.pointerType; // A mouse moved but not yet pressed is one too (rehover)
 	view.pointerAt = { x: e.clientX, y: e.clientY };
 	glassDrag(e); // A press held on the zoomed glass drags a terminal window, a finger's too
 	// Touch has no hover, a drag is the camera's. A picked piece that only floats (no press down) leaves the mouse its

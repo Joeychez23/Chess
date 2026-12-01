@@ -14,6 +14,7 @@ export const glassCentre = new Vector3(), glassSize = new Vector3(), glassScale 
 let idle = true;
 export const monitorIdle = () => idle;
 export function setIdle(value) { idle = value; } // false: AT THE MONITOR
+export function stopGlide() {} // pointer/index.js's: NO DAMPED GLIDE HERE
 
 export function turnRoom(group, angle) { group.rotation.y = angle; }
 export const zoomDistance = () => 10;

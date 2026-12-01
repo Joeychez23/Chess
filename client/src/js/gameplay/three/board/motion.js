@@ -1,7 +1,7 @@
 // Owns 3D piece holding and motion behavior
 import {
-	view, requestRender, place, setYaw, storedYaw, center, fileOf, rowOf, yawSide, yawToward, squareUnder, raycaster, table, tablePoint,
-	toCell, shadeOnGround, faceTravel, removePiece, addPiece, slotOf, homeYaw, setFacing
+	view, requestRender, place, storedYaw, center, fileOf, rowOf, yawSide, yawToward, squareUnder, raycaster, table, tablePoint,
+	toCell, shadeOnGround, faceTravel, removePiece, addPiece, slotOf, homeYaw, setFacing, turnTo
 } from "../index.js";
 import { LIFT_HEIGHT, CELL_SIZE, HOP_HEIGHT, SINK_DEPTH } from "../constants.js";
 import { updateShadow, setOpacity } from "./pieces.js";
@@ -48,9 +48,11 @@ export function putDownHeld() {
 	if (!held) { return; }
 	const { mesh } = held;
 	if ([...view.anims].some((anim) => anim.mesh === mesh) || view.pieces.get(mesh.userData.square) !== mesh) { requestRender(); return; }
+	const yaw = mesh.rotation.y; // place() SNAPS A KNIGHT THAT HASN'T MOVED TO ITS START YAW: TURN BACK FROM WHERE IT'S DRAWN
 	place(mesh, mesh.userData.square);
-	// A drag may have turned it.
-	setYaw(mesh, storedYaw(mesh), false);
+	mesh.rotation.y = yaw;
+	// A drag may have turned it: it turns back.
+	turnTo(mesh, storedYaw(mesh));
 	requestRender();
 }
 
@@ -64,10 +66,10 @@ export function liftHeld() {
 	// a knight sideways off its file (2D drawKnight), any other piece forward or back off its rank (2D drawPiece).
 	if (mesh.userData.type === "n") {
 		const dx = at ? at.x - center(fileOf(square)) : 0;
-		setYaw(mesh, Math.abs(dx) > CELL_SIZE / 2 ? yawSide(dx > 0) : storedYaw(mesh), false);
+		turnTo(mesh, Math.abs(dx) > CELL_SIZE / 2 ? yawSide(dx > 0) : storedYaw(mesh));
 	} else {
 		const dz = at ? at.z - center(rowOf(square)) : 0;
-		setYaw(mesh, Math.abs(dz) > CELL_SIZE / 2 ? yawToward(dz < 0) : storedYaw(mesh), false);
+		turnTo(mesh, Math.abs(dz) > CELL_SIZE / 2 ? yawToward(dz < 0) : storedYaw(mesh));
 	}
 	updateShadow(mesh);
 	requestRender();
@@ -188,8 +190,8 @@ export function animateMove(from, to, promotion, taken) {
 	const knight = type === "n";
 	// A Chess Cards drop already stands on `to` (dropHeld): no hop in place, and no wait for one.
 	const landed = mesh.position.y === 0 && mesh.position.x === center(fileOf(to)) && mesh.position.z === center(rowOf(to));
-	// It turns as it starts sliding, like the 2D board.
-	faceTravel(mesh, from, to);
+	// It turns as it starts sliding, like the 2D board: after the same delay as the slide (a knight's pause before its hop).
+	faceTravel(mesh, from, to, landed ? 0 : slideDelay(knight));
 	const moves = [slide(mesh, to, { hop: knight && !landed, delay: landed ? 0 : slideDelay(knight), onEnd: function () {
 		if (promotion && type === "p") {
 			removePiece(mesh);

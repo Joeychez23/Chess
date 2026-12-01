@@ -95,7 +95,7 @@ test("three/index.js answers as it did, with the mount and the facing in their o
 		"pressTableButton", "raycaster", "relayPlaques", "removePiece", "requestRender", "resetCamera", "rowOf", "setCardTable", "setFacing",
 		"setHeld", "setLabels", "setMonitor", "setPickable", "setPromotion", "setSide", "setTaken", "setYaw", "shadeOnGround",
 		"showTableButtons", "slotOf", "spherical", "squareUnder", "stopMotion", "storedYaw", "syncFromBoard", "syncStatuses", "table", "tablePoint",
-		"toCell", "toggleCardPile", "unmount", "view", "whenDrawn", "yawSide", "yawToward",
+		"toCell", "toggleCardPile", "turnTo", "unmount", "view", "whenDrawn", "yawSide", "yawToward",
 	]);
 });
 
@@ -118,7 +118,7 @@ test("three/pointer/ answers as pointer.js did, with the card and monitor picks 
 	checkSplit("three/pointer/index.js", subFilesOf("three/pointer/index.js", "pointer"), [
 		"PROMOTION_DEAD_ZONE", "PROMOTION_DEAD_ZONE_TOUCH", "createControls", "enterMonitor", "focusMonitor", "hoverBoard", "inPromotionDeadZone",
 		"leaveMonitor", "monitorIdle", "monitorInput", "monitorState", "onClick", "onKeyDown", "onMonitorShow", "onPointerDown", "onPointerLeave",
-		"onPointerMove", "onPointerUp", "onTouchTap", "onWheel", "rehover", "rehoverPlaque", "setMonitor",
+		"onPointerMove", "onPointerUp", "onTouchTap", "onWheel", "rehover", "rehoverPlaque", "setMonitor", "stopGlide",
 	]);
 });
 

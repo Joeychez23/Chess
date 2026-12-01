@@ -135,7 +135,7 @@ export function currentView() {
  * @description Reset View: the 3D camera back to its default for the side the player looks from. Does nothing on 2D
  */
 export function resetCamera() {
-	if (rendererState.state.board3D) { rendererState.state.board3D.resetCamera(game.viewColor); }
+	if (rendererState.state.board3D) { rendererState.state.board3D.resetCamera(game.viewColor, true); } // Glides there
 }
 
 /* ---------------------------------------------------------------- */
