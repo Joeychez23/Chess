@@ -99,6 +99,7 @@
 			<div class="box boxBaize" id="uxBox">
 				<div class="boxHead"><h2 class="label">User Experience</h2><span class="spec">No. 04</span></div>
 				<p class="boxText">How Chess Cards shows a piece's statuses: as effects on the piece, or as badges beside it. You can also switch it from the game's menu.</p>
+				<p class="boxText">Chat in friend games: on, quick messages only (Good luck, Good game...), or off. It saves as soon as you pick.</p>
 				<div class="field fieldStack boxBottom">
 					<select id="statusDisplay" aria-label="Status display">
 						<option value="effects" selected>Status display: Effects</option>
@@ -107,19 +108,34 @@
 					<button class="btn btnCream" id="saveUx" type="button">Save</button>
 				</div>
 				<p class="spec note" id="uxNote" role="status"></p>
+				<div class="field fieldStack">
+					<select id="chatSetting" aria-label="Chat">
+						<option value="on" selected>Chat: On</option>
+						<option value="quick">Chat: Quick messages only</option>
+						<option value="off">Chat: Off</option>
+					</select>
+				</div>
+				<p class="spec note" id="chatSettingNote" role="status"></p>
 			</div>
 			<div class="box boxMaple" id="friendsBox">
 				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 05</span></div>
 				<p class="boxText">Add friends, answer their requests and challenge them from the Friends box on Home.</p>
 				<a class="btn btnLine boxBottom" href="/#friends">Go to Friends</a>
 			</div>
+			<div class="box boxBaize" id="blockedBox">
+				<div class="boxHead"><h2 class="label">Blocked players</h2><span class="spec">No. 06</span></div>
+				<p class="boxText">Players you blocked can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.</p>
+				<p id="noBlocked">Loading...</p>
+				<ul id="blockedList" class="blockedList" aria-label="Blocked players"></ul>
+				<p class="spec note" id="blockedNote" role="status"></p>
+			</div>
 			<div class="box boxMaple" id="closedBox">
-				<div class="boxHead"><h2 class="label">Closed games</h2><span class="spec">No. 06</span></div>
+				<div class="boxHead"><h2 class="label">Closed games</h2><span class="spec">No. 07</span></div>
 				<p class="boxText">Your finished games will be here, ready to go through move by move once game analysis is added.</p>
 				<p class="spec boxBottom">Coming soon</p>
 			</div>
 			<div class="box boxWalnut" id="deleteBox">
-				<div class="boxHead"><h2 class="label">Delete my account</h2><span class="spec">No. 07</span></div>
+				<div class="boxHead"><h2 class="label">Delete my account</h2><span class="spec">No. 08</span></div>
 				<p class="boxText">Deletes your sign in, forfeits your open games, cancels and declines your invites, removes you from your friends' lists, deletes your game lists, settings and rating, frees your username, and signs you out. Finished friend games stay for your opponents, with your name replaced by "Deleted player". This can't be undone.</p>
 				<div class="actions boxBottom">
 					<button class="btn btnLine" id="deleteData" type="button">Delete my account</button>

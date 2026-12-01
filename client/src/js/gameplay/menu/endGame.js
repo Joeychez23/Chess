@@ -13,6 +13,7 @@ const { setUnavailable, setFill, stopFill, isBusy, fillThenGo } = require("../..
 const { monitorState3D } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE GAME ENDED, SHARED WITH HOME'S FINISHED GAMES
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { startChat, stopChat } = require("../chat/index.js"); // A REMATCH'S CHAT IS THE NEW GAME'S (chat/index.js IMPORTS menu/index.js, NOT require: THIS LOADS IT MID-CYCLE)
 import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
 import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
 
@@ -320,8 +321,10 @@ export async function loadRematch(newGameId) {
 	optBtn.style.display = "none"
 	setRestartLoading(0.5); // "Loading" & THE FILL (THE MENU IS OPEN AFTER A GAME ENDS), "Forfeit" WHEN THE SLIDE IS DONE
 	clearStatus("connection"); // THE NEW SOCKET REPORTS ITS OWN
+	stopChat(); // THE OLD GAME'S CHAT GOES BEFORE THE NEW ROOM'S SOCKET CAN DELIVER A MESSAGE TO IT
 	joinGame(game.GAME_ID, game.PLAYER_ID, socketHandlers); // NEW GAME'S ROOM
 	await loadNewBoard(fromPieces);
+	if (game.response?.chat === true) { startChat({ gameId: game.GAME_ID, playerColor: game.response.player_color, opponentName: game.response.opponent_name }); }
 }
 
 /* ---------------------------------------------------------------- */

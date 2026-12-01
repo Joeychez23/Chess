@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite } = require("../../db/index.js");
+const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite, blockedEither } = require("../../db/index.js");
 const {
 	playerInGame, playerColor, inviterId, playerName, gameOpen, gamePending, openSeat, startParams, newStartParams, pickSides, isId,
 	DAYS_PER_MOVE, OPEN_SEAT,
@@ -20,6 +20,9 @@ const gameShared = require("./game.shared.js");
 
 // An invite's screenname from Auth0 (usernames are 3 - 20)
 const NAME_LENGTH = 50;
+// A block either way (#111): the blocked player is never told, so these say nothing about why
+const BLOCKED_INVITE = "You can't invite this player";
+const BLOCKED_GAME = "This game isn't open to you";
 
 /* ---------------------------------------------------------------- */
 // Invite (POST)
@@ -46,6 +49,7 @@ async function inviteGame(req, res) {
 	}
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
+	if (await blockedEither(req.player.id, opponent_id)) { return refuse(req, res, 403, BLOCKED_INVITE); }
 
 	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators);
 	// Random is drawn now, the invite says "You play black (random)"
@@ -109,6 +113,7 @@ async function getChallenge(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't join"); }
 	const gameData = (await retrieveGame(req.params.gameId, true)).game_data;
 	if (!gameData?.challenge) { return res.json({ status: 404, message: "Game data not found" }); }
+	if (await blockedEither(req.player.id, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 	const seat = openSeat(gameData);
 	return res.json({
 		status: 200,
@@ -140,6 +145,7 @@ async function joinGame(req, res) {
 	const playerId = req.player.id;
 	if (playerInGame(req.player, gameData) && gameOpen(gameData)) { return res.json({ ...response, forfeited: null, dropped_invites: [] }); }
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "That's your own link"); }
+	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 	const seat = openSeat(gameData);
 	if (!seat) { return refuse(req, res, 409, "Game is taken"); }
 
@@ -185,6 +191,7 @@ async function acceptGame(req, res) {
 	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
 	if (!gamePending(gameData)) { return refuse(req, res, 409, "Invite was already answered"); }
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "Only the invited player can accept"); }
+	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 
 	// One friend game at a time
 	const current = await gameShared.currentGame(playerId, false);

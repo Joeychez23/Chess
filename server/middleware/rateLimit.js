@@ -125,6 +125,12 @@ const SETTINGS_LIMITS = {
 	settingsSession: { burst: 10, refillMs: 6 * 1000 },
 };
 
+// Chat reports, a report_db write each with the messages around it
+const REPORT_LIMITS = {
+	// A signed in player: 5 at once, then 1 every 2 minutes (5 in 10 minutes)
+	reportSession: { burst: 5, refillMs: 2 * 60 * 1000 },
+};
+
 // Every limit above, for the sweep
 const ALL_LIMITS = [
 	NEW_GAME_LIMITS,
@@ -140,6 +146,7 @@ const ALL_LIMITS = [
 	ACCOUNT_DELETE_LIMITS,
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
+	REPORT_LIMITS,
 ];
 
 // Buckets kept per limit; full ones are dropped first
@@ -300,6 +307,11 @@ const limitSettings = limiter(SETTINGS_LIMITS, "Settings", "settings saves", (re
 	settingsSession: `user:${req.user.user_id}`,
 }));
 
+// POST /api/chess/game/:gameId/report. After requireAuth
+const limitReports = limiter(REPORT_LIMITS, "Report", "reports", (req) => ({
+	reportSession: `user:${req.user.user_id}`,
+}));
+
 /* ---------------------------------------------------------------- */
 // Take Tokens
 /* ---------------------------------------------------------------- */
@@ -312,7 +324,7 @@ const limitSettings = limiter(SETTINGS_LIMITS, "Settings", "settings saves", (re
  * @param  {[number]} now [epoch ms]
  * @param  {[object]} limits [NEW_GAME_LIMITS (new games, the default), LOGIN_LIMITS, SIGNUP_LIMITS, FORGOT_LIMITS,
  * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, PROFILE_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
- * STATUS_DISPLAY_LIMITS or SETTINGS_LIMITS]
+ * STATUS_DISPLAY_LIMITS, SETTINGS_LIMITS or REPORT_LIMITS]
  * @return {[object]} result [{ ok: true } | { ok: false, limit (the empty one), retryMs (until it has a token),
  * log (first refusal this minute) }]
  */
@@ -444,6 +456,7 @@ module.exports = {
 	limitAccountDeletes,
 	limitStatusDisplay,
 	limitSettings,
+	limitReports,
 	takeTokens,
 	ipKey,
 	resetLimits,
@@ -460,4 +473,5 @@ module.exports = {
 	FRIEND_LIMITS,
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
+	REPORT_LIMITS,
 };

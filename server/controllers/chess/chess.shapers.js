@@ -10,9 +10,12 @@
 // Global
 /* ---------------------------------------------------------------- */
 
+const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
 const { isColor, newStartParams } = require("../../utils/games.js");
-const { gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+
+const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
 
 /* ---------------------------------------------------------------- */
 // Games
@@ -51,6 +54,8 @@ function playerGame(response, playerId) {
 		b_piece: gameData.b_piece,
 		// Whether anyone signed in can watch it (the game menu's Copy Watch Link)
 		watchable: watchable(gameData),
+		// Whether the players can chat (the Chat tab): chat is switched on & it's a friend chess game that was accepted
+		chat: config.chatEnabled && chatAllowed(gameData),
 		...gameState(gameData),
 		message: response.message,
 	};
@@ -196,10 +201,10 @@ function readStartParams(body, fen) {
 
 /**
  * @description The settings a request saves (the settings page's Default start settings)
- * @param  {[object]} body [req.body, { ai_level, ai_color, friend_color, status_display }]
+ * @param  {[object]} body [req.body, { ai_level, ai_color, friend_color, status_display, chat }]
  * @return {[object]} settings [{ ai_level (600 - 3200 in steps of 100, anything else is the default level),
  * ai_color, friend_color ("alternate" | "random" | "w" | "b", anything else is Alternate),
- * status_display ("effects" | "badges", anything else is Effects) }]
+ * status_display ("effects" | "badges", anything else is Effects), chat ("on" | "quick" | "off", anything else is On) }]
  */
 function readSettings(body) {
 	return {
@@ -207,6 +212,7 @@ function readSettings(body) {
 		ai_color: readColor(body?.ai_color),
 		friend_color: readColor(body?.friend_color),
 		status_display: isStatusDisplay(body?.status_display) ? body.status_display : "effects",
+		chat: isChatSetting(body?.chat) ? body.chat : "on",
 	};
 }
 
@@ -217,6 +223,15 @@ function readSettings(body) {
  */
 function isStatusDisplay(value) {
 	return value === "effects" || value === "badges";
+}
+
+/**
+ * @description Who a player chats with: everyone in their friend games, quick messages only, or nobody
+ * @param  {[string]} value [a chat setting]
+ * @return {[boolean]} known
+ */
+function isChatSetting(value) {
+	return CHAT_SETTINGS.includes(value);
 }
 
 /**
@@ -243,5 +258,5 @@ function userSettings(userData) {
 module.exports = {
 	playerGame, gameResponse, gameState, readOpening, aiLevel,
 	gameSummary, openGame, receivedInvites,
-	readStartParams, readSettings, isStatusDisplay, userSettings,
+	readStartParams, readSettings, isStatusDisplay, isChatSetting, userSettings,
 };

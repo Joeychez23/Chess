@@ -3,7 +3,7 @@ const { game, OVERRIDE_REMOTE_ONLY } = require("../state/index.js"); // THE GAME
 const { isCameraGesture, onCardPick } = require("../renderer/index.js"); // IS A TOUCH A 3D CAMERA GESTURE, THE 3D PROMOTION CARD PICK
 const { validateMove, refreshData } = require("../moves/index.js"); // SENDS THE PLAYER'S MOVE, RESETS THE BOARD TO A SERVER GAME
 const { openMenu } = require("../menu/index.js"); // REMOTE-ONLY MODE OPENS THE MENU
-const { menuItems, itemForKey } = require("../../pages/utils/nav.js"); // THE MENU'S ITEMS, READ FROM THE PAGE
+const { menuItems, itemForKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ITEMS, READ FROM THE PAGE. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js"); // A MOVE MADE NOW IS QUEUED (THE OPPONENT'S TURN), NOT PLAYED
 const { promotionPick } = require("../premove/clicks.js"); // WHETHER THE OPEN PICKER'S PIECE QUEUES A PREMOVE, IS DROPPED OR SENDS THE PLAYER'S MOVE
 const { CARD_ORDER, nextCard } = require("../three/cardLayout.js"); // THE PROMOTION CARDS' ORDER & HOW THE ARROWS WALK THEM (NO three.js IN IT: THE 3D CHUNK STAYS LAZY)
@@ -90,6 +90,7 @@ export function clearRemoteSelection() {
  * (handleCanvasClick), opens the menu or presses the selected menu button
  */
 export async function handleKeyPress(e) {
+	if (typedIn(e.target)) { return; } // TYPED IN A TEXT BOX (THE CHAT'S)
 	if (handleCardKey(e)) { return; } // A PROMOTION CARD'S KEY
 	e.preventDefault();
 	e.stopPropagation();

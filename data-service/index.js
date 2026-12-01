@@ -20,6 +20,7 @@ const { checkTables } = require("./db/index.js");
 const gameRoutes = require("./routes/gameRoutes.js");
 const userRoutes = require("./routes/userRoutes.js");
 const sessionRoutes = require("./routes/sessionRoutes.js");
+const reportRoutes = require("./routes/reportRoutes.js");
 
 const BODY_LIMIT = "16kb"; // THE BIGGEST REAL BODY IS A FEW HUNDRED BYTES
 const CARDS_BODY_LIMIT = "640kb"; // A CARD GAME'S ENGINE STATE, UP TO 300 000 BYTES (controllers/game/game.shared.js CARDS_STATE_BYTES). IT TRAVELS AS A JSON STRING INSIDE THE BODY, SO EVERY " IN IT COSTS 2 BYTES: TWICE THE CAP, PLUS THE OTHER FIELDS
@@ -57,6 +58,7 @@ app.get("/health/tables", async (req, res) => { // SIGNED, NO PLAYER: THE CHESS 
 app.use(readPlayer); // req.player: THE SIGNED IN PLAYER OR GUEST THE CHESS SERVER FORWARDED
 app.use("/games", gameRoutes);
 app.use("/users", userRoutes);
+app.use("/reports", reportRoutes); // CHAT REPORTS, ADMINS ONLY (#110)
 app.use("/session", sessionRoutes); // SIGNING IN, REFRESHING & SIGNING OUT: ONLY THIS SERVICE CAN MAKE A SESSION TOKEN (#252)
 app.use((req, res) => refuse(req, res, 404, "No such action"));
 

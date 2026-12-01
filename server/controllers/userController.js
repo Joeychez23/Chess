@@ -10,6 +10,7 @@
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
 const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
+const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
@@ -36,7 +37,7 @@ async function getUser(req, res) {
  * @return {[object]} response [{ status, settings (as saved), message }]
  */
 async function saveSettings(req, res) {
-	const { status_display, ...settings } = readSettings(req.body); // NOT status_display: IT HAS ITS OWN ROUTE, SENDING IT HERE WOULD OVERWRITE THE SAVED ONE
+	const { status_display, chat, ...settings } = readSettings(req.body); // NOT status_display OR chat: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
 	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
 }
@@ -58,6 +59,18 @@ function checkStatusDisplay(req, res, next) {
  */
 async function saveStatusDisplay(req, res) {
 	const settings = { status_display: req.body.status_display };
+	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
+}
+
+/**
+ * @description The Chat setting (the settings page's User Experience box): who can chat with the player in their friend games
+ * @param  {[object]} req.body [{ chat: "on" | "quick" (quick messages only) | "off" }]
+ * @return {[object]} response [{ status, settings: { chat } (as saved), message } | { status: 400, message }]
+ */
+async function saveChatSetting(req, res) {
+	if (!isChatSetting(req.body?.chat)) { return res.status(400).json({ status: 400, message: "Invalid chat setting" }); }
+	const settings = { chat: req.body.chat };
 	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
 }
@@ -97,7 +110,8 @@ async function searchPlayers(req, res) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Home's Friends box. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home or in a friend game
- * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }] }]
+ * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }],
+ * blocked: [{ username }] (the players they blocked) }]
  */
 async function getFriends(req, res) {
 	const response = await retrieveFriends();
@@ -107,13 +121,14 @@ async function getFriends(req, res) {
 		status: 200,
 		friends: response.friends.map(({ player_id, username, watch_game_id }) => ({ username, online: isOnline(player_id), watch_game_id: watch_game_id || null })),
 		sent: names(response.sent),
-		received: names(response.received)
+		received: names(response.received),
+		blocked: names(response.blocked || [])
 	});
 }
 
 /**
  * @description One friend action on the player holding a username, then both players' tabs redraw (socket "friends")
- * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove"]
+ * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock"]
  * @return {[function]} route [req.body: { username }, answers { status, message }]
  */
 function friendAction(action) {
@@ -153,4 +168,4 @@ async function deleteUserData(req, res) {
 }
 
 
-module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };
+module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };

@@ -36,7 +36,7 @@ test("reasonLine gives the line, or \"\" for a forfeit, null, an unknown word or
 
 /* ---- endGame.js on stubs ---- */
 
-const el = () => ({ innerText: "", innerHTML: "", textContent: "", hidden: false, style: {}, parentElement: { hidden: false }, closest: () => ({ parentElement: {} }) });
+const el = () => ({ innerText: "", innerHTML: "", textContent: "", hidden: false, style: {}, parentElement: { hidden: false }, closest: () => ({ parentElement: { prepend() {}, insertBefore() {} }, contains: () => false }) });
 const S = globalThis.__F10 = { calls: [], game: {}, turn: "b", newCards: [], forfeit: [], els: {} };
 global.document = { getElementById: (id) => (S.els[id] = S.els[id] || el()), activeElement: null };
 const BTN = S.restartBtn = el();
@@ -46,15 +46,16 @@ const STUBS = {
 	"../cards/api.js": "const S = globalThis.__F10; export async function newCardsGame(url, color, level, replace) { S.calls.push(['newCards', replace]); return S.newCards.shift(); }",
 	"../draw/index.js": "export function handleInitialData() {}",
 	"../animate/index.js": "export function getRestartPieces() {} export function startRestartSlide() {}",
-	"../moves/index.js": "export async function setInitialData() {} export async function refreshData() {}",
+	"../moves/index.js": "const S = globalThis.__F10; export async function setInitialData() { if (S.nextResponse) { S.game.response = S.nextResponse; } } export async function refreshData() {}",
 	"../../auth/index.js": "export class InternalAuth {}",
-	"../../socket/index.js": "export function joinGame() {} export function leaveGame() {}",
+	"../../socket/index.js": "const S = globalThis.__F10; export function joinGame(id) { S.calls.push(['join', id]); } export function leaveGame() {}",
 	"../status/index.js": "const S = globalThis.__F10; export const MESSAGE_TIME = 1; export function showStatus(slot, text) { S.calls.push(['status', slot, text]); } export function clearStatus() {}",
 	"../../pages/utils/confirm.js": "export function confirmPress() { return true; }",
 	"../../pages/utils/menuItem.js": "const S = globalThis.__F10; export function setUnavailable() {} export function setFill() {} export function stopFill() {} export function isBusy() { return false; } export function fillThenGo(btn, href) { S.calls.push(['go', href]); }",
 	"../renderer/index.js": "export function monitorState3D() { return 'off'; }",
 	"../premove/index.js": "export function clearPremove() {}",
-	"./index.js": "const S = globalThis.__F10; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, nav = {}, optResumeBtn = {}, optHomepageBtn = {}, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, socketHandlers = {}, optExitBtn = {}; export function moveInFlight() { return false; }",
+	"../chat/index.js": "const S = globalThis.__F10; export function startChat(options) { S.calls.push(['startChat', options]); } export function stopChat() { S.calls.push('stopChat'); }",
+	"./index.js": "const S = globalThis.__F10; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, nav = { toggleNav() {} }, optResumeBtn = { parentElement: {} }, optHomepageBtn = { closest: () => ({}) }, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, socketHandlers = {}, optExitBtn = {}; export function moveInFlight() { return false; }",
 	"./offers.js": "const S = globalThis.__F10; export function showGameOver(r) { S.calls.push('gameOver'); } export const optTakebackBtn = {}, optDrawBtn = {};",
 };
 const IS_END_GAME = (url) => url && url.endsWith("/gameplay/menu/endGame.js");
@@ -73,6 +74,7 @@ const press = () => endGame.handleRestart({ preventDefault() {}, stopPropagation
 
 beforeEach(() => {
 	S.calls.length = S.forfeit.length = S.newCards.length = 0;
+	S.nextResponse = null;
 	S.turn = "b";
 	for (const k of Object.keys(S.game)) { delete S.game[k]; }
 	BTN.innerHTML = "";
@@ -170,4 +172,24 @@ test("a 409 without the open game's id (a save conflict, no other game open) is 
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
 	assert.equal(BTN.innerHTML, "Restart");
+});
+
+/* ---- a rematch's chat ---- */
+
+global.history = { replaceState() {} };
+
+test("a rematch stops the old game's chat before joining the new room and starts the new game's", async () => {
+	Object.assign(S.game, { GAME_ID: "1", PLAYER_ID: "p" });
+	S.nextResponse = { status: 200, chat: true, player_color: "b", opponent_name: "Bob" };
+	await endGame.loadRematch("2");
+	const chat = S.calls.filter((c) => c === "stopChat" || c[0] === "join" || c[0] === "startChat");
+	assert.deepEqual(chat, ["stopChat", ["join", "2"], ["startChat", { gameId: "2", playerColor: "b", opponentName: "Bob" }]]);
+});
+
+test("a rematch without chat only stops the old game's", async () => {
+	Object.assign(S.game, { GAME_ID: "3", PLAYER_ID: "p" });
+	S.nextResponse = { status: 200, player_color: "w", opponent_name: "Bob" };
+	await endGame.loadRematch("4");
+	assert.equal(S.calls.filter((c) => c[0] === "startChat").length, 0);
+	assert.ok(S.calls.includes("stopChat"));
 });

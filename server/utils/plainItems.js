@@ -52,6 +52,7 @@ module.exports = {
 	startParams: onPlain(games.startParams),
 	takebacksLeft: onPlain(games.takebacksLeft),
 	watchable: onPlain(games.watchable),
+	chatAllowed: onPlain(games.chatAllowed),
 	readRating: onPlain(rating.readRating),
 	toItem
 };

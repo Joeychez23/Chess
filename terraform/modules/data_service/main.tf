@@ -76,6 +76,11 @@ resource "aws_vpc_endpoint" "dynamodb" {
       Principal = "*"
       Action    = ["dynamodb:Query"] # PLAYER SEARCH, THE LEADERBOARD & THE LIVE GAMES LIST
       Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn]
+         }, {
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = ["dynamodb:Scan"] # THE ADMIN'S REPORT LIST
+      Resource  = [var.report_table_arn]
     }]
   })
   tags = { Name = "data-service-dynamodb" }
@@ -184,6 +189,11 @@ resource "aws_iam_role_policy" "dynamodb" {
       Effect    = "Allow"
       Action    = ["dynamodb:Query"]
       Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn]
+      Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.dynamodb.id } }
+         }, {
+      Effect    = "Allow"
+      Action    = ["dynamodb:Scan"]
+      Resource  = [var.report_table_arn]
       Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.dynamodb.id } }
     }]
   })

@@ -48,6 +48,7 @@ module "data_service_module" {
   username_index_arn       = module.dynamodb_module.username_index_arn
   rating_index_arn         = module.dynamodb_module.rating_index_arn
   live_index_arn           = module.dynamodb_module.live_index_arn
+  report_table_arn         = module.dynamodb_module.report_table_arn
   maintenance              = var.maintenance
 }
 

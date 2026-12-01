@@ -16,7 +16,7 @@
 const { game, chessInst, validateState, fillTiles } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN, THE SCRATCH BOARD
 const { refreshData } = require("../moves/index.js"); // RESETS THE BOARD TO A SERVER GAME
 const { closeMenu } = require("../menu/index.js"); // A KEY ON TYPE A MOVE CLOSES THE MENU, THE CURSOR GOES IN THE BOX
-const { canLeave, arrowKey } = require("../../pages/utils/nav.js"); // LEFT & RIGHT LET GO WITH THE CURSOR AT THAT END
+const { canLeave, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // LEFT & RIGHT LET GO WITH THE CURSOR AT THAT END
 const { moveBlockReason, suggestMoves, exampleMoves, stepHighlight, countMessage } = require("./suggestions.js"); // WHEN THE PLAYER CAN MOVE & WHAT THE LIST SHOWS
 const box = document.getElementById("moveBox"); // THE FORM
 const input = document.getElementById("moveBoxInput"); // WHERE THE MOVE IS TYPED
@@ -398,10 +398,11 @@ export function typeMove(text) {
 // Listeners
 /* ---------------------------------------------------------------- */
 /**
- * @description The / key opens the box. Not added to handleKeyPress(), that's only on in remote-only mode
+ * @description The / key opens the box. Not added to handleKeyPress(), that's only on in remote-only mode. Not from a text box
+ * (the chat's): there / is typed
  */
 function handleOpenKey(e) {
-	if (e.key != "/" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || game.menuToggled) { return; }
+	if (e.key != "/" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || game.menuToggled || typedIn(e.target)) { return; }
 	e.preventDefault(); // THE / ISN'T TYPED INTO THE BOX (& FIREFOX'S QUICK FIND STAYS CLOSED)
 	e.stopPropagation();
 	openMoveBox();

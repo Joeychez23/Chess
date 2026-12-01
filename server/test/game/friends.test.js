@@ -25,8 +25,8 @@ const list = async (who) => {
 	const { http, retry_after, ...body } = await call("GET", "/api/user/friends", { as: who });
 	return body;
 };
-const lists = (id) => JSON.parse(peek("user_db", id).friend_lists?.S || '{"friends":[],"sent":[],"received":[]}');
-const NONE = { friends: [], sent: [], received: [] };
+const lists = (id) => JSON.parse(peek("user_db", id).friend_lists?.S || '{"friends":[],"sent":[],"received":[],"blocked":[]}');
+const NONE = { friends: [], sent: [], received: [], blocked: [] };
 
 /**
  * @description Alice ("Alice") & Bob ("Bobby"), both with a username
@@ -59,8 +59,8 @@ describe("friend requests", () => {
 		const sent = await act(alice, "request", "BOBBY");
 		assert.equal(sent.http, 200);
 		assert.equal(sent.player_id, undefined); // NEVER WHO HOLDS A NAME
-		assert.deepEqual(lists("alice"), { friends: [], sent: ["bob"], received: [] });
-		assert.deepEqual(lists("bob"), { friends: [], sent: [], received: ["alice"] });
+		assert.deepEqual(lists("alice"), { friends: [], sent: ["bob"], received: [], blocked: [] });
+		assert.deepEqual(lists("bob"), { friends: [], sent: [], received: ["alice"], blocked: [] });
 		assert.deepEqual(await alicesTab.heard("friends"), {});
 		assert.deepEqual(await bobsTab.heard("friends"), {});
 
@@ -74,8 +74,8 @@ describe("friend requests", () => {
 		const alicesTab = await listen(alice);
 
 		assert.equal((await act(bob, "accept", "Alice")).http, 200);
-		assert.deepEqual(lists("alice"), { friends: ["bob"], sent: [], received: [] });
-		assert.deepEqual(lists("bob"), { friends: ["alice"], sent: [], received: [] });
+		assert.deepEqual(lists("alice"), { friends: ["bob"], sent: [], received: [], blocked: [] });
+		assert.deepEqual(lists("bob"), { friends: ["alice"], sent: [], received: [], blocked: [] });
 		assert.deepEqual(await alicesTab.heard("friends"), {});
 	});
 
@@ -150,13 +150,13 @@ describe("refused", () => {
 		for (const [who, action, name] of [[alice, "accept", "Bobby"], [alice, "decline", "Bobby"], [bob, "cancel", "Alice"], [bob, "remove", "Alice"]]) {
 			assert.equal((await act(who, action, name)).http, 404, action);
 		}
-		assert.deepEqual(lists("alice"), { friends: [], sent: ["bob"], received: [] });
-		assert.deepEqual(lists("bob"), { friends: [], sent: [], received: ["alice"] });
+		assert.deepEqual(lists("alice"), { friends: [], sent: ["bob"], received: [], blocked: [] });
+		assert.deepEqual(lists("bob"), { friends: [], sent: [], received: ["alice"], blocked: [] });
 	});
 
 	test("full lists", () => {
 		const full = (count) => Array.from({ length: count }, (_, i) => `player${i}`);
-		const empty = () => ({ friends: [], sent: [], received: [] });
+		const empty = () => ({ friends: [], sent: [], received: [], blocked: [] });
 		assert.equal(FRIEND_ACTIONS.request({ ...empty(), friends: full(MAX_FRIENDS) }, empty(), "a", "b").message, "Your friends list is full");
 		assert.equal(FRIEND_ACTIONS.request({ ...empty(), sent: full(MAX_REQUESTS) }, empty(), "a", "b").message, "You have too many requests waiting");
 		assert.equal(FRIEND_ACTIONS.request(empty(), { ...empty(), received: full(MAX_REQUESTS) }, "a", "b").message, "They have too many requests waiting");
@@ -190,7 +190,7 @@ describe("the friends list", () => {
 
 	test("has names and who's online, never an id or email", async () => {
 		const { alice, bob } = await friends();
-		assert.deepEqual(await list(alice), { status: 200, friends: [{ username: "Bobby", online: false, watch_game_id: null }], sent: [], received: [] });
+		assert.deepEqual(await list(alice), { status: 200, friends: [{ username: "Bobby", online: false, watch_game_id: null }], sent: [], received: [], blocked: [] });
 		await listen(bob);
 		const seen = await list(alice);
 		assert.deepEqual(seen.friends, [{ username: "Bobby", online: true, watch_game_id: null }]);

@@ -8,7 +8,7 @@
 const router = require('express').Router()
 const { requireAuth } = require('../../middleware/auth.js')
 const { limitPlayerSearch, limitProfiles, limitFriends, limitAccountDeletes, limitStatusDisplay, limitSettings } = require('../../middleware/rateLimit.js')
-const { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveUsername, searchPlayers, getFriends, friendAction, deleteUserData } = require('../../controllers/userController.js')
+const { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveUsername, searchPlayers, getFriends, friendAction, deleteUserData } = require('../../controllers/userController.js')
 const { getProfile, getLeaderboard } = require('../../controllers/profileController.js')
 
 
@@ -20,6 +20,8 @@ router.route('/settings').put(requireAuth, limitSettings, saveSettings);    // /
 
 router.route('/settings/status-display').put(requireAuth, checkStatusDisplay, limitStatusDisplay, saveStatusDisplay);    // /api/user/settings/status-display -> STATUS DISPLAY (SETTINGS PAGE, A CARD GAME'S MENU): "effects" | "badges". 400 SPENDS NO TOKEN. 429 WHEN A LIMIT IS HIT (ONE EVERY 5 MINUTES)
 
+router.route('/settings/chat').put(requireAuth, limitSettings, saveChatSetting);    // /api/user/settings/chat -> CHAT (SETTINGS PAGE): "on" | "quick" (QUICK MESSAGES ONLY) | "off". 400 FOR ANYTHING ELSE. 429 WHEN A LIMIT IS HIT
+
 router.route('/username').put(requireAuth, saveUsername);    // /api/user/username -> USERNAME (SETTINGS PAGE), WHAT FRIENDS SEE. 409 WHEN SOMEONE HAS IT
 
 router.route('/search').get(requireAuth, limitPlayerSearch, searchPlayers);    // /api/user/search?q= -> USERNAMES STARTING WITH IT (HOME), NAMES ONLY. 429 WHEN A LIMIT IS HIT
@@ -28,7 +30,7 @@ router.route('/profile/:username').get(requireAuth, limitProfiles, getProfile); 
 router.route('/leaderboard').get(requireAuth, limitProfiles, getLeaderboard);    // /api/user/leaderboard -> THE 50 HIGHEST RATED PLAYERS WITH 10+ RATED GAMES (/leaderboard), NAMES ONLY. 429 WHEN A LIMIT IS HIT
 router.route('/friends').get(requireAuth, getFriends);    // /api/user/friends -> FRIENDS (WHO'S ONLINE) & REQUESTS (HOME), NAMES ONLY
 
-for (const action of ["request", "accept", "decline", "cancel", "remove"]) {    // /api/user/friends/<action> { username } -> SAVED ON BOTH ROWS & PUSHED TO BOTH PLAYERS. 429 WHEN A LIMIT IS HIT
+for (const action of ["request", "accept", "decline", "cancel", "remove", "block", "unblock"]) {    // /api/user/friends/<action> { username } -> SAVED ON BOTH ROWS & PUSHED TO BOTH PLAYERS. 429 WHEN A LIMIT IS HIT
 	router.route(`/friends/${action}`).post(requireAuth, limitFriends, friendAction(action));
 }
 

@@ -218,7 +218,7 @@ async function saveLastColor(userId, ai, color) {
  * It's its own attribute, so the game list saves never touch it. A player without a row (Delete my data since their last login) gets one from
  * initializeUser first, so the game lists are there too
  * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @param  {[object]} settings [the fields to change: any of { ai_level, ai_color, friend_color, status_display }, checked in userController.js]
+ * @param  {[object]} settings [the fields to change: any of { ai_level, ai_color, friend_color, status_display, chat }, checked in userController.js]
  * @return {[object]} response [{ status, user_data (the row as saved), message }]
  */
 async function updateUserSettings(userId, settings) {
@@ -448,6 +448,7 @@ module.exports = {
 	changeUserGames,
 	saveLastColor,
 	updateUserSettings,
+	storedSettings,
 	claimUsername,
 	deleteUser
 };

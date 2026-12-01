@@ -1,7 +1,7 @@
 /*
  *  fakeDynamo.js  --  data service tests
  *	In-memory DynamoDB
- *  Replaces the DynamoDB client's calls (getItem, putItem, updateItem, deleteItem, batchGetItem, query, transactWriteItems) with tables held in memory,
+ *  Replaces the DynamoDB client's calls (getItem, putItem, updateItem, deleteItem, batchGetItem, query, scan, transactWriteItems) with tables held in memory,
  *  so data-service/db/ runs unchanged with no AWS account. It understands the update and condition expressions
  *  db/ uses: SET / REMOVE / ADD, =, <>, <, <=, >, >=, AND, OR, parentheses, attribute_exists and attribute_not_exists.
  *  Reads are up to date (strongly consistent) unless a test turns on staleReads(), see below.
@@ -21,7 +21,7 @@ let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 const failingWrites = new Set(); // failTransactionWrite()
 const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
-const KEYS = { chess_db: "game_id", user_db: "user_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
+const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
 const INDEXES = { // MATCH terraform/modules/dynamodb
 	"username-search": { table: "user_db", hash: "search_group", range: "search_name" },
 	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true }, // number: THE RANGE KEY IS N, SORTED AS A NUMBER
@@ -42,6 +42,7 @@ function install() {
 	DynamoDB.prototype.deleteItem = async (params) => deleteItem(params);
 	DynamoDB.prototype.batchGetItem = async (params) => batchGetItem(params);
 	DynamoDB.prototype.query = async (params) => query(params);
+	DynamoDB.prototype.scan = async (params) => scan(params);
 	DynamoDB.prototype.transactWriteItems = async (params) => transactWriteItems(params);
 }
 
@@ -251,6 +252,14 @@ async function query({ TableName, IndexName, KeyConditionExpression, ProjectionE
 		.slice(0, Limit);
 	const fields = ProjectionExpression.split(",").map((part) => part.trim());
 	const Items = matches.map((item) => Object.fromEntries(fields.filter((field) => item[field]).map((field) => [field, structuredClone(item[field])])));
+	return { Items, Count: Items.length };
+}
+
+/**
+ * @description A whole table in one page (no LastEvaluatedKey), each item cut to the ProjectionExpression
+ */
+async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames }) {
+	const Items = [...table(TableName).values()].map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
 	return { Items, Count: Items.length };
 }
 

@@ -46,6 +46,7 @@
 				<li hidden data-chess-only><button class="menuButton" id="optTakeback">Takeback</button></li> <!-- WHILE THE GAME IS GOING, FRIEND GAMES WITH TAKEBACKS LEFT -->
 				<li hidden data-chess-only><button class="menuButton" id="optDraw">Offer Draw</button></li> <!-- WHILE THE GAME IS GOING -->
 				<li data-chess-only><button class="menuButton" id="optTypeMove">Type a Move</button></li>
+				<li hidden data-chess-only><button class="menuButton" id="optChat">Chat<span id="optChatUnread"></span></button></li> <!-- FRIEND GAMES WITH CHAT, WHEN THE MOVE LIST PANEL HAS NO ROOM OR IS ON THE 3D MONITOR: OPENS THE CHAT AS A SHEET (gameplay/chat/index.js) -->
 				<li hidden><button class="menuButton" id="optMonitor">Monitor</button></li> <!-- 3D: ZOOMS IN TO THE ROOM'S MONITOR, SHOWN WHILE IT'S UP (gameplay/monitor/index.js) -->
 			</ul>
 			<ul role="group" aria-label="View">
@@ -108,10 +109,54 @@
 
 	<div id="evalBar" role="img" aria-label="Evaluation" hidden><div id="evalBarFill"></div></div> <!-- BESIDE THE BOARD, TURNED ON FROM THE MENU (gameplay/analysis/index.js) -->
 
-	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js) -->
-		<button id="moveListToggle" type="button" aria-controls="moveListRows" aria-expanded="true">Moves</button>
-		<ol id="moveListRows"></ol>
+	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
+		<div id="moveListTabs">
+			<div id="moveListTablist" role="tablist" aria-label="Moves and chat">
+				<button id="moveListToggle" type="button" role="tab" aria-selected="true" aria-controls="moveListRows" aria-expanded="true">Moves</button> <!-- THE MOVES TAB, IT KEEPS THE COLLAPSE -->
+				<button id="chatTab" type="button" role="tab" aria-selected="false" aria-controls="chatPane" hidden data-chess-only>Chat<span id="chatUnread"></span></button>
+			</div>
+			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
+		</div>
+		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
+		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
+			<div id="chatHeader">
+				<p id="chatOpponent"></p> <!-- THE OPPONENT'S NAME, textContent -->
+				<button id="chatMenu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="chatMenuList" aria-label="Chat options">&middot;&middot;&middot;</button>
+				<div id="chatMenuList" hidden>
+					<button id="chatMute" type="button">Mute</button>
+					<button id="chatReportPlayer" type="button">Report player</button>
+					<button id="chatBlock" type="button">Block</button>
+				</div>
+			</div>
+			<ol id="chatRows" aria-live="polite"></ol> <!-- textContent ONLY, A MESSAGE IS NEVER READ AS HTML -->
+			<p id="chatNote" role="status"></p> <!-- "Bob has chat off", A REFUSED MESSAGE -->
+			<div id="chatQuick" role="group" aria-label="Quick messages"></div> <!-- ONE BUTTON PER QUICK MESSAGE (gameplay/chat/rules.js) -->
+			<form id="chatForm">
+				<input id="chatInput" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Message" aria-describedby="chatNote" />
+				<button id="chatSend" type="submit">Send</button>
+			</form>
+		</div>
 	</section>
+
+	<dialog id="chatReport" aria-labelledby="chatReportTitle"> <!-- REPORT A MESSAGE OR THE PLAYER (gameplay/chat/index.js) -->
+		<form id="chatReportForm">
+			<p id="chatReportTitle">Report</p>
+			<fieldset>
+				<legend>Reason</legend>
+				<label><input type="radio" name="reason" value="abuse" checked /> Abuse</label>
+				<label><input type="radio" name="reason" value="spam" /> Spam</label>
+				<label><input type="radio" name="reason" value="cheating" /> Cheating</label>
+				<label><input type="radio" name="reason" value="other" /> Other</label>
+			</fieldset>
+			<label for="chatReportNote">Note (optional)</label>
+			<textarea id="chatReportNote" maxlength="300" rows="3"></textarea>
+			<label><input id="chatReportBlock" type="checkbox" checked /> Block this player too</label>
+			<div id="chatReportButtons">
+				<button id="chatReportCancel" type="button">Cancel</button>
+				<button id="chatReportSend" type="submit">Send Report</button>
+			</div>
+		</form>
+	</dialog>
 
 	<form id="moveBox" aria-label="Type a move" hidden> <!-- TYPED MOVES, OPENED WITH / OR THE MENU (gameplay/movebox/index.js) -->
 		<input id="moveBoxInput" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="moveBoxSuggestions" aria-label="Move" aria-describedby="moveBoxRefusal" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />

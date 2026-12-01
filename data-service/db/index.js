@@ -21,6 +21,8 @@ const dbFriends = require("./db.friends.js");
 const dbRecords = require("./db.records.js");
 const dbProfiles = require("./db.profiles.js");
 const dbWatch = require("./db.watch.js");
+const dbChat = require("./db.chat.js");
+const dbReports = require("./db.reports.js");
 
 module.exports = {
 	// Health
@@ -76,6 +78,7 @@ module.exports = {
 	findUsername: dbFriends.findUsername,
 	searchUsernames: dbFriends.searchUsernames,
 	changeFriends: dbFriends.changeFriends,
+	blockedEither: dbFriends.blockedEither,
 	retrieveFriends: dbFriends.retrieveFriends,
 	leaveFriends: dbFriends.leaveFriends,
 
@@ -86,5 +89,13 @@ module.exports = {
 
 	// Spectating
 	retrieveLiveGames: dbWatch.retrieveLiveGames,
-	watchGameIds: dbWatch.watchGameIds
+	watchGameIds: dbWatch.watchGameIds,
+
+	// Chat & reports
+	readChat: dbChat.readChat,
+	chatModes: dbChat.chatModes,
+	appendChat: dbChat.appendChat,
+	removeChat: dbChat.removeChat,
+	saveReport: dbReports.saveReport,
+	listReports: dbReports.listReports
 };

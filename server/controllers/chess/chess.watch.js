@@ -46,6 +46,7 @@ function spectatorGame(response) {
 		draw_offer: null,
 		takeback_request: null,
 		takebacks_left: null,
+		chat: false, // SPECTATORS NEVER SEE CHAT
 	};
 }
 

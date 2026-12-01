@@ -3,7 +3,8 @@
  *	Profile Page (/u/:username, signed in)
  *	A player's username & rating, Challenge & a friend button (not on your own profile), then three boxes: Record (friend & AI
  *	wins, losses & draws), Rating history (one SVG line, chart.js) & Recent games (their last 20 finished games, a replay link on
- *	the ones you played in). Watch shows beside Challenge while their friend game can be watched. Everything from the server or the URL is written as text, never as HTML
+ *	the ones you played in). Watch shows beside Challenge while their friend game can be watched. Block / Unblock sits beside the friend button (a block asks first,
+ *	then hides Challenge & the friend button). Everything from the server or the URL is written as text, never as HTML
  *
  */
 
@@ -33,6 +34,7 @@ const profileActions = document.getElementById("profileActions"); // CHALLENGE &
 const challengeLink = document.getElementById("challengeLink");
 const watchButton = document.getElementById("watchLink"); // THEIR FRIEND GAME'S BOARD, HIDDEN WHEN THEY HAVE NONE THAT CAN BE WATCHED
 const friendBtn = document.getElementById("friendBtn");
+const blockBtn = document.getElementById("blockBtn"); // BLOCK OR UNBLOCK (blockLabel)
 const profileNote = document.getElementById("profileNote"); // WHY A FRIEND ACTION DIDN'T GO THROUGH
 const profileBoxes = document.getElementById("profileBoxes"); // HIDDEN UNTIL A PROFILE LOADS
 const friendRecord = document.getElementById("friendRecord"); // "FRIENDS // 3 W // 1 L // 2 D"
@@ -48,10 +50,14 @@ const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD 
 
 let USERNAME = null; // THE PROFILE'S USERNAME AS THE SERVER SPELLS IT
 let FRIEND_ACTION = null; // WHAT THE FRIEND BUTTON SENDS ("request" OR "accept"), null WHEN IT'S DISABLED
+let BLOCKED = false; // YOU HAVE BLOCKED THIS PLAYER (THE PROFILE'S blocked)
+let confirmBlock = false; // BLOCK NEEDS A SECOND PRESS
+let confirmTimer = null; // PUTS THE BUTTON BACK WHEN THE SECOND PRESS NEVER COMES
 
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 friendBtn.addEventListener("click", handleFriendButton);
+blockBtn.addEventListener("click", handleBlockButton);
 
 startProfile();
 
@@ -103,6 +109,8 @@ async function loadProfile(username) {
 	if (watchHref) { watchButton.href = watchHref; }
 	watchButton.hidden = !watchHref;
 	profileActions.hidden = false;
+	BLOCKED = profile.blocked === true;
+	drawBlockButton();
 	await drawFriendButton();
 }
 
@@ -246,7 +254,7 @@ export function friendButton(friends, username) {
 async function drawFriendButton() {
 	const friends = await getFriends(USER_URL);
 	const button = friendButton(friends?.status == 200 ? friends : undefined, USERNAME);
-	friendBtn.hidden = !button;
+	friendBtn.hidden = !button || BLOCKED; // NO FRIEND BUTTON WHILE YOU BLOCK THEM
 	if (!button) { return; }
 	friendBtn.innerText = button.text;
 	friendBtn.disabled = !button.action;
@@ -264,4 +272,56 @@ async function handleFriendButton() {
 	profileNote.innerText = response?.status == 200 ? done : response?.message || "Couldn't reach the server. Try again."; // role="status": IT'S READ OUT
 	await drawFriendButton();
 	if (!friendBtn.hidden && !friendBtn.disabled) { friendBtn.focus(); } // A DISABLED OR HIDDEN BUTTON DROPS THE KEYBOARD'S PLACE
+}
+
+
+/* ---------------------------------------------------------------- */
+// Block Button
+/* ---------------------------------------------------------------- */
+/**
+ * @description What the block button says
+ * @param  {[boolean]} blocked [the profile's blocked: you have blocked them]
+ * @return {[string]} label ["Unblock" when blocked, else "Block"]
+ */
+export function blockLabel(blocked) {
+	return blocked === true ? "Unblock" : "Block";
+}
+
+/**
+ * @description Draws the block button & hides Challenge while you block them (the server refuses it anyway)
+ */
+function drawBlockButton() {
+	blockBtn.innerText = blockLabel(BLOCKED);
+	blockBtn.disabled = false;
+	challengeLink.hidden = BLOCKED;
+}
+
+/**
+ * @description Unblock sends at once. Block asks first (a second press within 5 seconds, like Delete my account), then sends & hides Challenge & the friend button
+ */
+async function handleBlockButton() {
+	if (!BLOCKED && !confirmBlock) { // FIRST PRESS
+		confirmBlock = true;
+		blockBtn.innerText = "Press again to block";
+		profileNote.innerText = `Block ${USERNAME}? They won't be able to chat with you, invite you or open your challenge links.`;
+		clearTimeout(confirmTimer);
+		confirmTimer = setTimeout(function () {
+			if (!confirmBlock) { return; }
+			confirmBlock = false;
+			blockBtn.innerText = blockLabel(BLOCKED);
+			profileNote.innerText = "";
+		}, 5000);
+		return;
+	}
+	confirmBlock = false;
+	clearTimeout(confirmTimer); // AN OLD TIMER WOULD CANCEL THE NEXT "Press again"
+	const action = BLOCKED ? "unblock" : "block";
+	blockBtn.disabled = true;
+	const response = await friendAction(USER_URL, action, USERNAME);
+	const done = response?.status == 200 || (action == "block" ? response?.status == 409 && /already/i.test(response.message || "") : response?.status == 404); // 409 ALREADY BLOCKED, 404 NOT BLOCKED (ANOTHER TAB GOT THERE FIRST): THE BUTTON FOLLOWS
+	if (done) { BLOCKED = action == "block"; }
+	profileNote.innerText = response?.status == 200 ? `${USERNAME} is ${BLOCKED ? "blocked" : "unblocked"}.` : response?.message || "Couldn't reach the server. Try again."; // role="status": IT'S READ OUT
+	drawBlockButton();
+	await drawFriendButton(); // BLOCKING ENDS THE FRIENDSHIP & ANY REQUEST
+	blockBtn.focus();
 }
