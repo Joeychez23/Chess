@@ -22,7 +22,7 @@
   validated through a Route 53 DNS record, a CloudFront distribution in front
   of the `aws-prac-chess-s3` bucket's website endpoint (HTTP → HTTPS redirect,
   TLS 1.2+ only, `GET`/`HEAD`/`OPTIONS` only, the managed `CachingOptimized`
-  cache policy and `SecurityHeadersPolicy` response headers), and the Route 53
+  cache policy and the module's own `assets` response headers policy (security headers, CORS, and `Cross-Origin-Resource-Policy: cross-origin`, which the analysis page needs when `ANALYSIS_ISOLATED` is on), and the Route 53
   alias record. The pages aren't on CloudFront (the chess server sends them,
   uncached). Assets are uploaded once per version folder with a one-year
   `Cache-Control`, so a changed image goes up under a new version instead of

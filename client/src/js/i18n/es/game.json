@@ -216,5 +216,22 @@
 	"Their clock": "Su reloj",
 	"Your clock": "Tu reloj",
 	"Black's clock": "Reloj de las negras",
-	"White's clock": "Reloj de las blancas"
+	"White's clock": "Reloj de las blancas",
+	"Analysis": "Análisis",
+	"Analyze": "Analizar",
+	"Load": "Cargar",
+	"FEN or PGN": "FEN o PGN",
+	"That isn't a FEN or PGN this board can load.": "Eso no es un FEN o PGN que este tablero pueda cargar.",
+	"Paste a FEN or a PGN first.": "Pega primero un FEN o un PGN.",
+	"That's too long to load.": "Es demasiado largo para cargarlo.",
+	"Finish the game before analysing it.": "Termina la partida antes de analizarla.",
+	"Licenses": "Licencias",
+	"Stop": "Detener",
+	"Go": "Analizar",
+	"Depth {depth}/{max}": "Profundidad {depth}/{max}",
+	"Depth {depth}": "Profundidad {depth}",
+	"Loading engine…": "Cargando el motor…",
+	"Game over": "Partida terminada",
+	"The engine isn't available in this browser.": "El motor no está disponible en este navegador.",
+	"Engine lines": "Líneas del motor"
 }

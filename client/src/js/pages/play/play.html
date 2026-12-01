@@ -12,7 +12,7 @@
 	<meta name="theme-color" content="#220B00" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap" crossorigin> <!-- CORS: A COEP require-corp PAGE (/analysis, #146) BLOCKS A no-cors CROSS-ORIGIN STYLESHEET -->
 	<title>Chess</title>
 	<style> /* IN THE PAGE, NOT style.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* FROM HOME: ONE FADE FROM HOME INTO THE GAME (home.html & guest.html OPT IN TOO) */
@@ -68,6 +68,7 @@
 			</ul>
 			<ul role="group" aria-label="Navigation">
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
+				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
@@ -77,6 +78,7 @@
 			<ul role="group" aria-label="Legal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
 				<li><a class="menuButton" href="/privacy" target="_blank" rel="noopener">Privacy</a></li>
 				<li><a class="menuButton" href="/terms" target="_blank" rel="noopener">Terms</a></li>
+				<li><a class="menuButton" href="/licenses" target="_blank" rel="noopener">Licenses</a></li>
 			</ul>
 		</div>
 	</nav>
@@ -121,6 +123,23 @@
 			</div>
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
+		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
+			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
+				<p id="engineScore" aria-live="off"></p>
+				<p id="engineDepth"></p>
+				<button id="engineToggle" type="button">Stop</button>
+				<ol id="engineLines" aria-label="Engine lines">
+					<li><button type="button" class="engineLine" hidden></button></li>
+					<li><button type="button" class="engineLine" hidden></button></li>
+					<li><button type="button" class="engineLine" hidden></button></li>
+				</ol>
+			</div>
+			<form id="analysisLoad">
+				<textarea id="analysisInput" aria-label="FEN or PGN" aria-describedby="analysisLoadMessage" rows="3" maxlength="20000" spellcheck="false"></textarea>
+				<button id="analysisLoadBtn" type="submit">Load</button>
+				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
+			</form>
+		</section>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">
@@ -176,6 +195,7 @@
 		<p id="replayMove" aria-live="polite" data-i18n-context="replay">Start</p> <!-- "12... Nxe4" -->
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
+		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
 	</div>
 
 	<main id="main"></main>

@@ -36,14 +36,15 @@ module.exports = (env, argv) => {
 			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
 			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
 			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
-			legal: './src/js/pages/legal/index.js',  // /privacy, /terms ANYONE
+			analysis: './src/js/pages/analysis/index.js', // /analysis ANYONE, /analysis/:gameId SIGNED IN
+			legal: './src/js/pages/legal/index.js',  // /privacy, /terms, /licenses ANYONE
 			unsubscribe: './src/js/pages/unsubscribe/index.js', // /unsubscribe AN EMAIL'S LINK, ANYONE
 			sw: './src/sw.js'                        // /sw.js         THE SERVICE WORKER (PUSH ONLY, #122), IN NO PAGE
 		},
 		output: {
 			filename: (pathData) => pathData.chunk.name == 'sw' ? 'sw.js' // ALWAYS /sw.js: A WORKER'S SCOPE IS ITS FOLDER & THE BROWSER RE-FETCHES THAT ONE URL FOR UPDATES
 				: dev ? '[name].bundle.js' : '[name].[contenthash].bundle.js', // THE HASH CHANGES WITH THE CONTENT, SO BUNDLES CAN BE CACHED LONG-TERM
-			clean: !dev && { keep: (asset) => !/\.js$|\.LICENSE\.txt$/.test(asset) }, // OLD HASHED BUNDLES DON'T PILE UP IN client/dist (LOCAL images/ & audio/ STAY)
+			clean: !dev && { keep: (asset) => !/\.js$|\.LICENSE\.txt$|^engine\//.test(asset) }, // OLD HASHED BUNDLES & OLD ENGINE FILES DON'T PILE UP IN client/dist (LOCAL images/ & audio/ STAY)
 			path: path.resolve(__dirname, 'dist'),
 			publicPath: '/', // BUNDLES LOAD FROM THE ROOT, SO /play/:gameId DOESN'T ASK FOR /play/play.bundle.js
 		},
@@ -61,6 +62,8 @@ module.exports = (env, argv) => {
 			new HtmlWebpackPlugin({ template: './src/js/pages/login/signup.html', filename: 'signup.html', chunks: ['login'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/privacy.html', filename: 'privacy.html', chunks: ['legal'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/terms.html', filename: 'terms.html', chunks: ['legal'] }),
+			new HtmlWebpackPlugin({ template: './src/js/pages/legal/licenses.html', filename: 'licenses.html', chunks: ['legal'] }),
+			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'analysis.html', chunks: ['analysis'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/unsubscribe/unsubscribe.html', filename: 'unsubscribe.html', chunks: ['unsubscribe'] }),
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
@@ -80,9 +83,23 @@ module.exports = (env, argv) => {
 			new Dotenv({ // client/.env -> process.env.* IN THE BUNDLES & PAGES (CHESS_ASSETS_URL, ...)
 				path: `./.env`
 			}),
+
+			{ // STOCKFISH SHIPS BYTE FOR BYTE (#147): MARKED minimized SO TERSER (WHICH MINIFIES EVERY EMITTED .js) LEAVES engine/ ALONE
+				apply: (compiler) => compiler.hooks.thisCompilation.tap('EngineAsIs', (compilation) => {
+					const stage = compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_SIZE - 1; // JUST BEFORE TERSER
+					compilation.hooks.processAssets.tap({ name: 'EngineAsIs', stage }, (assets) => {
+						for (const name of Object.keys(assets)) { if (name.startsWith('engine/')) { compilation.updateAsset(name, (source) => source, { minimized: true }); } }
+					});
+				}),
+			},
 		],
 		module: {
 			rules: [
+				{ // STOCKFISH (#146): EMITTED UNCHANGED TO /engine/ & LOADED BY URL WITH new Worker(), NEVER BUNDLED AS CODE. BEFORE THE BABEL RULE
+					test: /[\\/]node_modules[\\/]stockfish[\\/](bin[\\/]stockfish-19(-single)?\.(js|wasm)|Copying\.txt)$/, // THE SINGLE-THREADED & THE THREADED FULL BUILDS
+					type: 'asset/resource',
+					generator: { filename: 'engine/[name][ext]' },
+				},
 				{
 					test: /\.css$/i,
 					use: ['style-loader', 'css-loader'],
@@ -117,7 +134,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/privacy' || pathname == '/terms' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

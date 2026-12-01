@@ -50,6 +50,10 @@ const config = {
 
   // CHAT (#80): "true" TURNS IN-GAME CHAT ON, ANYTHING ELSE IS OFF. ADMIN_PLAYER_IDS (PLAYER IDS WITHOUT "auth0|", COMMA SEPARATED) CAN OPEN /reports
   chatEnabled: process.env.CHAT_ENABLED === "true",
+
+  // THE ANALYSIS BOARD'S THREADED ENGINE (#146): "true" SENDS COEP require-corp ON /analysis & /engine/*, ANYTHING ELSE IS OFF.
+  // ONLY ONCE THE ASSETS CDN SENDS Cross-Origin-Resource-Policy (terraform/modules/cloudfront), OR ITS IMAGES ARE BLOCKED THERE & THE ANALYSIS BOARD DOESN'T LOAD AT ALL
+  analysisIsolated: process.env.ANALYSIS_ISOLATED === "true",
   adminPlayerIds: (process.env.ADMIN_PLAYER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
 
   // NOTIFICATIONS (#84). EMAIL (SES) IS OFF UNTIL EMAIL_FROM & NOTIFY_SECRET ARE SET, PUSH UNTIL THE THREE VAPID VALUES ARE (npx web-push generate-vapid-keys).

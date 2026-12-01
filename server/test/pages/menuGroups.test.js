@@ -31,56 +31,57 @@ describe("the menus' groups", () => {
 			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Chat", "Monitor"]],
 			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN", "Copy Watch Link"]],
 			["End the game", ["Restart", "Cancel", "Replay"]],
-			["Navigation", ["Home", "Settings"]],
+			["Navigation", ["Home", "Analysis", "Settings"]],
 			["Account", ["Exit"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Profile", "Leaderboard", "Live Games", "Settings"]],
+			["Navigation", ["Profile", "Leaderboard", "Live Games", "Analysis", "Settings"]],
 			["Account", ["Logout"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		guest: [
 			["On this page", ["Play the AI"]],
+			["Navigation", ["Analysis"]],
 			["Account", ["Login/Signup"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		settings: [
 			["Navigation", ["Home", "Leaderboard", "Live Games"]],
 			["Account", ["Logout"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		profile: [
 			["Navigation", ["Home", "Leaderboard", "Live Games", "Settings"]],
 			["Account", ["Logout"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		leaderboard: [
 			["Navigation", ["Home", "Live Games", "Settings"]],
 			["Account", ["Logout"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		live: [
 			["Navigation", ["Home", "Leaderboard", "Settings"]],
 			["Account", ["Logout"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		login: [
 			["Navigation", ["Home"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		signup: [
 			["Navigation", ["Home"]],
-			["Legal", ["Privacy", "Terms"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		privacy: [
 			["Navigation", ["Home"]],
-			["Legal", ["Terms"]],
+			["Legal", ["Terms", "Licenses"]],
 		],
 		terms: [
 			["Navigation", ["Home"]],
-			["Legal", ["Privacy"]],
+			["Legal", ["Privacy", "Licenses"]],
 		],
 	};
 
@@ -106,8 +107,8 @@ describe("the menus' labels & link types", () => {
 		assert.match(page, /sessionUser \? t\("Logout"\) : t\("Login\/Signup"\)/); // THROUGH t(): THE SAME WORDS IN ENGLISH (i18n)
 	});
 
-	test("Home & Settings leave the game the same way, a new tab leaves it running", () => {
-		assert.match(read("src/js/gameplay/index.js"), /optHomepageBtn\.addEventListener\("click", handleLeave\);\s+optSettingsBtn\.addEventListener\("click", handleLeave\);/);
+	test("Home, Analysis & Settings leave the game the same way, a new tab leaves it running", () => {
+		assert.match(read("src/js/gameplay/index.js"), /optHomepageBtn\.addEventListener\("click", handleLeave\);\s+document\.getElementById\("optAnalysis"\)\.addEventListener\("click", handleLeave\);\s+optSettingsBtn\.addEventListener\("click", handleLeave\);/);
 		const handler = read("src/js/gameplay/menu/endGame.js").match(/export function handleLeave[\s\S]*?\n}/)[0];
 		assert.ok(handler.indexOf("e.metaKey") < handler.indexOf("e.preventDefault"));
 		assert.ok(handler.indexOf("e.metaKey") < handler.indexOf("stopFrames"));

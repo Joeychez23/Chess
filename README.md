@@ -51,6 +51,7 @@ AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
 | **Set positions** | An optional FEN in **Start position**. The server refuses broken or finished positions with the reason, and Restart and Rematch keep it. |
 | **Captured pieces** | Each side's captured pieces sit beside the board, and a promotion is chosen from yours. |
 | **Replay and analysis** | `/replay/:gameId` steps through a finished game on a read-only board (bar, arrow keys, move list). Finished games can show the eval bar. Download PGN is in the game menu. |
+| **Analysis board** | `/analysis` is a free board: move both sides, step back and forward, and load a FEN or PGN. Replay's Analyze link opens one of your finished games at any move (`/analysis/:gameId`). Stockfish's evaluation, top 3 lines and best-move arrow are computed in your own browser, so nothing is sent to the server. Open to guests. 2D only for now. See [Stockfish license](#stockfish-license) for the engine files. |
 | **Spectating** | Watch a friend game from `/watch/:gameId` (Copy Watch Link in the game menu), or pick one from `/live`, which lists up to 50 games being played. Spectators only listen, and the chat is hidden from them. |
 | **Game over** | Checkmate, stalemate, insufficient material, the fifty-move rule, threefold repetition, a forfeit, a draw by agreement or running out of time (`timeout`) on the clock or the daily limit. Both boards show the result. |
 | **Hints** | In AI games, Hint in the game menu highlights a good move from the engine, and Turn Eval Bar shows who's winning in a bar beside the board. Finished games can show the bar too. Friend games that are still going show neither. |
@@ -184,7 +185,7 @@ eslint.config.js  ESLint flat config for the whole repo (npm run lint); rules ar
 Proprietary, all rights reserved: see [LICENSE](LICENSE). To contribute, see
 [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems as described in
 [SECURITY.md](SECURITY.md). Third-party packages keep their own licenses, and
-Stockfish isn't included in this repo (see below).
+Stockfish's code isn't in this repo (see below).
 
 ## Stockfish license
 
@@ -195,10 +196,23 @@ the Stockfish developers, distributed under the
 code (or a link to it) for that exact binary have to go with it, and any
 changes to its source have to be released under GPL v3 too.
 
-- **This repo doesn't include or ship Stockfish.** The chess server asks the
-  [chess-engine-api](../chess-engine-api) service for moves, and the browser
-  never downloads an engine. That service runs Stockfish built, unmodified,
-  from the official
+- **This repo contains no Stockfish code, but the build adds the engine for
+  the analysis page.** It takes unmodified files from the npm package
+  [`stockfish`](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) 19.0.1
+  (stockfish.js by Nathan Rugg, a WebAssembly build of Stockfish 19, GPL v3)
+  and serves them from `/engine/` on `/analysis`: `stockfish-19-single.js` and
+  `.wasm` (single-threaded), `stockfish-19.js` and `.wasm` (multi-threaded,
+  used only when the page is cross-origin isolated, see
+  [`ANALYSIS_ISOLATED`](server/README.md#setup)), with `Copying.txt` beside
+  them. They run in a Web Worker, and the site's code only exchanges UCI text
+  with them. `/licenses` says so on the site and links the sources:
+  [stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) and
+  [`sf_19`](https://github.com/official-stockfish/Stockfish/tree/sf_19). Each
+  engine `.wasm` is about 99 MB; a visitor downloads one only on `/analysis`,
+  and `npm install` adds about 200 MB for the package.
+- **The AI opponent** still uses the server's engine: the chess server asks the
+  [chess-engine-api](../chess-engine-api) service for moves. That service runs
+  Stockfish built, unmodified, from the official
   [`sf_19` source](https://github.com/official-stockfish/Stockfish/tree/sf_19)
   (see the Stockfish license section in its README).
 - **The EC2 instance's AMI has a Stockfish binary in it.** Keep it private.

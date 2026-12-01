@@ -22,6 +22,7 @@
 | `SESSION_PUBLIC_KEY_NEXT` | Optional. Only while the key is being changed: tokens signed with the new key are accepted too |
 | `CLIENT_URL` | Optional. Where the game is served, the only origin API writes and sockets accept. Defaults to `http://localhost:API_PORT/` |
 | `ENGINE_URL` | Optional. The Stockfish engine API the AI asks for its moves. Defaults to `https://engine.aws-prac-route53.com/v1` (what your Mac uses). On the EC2 instance it's `http://127.0.0.1:3001/v1` |
+| `ANALYSIS_ISOLATED` | Optional, off unless `true`. Sends `Cross-Origin-Embedder-Policy: require-corp` on `/analysis`, `/analysis/:gameId` and the `/engine/` files only (`Cross-Origin-Opener-Policy: same-origin` is already on every response), so the analysis page is cross-origin isolated and runs the multi-threaded engine, which needs `SharedArrayBuffer`. Without it, or in a browser that isn't isolated, the single-threaded engine runs. Turn it on in this order: (1) `terraform apply` in `terraform/aws-enviroment`, which adds `Cross-Origin-Resource-Policy: cross-origin` to the assets CloudFront response headers policy; (2) check an asset: `curl -sI https://assets.chess.aws-prac-route53.com/images/board/table.webp \| grep -i cross-origin-resource-policy` should show `cross-origin`; (3) wait a day: browsers cache the assets for one day, and a copy cached before step 1 has no `Cross-Origin-Resource-Policy`, so for those visitors the analysis page would not draw; then set the flag and restart the server; (4) on `/analysis`, `crossOriginIsolated` is `true` in the console and the images, sounds and table load. With the flag on before step 1, everything the analysis page loads from CloudFront is blocked (the pieces, the board and table, the sounds), so the board does not draw at all. It works on a production build only (`npm run build`), not under `npm run dev`. The search uses one thread less than the device has cores, 8 at most, and runs until Stop is pressed |
 | `CHAT_ENABLED` | Optional. `true` turns in-game chat on; anything else (or leaving it out) is off: no Chat tab, and the chat event and route answer 403 |
 | `ADMIN_PLAYER_IDS` | Optional. Comma-separated player ids (the Auth0 id without `auth0|`) who can open `/reports`. The data service needs the same list in its own `.env` |
 | `EMAIL_FROM` | Optional. The notification emails' sender, e.g. `Chess <notify@chess.example.com>`, on the domain SES verified. Email is on only with this and `NOTIFY_SECRET` |
@@ -140,7 +141,7 @@ same as the HTTP status. A real 5xx is the server breaking.
   per session (then 1 a second) or 60 per IP or IPv6 /64 (then 4 a second), with
   its own counts. Requests for one game while its AI move is being picked wait for
   that move instead of asking the engine again.
-- **Analysis limits:** `/analysis` answers `429` with `Retry-After` past 20 at once
+- **Analysis limits:** `POST /api/chess/game/:gameId/analysis` (the hint and evaluation bar, not the `/analysis` page) answers `429` with `Retry-After` past 20 at once
   per session (then 1 a second) or 60 per IP or IPv6 /64 (then 4 a second), with
   its own counts, so hints can't stop the AI moving.
 - **Card action limits:** a card game's `/action` takes from the AI move counts
@@ -383,10 +384,10 @@ server/
   socket.js                  Socket.IO: session check, game & player rooms, emitToGame() / emitToPlayer()
   config.js                  Reads server/.env
   dataClient.js              Every read and write through the data service: signed calls for the request's player, 503 when it's down (a write that timed out is read back first)
-  routes/pageRoutes.js       /, /play, /play/:gameId, /replay/:gameId, /watch/:gameId, /live, /settings
+  routes/pageRoutes.js       /, /play, /play/:gameId, /replay/:gameId, /analysis, /analysis/:gameId (signed in, finished games only; a game still going redirects to /play/:gameId), /licenses, /watch/:gameId, /live, /settings
   routes/api/                /api/auth/*, /api/user, /api/chess/*, /api/health, /api/client-errors
   controllers/
-    pageController.js        Picks the page (home, guest, play, settings) from the session cookie, PENDING invites go Home, no username yet goes to settings
+    pageController.js        Picks the page (home, guest, play, analysis, settings) from the session cookie; analysis.html is always sent `Cache-Control: no-store`, so switching `ANALYSIS_ISOLATED` reaches returning visitors, PENDING invites go Home, no username yet goes to settings
     authController.js        login, callback, logout, refresh, resume
     userController.js        getUser (with the username), saveSettings, saveUsername, deleteUserData (Delete my data)
     chess/                   get game, new game, move, AI move, levels, restart, forfeit, rematch, invite, accept, decline, user games, ratings (was the chess lambda)

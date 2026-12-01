@@ -19,7 +19,7 @@ function blocks(html) {
 	};
 }
 
-for (const file of ["privacy.html", "terms.html"]) {
+for (const file of ["privacy.html", "terms.html", "licenses.html"]) {
 	test(`${file} holds its text in English and in Spanish`, () => {
 		const html = read(file);
 		const { open, en, es } = blocks(html);
@@ -51,6 +51,22 @@ test("the privacy policy says how the language is picked, where it is saved and 
 	assert.ok(es.body.includes(`<p class="boxText">${LANGUAGE_ES}</p>`), "the Spanish language sentence");
 	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list and the site's language,"), "Cookies & storage names the language choice");
 	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+});
+
+test("the licenses page links the engine's license, its sources and the libraries' licenses", () => {
+	const { en, es } = blocks(read("licenses.html"));
+	const links = hrefs(en.body);
+	for (const href of ["/engine/Copying.txt", "https://github.com/nmrugg/stockfish.js/tree/v19.0.1", "https://github.com/official-stockfish/Stockfish/tree/sf_19"]) {
+		assert.ok(links.includes(href), href);
+	}
+	for (const name of ["stockfish-19-single.js", "stockfish-19-single.wasm", "Copying.txt", "chess.js", "three.js", "socket.io-client"]) {
+		assert.ok(en.body.includes(name), name);
+	}
+	for (const name of ["stockfish-19.js", "stockfish-19.wasm"]) { // THE THREADED BUILD, SERVED TOO (#146)
+		assert.ok(en.body.includes(`<code>${name}</code>`), name);
+		assert.ok(es.body.includes(`<code>${name}</code>`), `${name} in Spanish`);
+	}
+	for (const file of ["privacy.html", "terms.html"]) { assert.match(read(file), /<a class="menuButton" href="\/licenses">Licenses<\/a>/, file); }
 });
 
 test("the legal pages start their language first", () => {

@@ -8,7 +8,7 @@
 	},
 	"name": "chess",
 	"description": "<a href=\"https://aws-prac-route53.com/\" target=\"_blank\"> https://aws-prac-route53.com/ </a>",
-	"version": "1.26.0",
+	"version": "1.27.0",
 	"devDependencies": {
 		"@babel/core": "^7.15.0",
 		"@babel/preset-env": "^7.15.0",
@@ -28,6 +28,7 @@
 	"dependencies": {
 		"chess.js": "1.4.0",
 		"socket.io-client": "^4.8.4",
+		"stockfish": "19.0.1",
 		"three": "0.187.0"
 	},
 	"keywords": [],

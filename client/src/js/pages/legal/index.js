@@ -1,6 +1,6 @@
 /*
  *  index.js  --  chess frontend
- *	Privacy & Terms Pages (/privacy & /terms, anyone)
+ *	Privacy, Terms & Licenses Pages (/privacy, /terms & /licenses, anyone)
  *	Text only: the menu, then the page shows once it's drawn
  *
  */

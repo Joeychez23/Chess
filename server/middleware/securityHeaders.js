@@ -58,13 +58,19 @@ function securityHeaders(req, res, next) {
 }
 
 /**
- * @description express.static's setHeaders for client/dist: /sw.js is checked on every load (no-cache), so a new service worker
- * reaches the players on their next visit. Everything else keeps express.static's own headers
- * @param  {[object]} res [response]
- * @param  {[string]} filePath [the file being sent]
+ * @description express.static's setHeaders for the folder given (client/dist): /sw.js is checked on every load (no-cache), so a new service worker
+ * reaches the players on their next visit. With ANALYSIS_ISOLATED the engine files carry COEP like the analysis page (a worker's
+ * script needs it too, #146), only the ones in its top-level engine/ folder. Everything else keeps express.static's own headers
+ * @param  {[string]} root [the folder express.static serves]
+ * @return {[function]} setHeaders [(res, filePath)]
  */
-function staticHeaders(res, filePath) {
-	if (path.basename(filePath) == "sw.js") { res.set("Cache-Control", "no-cache"); }
+function staticHeaders(root) {
+	return (res, filePath) => {
+		if (path.basename(filePath) == "sw.js") { res.set("Cache-Control", "no-cache"); }
+		if (config.analysisIsolated && path.relative(root, filePath).split(path.sep)[0] == "engine") { res.set(ISOLATED); }
+	};
 }
 
-module.exports = { securityHeaders, contentSecurityPolicy, staticHeaders };
+const ISOLATED = { "Cross-Origin-Embedder-Policy": "require-corp" }; // NOT credentialless: SAFARI ONLY ISOLATES WITH require-corp (COOP same-origin IS ON EVERY RESPONSE)
+
+module.exports = { securityHeaders, contentSecurityPolicy, staticHeaders, ISOLATED };

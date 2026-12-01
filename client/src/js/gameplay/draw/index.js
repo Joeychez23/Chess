@@ -315,7 +315,8 @@ function drawPremove() {
 // Marks & Arrows
 /* ---------------------------------------------------------------- */
 /**
- * @description Draws the player's right-click marks (a ring) & arrows (game.annotations) from square centers
+ * @description Draws the player's right-click marks (a ring) & arrows (game.annotations) from square centers, & the analysis
+ * board engine's best move (game.engineArrow) in blue
  */
 function drawAnnotations() {
 	ctx.save();
@@ -326,7 +327,9 @@ function drawAnnotations() {
 	ctx.strokeStyle = "#e8792b";
 	ctx.fillStyle = "#e8792b";
 	ctx.lineWidth = 0.12;
-	for (const { from, to } of game.annotations) {
+	const engine = game.engineArrow ? [{ from: game.engineArrow[0], to: game.engineArrow[1], color: "#3d8bd4" }] : [];
+	for (const { from, to, color } of [...game.annotations, ...engine]) { // The engine's arrow last, in its own color
+		if (color) { ctx.strokeStyle = color; ctx.fillStyle = color; }
 		const [x1, y1] = squareCenter(from);
 		const [x2, y2] = squareCenter(to);
 		ctx.beginPath();

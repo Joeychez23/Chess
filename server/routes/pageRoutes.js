@@ -6,7 +6,7 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, analysisPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
 const { unsubscribe } = require('../controllers/notifyController.js')
 const { limitUnsubscribe } = require('../middleware/rateLimit.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
@@ -21,6 +21,10 @@ router.route('/play').get(playPage);            // /play          -> GUEST GAME 
 router.route('/play/:gameId').get(gamePage);    // /play/:gameId  -> A SIGNED IN PLAYER'S GAME, A CHALLENGE LINK -> join.html, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME, STEP BY STEP (play.html, READ-ONLY), STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/analysis').get(analysisPage);    // /analysis      -> ANYONE -> analysis.html (A FREE-MOVE BOARD, STOCKFISH RUNS IN THE BROWSER)
+
+router.route('/analysis/:gameId').get(analysisPage); // /analysis/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME ON THE ANALYSIS BOARD, STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
@@ -41,6 +45,8 @@ router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT 
 router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html
 
 router.route('/terms').get(termsPage);          // /terms         -> ANYONE -> terms.html
+
+router.route('/licenses').get(licensesPage);    // /licenses      -> ANYONE -> licenses.html (STOCKFISH'S GPL v3, ITS SOURCE & THE LIBRARIES' LICENSES)
 
 router.route('/unsubscribe').get(unsubscribePage); // /unsubscribe?t= -> ANYONE -> unsubscribe.html (AN EMAIL'S LINK, ONE BUTTON THAT POSTS /api/notify/unsubscribe)
 router.route('/unsubscribe').post(limitUnsubscribe, unsubscribe); // A MAIL PROVIDER'S ONE-CLICK POST TO THE SAME LINK (List-Unsubscribe-Post), ?t= IS THE TOKEN

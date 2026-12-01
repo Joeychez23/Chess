@@ -217,7 +217,7 @@ export function startSlide(from, to) {
 let readOnlyLanded = null; // The replay's landing (onReadOnlySlide)
 
 /**
- * @description What finishes a slide on a read-only board (the replay's step), instead of sending or saving a move
+ * @description What finishes a slide on a read-only board or the analysis board's step (the replay's stepper), instead of sending or saving a move
  * @param  {[function]} handler [handler(index), index = the tile that slid]
  */
 export function onReadOnlySlide(handler) {
@@ -230,7 +230,7 @@ export function onReadOnlySlide(handler) {
  * @param  {[number]} index [tile that slid]
  */
 export async function landSlide(index) {
-	if (game.readOnly) { return readOnlyLanded?.(index); }
+	if (game.readOnly || game.stepSlide) { return readOnlyLanded?.(index); } // THE ANALYSIS BOARD'S STEPS LAND ON THE STEPPER TOO
 	if (game.tiles[index].color == game.playerColor) { return updateUserStateSlide(index); }
 	if (game.tiles[index].color == game.opponentColor) { return updateOpponentStateSlide(index); }
 }
@@ -284,6 +284,7 @@ export function playMoveSound() {
  * player is told (moveFailed)
  */
 export async function validateMove() {
+	if (game.freeBoard) { return require("../freeboard/index.js").freeMove(); } // THE ANALYSIS BOARD: PLAYED ON ITS LINE, NEVER SENT. REQUIRED HERE: freeboard REACHES THIS FILE
 	try {
 		playMoveSound();
 		game.revert = { ...game.response }; // Go back to this if the server says no (a copy: the lists below change response)
@@ -498,7 +499,7 @@ export function refreshData(response) {
  * !NOTE: opposingMove is also true during the player's own slide, so the sliding piece's color says whose slide it is
  */
 export function revertUnfinishedMove() {
-	if (game.readOnly) { return; } // Nothing of the player's is unfinished, a replay's slide lands as it is
+	if (game.readOnly || game.stepSlide) { return; } // Nothing of the player's is unfinished, a replay's (or the analysis board's) step lands as it is
 	// A Chess Cards game: the card being played goes down (& its promotion cards go back).
 	// Required here, not at the top: flow.js reaches the menu, which requires this file
 	if (game.cardGame) { return require("../cards/flow.js").putDown(); }

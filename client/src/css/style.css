@@ -388,6 +388,10 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	transition: height 300ms ease-out;
 }
 
+#evalBar.stale #evalBarFill { /* THE LAST POSITION'S VALUE, UNTIL THE ENGINE ANSWERS FOR THIS ONE */
+	opacity: 0.4;
+}
+
 #evalBar.flipped #evalBarFill { /* BLACK IS AT THE BOTTOM */
 	top: 0;
 	bottom: auto;
@@ -967,3 +971,144 @@ body.replay { --replay-bar-height: 56px; }
 }
 
 body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
+
+#replayAnalyze { /* /replay: THE POSITION ON THE ANALYSIS BOARD, LIKE THE BAR'S BUTTONS */
+	display: flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 12px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 12px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#replayAnalyze[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- */
+/* Analysis Board (/analysis, gameplay/freeboard/index.js) */
+/* ---------------------------------------------------------------- */
+
+#analysisPanel { /* IN THE MOVE LIST PANEL, ABOVE THE ROWS */
+	flex: none;
+	padding: 0 8px 8px;
+}
+
+#analysisPanel[hidden] { display: none; }
+
+#enginePanel { /* THE ENGINE'S SCORE, DEPTH, STOP / GO & LINES, ABOVE THE LOAD FORM */
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin-bottom: 8px;
+}
+
+#engineScore {
+	margin: 0;
+	font-family: var(--font-mono, monospace);
+	font-weight: 700;
+}
+
+#engineDepth {
+	flex: 1 1 0;
+	margin: 0;
+	font-size: 12px;
+}
+
+#engineToggle,
+.engineLine {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 10px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	cursor: pointer;
+}
+
+#engineToggle {
+	padding: 0 14px;
+	font-family: var(--font-label);
+	font-weight: 700;
+}
+
+#engineToggle:disabled { opacity: 0.5; cursor: default; }
+
+#engineLines {
+	flex: 1 1 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.engineLine {
+	width: 100%;
+	padding: 4px 8px;
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--font-mono, monospace);
+	font-size: 13px;
+}
+
+#engineToggle[hidden],
+.engineLine[hidden] { display: none; }
+
+#engineToggle:focus-visible,
+.engineLine:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+#analysisLoad {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+#analysisInput {
+	flex: 1 1 100%;
+	box-sizing: border-box;
+	resize: vertical;
+	padding: 6px 8px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 8px;
+	background-color: rgba(0, 0, 0, 0.25);
+	color: var(--maple);
+	font-family: var(--font-mono, monospace);
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
+}
+
+#analysisInput:focus-visible,
+#analysisLoadBtn:focus-visible,
+#replayAnalyze:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+#analysisLoadBtn {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 10px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#analysisLoadMessage {
+	flex: 1 1 0;
+	align-self: center;
+	margin: 0;
+	font-size: 12px;
+}

@@ -2,7 +2,8 @@
  *  index.js  --  chess frontend
  *	Replay Viewer (#78)
  *	Steps through a finished game on the read-only board (/replay/:gameId): the bar under the board (first, back, forward, last & the
- *	move, "12... Nxe4"), Left, Right, Home & End. Every position comes from replay/positions.js, the board draws it with showPosition
+ *	move, "12... Nxe4"), Left, Right, Home & End. Every position comes from replay/positions.js, the board draws it with showPosition.
+ *	The analysis board (/analysis, gameplay/freeboard) steps through its line with the same stepper (startSteps, setLine, onStep)
  *
  */
 
@@ -18,6 +19,7 @@ const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
+const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
 
 const bar = document.getElementById("replayBar"); // THE BAR UNDER THE BOARD
 const firstBtn = document.getElementById("replayFirst");
@@ -26,10 +28,12 @@ const forwardBtn = document.getElementById("replayForward");
 const lastBtn = document.getElementById("replayLast");
 const moveText = document.getElementById("replayMove"); // "12... Nxe4", SCREEN READERS HEAR EACH STEP
 const moveListPanel = document.getElementById("moveList"); // ITS OWN KEYS MOVE BETWEEN THE ROWS
+const analyzeLink = document.getElementById("replayAnalyze"); // A REPLAY'S POSITION ON THE ANALYSIS BOARD (HIDDEN THERE ITSELF)
 
 let positions = []; // replay/positions.js buildPositions()
 let index = 0; // THE POSITION ON THE BOARD, 0 = THE START
 let pending = null; // THE POSITION A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
+let stepHandler = null; // onStep
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -49,6 +53,18 @@ export function startReplay(response) {
 		positions = [];
 		return showStatus("replay", t("This game's moves can't be replayed. Showing its final position."));
 	}
+	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
+	startSteps(positions, positions.length - 1);
+}
+
+/**
+ * @description Starts the stepper on positions (what startReplay does once it has checked them, & the analysis board's line): the bar,
+ * its buttons, the keys & the move list's clicks, then the position at index
+ * @param  {[array]} stepPositions [replay/positions.js buildPositions()]
+ * @param  {[number]} start [the position shown first]
+ */
+export function startSteps(stepPositions, start) {
+	positions = stepPositions;
 	document.body.classList.add("replay"); // THE BAR'S STRIP: THE BOARD, TRAYS & MOVE LIST MOVE UP (css/style.css --replay-bar-height)
 	bar.hidden = false;
 	firstBtn.addEventListener("click", function () { go(0); });
@@ -58,7 +74,26 @@ export function startReplay(response) {
 	onReadOnlySlide(landStep); // A STEP'S SLIDE LANDED (gameplay/draw)
 	onMoveSelect(function (ply) { go(ply); }); // A MOVE IN THE LIST: THE POSITION AFTER IT
 	document.addEventListener("keydown", handleReplayKey, true); // CAPTURE: BEFORE THE PAGE'S LEFT & RIGHT MOVE THE FOCUS (pages/utils/nav.js)
-	show(positions.length - 1);
+	show(start);
+}
+
+/**
+ * @description New positions for the stepper (the analysis board played or loaded a line), showing index at once. A slide going stops
+ * @param  {[array]} stepPositions [replay/positions.js buildPositions()]
+ * @param  {[number]} i [the position shown]
+ */
+export function setLine(stepPositions, i) {
+	positions = stepPositions;
+	pending = null;
+	show(i);
+}
+
+/**
+ * @description Called at the end of every step, with the position on the board (the analysis board's turn & its listeners)
+ * @param  {[function]} handler [handler(i, positions[i])]
+ */
+export function onStep(handler) {
+	stepHandler = handler;
 }
 
 /* ---------------------------------------------------------------- */
@@ -111,6 +146,8 @@ function go(target, { repeat = false } = {}) {
 	if (plan.kind === "forward") { // THE MOVE SLIDES LIKE THE OPPONENT'S IN A GAME (knights hop), IT'S PLAYED WHEN IT LANDS
 		pending = from + 1;
 		game.moveObj = { from: plan.move.from, to: plan.move.to, promotion: plan.move.promotion };
+		game.stepSlide = true; // IT LANDS ON landStep, NOT AS A MOVE (moves/index.js landSlide)
+		game.opposingMove = true; // NOTHING IS PICKED UP WHILE IT SLIDES
 		return startSlide(plan.move.from, plan.move.to);
 	}
 	if (plan.kind === "back") { // THE MOVE SLIDES IN REVERSE, to -> from, FACING THE WAY IT DID BEFORE (KNIGHTS HOP BACKWARDS). THE POSITION BEFORE IT
@@ -122,6 +159,8 @@ function go(target, { repeat = false } = {}) {
 		}
 		pending = from - 1;
 		game.moveObj = { from: move.to, to: move.from, face: plan.face || undefined };
+		game.stepSlide = true;
+		game.opposingMove = true;
 		return startSlide(move.to, move.from);
 	}
 	pending = null;
@@ -150,6 +189,7 @@ function landStep() {
  * @param  {[number]} i [the position]
  */
 function show(i) {
+	game.stepSlide = false; // THE SLIDE LANDED, OR A JUMP WON
 	const { fen, facing, move } = positions[i];
 	showPosition({ fen, facing, lastMove: move ? [move.from, move.to] : null });
 	index = i;
@@ -160,4 +200,6 @@ function show(i) {
 	firstBtn.disabled = backBtn.disabled = i === 0;
 	forwardBtn.disabled = lastBtn.disabled = i === positions.length - 1;
 	if (focused?.disabled && bar.contains(focused)) { (i === 0 ? forwardBtn : backBtn).focus(); } // A BUTTON THAT JUST TURNED OFF WOULD DROP THE FOCUS TO THE PAGE
+	if (!analyzeLink.hidden) { analyzeLink.href = analysisLink(game.GAME_ID, i); }
+	stepHandler?.(i, positions[i]);
 }

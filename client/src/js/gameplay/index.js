@@ -36,6 +36,7 @@ const { dropPremovePicker } = require("./premove/clicks.js"); // Closes a premov
 const { startCards } = require("./cards/flow.js"); // A Chess Cards game runs there instead
 const { getCardsGame } = require("./cards/api.js"); // & loads from the card routes
 const { listenersFor } = require("./input/modes.js"); // Which listeners go on: the mouse, remote-only mode or the read-only board
+const { loadFreeBoard } = require("./freeboard/index.js"); // The analysis board loads its line instead of a game
 const {
 	addMenuListeners, handleResume, handleSound, loadSound, loadView, showView, handleView, handleResetView, handleFlip, flipWhenDone,
 	handleDownloadPgn, handleHint, handleTakeback, handleDeclineTakeback, handleOfferDraw, handleDeclineDraw, handleRestart,
@@ -72,11 +73,12 @@ const AI_RETRY_TIME = 5000; // Asks for the AI's move again after this when it d
  * @description Starts a game: adds the canvas to main & starts the game (startGame) once the images are loaded.
  * The rest of the game is in the files next to this one (see the top of this file), the state they share is game (gameplay/state/index.js)
  * @param  {[object]} playerData [{ GAME_URL, GAME_ID, PLAYER_ID, REMOTE_ONLY_CONDITIONAL, SIGNED_IN, VIEW, READ_ONLY,
- * WATCH, CARD_GAME }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
+ * WATCH, CARD_GAME, FREE_BOARD }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
  * on the 3D board (left out: the player's saved view, loadView). READ_ONLY = a board that only shows the game (a replay):
  * no piece is picked up, no move or AI request is sent & no socket is opened. WATCH = a spectator's read-only board (/watch/:gameId,
  * watch/index.js opens its socket). CARD_GAME = a Chess Cards game's
- * { startColor }: cards/flow.js plays it, not chess.js]
+ * { startColor }: cards/flow.js plays it, not chess.js. FREE_BOARD = the analysis board: both sides move on its line (gameplay/freeboard),
+ * no move, AI or socket request]
  * @return {[Promise<object|false>]} [the game (game.response) once it's started, false when it couldn't be loaded]
  */
 export async function renderCanvas(playerData) {
@@ -89,6 +91,7 @@ export async function renderCanvas(playerData) {
 	game.readOnly = Boolean(playerData.READ_ONLY); // A replay: the board only shows the game
 	game.watching = Boolean(playerData.WATCH); // A spectator (#104): read-only too, the game comes from the watch route
 	game.cardGame = playerData.CARD_GAME || null; // Chess Cards: the card routes & cards/flow.js, not the chess ones
+	game.freeBoard = Boolean(playerData.FREE_BOARD); // The analysis board: nothing is sent
 
 	optBtn.style.display = "flex";
 
@@ -140,7 +143,8 @@ async function startGame(view) {
 	game.cw = 0; // Set by renderBoard()
 	game.ch = 0;
 
-	const loaded = game.readOnly ? await loadReadOnly()
+	const loaded = game.freeBoard ? loadFreeBoard()
+		: game.readOnly ? await loadReadOnly()
 		: game.cardGame ? startCards(await getCardsGame(game.GAME_URL, game.GAME_ID))
 		: await setInitialData() !== false;
 	if (!loaded) { // Couldn't load: no game to draw or play, only its message (setInitialData) on the table
@@ -150,10 +154,10 @@ async function startGame(view) {
 	}
 	handleInitialData();
 	if (game.readOnly) { showReadOnlyMenu(game.response); } // The result & what a board that only shows the game offers
-	if (!game.readOnly && !game.ai && game.response?.status == 200) { // A friend game
+	if (!game.readOnly && !game.freeBoard && !game.ai && game.response?.status == 200) { // A friend game
 		joinGame(game.GAME_ID, game.PLAYER_ID, socketHandlers); // The server pushes moves, forfeits & rematches (server/socket.js)
 	}
-	if (!game.gameOver && !game.readOnly) { optRestartBtn.textContent = t("Forfeit"); } // play.html says Restart, what a game that's over offers
+	if (!game.gameOver && !game.readOnly && !game.freeBoard) { optRestartBtn.textContent = t("Forfeit"); } // play.html says Restart, what a game that's over offers
 
 
 	// Just in case
@@ -182,7 +186,8 @@ async function startGame(view) {
 		watching: game.watching,
 		remoteOnly: game.REMOTE_ONLY_CONDITIONAL,
 		override: OVERRIDE_REMOTE_ONLY,
-		cards: Boolean(game.cardGame)
+		cards: Boolean(game.cardGame),
+		freeBoard: game.freeBoard
 	});
 	window.addEventListener("resize", handleWindowResize);
 	if (listeners.remoteKeys) { window.addEventListener("keydown", handleKeyPress) }
@@ -229,7 +234,13 @@ async function startGame(view) {
 		document.getElementById("drawAccept").addEventListener("click", handleOfferDraw); // The same press accepts
 		document.getElementById("drawDecline").addEventListener("click", handleDeclineDraw);
 	}
+	if (game.freeBoard) { // The analysis board isn't a game: nothing to hint, take back, offer, restart, replay, save or watch, & 2D only
+		for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
+			document.getElementById(id).parentElement.hidden = true;
+		}
+	}
 	optHomepageBtn.addEventListener("click", handleLeave);
+	document.getElementById("optAnalysis").addEventListener("click", handleLeave);
 	optSettingsBtn.addEventListener("click", handleLeave);
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
