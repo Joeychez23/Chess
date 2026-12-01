@@ -25,6 +25,7 @@ const { landSlide } = require("../moves/index.js"); // A slide landed: sends the
 const { parseList, awayFromRows, facesAway, knightFacesRight } = require("./facing.js"); // Shared piece & knight facing rules
 const { setPieceSprites, handlePawnDirection, setKnightSide } = require("./pieceSprites.js");
 const drawSlide = require("./draw.slide.js");
+const { canPremoveNow } = require("../premove/index.js"); // A move made now is queued (the opponent's turn), not played
 
 /* ---------------------------------------------------------------- */
 // Available Moves
@@ -413,7 +414,7 @@ export async function piece(imgArr, x, y, opacity, index, drawState) {
 	const tile = game.tiles[index];
 	for (let layer = 0; layer < imgArr.length; layer++) { // 0 reflection, 1 shadow, 2 piece
 		const heldOrHovered = tile.isMousedown || tile.isClicked || tile.isHovering;
-		if (heldOrHovered && opacity && !tile.isSliding && !game.opposingMove) { ctx.globalAlpha = 0.85; }
+		if (heldOrHovered && opacity && !tile.isSliding && (!game.opposingMove || canPremoveNow())) { ctx.globalAlpha = 0.85; }
 		if (layer == 0) { ctx.globalAlpha = 0.30; }
 		else if (layer == 1) { ctx.globalAlpha = 0.75; }
 

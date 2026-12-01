@@ -1,5 +1,5 @@
 // THE NAMES three/board/motion.js IMPORTS FROM three/index.js & three/board/pieces.js, FOR client/test/cards/boardStep.test.js (ITS RESOLVE HOOK SWAPS BOTH FOR THIS FILE): NO WebGL, A PIECE IS A PLAIN
-// OBJECT. fileOf, rowOf, center, place, setYaw, faceTravel AS IN three/index.js; addPiece TURNS A PIECE AS createPiece DOES & GIVES IT A FOOT 0.34 PIECE UNITS WIDE (THE PAWN'S, pieces.js)
+// OBJECT. fileOf, rowOf, center, place, setYaw, turnTo (INSTANT HERE), faceTravel AS IN three/index.js, EACH CALL LOGGED IN calls ([name, ...args]); addPiece TURNS A PIECE AS createPiece DOES & GIVES IT A FOOT 0.34 PIECE UNITS WIDE (THE PAWN'S, pieces.js)
 import { BOARD_SIZE, CELL_SIZE, FILES, PIECE_SIZE } from "../../src/js/gameplay/three/constants.js";
 
 export let view = null;
@@ -23,12 +23,19 @@ export const yawToward = (rankUp) => (rankUp ? Math.PI : 0);
 export const yawSide = (towardH) => (towardH ? 0 : Math.PI);
 export const homeYaw = (type, color) => (color === "w" ? Math.PI : 0) - (type === "n" ? Math.PI / 2 : 0);
 export const storedYaw = (mesh) => mesh.userData.yaw ?? homeYaw(mesh.userData.type, mesh.userData.color);
+export const calls = [];
 export function setYaw(mesh, yaw, store) {
+	calls.push(["setYaw", mesh, yaw, store]);
 	if (!TURNS.test(mesh.userData.type)) { return; }
 	if (store) { mesh.userData.yaw = yaw; }
 	mesh.rotation.y = yaw;
 }
-export function faceTravel(mesh, from, to) {
+export function turnTo(mesh, yaw) {
+	calls.push(["turnTo", mesh, yaw]);
+	if (TURNS.test(mesh.userData.type)) { mesh.rotation.y = yaw; }
+}
+export function faceTravel(mesh, from, to, delay) {
+	calls.push(["faceTravel", mesh, from, to, delay]);
 	if (mesh.userData.type === "n") { setYaw(mesh, yawSide(fileOf(to) > fileOf(from)), true); }
 	else if (from[1] !== to[1]) { setYaw(mesh, yawToward(Number(to[1]) > Number(from[1])), true); }
 }

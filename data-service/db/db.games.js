@@ -11,15 +11,20 @@
 
 const { Chess } = require("chess.js");
 const { startPieces } = require("../utils/validate.js");
-const { newRating, scoreFor, isRated, readRating } = require("../utils/rating.js");
-const { newGameId, moveDeadline, overdue, timeoutWinner, OPEN_SEAT } = require("../utils/games.js");
+const { newRating, scoreFor, isRated, readRating, PROVISIONAL_GAMES } = require("../utils/rating.js");
+const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, OPEN_SEAT } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbInvites = require("./db.invites.js");
 const dbUsers = require("./db.users.js");
+const dbRecords = require("./db.records.js");
+const { LIVE_VALUE } = require("./db.watch.js");
 
 // A draw offer: who offered, and which colors used their offer this move. A takeback request: who asked.
 // A move, a card game save or the game closing removes them
 const OFFER_ATTRIBUTES = ["draw_offer_player_id", "draw_offered_w", "draw_offered_b", "takeback_player_id"];
+// A timed friend game that's still going is on the due list (the due-games index: due & warn_at, its deadline warning's time, db.notify.js).
+// Every save sets warn_at again, the game's end or a claim takes both off
+const DUE_VALUE = "friend";
 
 /* ---------------------------------------------------------------- */
 // Initialize game (POST)
@@ -129,6 +134,8 @@ function newGameItem(gameId, playerId1, playerId2, aiLevel, options) {
 
 	const deadline = pending ? null : moveDeadline(item); // A rematch starts right away, an invite's clock starts when it's accepted
 	if (deadline) { item.move_deadline = { N: deadline }; }
+	const warnAt = deadlineWarnAt(item); // A rematch's clock starts right away
+	if (warnAt) { Object.assign(item, { due: { S: DUE_VALUE }, warn_at: { N: `${warnAt}` } }); }
 	return item;
 }
 
@@ -221,6 +228,7 @@ function gameItem(item) {
  * saves its result in the same write, so the board & the result land together or not at all (run finishClosedGame after it).
  * Signed-in players' finished games are kept forever (expireAt is removed, keepsFinished).
  * Any move ends a draw offer & a takeback request, & gives both players their draw offer back (OFFER_ATTRIBUTES)
+ * A watchable friend game that's still going is on the live list (live & live_at, db.watch.js), each save puts it on top & its end takes it off
  * @param  {[object]} gameData [Validated server data, modified by a successful client request]
  * @param  {[string]} prevBoard [board the move was made on, the save fails if the board changed since (two requests at once)]
  * @param  {[object]} result [gameResult's { winner, reason } when the move ends the game]
@@ -233,14 +241,16 @@ function gameItem(item) {
 async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy) {
 	const keepForever = result && keepsFinished(gameData); // DynamoDB refuses a SET and a REMOVE of expireAt in one write
 	const deadline = result ? null : moveDeadline(gameData); // Every save is a new turn, the next player gets the game's full time
+	const live = !result && watchable(gameData);
+	const warnAt = deadline ? deadlineWarnAt({ ...gameData, move_deadline: { N: deadline } }) : null;
 	const params = {
 		TableName: dbClient.CHESS_TABLE,
 		Key: {
 			game_id: { S: gameData.game_id.S }
 		},
-		UpdateExpression: `SET moves = :moves, prev_move = :prev_move, game_board = :game_board, w_knight = :w_knight, b_knight = :b_knight, w_piece = :w_piece, b_piece = :b_piece${keepForever ? "" : ", expireAt = :expireAt"}${result ? ", #state = :closed, #winner = :winner, #reason = :reason" : ""}${takebackBy ? ", takeback_count = :takeback_count" : ""}${deadline ? ", move_deadline = :move_deadline" : ""} REMOVE ${OFFER_ATTRIBUTES.join(", ")}${takebackBy ? ", takeback_move" : ""}${clearOpening ? ", opening" : ""}${keepForever ? ", expireAt" : ""}`,
+		UpdateExpression: `SET moves = :moves, prev_move = :prev_move, game_board = :game_board, w_knight = :w_knight, b_knight = :b_knight, w_piece = :w_piece, b_piece = :b_piece${keepForever ? "" : ", expireAt = :expireAt"}${result ? ", #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at" : ""}${takebackBy ? ", takeback_count = :takeback_count" : ""}${deadline ? ", move_deadline = :move_deadline" : ""}${live ? ", live = :live, live_at = :live_at" : ""}${warnAt ? ", #due = :due, warn_at = :warn_at" : ""} REMOVE ${OFFER_ATTRIBUTES.join(", ")}${takebackBy ? ", takeback_move" : ""}${clearOpening ? ", opening" : ""}${keepForever ? ", expireAt" : ""}${result ? ", live, live_at" : ""}${warnAt ? "" : ", #due, warn_at"}`,
 		ConditionExpression: '(attribute_not_exists(#state) OR #state = :open)', // Games from before state are open
-		ExpressionAttributeNames: { "#state": "state" }, // "state" is a DynamoDB reserved word
+		ExpressionAttributeNames: { "#state": "state", "#due": "due" }, // "state" is a DynamoDB reserved word
 		ExpressionAttributeValues: {
 			":open": { S: "OPEN" },
 			":moves": { S: JSON.stringify(gameData.moves.S) },
@@ -258,6 +268,9 @@ async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy)
 		params.ExpressionAttributeValues[":prev_board"] = { S: prevBoard };
 	}
 	if (deadline) { params.ExpressionAttributeValues[":move_deadline"] = { N: deadline }; }
+	if (warnAt) { Object.assign(params.ExpressionAttributeValues, { ":due": { S: DUE_VALUE }, ":warn_at": { N: `${warnAt}` } }); }
+	if (live) { Object.assign(params.ExpressionAttributeValues, { ":live": { S: LIVE_VALUE }, ":live_at": { N: `${Math.floor(Date.now() / 1000)}` } }); }
+	if (result) { params.ExpressionAttributeValues[":ended_at"] = { N: `${Math.floor(Date.now() / 1000)}` }; } // A finished game stays watchable for WATCH_AFTER_END
 	if (takebackBy) {
 		params.ConditionExpression = `takeback_player_id = :takeback_by AND ${params.ConditionExpression}`;
 		Object.assign(params.ExpressionAttributeValues, {
@@ -382,7 +395,8 @@ async function saveCardsState(gameData, version, state, fen, result) {
 /**
  * @description Ends a game without a move (a forfeit, a draw by agreement or running out of time): saves the result, then finishClosedGame.
  * A move that ends the game saves its result in updateGame.
- * Signed-in players' finished games are kept forever (expireAt is removed, keepsFinished), guests' still expire 25 days after the last move
+ * Signed-in players' finished games are kept forever (expireAt is removed, keepsFinished), guests' still expire 25 days after the last move.
+ * It leaves the live list (live & live_at are removed)
  * @param  {[object]} gameData [game item from retrieveGame]
  * @param  {[string]} winner ["w", "b" or "draw"]
  * @param  {[string]} reason ["checkmate", "stalemate", "insufficient material", "fifty-move rule", "threefold repetition", "forfeit",
@@ -400,13 +414,14 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 			game_id: { S: gameId }
 		},
 		// No expireAt means TTL never deletes it
-		UpdateExpression: `SET #state = :closed, #winner = :winner, #reason = :reason REMOVE ${OFFER_ATTRIBUTES.join(", ")}${keepForever ? ", expireAt" : ""}`,
+		UpdateExpression: `SET #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at REMOVE ${OFFER_ATTRIBUTES.join(", ")}, live, live_at, #due, warn_at${keepForever ? ", expireAt" : ""}`,
 		ConditionExpression: 'attribute_not_exists(#state) OR #state <> :closed', // Only one close wins (a forfeit and a checkmate at the same time)
-		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason" }, // "state" is a DynamoDB reserved word
+		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#due": "due" }, // "state" is a DynamoDB reserved word
 		ExpressionAttributeValues: {
 			":closed": { S: "CLOSED" },
 			":winner": { S: winner },
-			":reason": { S: reason }
+			":reason": { S: reason },
+			":ended_at": { N: `${Math.floor(Date.now() / 1000)}` } // A finished game stays watchable for WATCH_AFTER_END
 		}
 	}
 
@@ -427,7 +442,8 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 	gameData.state = { S: "CLOSED" };
 	gameData.winner = { S: winner };
 	gameData.reason = { S: reason };
-	for (const attribute of OFFER_ATTRIBUTES) { delete gameData[attribute]; }
+	gameData.ended_at = params.ExpressionAttributeValues[":ended_at"];
+	for (const attribute of [...OFFER_ATTRIBUTES, "live", "live_at", "due", "warn_at"]) { delete gameData[attribute]; }
 	if (keepForever) { delete gameData.expireAt; }
 	return {
 		status: 200,
@@ -437,7 +453,7 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 }
 
 /**
- * @description The work after the write that closed a game: moves it from open_games to closed_games for both players, then rates it (rateGame,
+ * @description The work after the write that closed a game: moves it from open_games to closed_games for both players, counts it on their records (addToRecords), then rates it (rateGame,
  * friend games once both sides moved) & adds ratings to gameData. Only the write that closed the game may call this, so a game is rated once
  * @param  {[object]} gameData [the closed game item]
  * @param  {[string]} winner ["w", "b" or "draw"]
@@ -446,6 +462,7 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 async function finishClosedGame(gameData, winner) {
 	const gameId = gameData.game_id.S;
 	const listError = await dbInvites.movePlayersGame(gameData, gameId, "open_games", "closed_games");
+	await dbRecords.addToRecords(gameData, winner); // Wins, losses & draws (profiles). It logs a failed write instead of throwing
 
 	if (isRated(gameData)) {
 		try {
@@ -520,12 +537,14 @@ async function rateGame(gameData, winner) {
  * @return {[object]} update [a transaction Update]
  */
 function ratingUpdate(userId, userData, rating, after) {
+	const ranked = rating.rated_games + 1 >= PROVISIONAL_GAMES;
 	const update = {
 		TableName: dbClient.USER_TABLE,
 		Key: {
 			user_id: { S: userId }
 		},
-		UpdateExpression: 'SET rating = :rating, rated_games = :rated_games',
+		// With their 10th rated game they join the rating-board index (the leaderboard only lists settled ratings)
+		UpdateExpression: `SET rating = :rating, rated_games = :rated_games${ranked ? ", board = :board" : ""}`,
 		// Their first rated game, or no other game was rated since the read
 		ConditionExpression: userData.rated_games
 			? 'rated_games = :old_rated_games'
@@ -536,6 +555,7 @@ function ratingUpdate(userId, userData, rating, after) {
 		}
 	}
 	if (userData.rated_games) { update.ExpressionAttributeValues[":old_rated_games"] = { N: userData.rated_games.N }; }
+	if (ranked) { update.ExpressionAttributeValues[":board"] = { S: "rating" }; }
 	return update;
 }
 
@@ -567,5 +587,6 @@ module.exports = {
 	saveCardsState,
 	closeGame,
 	finishClosedGame,
-	rateGame
+	rateGame,
+	DUE_VALUE
 };

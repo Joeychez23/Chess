@@ -5,6 +5,7 @@ import {
 	addFriendInput, validateUsername, addFriendBtn, multiEmailInput, clearPlayerSearch,
 } from "./index.js";
 import { resetInviteBtn } from "./invites.js";
+const { t, tm } = require("../../i18n/index.js");
 
 let confirmRemove = null; // The friend whose Remove was pressed once
 
@@ -32,9 +33,9 @@ export function loadFriends(friendData) {
  * @return {[element]} row
  */
 function requestRow({ username }) {
-	return friendRow(`${username} wants to be friends`, "", [
-		{ text: "Accept", cream: true, press: (button) => runFriendAction("accept", username, button) },
-		{ text: "Decline", press: (button) => runFriendAction("decline", username, button) },
+	return friendRow(t("{name} wants to be friends", { name: username }), "", [
+		{ text: t("Accept"), cream: true, press: (button) => runFriendAction("accept", username, button) },
+		{ text: t("Decline"), press: (button) => runFriendAction("decline", username, button) },
 	]);
 }
 
@@ -44,20 +45,23 @@ function requestRow({ username }) {
  * @return {[element]} row
  */
 function sentRequestRow({ username }) {
-	return friendRow(`Request sent to ${username}`, "Waiting", [
-		{ text: "Cancel", press: (button) => runFriendAction("cancel", username, button) },
+	return friendRow(t("Request sent to {name}", { name: username }), t("Waiting"), [
+		{ text: t("Cancel"), press: (button) => runFriendAction("cancel", username, button) },
 	]);
 }
 
 /**
- * @description A friend, online or not: Challenge & Remove. A Remove pressed once still warns after a redraw
- * @param  {[object]} friend [{ username, online }]
+ * @description A friend, online or not: Watch (/watch/:gameId, when their friend game can be watched), Challenge, Profile (/u/:username) & Remove.
+ * A Remove pressed once still warns after a redraw
+ * @param  {[object]} friend [{ username, online, watch_game_id }]
  * @return {[element]} row
  */
-function friendListRow({ username, online }) {
-	return friendRow(username, online ? "Online" : "", [
-		{ text: "Challenge", cream: true, press: () => challengeFriend(username) },
-		{ text: confirmRemove == username ? "Press again" : "Remove", press: (button) => handleRemoveFriend(username, button) },
+function friendListRow({ username, online, watch_game_id }) {
+	return friendRow(username, online ? t("Online") : "", [
+		...(watch_game_id ? [{ text: t("Watch"), press: () => { window.location.href = `/watch/${encodeURIComponent(watch_game_id)}`; } }] : []),
+		{ text: t("Challenge", {}, "button"), cream: true, press: () => challengeFriend(username) },
+		{ text: t("Profile"), press: () => { window.location.href = `/u/${encodeURIComponent(username)}`; } },
+		{ text: confirmRemove == username ? t("Press again") : t("Remove"), press: (button) => handleRemoveFriend(username, button) },
 	]);
 }
 
@@ -114,7 +118,7 @@ async function runFriendAction(action, username, button) {
 	await refreshHome();
 	button.disabled = false;
 	if (response?.status == 200) { return true; }
-	friendNote.innerText = response?.status < 500 ? response.message : "Couldn't update your friends, try again";
+	friendNote.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends, try again");
 	return false;
 }
 
@@ -125,7 +129,7 @@ export async function handleAddFriend(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	const username = addFriendInput.value.trim();
-	if (!validateUsername(username)) { return friendNote.innerText = "Enter a username"; }
+	if (!validateUsername(username)) { return friendNote.innerText = t("Enter a username"); }
 	if (await runFriendAction("request", username, addFriendBtn)) { addFriendInput.value = ""; }
 }
 
@@ -133,7 +137,7 @@ export async function handleAddFriend(e) {
  * @description Challenge: fills their username in the invite form, the player picks a color & presses Invite
  * @param  {[string]} username [the friend's username]
  */
-function challengeFriend(username) {
+export function challengeFriend(username) {
 	multiEmailInput.value = username;
 	clearPlayerSearch();
 	resetInviteBtn(); // A forfeit warning was about the last name, the next press warns again
@@ -147,10 +151,10 @@ function challengeFriend(username) {
  */
 function handleRemoveFriend(username, button) {
 	if (confirmRemove != username) {
-		friendList.querySelectorAll(".btnLine").forEach((other) => other.innerText = "Remove"); // One warning at a time
+		friendList.querySelectorAll(".btnLine").forEach((other) => other.innerText = t("Remove")); // One warning at a time
 		confirmRemove = username;
-		button.innerText = "Press again";
-		return friendNote.innerText = `This removes ${username} from your friends. Press again to remove them.`;
+		button.innerText = t("Press again");
+		return friendNote.innerText = t("This removes {name} from your friends. Press again to remove them.", { name: username });
 	}
 	return runFriendAction("remove", username, button);
 }

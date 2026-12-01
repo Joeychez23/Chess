@@ -30,6 +30,7 @@ const { hideKinds, showing } = require("../status/index.js"); // The 3D monitor 
 const { drawOffer, takebackOffer } = require("../menu/offers.js"); // Whether an offer was sent or is waiting for an answer
 const { forfeit } = require("../menu/endGame.js"); // The console's resign asks twice itself, then forfeits without the menu's question
 const { typeMove } = require("../movebox/index.js"); // A move typed in the console plays as one typed in the move box
+const { t } = require("../../i18n");
 const { actionsFrom, resultText, materialText, whoFrom } = require("./data.js"); // The pure part (client/test/monitor/monitorData.test.js)
 const optBtn = document.getElementById("optBtn"); // Menu button (3 lines): at the monitor it zooms out first
 const optMonitorBtn = document.getElementById("optMonitor"); // Menu: Monitor, zooms in
@@ -73,7 +74,7 @@ let said = []; // The texts waiting to be written to the live region (announce)
  * @description What the monitor's terminal reads (the shared data shape: every screen, the console and the session's events).
  * renderer/index.js sends it when it changed
  * @return {[object]} { gameId, who, signedIn, cards, ai, over, yourTurn, playerColor, offline, thinking, saving, fen, check,
- * result, material, moves, opening, opponent, hint, offers, sound, eval, actions }
+ * result, material, moves, opening, opponent, hint, offers, sound, eval, actions, watching, white, black }
  */
 function monitorData() {
 	const over = Boolean(game.gameOver);
@@ -81,6 +82,7 @@ function monitorData() {
 	const items = Object.fromEntries(Object.entries(ACTION_BUTTONS).map(([id, button]) => [id, actionItem(button)]));
 	const ai = Boolean(game.ai);
 	const theirTurn = chessInst.turn() !== game.playerColor;
+	const watching = Boolean(game.watching); // A spectator (gameplay/watch): no side is theirs, the moves are White's and Black's names
 	return {
 		gameId: game.GAME_ID || null,
 		who: whoFrom(game.USERNAME),
@@ -88,7 +90,7 @@ function monitorData() {
 		cards: Boolean(game.cardGame), // Chess Cards: the console takes no typed moves there
 		ai,
 		over,
-		yourTurn: !theirTurn && !over,
+		yourTurn: !theirTurn && !over && !watching,
 		playerColor: game.playerColor,
 		// The link is down: the friend game's socket dropped, or a request got no answer
 		offline: Boolean(game.offline) || showing("server"),
@@ -101,12 +103,15 @@ function monitorData() {
 		material: materialText(materialDiff(chessInst.board())),
 		moves: rows,
 		opening,
-		opponent: ai ? game.bot?.name || "Computer" : game.response?.opponent_name || "Opponent",
+		opponent: ai ? game.bot?.name || t("Computer") : game.response?.opponent_name || t("Opponent"),
 		hint: game.hint || null,
 		offers: { draw: drawOffer(), takeback: takebackOffer() },
 		sound: Boolean(game.soundOn),
 		eval: evalState(), // { allowed, scores, failed }: White's win chance by ply, for the Systems window's graph
 		actions: actionsFrom(items),
+		watching,
+		white: watching ? whoFrom(game.response?.white_name || t("Player")) : null,
+		black: watching ? whoFrom(game.response?.black_name || t("Player")) : null,
 	};
 }
 

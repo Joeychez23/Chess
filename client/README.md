@@ -19,7 +19,7 @@
 **Images and audio aren't in the repo** (`client/src/images` and `client/src/audio`
 are git-ignored). They're in the `aws-prac-chess-s3` bucket and CloudFront serves
 them; every asset url starts with `CHESS_ASSETS_URL`. That includes the 3D board's
-textures, `pieces.glb` and the library room (`library*.glb`, `library-*.webp`, [docs/3d-room.md](../docs/3d-room.md)), under `images/3d/`. Those need CloudFront's CORS headers
+textures, `pieces.glb` and the library room (`library*.glb`, `library-*.webp`), under `images/3d/`. Those need CloudFront's CORS headers
 (`terraform/modules/cloudfront`). The `.blend` sources in `images/3d/blend/` stay local.
 
 To use local copies instead of CloudFront, put them in `client/dist`, which the
@@ -78,8 +78,13 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/` | Signed in: `home.html`, the Play the AI, Play a friend, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
+| `/watch/:gameId` | Signed in: a friend game someone else is playing, on the read-only board from white's side (play.html with `READ_ONLY` and `WATCH`, `gameplay/watch/`). It follows the game over the socket (`watchGame()`): one new move slides in, anything else is set at once, the result shows when it ends and a rematch moves the page to the new game. A player of the game is sent to `/play/:gameId`. A game that can't be watched (an AI or Chess Cards game, an invite, spectators turned off, or a game that ended more than 10 minutes ago) says so. The game menu's Copy Watch Link, the friends list's and a profile's Watch, and `/live` link here |
+| `/live` | Signed in: `live.html`, up to 50 friend games being played that can be watched, newest move first, each a link to `/watch/:gameId`. Signed out: sign in first, then back here |
+| `/reports` | An admin (a player id in the server's `ADMIN_PLAYER_IDS`): `reports.html`, the newest 100 reported messages and players with the messages around each. Anyone else is sent Home. No menu links to it. |
 | `/play` | The guest's game. Signed-in players are sent Home |
 | `/settings` | Signed in: `settings.html`, the Username, Account, Default start settings, Friends, Closed games and Delete my account boxes. A player without a username lands here from `/` and goes back Home once it's saved. Signed out, it goes through `/api/auth/resume` and comes back |
+| `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
+| `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
 | `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from every menu and the login and signup pages |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
@@ -99,7 +104,7 @@ different ones per page load. 4xx answers are left out because they're normal, a
 
 The client side is `client/src/js/socket/index.js`. `renderCanvas()` calls
 `joinGame()` for friend games (also when a rematch loads), and the Home and Settings links call `leaveGame()`. Home opens its own socket
-with `watchGames()`. If
+with `watchGames()`. A spectator's board (`/watch/:gameId`) calls `watchGame()`, the same socket code sending `watch-game`: it only listens. Both get `watchers` (how many players are watching). If
 the server turns the socket away because the access token expired, the client
 re-ups the session once and reconnects. While a friend game's socket is down, the play page's message area says so
 (`handlers.connectionLost`, `reconnected`, `connectionFailed`).
@@ -125,7 +130,7 @@ leaveGame();
 
 ## The 3D room's monitor
 
-With 3D on, a CRT monitor across the board shows the opponent (`three/monitor/screen.js`, fed by `screen3D()` in `gameplay/renderer`). It is also the game's menu in 3D (channels, zoom, keys, what it hides, its `MONITOR` localStorage setting): see `docs/3d-room.md`, "The monitor". On the desk it shows:
+With 3D on, a CRT monitor across the board shows the opponent (`three/monitor/screen.js`, fed by `screen3D()` in `gameplay/renderer`). It is also the game's menu in 3D (channels, zoom, keys, what it hides, its `MONITOR` localStorage setting). On the desk it shows:
 
 - **Before a game has loaded:** colour bars.
 - **Friend games:** the opponent's username and `your move` / `their move`, or the result. Players have no pictures.
@@ -153,6 +158,9 @@ To add an expression: add its parts to `PARTS` if it needs new ones, add an entr
 client/
   src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
   src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
+  src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
+  src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
+  src/js/pages/live/                   Live Games page (/live): index.js, live.html
   src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, menu (Home)
   src/js/pages/login/signup.html  Signup markup: Create account, link to login, menu (Home), shares the login bundle
   src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), menu (Play the AI / Login/Signup)
@@ -182,8 +190,9 @@ client/
     layout/index.js          renderBoard(): sizes the canvas & board to the window, draws the table, board & coordinates; resize
     draw/index.js            drawScreen (handleInitialData): pieces, highlights, slides, taken piece trays & material count, right-click marks & arrows, which way pieces face
     animate/index.js         stepSlide(): where a sliding piece is from the time, knight hop height, the pieces sliding home after Restart & Rematch
-    input/index.js           Mouse, touch & remote-only mode handlers
+    input/index.js           Mouse, touch & remote-only mode handlers. On the opponent's turn a drop queues a premove instead of sending a move
     input/modes.js           listenersFor(): which listeners go on for the mouse, remote-only mode & the read-only board (no page state, the server tests run it)
+    premove/                 Premoves (#82): rules.js (when one can be queued, where a piece can be premoved, whether it plays), queue.js (the one queued move: queue, clear, fire), clicks.js (what a click does while one can be queued), marks.js (the 3D board's squares), index.js (queue.js on the page's state). No page state in the first four, the client tests run them
     moves/index.js           Loads the game, sends the player's moves, finishes the AI's & a friend's (socket move event), refreshData()
     menu/index.js            Menu buttons, draw offers, Forfeit / Restart / Rematch (loads the new board in place), game over, socketHandlers
     status/index.js          The play page's message area (#gameStatus): refused moves, lost connection, server or AI not answering
@@ -196,7 +205,7 @@ client/
     bots/index.js            The AI's bot: botFor(), when it speaks (momentFor, endMomentFor, pickLine) & the face the 3D room's monitor makes (faceFor, endFaceFor). No DOM, tested in client/test
     bots/say.js              Shows the bot beside the board (#botDisplay) & its lines
     renderer/index.js        Picks the 2D canvas or the 3D board (not on a phone, tablet or in remote-only mode yet: can3D(), the menu's View button says "3D touch in progress..." or "3D remote in progress..."). On 3D it keeps the pieces, camera side, highlights & the room's monitor (screen3D, setFace, syncMonitor3D) in step with the game
-    monitor/index.js         The game's side of the 3D room's monitor (docs/3d-room.md): its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
+    monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
     replay/positions.js      Every position of a game with its facing (the server's faceMove), move labels, facePair, stepPlan (no page state, the server tests run it)
     replay/keys.js           replayKeyAction(): what a key does in the replay (no page state, the server tests run it)
@@ -204,16 +213,16 @@ client/
     three/load.js            load3D(): downloads the lazy "three" chunk the first time 3D is turned on
     three/index.js           The 3D board: mount / unmount, camera, picking, piece slides, highlights. Loads the library room & lights its fire after the board is up (addRoom)
     three/board/board.js     The board's frame, gold inlay & labels, and the baize table (the fallback when the room doesn't load)
-    three/board/pieces.js    Piece meshes from pieces.glb (docs/3d-pieces.md), blob shadows
+    three/board/pieces.js    Piece meshes from pieces.glb, blob shadows
     three/materials.js       Piece & board materials
-    three/room/room.js       The library room & CRT monitor from library.glb & library-room.glb (docs/3d-room.md): detail texture x baked light map, unlit
+    three/room/room.js       The library room & CRT monitor from library.glb & library-room.glb: detail texture x baked light map, unlit
     three/room/fire.js       The library's fire: swaying flames, embers & the flicker of its light on the room, 30 frames a second
     three/room/clock.js      The library's longcase clock: its hands show the local time, stepping each second, & its pendulum swings
     three/monitor/screen.js  What the monitor shows, on a canvas used as its glass's texture: test card, name & status, the face
     three/monitor/faces.js   The monitor's pixel faces as data: PARTS (pixel grids) & FACES (frames, timings). No DOM, tested in client/test
     three/pixelFont.js       The monitor's 5 x 7 font. No DOM, tested in client/test
     three/hint.js            The controls hint, the first time 3D opens
-    three/perf.js            The ?perf=1 readout (docs/3d-phone-test.md)
+    three/perf.js            The ?perf=1 readout
     user/index.js            Converts a dropped tile into a { from, to, promotion } move
     utils/index.js           Per-square tile state
 ```

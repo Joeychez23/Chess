@@ -11,8 +11,9 @@ import * as systems from "./systems.js";
 import * as diag from "./diagnostics.js";
 import * as theme from "./theme.js";
 import * as admin from "./admin.js";
+import { t } from "../../../../i18n/index.js";
 
 const SCREEN = { session, log, mail, systems, diag, theme, admin };
-const NAMES = { session: "Session", log: "Log", mail: "Mail", systems: "Systems", diag: "Diagnostics", theme: "Theme", admin: "Administrative control" }; // FOR THE SCREEN READER
+const NAMES = { session: t("Session"), log: t("Log"), mail: t("Mail"), systems: t("Systems"), diag: t("Diagnostics"), theme: t("Theme"), admin: t("Administrative control") }; // FOR THE SCREEN READER
 
 export { SCREEN, NAMES };

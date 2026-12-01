@@ -4,6 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
 
 const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
 const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
@@ -31,7 +32,7 @@ test("the start-up line disables Start with the no-3D text through cardsBlocked"
 });
 
 const reasonLine = (r) => ({ king: "by taking the King", checkmate: "by Checkmate", timeout: "on time" })[r] || "";
-const reasonText = (r) => new Function("reasonLine", "reason", body("reasonText"))(reasonLine, r);
+const reasonText = (r) => new Function("reasonLine", "reason", "t", body("reasonText"))(reasonLine, r, t);
 
 test("the finished-games reason uses reasonLine, first letter upper case; the raw word only with no line", () => {
 	assert.equal(reasonText("king"), " // By taking the King");
@@ -46,10 +47,10 @@ test("the finished-games reason uses reasonLine, first letter upper case; the ra
 async function press(response, confirm = true, open = "g1") {
 	const calls = [];
 	const cardsNote = { innerText: "before" }, optNewCardsBtn = { innerText: "Forfeit & start" };
-	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewCards", "optNewCardsBtn", "cardsNote", "startLoading", "stopLoading", "newCardsGame", "CHESS_URL", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage",
+	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewCards", "optNewCardsBtn", "cardsNote", "startLoading", "stopLoading", "newCardsGame", "CHESS_URL", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "t", "tm",
 		`return (async () => {${body("handleNewCardsGame")}\n})();`);
 	await run({ preventDefault() {}, stopPropagation() {} }, open, confirm, optNewCardsBtn, cardsNote, () => calls.push("start"), () => calls.push("stop"),
-		async () => response, "/api/chess", { value: "w" }, { value: "3" }, (id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`));
+		async () => response, "/api/chess", { value: "w" }, { value: "3" }, (id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), t, tm);
 	return { note: cardsNote.innerText, calls };
 }
 

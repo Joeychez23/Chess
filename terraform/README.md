@@ -161,6 +161,42 @@ have `search_group` and `search_name`. To add it to live tables, in this order:
 run `node scripts/backfillUsernameSearch.js` in `data-service/` so names claimed
 earlier are found (safe to run again), then deploy the code.
 
+### Rating board index
+
+`user_db`'s `rating-board` index (#69, the leaderboard) only holds rows with
+`board = "rating"`, written once a player has 10 rated games; it projects
+`username` and `rated_games`, never an email. To add it to live tables, in this
+order: `terraform apply` and wait until the index is `ACTIVE`, then with admin
+credentials run `node scripts/backfillRecords.js` in `data-service/` (it adds
+to each player's win / loss / draw totals the finished games on their
+`closed_games` list that are still in `chess_db`, and sets `board` for 10+ rated
+games; AI games the TTL already deleted are gone and not counted, and a finished
+game left on `open_games` is not counted), then deploy the data service and
+server straight away. If the run fails part way, run it again until it finishes
+before deploying: players already done are marked `record_backfilled` and
+skipped. Games that end between the backfill and the deploy are missed. Never run
+the backfill after the deploy: those games, and every game of a player who
+signed up since the first run (their row has no `record_backfilled` mark), are
+already counted as they ended and would be counted twice.
+
+### Live games index
+
+`chess_db`'s `live-games` index (#106, the Live Games page) only holds games with
+`live = "friend"`: a friend chess game that can be watched gets it, with
+`live_at`, on every saved move and loses both when it ends. It projects
+`white_name` and `black_name`, never a player id. To add it to the live table:
+`terraform apply`, then deploy. There is nothing to backfill, a game joins the
+list with its next move, and until the index is `ACTIVE` the page only says it
+couldn't load.
+
+### Due games index
+
+`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. Apply it before deploying 1.23.0.
+
+### Email
+
+`modules/server` makes the SES identity for the site's domain in us-east-1, its three DKIM records, a `_dmarc` TXT record (`p=none`) and the server role's `ses:SendEmail` on that identity only. After `apply`, wait for the identity to show Verified in the SES console. A new account is in the SES sandbox: it can only send to verified addresses. Ask to leave it in the console (SES -> Account dashboard -> Request production access), saying the mail is opt-in game notifications with an unsubscribe link. If the zone already has a `_dmarc` record for the site's domain, import it or remove the resource before `apply`.
+
 ### Moving the tables to us-west-2
 
 Done in October 2026 (#246): Terraform made new, empty tables in us-west-2, next
@@ -173,7 +209,7 @@ Delete the old us-east-1 tables once nothing is needed from them
 
 `modules/data_service` makes the data service's instance and network (#246).
 The values (`Chess-Stockfish`'s security group, its zone, the key pair, the
-subnet range and the fixed private IP `172.31.64.10`) are in `locals.tf`.
+subnet range and the fixed private IP `<data-service-ip>`) are in `locals.tf`.
 
 The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
@@ -197,7 +233,7 @@ The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
    ```bash
    ssh-add ~/path/to/key.pem
-   ssh -J ubuntu@52.11.177.148 ubuntu@172.31.64.10
+   ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>
    ```
 
 3. Check that only `Chess-Stockfish` reaches port 8090. Until the data service
@@ -205,7 +241,7 @@ The tables must be in us-west-2: a gateway endpoint only reaches its own region.
 
    ```bash
    python3 -m http.server 8090              # on the data service instance
-   curl -s -o /dev/null -w "%{http_code}\n" http://172.31.64.10:8090/   # on Chess-Stockfish: 200
+   curl -s -o /dev/null -w "%{http_code}\n" http://<data-service-ip>:8090/   # on Chess-Stockfish: 200
    ```
 
    From your Mac the address can't be reached at all: it's private and the

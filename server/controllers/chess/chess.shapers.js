@@ -10,9 +10,12 @@
 // Global
 /* ---------------------------------------------------------------- */
 
+const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
-const { isColor, newStartParams } = require("../../utils/games.js");
-const { gameOpen, isAiGame, playerName, startParams, takebacksLeft } = require("../../utils/plainItems.js");
+const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES } = require("../../utils/games.js");
+const { chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+
+const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
 
 /* ---------------------------------------------------------------- */
 // Games
@@ -49,6 +52,10 @@ function playerGame(response, playerId) {
 		b_knight: gameData.b_knight,
 		w_piece: gameData.w_piece,
 		b_piece: gameData.b_piece,
+		// Whether anyone signed in can watch it (the game menu's Copy Watch Link)
+		watchable: watchable(gameData),
+		// Whether the players can chat (the Chat tab): chat is switched on & it's a friend chess game that was accepted
+		chat: config.chatEnabled && chatAllowed(gameData),
 		...gameState(gameData),
 		message: response.message,
 	};
@@ -183,21 +190,23 @@ function receivedInvites(mine) {
  * @description The start settings a request asks for (Home & the guest page's dropdowns & Start position box, the invite form).
  * With a fen, replaying the moves (threefold, PGN, takebacks, replays) has to start from it, not the standard position
  * @param  {[object]} body [req.body, { start_color: "alternate" | "random" | "w" | "b", takebacks (the invite form): 0 = off,
- * days_per_move (the invite form): 1, 3 or 7 }]
+ * days_per_move (the invite form): 1, 3 or 7, spectators (the invite form): 0 = off }]
  * @param  {[string]} fen [the set position from checkStartFen(body.start_fen), false = the standard position]
- * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit) },
+ * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit), spectators (only when off: 0) },
  * any other color is Random (the default)]
  */
 function readStartParams(body, fen) {
-	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move);
+	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move, body?.spectators);
 }
 
 /**
  * @description The settings a request saves (the settings page's Default start settings)
- * @param  {[object]} body [req.body, { ai_level, ai_color, friend_color, status_display }]
+ * @param  {[object]} body [req.body, { ai_level, ai_color, friend_color, status_display, chat }]
  * @return {[object]} settings [{ ai_level (600 - 3200 in steps of 100, anything else is the default level),
  * ai_color, friend_color ("alternate" | "random" | "w" | "b", anything else is Alternate),
- * status_display ("effects" | "badges", anything else is Effects) }]
+ * status_display ("effects" | "badges", anything else is Effects), chat ("on" | "quick" | "off", anything else is On),
+ * the six NOTIFY_FIELDS switches (a boolean, anything else is false for email_*, true for push_*),
+ * language (one of LANGUAGES, anything else is null: not chosen yet) }]
  */
 function readSettings(body) {
 	return {
@@ -205,6 +214,9 @@ function readSettings(body) {
 		ai_color: readColor(body?.ai_color),
 		friend_color: readColor(body?.friend_color),
 		status_display: isStatusDisplay(body?.status_display) ? body.status_display : "effects",
+		chat: isChatSetting(body?.chat) ? body.chat : "on",
+		...Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, typeof body?.[field] == "boolean" ? body[field] : field.startsWith("push_")])), // EMAIL OFF, PUSH ON UNTIL SWITCHED (#124)
+		language: LANGUAGES.includes(body?.language) ? body.language : null, // #71
 	};
 }
 
@@ -215,6 +227,15 @@ function readSettings(body) {
  */
 function isStatusDisplay(value) {
 	return value === "effects" || value === "badges";
+}
+
+/**
+ * @description Who a player chats with: everyone in their friend games, quick messages only, or nobody
+ * @param  {[string]} value [a chat setting]
+ * @return {[boolean]} known
+ */
+function isChatSetting(value) {
+	return CHAT_SETTINGS.includes(value);
 }
 
 /**
@@ -241,5 +262,5 @@ function userSettings(userData) {
 module.exports = {
 	playerGame, gameResponse, gameState, readOpening, aiLevel,
 	gameSummary, openGame, receivedInvites,
-	readStartParams, readSettings, isStatusDisplay, userSettings,
+	readStartParams, readSettings, isStatusDisplay, isChatSetting, userSettings,
 };

@@ -11,19 +11,20 @@
  */
 
 import { LINE, px, drawText, box, btn, boxW } from "../kit.js";
-import { fitText } from "../../pixelFont.js";
+import { fitText, textWidth } from "../../pixelFont.js";
 import { tagOf } from "../events.js";
+import { t, tn } from "../../../../i18n/index.js";
 
-const SUBJECT = { check: "Check", lost: "Asset lost", terms: "Terms", reversal: "Reversal", guidance: "Guidance", fault: "Line fault", answer: "Terms" };
+const SUBJECT = { check: t("Check"), lost: t("Asset lost"), terms: t("Terms"), reversal: t("Reversal"), guidance: t("Guidance"), fault: t("Line fault"), answer: t("Terms") };
 const LIST = 6; // MAILS LISTED
 const SIZE = { w: 278, h: 180 }; // THE INSIDE OF THE PART A { 20, 20, 280, 194 } WINDOW BELOW ITS TITLE BAR
 const ROW = { x: 5, y: 7, w: 74, h: 11, pitch: 13 }; // A LISTED MAIL
-const REQUESTS = [["hint", "Guidance"], ["takeback", "Reversal"], ["draw", "Terms"]]; // ACTION ID, LABEL
+const REQUESTS = [["hint", t("Guidance")], ["takeback", t("Reversal")], ["draw", t("Terms")]]; // ACTION ID, LABEL
 const REQ = { x: 5, y: 127, w: 74, h: 12, pitch: 15 }; // EACH REQUEST KEEPS ITS OWN SLOT
 const PANE = { x: 100, y: 21, w: 155 }; // THE SELECTED MAIL'S TEXT
 const LETTERS = 26; // (PANE.w + 1) / 6, IN THE DEFAULT WINDOW
 const NARROW = 200; // UNDER THIS WIDTH ONLY THE MAIL SHOWS
-const DRAFT = { kind: "terms", draft: true, text: "Propose to end the session as a draw." }; // THE PLAYER'S OWN TERMS, BEFORE THEY ARE SENT
+const DRAFT = { kind: "terms", draft: true, text: t("Propose to end the session as a draw.") }; // THE PLAYER'S OWN TERMS, BEFORE THEY ARE SENT
 const BODY = 6; // BODY LINES
 const OFFER = { terms: "draw", reversal: "takeback" }; // THE OFFER EACH MAIL ANSWERS
 
@@ -32,7 +33,7 @@ const OFFER = { terms: "draw", reversal: "takeback" }; // THE OFFER EACH MAIL AN
 /* ---------------------------------------------------------------- */
 
 const mails = (v) => (v.term && Array.isArray(v.term.mail) ? v.term.mail.filter(Boolean) : []); // A BROKEN ENTRY IS SKIPPED
-const subjectOf = (mail) => SUBJECT[mail && mail.kind] || "Notice";
+const subjectOf = (mail) => SUBJECT[mail && mail.kind] || t("Notice");
 const action = (v, id) => (Array.isArray(v.actions) ? v.actions : []).find((a) => a && a.id === id);
 
 /**
@@ -77,7 +78,7 @@ function selectedOf(v) {
  * @return {[string]} the other side's tag for game mail, MERIDIAN for the terminal's own
  */
 function fromOf(mail, v) {
-	if (mail.draft) { return `[${v.who || "GUEST"}]`; }
+	if (mail.draft) { return `[${v.who || t("GUEST")}]`; }
 	return mail.kind === "guidance" || mail.kind === "fault" ? "MERIDIAN" : tagOf(v);
 }
 
@@ -123,13 +124,13 @@ function wrap(text, letters = LETTERS) {
 function bodyOf(mail, v, letters = LETTERS) {
 	const kind = mail && mail.kind;
 	const move = String((mail && mail.text) || "").match(/([a-h][1-8])\s*([a-h][1-8])/);
-	const after = mail && mail.draft ? "Respond below." : {
-		check: "Your king is attacked.",
-		lost: "One of yours was taken.",
-		terms: openOffer(mail, v) ? "Awaiting your answer." : "No longer open.",
-		reversal: openOffer(mail, v) ? "Awaiting your answer." : "No longer open.",
-		guidance: move ? `Move ${move[1]} to ${move[2]}.` : "No move on record.",
-		fault: "The session was kept.",
+	const after = mail && mail.draft ? t("Respond below.") : {
+		check: t("Your king is attacked."),
+		lost: t("One of yours was taken."),
+		terms: openOffer(mail, v) ? t("Awaiting your answer.") : t("No longer open."),
+		reversal: openOffer(mail, v) ? t("Awaiting your answer.") : t("No longer open."),
+		guidance: move ? t("Move {from} to {to}.", { from: move[1], to: move[2] }) : t("No move on record."),
+		fault: t("The session was kept."),
 	}[kind];
 	const text = wrap(mail && mail.text, letters).slice(0, after ? BODY - 1 : BODY);
 	return after ? [...text, after] : text;
@@ -147,8 +148,8 @@ function bodyOf(mail, v, letters = LETTERS) {
  */
 function paneRows(mail, v) {
 	const p = pane(v);
-	const to = mail.draft ? tagOf(v) : `[${fitText(v.who || "GUEST", p.pw - 36)}]`; // "To: []" TAKES 6 LETTERS
-	const head = p.narrow ? [] : [[`From: ${fromOf(mail, v)}`, "dim"], [`To: ${to}`, "dim"], [`Re: ${subjectOf(mail)}`, "dim"], ["", "ink"]];
+	const to = mail.draft ? tagOf(v) : `[${fitText(v.who || t("GUEST"), p.pw - textWidth(t("To: {name}", { name: "[]" })) - 1)}]`; // THE NAME GETS WHAT "To: []" LEAVES
+	const head = p.narrow ? [] : [[t("From: {name}", { name: fromOf(mail, v) }), "dim"], [t("To: {name}", { name: to }), "dim"], [t("Re: {subject}", { subject: subjectOf(mail) }), "dim"], ["", "ink"]];
 	return [...head, ...bodyOf(mail, v, p.letters).map((l) => [l, "ink"])];
 }
 
@@ -188,8 +189,8 @@ function buttons(v) {
 	}
 	if (draftOf(v) || openOffer(list[selectedOf(v)], v)) {
 		const w = Math.min(70, Math.floor((p.pw - 6) / 2)), x = p.x + 3, y = answerY(v);
-		out.push({ id: "accept", x, y, w, h: 12, label: "Accept", enabled: true });
-		out.push({ id: "decline", x: x + w + 6, y, w, h: 12, label: "Decline", enabled: true });
+		out.push({ id: "accept", x, y, w, h: 12, label: t("Accept"), enabled: true });
+		out.push({ id: "decline", x: x + w + 6, y, w, h: 12, label: t("Decline"), enabled: true });
 	}
 	return out;
 }
@@ -216,7 +217,7 @@ function draw(ctx, v) {
 		if (lit(b)) { box(ctx, b.x, b.y, b.w, b.h, T.hot); }
 	}
 	if (!p.narrow) {
-		drawText(ctx, "REQUEST", 6, 117, T.dim);
+		drawText(ctx, t("REQUEST"), 6, 117, T.dim);
 		px(ctx, 91, 4, 1, 174, T.dim);
 	}
 	for (const b of all.filter((x) => !x.id.startsWith("msg:"))) { btn(ctx, T, b, lit(b)); }
@@ -224,7 +225,7 @@ function draw(ctx, v) {
 	px(ctx, p.bar.x + 3, 8, 8, 5, T.bg);
 	const mail = draft || list[sel];
 	if (!mail) {
-		drawText(ctx, "No mail.", p.x, PANE.y, T.dim);
+		drawText(ctx, t("No mail."), p.x, PANE.y, T.dim);
 		return;
 	}
 	drawText(ctx, fitText(subjectOf(mail).toUpperCase(), p.bar.w - 32), p.bar.x + p.bar.w / 2, 7, T.bg, 0);
@@ -266,10 +267,10 @@ function press(id, handlers, v) {
  */
 function speak(v) {
 	const list = mails(v);
-	if (draftOf(v)) { return "Your terms: a draw. Accept sends them, Decline drops them."; }
-	if (!list.length) { return "No mail."; }
+	if (draftOf(v)) { return t("Your terms: a draw. Accept sends them, Decline drops them."); }
+	if (!list.length) { return t("No mail."); }
 	const unread = list.filter((x) => !x.read).length;
-	return `${list.length} ${list.length === 1 ? "message" : "messages"}, ${unread} unread. ${subjectOf(list[selectedOf(v)])}.`;
+	return tn("{count} message, {unread} unread. {subject}.", "{count} messages, {unread} unread. {subject}.", list.length, { unread, subject: subjectOf(list[selectedOf(v)]) });
 }
 
 export { SUBJECT, bodyOf, fromOf, size, draw, buttons, press, speak };

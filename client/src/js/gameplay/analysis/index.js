@@ -13,6 +13,7 @@
 /* ---------------------------------------------------------------- */
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE BAR TAKES NEXT TO THE BOARD
 const { getAnalysis } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { showStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE FILL WHILE THE SERVER THINKS
 const { plyOf, startPlyFor, trimScores } = require("../monitor/data.js"); // A BOARD'S PLY, THE GAME'S START PLY, THE SCORES UP TO IT
@@ -105,21 +106,21 @@ function boardPly(fen) {
 export async function showHint() {
 	if (hintLoading || !game.ai || game.gameOver || game.boardReset) { return false; }
 	if (game.opposingMove || game.aiTurn) {
-		showStatus("action", "Wait for the AI's move to finish.", MESSAGE_TIME);
+		showStatus("action", t("Wait for the AI's move to finish."), MESSAGE_TIME);
 		return false;
 	}
 	hintLoading = true;
-	optHintBtn.innerText = "Thinking";
+	optHintBtn.innerText = t("Thinking");
 	setFill(optHintBtn);
 	const asked = board;
 	const response = await analyze(asked);
 	hintLoading = false;
-	optHintBtn.innerText = "Hint";
+	optHintBtn.innerText = t("Hint");
 	stopFill(optHintBtn);
 	if (board != asked) { return false; } // A TAKEBACK OR RESTART LANDED FIRST
 	if (response?.status != 200 || response.game_board != asked || !response.from) {
 		console.log(response?.message || "Hint failed: no answer from the server");
-		showStatus("action", "No hint right now. Try again.", MESSAGE_TIME);
+		showStatus("action", t("No hint right now. Try again."), MESSAGE_TIME);
 		return false;
 	}
 	game.hint = [response.from, response.to];
@@ -142,7 +143,7 @@ export function loadEvalBar() {
  * @description The words say what a press will do
  */
 function setBarWords() {
-	optEvalBarBtn.innerText = barOn ? "Turn Eval Bar: Off" : "Turn Eval Bar: On";
+	optEvalBarBtn.innerText = barOn ? t("Turn Eval Bar: Off") : t("Turn Eval Bar: On");
 }
 
 /**
@@ -190,7 +191,7 @@ async function updateBar() {
 		console.log(response?.message || "Evaluation failed: no answer from the server");
 		failed = true;
 		game.refresh = true; // THE MONITOR SHOWS IT
-		if (barUsed()) { showStatus("action", "The evaluation isn't available right now.", MESSAGE_TIME); } // THE MONITOR SAYS "NO SIGNAL" INSTEAD
+		if (barUsed()) { showStatus("action", t("The evaluation isn't available right now."), MESSAGE_TIME); } // THE MONITOR SAYS "NO SIGNAL" INSTEAD
 		return;
 	}
 	const whiteChance = Math.round(response.winChance);
@@ -198,7 +199,7 @@ async function updateBar() {
 	failed = false;
 	game.refresh = true; // THE MONITOR SHOWS IT
 	evalBarFill.style.height = `${whiteChance}%`; // winChance IS FROM WHITE'S SIDE, placeEvalBar PUTS WHITE'S END ON WHITE'S SIDE OF THE BOARD
-	evalBar.setAttribute("aria-label", `Evaluation: White's win chance is ${whiteChance}%`);
+	evalBar.setAttribute("aria-label", t("Evaluation: White's win chance is {chance}%", { chance: whiteChance }));
 }
 
 /* ---------------------------------------------------------------- */

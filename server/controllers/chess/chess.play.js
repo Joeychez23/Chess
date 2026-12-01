@@ -12,12 +12,13 @@
 
 const { Chess } = require("chess.js");
 const { aiMove, analyzePosition } = require("../../utils/ai.js");
-const { gameOpen, gamePending, isAiGame } = require("../../utils/plainItems.js");
+const { gameOpen, gamePending, isAiGame, playerName } = require("../../utils/plainItems.js");
 const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
 const { emitToGame } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
+const notifications = require("../../utils/notify/index.js");
 
 // Game id -> the AI move being picked & saved (a promise), so parallel /ai-move requests ask the engine once
 const aiTurns = new Map();
@@ -65,6 +66,12 @@ async function moveGame(req, res) {
 	emitToGame(gameId, "move", { game_id: gameId, player_id: playerId });
 	// A friend game's picture on Home
 	if (!isAiGame(saved.game_data)) { chessGuards.notifyHome(saved.game_data); }
+	// The other player's turn: push & email when they're away (never awaited). Not when the move ended the game
+	const after = saved.game_data;
+	if (!isAiGame(after) && gameOpen(after)) {
+		const white = after.white_player_id == playerId;
+		void notifications.notify("turn", { toPlayerId: white ? after.black_player_id : after.white_player_id, fromPlayerId: playerId, gameId, opponentName: playerName(after, white ? "w" : "b"), moveDeadline: after.move_deadline });
+	}
 	return chessGuards.reply(res, chessShapers.gameResponse(saved));
 }
 

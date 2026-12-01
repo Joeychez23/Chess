@@ -46,6 +46,10 @@ module "data_service_module" {
   key_name                 = local.key_name
   table_arns               = module.dynamodb_module.table_arns
   username_index_arn       = module.dynamodb_module.username_index_arn
+  rating_index_arn         = module.dynamodb_module.rating_index_arn
+  live_index_arn           = module.dynamodb_module.live_index_arn
+  due_index_arn            = module.dynamodb_module.due_index_arn
+  report_table_arn         = module.dynamodb_module.report_table_arn
   maintenance              = var.maintenance
 }
 

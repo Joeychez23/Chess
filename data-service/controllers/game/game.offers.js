@@ -12,7 +12,7 @@
 
 const {
 	initializeGame, retrieveGame, updateGame, closeGame, offerDraw, endDrawOffer, requestTakeback, endTakeback, requestRematch, acceptRematch,
-	cancelRematch, movePlayersGame,
+	cancelRematch, movePlayersGame, blockedEither,
 } = require("../../db/index.js");
 const { undoMoves } = require("../../utils/validate.js");
 const {
@@ -265,6 +265,7 @@ async function rematchGame(req, res) {
 	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
 	if (isAiGame(gameData)) { return refuse(req, res, 409, "AI games restart instead"); }
 	if (gameOpen(gameData) || gamePending(gameData)) { return refuse(req, res, 409, "Game isn't over yet"); }
+	if (await blockedEither(gameData.white_player_id.S, gameData.black_player_id.S)) { return refuse(req, res, 403, "Rematch isn't available"); } // A BLOCK EITHER WAY (#111)
 	if (gameData.rematch_game_id) { return finishRematch(req, res, gameData, gameData.rematch_game_id.S); }
 
 	// One friend game at a time

@@ -6,11 +6,13 @@
  *
  */
 
+import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
+
 const HINT_KEY = "CONTROLS_HINT"; // localStorage: "seen" ONCE THE PLAYER DISMISSED IT OR MOVED THE CAMERA
-const MOUSE_CONTROLS = [["Left-drag", "Move piece / pan"], ["Right-drag", "Rotate"], ["Scroll", "Zoom"]];
-const TOUCH_CONTROLS = [["Drag", "Move piece"], ["Two fingers", "Rotate"], ["Pinch", "Zoom"]];
-const READ_ONLY_MOUSE = [["Left-drag", "Pan"], ["Right-drag", "Rotate"], ["Scroll", "Zoom"]]; // A REPLAY'S BOARD (/replay/:gameId): NO PIECE MOVES
-const READ_ONLY_TOUCH = [["Two fingers", "Rotate"], ["Pinch", "Zoom"]];
+const MOUSE_CONTROLS = [[t("Left-drag"), t("Move piece / pan")], [t("Right-drag"), t("Rotate")], [t("Scroll"), t("Zoom")]];
+const TOUCH_CONTROLS = [[t("Drag"), t("Move piece")], [t("Two fingers"), t("Rotate")], [t("Pinch"), t("Zoom")]];
+const READ_ONLY_MOUSE = [[t("Left-drag"), t("Pan")], [t("Right-drag"), t("Rotate")], [t("Scroll"), t("Zoom")]]; // A REPLAY'S BOARD (/replay/:gameId): NO PIECE MOVES
+const READ_ONLY_TOUCH = [[t("Two fingers"), t("Rotate")], [t("Pinch"), t("Zoom")]];
 
 let bar = null; // THE SHOWING BAR, null WHEN NONE
 let seenThisPage = false; // STORAGE BLOCKED: STILL ONLY ONCE UNTIL THE PAGE RELOADS
@@ -28,7 +30,7 @@ export function showHint() {
 	bar = document.createElement("div");
 	bar.id = "controlsHint";
 	bar.setAttribute("role", "region");
-	bar.setAttribute("aria-label", "Camera controls");
+	bar.setAttribute("aria-label", t("Camera controls"));
 	const list = document.createElement("ul");
 	const readOnly = window.location.pathname.startsWith("/replay/");
 	const controls = readOnly ? (touch ? READ_ONLY_TOUCH : READ_ONLY_MOUSE) : (touch ? TOUCH_CONTROLS : MOUSE_CONTROLS);
@@ -43,7 +45,7 @@ export function showHint() {
 	}
 	const button = document.createElement("button");
 	button.type = "button";
-	button.textContent = "Got it";
+	button.textContent = t("Got it");
 	button.addEventListener("click", dismissHint);
 	bar.append(list, button);
 	document.body.append(bar);

@@ -13,6 +13,7 @@ const { usernameKey, searchFields } = require("../utils/username.js");
 const { unlinkFriends } = require("../utils/friends.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
+const dbWatch = require("./db.watch.js");
 
 const USERNAME_INDEX = "username-search"; // username#<name> items by name in lowercase, matches terraform/modules/dynamodb
 const SEARCH_RESULTS = 10; // Names one search shows
@@ -69,7 +70,7 @@ async function searchUsernames(prefix) {
  * they're read again & the change made again
  * @param  {[string]} userId [the requester]
  * @param  {[string]} otherId [the other player, never the requester]
- * @param  {[function]} change [(mine, theirs) => edits both { friends, sent, received }, or answers { status, message } to refuse.
+ * @param  {[function]} change [(mine, theirs) => edits both { friends, sent, received, blocked }, or answers { status, message } to refuse.
  * It can run more than once]
  * @return {[object]} response [{ status: 200, message } | the refusal | { status: 404 } (a row is gone) | { status: 500 } (lost every try)]
  */
@@ -97,10 +98,22 @@ async function changeFriends(userId, otherId, change) {
  * @description A row's friend_lists, a JSON string like its game lists. It's one attribute, so a save can check nothing in it changed.
  * Older rows have none
  * @param  {[object]} userData [user row, undefined = no row]
- * @return {[object]} lists [{ friends, sent, received }, arrays of player ids]
+ * @return {[object]} lists [{ friends, sent, received, blocked }, arrays of player ids. Rows saved before blocks (#111) read blocked: []]
  */
 function readFriendLists(userData) {
-	return userData?.friend_lists ? JSON.parse(userData.friend_lists.S) : { friends: [], sent: [], received: [] };
+	return { friends: [], sent: [], received: [], blocked: [], ...(userData?.friend_lists ? JSON.parse(userData.friend_lists.S) : {}) };
+}
+
+/**
+ * @description Whether either player has blocked the other (#111): no chat, request, invite, challenge link or rematch between them.
+ * Both rows are read consistent, so a block made a moment ago counts
+ * @param  {[string]} userId [a player]
+ * @param  {[string]} otherId [the other player]
+ * @return {[boolean]} blocked
+ */
+async function blockedEither(userId, otherId) {
+	const [user, other] = await Promise.all([dbUsers.retrieveUser(userId, true), dbUsers.retrieveUser(otherId, true)]);
+	return readFriendLists(user.user_data).blocked.includes(otherId) || readFriendLists(other.user_data).blocked.includes(userId);
 }
 
 /**
@@ -130,49 +143,55 @@ function saveFriendLists(userData, lists) {
 /**
  * @description A player's friends & requests with each one's current username (a rename shows straight away). A row that's gone isn't listed
  * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @return {[object]} response [{ status: 200, friends, sent, received, message },
- * each list [{ player_id, username }] sorted by name, ignoring capitals]
+ * @return {[object]} response [{ status: 200, friends, sent, received, blocked, message },
+ * each list [{ player_id, username }] sorted by name, ignoring capitals, except blocked: [{ username }] (no ids, the browser unblocks by name). A friend also has watch_game_id: their open friend game when it can be
+ * watched, else null (db.watch.js)]
  */
 async function retrieveFriends(userId) {
 	const user = await dbUsers.retrieveUser(userId, true); // Consistent: Home reads it right after a save
 	const lists = readFriendLists(user.user_data);
-	const names = await batchReadUsernames([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
+	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
+	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
+	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)), userId);
+	const blockedRows = await batchReadPlayers(lists.blocked); // ITS OWN BATCH GET: THE ONE ABOVE CAN ALREADY HOLD 100 KEYS
+	const blockedNames = new Map([...blockedRows].map(([id, row]) => [id, row.username.S]));
 	return {
 		status: 200,
-		friends: namedPlayers(lists.friends, names),
+		friends: namedPlayers(lists.friends, names).map((friend) => ({ ...friend, watch_game_id: watchIds[friend.player_id] })),
 		sent: namedPlayers(lists.sent, names),
 		received: namedPlayers(lists.received, names),
+		blocked: namedPlayers(lists.blocked, blockedNames).map(({ username }) => ({ username })),
 		message: `Retrieved friends: ${userId}`
 	};
 }
 
 /**
- * @description Reads players' usernames in one batch get (utils/friends.js keeps a row to 100 ids). Keys DynamoDB didn't read are asked for again
- * with backoff, so a friend is never left off the list
+ * @description Reads players' usernames & open games in one batch get (utils/friends.js keeps a row to 100 ids). Keys DynamoDB didn't read are
+ * asked for again with backoff, so a friend is never left off the list
  * @param  {[array]} userIds [player ids, no duplicates]
- * @return {[object]} names [Map: player id -> username, players with a row & a username]
+ * @return {[object]} rows [Map: player id -> { user_id, username, open_games } as DynamoDB returns it, players with a row & a username]
  * @throws when some keys are still unread after BATCH_READ_TRIES (the route answers 500, the chess server 503)
  */
-async function batchReadUsernames(userIds) {
-	const names = new Map();
+async function batchReadPlayers(userIds) {
+	const rows = new Map();
 	let keys = userIds.map((userId) => ({ user_id: { S: userId } }));
 	for (let i = 0; i < dbClient.BATCH_READ_TRIES && keys.length; i++) {
 		if (i > 0) { await new Promise((resolve) => setTimeout(resolve, dbClient.BATCH_READ_DELAY * 2 ** (i - 1))); }
-		const params = { RequestItems: { [dbClient.USER_TABLE]: { Keys: keys, ProjectionExpression: "user_id, username" } } };
+		const params = { RequestItems: { [dbClient.USER_TABLE]: { Keys: keys, ProjectionExpression: "user_id, username, open_games" } } };
 		const response = await dbClient.connection.batchGetItem(params);
 		for (const item of response.Responses?.[dbClient.USER_TABLE] || []) {
-			if (item.username) { names.set(item.user_id.S, item.username.S); }
+			if (item.username) { rows.set(item.user_id.S, item); }
 		}
 		keys = response.UnprocessedKeys?.[dbClient.USER_TABLE]?.Keys || [];
 	}
 	if (keys.length) { throw new Error(`Friend names throttled: ${keys.length} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	return names;
+	return rows;
 }
 
 /**
  * @description Players with their usernames, sorted by name ignoring capitals. A player without a name (their row is gone) is left out
  * @param  {[array]} playerIds [player ids]
- * @param  {[object]} names [batchReadUsernames' Map]
+ * @param  {[object]} names [Map: player id -> username]
  * @return {[array]} players [{ player_id, username }]
  */
 function namedPlayers(playerIds, names) {
@@ -200,6 +219,9 @@ module.exports = {
 	findUsername,
 	searchUsernames,
 	changeFriends,
+	readFriendLists,
+	blockedEither,
 	retrieveFriends,
-	leaveFriends
+	leaveFriends,
+	batchReadPlayers
 };

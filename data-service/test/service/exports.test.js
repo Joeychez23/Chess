@@ -21,13 +21,16 @@ describe("db/", () => {
 	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
+	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
+	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat),
+	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications)
 	const EXPECTED_EXPORTS = [
-		"acceptInvite", "acceptRematch", "anonymizeFriendGames", "cancelRematch", "changeFriends", "checkTables", "claimUsername",
+		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
 		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
-		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "movePlayersGame", "offerDraw", "pruneClosedGames",
-		"pruneInvites", "pruneOpenGames", "rateGame", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
-		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings",
+		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "searchUsernames", "startSession",
+		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 
 	const DB_FOLDER = path.join(__dirname, "..", "..", "db");
@@ -96,11 +99,11 @@ describe("controllers/game/", () => {
 	const { test } = require("node:test");
 	const assert = require("node:assert/strict");
 
-	// The export list taken before the split (t26-exports.json, gameController.after)
+	// The export list taken before the split (t26-exports.json, gameController.after) & what's been added since: liveGames, watchGame (spectating)
 	const EXPECTED_EXPORTS = [
-		"acceptGame", "aiDrawGame", "aiMoveGame", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
-		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getGame", "getRatings", "inviteGame", "joinGame", "moveGame",
-		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "rematchGame", "saveCardsGame", "takebackGame",
+		"acceptGame", "aiDrawGame", "aiMoveGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
+		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
+		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "postChat", "rematchGame", "reportGame", "saveCardsGame", "takebackGame", "watchGame",
 	];
 
 	test("controllers/game/index.js exports the pre-split set", () => {

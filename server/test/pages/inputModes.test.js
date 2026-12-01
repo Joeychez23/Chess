@@ -32,3 +32,10 @@ test("a card game takes no chess input (the board, the remote's keys, typed move
 		assert.deepEqual([listeners.pointer, listeners.remoteKeys, listeners.moveBox, listeners.pgn], [false, false, false, false]);
 	}
 });
+
+test("a spectator's read-only board has no Download PGN, that's for the players", () => {
+	for (const [remoteOnly, override] of [[false, false], [true, true]]) {
+		const listeners = listenersFor({ readOnly: true, watching: true, remoteOnly, override });
+		assert.deepEqual(listeners, { ...READ_ONLY, pgn: false });
+	}
+});

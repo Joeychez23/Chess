@@ -34,6 +34,7 @@ export const HIGHLIGHTS = { // highlight() KINDS: [color, opacity], LATER KINDS 
 	legal: [0xFFEA00, 0.35],
 	capture: [0xFF3B30, 0.45],
 	hint: [0x55C8FF, 0.45],
+	premove: [0x3D8BFF, 0.45], // THE QUEUED PREMOVE'S TWO SQUARES: AFTER last, legal, capture & hint SO IT STAYS ON TOP OF THEM
 	check: [0xFF0000, 0.55],
 	cards: [0xFFEA00, 0.35], // A CHESS CARDS PLAY'S NEXT SQUARES (highlightSquares), LIKE legal
 	cardFocus: [0xFFC83D, 1], // ITS KEYBOARD SQUARE: A RING LIKE focus
@@ -41,6 +42,9 @@ export const HIGHLIGHTS = { // highlight() KINDS: [color, opacity], LATER KINDS 
 };
 export const FOCUS_RING = [0.36, 0.47]; // ITS INNER & OUTER EDGE, HALF A SIDE IN SQUARES FROM THE CENTER
 export const ZOOM_MS = 400; // HOW LONG THE CAMERA TAKES TO GO UP TO THE MONITOR'S GLASS, & BACK
+export const TURN_MS = 160; // HOW LONG A PIECE TAKES TO TURN TO FACE ITS NEW WAY (three.facing.js turnTo), THE SHORT WAY ROUND
+export const DAMPING = 0.12; // AN ORBIT OR PAN LET GO GLIDES ON & SLOWS: THE SHARE OF ITS SPEED SPENT EACH FRAME (OrbitControls dampingFactor)
+export const WHEEL_ZOOM_MS = 90; // A WHEEL NOTCH'S ZOOM EASES IN: THE TIME CONSTANT ITS DISTANCE CLOSES ON THE GOAL WITH (camera/wheelZoom.js)
 export const NEAR = 0.1; // THE CAMERA'S NEAR PLANE ON THE DESK...
 export const GLASS_CLEAR = 4; // ...& AT THE MONITOR, THIS FAR IN FRONT OF THE GLASS: A NARROW VIEW BACKS THE CAMERA ACROSS THE BOARD, & THE PIECES IN BETWEEN WOULD HIDE THE GLASS
 export const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)"); // THE ZOOM CUTS STRAIGHT THERE (monitor.js ASKS reduce())

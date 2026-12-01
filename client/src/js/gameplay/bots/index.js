@@ -6,6 +6,8 @@
  *
  */
 
+const { localBot } = require("../../i18n/bots.js"); // THE BOT'S BIO & LINES IN THE PAGE'S LANGUAGE, BY LEVEL
+
 /**
  * @description The bot that plays at a level
  * @param  {[object]} levelsResponse [GET /levels, { levels: [{ level, name, ... }], old_levels }]
@@ -53,7 +55,7 @@ function endMomentFor(result, botColor) {
  * @return {[string]} line [null when the bot has none]
  */
 function pickLine(bot, moment, random = Math.random) {
-	const lines = bot?.lines?.[moment];
+	const lines = localBot(bot?.level, bot)?.lines?.[moment];
 	if (!Array.isArray(lines) || !lines.length) { return null; }
 	return lines[Math.min(lines.length - 1, Math.floor(random() * lines.length))];
 }

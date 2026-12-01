@@ -8,6 +8,7 @@
 	<link rel="icon" type="image/png" sizes="32x32" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-32.png" />
 	<link rel="icon" type="image/png" sizes="192x192" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-192.png" />
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
+	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,6 +35,7 @@
 		<div id="menuButtonList">
 			<ul role="group" aria-label="Navigation">
 				<li><a class="menuButton" href="/">Home</a></li>
+				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
 			<ul role="group" aria-label="Legal">
 				<li><a class="menuButton" href="/terms">Terms</a></li>
@@ -42,56 +44,119 @@
 	</nav>
 
 	<main class="page">
-		<section class="hero heroPlain">
-			<div class="heroText">
-				<p class="spec">Effective [EFFECTIVE DATE]</p>
-				<h1 class="title">Privacy Policy</h1>
-				<p class="lead">What this chess site keeps about you, why, and how to delete it.</p>
-			</div>
-		</section>
+		<div data-lang="en" translate="no">
+			<section class="hero heroPlain">
+				<div class="heroText">
+					<p class="spec">Effective [EFFECTIVE DATE]</p>
+					<h1 class="title">Privacy Policy</h1>
+					<p class="lead">What this chess site keeps about you, why, and how to delete it.</p>
+				</div>
+			</section>
 
-		<section class="boxes" aria-label="Privacy Policy">
-			<div class="box boxBaize legalBox">
-				<div class="boxHead"><h2 class="label">Who we are</h2><span class="spec">No. 01</span></div>
-				<p class="boxText">This site is run by [OPERATOR NAME]. Questions and requests about your data go to [CONTACT EMAIL].</p>
-			</div>
-			<div class="box boxWalnut legalBox">
-				<div class="boxHead"><h2 class="label">What we keep</h2><span class="spec">No. 02</span></div>
-				<p class="boxText">Your account: your email address, password, screenname, and first and last name, held by our sign in provider, Auth0. We never see your saved password.</p>
-				<p class="boxText">Your play: your username, games and moves, rating, default start settings, and friends and friend requests.</p>
-				<p class="boxText">Guests: the game you are playing, with no account.</p>
-				<p class="boxText">Technical data: your IP address, used to stop abuse, and error reports with the page and your browser's name. Server logs are kept for about 30 days.</p>
-			</div>
-			<div class="box boxMaple legalBox">
-				<div class="boxHead"><h2 class="label">Why we keep it</h2><span class="spec">No. 03</span></div>
-				<p class="boxText">To sign you in, run your games, show your rating and friends, keep the site secure, and fix problems. The site has no ads or analytics.</p>
-			</div>
-			<div class="box boxBaize legalBox">
-				<div class="boxHead"><h2 class="label">What other players see</h2><span class="spec">No. 04</span></div>
-				<p class="boxText">Your username, your games with them, your rating in those games, and whether you are online to your friends. Friends can find you by your username, and a player who knows your email can invite you with it. Your email itself isn't shown to them.</p>
-			</div>
-			<div class="box boxWalnut legalBox">
-				<div class="boxHead"><h2 class="label">Who handles it</h2><span class="spec">No. 05</span></div>
-				<p class="boxText">Auth0 handles sign in. Amazon Web Services hosts the site and stores the data. Google Fonts serves the site's fonts, so your browser asks Google for them. We share data with others only when the law requires it.</p>
-			</div>
-			<div class="box boxMaple legalBox">
-				<div class="boxHead"><h2 class="label">Cookies &amp; storage</h2><span class="spec">No. 06</span></div>
-				<p class="boxText">Cookies keep you signed in and tie a guest to their game. Your browser also stores a guest's game id and your choices for sound, the evaluation bar and the move list. None of these track you across other sites.</p>
-			</div>
-			<div class="box boxBaize legalBox">
-				<div class="boxHead"><h2 class="label">How long we keep it</h2><span class="spec">No. 07</span></div>
-				<p class="boxText">Guests' games and open games are deleted 25 days after the last move. Your account and finished games stay until you delete your account.</p>
-			</div>
-			<div class="box boxWalnut legalBox">
-				<div class="boxHead"><h2 class="label">Deleting your account</h2><span class="spec">No. 08</span></div>
-				<p class="boxText">Use <a href="/settings">Delete my account</a> on the settings page. It deletes your sign in, game lists, settings, rating and friends, and frees your username. Your finished friend games stay for your opponents, with your name replaced by "Deleted player" and an internal id that no longer links to an account. Your finished AI games are deleted 25 days later.</p>
-			</div>
-			<div class="box boxMaple legalBox">
-				<div class="boxHead"><h2 class="label">Your rights</h2><span class="spec">No. 09</span></div>
-				<p class="boxText">Depending on where you live, you can have the right to see, correct, delete or move your data, and to complain to a regulator. Write to [CONTACT EMAIL] and we'll answer.</p>
-				<p class="boxText">The site isn't meant for children under [MINIMUM AGE]. We'll post any change to this policy here with a new date.</p>
-			</div>
-		</section>
+			<section class="boxes" aria-label="Privacy Policy">
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">Who we are</h2><span class="spec">No. 01</span></div>
+					<p class="boxText">This site is run by [OPERATOR NAME]. Questions and requests about your data go to [CONTACT EMAIL].</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">What we keep</h2><span class="spec">No. 02</span></div>
+					<p class="boxText">Your account: your email address, password, screenname, and first and last name, held by our sign in provider, Auth0. We never see your saved password.</p>
+					<p class="boxText">Your play: your username, games and moves, rating, default start settings, and friends and friend requests.</p>
+					<p class="boxText">The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account (your choice, or your browser's language if the account has none yet), a device with no saved choice takes your account's language and saves it in the browser, and your account's language is used to write your emails and notifications.</p>
+					<p class="boxText">Guests: the game you are playing, with no account.</p>
+					<p class="boxText">Chat messages you send in a friend game are stored with that game and deleted with it. If a player reports you or one of your messages, the report (who reported whom, their note and up to 10 messages around it) is kept for up to 90 days so it can be reviewed, even if you delete your account in that time.</p>
+					<p class="boxText">Notification emails are off until you turn them on in Settings. When one is sent, your address is read from Auth0 at that moment; the game never stores it. The email is sent through Amazon Simple Email Service (SES). Each email has a link that turns notification emails off, and you can also untick them in Settings.</p>
+					<p class="boxText">If you turn on notifications on a device, your browser gives us a push subscription: an address at your browser's push service (Google, Mozilla, Apple or Microsoft) and the keys to encrypt messages to it. It is stored with your account, for up to five devices. Each notification, such as "It's your move against Bob", goes to you through that push service. Turning notifications off on the device removes its subscription, and deleting your account removes them all.</p>
+					<p class="boxText">Technical data: your IP address, used to stop abuse, and error reports with the page and your browser's name. Server logs are kept for about 30 days.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Why we keep it</h2><span class="spec">No. 03</span></div>
+					<p class="boxText">To sign you in, run your games, show your rating and friends, keep the site secure, and fix problems. The site has no ads or analytics.</p>
+				</div>
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">What other players see</h2><span class="spec">No. 04</span></div>
+					<p class="boxText">Any signed-in player can open your profile: your username, your rating and how it has changed, your wins, losses and draws, and your last 20 finished games with who they were against. Once you have 10 rated games you can appear on the leaderboard. Any signed-in player can also watch a friend game while it is being played and for 10 minutes after it ends, and see its moves and both players' usernames, unless spectators were turned off when the game was made. Your friends also see whether you are online. Friends can find you by your username, and a player who knows your email can invite you with it. Your email itself isn't shown to them.</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">Who handles it</h2><span class="spec">No. 05</span></div>
+					<p class="boxText">Auth0 handles sign in. Amazon Web Services hosts the site and stores the data. Google Fonts serves the site's fonts, so your browser asks Google for them. Notification emails go out through Amazon Simple Email Service, and notifications on a device go through your browser's push service (Google, Mozilla, Apple or Microsoft). We share data with others only when the law requires it.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Cookies &amp; storage</h2><span class="spec">No. 06</span></div>
+					<p class="boxText">Cookies keep you signed in and tie a guest to their game. Your browser also stores a guest's game id and your choices for sound, the evaluation bar, the move list and the site's language, and whether you dismissed Home's notifications prompt. Turning on notifications adds a small script (a service worker) that only shows them. None of these track you across other sites.</p>
+				</div>
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">How long we keep it</h2><span class="spec">No. 07</span></div>
+					<p class="boxText">Guests' games and open games are deleted 25 days after the last move. Your account and finished games stay until you delete your account.</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">Deleting your account</h2><span class="spec">No. 08</span></div>
+					<p class="boxText">Use <a href="/settings">Delete my account</a> on the settings page. It deletes your sign in, game lists, settings, rating and friends, and frees your username. Your finished friend games stay for your opponents, with your name replaced by "Deleted player" and an internal id that no longer links to an account. Your finished AI games are deleted 25 days later.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Your rights</h2><span class="spec">No. 09</span></div>
+					<p class="boxText">Depending on where you live, you can have the right to see, correct, delete or move your data, and to complain to a regulator. Write to [CONTACT EMAIL] and we'll answer.</p>
+					<p class="boxText">The site isn't meant for children under [MINIMUM AGE]. We'll post any change to this policy here with a new date.</p>
+				</div>
+			</section>
+		</div>
+		<div data-lang="es" lang="es" translate="no" hidden>
+			<section class="hero heroPlain">
+				<div class="heroText">
+					<p class="boxText">Esta traducción se ofrece para tu comodidad. Si hay alguna diferencia, prevalece la versión en inglés.</p>
+					<p class="spec">Vigente desde [EFFECTIVE DATE]</p>
+					<h1 class="title">Política de privacidad</h1>
+					<p class="lead">Qué guarda sobre ti este sitio de ajedrez, por qué y cómo eliminarlo.</p>
+				</div>
+			</section>
+
+			<section class="boxes" aria-label="Política de privacidad">
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">Quiénes somos</h2><span class="spec">N.º 01</span></div>
+					<p class="boxText">Este sitio lo gestiona [OPERATOR NAME]. Las preguntas y solicitudes sobre tus datos se envían a [CONTACT EMAIL].</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">Qué guardamos</h2><span class="spec">N.º 02</span></div>
+					<p class="boxText">Tu cuenta: tu dirección de correo electrónico, tu contraseña, tu nombre visible y tu nombre y apellidos, que guarda nuestro proveedor de inicio de sesión, Auth0. Nunca vemos tu contraseña guardada.</p>
+					<p class="boxText">Tu juego: tu nombre de usuario, tus partidas y jugadas, tu puntuación, tus ajustes predeterminados para empezar una partida, y tus amigos y solicitudes de amistad.</p>
+					<p class="boxText">El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta (tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno), un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador, y el idioma de tu cuenta se usa para redactar tus correos electrónicos y notificaciones.</p>
+					<p class="boxText">Invitados: la partida que estás jugando, sin cuenta.</p>
+					<p class="boxText">Los mensajes de chat que envías en una partida con un amigo se guardan con esa partida y se eliminan con ella. Si un jugador te denuncia a ti o a uno de tus mensajes, la denuncia (quién denunció a quién, su nota y hasta 10 mensajes cercanos a él) se conserva hasta 90 días para que pueda revisarse, aunque elimines tu cuenta en ese plazo.</p>
+					<p class="boxText">Los correos de notificación están desactivados hasta que los actives en Ajustes. Cuando se envía uno, tu dirección se lee de Auth0 en ese momento; el juego nunca la guarda. El correo se envía a través de Amazon Simple Email Service (SES). Cada correo tiene un enlace que desactiva los correos de notificación, y también puedes desmarcarlos en Ajustes.</p>
+					<p class="boxText">Si activas las notificaciones en un dispositivo, tu navegador nos da una suscripción push: una dirección en el servicio push de tu navegador (Google, Mozilla, Apple o Microsoft) y las claves para cifrar los mensajes que se le envían. Se guarda con tu cuenta, para un máximo de cinco dispositivos. Cada notificación, como "Te toca mover contra Bob", te llega a través de ese servicio push. Desactivar las notificaciones en el dispositivo elimina su suscripción, y eliminar tu cuenta las elimina todas.</p>
+					<p class="boxText">Datos técnicos: tu dirección IP, que se usa para frenar abusos, e informes de errores con la página y el nombre de tu navegador. Los registros del servidor se conservan unos 30 días.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Por qué lo guardamos</h2><span class="spec">N.º 03</span></div>
+					<p class="boxText">Para iniciar tu sesión, gestionar tus partidas, mostrar tu puntuación y tus amigos, mantener el sitio seguro y solucionar problemas. El sitio no tiene anuncios ni analítica.</p>
+				</div>
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">Qué ven otros jugadores</h2><span class="spec">N.º 04</span></div>
+					<p class="boxText">Cualquier jugador que haya iniciado sesión puede abrir tu perfil: tu nombre de usuario, tu puntuación y cómo ha cambiado, tus victorias, derrotas y tablas, y tus últimas 20 partidas terminadas, con el rival de cada una. Cuando tengas 10 partidas puntuadas puedes aparecer en la clasificación. Cualquier jugador que haya iniciado sesión también puede ver una partida entre amigos mientras se juega y durante los 10 minutos posteriores a su final, con sus jugadas y los nombres de usuario de ambos jugadores, salvo que se hayan desactivado los espectadores al crear la partida. Tus amigos también ven si estás conectado. Los amigos pueden encontrarte por tu nombre de usuario, y un jugador que conozca tu correo electrónico puede invitarte con él. Tu correo en sí no se les muestra.</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">Quién lo trata</h2><span class="spec">N.º 05</span></div>
+					<p class="boxText">Auth0 se encarga del inicio de sesión. Amazon Web Services aloja el sitio y almacena los datos. Google Fonts sirve las fuentes del sitio, así que tu navegador se las pide a Google. Los correos de notificación se envían a través de Amazon Simple Email Service, y las notificaciones en un dispositivo pasan por el servicio push de tu navegador (Google, Mozilla, Apple o Microsoft). Solo compartimos datos con terceros cuando la ley lo exige.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Cookies y almacenamiento</h2><span class="spec">N.º 06</span></div>
+					<p class="boxText">Las cookies mantienen tu sesión iniciada y vinculan a un invitado con su partida. Tu navegador también guarda el id de la partida de un invitado y tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas y del idioma del sitio, y si cerraste el aviso de notificaciones de Inicio. Activar las notificaciones añade un pequeño script (un service worker) que solo sirve para mostrarlas. Nada de esto te rastrea en otros sitios.</p>
+				</div>
+				<div class="box boxBaize legalBox">
+					<div class="boxHead"><h2 class="label">Cuánto tiempo lo guardamos</h2><span class="spec">N.º 07</span></div>
+					<p class="boxText">Las partidas de invitados y las partidas abiertas se eliminan 25 días después de la última jugada. Tu cuenta y tus partidas terminadas se conservan hasta que elimines tu cuenta.</p>
+				</div>
+				<div class="box boxWalnut legalBox">
+					<div class="boxHead"><h2 class="label">Eliminar tu cuenta</h2><span class="spec">N.º 08</span></div>
+					<p class="boxText">Usa <a href="/settings">Eliminar mi cuenta</a> en la página de ajustes. Elimina tu inicio de sesión, tus listas de partidas, tus ajustes, tu puntuación y tus amigos, y libera tu nombre de usuario. Tus partidas terminadas con amigos se conservan para tus rivales, con tu nombre sustituido por "Jugador eliminado" y un id interno que ya no está vinculado a ninguna cuenta. Tus partidas terminadas contra la IA se eliminan 25 días después.</p>
+				</div>
+				<div class="box boxMaple legalBox">
+					<div class="boxHead"><h2 class="label">Tus derechos</h2><span class="spec">N.º 09</span></div>
+					<p class="boxText">Según dónde vivas, puedes tener derecho a ver, corregir, eliminar o trasladar tus datos, y a presentar una reclamación ante una autoridad reguladora. Escribe a [CONTACT EMAIL] y te responderemos.</p>
+					<p class="boxText">El sitio no está pensado para menores de [MINIMUM AGE] años. Publicaremos aquí cualquier cambio en esta política, con una nueva fecha.</p>
+				</div>
+			</section>
+		</div>
 	</main>
 </body>
 

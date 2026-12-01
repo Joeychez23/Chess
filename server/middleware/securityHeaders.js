@@ -6,6 +6,7 @@
  *
  */
 
+const path = require("path");
 const config = require("../config");
 
 /**
@@ -30,6 +31,8 @@ function contentSecurityPolicy() {
 		`img-src ${sources("'self'", "data:", assets)}`,
 		`media-src ${sources("'self'", assets)}`,
 		`connect-src ${sources("'self'", assets)}`, // fetch() & SOCKET.IO SAME ORIGIN, THE ASSETS DOMAIN FOR THE 3D PIECES' .glb (GLTFLoader FETCHES IT)
+		"worker-src 'self'", // THE PUSH SERVICE WORKER, /sw.js (#122)
+		"manifest-src 'self'", // THE HOME SCREEN APP'S MANIFEST
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",
@@ -54,4 +57,14 @@ function securityHeaders(req, res, next) {
 	next();
 }
 
-module.exports = { securityHeaders, contentSecurityPolicy };
+/**
+ * @description express.static's setHeaders for client/dist: /sw.js is checked on every load (no-cache), so a new service worker
+ * reaches the players on their next visit. Everything else keeps express.static's own headers
+ * @param  {[object]} res [response]
+ * @param  {[string]} filePath [the file being sent]
+ */
+function staticHeaders(res, filePath) {
+	if (path.basename(filePath) == "sw.js") { res.set("Cache-Control", "no-cache"); }
+}
+
+module.exports = { securityHeaders, contentSecurityPolicy, staticHeaders };

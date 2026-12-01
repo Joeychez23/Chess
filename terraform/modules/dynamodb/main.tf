@@ -21,6 +21,44 @@ resource "aws_dynamodb_table" "chess_table" {
     type = "S"
   }
 
+  attribute {
+    name = "live" # ONLY ON A WATCHABLE FRIEND GAME THAT'S GOING
+    type = "S"
+  }
+
+  attribute {
+    name = "live_at" # ITS LAST MOVE (EPOCH SECONDS)
+    type = "N"
+  }
+
+  attribute {
+    name = "due" # ONLY ON AN OPEN FRIEND GAME WITH A MOVE DEADLINE WHOSE WARNING HASN'T GONE OUT
+    type = "S"
+  }
+
+  attribute {
+    name = "warn_at" # WHEN ITS DEADLINE WARNING IS DUE (EPOCH SECONDS)
+    type = "N"
+  }
+
+  # LIVE GAMES (#106): ONLY GAMES WITH live = "friend" (A WATCHABLE FRIEND GAME THAT'S GOING, updateGame IN data-service/db). NO PLAYER ID IS PROJECTED
+  global_secondary_index {
+    name               = "live-games"
+    hash_key           = "live" # ALWAYS "friend"
+    range_key          = "live_at"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["white_name", "black_name"]
+  }
+
+  # DEADLINE WARNINGS (#121): ONLY GAMES WITH due = "friend" (updateGame IN data-service/db), THE DATA SERVICE TAKES THE ONES WHOSE warn_at HAS PASSED.
+  # KEYS ONLY: NO PLAYER ID IS PROJECTED
+  global_secondary_index {
+    name            = "due-games"
+    hash_key        = "due" # ALWAYS "friend"
+    range_key       = "warn_at"
+    projection_type = "KEYS_ONLY"
+  }
+
   ttl {
     attribute_name = "expireAt" # SET BY THE CHESS LAMBDA, 25 DAYS AFTER THE LAST MOVE (EPOCH SECONDS)
     enabled        = true
@@ -59,6 +97,16 @@ resource "aws_dynamodb_table" "user_table" {
     type = "S"
   }
 
+  attribute {
+    name = "board"
+    type = "S"
+  }
+
+  attribute {
+    name = "rating"
+    type = "N"
+  }
+
   # PLAYER SEARCH (#120): ONLY THE username#<name> ITEMS HAVE THESE KEYS, BEGINS_WITH ON THE NAME IN LOWERCASE.
   # IT HOLDS THE NAMES BUT NOT owner_id, SO A SEARCH CAN'T RETURN AN AUTH0 ID
   global_secondary_index {
@@ -69,11 +117,44 @@ resource "aws_dynamodb_table" "user_table" {
     non_key_attributes = ["username"]
   }
 
+  # LEADERBOARD (#69): ONLY ROWS WITH board = "rating" (10+ RATED GAMES, rateGame IN data-service/db). NO EMAIL OR ID IS PROJECTED BEYOND THE KEY
+  global_secondary_index {
+    name               = "rating-board"
+    hash_key           = "board" # ALWAYS "rating"
+    range_key          = "rating"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["username", "rated_games"]
+  }
+
   point_in_time_recovery {
     enabled = true # CAN BE RESTORED TO ANY SECOND IN THE LAST 35 DAYS (terraform/README.md -> Restoring a table)
   }
 
   lifecycle {
     prevent_destroy = true # HOLDS LIVE USERS, TERRAFORM WILL REFUSE TO DELETE OR REPLACE IT
+  }
+}
+
+# ---------------------------------------------------------------- #
+# Report Table (one item per report, #110)
+# ---------------------------------------------------------------- #
+# A REPORTED CHAT MESSAGE OR PLAYER, WITH THE MESSAGES AROUND IT. ONLY THE DATA SERVICE READS IT (GET /reports, ADMINS)
+resource "aws_dynamodb_table" "report_table" {
+  name         = "report_db"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "report_id" # <game_id>#<reporter's color>#<message time | "player">: ONE REPORT PER PLAYER PER MESSAGE
+
+  attribute {
+    name = "report_id"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expires_at" # 90 DAYS AFTER THE REPORT (EPOCH SECONDS)
+    enabled        = true
+  }
+
+  point_in_time_recovery {
+    enabled = true
   }
 }

@@ -18,6 +18,8 @@ const { imageProgress } = require("../../gameplay/images/index.js");
 const { confirmPress } = require("./confirm.js"); // Logout in the menu needs a second press
 const { setFill } = require("./menuItem.js"); // Logout in the menu fills while it waits
 const { timeLeftText } = require("./timeLeft.js");
+const { removeThisDevice } = require("../../notify/push.js"); // Sign-out unsubscribes this device first, for the next player on it
+const { t, tn } = require("../../i18n/index.js"); // The text the player reads, in the page's language
 
 export { startNav } from "./nav.js"; // The menu button
 export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Login, Signup & Settings)
@@ -49,15 +51,16 @@ export function startLogoutButtons(auth) {
  * @param  {[object]} button [the Logout or Sign out button]
  * @param  {[object]} auth [the page's InternalAuth]
  */
-function handleLogout(e, button, auth) {
+async function handleLogout(e, button, auth) {
 	e.preventDefault();
 	if (button.disabled) { return; }
 	if (button.closest("#menuContainer") && !confirmPress(button)) { return; } // The first press asks
 	button.disabled = true;
 	if (button.closest("#menuContainer")) {
-		button.innerText = "Logging Out";
+		button.innerText = t("Logging Out");
 		setFill(button);
 	}
+	await removeThisDevice(); // Needs the session, 2 seconds at most
 	auth.logout(); // POST /api/auth/logout, then the guest page
 }
 
@@ -91,9 +94,9 @@ export async function showCurrentGame(box, game, href) {
 	const turn = game.game_board.split(" ")[1]; // FEN: w or b to move
 	// A card game is always vs Card Guy
 	const opponent = game.mode === "cards" ? "Chess Cards"
-		: game.ai ? await aiOpponent(game.ai_level) : `vs ${game.opponent_name || "Friend"}`;
-	const theirMove = game.ai ? "AI's move" : "Their move";
-	const whoseMove = turn == game.player_color ? "Your move" : theirMove;
+		: game.ai ? await aiOpponent(game.ai_level) : t("vs {name}", { name: game.opponent_name || t("Friend") });
+	const theirMove = game.ai ? t("AI's move") : t("Their move");
+	const whoseMove = turn == game.player_color ? t("Your move") : theirMove;
 	const timeLeft = game.move_deadline ? ` // ${timeLeftText(game.move_deadline)}` : "";
 	const settings = colorText(game.player_color, game.start_params);
 	picture.querySelector("figcaption").innerText = `${opponent} // ${settings} // ${whoseMove}${timeLeft}`;
@@ -147,7 +150,7 @@ export function botName(levels, aiLevel) {
  * @return {[string]} text
  */
 async function aiOpponent(aiLevel) {
-	return botName(await botLevels(), aiLevel) || `Level ${aiLevel}`;
+	return botName(await botLevels(), aiLevel) || t("Level {level}", { level: aiLevel });
 }
 
 /**
@@ -180,16 +183,17 @@ export async function loadLevels(gameUrl, select, named = true) {
  * @param  {[string]} playerColor ["w" or "b", the player's side in this game]
  * @param  {[object]} startParams [the game's start settings, { color: "alternate" | "random" | "w" | "b", fen (a set position) }]
  * @return {[string]} text ["You play white", "You play white (random)" when it was drawn, "You play white (alternating)",
- * then " // Set position" for a game from a FEN, " // No takebacks" & " // 3 days per move"]
+ * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" & " // No spectators"]
  */
 export function colorText(playerColor, startParams) {
-	const side = playerColor == "w" ? "white" : "black";
-	const picked = startParams?.color == "random" ? " (random)" : startParams?.color == "alternate" ? " (alternating)" : "";
-	const position = startParams?.fen ? " // Set position" : ""; // Started from the start position box
-	const takebacks = startParams?.takebacks === 0 ? " // No takebacks" : ""; // The invite's setting
+	const side = playerColor == "w" ? t("You play white") : t("You play black");
+	const picked = startParams?.color == "random" ? ` (${t("random")})` : startParams?.color == "alternate" ? ` (${t("alternating")})` : "";
+	const position = startParams?.fen ? ` // ${t("Set position")}` : ""; // Started from the start position box
+	const takebacks = startParams?.takebacks === 0 ? ` // ${t("No takebacks")}` : ""; // The invite's setting
 	const days = startParams?.days_per_move;
-	const timeLimit = days ? ` // ${days} day${days == 1 ? "" : "s"} per move` : ""; // The invite's setting
-	return `You play ${side}${picked}${position}${takebacks}${timeLimit}`;
+	const timeLimit = days ? ` // ${tn("{count} day per move", "{count} days per move", days)}` : ""; // The invite's setting
+	const spectators = startParams?.spectators === 0 ? ` // ${t("No spectators")}` : ""; // The invite's setting, signed in players can watch otherwise
+	return `${side}${picked}${position}${takebacks}${timeLimit}${spectators}`;
 }
 
 /* ---------------------------------------------------------------- */
@@ -207,7 +211,7 @@ export function startLoading(btn) {
 	const label = btn.querySelector(".gameOpen") || btn; // Your games: only "Open" says Loading
 	loadingBtn = btn;
 	loadingText = label.innerText;
-	label.innerText = "Loading";
+	label.innerText = t("Loading");
 	btn.classList.add("loading");
 	btn.disabled = true; // One game per press (links don't have disabled, .loading turns off their clicks)
 	loadingStartTime = Date.now();

@@ -105,6 +105,29 @@ export async function getRatings(gameUrl, gameId) {
 }
 
 /**
+ * @description A friend game for a signed in player who isn't in it, from white's side (GET /game/:gameId/watch, #104)
+ * @return {[object]} response [the game as GET /game/:gameId sends it, plus { white_name, black_name, watching: true }
+ * | { status: 403, message } (it can't be watched) | { status: 404 }]
+ */
+export async function getWatchGame(gameUrl, gameId) {
+	const options = {
+		method: "GET"
+	};
+	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}/watch`, options);
+}
+
+/**
+ * @description The friend games being played that can be watched, newest move first (GET /live, #106)
+ * @return {[object]} response [{ status, games: [{ game_id, white_name, black_name }] }]
+ */
+export async function getLiveGames(gameUrl) {
+	const options = {
+		method: "GET"
+	};
+	return request(`${gameUrl}/live`, options);
+}
+
+/**
  * @description Invites a friend, the server finds them by username & the game waits (PENDING) until they accept
  * (POST /invite). The server makes the game id
  * @param  {[boolean]} replaceCurrent [true forfeits the player's open friend game first (one at a time), left out = the
@@ -114,10 +137,11 @@ export async function getRatings(gameUrl, gameId) {
  * @param  {[string]} startFen [a set position to start from, blank = the standard position, rematches keep it]
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game, rematches keep it]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit, rematches keep it]
+ * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can, rematches keep it]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove) {
+export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
 	let options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -128,7 +152,8 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
 			start_color: startColor,
 			start_fen: startFen,
 			takebacks,
-			days_per_move: daysPerMove
+			days_per_move: daysPerMove,
+			spectators
 		})
 	};
 	return request(`${gameUrl}/invite`, options);
@@ -143,10 +168,11 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
  * @param  {[string]} startFen [a set position to start from, blank = the standard position]
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit]
+ * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove) {
+export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
 	const options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -155,7 +181,8 @@ export async function createChallenge(gameUrl, replaceCurrent, startColor, start
 			start_color: startColor,
 			start_fen: startFen,
 			takebacks,
-			days_per_move: daysPerMove
+			days_per_move: daysPerMove,
+			spectators
 		})
 	};
 	return request(`${gameUrl}/challenge`, options);
@@ -387,6 +414,25 @@ export async function searchPlayers(userUrl, prefix) {
  */
 export async function getFriends(userUrl) {
 	return request(`${userUrl}/friends`, { method: "GET" });
+}
+
+/**
+ * @description A player's profile (GET /api/user/profile/:username), never an email or id
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @param  {[string]} username [their username]
+ * @return {[object]} response [{ status: 200, username, is_me, rating, record, recent_games, rating_history } | { status: 404, message }]
+ */
+export async function getProfile(userUrl, username) {
+	return request(`${userUrl}/profile/${encodeURIComponent(username)}`);
+}
+
+/**
+ * @description The top rated players (GET /api/user/leaderboard)
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @return {[object]} response [{ status: 200, players: [{ rank, username, rating, rated_games }] }]
+ */
+export async function getLeaderboard(userUrl) {
+	return request(`${userUrl}/leaderboard`);
 }
 
 /**

@@ -29,12 +29,12 @@ export function canAct({ acting, marked, pickable }) {
 }
 
 /**
- * @description A normal game's squares the player can pick a piece up from: their own colour's (not the camera's side: Flip Board changes that), on their turn while the board takes their moves
- * @param  {[object]} game { board: chess.js board(), player: their colour, turn: the colour to move, open: the board takes their moves (not over, a replay, locked for a move sent, or promoting) }
+ * @description A normal game's squares the player can pick a piece up from: their own colour's (not the camera's side: Flip Board changes that), on their turn, or on the opponent's while a premove may be queued, while the board takes their moves
+ * @param  {[object]} game { board: chess.js board(), player: their colour, turn: the colour to move, open: the board takes their moves (not over, a replay, locked for a move sent, or promoting), premove: a premove may be queued (canPremoveNow) }
  * @return {[string[]|null]} [the squares, null when they can't act]
  */
-export function pickable({ board, player, turn, open }) {
-	if (!open || turn !== player) { return null; }
+export function pickable({ board, player, turn, open, premove }) {
+	if (!open || (turn !== player && !premove)) { return null; }
 	return board.flat().filter((p) => p && p.color === player).map((p) => p.square);
 }
 

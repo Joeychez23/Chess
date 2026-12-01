@@ -8,6 +8,7 @@
 
 import { showStatus, clearStatus, MESSAGE_TIME } from "../status/index.js";
 import { reportError } from "../../pages/utils/reportErrors.js";
+import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 
 const PERF = new URLSearchParams(window.location.search).has("perf"); // ?perf=1: three/perf.js'S READOUT (#430), READ NOW, A NEW GAME'S URL DROPS IT
 let loading = null; // THE PENDING OR FINISHED import(), SO TURNING 3D ON TWICE DOWNLOADS ONCE
@@ -32,11 +33,11 @@ export function hasWebGL() {
 export function load3D() {
 	if (!hasWebGL()) {
 		reportError("3D board unavailable: no WebGL", "3d-board");
-		showStatus("view", "3D board unavailable: this browser can't use WebGL. Staying on 2D.", MESSAGE_TIME);
+		showStatus("view", t("3D board unavailable: this browser can't use WebGL. Staying on 2D."), MESSAGE_TIME);
 		return Promise.resolve(null);
 	}
 	if (!loading) {
-		showStatus("view", "Loading 3D board...");
+		showStatus("view", t("Loading 3D board..."));
 		const start = performance.now();
 		loading = import(/* webpackChunkName: "three" */ "./index.js").then(function (board) {
 			board.perfLoaded(performance.now() - start, PERF); // ?perf=1 SHOWS IT (#430)
@@ -44,8 +45,8 @@ export function load3D() {
 			return board;
 		}, function (error) {
 			loading = null; // A LATER TRY DOWNLOADS AGAIN (BACK ONLINE)
-			const why = navigator.onLine === false ? "you're offline" : "it didn't download";
-			showStatus("view", `3D board couldn't load (${why}). Staying on 2D.`, MESSAGE_TIME);
+			const why = navigator.onLine === false ? t("3D board couldn't load (you're offline). Staying on 2D.") : t("3D board couldn't load (it didn't download). Staying on 2D."); // ONE SENTENCE EACH
+			showStatus("view", why, MESSAGE_TIME);
 			console.warn("3D board failed to load", error);
 			return null;
 		});

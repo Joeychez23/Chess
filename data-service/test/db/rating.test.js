@@ -89,6 +89,15 @@ describe("rateGame", () => {
 		assert.deepEqual(rating("carol"), { rating: 1480, rated_games: 1 });
 	});
 
+	test("a player joins the rating board with their 10th rated game", async () => {
+		const game = await closedFriendGame("game1", "alice", "bob");
+		fakeDynamo.poke("user_db", "alice", { rating: { N: "1500" }, rated_games: { N: `${PROVISIONAL_GAMES - 1}` } });
+		await db.rateGame(game, "w");
+		assert.equal(fakeDynamo.peek("user_db", "alice").board.S, "rating");
+		assert.equal(fakeDynamo.peek("user_db", "alice").rated_games.N, `${PROVISIONAL_GAMES}`);
+		assert.equal(fakeDynamo.peek("user_db", "bob").board, undefined); // HIS FIRST RATED GAME
+	});
+
 	test("a draw between equals changes nothing but counts the game", async () => {
 		await db.closeGame(await closedFriendGame("game1", "alice", "bob"), "draw", "stalemate");
 		assert.deepEqual(rating("alice"), { rating: 1500, rated_games: 1 });

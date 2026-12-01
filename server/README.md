@@ -22,6 +22,12 @@
 | `SESSION_PUBLIC_KEY_NEXT` | Optional. Only while the key is being changed: tokens signed with the new key are accepted too |
 | `CLIENT_URL` | Optional. Where the game is served, the only origin API writes and sockets accept. Defaults to `http://localhost:API_PORT/` |
 | `ENGINE_URL` | Optional. The Stockfish engine API the AI asks for its moves. Defaults to `https://engine.aws-prac-route53.com/v1` (what your Mac uses). On the EC2 instance it's `http://127.0.0.1:3001/v1` |
+| `CHAT_ENABLED` | Optional. `true` turns in-game chat on; anything else (or leaving it out) is off: no Chat tab, and the chat event and route answer 403 |
+| `ADMIN_PLAYER_IDS` | Optional. Comma-separated player ids (the Auth0 id without `auth0|`) who can open `/reports`. The data service needs the same list in its own `.env` |
+| `EMAIL_FROM` | Optional. The notification emails' sender, e.g. `Chess <notify@chess.example.com>`, on the domain SES verified. Email is on only with this and `NOTIFY_SECRET` |
+| `SES_REGION` | Optional. The region of the SES identity (defaults to `us-east-1`) |
+| `NOTIFY_SECRET` | Optional, at least 32 characters. Signs the emails' unsubscribe links; changing it breaks the links already sent |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional. Browser push is on only with all three. Make the pair once with `npx web-push generate-vapid-keys`; the subject is `mailto:<an address>` or the site's URL |
 | `DATA_SERVICE_URL` | Optional. Where the data service answers. Defaults to `http://127.0.0.1:8090` (`npm run dev` in `data-service`). On AWS it's the data service's private IP |
 | `DATA_SERVICE_SECRET` | Signs every call to the data service. The same value as `DATA_SERVICE_SECRET` in `data-service/.env`, at least 32 characters (the command is in `.env.example`) |
 | `CARDS_TEST_SEED` | Optional, never in production. A whole number (0 to 4294967295): every new Chess Cards game is dealt from it, so a dev server deals one known game. Ignored when `NODE_ENV` is `production` |
@@ -170,6 +176,19 @@ same as the HTTP status. A real 5xx is the server breaking.
 | `GET /api/chess/cards/card-guy` | | `{ name: "Card Guy" }`: the bot is only a name, with no avatar, bio or lines |
 | `GET /api/chess/user/:userId` | | Signed in only, your own id. Your game lists for Home, plus `ai_game_id` and `friend_game_id` (your open AI and friend games, or `null`), `open_game_list` (`[{ game_id, ai, ai_level, opponent_name, player_color, start_params }]`, newest last, for Your games), `closed_game_list` (the same plus `winner` and `reason`, your last 20 finished games, newest first, for Finished games), `sent_invite` (`{ game_id, name, player_color, start_params }` or `null`) and `received_invites` (`[{ game_id, name, player_color, start_params }]`, `player_color` is yours), `settings` (`{ ai_level, ai_color, friend_color }`, the defaults until you save some) and `games_finished`. Ids of games and invites TTL already deleted are pruned first, and `rating` (`{ rating, provisional, rated_games }`, the starting 1500 before your first game) |
 | `GET /api/chess/game/:gameId/ratings` | | Signed in, a player in the game. Both players' ratings for the game menu: `{ rated, player_rating, opponent_rating, opponent_name, rating_change }`, the ratings are `{ rating, provisional, rated_games }` (`null` in AI games, which aren't rated) and `rating_change` is your `{ before, after }` once a rated game is over. `GET /game/:gameId` doesn't send ratings: it runs after every move, and this reads both user rows |
+| `GET /api/chess/game/:gameId/watch` | | Signed in (spectating; a player of the game gets it too, `/watch/:gameId` sends them to `/play/:gameId`). A friend chess game that was accepted, with spectators left on, while it's going and for 10 minutes after it ends, from white's side: the fields `GET /api/chess/game/:gameId` sends plus `white_name`, `black_name` and `watching: true`, with no player id and no offers. Anything else is `403` "This game can't be watched", a missing game `404` |
+| `GET /api/chess/game/:gameId/chat` | | Signed in, a player of the game: `{ status, messages, mine, theirs }`. 403 `Chat is off` when `CHAT_ENABLED` isn't `true`. |
+| `POST /api/chess/game/:gameId/report` | `{ at?, reason, note?, block? }` | Reports the opponent or one of their messages. 5 per 10 minutes per player. |
+| `POST /api/chess/game/:gameId/block` | | Blocks the opponent. `POST /api/user/friends/block` and `/unblock` take `{ username }`. |
+| `PUT /api/user/settings/chat` | `{ chat }` | `"on"`, `"quick"` or `"off"`. |
+| `GET /api/admin/reports` | | A player id in `ADMIN_PLAYER_IDS`: the newest 100 reports. 403 for anyone else. |
+| `GET /api/notify/key` | | Signed in. `{ key }`: the VAPID public key a browser subscribes with, `null` when push is off. |
+| `POST /api/notify/push` | `{ endpoint, keys: { p256dh, auth } }` | Signed in. Saves this device's push subscription (5 per player). 400 `Unknown push service` unless the endpoint is on Google's, Mozilla's, Microsoft's or Apple's push service. `POST /api/notify/push/remove` takes `{ endpoint }`. 5 at once, then 1 every 2 minutes per player. |
+| `POST /api/notify/unsubscribe` | `{ t }` or `?t=` | Anyone, no origin check: the token from an email's link turns that player's three email switches off. 400 `That link isn't valid`. `/unsubscribe` is its page, and `POST /unsubscribe` takes the same token (a mail provider's one-click unsubscribe posts to the email's link). 60 at once, then 1 a second per address. |
+| `PUT /api/user/settings/notify` | any of `email_turn`, `email_invite`, `email_deadline`, `push_turn`, `push_invite`, `push_deadline` | Booleans. Email defaults off, push on. |
+| `GET /api/chess/live` | | Signed in. Up to 50 friend games being played that can be watched, newest move first: `{ games: [{ game_id, white_name, black_name }] }` |
+| `GET /api/user/profile/:username` | | Signed in. A player's profile for `/u/:username`, found by username in any capitals: `{ username, is_me, rating: { rating, provisional, rated_games }, record: { friend: { wins, losses, draws }, ai: { wins, losses, draws } }, recent_games: [{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay }], rating_history: [{ at, rating }] }`. The last 20 finished games, told from the profile owner's side; `can_replay` only for games the requester played in. Never an email or an Auth0 id. `404` "No player has that username", `429` when a limit is hit |
+| `GET /api/user/leaderboard` | | Signed in. The 50 highest rated players with 10 or more rated games: `{ players: [{ rank, username, rating, rated_games }] }`. `429` when a limit is hit |
 
 ### Example: a guest game against the AI
 
@@ -215,11 +234,17 @@ The token is only read in the handshake, so the server closes a socket when its
 access token runs out, and closes every socket a player has open when they log out
 or use Delete my data. The client re-ups the session with `/api/auth/refresh` and
 connects again; after a logout the re-up fails and the socket stays closed.
-`join-game` is limited to 5 at once, then 1 every 2 seconds per socket (`429`).
+`join-game` and `watch-game` share a limit of 5 at once, then 1 every 2 seconds per socket (`429`).
+
+Spectators sit in their own room, `watch:<gameId>`. They get the game room's `move`, `game-over`, `takeback`, `draw-offer` and `rematch` events with `player_id` removed, never `player-left` or `player-back`, and they can't cause either.
 
 | Event | Direction | Meaning |
 | --- | --- | --- |
 | `join-game` | client → server | `gameId`, answered with `{ status, message, state, winner, reason }`. Joins the game's room if you're a player in it. One game per socket. `401` when the socket's access token ran out, `429` when it joins too often |
+| `watch-game` | client → server | `gameId`, answered with `{ status, message, state, winner, reason, watchers }`. Joins the game's watch room if the game can be watched and you aren't a player in it (`409`). It only listens: moves go over HTTP as the session's player. `403` when the game can't be watched, `404` when it isn't there |
+| `chat` | client → server | `gameId, text`, answered with `{ status, message }`. The socket must be in the game's room. The text is cleaned (`utils/chatFilter.js`: listed words starred, links to `[link]`, 200 characters), flood limits apply (`utils/chatLimits.js`: 1 a second, 8 in 20 seconds, no repeat within 30 seconds), then it's saved and sent to the game's room only, never the watch room. |
+| `chat` | server → client | `{ game_id, color, at, text }` to both players' tabs. |
+| `watchers` | server → client | `{ game_id, count }`. How many players are watching, sent to the players and the spectators when one joins or leaves. `join-game`'s answer carries `watchers` too |
 | `move` | server → client | `{ game_id, player_id }`. Sent to the room after a move is saved. The client skips its own moves |
 | `game-over` | server → client | `{ game_id, player_id, winner, reason }`. Sent when a player forfeits or accepts a draw. The opponent's board opens the menu with Rematch |
 | `takeback` | server → client | `{ game_id, player_id, state, game_board }`. `state: "requested"` when a player asks (the opponent sees Accept / Decline), `"declined"` when it's turned down, `"accepted"` with the earlier `game_board`: both boards load it |
@@ -356,7 +381,7 @@ server/
   socket.js                  Socket.IO: session check, game & player rooms, emitToGame() / emitToPlayer()
   config.js                  Reads server/.env
   dataClient.js              Every read and write through the data service: signed calls for the request's player, 503 when it's down (a write that timed out is read back first)
-  routes/pageRoutes.js       /, /play, /play/:gameId, /replay/:gameId, /settings
+  routes/pageRoutes.js       /, /play, /play/:gameId, /replay/:gameId, /watch/:gameId, /live, /settings
   routes/api/                /api/auth/*, /api/user, /api/chess/*, /api/health, /api/client-errors
   controllers/
     pageController.js        Picks the page (home, guest, play, settings) from the session cookie, PENDING invites go Home, no username yet goes to settings

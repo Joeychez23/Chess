@@ -599,3 +599,88 @@ body {
 	margin-left: auto;
 	font-size: 12px;
 }
+
+/* ---------------------------------------------------------------- */
+/* Blocked Players (Settings) & Reports (/reports) */
+/* ---------------------------------------------------------------- */
+
+.blockedList,
+.reportList {
+	display: flex;
+	flex-direction: column;
+	list-style: none;
+}
+
+.blockedList li + li,
+.reportList li + li {
+	border-top: 1px solid rgba(35, 22, 14, 0.15);
+}
+
+.blockedList li { /* THE NAME, THEN UNBLOCK AT THE RIGHT */
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 48px;
+	overflow-wrap: anywhere;
+}
+
+.blockedList .btn {
+	margin-left: auto;
+}
+
+.reportList li {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 0;
+}
+
+.reportList a {
+	color: var(--walnut);
+}
+
+.reportLines { /* THE MESSAGES AS SAVED, ONE PER LINE, WRAPPED ON A PHONE */
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-family: "IBM Plex Mono", monospace;
+	font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- */
+/* Notifications (Settings) */
+/* ---------------------------------------------------------------- */
+
+.notifyTable { /* A ROW PER EVENT, A CHECKBOX PER CHANNEL */
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.notifyTable th,
+.notifyTable td {
+	padding: 8px 0;
+	text-align: left;
+	font-weight: inherit;
+}
+
+.notifyTable thead th {
+	font-family: "IBM Plex Mono", monospace;
+	font-size: 12px;
+	text-transform: uppercase;
+}
+
+.notifyTable td,
+.notifyTable thead th + th {
+	width: 25%;
+	text-align: center;
+}
+
+.notifyTable tbody tr {
+	border-top: 1px solid var(--line);
+}
+
+.notifyTable input[type=checkbox] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--gold);
+	cursor: pointer;
+}

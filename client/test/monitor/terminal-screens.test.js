@@ -896,6 +896,11 @@ group("screens-systems", () => {
 			assert.deepEqual(readout(base({ ai: false })).map(([l]) => l)[3], "Lost: remote");
 		});
 
+		test("a watched game names White's and Black's losses by their players", () => {
+			const v = base({ watching: true, who: "carol", ai: false, white: "alice", black: "bob", fen: "rnbqkbnr/ppp1pppp/8/8/8/8/PPP1PPPP/RNBQKBN1 w - - 0 1" });
+			assert.deepEqual(readout(v).slice(2, 4), [["Lost: alice", "2", "ink"], ["Lost: bob", "1", "ink"]]);
+		});
+
 		test("no label, value or spoken text holds a card word, with cards false and true", () => {
 			for (const cards of [false, true]) {
 				const v = base({ cards });

@@ -14,6 +14,7 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // HOME PAGE STYLES
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 const { InternalAuth } = require("../../auth/index.js");
+const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { validate, newAiGame } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
@@ -35,6 +36,7 @@ const LOGIN_FAILURES = { // ?login= FROM THE LOGIN CALLBACK (server/controllers/
 
 const auth = new InternalAuth;
 
+startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 showLoginFailure();
 startBoxNav(); // THE ARROWS MOVE BETWEEN THE BOXES LIKE HOME, ENTER ON THE HERO GOES TO SIGN IN
 startDropdowns(); // ENTER OPENS A DROPDOWN, A NATIVE <select> CAN'T BE OPENED BY A SCRIPT IN SAFARI
@@ -67,7 +69,7 @@ function showLoginFailure() {
 	const url = new URL(window.location.href);
 	const reason = url.searchParams.get("login");
 	if (!reason) { return; }
-	loginNote.innerText = LOGIN_FAILURES[reason] || LOGIN_FAILURES.failed;
+	loginNote.innerText = t(LOGIN_FAILURES[reason] || LOGIN_FAILURES.failed);
 	url.searchParams.delete("login");
 	window.history.replaceState(null, "", url.pathname + url.search + url.hash);
 }
@@ -84,7 +86,7 @@ async function loadGuestGame() {
 	if (!gameId) { return; } // NO GAME YET
 	const game = await validate(CHESS_URL, gameId, gameId, false, false, false); // GET THE GAME, A GUEST'S PLAYER ID IS THEIR GAME ID
 	if (game?.status != 200 || game.state != "OPEN") { return; } // EXPIRED OR OVER, PLAY AI STARTS A NEW ONE
-	optNewSoloBtn.innerText = "New game";
+	optNewSoloBtn.innerText = t("New game");
 	optNewSoloBtn.classList.replace("btnCream", "btnLine");
 	await showCurrentGame(soloBox, game, "/play"); // ITS BOARD PICTURE IS DRAWN BEFORE THE PAGE SHOWS
 }
@@ -103,7 +105,7 @@ async function handleNewGuestGame(e) {
 	soloNote.innerText = "";
 	const gameId = savedGameId() || undefined; // LEFT OUT: THE SERVER MAKES A NEW ID
 	const response = await newAiGame(CHESS_URL, gameId, aiColorSelect.value, aiLevelSelect.value, false, aiFenInput.value); // CREATE OR RESET THE GUEST'S GAME
-	if (response?.status == 400 || response?.status == 429) { stopLoading(); return soloNote.innerText = response.message; } // THE FEN CAN'T BE PLAYED, OR TOO MANY NEW GAMES: THEIR GAME WASN'T RESET
+	if (response?.status == 400 || response?.status == 429) { stopLoading(); return soloNote.innerText = tm(response.message); } // THE FEN CAN'T BE PLAYED, OR TOO MANY NEW GAMES: THEIR GAME WASN'T RESET
 	if (response?.status != 200) { stopLoading(); return console.log(response); }
 	try { localStorage.setItem("GUEST_GAME_ID", response.game_id); } catch { } // THE SERVER'S ID (A NEW ONE IF THE SAVED ID WAS ANOTHER BROWSER'S). NOT SAVED (PRIVATE MODE) -> THE PLAY PAGE MAKES ITS OWN GAME
 	goToPage("/play"); // ONCE THE IMAGES ARE IN

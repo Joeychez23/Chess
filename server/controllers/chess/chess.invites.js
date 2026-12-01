@@ -12,11 +12,12 @@
 
 const { checkStartFen } = require("../../utils/validate.js");
 const { checkUsername } = require("../../utils/username.js");
-const { gameOpen, gamePending, inviterId } = require("../../utils/plainItems.js");
+const { gameOpen, gamePending, inviterId, playerName } = require("../../utils/plainItems.js");
 const { ifSaved, invite, challenge, retrieveChallenge, join, accept, decline, findUsername } = require("../../dataClient.js");
 const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
+const notifications = require("../../utils/notify/index.js");
 
 /* ---------------------------------------------------------------- */
 // Invite (POST)
@@ -28,7 +29,8 @@ const chessOffers = require("./chess.offers.js");
  * Signed in players have one friend game open at a time: while one is open this answers 409, unless replace_current forfeits it first
  * @param  {[object]} req.body [{ opponent_username, start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random),
  * start_fen (optional, a set position to start from), takebacks (optional, 0 = off, left out = up to 3 per game),
- * days_per_move (optional, 1, 3 or 7, left out = no limit), replace_current (optional, true = forfeit the open friend game & invite) }]
+ * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = nobody can watch, left out = anyone signed in),
+ * replace_current (optional, true = forfeit the open friend game & invite) }]
  * @return {[object]} response [{ status, game_id, state: "PENDING", message } | { status: 409, game_id (the open one), open: true, message }
  * | { status: 400, message } (start_fen can't be played)]
  */
@@ -67,11 +69,14 @@ async function inviteGame(req, res) {
 		start_fen: params.fen,
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
+		spectators: params.spectators,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
 
 	// Their Home shows the invite
 	chessGuards.notifyHome(response.game_data);
+	// Push & email when they're away (never awaited)
+	void notifications.notify("invite", { toPlayerId: opponentId, fromPlayerId: challengerId, gameId: response.game_data.game_id, opponentName: nameOf(response.game_data, challengerId) });
 	return res.json({
 		status: response.status,
 		game_id: response.game_data.game_id,
@@ -112,7 +117,7 @@ async function dropInvite(gameId) {
  * & join takes it. It's the challenger's one sent invite: a new one deletes the last one. While a friend game is open this answers 409,
  * unless replace_current forfeits it first
  * @param  {[object]} req.body [{ start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random), start_fen (optional),
- * takebacks (optional, 0 = off), days_per_move (optional, 1, 3 or 7, left out = no limit), replace_current (optional) }]
+ * takebacks (optional, 0 = off), days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off), replace_current (optional) }]
  * @return {[object]} response [{ status, game_id, state: "PENDING", message } | { status: 409, game_id (the open one), open: true, message }
  * | { status: 400, message } (start_fen can't be played)]
  */
@@ -137,6 +142,7 @@ async function challengeGame(req, res) {
 		start_fen: params.fen,
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
+		spectators: params.spectators,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
 
@@ -174,6 +180,13 @@ async function joinGame(req, res) {
 	for (let i = 0; i < (joined.dropped_invites || []).length; i++) { chessGuards.notifyHome(joined.dropped_invites[i]); }
 	// The creator's Home shows the game
 	if (joined.status == 200) { chessGuards.notifyHome(joined.game_data); }
+	// The creator plays first: push & email when they're away (never awaited), as an accepted invite does
+	const opened = joined.game_data;
+	const playerId = chessGuards.userPlayerId(req.user);
+	const creator = opened && (opened.white_player_id == playerId ? opened.black_player_id : opened.white_player_id);
+	if (joined.status == 200 && creator && opened.game_board?.split(" ")[1] == (opened.white_player_id == creator ? "w" : "b")) {
+		void notifications.notify("turn", { toPlayerId: creator, fromPlayerId: playerId, gameId, opponentName: nameOf(opened, playerId), moveDeadline: opened.move_deadline });
+	}
 	return chessGuards.reply(res, chessShapers.gameResponse(joined));
 }
 
@@ -231,7 +244,23 @@ async function acceptGame(req, res) {
 	for (let i = 0; i < (accepted.dropped_invites || []).length; i++) { chessGuards.notifyHome(accepted.dropped_invites[i]); }
 	// The inviter's Home shows the game
 	if (accepted.status == 200) { chessGuards.notifyHome(gameData); }
+	// The inviter plays first: push & email when they're away (never awaited)
+	const opened = accepted.game_data;
+	const inviter = inviterId(gameData);
+	if (accepted.status == 200 && opened?.game_board?.split(" ")[1] == (opened.white_player_id == inviter ? "w" : "b")) {
+		void notifications.notify("turn", { toPlayerId: inviter, fromPlayerId: playerId, gameId, opponentName: nameOf(opened, playerId), moveDeadline: opened.move_deadline });
+	}
 	return chessGuards.reply(res, chessShapers.gameResponse(accepted));
+}
+
+/**
+ * @description The name a player has in a friend game, what the other player's notification calls them
+ * @param  {[object]} gameData [friend game]
+ * @param  {[string]} playerId [white or black]
+ * @return {[string]} name [null when the game has none]
+ */
+function nameOf(gameData, playerId) {
+	return playerName(gameData, gameData.white_player_id == playerId ? "w" : "b");
 }
 
 

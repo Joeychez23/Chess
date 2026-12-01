@@ -83,6 +83,32 @@ async function replayPage(req, res) {
 }
 
 /* ---------------------------------------------------------------- */
+// Watch Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /watch/:gameId -> a friend game on a read-only board for any signed in player (play.html opens it watching).
+ * Signed out (or the access token expired) -> /api/auth/resume, then back here. A player of the game goes to their own board (/play/:gameId).
+ * Whether it can be watched gets checked by the chess routes, a failed lookup still sends the page
+ */
+async function watchPage(req, res) {
+	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
+	const response = await retrieveGame(req.params.gameId).catch(() => null); // THE PLAYERS' READ: ONLY A PLAYER OF THE GAME GETS IT, SPECTATORS OFF INCLUDED
+	if (response?.game_data) { return res.redirect(`/play/${encodeURIComponent(req.params.gameId)}`); }
+	return sendPage(res, "play.html");
+}
+
+/* ---------------------------------------------------------------- */
+// Live Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /live -> live.html, the friend games being played. Signed out players sign in first
+ */
+function livePage(req, res) {
+	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/live")}`); }
+	return sendPage(res, "live.html");
+}
+
+/* ---------------------------------------------------------------- */
 // Settings Page
 /* ---------------------------------------------------------------- */
 /**
@@ -121,6 +147,7 @@ function signupPage(req, res) {
  */
 function privacyPage(req, res) { return sendPage(res, "privacy.html"); }
 function termsPage(req, res) { return sendPage(res, "terms.html"); }
+function unsubscribePage(req, res) { return sendPage(res, "unsubscribe.html"); } // SIGNED OUT TOO: AN EMAIL'S LINK, ITS TOKEN IS IN ?t= (#123)
 
 /**
  * @description Sends a page from client/dist (max-age 0, so a new build shows up on the next load)
@@ -130,4 +157,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, settingsPage, loginPage, signupPage, privacyPage, termsPage };
+module.exports = { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage, sendPage };

@@ -29,7 +29,7 @@ registerHooks({
 });
 const THREE = require("../../../node_modules/three/build/three.module.js");
 const { CARD_SIZE, CARD_Y, cardSpots } = require("../../src/js/gameplay/three/cardLayout.js");
-const { hoverBoard, inPromotionDeadZone, PROMOTION_DEAD_ZONE, onClick, onTouchTap } = require("../../src/js/gameplay/three/pointer/index.js");
+const { hoverBoard, inPromotionDeadZone, PROMOTION_DEAD_ZONE, onClick, onTouchTap, onPointerMove, rehover } = require("../../src/js/gameplay/three/pointer/index.js");
 const view = global.__T25A4_VIEW;
 
 const SPOTS = cardSpots(), MARGIN = PROMOTION_DEAD_ZONE * CARD_SIZE.w;
@@ -254,4 +254,17 @@ test("the board has no hover while the card game's menu is open (cardOptions.tab
 	view.cardOptions.tableOn = () => true;
 	hoverBoard(e);
 	assert.equal(global.__T25A4_HOVER, e);
+});
+
+test("a mouse that has only moved (no click yet) gets rehover's hover as the camera moves by itself", () => {
+	setup({ dealt: false });
+	Object.assign(view.cards, { hover() {} });
+	Object.assign(view.table, { hover() {} });
+	const e = tapAt(0, 0);
+	view.pointerType = null; // A FRESH PAGE: NO PRESS YET
+	view.press = null;
+	onPointerMove(e);
+	global.__T25A4_HOVER = undefined;
+	rehover();
+	assert.deepEqual(global.__T25A4_HOVER, { clientX: e.clientX, clientY: e.clientY });
 });

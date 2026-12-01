@@ -1,0 +1,222 @@
+/*
+ *  chatRules.test.js  --  chess frontend tests
+ *	The chat panel's rules (gameplay/chat/rules.js): what is shown, what counts as unread, what the player may send, the message
+ *	list & where the phone sheet sits
+ *
+ */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, shown, unread, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+
+const m = (color, at, text = "x") => ({ color, at, text });
+
+test("the client's quick messages and length match the server's", () => {
+	const server = require("../../../server/utils/games.js");
+	assert.deepEqual(QUICK_MESSAGES, server.QUICK_MESSAGES);
+	assert.equal(CHAT_MAX_LENGTH, server.CHAT_MAX_LENGTH);
+});
+
+test("muting hides the opponent's messages and keeps mine", () => assert.deepEqual(shown([m("w", 1), m("b", 2)], "w", true), [m("w", 1)]));
+test("unmuted, every message is shown", () => assert.deepEqual(shown([m("w", 1), m("b", 2)], "w", false), [m("w", 1), m("b", 2)]));
+test("unread counts the opponent's messages after the last one seen", () => assert.equal(unread([m("b", 1), m("w", 2), m("b", 3), m("b", 4)], "w", false, 1), 2));
+test("nothing is unread while muted", () => assert.equal(unread([m("b", 3)], "w", true, 0), 0));
+test("both on: text and quick", () => assert.deepEqual(canSend("on", "on"), { text: true, quick: true, note: "" }));
+test("they are quick-only", () => assert.deepEqual(canSend("on", "quick"), { text: false, quick: true, note: "{name} only takes quick messages" }));
+test("I am quick-only", () => assert.deepEqual(canSend("quick", "on"), { text: false, quick: true, note: "Your chat is set to quick messages" }));
+test("they have chat off", () => assert.deepEqual(canSend("on", "off"), { text: false, quick: false, note: "{name} has chat off" }));
+test("my chat is off", () => assert.deepEqual(canSend("off", "on"), { text: false, quick: false, note: "Your chat is off" }));
+test("my chat off is said before theirs", () => assert.equal(canSend("off", "off").note, "Your chat is off"));
+test("a message that arrives twice is shown once", () => assert.equal(addMessage([m("w", 1)], m("w", 1)).length, 1));
+test("a message from an opponent whose chat read as off or quick asks for the settings again", () => {
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "off"), true);
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "quick"), true);
+	assert.equal(refetchOnMessage({ color: "b" }, "w", "on"), false);
+	assert.equal(refetchOnMessage({ color: "w" }, "w", "off"), false);
+});
+test("the same time from the other color is a different message", () => assert.equal(addMessage([m("w", 1)], m("b", 1)).length, 2));
+test("the list keeps the newest 200", () => assert.equal(addMessage(Array.from({ length: 200 }, (_, i) => m("w", i)), m("b", 999))[0].at, 1));
+test("adding returns a new list and leaves the old one as it was", () => {
+	const old = [m("w", 1)];
+	assert.notEqual(addMessage(old, m("b", 2)), old);
+	assert.equal(old.length, 1);
+});
+test("the sheet sits on top of the phone keyboard", () => assert.equal(sheetBottom(800, 500, 0), 300));
+test("a scrolled visual viewport moves the sheet with it", () => assert.equal(sheetBottom(800, 500, 100), 200));
+test("with no keyboard the sheet sits on the page's bottom edge", () => assert.equal(sheetBottom(800, 800, 0), 0));
+test("the sheet never goes below the page's bottom edge", () => assert.equal(sheetBottom(800, 820, 0), 0));
+test("a message's text is kept as it came, tags and all", () => assert.equal(addMessage([], m("b", 1, "<b>hi</b>"))[0].text, "<b>hi</b>"));
+
+/* ---- what the panel does with the form, the tab & storage ---- */
+
+const { formDisabled, chatStarts, chatOnScreen, staleChatKeys, CHAT_KEY_TIME } = require("../../src/js/gameplay/chat/rules.js");
+
+test("while a message is sending the text box stays enabled, only Send and the quick buttons wait", () => {
+	assert.deepEqual(formDisabled(canSend("on", "on"), true), { input: false, send: true, quick: true });
+	assert.deepEqual(formDisabled(canSend("on", "on"), false), { input: false, send: false, quick: false });
+});
+test("the text box is off when free text isn't allowed", () => assert.deepEqual(formDisabled(canSend("on", "quick"), false), { input: true, send: true, quick: false }));
+
+test("the chat starts only for the server's chat: true on the play page", () => {
+	assert.equal(chatStarts({ chat: true }, false, false), true);
+	assert.equal(chatStarts({ chat: "true" }, false, false), false);
+	assert.equal(chatStarts({}, false, false), false);
+	assert.equal(chatStarts(undefined, false, false), false);
+	assert.equal(chatStarts({ chat: true }, true, false), false, "a spectator");
+	assert.equal(chatStarts({ chat: true }, false, true), false, "a replay");
+});
+
+test("the open sheet is on screen even while the panel is on the 3D monitor", () => {
+	assert.equal(chatOnScreen({ sheet: true, paneShown: true, panelShown: true, onMonitor: true }), true);
+	assert.equal(chatOnScreen({ sheet: false, paneShown: true, panelShown: true, onMonitor: true }), false);
+	assert.equal(chatOnScreen({ sheet: false, paneShown: true, panelShown: true, onMonitor: false }), true);
+	assert.equal(chatOnScreen({ sheet: false, paneShown: false, panelShown: true, onMonitor: false }), false);
+	assert.equal(chatOnScreen({ sheet: false, paneShown: true, panelShown: false, onMonitor: false }), false);
+});
+
+test("chat keys older than a game lasts are swept, the current game's and other keys are kept", () => {
+	const now = 100 * CHAT_KEY_TIME;
+	const old = `${now - CHAT_KEY_TIME - 1}`;
+	const recent = `${now - 1000}`;
+	const keys = [["chat-seen:1", old], ["chat-muted:1", "1"], ["chat-seen:2", recent], ["chat-muted:3", old], ["chat-seen:9", old], ["MOVE_LIST", "closed"], ["chat-seen:4", "junk"]];
+	assert.deepEqual(staleChatKeys(keys, now, "9"), ["chat-seen:1", "chat-muted:1", "chat-muted:3", "chat-seen:4"]);
+});
+
+/* ---- chat/index.js's functions, cut from the file & run with stubs (the file needs the page) ---- */
+
+const fs = require("node:fs");
+const path = require("node:path");
+const source = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
+
+/** A top-level function from a file, built with the given names in its scope */
+function load(file, name, scope) {
+	const text = source(file);
+	const start = text.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
+	assert.notEqual(start, -1, `${name} is in ${file}`);
+	const body = text.slice(start, text.indexOf("\n}", start) + 2).replace(/^export /, "");
+	return new Function(...Object.keys(scope), `return ${body}`)(...Object.values(scope));
+}
+
+test("the chat never writes HTML", () => {
+	assert.doesNotMatch(source("gameplay/chat/index.js"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+});
+
+test("a message from another game's room is ignored", () => {
+	const chat = { gameId: "2", myColor: "w", theirs: "on", messages: [] };
+	let drawn = 0;
+	const receiveMessage = load("gameplay/chat/index.js", "receiveMessage", { chat, addMessage, render: () => drawn++, loading: false, refetchOnMessage, loadChat: () => {} });
+	receiveMessage({ color: "w", at: 1, text: "old game" }, "1");
+	assert.equal(chat.messages.length, 0);
+	receiveMessage({ color: "w", at: 2, text: "this game" }, 2);
+	assert.equal(chat.messages.length, 1);
+	assert.equal(drawn, 1);
+});
+
+/** receiveMessage & loadChat built together, sharing the file's module state; request() answers only when the test says */
+function chatLoads(theirs, state = { loading: false, loadId: 0, loadAgain: false, refusal: "" }) {
+	const chat = { gameId: "2", myColor: "w", theirs, mine: "on", messages: [] };
+	const pending = [];
+	const request = () => new Promise((resolve) => pending.push(resolve));
+	const lets = Object.entries(state).map(([key, value]) => `let ${key} = ${JSON.stringify(value)};`).join(" ");
+	const bodies = ["loadChat", "receiveMessage"].map((name) => load("gameplay/chat/index.js", name, {}).toString()).join("\n");
+	const scope = { chat, addMessage, render: () => {}, refetchOnMessage, request, CHESS_URL: "/api/chess", t, tm };
+	const built = new Function(...Object.keys(scope), `${lets} ${bodies} return { loadChat, receiveMessage, state: () => ({ ${Object.keys(state).join(", ")} }) };`)(...Object.values(scope));
+	return { ...built, chat, pending };
+}
+const flush = () => new Promise(setImmediate);
+const settings = { status: 200, mine: "on", theirs: "off", messages: [] };
+
+test("a message from an opponent whose chat read as off asks for the settings once", () => {
+	const off = chatLoads("off");
+	off.receiveMessage(m("b", 1), "2");
+	assert.equal(off.pending.length, 1);
+	off.receiveMessage(m("b", 2), "2");
+	assert.equal(off.pending.length, 1, "no second load while one runs");
+	const own = chatLoads("off");
+	own.receiveMessage(m("w", 1), "2");
+	assert.equal(own.pending.length, 0);
+	const on = chatLoads("on");
+	on.receiveMessage(m("b", 1), "2");
+	assert.equal(on.pending.length, 0);
+});
+
+test("an older load ending does not let a message start a load while a newer one runs", async () => {
+	const chat = chatLoads("off");
+	chat.loadChat();
+	chat.loadChat(); // A REJOIN WHILE THE FIRST LOAD RUNS
+	chat.pending[0](settings);
+	await flush();
+	chat.receiveMessage(m("b", 1), "2");
+	assert.equal(chat.pending.length, 2);
+});
+
+test("opponent messages that arrive during a load make exactly one more load when it ends", async () => {
+	const chat = chatLoads("off");
+	chat.loadChat();
+	chat.receiveMessage(m("b", 1), "2");
+	chat.receiveMessage(m("b", 2), "2");
+	assert.equal(chat.pending.length, 1);
+	chat.pending[0](settings);
+	await flush();
+	assert.equal(chat.pending.length, 2);
+	chat.pending[1](settings);
+	await flush();
+	assert.equal(chat.pending.length, 2, "nothing more once that load ends");
+});
+
+test("a load started by a message leaves the note as it was when it fails; the first load shows the error", async () => {
+	const quiet = chatLoads("off");
+	quiet.receiveMessage(m("b", 1), "2");
+	quiet.pending[0](undefined);
+	await flush();
+	assert.equal(quiet.state().refusal, "");
+	const first = chatLoads("off");
+	first.loadChat();
+	first.pending[0](undefined);
+	await flush();
+	assert.equal(first.state().refusal, "Chat couldn't be loaded");
+});
+
+test("Block's first press only asks, the second blocks; no native dialog", async () => {
+	const calls = [];
+	let pressed = 0;
+	const chatBlock = { id: "chatBlock" };
+	const handleBlock = load("gameplay/chat/index.js", "handleBlock", {
+		chat: { gameId: "7", opponentName: "Bob" }, chatBlock, CHESS_URL: "/api/chess",
+		confirmPress: (btn) => { assert.equal(btn, chatBlock); return ++pressed === 2; },
+		setOptions: (open) => calls.push(`options ${open}`),
+		request: async (url, options) => { calls.push(`${options.method} ${url}`); return { status: 200 }; },
+		loadChat: () => calls.push("loadChat"), render: () => calls.push("render"), refusal: "", t, tm,
+		window: { confirm: () => { throw new Error("native confirm"); } },
+	});
+	const click = () => { const e = { stopped: false, stopPropagation() { e.stopped = true; } }; return e; };
+	const first = click();
+	await handleBlock(first);
+	assert.deepEqual(calls, [], "the first press leaves the options open and sends nothing");
+	assert.equal(first.stopped, true, "stopped, or the page's click-away (pages/utils/nav.js) would put the question back");
+	await handleBlock(click());
+	assert.deepEqual(calls, ["options false", "POST /api/chess/game/7/block", "loadChat"]);
+});
+
+/* ---- the move list panel's tabs & sheet (movelist/index.js), cut from the file & run with stubs ---- */
+
+const el = () => ({ hidden: false, attrs: {}, setAttribute(name, value) { this.attrs[name] = value; }, hasAttribute(name) { return name in this.attrs; }, classList: { toggle() {} } });
+
+test("going back to the Moves tab keeps the saved collapse", () => {
+	const collapsed = [];
+	const selectTab = load("gameplay/movelist/index.js", "selectTab", {
+		chatPane: el(), toggleBtn: el(), chatTab: el(), rowList: el(), chatOpened: null,
+		setCollapsed: (value) => collapsed.push(value), savedCollapsed: () => true,
+	});
+	selectTab(false);
+	assert.deepEqual(collapsed, [true]);
+});
+
+test("closing the sheet asks for a frame, so the panel is placed for the page as it is now", () => {
+	const scope = { sheet: false, hiddenBeforeSheet: true, placedFor: "x", panel: el(), game: { refresh: false }, selectTab: () => {} };
+	const setSheet = new Function(...Object.keys(scope), `${source("gameplay/movelist/index.js").match(/^export function setSheet\([^]*?\n}/m)[0].replace(/^export /, "")} return { setSheet, game };`)(...Object.values(scope));
+	setSheet.setSheet(true);
+	setSheet.setSheet(false);
+	assert.equal(setSheet.game.refresh, true);
+});

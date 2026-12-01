@@ -10,6 +10,7 @@
 
 import { LINE, px, box, drawText, sentence, boxW } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
+import { t } from "../../../../i18n/index.js";
 
 // THE PART A LAYOUT MOVED TO CONTENT PIXELS: ITS { 26, 26, 268, 180 } WINDOW'S INSIDE STARTED AT (27, 39)
 const W = 266, HEAD = 21, MARGIN = 6; // HEAD: THE HEADER BAR & ITS GAP, WHERE THE FIRST CODE'S ROW STARTS
@@ -30,11 +31,11 @@ function codes(v) {
 	const action = (id) => (v.actions || []).find((a) => a.id === id);
 	const held = (id) => { const a = action(id); return !!(a && a.shown && !a.enabled); };
 	const list = [];
-	if (v.offline) list.push(["F02", "LINK_UNSTABLE"]);
-	if (held("hint")) list.push(["F03", "GUIDANCE_LIMIT_REACHED"]);
-	if (held("takeback")) list.push(["F04", "REVERSAL_NOT_PERMITTED"]);
-	if (!list.length) list.push(["S01", "No action required."]);
-	list.push(["S02", v.over ? "Session closed." : "Session may continue."]);
+	if (v.offline) list.push(["F02", t("LINK_UNSTABLE")]);
+	if (held("hint")) list.push(["F03", t("GUIDANCE_LIMIT_REACHED")]);
+	if (held("takeback")) list.push(["F04", t("REVERSAL_NOT_PERMITTED")]);
+	if (!list.length) list.push(["S01", t("No action required.")]);
+	list.push(["S02", v.over ? t("Session closed.") : t("Session may continue.")]);
 	return list;
 }
 
@@ -63,11 +64,11 @@ function size(v) {
 function draw(ctx, v) {
 	const T = v.T, w = boxW(v, W);
 	if (w >= WIDE) {
-		box(ctx, 4, 4, 122, 13, T.ink); drawText(ctx, "DIAGNOSTICS", 65, 7, T.ink, 0);
-		px(ctx, 128, 4, 122, 13, T.ink); drawText(ctx, "FAULT CODES", 189, 7, T.bg, 0);
+		box(ctx, 4, 4, 122, 13, T.ink); drawText(ctx, t("DIAGNOSTICS"), 65, 7, T.ink, 0);
+		px(ctx, 128, 4, 122, 13, T.ink); drawText(ctx, t("FAULT CODES"), 189, 7, T.bg, 0);
 		for (const x of [7, 122, 131, 246]) px(ctx, x, 7, 1, 7, x < 128 ? T.ink : T.bg);
 	} else if (w >= SMALL) {
-		px(ctx, 4, 4, w - 8, 13, T.ink); drawText(ctx, "FAULT CODES", w / 2, 7, T.bg, 0);
+		px(ctx, 4, 4, w - 8, 13, T.ink); drawText(ctx, t("FAULT CODES"), w / 2, 7, T.bg, 0);
 	}
 	for (const { code, text, y } of rows(v)) {
 		const color = code[0] === "F" ? T.hot : T.ink;
@@ -83,7 +84,7 @@ function buttons() {
 function press() {}
 
 function speak(v) {
-	return ["Diagnostics.", ...codes(v).map(([, text]) => (text.endsWith(".") ? text : sentence(text.replace(/_/g, " ")) + "."))].join(" "); // A FAULT'S NAME IS READ AS WORDS: "Link unstable."
+	return [t("Diagnostics."), ...codes(v).map(([, text]) => (text.endsWith(".") ? text : sentence(text.replace(/_/g, " ")) + "."))].join(" "); // A FAULT'S NAME IS READ AS WORDS: "Link unstable."
 }
 
 export { size, codes, rows, draw, buttons, press, speak };

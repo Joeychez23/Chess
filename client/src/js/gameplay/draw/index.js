@@ -24,12 +24,15 @@ const drawTile = require("./draw.tile.js");
 const { rightFromFiles } = require("./facing.js"); // Shared piece & knight facing rules
 const { setKnightSide } = require("./pieceSprites.js");
 const { setTakenPieceArr, renderTakenPieces } = require("./taken.js");
+const { canPremoveNow } = require("../premove/index.js"); // A move made now is queued (the opponent's turn), not played
+const { premoveMoves, premoveTiles } = require("../premove/clicks.js"); // A held piece's premove squares, the queued move's squares
 
 const DRAG_HOLD_MS = 120; // Moving a held piece for longer than this makes it a drag
 
 let clickX; // Pixel x of tileX, a held piece is drawn there
 let clickY; // Pixel y of tileY
 let availableMoves; // Legal moves of the selected piece (chess.js verbose moves), found once per piece
+let premoveDots = false; // availableMoves are the selected piece's premove squares, not its legal moves
 let currInst; // 8 x 8 board from chessInst.board(), flipped when viewing from black's side
 const drawState = { // Shared with draw.tile.js & draw.slide.js, which change it
 	lightObstruction: true, // True draws the reflections & shadows (renderPiecesToBoard sets it each frame)
@@ -142,6 +145,7 @@ function renderPiecesToBoard(inst, clickX, clickY, lightObstruction) {
 
 	drawLastMove(); // Before the loop so it's under every piece, reflection & shadow
 	drawHint();
+	drawPremove();
 	drawAnnotations();
 
 	for (let i = 0; i < inst.length; i++) { // Row
@@ -163,8 +167,9 @@ function renderPiecesToBoard(inst, clickX, clickY, lightObstruction) {
 				y = tile.y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff;
 			}
 
-			// The selected piece's moves, only on the player's turn
-			if (!game.currPromotion && !game.opposingMove && (game.clickedTile || game.mousedownTile) && !game.currSlide) {
+			// The selected piece's moves, on the player's turn or while a premove may be queued (the opponent's move may be sliding in)
+			if (!game.currPromotion && (!game.opposingMove || canPremoveNow()) && (game.clickedTile || game.mousedownTile)
+				&& (!game.currSlide || canPremoveNow())) {
 				availableMoves = selectedMoves(availableMoves);
 				drawTile.availableMoves(i, j, index, availableMoves, drawState);
 			}
@@ -290,6 +295,23 @@ function drawHint() {
 }
 
 /* ---------------------------------------------------------------- */
+// Premove
+/* ---------------------------------------------------------------- */
+/**
+ * @description Fills the from & to squares of the queued premove (game.premove) blue, until it plays or is thrown away
+ */
+function drawPremove() {
+	const tiles = premoveTiles(game.premove, game.viewColor);
+	if (!tiles.length) { return; }
+	ctx.globalAlpha = 0.45;
+	ctx.fillStyle = "#3D8BFF";
+	for (const { x, y } of tiles) {
+		ctx.fillRect(x * game.tileWidth + game.xBoardOff, y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff, game.tileWidth, game.tileHeight);
+	}
+	ctx.globalAlpha = 1.00;
+}
+
+/* ---------------------------------------------------------------- */
 // Marks & Arrows
 /* ---------------------------------------------------------------- */
 /**
@@ -343,14 +365,20 @@ function handleDragHold(tile) {
 }
 
 /**
- * @description The selected piece's legal moves, a held piece comes first. Found once per piece & square (game.availableMovesData)
+ * @description The selected piece's legal moves, a held piece comes first, or while a premove may be queued its premove squares.
+ * Found once per piece, square & kind (game.availableMovesData)
  * @param  {[array]} moves [the moves found last time]
- * @return {[array]} chess.js verbose moves
+ * @return {[array]} chess.js verbose moves (premove squares: { to, san })
  */
 function selectedMoves(moves) {
 	const tile = game.mousedownTile || game.clickedTile;
-	if (game.availableMovesData.piece == tile.type && game.availableMovesData.square == tile.square) { return moves; } // Same piece
+	const premoving = canPremoveNow();
+	if (game.availableMovesData.piece == tile.type && game.availableMovesData.square == tile.square && premoveDots === premoving) {
+		return moves; // Same piece
+	}
 	game.availableMovesData = { piece: tile.type, square: tile.square };
+	premoveDots = premoving;
+	if (premoving) { return premoveMoves(tile); }
 	return chessInst.moves({ piece: tile.type, square: tile.square, verbose: true });
 }
 

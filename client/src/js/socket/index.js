@@ -4,30 +4,38 @@
  *  The server pushes "move" when a friend game's board changes, "game-over" when the opponent forfeits or accepts a draw,
  *  "draw-offer" when a draw is offered or declined, "takeback" when a takeback is asked for, declined or accepted,
  *  "rematch" when both players asked for one & "player-left" / "player-back" when the opponent leaves or returns to the
- *  game page (server/socket.js).
+ *  game page (server/socket.js), "watchers" when a spectator joins or leaves the room & "chat" when either player sends a chat message
+ *  (only to the players' room, never a spectator's). sendChat sends one.
+ *  A spectator's board (/watch/:gameId, #104) joins the same room with "watch-game" (watchGame): it hears the same events & can't send any.
  *  The socket is only open while a friend game is on screen. Guests & AI games never open one.
  *  Home opens its own (watchGames) & gets "games" when an invite or friend game changes, "friends" when a friend request or friend does.
  *
  */
 
 import { io } from "socket.io-client";
+const { othersEvent, catchesUpOnJoin } = require("../gameplay/watch/rules.js"); // A player skips their own room events, a spectator hears them all & catches up on joining
 
 let socket = null;
 let homeSocket = null; // Home's socket (watchGames)
+const CHAT_ACK_TIME = 10000; // HOW LONG A CHAT MESSAGE WAITS FOR THE SERVER'S ANSWER (ms)
 
 /* ---------------------------------------------------------------- */
 // Join Game
 /* ---------------------------------------------------------------- */
 /**
- * @description Opens the socket & joins a friend game's room. After a reconnect it joins again & catches up on anything missed
+ * @description Opens the socket & joins a friend game's room. After a reconnect it joins again & catches up on anything missed; a spectator
+ * also catches up on its first join (a move between its page's fetch & the join reached no one)
  * @param  {[string]} gameId [game id]
  * @param  {[string]} playerId [this player, their own moves & forfeits already came back from the request so they're skipped]
  * @param  {[object]} handlers [{ move() opponent moved, gameOver(result) opponent forfeited or accepted a draw,
  * drawOffer({ state, mine }) a draw was offered or declined, takeback({ state, mine, board }) a takeback was asked for, declined
  * or accepted, rematch(newGameId) both asked for a rematch, opponentLeft() the opponent left the game page, opponentBack() they
- * returned, connectionLost() trying to reconnect, reconnected() back in the room, connectionFailed() it won't come back without a reload }]
+ * returned, connectionLost() trying to reconnect, reconnected() back in the room, connectionFailed() it won't come back without a reload,
+ * watchers(count) how many players are watching, from the join's answer & the "watchers" event (optional), chat({ color, at, text }, gameId) a chat
+ * message, the sender's own too (optional, chat/index.js sets it), chatRejoined() back in the room after a drop, messages may be missed (optional) }]
+ * @param  {[string]} event [the join's socket event: "join-game" (a player) or "watch-game" (a spectator, watchGame)]
  */
-export function joinGame(gameId, playerId, handlers) {
+export function joinGame(gameId, playerId, handlers, event = "join-game") {
 	leaveGame();
 	const gameSocket = io({ withCredentials: true }); // Same origin, the session cookie signs in the socket
 	let joined = false;
@@ -41,19 +49,21 @@ export function joinGame(gameId, playerId, handlers) {
 	}
 
 	gameSocket.on("connect", function () {
-		gameSocket.emit("join-game", `${gameId}`, function (response) { // The game id goes as a string
+		gameSocket.emit(event, `${gameId}`, function (response) { // The game id goes as a string
 			if (response?.status == 401 && !refreshed) { return refreshAndReconnect(); } // The handshake's access token ran out
 			if (response?.status != 200) { // Still not in the room, no moves will arrive
 				console.log(`[SOCKET] ${response?.message}`);
 				return handlers.connectionFailed();
 			}
 			refreshed = false;
+			handlers.watchers?.(response.watchers);
 			if (lost) {
 				lost = false;
 				handlers.reconnected();
 			}
+			if (catchesUpOnJoin(event, joined)) { handlers.move(); } // Fetches the game again
 			if (joined) { // Reconnected: the opponent may have moved or forfeited while this page was offline
-				handlers.move();
+				handlers.chatRejoined?.(); // And chatted
 				// The ends that come without a move
 				const endedWithoutMove = response.reason == "forfeit" || response.reason == "agreement" || response.reason == "timeout";
 				if (response.state == "CLOSED" && endedWithoutMove) { handlers.gameOver(response); }
@@ -63,11 +73,11 @@ export function joinGame(gameId, playerId, handlers) {
 	});
 
 	gameSocket.on("move", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.move(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.move(); }
 	});
 
 	gameSocket.on("game-over", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.gameOver(data); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.gameOver(data); }
 	});
 
 	gameSocket.on("draw-offer", function (data) { // Another of this player's tabs stays in step
@@ -84,12 +94,20 @@ export function joinGame(gameId, playerId, handlers) {
 		if (data?.game_id == `${gameId}`) { handlers.rematch(data.new_game_id); }
 	});
 
+	gameSocket.on("chat", function (data) { // Both players' tabs, the sender's too: it's drawn from here, not when it's sent
+		if (data?.game_id == `${gameId}`) { handlers.chat?.({ color: data.color, at: data.at, text: data.text }, data.game_id); }
+	});
+
+	gameSocket.on("watchers", function (data) {
+		if (data?.game_id == `${gameId}`) { handlers.watchers?.(data.count); }
+	});
+
 	gameSocket.on("player-left", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.opponentLeft(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentLeft(); }
 	});
 
 	gameSocket.on("player-back", function (data) {
-		if (data?.game_id == `${gameId}` && data.player_id != playerId) { handlers.opponentBack(); }
+		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentBack(); }
 	});
 
 	/**
@@ -119,6 +137,39 @@ export function joinGame(gameId, playerId, handlers) {
 		if (refreshed) { return handlers.connectionFailed(); } // Closed again with the new cookie
 		refreshAndReconnect();
 	});
+}
+
+/* ---------------------------------------------------------------- */
+// Send Chat
+/* ---------------------------------------------------------------- */
+/**
+ * @description Sends a chat message on the game's socket (server/socket.js "chat"). It comes back to both players as a "chat" event.
+ * Offline it isn't sent at all (Socket.IO would buffer it & send it late) & answers 0 at once; no answer in time answers 0 too. The text
+ * stays in the box to send again
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} text [the message]
+ * @return {[Promise<object>]} ack [{ status, message }: 200, or a refusal (400 bad text, 403 chat off or blocked, 429 too fast)]
+ */
+export function sendChat(gameId, text) {
+	return new Promise(function (resolve) {
+		if (!socket?.connected) { return resolve({ status: 0, message: "Not sent. Check your connection" }); }
+		socket.timeout(CHAT_ACK_TIME).emit("chat", `${gameId}`, text, function (err, response) {
+			resolve(err ? { status: 0, message: "Not sent. Check your connection" } : response || { status: 0, message: "Not sent" });
+		});
+	});
+}
+
+/* ---------------------------------------------------------------- */
+// Watch Game
+/* ---------------------------------------------------------------- */
+/**
+ * @description A spectator's socket (#104): joins a friend game's room without playing it. Every move, forfeit & takeback arrives as a player's
+ * would (no player id, so none is skipped)
+ * @param  {[string]} gameId [game id]
+ * @param  {[object]} handlers [the same as joinGame's]
+ */
+export function watchGame(gameId, handlers) {
+	joinGame(gameId, null, handlers, "watch-game");
 }
 
 /* ---------------------------------------------------------------- */

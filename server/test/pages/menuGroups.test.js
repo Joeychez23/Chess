@@ -28,8 +28,8 @@ describe("the menus' groups", () => {
 	const expected = {
 		play: [
 			["Current game", ["Resume"]],
-			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Monitor"]],
-			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN"]],
+			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Chat", "Monitor"]],
+			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN", "Copy Watch Link"]],
 			["End the game", ["Restart", "Cancel", "Replay"]],
 			["Navigation", ["Home", "Settings"]],
 			["Account", ["Exit"]],
@@ -37,7 +37,7 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Settings"]],
+			["Navigation", ["Profile", "Leaderboard", "Live Games", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
@@ -47,7 +47,22 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms"]],
 		],
 		settings: [
-			["Navigation", ["Home"]],
+			["Navigation", ["Home", "Leaderboard", "Live Games"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		profile: [
+			["Navigation", ["Home", "Leaderboard", "Live Games", "Settings"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		leaderboard: [
+			["Navigation", ["Home", "Live Games", "Settings"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		live: [
+			["Navigation", ["Home", "Leaderboard", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms"]],
 		],
@@ -88,7 +103,7 @@ describe("the menus' labels & link types", () => {
 	test("Play shows Settings to signed in players & says Login/Signup to guests", () => {
 		const page = read("src/js/pages/play/index.js");
 		assert.match(page, /optSettingsBtn\.parentElement\.hidden = !sessionUser/);
-		assert.match(page, /sessionUser \? "Logout" : "Login\/Signup"/);
+		assert.match(page, /sessionUser \? t\("Logout"\) : t\("Login\/Signup"\)/); // THROUGH t(): THE SAME WORDS IN ENGLISH (i18n)
 	});
 
 	test("Home & Settings leave the game the same way, a new tab leaves it running", () => {
@@ -99,7 +114,7 @@ describe("the menus' labels & link types", () => {
 		assert.match(handler, /stopFrames\(\);[\s\S]*leaveGame\(\);[\s\S]*cancelRematch[\s\S]*fillThenGo\(link, link\.href\)/);
 	});
 
-	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
+	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
 	for (const [page, title] of Object.entries(titles)) {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);

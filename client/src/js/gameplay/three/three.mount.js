@@ -20,14 +20,16 @@ import { loadPrefs, savePrefs } from "./monitor/prefs.js";
 import { createFire, stepFire, pauseFire, disposeFire } from "./room/fire.js"; // The fireplace's flames, embers and flicker
 import { createClock, stepClock, pauseClock, disposeClock } from "./room/clock.js"; // The longcase clock's hands and pendulum, at the local time
 import { reportError } from "../../pages/utils/reportErrors.js";
+import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 import { showHint, removeHint } from "./hint.js";
 import { perfStart, perfStop, perfFrame, perfMoving, perfLost } from "./perf.js"; // ?perf=1's readout for phone tests
 
 import { resize, frameDeal, framePile, placeCamera, stepCamera, sideAngle, stepZoom, openCardCamera } from "./camera/index.js";
 import {
 	createControls, onPointerDown, onPointerMove, onPointerUp, monitorIdle, monitorInput, onMonitorShow, onPointerLeave, onClick, onWheel,
-	onTouchTap, onKeyDown
+	onTouchTap, onKeyDown, hoverBoard, stopGlide
 } from "./pointer/index.js";
+import { onWheelZoom, stepWheelZoom, stopWheelZoom } from "./camera/wheelZoom.js"; // A wheel notch's zoom eases in
 import { stepAnim, finishAnims } from "./board/motion.js";
 import { followCamera } from "./pointer/tileHover.js";
 import { leftBoard } from "./camera/autoLean.js"; // Auto Lean forgets the pointer was on this board (unmount)
@@ -176,13 +178,21 @@ export function requestRender() {
 // One frame: step the moving pieces and camera, then draw. Asks for the next only while something is still moving
 function frame(now) {
 	view.frameId = null;
-	perfMoving(now, view.anims.size > 0 || Boolean(view.cameraTurn) || Boolean(view.zoom) || view.animations.active());
+	const sliding = view.anims.size > 0;
+	perfMoving(now, sliding || Boolean(view.cameraTurn) || Boolean(view.zoom) || view.animations.active());
 	for (const anim of [...view.anims]) { stepAnim(anim, now); }
+	// The last piece just landed: the hover lifts the one under a still mouse now, with the landing, not at the next
+	// rest poll (tileHover.js) a few frames on. pointerOver: a mouse is over the board (a move typed or clicked)
+	if (sliding && !view.anims.size && view.pointerOver) { hoverBoard({ clientX: view.pointerAt.x, clientY: view.pointerAt.y }); }
 	view.animations.step(now);
 	if (view.cameraTurn) { stepCamera(now); }
 	if (view.zoom) { stepZoom(now); }
+	const wheeled = stepWheelZoom(now); // Its dollyIn ran the controls' update this frame
+	// A scripted camera move owns the camera: an orbit's glide left in the controls would push it off its path
+	const scripted = Boolean(view.zoom || view.cameraTurn || view.dealEase);
+	if (scripted) { stopGlide(); }
 	// Still gliding: its "change" asks for the next frame. Not at the monitor: it would aim the camera back at the board
-	const gliding = view.controls.enableDamping && !view.zoom && monitorIdle() && view.controls.update();
+	const gliding = wheeled || (view.controls.enableDamping && !scripted && monitorIdle() && view.controls.update());
 	followCamera(gliding); // The hover box stays under a still pointer while the camera moves by itself
 	stepFire(now, view.renderer.domElement.height); // Its own timer asks for its frames (fire.js)
 	stepClock(); // So does the clock's (clock.js)
@@ -190,7 +200,7 @@ function frame(now) {
 	renderFrame(view);
 	if (view.textureReady) { view.markDrawn(); } // Only the first call counts
 	perfFrame(now);
-	if (view.anims.size || view.cameraTurn || view.zoom || view.animations.active()) { requestRender(); }
+	if (view.anims.size || view.cameraTurn || view.zoom || view.animations.active() || wheeled) { requestRender(); }
 }
 
 function onVisibility() {
@@ -220,6 +230,7 @@ function onContextLost(e) {
 	view.frameId = null;
 	finishAnims(); // Their promises resolve, the game doesn't wait on a board that can't draw
 	view.animations.finish();
+	stopWheelZoom();
 	if (view.monitor) { view.monitor.reset(); } // Straight back to the desk: onMonitorShow() puts the camera back and the controls on
 	view.zoom = null;
 	view.controls.enabled = true;
@@ -256,7 +267,7 @@ export function mount(container, {
 	canvas.style.display = "block";
 	canvas.style.width = canvas.style.height = "100%";
 	canvas.setAttribute("role", "img");
-	canvas.setAttribute("aria-label", LABEL);
+	canvas.setAttribute("aria-label", t(LABEL));
 	const scene = new Scene();
 	scene.background = new Color(BAIZE_FOG);
 	if (!phone) { scene.fog = new Fog(BAIZE_FOG, 50, 150); } // Past the baize table, fade into the background
@@ -379,6 +390,7 @@ export function mount(container, {
 	container.addEventListener("pointerleave", onPointerLeave);
 	container.addEventListener("click", onClick, true);
 	container.addEventListener("wheel", onWheel, { capture: true, passive: false }); // Zoomed on the glass: scrolls a terminal window
+	container.addEventListener("wheel", onWheelZoom, { capture: true, passive: false }); // On the desk: the camera's eased zoom
 	container.addEventListener("pointerup", onTouchTap, true);
 	window.addEventListener("keydown", onKeyDown, true);
 	window.addEventListener("pointerup", onPointerUp);
@@ -446,6 +458,8 @@ export function unmount() {
 	container.removeEventListener("pointerleave", onPointerLeave);
 	container.removeEventListener("click", onClick, true);
 	container.removeEventListener("wheel", onWheel, { capture: true });
+	container.removeEventListener("wheel", onWheelZoom, { capture: true });
+	stopWheelZoom();
 	container.removeEventListener("pointerup", onTouchTap, true);
 	container.style.cursor = ""; // The glass's hand cursor
 	window.removeEventListener("keydown", onKeyDown, true);

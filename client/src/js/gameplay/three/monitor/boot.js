@@ -10,10 +10,11 @@
 import { W, H, LINE, px, drawText } from "./kit.js";
 import { fitText } from "../pixelFont.js";
 import { plies } from "./events.js";
+import { t } from "../../../i18n/index.js";
 
 const FAULT_MS = 5000, SPLASH_MS = 3000, LINE_MS = 400, CHAR_MS = 45; // HOW LONG EACH PART HOLDS, ONE BOOT LINE & ONE TYPED LETTER OF THE FAULT
 const BOOT_X = 100, BOOT_Y = 57, BOOT_W = 242, NAME_MAX = 12; // THE BOOT LINES' PLACE (INSIDE THE FRAME screen.js DRAWS) & THE LONGEST NAME THAT LEAVES THE CLEARANCE WHOLE
-const FAULT = [["A fault has occurred.", 113, 44, 500], ["The session will resume shortly.", 113, 56, 2500]]; // TEXT, x, y, WHEN IT STARTS TYPING (ms)
+const FAULT = [[t("A fault has occurred."), 113, 44, 500], [t("The session will resume shortly."), 113, 56, 2500]]; // TEXT, x, y, WHEN IT STARTS TYPING (ms)
 
 // The phase after `phase`, `elapsed` ms after it began: fault, splash, boot (`lines` of them, LINE_MS each), then none; the fault holds for
 // as long as the link is down
@@ -30,22 +31,22 @@ function nextPhase(phase, elapsed, opts) {
 // The lines the terminal types as it starts
 function bootLines(d) {
 	const data = d || {};
-	const who = [...String(data.who || "GUEST")];
+	const who = [...String(data.who || t("GUEST"))];
 	const name = who.length > NAME_MAX ? who.slice(0, NAME_MAX - 1).join("") + "." : who.join(""); // CUT THE NAME, NEVER THE CLEARANCE
-	const lines = ["Connecting to terminal 03.", ". .", "Connection established.", "Validating user.", `User: ${name} [clearance: ${data.signedIn ? "standard" : "none"}]`, "Session opened.", "All activity is recorded.", "Type help for commands."];
+	const lines = [t("Connecting to terminal 03."), ". .", t("Connection established."), t("Validating user."), data.signedIn ? t("User: {name} [clearance: standard]", { name }) : t("User: {name} [clearance: none]", { name }), t("Session opened."), t("All activity is recorded."), t("Type help for commands.")];
 	const moves = plies(data).length;
-	if (moves) { lines.push(`Session restored at move ${Math.floor(moves / 2) + 1}.`); }
+	if (moves) { lines.push(t("Session restored at move {n}.", { n: Math.floor(moves / 2) + 1 })); }
 	return lines;
 }
 
 // The boot's rows as they stand: one more line every LINE_MS, the newest typed across its own LINE_MS (whole when the next one starts)
 function bootRows(lines, elapsed, reduce) {
 	const all = Array.isArray(lines) ? lines : [];
-	const t = typeof elapsed === "number" && elapsed > 0 ? elapsed : 0;
-	const n = reduce ? all.length : Math.min(all.length, Math.floor(t / LINE_MS) + 1);
+	const ms = typeof elapsed === "number" && elapsed > 0 ? elapsed : 0;
+	const n = reduce ? all.length : Math.min(all.length, Math.floor(ms / LINE_MS) + 1);
 	return all.slice(0, n).map(function (line, i) {
 		const chars = [...fitText(String(line), BOOT_W)];
-		const part = !reduce && i === n - 1 ? chars.slice(0, Math.ceil(chars.length * Math.min(1, (t - i * LINE_MS) / LINE_MS))) : chars;
+		const part = !reduce && i === n - 1 ? chars.slice(0, Math.ceil(chars.length * Math.min(1, (ms - i * LINE_MS) / LINE_MS))) : chars;
 		return { text: part.join(""), x: BOOT_X, y: BOOT_Y + i * LINE };
 	});
 }
@@ -76,7 +77,7 @@ function drawSplash(ctx, T) {
 	px(ctx, 0, 0, W, H, T.bg);
 	px(ctx, 16, 4, W - 32, 228, T.splash);
 	drawText(ctx, "MERIDIAN", 213, 102, T.bg, 0, 3);
-	drawText(ctx, "VERSION 4.02", 287, 132, T.bg, 1);
+	drawText(ctx, t("VERSION 4.02"), 287, 132, T.bg, 1);
 }
 
 export { FAULT_MS, SPLASH_MS, LINE_MS, CHAR_MS, nextPhase, bootLines, bootRows, drawBoot, typed, faultRows, drawFault, drawSplash };

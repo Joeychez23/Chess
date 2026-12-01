@@ -19,7 +19,7 @@ const keys = require("../../../data-service/test/helpers/keys.js"); // THE TEST 
 const config = require("../../config");
 const { io: connect } = require("socket.io-client");
 const { playerContext, dataServiceDown } = require("../../dataClient.js");
-const { initSocket } = require("../../socket.js");
+const { initSocket, resetChatLimits } = require("../../socket.js");
 const { resetLimits } = require("../../middleware/rateLimit.js");
 const { resetHealth } = require("../../utils/health.js");
 
@@ -81,7 +81,7 @@ async function start() {
 }
 
 /**
- * @description Clears the tables, the Auth0 users & id_tokens, the engine's & data service's queues, the guests' cookies and the new game limits between tests
+ * @description Clears the tables, the Auth0 users & id_tokens, the engine's & data service's queues, the guests' cookies, the new game limits and the chat flood limits between tests
  */
 function reset() {
 	fakeDynamo.reset();
@@ -102,6 +102,7 @@ function reset() {
 	dataServiceHolds.length = 0;
 	sockets.splice(0).forEach((socket) => socket.disconnect());
 	resetLimits();
+	resetChatLimits();
 	resetHealth();
 }
 
@@ -207,7 +208,8 @@ async function page(path, options = {}) {
  * @param  {[string]} gameId [a game to join (its room's events), left out = only Home's]
  * @param  {[object]} options [{ cookie: a raw Cookie header instead of their access cookie, headers: more handshake headers (Origin) }]
  * @return {[object]} tab [{ events: [{ event, data }], heard(event): resolves with the event's data once it's got,
- * closed: resolves with the disconnect reason, join(gameId): join-game's answer }]
+ * closed: resolves with the disconnect reason, join(gameId): join-game's answer, watch(gameId): watch-game's answer, chat(gameId, text): chat's answer,
+ * emit(event, ...args): sends without waiting for an answer }]
  */
 async function listen(who, gameId, options = {}) {
 	const Cookie = options.cookie || sessionCookie(who.user);
@@ -227,7 +229,9 @@ async function listen(who, gameId, options = {}) {
 		const got = events.find((seen) => seen.event == event);
 		return got ? Promise.resolve(got.data) : new Promise((resolve) => waiting.push({ event, resolve }));
 	};
-	return { events, heard, closed, join, disconnect: () => socket.disconnect() };
+	const watch = (id) => socket.emitWithAck("watch-game", id);
+	const chat = (id, text) => socket.timeout(2000).emitWithAck("chat", id, text); // NO ANSWER IN 2 SECONDS REJECTS
+	return { events, heard, closed, join, watch, chat, emit: (...args) => socket.emit(...args), disconnect: () => socket.disconnect() };
 }
 
 /**

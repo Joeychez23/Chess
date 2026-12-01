@@ -67,13 +67,24 @@ request is for comes from a token only the data service can sign
 | `POST /games/:gameId/draw` | In the game and it's open. The opponent's standing offer is accepted and the game closes as a draw (`agreement`). Otherwise saves the requester's offer, one per player per move (`409` after that). Repeating a standing offer changes nothing |
 | `POST /games/:gameId/draw/decline` | Friend games, the offered player. Ends the offer; the player who offered can't offer again until the next move |
 | `POST /games/:gameId/draw/ai-answer` `{ accept }` | AI games, the requester's offer is standing. Draws the game or ends the offer. The chess server decides the answer: always yes until both sides have made their first move, then from the engine |
+| `GET /games/:gameId/watch` | A signed-in player who needn't be in the game (spectating). The game when it can be watched: a friend chess game that was accepted with spectators left on, while it's going and for 10 minutes after it ends. Anything else is `403` "This game can't be watched" |
+| `GET /games/live` | A signed-in player. Up to 50 games from the `live-games` index, newest move first: `{ status: 200, games: [{ game_id, white_name, black_name }] }` |
+| `GET /games/:gameId/chat` | A player of the game. `{ status: 200, messages: [{ color, at, text }], mine, theirs }` (`"on"`, `"quick"` or `"off"`; a block either way reads as `"off"`). Friend chess games that were accepted, open or finished (`chatAllowed`); anything else is 403. |
+| `POST /games/:gameId/chat` | `{ text }` (already cleaned by the chess server, at most 200 characters). Saved on the game item's `chat` attribute, newest 200 kept. 403 when either side's chat setting or a block refuses it. |
+| `POST /games/:gameId/report` | `{ at?, reason, note?, block? }`. Saves a report to `report_db` with both names and the 10 messages around it (90-day TTL); a repeat is 409. |
+| `POST /games/:gameId/block` | Blocks the opponent (the friend lists' `blocked`, at most 50), ending the friendship and any request. Also `POST /users/me/friends/block` and `/unblock` with `{ username }`. |
+| `GET /reports` | A player id in `ADMIN_PLAYER_IDS`: the newest 100 reports, names only. 403 for anyone else. |
+| `GET /users/:playerId/notify?from=&game=` | The chess server only (403 with a player token). `{ notify: { settings (the six switches), push_subs, blocked, turn } }` for one notification: whether either player blocked the other, and whether it's still that player's move. |
+| `POST /users/me/push` | `{ endpoint, keys }`. The signed-in player's device, 5 kept, the oldest dropped. `POST /users/me/push/remove` `{ endpoint }`; `POST /users/:playerId/push/remove` `{ endpoints }` is the server's cleanup of gone ones. |
+| `POST /users/:playerId/notify/unsubscribe` | The chess server only. Turns the three email switches off. |
+| `POST /games/due/claim` | `{ now }`. The chess server only. Takes up to 25 timed friend games whose deadline warning is due off the `due-games` index, each handed out once: `{ games: [{ game_id, player_id, opponent_id, opponent_name, move_deadline }] }`. |
 | `GET /games/:gameId/ratings` | In the game. Both players' ratings |
 | `POST /games/ai` `{ color, level, start_fen }` | A signed-in player vs `CHESS_AI`, at a level from 600 to 3200 in steps of 100 (1300 if left out; 1 to 8, the levels from before, are still taken), from a playable position. The data service makes every new game id (16 random bytes, base64url, `newGameId` in `utils/games.js`) and answers with it in `game_data.game_id`; a body can't name one. The game is still saved only if the id is free (`attribute_not_exists`). Invites and rematches too |
 | `POST /games/guest` `{ game_id, color, side, level, start_fen }` | Needs no player. `side` fixes this game's side while `color` is what Restart uses (the play page's first guest game). The guest's own game (their cookie) is reset and keeps its level, only while the stored game is still theirs; any other id (another browser's game, a player's game, `CHESS_AI`) gets a new game and that game isn't touched. Answers with `guest_token`, the guest's cookie for the game it saved |
 | `POST /games/cards` `{ color, level, state, fen }` | A Chess Cards game vs `CHESS_AI`, for a signed-in player (as `/games/ai`) or a guest (as `/games/guest` with no `game_id`). `state` is the chess server's engine state, a JSON string of at most 300 000 bytes, stored as sent and never run here; `fen` is its board. The game gets `mode: "cards"` and `cards_version` 1 |
 | `PUT /games/:gameId/cards` `{ version, state, fen, winner, reason }` | In the game, a card game, open. Saved only on the `cards_version` it names (`409` "Board changed before the move saved" if another save landed first), which then goes up by 1. `winner` (`w`, `b`, `draw`) with a fitting `reason` (`checkmate`, `king`, `skips`; or `stalemate`, `repetition`, `fifty`, `material` for a draw) closes the game in the same write |
-| `POST /games/invite` `{ opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move }` | A signed-in inviter, not to themselves or the AI. A `PENDING` game; the names are each player's username, or their screenname (the inviter's comes from their token) |
-| `POST /games/challenge` `{ color, start_fen, takebacks, days_per_move }` | A signed-in creator. A `PENDING` game with `challenge: true` and the other seat `OPEN_SEAT`, only on the creator's `requested_games` |
+| `POST /games/invite` `{ opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move, spectators }` | A signed-in inviter, not to themselves or the AI. A `PENDING` game; the names are each player's username, or their screenname (the inviter's comes from their token) |
+| `POST /games/challenge` `{ color, start_fen, takebacks, days_per_move, spectators }` | A signed-in creator. A `PENDING` game with `challenge: true` and the other seat `OPEN_SEAT`, only on the creator's `requested_games` |
 | `GET /games/:gameId/challenge` | A signed-in player with the link: `{ open, name, player_color, start_params }`. Any other game answers "Game data not found" |
 | `POST /games/:gameId/join` `{ replace_current }` | A challenge link, not its creator. Same order as accept: their open friend game answers `{ status: 409, game_id }` unless `replace_current`; the creator in another friend game is refused; then a conditional write takes the seat (`409` "Game is taken"); only then the open game is forfeited and their sent invite cancelled |
 | `POST /games/:gameId/accept` `{ replace_current }` | Pending, only the invited player. In this order: their own open friend game answers `{ status: 409, game_id }` unless `replace_current`; the inviter in another friend game is refused; then the invite is accepted (a conditional write: one declined or cancelled since is refused and nothing changes), and only then their friend game is forfeited (`forfeited`) and their sent invite cancelled (`dropped_invites`) |
@@ -85,6 +96,8 @@ request is for comes from a token only the data service can sign
 | `POST /users/me/username` `{ username }` | The username rules again (`utils/username.js`), then `claimUsername`: someone else's name, in any capitals, answers `{ status: 409 }` |
 | `GET /users/named/:username` | A signed-in player. Who holds a username, in any capitals: `{ status: 200, player_id, username }` or `{ status: 404 }`. The chess server's invite by username |
 | `GET /users/search?prefix=` | A signed-in player. Up to 10 usernames starting with `prefix` (2 or more characters), in any capitals, sorted, from the `username-search` index: `{ status: 200, usernames }`. Names only, the index doesn't hold who owns them |
+| `GET /users/profile/:username` | A signed-in player. Another player's profile by username, in any capitals: `{ status: 200, player_id, username, rating: { rating, rated_games }, record: { friend, ai }, games, rating_history }` (their newest 20 finished games, and the rating after each rated game among their newest 100) or `{ status: 404 }`. The chess server keeps `player_id` to itself |
+| `GET /users/leaderboard` | A signed-in player. Up to 50 players from the `rating-board` index, highest rating first: `{ status: 200, players: [{ username, rating, rated_games }] }` |
 | `GET /users/me/friends` | A signed-in player's friends and requests with each one's current username: `{ status: 200, friends, sent, received }`, each `[{ player_id, username }]`, sorted by name |
 | `POST /users/me/friends/request`, `/accept`, `/decline`, `/cancel`, `/remove` `{ username }` | A signed-in player, on the player holding that name (`utils/friends.js` has the rules and limits). `changeFriends` saves both rows in one transaction, and answers `{ status, player_id, message }` |
 | `POST /users/me/delete` | Refused (409) while the player has an open game or an invite: the chess server forfeits, cancels and declines them first. Then they're taken off everyone's friend lists (`friend_ids` says who), and the row and the username claim are deleted |
@@ -159,7 +172,7 @@ has no internet, so they're saved next to it as `auth0-jwks.json`
 curl -s https://<tenant domain>/.well-known/jwks.json -o data-service/auth0-jwks.json
 
 # on AWS, then on the data service
-scp -J ubuntu@52.11.177.148 data-service/auth0-jwks.json ubuntu@172.31.64.10:/tmp/
+scp -J ubuntu@<chess-ip> data-service/auth0-jwks.json ubuntu@<data-service-ip>:/tmp/
 sudo install -o dataservice -g dataservice -m 644 /tmp/auth0-jwks.json /opt/data-service/auth0-jwks.json && sudo systemctl restart data-service
 ```
 
@@ -193,7 +206,7 @@ signed out, and guests start a new game.
 
 - **`opening`** (JSON `{ eco, name }`) is the latest named position the game reached. Games that haven't reached one don't have it.
 - **`move_deadline`** (epoch seconds) is when the next move is due in a friend game with `days_per_move`, saved with every move and when the game starts. Any read of the game or its player's open games after it passes closes the game as `timeout` (`retrieveGame`, `pruneOpenGames`), with no timer, so a game nobody opens stays open until its TTL.
-- **`start_params`** (JSON `{ color, fen, takebacks, days_per_move }`, `takebacks: 0` turns friend game takebacks off) is what Restart and Rematch reuse. `moves`
+- **`start_params`** (JSON `{ color, fen, takebacks, days_per_move, spectators }`, `takebacks: 0` turns friend game takebacks off, `spectators: 0` turns watching off) is what Restart and Rematch reuse. `moves`
   only has the moves played, so anything that replays them (threefold
   repetition, PGN, takebacks) starts from `start_params.fen` when it's there.
 - **Facing lists** (`w_knight`, `b_knight`, `w_piece`, `b_piece`) start from the
@@ -211,7 +224,11 @@ signed out, and guests start a new game.
   Delete my account puts that expiry back on the player's finished AI games, and
   replaces their name in their finished friend games (`anonymizeFriendGames`).
 - **`user_db` rows** are made at first login (`startSession`) and hold the game
-  lists, `settings`, `rating`, `rated_games`, `username`, `sid` and `friend_lists`.
+  lists, `settings`, `rating`, `rated_games`, `username`, `sid` and `friend_lists`,
+  the record (`friend_wins`, `friend_losses`, `friend_draws`, `ai_wins`, `ai_losses`,
+  `ai_draws`: a finished game both sides moved in adds 1, Chess Cards games don't count)
+  and `board` (`"rating"` from the 10th rated game on, which puts the row in the
+  `rating-board` index the leaderboard reads).
 - **Friends:** `friend_lists` is a JSON string, `{ friends, sent, received }` of
   player ids. Names are looked up when the list is read, so a rename shows
   straight away. `changeFriends` saves both players' rows in one transaction,

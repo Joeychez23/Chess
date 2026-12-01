@@ -4,6 +4,22 @@ output "username_index_arn" {
   value = "${aws_dynamodb_table.user_table.arn}/index/username-search" # THE SERVER MODULE CAN ONLY Query THIS
 }
 
+output "rating_index_arn" {
+  value = "${aws_dynamodb_table.user_table.arn}/index/rating-board" # THE LEADERBOARD, THE DATA SERVICE CAN ALSO Query THIS
+}
+
+output "live_index_arn" {
+  value = "${aws_dynamodb_table.chess_table.arn}/index/live-games" # THE LIVE GAMES LIST, THE DATA SERVICE CAN ALSO Query THIS
+}
+
 output "table_arns" {
-  value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn] # THE SERVER MODULE'S IAM POLICY IS LIMITED TO THESE
+  value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn] # THE SERVER MODULE'S IAM POLICY IS LIMITED TO THESE
+}
+
+output "report_table_arn" {
+  value = aws_dynamodb_table.report_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (THE ADMIN'S REPORT LIST)
+}
+
+output "due_index_arn" {
+  value = "${aws_dynamodb_table.chess_table.arn}/index/due-games" # THE DEADLINE WARNINGS, THE DATA SERVICE CAN ALSO Query THIS
 }

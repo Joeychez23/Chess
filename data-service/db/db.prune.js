@@ -14,6 +14,7 @@ const { overdue } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
+const dbChat = require("./db.chat.js");
 
 const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games only grows
 const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
@@ -146,8 +147,8 @@ async function expireFinishedAiGames(userData) {
 // Anonymize friend games (PUT)
 /* ---------------------------------------------------------------- */
 /**
- * @description Replaces a player's name in their finished friend games, before Delete my account drops the lists that find them.
- * Their opponents keep the game & its result
+ * @description Replaces a player's name in their finished friend games & takes their chat messages out of them (db.chat.js removeChat),
+ * before Delete my account drops the lists that find them. Their opponents keep the game, its result & their own messages
  * @param  {[object]} userData [user item from retrieveUser]
  * @throws when a game can't be read or saved, before the row is gone so Delete my account can run again
  */
@@ -157,6 +158,8 @@ async function anonymizeFriendGames(userData) {
 	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
 	for (const game of games) {
 		if (isAiGame(game)) { continue; } // AI games have no names
+		const removed = await dbChat.removeChat(game.game_id.S, game.white_player_id.S == userId ? "w" : "b"); // Their messages go with their name (#107)
+		if (removed.status == 500) { throw new Error(removed.message); } // A 404 is fine: TTL took the game
 		const nameField = game.white_player_id.S == userId ? "white_name" : "black_name";
 		if (!game[nameField]) { continue; }
 		try {
@@ -291,5 +294,6 @@ module.exports = {
 	pruneClosedGames,
 	pruneInvites,
 	expireFinishedAiGames,
-	anonymizeFriendGames
+	anonymizeFriendGames,
+	batchReadGames
 };

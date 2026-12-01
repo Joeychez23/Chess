@@ -8,6 +8,7 @@
 
 import { LINE, px, drawText } from "../kit.js";
 import { textWidth, fitText } from "../../pixelFont.js";
+import { t } from "../../../../i18n/index.js";
 
 const DEFAULT_BOX = { w: 250, h: 158 }; // THE INSIDE OF THE DEFAULT SESSION WINDOW { 40, 38, 252, 172 } UNDER ITS 13 px TITLE BAR & 1 px BORDER
 const MARGIN = 6; // LEFT, RIGHT & TOP, IN CONTENT PIXELS
@@ -59,7 +60,7 @@ function draw(ctx, v) {
  */
 function buttons(v) {
 	const { w, h } = size(v);
-	return [{ id: "console", x: 0, y: 0, w, h, label: "Console", enabled: true }];
+	return [{ id: "console", x: 0, y: 0, w, h, label: t("Console"), enabled: true }];
 }
 
 /**
@@ -79,7 +80,7 @@ function press(id, handlers, v) { // eslint-disable-line no-unused-vars
  */
 function speak(v) {
 	const all = (v.term && v.term.lines) || [];
-	return all.length ? String(all[all.length - 1][0] ?? "") : "No output yet.";
+	return all.length ? String(all[all.length - 1][0] ?? "") : t("No output yet.");
 }
 
 /**

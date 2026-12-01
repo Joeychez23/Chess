@@ -49,3 +49,45 @@ resource "aws_iam_instance_profile" "server_profile" {
   name = var.role_name
   role = aws_iam_role.server_role.name
 }
+
+# ---------------------------------------------------------------- #
+# Email (SES, #121): THE CHESS SERVER SENDS THE NOTIFICATION EMAILS
+# ---------------------------------------------------------------- #
+# THE SITE'S DOMAIN AS THE SENDER (EMAIL_FROM IN server/.env IS AN ADDRESS ON IT). A NEW ACCOUNT IS IN THE SES SANDBOX:
+# IT ONLY SENDS TO VERIFIED ADDRESSES UNTIL AWS IS ASKED TO MOVE IT OUT (terraform/README.md -> Email)
+resource "aws_sesv2_email_identity" "site" {
+  email_identity = var.server_domain_names[0]
+}
+
+# DKIM: THE THREE CNAMES SES ASKS FOR, IT SIGNS EVERY EMAIL & THE IDENTITY SHOWS VERIFIED ONCE THEY RESOLVE
+resource "aws_route53_record" "ses_dkim" {
+  count   = 3
+  zone_id = data.aws_route53_zone.route53_domain.zone_id
+  name    = "${aws_sesv2_email_identity.site.dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.server_domain_names[0]}"
+  type    = "CNAME"
+  ttl     = 1800
+  records = ["${aws_sesv2_email_identity.site.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+}
+
+# DMARC: MAIL PROVIDERS WANT ONE ON A SENDING DOMAIN. p=none ONLY ASKS FOR REPORTS, DKIM ABOVE IS WHAT PASSES IT
+resource "aws_route53_record" "ses_dmarc" {
+  zone_id = data.aws_route53_zone.route53_domain.zone_id
+  name    = "_dmarc.${var.server_domain_names[0]}"
+  type    = "TXT"
+  ttl     = 1800
+  records = ["v=DMARC1; p=none"]
+}
+
+# THE SERVER'S ROLE CAN SEND FROM THAT IDENTITY & NOTHING ELSE
+resource "aws_iam_role_policy" "server_send_email" {
+  name = "send-notification-email"
+  role = aws_iam_role.server_role.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "ses:SendEmail"
+      Resource = aws_sesv2_email_identity.site.arn
+    }]
+  })
+}

@@ -5,6 +5,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages/home", file), "utf8");
 const home = read("index.js"), invites = read("invites.js");
@@ -14,9 +15,9 @@ const OPEN = "Friend game already open";
 
 async function accept(response) {
 	const calls = [], inviteNote = { innerText: "" };
-	const run = new Function("e", "gameId", "acceptBtn", "FRIEND_GAME_ID", "confirmAccept", "inviteList", "inviteNote", "startLoading", "stopLoading", "acceptInvite", "CHESS_URL", "goToPage", "refreshHome",
+	const run = new Function("e", "gameId", "acceptBtn", "FRIEND_GAME_ID", "confirmAccept", "inviteList", "inviteNote", "startLoading", "stopLoading", "acceptInvite", "CHESS_URL", "goToPage", "refreshHome", "t",
 		`return (async () => {${body(home, "handleAccept")}\n})();`);
-	await run(EVENT, "g1", {}, null, null, {}, inviteNote, () => {}, () => {}, async () => response, "/api/chess", (url) => calls.push(`go:${url}`), async () => calls.push("refresh"));
+	await run(EVENT, "g1", {}, null, null, {}, inviteNote, () => {}, () => {}, async () => response, "/api/chess", (url) => calls.push(`go:${url}`), async () => calls.push("refresh"), t);
 	return inviteNote.innerText;
 }
 
@@ -29,11 +30,11 @@ test("Accept: only the 409 with the open game's id says a friend game is open", 
 
 async function newGame(name, response) {
 	const calls = [], note = { innerText: "" };
-	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewGame", "confirmNewCards", "optNewSoloBtn", "optNewCardsBtn", "soloNote", "cardsNote", "startLoading", "stopLoading", "newAiGame", "newCardsGame", "CHESS_URL", "aiColorSelect", "aiLevelSelect", "aiFenInput", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "console",
+	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewGame", "confirmNewCards", "optNewSoloBtn", "optNewCardsBtn", "soloNote", "cardsNote", "startLoading", "stopLoading", "newAiGame", "newCardsGame", "CHESS_URL", "aiColorSelect", "aiLevelSelect", "aiFenInput", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "console", "t", "tm",
 		`return (async () => {${body(home, name)}\n})();`);
 	const select = { value: "w" };
 	await run(EVENT, null, false, false, {}, {}, note, note, () => {}, () => {}, async () => response, async () => response, "/api/chess", select, select, select, select, select,
-		(id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), { log: () => calls.push("log") });
+		(id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), { log: () => calls.push("log") }, t, tm);
 	return { note: note.innerText, calls };
 }
 
@@ -46,10 +47,10 @@ test("Play AI & Chess Cards: a 409 without the open game's id loads no game", as
 
 async function invite(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "inviteError",
+	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "inviteError", "friendSpectatorsSelect", "spectatorsSetting", "t",
 		`return (async () => {${body(invites, "handleMultiSubmit")}\n})();`);
-	const inviteError = new Function("response", body(invites, "inviteError"));
-	await run(EVENT, () => {}, { value: "bob" }, () => true, null, false, note, {}, async () => response, "/api/chess", "alice", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, inviteError);
+	const inviteError = (response) => new Function("response", "t", "tm", body(invites, "inviteError"))(response, t, tm);
+	await run(EVENT, () => {}, { value: "bob" }, () => true, null, false, note, {}, async () => response, "/api/chess", "alice", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, inviteError, { value: "1" }, () => undefined, t);
 	return note.innerText;
 }
 
@@ -67,9 +68,9 @@ test("Invite: each refusal keeps its own line, only the open friend game's 409 s
 
 async function challenge(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome",
+	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "friendSpectatorsSelect", "spectatorsSetting", "t", "tm",
 		`return (async () => {${body(invites, "handleCreateChallenge")}\n})();`);
-	await run(EVENT, null, false, {}, note, async () => response, "/api/chess", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {});
+	await run(EVENT, null, false, {}, note, async () => response, "/api/chess", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, { value: "1" }, () => undefined, t, tm);
 	return note.innerText;
 }
 

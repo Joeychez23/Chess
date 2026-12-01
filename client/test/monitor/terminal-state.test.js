@@ -626,7 +626,7 @@ group("controls", () => {
 			assert.deepEqual(keyAction(" ", true), { type: "char", char: " " });
 		});
 		test("while typing: side arrows, undrawable letters and named keys do nothing", () => {
-			for (const key of ["ArrowLeft", "ArrowRight", "é", "😀", "Dead", "Shift", "F5", "Delete", "", undefined, null, 5]) {
+			for (const key of ["ArrowLeft", "ArrowRight", "ë", "😀", "Dead", "Shift", "F5", "Delete", "", undefined, null, 5]) {
 				assert.equal(keyAction(key, true), null, String(key));
 			}
 		});

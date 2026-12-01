@@ -351,7 +351,7 @@ test("a letter past INPUT_MAX is not added & a letter the font lacks is refused"
 	assert.equal(m.view().input.length, INPUT_MAX);
 	m.key("Backspace");
 	assert.equal(m.view().input.length, INPUT_MAX - 1);
-	assert.equal(m.key("é"), false);
+	assert.equal(m.key("ë"), false);
 	assert.equal(m.view().input.length, INPUT_MAX - 1);
 });
 

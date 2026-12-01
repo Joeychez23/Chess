@@ -85,6 +85,16 @@ const SEARCH_LIMITS = {
 	searchSite: { burst: 50, refillMs: 200 },
 };
 
+// Profiles and the leaderboard read on-demand tables (a profile is a row plus a batch of games), so these cap what looking costs
+const PROFILE_LIMITS = {
+	// A signed in player: 20 at once, then 1 a second
+	profileSession: { burst: 20, refillMs: 1000 },
+	// An IP: 60 at once, then 4 a second
+	profileIp: { burst: 60, refillMs: 250 },
+	// Everyone: 50 at once, then 5 a second
+	profileSite: { burst: 50, refillMs: 200 },
+};
+
 // Friend actions are a transaction on two rows, and a request shows on someone else's Home
 const FRIEND_LIMITS = {
 	// A signed in player: 10 at once, then 1 every 6 seconds
@@ -115,6 +125,31 @@ const SETTINGS_LIMITS = {
 	settingsSession: { burst: 10, refillMs: 6 * 1000 },
 };
 
+// Chat reports, a report_db write each with the messages around it
+const REPORT_LIMITS = {
+	// A signed in player: 5 at once, then 1 every 2 minutes (5 in 10 minutes)
+	reportSession: { burst: 5, refillMs: 2 * 60 * 1000 },
+};
+
+// Push subscriptions (#122), a user_db write each. A device turns push on or off now & then
+const PUSH_LIMITS = {
+	// A signed in player: 5 at once, then 1 every 2 minutes (never more than 10 in any 10 minutes)
+	pushSession: { burst: 5, refillMs: 2 * 60 * 1000 },
+};
+
+// Push checks (#543), a user_db read each. Every Home & settings load on a device with push on sends one, so they keep off the save & remove bucket
+const PUSH_CHECK_LIMITS = {
+	// A signed in player: 30 at once, then 1 every 10 seconds
+	pushCheckSession: { burst: 30, refillMs: 10 * 1000 },
+};
+
+// Email unsubscribe links (#123): anyone can post one, the token is checked after
+const UNSUBSCRIBE_LIMITS = {
+	// An IP: 60 at once, then 1 a second. Loose on purpose: mail providers send the one-click POSTs from a few shared servers, and an unsubscribe
+	// that gets a 429 is a player still getting mail. A bad token costs one HMAC & never reaches the data service
+	unsubscribeIp: { burst: 60, refillMs: 1000 },
+};
+
 // Every limit above, for the sweep
 const ALL_LIMITS = [
 	NEW_GAME_LIMITS,
@@ -125,10 +160,15 @@ const ALL_LIMITS = [
 	ANALYSIS_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
+	PROFILE_LIMITS,
 	FRIEND_LIMITS,
 	ACCOUNT_DELETE_LIMITS,
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
+	REPORT_LIMITS,
+	PUSH_LIMITS,
+	PUSH_CHECK_LIMITS,
+	UNSUBSCRIBE_LIMITS,
 ];
 
 // Buckets kept per limit; full ones are dropped first
@@ -260,6 +300,13 @@ const limitPlayerSearch = limiter(SEARCH_LIMITS, "Player search", "searches", (r
 	searchSite: "all",
 }));
 
+// GET /api/user/profile/:username & /api/user/leaderboard. After requireAuth
+const limitProfiles = limiter(PROFILE_LIMITS, "Profile lookup", "profile lookups", (req) => ({
+	profileSession: `user:${req.user.user_id}`,
+	profileIp: ipKey(req.ip),
+	profileSite: "all",
+}));
+
 // POST /api/user/friends/<action>. After requireAuth
 const limitFriends = limiter(FRIEND_LIMITS, "Friend action", "friend requests", (req) => ({
 	friendSession: `user:${req.user.user_id}`,
@@ -282,6 +329,11 @@ const limitSettings = limiter(SETTINGS_LIMITS, "Settings", "settings saves", (re
 	settingsSession: `user:${req.user.user_id}`,
 }));
 
+// POST /api/chess/game/:gameId/report. After requireAuth
+const limitReports = limiter(REPORT_LIMITS, "Report", "reports", (req) => ({
+	reportSession: `user:${req.user.user_id}`,
+}));
+
 /* ---------------------------------------------------------------- */
 // Take Tokens
 /* ---------------------------------------------------------------- */
@@ -293,8 +345,8 @@ const limitSettings = limiter(SETTINGS_LIMITS, "Settings", "settings saves", (re
  * { analysisSession (optional), analysisIp }, { searchSession, searchIp, searchSite } or { friendSession, friendIp }]
  * @param  {[number]} now [epoch ms]
  * @param  {[object]} limits [NEW_GAME_LIMITS (new games, the default), LOGIN_LIMITS, SIGNUP_LIMITS, FORGOT_LIMITS,
- * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
- * STATUS_DISPLAY_LIMITS or SETTINGS_LIMITS]
+ * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, PROFILE_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
+ * STATUS_DISPLAY_LIMITS, SETTINGS_LIMITS or REPORT_LIMITS]
  * @return {[object]} result [{ ok: true } | { ok: false, limit (the empty one), retryMs (until it has a token),
  * log (first refusal this minute) }]
  */
@@ -376,6 +428,21 @@ function sweep(now) {
 // unref: the timer doesn't keep the process (or the tests) running
 setInterval(() => sweep(Date.now()), SWEEP_EVERY).unref();
 
+// POST /api/notify/push & /api/notify/push/remove. After requireAuth
+const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
+	pushSession: `user:${req.user.user_id}`,
+}));
+
+// POST /api/notify/push/check. After requireAuth
+const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
+	pushCheckSession: `user:${req.user.user_id}`,
+}));
+
+// POST /api/notify/unsubscribe & POST /unsubscribe (an email's one-click), signed out
+const limitUnsubscribe = limiter(UNSUBSCRIBE_LIMITS, "Unsubscribe", "unsubscribe requests", (req) => ({
+	unsubscribeIp: ipKey(req.ip),
+}));
+
 /* ---------------------------------------------------------------- */
 // IP Key
 /* ---------------------------------------------------------------- */
@@ -421,10 +488,15 @@ module.exports = {
 	limitAnalysis,
 	limitClientErrors,
 	limitPlayerSearch,
+	limitProfiles,
 	limitFriends,
 	limitAccountDeletes,
 	limitStatusDisplay,
 	limitSettings,
+	limitReports,
+	limitPush,
+	limitPushCheck,
+	limitUnsubscribe,
 	takeTokens,
 	ipKey,
 	resetLimits,
@@ -436,8 +508,13 @@ module.exports = {
 	ANALYSIS_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
+	PROFILE_LIMITS,
 	ACCOUNT_DELETE_LIMITS,
 	FRIEND_LIMITS,
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
+	REPORT_LIMITS,
+	PUSH_LIMITS,
+	PUSH_CHECK_LIMITS,
+	UNSUBSCRIBE_LIMITS,
 };

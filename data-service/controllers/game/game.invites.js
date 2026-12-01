@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite } = require("../../db/index.js");
+const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite, blockedEither } = require("../../db/index.js");
 const {
 	playerInGame, playerColor, inviterId, playerName, gameOpen, gamePending, openSeat, startParams, newStartParams, pickSides, isId,
 	DAYS_PER_MOVE, OPEN_SEAT,
@@ -20,6 +20,9 @@ const gameShared = require("./game.shared.js");
 
 // An invite's screenname from Auth0 (usernames are 3 - 20)
 const NAME_LENGTH = 50;
+// A block either way (#111): the blocked player is never told, so these say nothing about why
+const BLOCKED_INVITE = "You can't invite this player";
+const BLOCKED_GAME = "This game isn't open to you";
 
 /* ---------------------------------------------------------------- */
 // Invite (POST)
@@ -29,24 +32,26 @@ const NAME_LENGTH = 50;
  * (opponent_id) & answers the rules around it (one sent invite, their invite to you, one friend game at a time) before this.
  * The names are each player's username, or their Auth0 screenname until they pick one (the requester's comes from their token)
  * @param  {[object]} req.body [{ opponent_id, opponent_screenname (optional), color (the requester's pick), start_fen (optional),
- * takebacks (optional, 0 = off, 3 or left out = up to 3), days_per_move (optional, 1, 3 or 7, left out = no limit) }].
- * The game id is made here
+ * takebacks (optional, 0 = off, 3 or left out = up to 3), days_per_move (optional, 1, 3 or 7, left out = no limit),
+ * spectators (optional, 0 = nobody can watch, 1 or left out = signed in players can) }]. The game id is made here
  * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
  */
 async function inviteGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't invite"); }
-	const { opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move } = req.body || {};
+	const { opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move, spectators } = req.body || {};
 	if (!isId(opponent_id)) { return refuse(req, res, 400, "Invalid opponent"); }
 	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
 	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
+	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
 	if (opponent_id == req.player.id) { return refuse(req, res, 400, "That's your own id"); }
 	if (opponent_screenname !== undefined && (typeof opponent_screenname != "string" || opponent_screenname.length > NAME_LENGTH)) {
 		return refuse(req, res, 400, "Invalid screenname");
 	}
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
+	if (await blockedEither(req.player.id, opponent_id)) { return refuse(req, res, 403, BLOCKED_INVITE); }
 
-	const params = newStartParams(color, position.fen, takebacks, days_per_move);
+	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators);
 	// Random is drawn now, the invite says "You play black (random)"
 	const sides = pickSides(params, req.player.id, opponent_id, await gameShared.lastColor(params, req.player.id, false));
 	const namesById = {
@@ -70,18 +75,19 @@ async function inviteGame(req, res) {
  * only on the requester's requested_games. The chess server answers the rules around it (one sent invite, one friend game at a time)
  * before this
  * @param  {[object]} req.body [{ color (the requester's pick), start_fen (optional), takebacks (optional, 0 = off, 3 or left out = up to 3),
- * days_per_move (optional, 1, 3 or 7, left out = no limit) }]. The game id is made here
+ * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off, 1 or left out = on) }]. The game id is made here
  * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
  */
 async function challengeGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't make a challenge link"); }
-	const { color, start_fen, takebacks, days_per_move } = req.body || {};
+	const { color, start_fen, takebacks, days_per_move, spectators } = req.body || {};
 	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
 	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
+	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
 
-	const params = newStartParams(color, position.fen, takebacks, days_per_move);
+	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators);
 	// Random is drawn now, the link says "You play black (random)"
 	const sides = pickSides(params, req.player.id, OPEN_SEAT, await gameShared.lastColor(params, req.player.id, false));
 	const name = (await gameShared.username(req.player.id)) || req.player.user.user_metadata?.screenname;
@@ -107,6 +113,7 @@ async function getChallenge(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't join"); }
 	const gameData = (await retrieveGame(req.params.gameId, true)).game_data;
 	if (!gameData?.challenge) { return res.json({ status: 404, message: "Game data not found" }); }
+	if (await blockedEither(req.player.id, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 	const seat = openSeat(gameData);
 	return res.json({
 		status: 200,
@@ -138,6 +145,7 @@ async function joinGame(req, res) {
 	const playerId = req.player.id;
 	if (playerInGame(req.player, gameData) && gameOpen(gameData)) { return res.json({ ...response, forfeited: null, dropped_invites: [] }); }
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "That's your own link"); }
+	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 	const seat = openSeat(gameData);
 	if (!seat) { return refuse(req, res, 409, "Game is taken"); }
 
@@ -183,6 +191,7 @@ async function acceptGame(req, res) {
 	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
 	if (!gamePending(gameData)) { return refuse(req, res, 409, "Invite was already answered"); }
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "Only the invited player can accept"); }
+	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 
 	// One friend game at a time
 	const current = await gameShared.currentGame(playerId, false);

@@ -1,6 +1,6 @@
 /*
  *  index.js  --  chess frontend
- *	Play Page (/play, /play/:gameId, /replay/:gameId)
+ *	Play Page (/play, /play/:gameId, /replay/:gameId, /watch/:gameId)
  *	Starts the game on the canvas. The server picks this page (server/controllers/pageController.js), the game id
  *	comes from the url (signed in) or localStorage (guest). Home, Settings & Exit leave the page, so nothing has to be torn down.
  *	The menu (3 lines, top right) is the game's menu here, the game opens & closes it (createNav in gameplay/menu/index.js)
@@ -14,12 +14,18 @@
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
+startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
 const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:gameId: STEPS THROUGH THE FINISHED GAME
+const { startWatch } = require("../../gameplay/watch/index.js"); // /watch/:gameId: FOLLOWS SOMEONE ELSE'S FRIEND GAME
+const { watchTitle } = require("../../gameplay/watch/rules.js"); // "alice vs bob"
 const { preloadImages } = require("../../gameplay/images/index.js");
-const { validate, newAiGame, getRatings, getUserGameData } = require("../../gameplay/validate/index.js");
+const { validate, newAiGame, getRatings, getUserGameData, getWatchGame } = require("../../gameplay/validate/index.js");
 const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
+const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
+const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
 
@@ -39,8 +45,9 @@ const optSettingsBtn = document.getElementById("optSettings");
 const optExitBtn = document.getElementById("optExit");
 
 const auth = new InternalAuth;
-const gameId = decodeURIComponent(window.location.pathname.split("/")[2] || ""); // /play/:gameId OR /replay/:gameId, EMPTY ON A GUEST'S /play
+const gameId = decodeURIComponent(window.location.pathname.split("/")[2] || ""); // /play/:gameId, /replay/:gameId OR /watch/:gameId, EMPTY ON A GUEST'S /play
 const replay = window.location.pathname.startsWith("/replay/"); // A FINISHED GAME, STEP BY STEP ON A READ-ONLY BOARD (#78)
+const watching = window.location.pathname.startsWith("/watch/"); // SOMEONE ELSE'S FRIEND GAME, FOLLOWED ON A READ-ONLY BOARD (#104)
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 preloadImages();
@@ -60,12 +67,17 @@ window.addEventListener("load", async function () {
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
 
 	let playerData;
+	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
 		const playerId = sessionUser.userId.split("auth0|")[1];
-		const response = await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
-		if (response?.status != 200) { return gameNotFound(); }
-		if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; } // innerText, THE NAME IS NEVER READ AS HTML
-		if (!response.ai) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
+		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
+			: await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
+		if (response?.status != 200) { return gameNotFound(watching ? t("This game can't be watched") : undefined); }
+		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
+		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; } // innerText, THE NAME IS NEVER READ AS HTML
+		if (!response.ai && !watching) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
+		// ONLY THE SERVER'S chat: true (A FRIEND CHESS GAME, CHAT SWITCHED ON). NEVER A SPECTATOR OR A REPLAY
+		if (chatStarts(response, watching, replay)) { chatGame = { gameId, playerColor: response.player_color, opponentName: response.opponent_name }; }
 		playerData = { GAME_URL: CHESS_URL, GAME_ID: gameId, PLAYER_ID: playerId }
 		if (response.mode === "cards" && !replay) { Object.assign(playerData, { CARD_GAME: { startColor: response.start_params?.color }, VIEW: VIEWS.THREE_D }); } // CHESS CARDS: 3D ONLY, cards/flow.js PLAYS IT. GUESTS CAN'T START ONE (NO BOX ON THEIR PAGE), THEIR SAVED ID IS ALWAYS A CHESS GAME'S
 		if (playerData.CARD_GAME) { // THE STATUS DISPLAY IS SEEDED BEFORE THE BOARD DRAWS ANY STATUS. NO ANSWER: "effects"
@@ -81,12 +93,15 @@ window.addEventListener("load", async function () {
 	playerData.REMOTE_ONLY_CONDITIONAL = REMOTE_ONLY; // REMOTE-ONLY MODE CONDITIONAL
 	playerData.USERNAME = sessionUser?.username || null; // THE 3D MONITOR'S TERMINAL NAMES THE PLAYER, GUEST WITHOUT ONE
 	playerData.SIGNED_IN = !!sessionUser; // EXIT: LOGOUT OR LOGIN, A NEW GAME ID GOES IN THE URL
-	playerData.READ_ONLY = replay; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET
+	playerData.READ_ONLY = replay || watching; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET (A SPECTATOR'S IS startWatch's)
+	playerData.WATCH = watching;
 
-	optExitBtn.innerHTML = sessionUser ? "Logout" : "Login/Signup"; // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
+	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 
 	const loaded = await renderCanvas(playerData);
 	if (replay && loaded) { startReplay(loaded); }
+	if (watching && loaded) { startWatch(loaded); }
+	if (chatGame && loaded) { startChat(chatGame); }
 }, false);
 
 
@@ -104,7 +119,7 @@ async function showRatings(gameId) {
 	const text = (rating) => `${rating.rating}${rating.provisional ? "?" : ""}`; // 1520, OR 1520? WHILE PROVISIONAL
 	const change = ratings.rating_change ? ratings.rating_change.after - ratings.rating_change.before : null;
 	const changeText = change == null ? "" : ` (${change >= 0 ? "+" : "-"}${Math.abs(change)})`;
-	ratingDisplay.innerText = `You ${text(ratings.player_rating)}${changeText} // ${ratings.opponent_name || "Opponent"} ${text(ratings.opponent_rating)}`;
+	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name: ratings.opponent_name || t("Opponent"), them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
 	ratingDisplay.hidden = false;
 }
 
@@ -146,11 +161,12 @@ async function newGuestGame(gameId) {
 /**
  * @description The game in the url doesn't exist (expired or a bad link) or isn't the player's: the menu with Home & Logout.
  * The game never starts, so startNav() runs the menu button
+ * @param  {[string]} title [the menu's title, "Game not found" when left out]
  */
-function gameNotFound() {
+function gameNotFound(title = t("Game not found")) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	showTable();
-	resultDisplay.innerHTML = "Game not found";
+	resultDisplay.innerText = title;
 	optResumeBtn.parentElement.hidden = true;
 	optSoundBtn.parentElement.hidden = true;
 	optFlipBtn.parentElement.hidden = true;
@@ -158,7 +174,7 @@ function gameNotFound() {
 	optTypeMoveBtn.parentElement.hidden = true; // NO GAME: THEIR LISTENERS ARE ADDED WHEN IT STARTS
 	optPgnBtn.parentElement.hidden = true;
 	optRestartBtn.parentElement.hidden = true;
-	optExitBtn.innerHTML = "Logout";
+	optExitBtn.textContent = t("Logout");
 	optExitBtn.classList.add("logoutBtn");
 	startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
 	const toggleNav = startNav();

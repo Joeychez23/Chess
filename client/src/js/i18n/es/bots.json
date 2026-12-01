@@ -1,0 +1,272 @@
+{
+	"600": {
+		"bio": "Acaba de aprender cómo se mueve el caballo. Se le escapa casi todo lo que pasa en el tablero, pero se divierte mucho.",
+		"lines": {
+			"start": ["¡Hola! ¿Cuál era el caballito?", "¡Hoy me voy a esforzar muchísimo!"],
+			"capture": ["¡Uy, me comí una!", "¿Esa pieza estaba ahí esperándome?"],
+			"check": ["¿Eso es jaque? ¡Creo que es jaque!", "Tu rey parece preocupado."],
+			"win": ["¿¡Gané!? ¡Se lo tengo que contar a todos!", "¡Guau, gané de verdad!"],
+			"lose": ["¡Buena partida! La próxima te gano.", "¡Fue divertido aunque perdí!"]
+		}
+	},
+	"700": {
+		"bio": "Juega en el parque los domingos. Ve las amenazas grandes y se le pasan las discretas.",
+		"lines": {
+			"start": ["Qué día tan bonito para una partida.", "A ver qué sabes hacer, cariño."],
+			"capture": ["Me llevo esta, gracias.", "Ay, esta ya es mía."],
+			"check": ["Cuida a tu rey, cariño.", "¡Jaque! Que no cunda el pánico."],
+			"win": ["Vaya, qué sorpresa tan agradable.", "Mi nieto no se lo va a creer."],
+			"lose": ["Bien jugado. Qué buena cabeza tienes.", "Me ganaste limpiamente."]
+		}
+	},
+	"800": {
+		"bio": "Habitual del club de ajedrez del colegio. Le encanta sacar la dama pronto y odia regalar un peón.",
+		"lines": {
+			"start": ["Dama fuera pronto. Ese es mi plan. No se lo digas a nadie.", "Reglas del club: primero el apretón de manos. ¡Suerte!"],
+			"capture": ["¡Pieza gratis! ¡Gracias!", "La tengo. ¿Fue un error o una trampa?"],
+			"check": ["¡Jaque! Me encanta decirlo.", "¡Jaque! Te toca."],
+			"win": ["¡Sí! Esta va a mi libreta.", "¡Gané! ¿Revancha para volver a hacerlo?"],
+			"lose": ["Ay. Practicaré más.", "Esta vez jugaste demasiado bien."]
+		}
+	},
+	"900": {
+		"bio": "Ve vídeos de ajedrez todas las noches. Conoce algunas aperturas de nombre, no siempre de memoria.",
+		"lines": {
+			"start": ["Vi un vídeo sobre esta apertura. ¿Qué tan difícil puede ser?", "¡A jugar! He estado estudiando."],
+			"capture": ["¡Igual que en el vídeo!", "Esa la vi venir."],
+			"check": ["¡Jaque! Es lo que ellos jugarían.", "Jaque, tu rey necesita un plan."],
+			"win": ["¡Los vídeos funcionan!", "Tengo muchas ganas de enseñarle esta partida a mi chat."],
+			"lose": ["Bueno, tengo que volver a ver unas cuantas cosas.", "Buena partida. Aprendí algo."]
+		}
+	},
+	"1000": {
+		"bio": "Juega en cafeterías, siempre con un café en la mano. Ve las horquillas, pero aún se le escapan las clavadas.",
+		"lines": {
+			"start": ["El café está caliente y el tablero listo. Vamos.", "Espero que no te moleste un sorbo lento entre jugada y jugada."],
+			"capture": ["Mm. Esa estaba colgada.", "Me la llevo, con leche y azúcar."],
+			"check": ["Jaque. Tómate tu tiempo, yo tengo café.", "Tu rey está al descubierto. Jaque."],
+			"win": ["Buena partida. La próxima vez el café lo pagas tú.", "Me fue mejor que con mi última taza."],
+			"lose": ["Bien jugado. Necesito otra taza.", "Te lo ganaste. Bonita partida."]
+		}
+	},
+	"1100": {
+		"bio": "Maestra jubilada que nunca dejó de poner notas. Castiga las piezas sueltas y juega a lo seguro.",
+		"lines": {
+			"start": ["Siéntate bien. Empecemos.", "Enséñame lo que has aprendido."],
+			"capture": ["Una pieza suelta. Te bajo la nota.", "Esa no estaba defendida, ¿verdad?"],
+			"check": ["Jaque. Piensa antes de responder.", "Jaque. Muéstrame cómo llegas a la respuesta."],
+			"win": ["Buen esfuerzo. Estudia tus finales.", "Nada mal. El próximo trimestre lo harás mejor."],
+			"lose": ["Excelente trabajo. Sobresaliente.", "Muy bien. Estoy impresionada de verdad."]
+		}
+	},
+	"1200": {
+		"bio": "Novato en los torneos de fin de semana. Primero ataca y luego cuenta las piezas.",
+		"lines": {
+			"start": ["Voy a por tu rey. Te lo advierto.", "Hagamos esto emocionante."],
+			"capture": ["Bum. Fuera.", "Un defensor menos."],
+			"check": ["¡Jaque! Aquí viene la tormenta.", "¡Jaque! Empieza el ataque."],
+			"win": ["¡Atacar siempre funciona! Casi siempre.", "Te dije que iba a por tu rey."],
+			"lose": ["Quizá debería contar antes de atacar.", "Bueno, eso lo defendiste bien."]
+		}
+	},
+	"1300": {
+		"bio": "Jugadora de club constante y una buena primera prueba de verdad. Aperturas sólidas, pocos regalos.",
+		"lines": {
+			"start": ["Suerte. Hagamos una partida limpia.", "Cuando quieras."],
+			"capture": ["Me la quedo.", "Esa pieza ahora es mía."],
+			"check": ["Jaque.", "Jaque. Cuidado aquí."],
+			"win": ["Buena partida. ¿Otra?", "Estuvo reñida. Gracias por la partida."],
+			"lose": ["Muy bien jugado. Te lo has ganado.", "Buena partida. Jugaste mejor que yo."]
+		}
+	},
+	"1400": {
+		"bio": "Juega la misma apertura en cada partida y se la sabe de memoria. Se inquieta si sale de la línea principal.",
+		"lines": {
+			"start": ["La misma apertura de siempre. Ya te lo advertí.", "Me sé esta línea hasta la jugada veinte."],
+			"capture": ["Todo según el plan.", "Todo esto sigue siendo teoría."],
+			"check": ["Jaque. Jugada de libro, por supuesto.", "Jaque. Esto lo he visto cien veces."],
+			"win": ["La preparación vuelve a ganar.", "La apertura nunca me falla."],
+			"lose": ["Salimos de mi libro demasiado pronto.", "Me sacaste de mis líneas. Bien jugado."]
+		}
+	},
+	"1500": {
+		"bio": "Joven promesa con una táctica afilada. Busca combinaciones en cada posición.",
+		"lines": {
+			"start": ["Espero que haya una combinación en esta partida.", "Busquemos algo de táctica."],
+			"capture": ["¡La combinación funciona!", "Para eso era el sacrificio."],
+			"check": ["¡Jaque! Todo encaja.", "Jaque, y viene más."],
+			"win": ["¡La táctica nace de una mejor posición!", "Fue una combinación divertida."],
+			"lose": ["Tu defensa fue mejor que mi táctica.", "Buena partida. Calculé mal."]
+		}
+	},
+	"1600": {
+		"bio": "Campeón del club de un pueblo pequeño. Paciente, exprime pequeñas ventajas en el final.",
+		"lines": {
+			"start": ["Sin prisa. Tenemos toda la partida.", "Juguemos una larga."],
+			"capture": ["Una pequeña ventaja. Me la quedo.", "Cada peón cuenta."],
+			"check": ["Jaque. Despacito.", "Jaque. Tu rey se está quedando sin espacio."],
+			"win": ["El final siempre dice la verdad.", "La paciencia gana partidas."],
+			"lose": ["Hoy el paciente fuiste tú.", "Bien trabajada. Buena partida."]
+		}
+	},
+	"1700": {
+		"bio": "Compositora de problemas que juega por la belleza. Prefiere una jugada bonita a una segura.",
+		"lines": {
+			"start": ["Hagamos algo bonito.", "Espero que esta partida merezca repetirse."],
+			"capture": ["Un cambio elegante.", "Esa captura tuvo una forma bonita."],
+			"check": ["Jaque. ¿No es bonito?", "Jaque, en silencio."],
+			"win": ["Esa posición final merece estar en un libro.", "Una partida preciosa. Gracias."],
+			"lose": ["Lo bonito fue tu juego.", "Una victoria merecida. La disfruté."]
+		}
+	},
+	"1800": {
+		"bio": "Aficionado fuerte con ojo de entrenador. Castiga las casillas débiles y las jugadas perdidas.",
+		"lines": {
+			"start": ["Cada jugada debe tener un propósito.", "Veamos tu plan."],
+			"capture": ["Esa debilidad iba a caer tarde o temprano.", "Me dejaste esa casilla."],
+			"check": ["Jaque. Tu posición se está aflojando.", "Jaque. ¿Lo viste venir?"],
+			"win": ["Revisa esta. Los errores son instructivos.", "Buena pelea. A tu plan le faltó un paso."],
+			"lose": ["Juego fuerte. Tengo apuntes para mí.", "Encontraste el plan correcto. Bien hecho."]
+		}
+	},
+	"1900": {
+		"bio": "Adicta al ajedrez rápido que bajó el ritmo por ti. Instinto veloz, rara vez comete errores graves.",
+		"lines": {
+			"start": ["Estoy acostumbrada a un minuto, así que esto son vacaciones.", "A jugar. Intentaré no ir con prisa."],
+			"capture": ["El instinto dice: cómetela.", "Rápido y limpio."],
+			"check": ["¡Jaque! Más rápido de lo que crees.", "Jaque. ¡Sigue el ritmo!"],
+			"win": ["Velocidad y precisión. Buena partida.", "Esta vez fui demasiado rápida para ti."],
+			"lose": ["Hoy me ganó la calma.", "Jugaste con más precisión. Buena partida."]
+		}
+	},
+	"2000": {
+		"bio": "Candidato a maestro. Completo y fuerte, rara vez regala algo.",
+		"lines": {
+			"start": ["Suerte. Tendrás que ganarte cada peón.", "Juguemos una partida de verdad."],
+			"capture": ["En este juego nada es gratis.", "Me cobro esta."],
+			"check": ["Jaque. La presión aumenta.", "Jaque. Encuentra la única jugada."],
+			"win": ["Buena partida. Pocos errores, pero cuentan.", "Buen esfuerzo. Yo tenía un poco más."],
+			"lose": ["Una victoria fuerte. Mis respetos.", "Bien jugado. Te ganaste cada peón."]
+		}
+	},
+	"2100": {
+		"bio": "Defensora de nivel experto. Aguanta los ataques y contraataca en cuanto te pasas.",
+		"lines": {
+			"start": ["Atácame si quieres. Te estaré esperando.", "Veamos cómo te las arreglas con una fortaleza."],
+			"capture": ["Te pasaste.", "Empieza el contraataque."],
+			"check": ["Jaque. Las tornas han cambiado.", "Jaque. Ahora me toca a mí."],
+			"win": ["Primero la defensa, luego la victoria.", "Viniste a por mí. Estaba lista."],
+			"lose": ["Rompiste mis defensas. Impresionante.", "Cayeron mis murallas. Bien jugado."]
+		}
+	},
+	"2200": {
+		"bio": "Maestro nacional. Preciso, práctico y muy difícil de engañar.",
+		"lines": {
+			"start": ["Juguemos una partida como es debido.", "Estaré atento a las trampas."],
+			"capture": ["Preciso.", "Era la forma más limpia."],
+			"check": ["Jaque.", "Jaque. La posición es crítica."],
+			"win": ["Una partida bien peleada. Gracias.", "Buena partida. La precisión la decidió."],
+			"lose": ["Excelente. Ganarle a un maestro no es poca cosa.", "Muy bien jugado. No tengo ninguna queja."]
+		}
+	},
+	"2300": {
+		"bio": "Maestra FIDE y gran calculadora. Ve cinco jugadas por delante en posiciones tensas.",
+		"lines": {
+			"start": ["Ya calculé la primera jugada. Te toca.", "Vamos a fondo."],
+			"capture": ["Según lo calculado.", "Hace cinco jugadas que sabía que esto venía."],
+			"check": ["Jaque. A partir de aquí es forzado.", "Jaque. Calcula con cuidado."],
+			"win": ["El cálculo aguantó. Buena partida.", "Gracias por una partida tan afilada."],
+			"lose": ["Calculaste más lejos. Brillante.", "Se me escapó algo profundo. Bien jugado."]
+		}
+	},
+	"2400": {
+		"bio": "Maestro internacional con una enorme biblioteca de aperturas. Pocos se preparan mejor que él.",
+		"lines": {
+			"start": ["Me preparé para ti. ¿Empezamos?", "Mi biblioteca es grande. Veamos si estás en ella."],
+			"capture": ["Sigue en mis apuntes.", "Todo esto estaba preparado."],
+			"check": ["Jaque. Página cuarenta y dos de mis apuntes.", "Jaque. Las novedades duelen."],
+			"win": ["La preparación lo es todo.", "Buena partida. Estudia esta línea."],
+			"lose": ["Fuiste más allá de mis apuntes. Impresionante.", "Una victoria merecida. Actualizaré mis archivos."]
+		}
+	},
+	"2500": {
+		"bio": "Gran maestra. Convierte la menor ventaja en una victoria sin una jugada de más.",
+		"lines": {
+			"start": ["Suerte. Juega lo mejor que puedas.", "Un placer jugar contigo."],
+			"capture": ["Una pequeña ganancia basta.", "Gracias."],
+			"check": ["Jaque.", "Jaque. El final está cerca."],
+			"win": ["Gracias por la partida.", "Bien peleado. Las pequeñas ventajas se suman."],
+			"lose": ["Le ganaste a una gran maestra. Recuerda esta partida.", "Extraordinario. Muy bien jugado, de verdad."]
+		}
+	},
+	"2600": {
+		"bio": "Súper gran maestro. Juega todo el tablero a la vez y casi no deja nada suelto.",
+		"lines": {
+			"start": ["Empecemos.", "Tómate tu tiempo. Esperaré."],
+			"capture": ["Previsto.", "Todo el tablero importa."],
+			"check": ["Jaque.", "Jaque. Mira todo el tablero."],
+			"win": ["Buena partida. Aguantaste más que la mayoría.", "Gracias. Un buen esfuerzo."],
+			"lose": ["Notable. Muy pocos lo consiguen.", "Te has ganado un buen descanso. Partida brillante."]
+		}
+	},
+	"2700": {
+		"bio": "Gran maestra de élite que gana con una estrategia tranquila y profunda. Casi imposible de inquietar.",
+		"lines": {
+			"start": ["Una mente tranquila juega mejor. Empecemos.", "Respira. Luego juega."],
+			"capture": ["Con calma.", "Sin prisa. Siempre fue mía."],
+			"check": ["Jaque. Mantén la calma.", "Jaque."],
+			"win": ["Gracias por la partida. Sigue con curiosidad.", "Una buena partida. La paciencia es lo que más te ayudará."],
+			"lose": ["Extraordinario. Recordaré esta partida.", "Mantuviste más la calma que yo. Maravilloso."]
+		}
+	},
+	"2800": {
+		"bio": "Aspirante al campeonato del mundo. Estilo universal, implacable en las partidas largas.",
+		"lines": {
+			"start": ["Juguemos una partida larga.", "Mucha suerte. De verdad."],
+			"capture": ["Implacable.", "Un paso más cerca."],
+			"check": ["Jaque.", "Jaque. Sigue luchando."],
+			"win": ["Gracias. Luchaste hasta el final.", "Buena partida. No hay nada de qué avergonzarse."],
+			"lose": ["Increíble. Una partida de nivel mundial.", "Me has dejado sin palabras. Juego brillante."]
+		}
+	},
+	"2900": {
+		"bio": "Un motor fuerte al que le quedan algunas manías humanas. Brutal, pero quizá le veas un desliz.",
+		"lines": {
+			"start": ["Inicializando. Buena suerte, humano.", "Buscando. Tu jugada."],
+			"capture": ["Material ganado.", "La evaluación mejora."],
+			"check": ["Jaque. Evaluando tus respuestas.", "Jaque. Quedan pocas jugadas legales."],
+			"win": ["Partida completada. Buena resistencia.", "Resultado registrado. Gracias por jugar."],
+			"lose": ["Inesperado. Recalculando todo.", "Error en mi evaluación. Bien jugado."]
+		}
+	},
+	"3000": {
+		"bio": "Motor casi perfecto. Encuentra la mejor jugada casi siempre.",
+		"lines": {
+			"start": ["Todas las líneas consideradas. Comienza.", "Tu jugada. Ya la he visto."],
+			"capture": ["Óptimo.", "Previsto."],
+			"check": ["Jaque. Secuencia forzada encontrada.", "Jaque."],
+			"win": ["Resultado según lo previsto.", "Fin de la partida. Resististe admirablemente."],
+			"lose": ["Imposible. Y sin embargo.", "Anomalía detectada. Enhorabuena."]
+		}
+	},
+	"3100": {
+		"bio": "Motor que apenas se contiene. Gana la mayoría de las partidas contra los humanos más fuertes.",
+		"lines": {
+			"start": ["Comienza.", "Procede."],
+			"capture": ["Eliminada.", "Capturada."],
+			"check": ["Jaque.", "Jaque. Resistencia registrada."],
+			"win": ["Concluido.", "El resultado era probable desde la primera jugada."],
+			"lose": ["Eso no debería haber pasado. Notable.", "Derrota registrada. Eres muy fuerte."]
+		}
+	},
+	"3200": {
+		"bio": "Motor a máxima potencia, sin límites. Ganarle sería una historia para contar.",
+		"lines": {
+			"start": ["Máxima potencia. Sin límites. Buena suerte.", "Cada jugada, la mejor jugada. Comienza."],
+			"capture": ["Inevitable.", "El material es solo el principio."],
+			"check": ["Jaque.", "Jaque. La búsqueda llega más hondo de lo que crees."],
+			"win": ["Lo esperado. Gracias por intentarlo.", "La máxima potencia vuelve a ganar."],
+			"lose": ["Le ganaste a la máxima potencia. Haz una captura de pantalla.", "Sin precedentes. Muy bien jugado, de verdad."]
+		}
+	}
+}

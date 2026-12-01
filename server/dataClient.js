@@ -303,6 +303,63 @@ function retrieveRatings(gameId) {
 }
 
 /**
+ * @description A friend game for a signed in player who isn't in it (#104, spectating)
+ * @return {[object]} response [{ status, game_data, timed_out } | { status: 403, "This game can't be watched" } | { status: 404 }]
+ */
+function retrieveWatchGame(gameId) {
+	return call("GET", `/games/${pathId(gameId)}/watch`);
+}
+
+/**
+ * @description The friend games being played that can be watched, newest move first (#106)
+ * @return {[object]} response [{ status, games: [{ game_id, white_name, black_name }] }]
+ */
+function retrieveLiveGames() {
+	return call("GET", "/games/live");
+}
+
+/**
+ * @description A friend game's chat as one of its players sees it (#107)
+ * @return {[object]} response [{ status, messages: [{ color, at, text }], mine, theirs ("on" | "quick" | "off") } | 403 | 404]
+ */
+function retrieveChat(gameId) {
+	return call("GET", `/games/${pathId(gameId)}/chat`);
+}
+
+/**
+ * @description Saves the requester's chat message in their friend game. The text is already cleaned (utils/chatFilter.js)
+ * @return {[object]} response [{ status, chat: { color, at, text } } | 400 | 403 (chat off, quick only, blocked, not their game)]
+ */
+function sendChat(gameId, text) {
+	return call("POST", `/games/${pathId(gameId)}/chat`, { text });
+}
+
+/**
+ * @description Reports the opponent, or one of their chat messages (#110)
+ * @param  {[object]} body [{ at (the message's time, left out for the player), reason, note, block }]
+ * @return {[object]} response [{ status } | 400 | 403 | 409 "Already reported"]
+ */
+function reportGame(gameId, body) {
+	return call("POST", `/games/${pathId(gameId)}/report`, body);
+}
+
+/**
+ * @description Blocks the requester's opponent in a friend game (#110)
+ * @return {[object]} response [{ status, player_id (the blocked player, to tell their Home), message }]
+ */
+function blockOpponent(gameId) {
+	return call("POST", `/games/${pathId(gameId)}/block`, {});
+}
+
+/**
+ * @description The newest reports, for an admin (#110)
+ * @return {[object]} response [{ status, reports } | 403]
+ */
+function retrieveReports() {
+	return call("GET", "/reports");
+}
+
+/**
  * @description A signed in player's new game vs the AI. The data service draws the side when the color is random.
  * @param  {[object]} settings [{ color, level, start_fen }], the data service makes the game id
  */
@@ -342,7 +399,7 @@ function saveCardsState(gameId, version, state, extra) {
 
 /**
  * @description The requester invites a friend, a PENDING game. The names come from the usernames, else the screennames.
- * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move }], the data service makes the
+ * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators }], the data service makes the
  * game id
  */
 function invite(details) {
@@ -361,7 +418,7 @@ function accept(gameId, replaceCurrent) {
 
 /**
  * @description The requester makes a challenge link, a PENDING game with the other seat empty
- * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move }], the data service makes the game id
+ * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators }], the data service makes the game id
  */
 function challenge(details) {
 	return call("POST", "/games/challenge", details);
@@ -505,6 +562,20 @@ function searchUsernames(prefix) {
 }
 
 /**
+ * @description A player's profile by username: { status: 200, player_id, username, rating, record, games, rating_history } | { status: 404 }
+ */
+function retrieveProfile(username) {
+	return call("GET", `/users/profile/${encodeURIComponent(username)}`);
+}
+
+/**
+ * @description The highest rated players with 10+ rated games, { status: 200, players: [{ username, rating, rated_games }] }
+ */
+function retrieveLeaderboard() {
+	return call("GET", "/users/leaderboard");
+}
+
+/**
  * @description The requester's friends and requests, { status: 200, friends, sent, received }, each list
  * [{ player_id, username }]
  */
@@ -530,9 +601,90 @@ function deleteUser() {
 }
 
 
+/* ---------------------------------------------------------------- */
+// Notifications (#84)
+/* ---------------------------------------------------------------- */
+// The four below are the server's own calls, about a player who isn't the requester (or with no request at all: a timer).
+// context.exit drops the requester's token, so it's never sent along & its running out can't fail them
+
+/**
+ * @description What a notification to a player needs: their switches, their devices, whether either blocked the other & whether it's their move
+ * @param  {[string]} playerId [who'd be told]
+ * @param  {[string]} fromId [the other player, left out = not blocked]
+ * @param  {[string]} gameId [left out = turn is false]
+ * @return {[object]} response [{ status, notify: { settings: { the six NOTIFY_FIELDS }, push_subs: [{ endpoint, keys }], blocked, turn } } | 404]
+ */
+function retrieveNotifyTarget(playerId, fromId, gameId) {
+	const query = new URLSearchParams();
+	if (fromId) { query.set("from", fromId); }
+	if (gameId) { query.set("game", gameId); }
+	const search = query.toString();
+	return context.exit(() => call("GET", `/users/${pathId(playerId)}/notify${search ? `?${search}` : ""}`));
+}
+
+/**
+ * @description Removes the push subscriptions a push service reported gone (404 or 410)
+ * @param  {[string]} playerId [whose]
+ * @param  {[array]} endpoints [their endpoints]
+ */
+function removeGonePush(playerId, endpoints) {
+	return context.exit(() => call("POST", `/users/${pathId(playerId)}/push/remove`, { endpoints }));
+}
+
+/**
+ * @description Turns a player's three email switches off (an email's unsubscribe link, they needn't be signed in)
+ * @param  {[string]} playerId [from the link's checked token]
+ */
+function unsubscribeEmail(playerId) {
+	return context.exit(() => call("POST", `/users/${pathId(playerId)}/notify/unsubscribe`, {}));
+}
+
+/**
+ * @description Takes the deadline warnings that are due, each is handed out once
+ * @param  {[number]} now [epoch seconds]
+ * @return {[object]} response [{ status, games: [{ game_id, player_id (to move), opponent_id, opponent_name, move_deadline }] }]
+ */
+function claimDueWarnings(now) {
+	return context.exit(() => call("POST", "/games/due/claim", { now }));
+}
+
+/**
+ * @description Saves a push subscription on the requester's row (this device)
+ * @param  {[object]} subscription [{ endpoint, keys: { p256dh, auth } }, already checked (utils/notify/push.js)]
+ */
+function savePush(subscription) {
+	return call("POST", "/users/me/push", subscription);
+}
+
+/**
+ * @description Removes one of the requester's push subscriptions (this device turned push off)
+ * @param  {[string]} endpoint [the subscription's endpoint]
+ */
+function removePush(endpoint) {
+	return call("POST", "/users/me/push/remove", { endpoint });
+}
+
+/**
+ * @description Whether one of the requester's push subscriptions is saved (the settings page saves it again when it isn't)
+ * @param  {[string]} endpoint [the subscription's endpoint]
+ * @return {[object]} response [{ status: 200, saved }]
+ */
+function checkPush(endpoint) {
+	return call("POST", "/users/me/push/check", { endpoint });
+}
+
 module.exports = {
+	retrieveNotifyTarget,
+	removeGonePush,
+	unsubscribeEmail,
+	claimDueWarnings,
+	savePush,
+	removePush,
+	checkPush,
 	findUsername,
 	searchUsernames,
+	retrieveProfile,
+	retrieveLeaderboard,
 	retrieveFriends,
 	changeFriend,
 	timeouts,
@@ -556,6 +708,13 @@ module.exports = {
 	declineDraw,
 	answerAiDraw,
 	retrieveRatings,
+	retrieveWatchGame,
+	retrieveLiveGames,
+	retrieveChat,
+	sendChat,
+	reportGame,
+	blockOpponent,
+	retrieveReports,
 	newAiGame,
 	newGuestGame,
 	newCardsGame,

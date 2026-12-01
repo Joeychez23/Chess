@@ -6,7 +6,11 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, settingsPage, loginPage, signupPage, privacyPage, termsPage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage } = require('../controllers/pageController.js')
+const { unsubscribe } = require('../controllers/notifyController.js')
+const { limitUnsubscribe } = require('../middleware/rateLimit.js')
+const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
+const { reportsPage } = require('../controllers/adminController.js')
 
 // PAGES: THE SERVER PICKS THE .html FILE (client/dist) FOR THE URL, THE CLIENT MOVES BETWEEN THEM WITH window.location.href
 
@@ -18,7 +22,17 @@ router.route('/play/:gameId').get(gamePage);    // /play/:gameId  -> A SIGNED IN
 
 router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME, STEP BY STEP (play.html, READ-ONLY), STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
+router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/live').get(livePage);            // /live          -> SIGNED IN -> live.html (THE FRIEND GAMES BEING PLAYED), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
 router.route('/settings').get(settingsPage);     // /settings      -> SIGNED IN -> settings.html (USERNAME, ACCOUNT, DEFAULT START SETTINGS, DELETE MY ACCOUNT), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/u/:username').get(profilePage);  // /u/:username   -> SIGNED IN -> profile.html (A PLAYER'S RATING, RECORD, RATING HISTORY & RECENT GAMES), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/leaderboard').get(leaderboardPage); // /leaderboard -> SIGNED IN -> leaderboard.html (THE TOP RATED PLAYERS), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/reports').get(reportsPage);      // /reports       -> AN ADMIN (ADMIN_PLAYER_IDS) -> reports.html (CHAT REPORTS, READ-ONLY), ANYONE ELSE SIGNED IN -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/login').get(loginPage);          // /login         -> SIGNED OUT -> login.html, SIGNED IN -> ?returnTo= OR HOME
 
@@ -27,6 +41,9 @@ router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT 
 router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html
 
 router.route('/terms').get(termsPage);          // /terms         -> ANYONE -> terms.html
+
+router.route('/unsubscribe').get(unsubscribePage); // /unsubscribe?t= -> ANYONE -> unsubscribe.html (AN EMAIL'S LINK, ONE BUTTON THAT POSTS /api/notify/unsubscribe)
+router.route('/unsubscribe').post(limitUnsubscribe, unsubscribe); // A MAIL PROVIDER'S ONE-CLICK POST TO THE SAME LINK (List-Unsubscribe-Post), ?t= IS THE TOKEN
 
 
 module.exports = router

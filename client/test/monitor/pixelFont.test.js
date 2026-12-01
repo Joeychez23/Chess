@@ -50,11 +50,49 @@ describe("pixel font", () => {
 		assert.ok(textWidth(cut) <= 5 * ADVANCE - 1);
 	});
 
-	test("accents are dropped, not drawn as boxes", () => {
-		assert.deepEqual(textCells("Réti"), textCells("Reti"));
-		assert.deepEqual(textCells("Grünfeld"), textCells("Grunfeld")); // A COMBINING MARK, ALREADY DECOMPOSED
-		assert.equal(textWidth("Grünfeld"), textWidth("GRUNFELD"));
-		assert.equal(fitText("Réti", 100), "Reti");
+	test("an accent the font lacks is dropped, not drawn as a box", () => {
+		assert.deepEqual(textCells("Rèti"), textCells("Reti"));
+		assert.deepEqual(textCells("Grönfeld"), textCells("Gronfeld")); // A COMBINING MARK, ALREADY DECOMPOSED
+		assert.equal(textWidth("Grönfeld"), textWidth("GRONFELD"));
+		assert.equal(fitText("Rèti", 100), "Reti");
+	});
+
+	test("the font draws the Spanish letters", () => {
+		const glyphs = Object.entries(GLYPHS);
+		for (const char of "áéíóúüñÁÉÍÓÚÜÑ¿¡") {
+			assert.equal(drawable(char), true, char);
+			const rows = GLYPHS[char].split(" ");
+			assert.equal(rows.length, HEIGHT, char);
+			for (const row of rows) { assert.match(row, new RegExp(`^[#.]{${WIDTH}}$`), char); }
+			const base = { "¿": "?", "¡": "!" }[char] ?? char.normalize("NFD")[0];
+			assert.notEqual(GLYPHS[char], GLYPHS[base], `${char} differs from ${base}`);
+			for (const [other, glyph] of glyphs) { if (other !== char) { assert.notEqual(glyph, GLYPHS[char], `${char} differs from ${other}`); } }
+		}
+	});
+
+	test("an accented capital is a full-height capital: its mark on row 0, its letter on rows 1 to 6 at its full width", () => {
+		const span = (rows) => { const lit = rows.flatMap((row) => [...row].flatMap((c, x) => (c === "#" ? [x] : []))); return [Math.min(...lit), Math.max(...lit)]; };
+		for (const char of "ÁÉÍÓÚÜÑ") {
+			const rows = GLYPHS[char].split(" "), base = GLYPHS[char.normalize("NFD")[0]].split(" ");
+			assert.match(rows[0], /#/, `${char} has its mark on row 0`);
+			for (let y = 1; y < HEIGHT; y++) { assert.match(rows[y], /#/, `${char} row ${y} is part of the letter`); }
+			assert.equal(rows[HEIGHT - 1], base[HEIGHT - 1], `${char} sits on its letter's baseline`);
+			assert.deepEqual(span(rows.slice(1)), span(base), `${char} is as wide as its letter`);
+			assert.notEqual(rows.slice(1).join(" "), GLYPHS[char.toLowerCase()].split(" ").slice(1).join(" "), `${char} is not its lower case`);
+		}
+	});
+
+	test("a Spanish word keeps its accents and another accent is still dropped", () => {
+		assert.notDeepEqual(textCells("año"), textCells("ano"));
+		assert.deepEqual(textCells("Zoë"), textCells("Zoe")); // ë IS NOT IN THE FONT
+		assert.equal(textWidth("año"), textWidth("ano"));
+		assert.deepEqual(textCells("año"), textCells("año")); // ñ DECOMPOSED DRAWS AS ñ
+		assert.equal(fitText("¿Año?", 100), "¿Año?");
+	});
+
+	test("upper case of a Spanish word draws", () => {
+		assert.ok([..."¿Año?".toUpperCase()].every(drawable));
+		assert.ok([..."áéíóúüñ¡".toUpperCase()].every(drawable));
 	});
 
 	test("text with spaces is cut at the last whole word that fits, ending in an ellipsis", () => {
@@ -125,7 +163,8 @@ describe("pixel font", () => {
 	test("drawable is true only for a character the font has", () => {
 		assert.equal(drawable("e"), true);
 		assert.equal(drawable(" "), true);
-		assert.equal(drawable("é"), false);
+		assert.equal(drawable("é"), true);
+		assert.equal(drawable("ë"), false);
 		assert.equal(drawable("😀"), false);
 		assert.equal(drawable("~"), false);
 		for (const value of [5, 0, ["A"], { toString() { return "A"; } }, null, undefined]) { assert.equal(drawable(value), false, String(value)); }

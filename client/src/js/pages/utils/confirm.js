@@ -6,6 +6,8 @@
  *
  */
 
+import { t } from "../../i18n/index.js";
+
 const CONFIRM_TIME = 5000; // HOW LONG THE QUESTION STAYS (ms)
 let armed = null; // THE BUTTON ASKING "Are you sure?"
 let armedLabel; // ITS TEXT BEFORE IT ASKED
@@ -24,7 +26,7 @@ export function confirmPress(btn) {
 	disarmConfirm(); // ANOTHER BUTTON WAS ASKING
 	armed = btn;
 	armedLabel = btn.textContent;
-	btn.textContent = "Are you sure?";
+	btn.textContent = t("Are you sure?");
 	armedTimer = setTimeout(disarmConfirm, CONFIRM_TIME);
 	return false;
 }

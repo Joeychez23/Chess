@@ -32,16 +32,18 @@ const {
 } = require("./input/index.js");
 const { handleKeyPress, handleCardKey } = require("./input/keys.js"); // The keyboard & remote-only mode
 const { setInitialData, loadReadOnly, startSlide } = require("./moves/index.js"); // Loads the game from the server (to play, or read-only)
+const { dropPremovePicker } = require("./premove/clicks.js"); // Closes a premove's open promotion picker when the AI's move starts to slide in
 const { startCards } = require("./cards/flow.js"); // A Chess Cards game runs there instead
 const { getCardsGame } = require("./cards/api.js"); // & loads from the card routes
 const { listenersFor } = require("./input/modes.js"); // Which listeners go on: the mouse, remote-only mode or the read-only board
 const {
 	addMenuListeners, handleResume, handleSound, loadSound, loadView, showView, handleView, handleResetView, handleFlip, flipWhenDone,
 	handleDownloadPgn, handleHint, handleTakeback, handleDeclineTakeback, handleOfferDraw, handleDeclineDraw, handleRestart,
-	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu
+	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu, handleWatchLink
 } = require("./menu/index.js"); // The menu buttons' handlers & the friend game socket's handlers
 const { joinGame } = require("../socket/index.js"); // Friend games: the server pushes moves, forfeits & rematches
 const { showStatus, clearStatus, MESSAGE_TIME } = require("./status/index.js"); // The message area on the play page
+const { t } = require("../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { loadMoveList, addMoveListListeners } = require("./movelist/index.js");
 const { addMoveBoxListeners } = require("./movebox/index.js"); // The box for typed moves
 const { loadEvalBar, handleEvalBar } = require("./analysis/index.js");
@@ -70,9 +72,10 @@ const AI_RETRY_TIME = 5000; // Asks for the AI's move again after this when it d
  * @description Starts a game: adds the canvas to main & starts the game (startGame) once the images are loaded.
  * The rest of the game is in the files next to this one (see the top of this file), the state they share is game (gameplay/state/index.js)
  * @param  {[object]} playerData [{ GAME_URL, GAME_ID, PLAYER_ID, REMOTE_ONLY_CONDITIONAL, SIGNED_IN, VIEW, READ_ONLY,
- * CARD_GAME }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
+ * WATCH, CARD_GAME }. REMOTE_ONLY_CONDITIONAL = remote-only mode's controls instead of the mouse. VIEW = VIEWS.THREE_D to start
  * on the 3D board (left out: the player's saved view, loadView). READ_ONLY = a board that only shows the game (a replay):
- * no piece is picked up, no move or AI request is sent & no socket is opened. CARD_GAME = a Chess Cards game's
+ * no piece is picked up, no move or AI request is sent & no socket is opened. WATCH = a spectator's read-only board (/watch/:gameId,
+ * watch/index.js opens its socket). CARD_GAME = a Chess Cards game's
  * { startColor }: cards/flow.js plays it, not chess.js]
  * @return {[Promise<object|false>]} [the game (game.response) once it's started, false when it couldn't be loaded]
  */
@@ -84,6 +87,7 @@ export async function renderCanvas(playerData) {
 	game.SIGNED_IN = playerData.SIGNED_IN; // A signed in player (not a guest): restart changes the URL, exit logs out
 	game.GAME_ID = playerData.GAME_ID; // Changes when an AI game restarts or a friend game rematches
 	game.readOnly = Boolean(playerData.READ_ONLY); // A replay: the board only shows the game
+	game.watching = Boolean(playerData.WATCH); // A spectator (#104): read-only too, the game comes from the watch route
 	game.cardGame = playerData.CARD_GAME || null; // Chess Cards: the card routes & cards/flow.js, not the chess ones
 
 	optBtn.style.display = "flex";
@@ -149,7 +153,7 @@ async function startGame(view) {
 	if (!game.readOnly && !game.ai && game.response?.status == 200) { // A friend game
 		joinGame(game.GAME_ID, game.PLAYER_ID, socketHandlers); // The server pushes moves, forfeits & rematches (server/socket.js)
 	}
-	if (!game.gameOver && !game.readOnly) { optRestartBtn.innerHTML = "Forfeit"; } // play.html says Restart, what a game that's over offers
+	if (!game.gameOver && !game.readOnly) { optRestartBtn.textContent = t("Forfeit"); } // play.html says Restart, what a game that's over offers
 
 
 	// Just in case
@@ -175,6 +179,7 @@ async function startGame(view) {
 	// gameplay/input/index.js, handleWindowResize in gameplay/layout/index.js, the menu's in gameplay/menu/index.js
 	const listeners = listenersFor({
 		readOnly: game.readOnly,
+		watching: game.watching,
 		remoteOnly: game.REMOTE_ONLY_CONDITIONAL,
 		override: OVERRIDE_REMOTE_ONLY,
 		cards: Boolean(game.cardGame)
@@ -207,6 +212,9 @@ async function startGame(view) {
 	// Remote-only mode can't reach it, a remote-only device has nowhere to save a file
 	if (listeners.pgn) { optPgnBtn.addEventListener("click", handleDownloadPgn); }
 	else { optPgnBtn.parentElement.hidden = true; }
+	const optWatchLinkBtn = document.getElementById("optWatchLink"); // A PLAYER'S FRIEND GAME THAT CAN BE WATCHED: ITS /watch LINK
+	optWatchLinkBtn.parentElement.hidden = !(game.response?.watchable && !game.readOnly);
+	optWatchLinkBtn.addEventListener("click", handleWatchLink);
 	if (listeners.gameActions) {
 		document.getElementById("optHint").addEventListener("click", handleHint);
 		document.getElementById("optEvalBar").addEventListener("click", handleEvalBar);
@@ -243,7 +251,8 @@ async function startGame(view) {
 /* ################################################################ */
 
 /**
- * @description Asks the server for the AI's move & starts its slide. No frames are drawn while the server picks the move
+ * @description Asks the server for the AI's move & starts its slide. While the server picks the move renderLoop only draws what the
+ * player does (a premove), it never asks for a second move
  */
 async function startAiSlide() {
 	aiThinking = true;
@@ -255,12 +264,13 @@ async function startAiSlide() {
 		const played = validateState.move(game.moveObj);
 		sayLine(momentFor(played, validateState, game.playerColor == "w" ? "b" : "w")); // A capture, check or mate
 		clearStatus("ai");
+		dropPremovePicker(game); // A premove's open picker closes so the slide draws & lands (Decision 4)
 		startSlide(game.moveObj.from, game.moveObj.to); // Stops any other slide
 		game.aiTurn = false;
 	} catch (err) {
 		console.log(err);
 		game.aiTurn = false; // playAi already tried again: wait before asking again, not a new request every frame
-		showStatus("ai", "The AI isn't answering. Trying again…");
+		showStatus("ai", t("The AI isn't answering. Trying again…"));
 		game.aiTimer = setTimeout(function () {
 			if (game.ai && !game.gameOver && chessInst.turn() != game.playerColor) { // Still its turn (not restarted since)
 				game.aiTurn = true;
@@ -298,10 +308,10 @@ function fadeInOn3D() {
 			if (!holdFade) { return; }
 			// A card game has no 2D table (hands, piles, prompts): it waits for 3D, with the page shown meanwhile
 			if (game.cardGame) {
-				showStatus("view", "The 3D board is still loading.");
+				showStatus("view", t("The 3D board is still loading."));
 				return release();
 			}
-			showStatus("view", "3D board took too long to load. Showing 2D.", MESSAGE_TIME);
+			showStatus("view", t("3D board took too long to load. Showing 2D."), MESSAGE_TIME);
 			showView(VIEWS.TWO_D); // After the 3D switch still going: a board that comes up late is taken down before it's seen
 			release(); // Nothing on 3D yet: the 2D canvas is the board that's drawn
 		}, FADE_WAIT_MS);
@@ -311,7 +321,7 @@ function fadeInOn3D() {
 		// A touch-first device (Home's start is off there too): said, not a board that can't be played. Any other failure
 		// (no WebGL, a download) keeps the renderer's own line
 		if (on !== VIEWS.THREE_D && game.cardGame && !can3D()) {
-			showStatus("view", "Chess Cards needs 3D, which this device can't show.");
+			showStatus("view", t("Chess Cards needs 3D, which this device can't show."));
 		}
 		// Drawn: the "still loading" line goes
 		return on === VIEWS.THREE_D ? whenDrawn3D().then(function () { if (game.cardGame) { clearStatus("view"); } }) : null;
@@ -324,7 +334,14 @@ function fadeInOn3D() {
  * Asks for the next frame only while there's more to draw, setting refresh, currSlide or restartSlide starts it again
  */
 async function renderLoop() {
-	if (aiThinking) { return; } // startAiSlide asks for the next frame below when it's done
+	if (aiThinking) { // The server is picking the AI's move (startAiSlide asks for the next frame when it's done)
+		// Only what the player does meanwhile is drawn: a piece picked up for a premove, its squares & the queued premove's highlight (#82)
+		if (game.refresh && !game.boardReset && !game.restartSlide) {
+			drawBoard();
+			game.refresh = false;
+		}
+		return;
+	}
 	try {
 		if (game.restartSlide) { // Restart & rematch: the pieces slide home
 			drawRestartSlide();

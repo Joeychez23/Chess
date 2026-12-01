@@ -27,7 +27,7 @@ function hoverState() {
 }
 
 /**
- * @description The mouse is over a board tile, or (null) off the board: the box goes to the tile & the mouse cursor hides there (css .tileHover), the piece on it lifts slightly,
+ * @description The mouse is over a board tile, or (null) off the board: the box goes to the tile (the mouse cursor stays), the piece on it lifts slightly,
  * & once the pointer has rested the pieces covering it fade (hoverRules.js fadeList). A moving pointer starts the rest again, so a sweep fades nothing
  * @param  {[object|null]} e [an event with clientX & clientY, null when the pointer is off the board (the glass, a card, the desk, off the canvas, a camera gesture)]
  */
@@ -35,7 +35,6 @@ export function hoverTile(e) {
 	if (!view) { return; }
 	const h = hoverState();
 	const tile = e ? squareUnder(e) : null; // ALSO AIMS THE RAY AT THE POINTER, FOR fade()
-	view.container.classList.toggle("tileHover", Boolean(tile));
 	if (tile !== h.tile) {
 		if (Boolean(tile) !== Boolean(h.tile)) { boardHover(Boolean(tile)); } // ONLY ON A CHANGE
 		setDown(h);
@@ -67,7 +66,7 @@ export function setPickable(squares, playerColor = null) {
 
 /**
  * @description Each frame, before it's drawn (three/index.js frame): while the camera moves by itself (Auto Lean's glide, a framed deal or pile, a Flip Board turn, or gliding on by damping after an orbit or zoom is let go) the box follows
- * the tile under the still pointer, so a click always lands on the tile the box shows. The mouse cursor is hidden there: the box is the only pointer
+ * the tile under the still pointer, so a click always lands on the tile the box shows. The mouse cursor shows over it
  * @param  {boolean} gliding the camera controls moved the camera this frame (damping)
  */
 export function followCamera(gliding) {

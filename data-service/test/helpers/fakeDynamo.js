@@ -1,9 +1,9 @@
 /*
  *  fakeDynamo.js  --  data service tests
  *	In-memory DynamoDB
- *  Replaces the DynamoDB client's calls (getItem, putItem, updateItem, deleteItem, batchGetItem, query, transactWriteItems) with tables held in memory,
+ *  Replaces the DynamoDB client's calls (getItem, putItem, updateItem, deleteItem, batchGetItem, query, scan, transactWriteItems) with tables held in memory,
  *  so data-service/db/ runs unchanged with no AWS account. It understands the update and condition expressions
- *  db/ uses: SET / REMOVE, =, <>, <, <=, >, >=, AND, OR, parentheses, attribute_exists and attribute_not_exists.
+ *  db/ uses: SET / REMOVE / ADD, =, <>, <, <=, >, >=, AND, OR, parentheses, attribute_exists and attribute_not_exists.
  *  Reads are up to date (strongly consistent) unless a test turns on staleReads(), see below.
  *
  */
@@ -20,8 +20,14 @@ let lagging = false; // staleReads()
 let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 const failingWrites = new Set(); // failTransactionWrite()
-const KEYS = { chess_db: "game_id", user_db: "user_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
-const INDEXES = { "username-search": { table: "user_db", hash: "search_group", range: "search_name" } }; // MATCH terraform/modules/dynamodb
+const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
+const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
+const INDEXES = { // MATCH terraform/modules/dynamodb
+	"username-search": { table: "user_db", hash: "search_group", range: "search_name" },
+	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true }, // number: THE RANGE KEY IS N, SORTED AS A NUMBER
+	"live-games": { table: "chess_db", hash: "live", range: "live_at", number: true },
+	"due-games": { table: "chess_db", hash: "due", range: "warn_at", number: true }
+};
 
 /* ---------------------------------------------------------------- */
 // Install
@@ -37,6 +43,7 @@ function install() {
 	DynamoDB.prototype.deleteItem = async (params) => deleteItem(params);
 	DynamoDB.prototype.batchGetItem = async (params) => batchGetItem(params);
 	DynamoDB.prototype.query = async (params) => query(params);
+	DynamoDB.prototype.scan = async (params) => scan(params);
 	DynamoDB.prototype.transactWriteItems = async (params) => transactWriteItems(params);
 }
 
@@ -50,6 +57,7 @@ function reset() {
 	throttledReads = 0;
 	failingReads = false;
 	failingWrites.clear();
+	batchGets.clear();
 }
 
 /**
@@ -95,6 +103,15 @@ function failTransactionWrite(key) {
 function peek(tableName, key) {
 	const item = table(tableName).get(key);
 	return item ? structuredClone(item) : undefined;
+}
+
+/**
+ * @description How many batch gets asked a table for items since reset(), for a check that a read is one batch
+ * @param  {[string]} tableName [table]
+ * @return {[number]} count
+ */
+function batchGetCount(tableName) {
+	return batchGets.get(tableName) || 0;
 }
 
 /**
@@ -170,7 +187,7 @@ async function updateItem({ TableName, Key, UpdateExpression, ConditionExpressio
 	check(existing, ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues);
 
 	const item = existing ? structuredClone(existing) : structuredClone(Key); // LIKE DYNAMODB, AN UPDATE MAKES THE ITEM IF IT ISN'T THERE
-	const [, setPart = "", removePart = ""] = UpdateExpression.match(/^\s*(?:SET\s+(.*?))?\s*(?:REMOVE\s+(.*))?\s*$/s);
+	const [, setPart = "", removePart = "", addPart = ""] = UpdateExpression.match(/^\s*(?:SET\s+(.*?))?\s*(?:REMOVE\s+(.*?))?\s*(?:ADD\s+(.*))?\s*$/s);
 	const removed = removePart.split(",").map((part) => part.trim()).filter(Boolean);
 	const usedValues = `${UpdateExpression} ${ConditionExpression || ""}`.match(/:\w+/g) || [];
 	if (Object.keys(ExpressionAttributeValues || {}).some((value) => !usedValues.includes(value))) { throw Object.assign(new Error("Value provided in ExpressionAttributeValues unused in expressions"), { name: "ValidationException" }); }
@@ -181,6 +198,11 @@ async function updateItem({ TableName, Key, UpdateExpression, ConditionExpressio
 	}
 	for (const name of removed) {
 		delete item[attributeName(name, ExpressionAttributeNames)];
+	}
+	for (const addition of addPart.split(",").map((part) => part.trim()).filter(Boolean)) { // ADD #name :n: A MISSING NUMBER STARTS AT 0, LIKE DYNAMODB
+		const [name, value] = addition.split(/\s+/);
+		const field = attributeName(name, ExpressionAttributeNames);
+		item[field] = { N: `${(Number(item[field]?.N) || 0) + Number(ExpressionAttributeValues[value].N)}` };
 	}
 	writeItem(TableName, key, item);
 	return ReturnValues == "ALL_NEW" ? { Attributes: structuredClone(item) } : {};
@@ -200,6 +222,8 @@ async function batchGetItem({ RequestItems }) {
 	const Responses = {};
 	const UnprocessedKeys = {};
 	for (const [TableName, request] of Object.entries(RequestItems)) {
+		batchGets.set(TableName, (batchGets.get(TableName) || 0) + 1);
+		if (new Set(request.Keys.map((key) => keyOf(TableName, key))).size < request.Keys.length) { throw Object.assign(new Error("Provided list of item keys contains duplicates"), { name: "ValidationException" }); }
 		const keys = throttled ? request.Keys.slice(0, -1) : request.Keys;
 		if (throttled) { UnprocessedKeys[TableName] = { ...request, Keys: request.Keys.slice(-1) }; }
 		Responses[TableName] = keys.map((key) => readItem(TableName, keyOf(TableName, key), request.ConsistentRead)).filter(Boolean).map((item) => project(item, request));
@@ -215,18 +239,31 @@ function project(item, { ProjectionExpression, ExpressionAttributeNames = {} }) 
 }
 
 /**
- * @description A query on an index, with a key condition of "hash = :value AND begins_with(range, :prefix)". Items without both keys aren't in the index (sparse), results come sorted by the range key
+ * @description A query on an index, with a key condition of "hash = :value", optionally "AND begins_with(range, :prefix)" or "AND range <= :value"
+ * (either key may be a #name). Items without both keys aren't in the index (sparse),
+ * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false
  */
-async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeValues, Limit }) {
+async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
 	const index = INDEXES[IndexName];
-	const condition = KeyConditionExpression.match(/^(\w+) = (:\w+) AND begins_with\((\w+), (:\w+)\)$/);
-	if (index?.table != TableName || condition?.[1] != index.hash || condition[3] != index.range) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
+	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) <= (:\w+)))?$/);
+	const [hash, prefixRange, atMostRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
+	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (atMostRange && atMostRange != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
+	const rangeOf = (item) => (index.number ? Number(item[index.range].N) : item[index.range].S);
 	const matches = [...table(TableName).values()]
-		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range]?.S.startsWith(ExpressionAttributeValues[condition[4]].S))
-		.sort((a, b) => (a[index.range].S < b[index.range].S ? -1 : 1))
+		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
+		.filter((item) => !atMostRange || rangeOf(item) <= Number(ExpressionAttributeValues[condition[6]].N))
+		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1))
 		.slice(0, Limit);
 	const fields = ProjectionExpression.split(",").map((part) => part.trim());
 	const Items = matches.map((item) => Object.fromEntries(fields.filter((field) => item[field]).map((field) => [field, structuredClone(item[field])])));
+	return { Items, Count: Items.length };
+}
+
+/**
+ * @description A whole table in one page (no LastEvaluatedKey), each item cut to the ProjectionExpression
+ */
+async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames }) {
+	const Items = [...table(TableName).values()].map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
 	return { Items, Count: Items.length };
 }
 
@@ -346,4 +383,4 @@ function attributeName(name, names) {
 }
 
 
-module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn };
+module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn, batchGetCount };

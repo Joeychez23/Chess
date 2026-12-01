@@ -10,7 +10,9 @@
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
 const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
+const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
+const { NOTIFY_FIELDS, LANGUAGES } = require("../utils/games.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 
@@ -36,7 +38,8 @@ async function getUser(req, res) {
  * @return {[object]} response [{ status, settings (as saved), message }]
  */
 async function saveSettings(req, res) {
-	const { status_display, ...settings } = readSettings(req.body); // NOT status_display: IT HAS ITS OWN ROUTE, SENDING IT HERE WOULD OVERWRITE THE SAVED ONE
+	const { status_display, chat, language, ...settings } = readSettings(req.body); // NOT status_display, chat, language OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
+	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
 	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
 }
@@ -60,6 +63,46 @@ async function saveStatusDisplay(req, res) {
 	const settings = { status_display: req.body.status_display };
 	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
+}
+
+/**
+ * @description The Chat setting (the settings page's User Experience box): who can chat with the player in their friend games
+ * @param  {[object]} req.body [{ chat: "on" | "quick" (quick messages only) | "off" }]
+ * @return {[object]} response [{ status, settings: { chat } (as saved), message } | { status: 400, message }]
+ */
+async function saveChatSetting(req, res) {
+	if (!isChatSetting(req.body?.chat)) { return res.status(400).json({ status: 400, message: "Invalid chat setting" }); }
+	const settings = { chat: req.body.chat };
+	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
+}
+
+/**
+ * @description The notification switches (the settings page's Notifications box, #124): any of the six NOTIFY_FIELDS, each a boolean
+ * @param  {[object]} req.body [{ email_turn, email_invite, email_deadline, push_turn, push_invite, push_deadline }, one or more]
+ * @return {[object]} response [{ status, settings (as saved), message } | { status: 400, message: "Invalid settings" }]
+ */
+async function saveNotifySettings(req, res) {
+	const fields = Object.keys(req.body || {});
+	if (!fields.length || fields.some((field) => !NOTIFY_FIELDS.includes(field) || typeof req.body[field] != "boolean")) {
+		return res.status(400).json({ status: 400, message: "Invalid settings" });
+	}
+	const settings = Object.fromEntries(fields.map((field) => [field, req.body[field]]));
+	const response = await updateUserSettings(settings); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
+	const message = response.status == 200 ? "Notification settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
+}
+
+/**
+ * @description The account's language (Home & the settings page send the page's language, #71): what the player's emails & push are written in
+ * @param  {[object]} req.body [{ language: one of LANGUAGES }]
+ * @return {[object]} response [{ status, message: "Language saved" } | { status: 400, message: "Invalid language" }]
+ */
+async function saveLanguage(req, res) {
+	if (!LANGUAGES.includes(req.body?.language)) { return res.status(400).json({ status: 400, message: "Invalid language" }); }
+	const response = await updateUserSettings({ language: req.body.language }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
+	const message = response.status == 200 ? "Language saved" : response.message;
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -97,7 +140,8 @@ async function searchPlayers(req, res) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Home's Friends box. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home or in a friend game
- * @return {[object]} response [{ status: 200, friends: [{ username, online }], sent: [{ username }], received: [{ username }] }]
+ * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }],
+ * blocked: [{ username }] (the players they blocked) }]
  */
 async function getFriends(req, res) {
 	const response = await retrieveFriends();
@@ -105,15 +149,16 @@ async function getFriends(req, res) {
 	const names = (players) => players.map(({ username }) => ({ username }));
 	return res.json({
 		status: 200,
-		friends: response.friends.map(({ player_id, username }) => ({ username, online: isOnline(player_id) })),
+		friends: response.friends.map(({ player_id, username, watch_game_id }) => ({ username, online: isOnline(player_id), watch_game_id: watch_game_id || null })),
 		sent: names(response.sent),
-		received: names(response.received)
+		received: names(response.received),
+		blocked: names(response.blocked || [])
 	});
 }
 
 /**
  * @description One friend action on the player holding a username, then both players' tabs redraw (socket "friends")
- * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove"]
+ * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock"]
  * @return {[function]} route [req.body: { username }, answers { status, message }]
  */
 function friendAction(action) {
@@ -153,4 +198,4 @@ async function deleteUserData(req, res) {
 }
 
 
-module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };
+module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };

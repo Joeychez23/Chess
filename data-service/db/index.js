@@ -18,6 +18,12 @@ const dbUsers = require("./db.users.js");
 const dbSessions = require("./db.sessions.js");
 const dbPrune = require("./db.prune.js");
 const dbFriends = require("./db.friends.js");
+const dbRecords = require("./db.records.js");
+const dbProfiles = require("./db.profiles.js");
+const dbWatch = require("./db.watch.js");
+const dbChat = require("./db.chat.js");
+const dbReports = require("./db.reports.js");
+const dbNotify = require("./db.notify.js");
 
 module.exports = {
 	// Health
@@ -73,6 +79,32 @@ module.exports = {
 	findUsername: dbFriends.findUsername,
 	searchUsernames: dbFriends.searchUsernames,
 	changeFriends: dbFriends.changeFriends,
+	blockedEither: dbFriends.blockedEither,
 	retrieveFriends: dbFriends.retrieveFriends,
-	leaveFriends: dbFriends.leaveFriends
+	leaveFriends: dbFriends.leaveFriends,
+
+	// Records, profiles and the leaderboard
+	addToRecords: dbRecords.addToRecords,
+	retrieveProfile: dbProfiles.retrieveProfile,
+	retrieveLeaderboard: dbProfiles.retrieveLeaderboard,
+
+	// Spectating
+	retrieveLiveGames: dbWatch.retrieveLiveGames,
+	watchGameIds: dbWatch.watchGameIds,
+
+	// Chat & reports
+	readChat: dbChat.readChat,
+	chatModes: dbChat.chatModes,
+	appendChat: dbChat.appendChat,
+	removeChat: dbChat.removeChat,
+	saveReport: dbReports.saveReport,
+	listReports: dbReports.listReports,
+
+	// Notifications
+	retrieveNotifyTarget: dbNotify.retrieveNotifyTarget,
+	savePushSub: dbNotify.savePushSub,
+	removePushSubs: dbNotify.removePushSubs,
+	hasPushSub: dbNotify.hasPushSub,
+	unsubscribeEmail: dbNotify.unsubscribeEmail,
+	claimDueWarnings: dbNotify.claimDueWarnings
 };

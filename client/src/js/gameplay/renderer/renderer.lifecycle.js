@@ -8,6 +8,7 @@
 const { game, canvas, chessInst, requestFrame } = require("../state/index.js");
 const { load3D } = require("../three/load.js"); // Downloads the 3D board the first time it's turned on
 const { showStatus, MESSAGE_TIME } = require("../status/index.js");
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { reportError } = require("../../pages/utils/reportErrors.js");
 const rendererState = require("./renderer.state.js");
 const { syncMonitor3D, syncTaken3D, syncFacing3D } = require("./renderer.draw.js");
@@ -129,7 +130,7 @@ function rebuild3D() {
 function fallBack2D(message) {
 	stopWaiting();
 	queueSwitch(function () {
-		showStatus("view", message, MESSAGE_TIME);
+		showStatus("view", t(message), MESSAGE_TIME); // message IS ENGLISH, reportError KEEPS IT SO
 		reportError(message, "3d-board");
 		return show2D();
 	}).then(viewListener);
@@ -160,7 +161,7 @@ async function show3D() {
 		board.unmount(); // Frees whatever it made before it threw
 		rendererState.state.container.remove();
 		rendererState.state.container = null;
-		showStatus("view", "3D board couldn't start. Staying on 2D.", MESSAGE_TIME);
+		showStatus("view", t("3D board couldn't start. Staying on 2D."), MESSAGE_TIME);
 		return show2D();
 	}
 	rendererState.state.board3D = board;

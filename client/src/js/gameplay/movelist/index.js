@@ -5,6 +5,8 @@
  *	saved moves when a game loads (setMoves) & gets each new one as it's played (addMove), only GET /game/:gameId sends the whole list.
  *	renderBoard() places it (placeMoveList) in the free space next to the board or under the bottom tray, it's HTML over the canvas.
  *	Keyboard: opening it with a key moves focus to the newest move, Up, Down, Home & End move between the rows, Up or Down past the ends goes back to the toggle, Escape closes it & gives focus to the toggle, Left & Right leave the panel (pages/utils/nav.js)
+ *	Friend games with chat (#107): a second tab, Chat, shows the chat pane in the same panel (chat/index.js fills it). The toggle is the Moves tab & keeps the
+ *	collapse. With no room next to the board the chat opens as a sheet along the page's bottom instead (setSheet, from the menu's Chat item)
  *
  */
 
@@ -14,7 +16,8 @@
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE EVALUATION BAR TAKES NEXT TO THE BOARD
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
-const { itemForKey, arrowKey } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY
+const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
+const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
@@ -22,6 +25,9 @@ const statusArea = document.getElementById("gameStatus"); // THE PANEL LINES UP 
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
 const openingDisplay = document.getElementById("openingDisplay"); // THE GAME'S OPENING
 const gameInfo = document.getElementById("gameInfo"); // HOLDS THOSE TWO, THE PANEL STAYS ABOVE IT
+const chatTab = document.getElementById("chatTab"); // THE CHAT'S TAB, HIDDEN UNTIL chat/index.js STARTS IT
+const chatPane = document.getElementById("chatPane"); // THE CHAT, THE OTHER TAB'S PANE
+const chatInput = document.getElementById("chatInput"); // WHILE IT HAS FOCUS A PHONE'S KEYBOARD IS UP: THE PANEL STAYS PUT
 
 const COLLAPSED_KEY = "MOVE_LIST"; // localStorage: "closed" WHEN THE PLAYER COLLAPSED IT, GUESTS TOO
 const GAP = 8; // SPACE BETWEEN THE PANEL & WHAT'S NEXT TO IT (PX)
@@ -36,6 +42,10 @@ let placedFor = null; // THE BOARD SIZE THE PANEL WAS LAST PLACED FOR
 let currentPly = null; // THE REPLAY'S MOVE ON THE BOARD (setCurrentPly), null IN A LIVE GAME & AT THE START
 let selectMove = null; // THE REPLAY'S JUMP TO A MOVE (onMoveSelect), null IN A LIVE GAME
 let opening = null; // THE GAME'S OPENING { eco, name } (showOpening), THE 3D ROOM'S MONITOR SHOWS IT TOO
+let placedWidth = null; // THE PAGE WIDTH THE PANEL WAS LAST PLACED FOR
+let sheet = false; // THE CHAT IS OPEN AS A SHEET ALONG THE PAGE'S BOTTOM (setSheet)
+let hiddenBeforeSheet = true; // THE PANEL'S hidden BEFORE THE SHEET OPENED, PUT BACK WHEN IT CLOSES
+let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
 
 /* ---------------------------------------------------------------- */
 // Moves
@@ -134,7 +144,7 @@ export function onMoveSelect(handler) {
  * @param  {[boolean]} collapsed
  */
 function setCollapsed(collapsed) {
-	rowList.hidden = collapsed;
+	rowList.hidden = collapsed || !chatPane.hidden; // THE CHAT TAB'S PANE IS SHOWING: THE ROWS WAIT
 	toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
 	if (!collapsed) { scrollToNewest(); } // HIDDEN ROWS CAN'T SCROLL
 }
@@ -143,9 +153,15 @@ function setCollapsed(collapsed) {
  * @description Reads the saved collapsed setting when the game starts
  */
 export function loadMoveList() {
-	let collapsed = false;
-	try { collapsed = localStorage.getItem(COLLAPSED_KEY) == "closed"; } catch { } // STORAGE BLOCKED (PRIVATE MODE)
-	setCollapsed(collapsed);
+	setCollapsed(savedCollapsed());
+}
+
+/**
+ * @description The saved collapsed setting
+ * @return {[boolean]} collapsed
+ */
+function savedCollapsed() {
+	try { return localStorage.getItem(COLLAPSED_KEY) == "closed"; } catch { return false; } // STORAGE BLOCKED (PRIVATE MODE)
 }
 
 /**
@@ -162,6 +178,7 @@ function saveCollapsed(collapsed) {
  */
 function handleMoveListToggle(e) {
 	e.stopPropagation();
+	if (!chatPane.hidden) { return selectTab(false); } // ON THE CHAT TAB: BACK TO THE MOVES
 	const collapsed = !rowList.hidden;
 	saveCollapsed(collapsed);
 	if (!collapsed && e.detail === 0) { rowList.lastElementChild?.focus(); } // A MOUSE OR FINGER'S CLICK COUNTS FROM 1
@@ -171,7 +188,7 @@ function handleMoveListToggle(e) {
  * @description Escape closes the open panel & gives focus to the toggle, stopped so an open menu stays as it is. Up, Down, Home & End move between the rows
  */
 function handlePanelKey(e) {
-	if (rowList.hidden) { return; }
+	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
 	const key = arrowKey(e); // W, A, S & D ARE THE ARROWS
 	if ((key == "ArrowLeft" || key == "ArrowRight") && rowList.contains(document.activeElement)) { toggleBtn.focus(); } // THE PANEL'S STOP IS ITS TOGGLE, THE PAGE'S KEYS MOVE ON FROM THERE
 	if (e.key == "Escape") {
@@ -190,6 +207,81 @@ function handlePanelKey(e) {
 export function addMoveListListeners() {
 	toggleBtn.addEventListener("click", handleMoveListToggle);
 	panel.addEventListener("keydown", handlePanelKey);
+	chatInput.addEventListener("blur", function () { game.refresh = true; }); // placeMoveList SKIPPED WHILE IT HAD FOCUS (THE PHONE'S KEYBOARD): PLACED AGAIN NOW
+}
+
+/* ---------------------------------------------------------------- */
+// Chat Tab
+/* ---------------------------------------------------------------- */
+/**
+ * @description Shows the moves or the chat. The Moves tab comes back as the player left it (the saved collapse), the collapse is only the Moves tab's
+ * @param  {[boolean]} chat [true: the chat pane]
+ */
+function selectTab(chat) {
+	chatPane.hidden = !chat;
+	toggleBtn.setAttribute("aria-selected", chat ? "false" : "true");
+	chatTab.setAttribute("aria-selected", chat ? "true" : "false");
+	if (chat) {
+		rowList.hidden = true;
+		chatOpened?.();
+	} else {
+		setCollapsed(savedCollapsed());
+	}
+}
+
+/**
+ * @description The Chat tab's click, stopped so the menu stays as it is (a click away closes it, pages/utils/nav.js)
+ */
+function handleChatTab(e) {
+	e.stopPropagation();
+	selectTab(true);
+}
+
+/**
+ * @description Shows the Chat tab, chat/index.js calls this when a friend game's chat starts
+ * @param  {[function]} onOpen [the chat pane came on screen]
+ */
+export function showChatTab(onOpen) {
+	if (!chatOpened) { chatTab.addEventListener("click", handleChatTab); }
+	chatOpened = onOpen;
+	chatTab.hidden = false;
+}
+
+/**
+ * @description Hides the Chat tab & its pane & closes the sheet (stopChat)
+ */
+export function hideChatTab() {
+	setSheet(false);
+	chatTab.hidden = true;
+	if (!chatPane.hidden) { selectTab(false); }
+}
+
+/**
+ * @description Is the chat on screen (the open sheet, or its pane in a panel that's shown, not moved to the 3D monitor)?
+ * @return {[boolean]} shown
+ */
+export function chatOnScreen() {
+	return chatShowing({ sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor") });
+}
+
+/**
+ * @description Opens or closes the chat as a sheet along the page's bottom (css/style.css .sheet): the menu's Chat item, when the
+ * panel has no room next to the board or is on the 3D monitor. Closed, the panel goes back where it was & is placed again
+ * @param  {[boolean]} open
+ */
+export function setSheet(open) {
+	if (open == sheet) { return; }
+	sheet = open;
+	if (open) { hiddenBeforeSheet = panel.hidden; }
+	panel.classList.toggle("sheet", open);
+	if (open) {
+		panel.hidden = false;
+		selectTab(true);
+	} else {
+		panel.hidden = hiddenBeforeSheet;
+		placedFor = null; // PLACED FOR THE PAGE AS IT IS NOW,
+		game.refresh = true; // ON THE NEXT FRAME
+	}
 }
 
 /* ---------------------------------------------------------------- */
@@ -285,8 +377,10 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
  */
 export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
 	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()}`;
-	if (size == placedFor) { return; }
+	if (size == placedFor || sheet) { return; } // THE SHEET STAYS UNTIL IT'S CLOSED
+	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
 	placedFor = size;
+	placedWidth = game.cw;
 	const spot = findSpot(xBoardStart, yBoardStart, boardHeight);
 	panel.hidden = !spot;
 	if (!spot) { return; }

@@ -17,6 +17,10 @@ const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL T
 for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // THE LEVELS IN server/utils/ai.js (LEVELS): THEIR ELO, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
 const DEFAULT_LEVEL = 1300;
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
+const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE CHAT MESSAGE (#107)
+const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST: 200 x 200 STAYS WELL UNDER A DYNAMODB ITEM'S 400 KB
+const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // SENT WITH ONE PRESS, ALL A "QUICK MESSAGES ONLY" PLAYER SENDS OR SEES (#111)
+const REPORT_REASONS = ["abuse", "spam", "cheating", "other"]; // #110
 const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
 
 /* ---------------------------------------------------------------- */
@@ -137,6 +141,23 @@ function overdue(gameData) {
 	return gameOpen(gameData) && !gamePending(gameData) && !!gameData.move_deadline && Number(gameData.move_deadline.N) * 1000 <= Date.now();
 }
 
+const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
+const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
+const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
+const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
+const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
+
+/**
+ * @description When a game's deadline warning is due: its lead before move_deadline. Only an open friend chess game with a time limit has one
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} warnAt [epoch seconds, null when there's nothing to warn about]
+ */
+function deadlineWarnAt(gameData) {
+	if (!gameData?.move_deadline?.N || isAiGame(gameData) || gameData.mode?.S == "cards" || gamePending(gameData) || !gameOpen(gameData)) { return null; }
+	const lead = DEADLINE_WARN_LEAD[startParams(gameData).days_per_move];
+	return lead ? Number(gameData.move_deadline.N) - lead : null;
+}
+
 /**
  * @description Who wins when the player to move runs out of time: the other side, or nobody when that side can't checkmate
  * (only a king, or a king & one bishop or knight, the usual rule for insufficient material on time)
@@ -164,25 +185,53 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
  * @param  {[string]} fen [the checked set position (checkStartFen), false for the standard position]
  * @param  {[number]} takebacks [0 turns friend game takebacks off, anything else leaves the limit (MAX_TAKEBACKS)]
  * @param  {[number]} daysPerMove [1, 3 or 7 days to make each move, anything else is no limit]
- * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit) }]
+ * @param  {[number]} spectators [0 turns watching a friend game off (#104), anything else leaves it on]
+ * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit),
+ * spectators (only when off: 0) }]
  */
-function newStartParams(color, fen, takebacks, daysPerMove) {
+function newStartParams(color, fen, takebacks, daysPerMove, spectators) {
 	let params = { color: isColor(color) ? color : "random" };
 	if (fen) { params.fen = fen; }
 	if (takebacks === 0) { params.takebacks = 0; }
 	if (DAYS_PER_MOVE.includes(daysPerMove)) { params.days_per_move = daysPerMove; }
+	if (spectators === 0) { params.spectators = 0; }
 	return params;
 }
 
 /**
  * @description A game's saved start settings, games from before start_params are random from the standard position
  * @param  {[object]} gameData [game item]
- * @return {[object]} params [{ color, fen, takebacks, days_per_move }]
+ * @return {[object]} params [{ color, fen, takebacks, days_per_move, spectators }]
  */
 function startParams(gameData) {
 	let params = {};
 	try { params = JSON.parse(gameData.start_params?.S || "{}"); } catch { }
-	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move);
+	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators);
+}
+
+const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
+
+/**
+ * @description True for a game signed in players who aren't in it may watch (#104): a friend chess game that was accepted & whose inviter
+ * left spectators on, while it's going and for WATCH_AFTER_END after it ends (a finished game with no ended_at never). Never an AI game,
+ * a Chess Cards game or an invite
+ * @param  {[object]} gameData [game item]
+ * @param  {[number]} now [epoch milliseconds]
+ * @return {[boolean]} watchable
+ */
+function watchable(gameData, now = Date.now()) {
+	if (isAiGame(gameData) || gameData.mode?.S == "cards" || gamePending(gameData) || startParams(gameData).spectators === 0) { return false; }
+	return gameOpen(gameData) || (!!gameData.ended_at?.N && now / 1000 - Number(gameData.ended_at.N) <= WATCH_AFTER_END);
+}
+
+/**
+ * @description True for a game whose two players can chat (#107): a friend chess game that was accepted, while it's going & after it ends
+ * ("good game"). Never an AI game, a Chess Cards game or an invite
+ * @param  {[object]} gameData [game item]
+ * @return {[boolean]} allowed
+ */
+function chatAllowed(gameData) {
+	return !!gameData && !isAiGame(gameData) && gameData.mode?.S != "cards" && !gamePending(gameData);
 }
 
 /**
@@ -250,4 +299,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };

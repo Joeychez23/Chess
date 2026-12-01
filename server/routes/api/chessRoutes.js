@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitAnalysis } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitAnalysis, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -33,6 +33,11 @@ const {
 	declineGame,
 	getUserGames,
 	getRatings,
+	getWatchGame,
+	getLiveGames,
+	getChat,
+	reportGame,
+	blockOpponent,
 } = require('../../controllers/chess/index.js');
 
 // The player is whoever is signed in (req.user). Guests can only play their AI game (the one in their guest_game
@@ -46,6 +51,10 @@ router.route('/game').post(optionalAuth, limitNewGames, newGame);
 
 // /api/chess/game/:gameId: the board and the player's color
 router.route('/game/:gameId').get(optionalAuth, getGame);
+
+// /api/chess/game/:gameId/watch: a friend game for anyone signed in, from white's side with names only (403 when it can't be
+// watched: spectators off, an AI or card game, an invite)
+router.route('/game/:gameId/watch').get(requireAuth, getWatchGame);
 
 // /api/chess/game/:gameId/pgn: the game as a PGN file, the game menu's Download PGN
 router.route('/game/:gameId/pgn').get(optionalAuth, getPgn);
@@ -100,6 +109,20 @@ router.route('/game/:gameId/decline').post(requireAuth, declineGame);
 // /api/chess/game/:gameId/ratings: both players' ratings for the game menu (friend games), and this game's rating
 // change once it's over
 router.route('/game/:gameId/ratings').get(requireAuth, getRatings);
+
+// /api/chess/game/:gameId/chat: a friend game's messages and both players' chat settings, for its players (403 "Chat is off"
+// while chat is switched off). Messages are sent over the socket ("chat")
+router.route('/game/:gameId/chat').get(requireAuth, getChat);
+
+// /api/chess/game/:gameId/report: reports the other player or one of their messages (block: true blocks them too). 429 past
+// 5 reports in 10 minutes
+router.route('/game/:gameId/report').post(requireAuth, limitReports, reportGame);
+
+// /api/chess/game/:gameId/block: blocks the other player of a friend game, both Homes redraw
+router.route('/game/:gameId/block').post(requireAuth, limitFriends, blockOpponent);
+
+// /api/chess/live: the friend games being played that can be watched, newest move first, names only
+router.route('/live').get(requireAuth, getLiveGames);
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);
