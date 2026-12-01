@@ -10,15 +10,14 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const path = require("path");
 const { readSessionUser } = require("../middleware/auth.js");
+const { sendPage } = require("./pageController.js");
 const { retrieveProfile, retrieveLeaderboard } = require("../dataClient.js");
 const { userPlayerId, reply } = require("./chess/index.js");
 const { gameSummary } = require("./chess/chess.shapers.js");
 const { checkUsername } = require("../utils/username.js");
 const { ratingSummary } = require("../utils/rating.js");
 
-const BUILD_DIR = path.join(__dirname, "../../client/dist"); // SAME FOLDER pageController.js SENDS ITS PAGES FROM
 const NO_PLAYER = "No player has that username";
 const DELETED_NAME = "Deleted player"; // The data service's name for a deleted account in their friend games (db.prune.js), their id stays
 
@@ -102,7 +101,7 @@ async function getLeaderboard(req, res) {
  */
 function profilePage(req, res) {
 	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
-	return res.sendFile(path.join(BUILD_DIR, "profile.html"));
+	return sendPage(res, "profile.html");
 }
 
 /**
@@ -110,7 +109,7 @@ function profilePage(req, res) {
  */
 function leaderboardPage(req, res) {
 	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
-	return res.sendFile(path.join(BUILD_DIR, "leaderboard.html"));
+	return sendPage(res, "leaderboard.html");
 }
 
 

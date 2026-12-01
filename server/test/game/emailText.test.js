@@ -33,8 +33,8 @@ test("both parts hold the game link and the unsubscribe link", () => {
 	for (const event of ["invite", "turn", "deadline"]) {
 		const { text, html } = emailFor(event, details);
 		for (const part of [text, html]) {
-			assert.ok(part.includes("https://chess.test/play/game-1"), `${event}: ${part}`);
-			assert.ok(part.includes("https://chess.test/unsubscribe?t=abc.def"), `${event}: ${part}`);
+			assert.ok(part.includes(details.gameUrl), `${event}: ${part}`);
+			assert.ok(part.includes(details.unsubscribeUrl), `${event}: ${part}`);
 			assert.ok(part.includes("Open the game"), `${event}: ${part}`);
 		}
 		assert.ok(text.includes(notifyLine(event, details)));

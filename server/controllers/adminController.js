@@ -10,13 +10,12 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const path = require("path");
 const config = require("../config");
 const { readSessionUser } = require("../middleware/auth.js");
+const { sendPage } = require("./pageController.js");
 const { retrieveReports } = require("../dataClient.js");
 const { userPlayerId, reply } = require("./chess/index.js");
 
-const BUILD_DIR = path.join(__dirname, "../../client/dist"); // SAME FOLDER pageController.js SENDS ITS PAGES FROM
 
 /**
  * @description Whether a session user is an admin
@@ -58,7 +57,7 @@ function reportsPage(req, res) {
 	const user = readSessionUser(req);
 	if (!user) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/reports")}`); }
 	if (!isAdmin(user)) { return res.redirect("/"); }
-	return res.sendFile(path.join(BUILD_DIR, "reports.html"));
+	return sendPage(res, "reports.html");
 }
 
 
