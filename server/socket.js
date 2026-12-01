@@ -9,6 +9,8 @@
  *  Spectators (watch-game, any signed in player on a game that can be watched) are in the game's watch room ("watch:<game_id>"): they hear the same events
  *  without the players' ids & never cause "player-left" or "player-back". Both rooms hear "watchers" (how many players are watching) when one comes or goes.
  *  A tab is in one game's room at a time, as a player or a spectator
+ *  Chat (#107): a player's "chat" is cleaned (utils/chatFilter.js), flood limited (utils/chatLimits.js), saved through the data service & sent as "chat"
+ *  to the game's room only, the sender's tabs included. Never to the watch room: spectators don't see chat
  *  Every socket is also in its player's room ("player:<player_id>"): Home gets "games" when an invite or friend game changes & "friends" when a friend request or friend changes
  *  The access token is only read in the handshake, so a socket is closed when that token runs out, & every socket of a player
  *  is closed when they log out or delete their data (#298). The client re-ups the session & connects again (client/src/js/socket)
@@ -23,12 +25,15 @@ const { Server } = require("socket.io");
 const cookieParser = require("cookie-parser");
 const config = require("./config");
 const { readSession } = require("./middleware/auth.js");
-const { retrieveGame, retrieveWatchGame, withRequest } = require("./dataClient.js");
+const { retrieveGame, retrieveWatchGame, sendChat, withRequest } = require("./dataClient.js");
+const { cleanChat } = require("./utils/chatFilter.js");
+const { createChatLimits } = require("./utils/chatLimits.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout'S LONGEST WAIT (ms)
 
 let io = null;
+let chatLimits = createChatLimits(); // PER PLAYER, ACROSS THEIR TABS (ONE SERVER PROCESS)
 
 /* ---------------------------------------------------------------- */
 // Init Socket
@@ -63,6 +68,7 @@ function initSocket(server) {
 		socket.join(`player:${socket.data.playerId}`); // HOME'S "games" (emitToPlayer)
 		socket.on("join-game", (gameId, ack) => joinGame(socket, gameId, ack));
 		socket.on("watch-game", (gameId, ack) => watchGame(socket, gameId, ack));
+		socket.on("chat", (gameId, text, ack) => sendChatMessage(socket, gameId, text, ack));
 	});
 
 	return io;
@@ -174,6 +180,49 @@ async function watchGame(socket, gameId, ack) {
 		console.log(err);
 		return ack({ status: 500, message: "Watch failed" });
 	}
+}
+
+/* ---------------------------------------------------------------- */
+// Chat
+/* ---------------------------------------------------------------- */
+/**
+ * @description Sends a player's chat message to their game. Only a socket in the game's room (a player, join-game checked it) can send.
+ * The data service owns who may chat (settings, blocks, chatAllowed); nothing refused is saved or sent
+ * @param  {[object]} socket [player's socket]
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} text [what they typed]
+ * @param  {[function]} ack [answers the client: { status, message }: 200 | 400 empty or too long | 401 | 403 chat off, not in the game | 429 flood]
+ */
+async function sendChatMessage(socket, gameId, text, ack) {
+	if (typeof ack != "function") { return; }
+	try { // EVERYTHING HERE IS CLIENT INPUT: NOTHING MAY THROW OUT OF AN ASYNC HANDLER (AN UNHANDLED REJECTION KILLS THE PROCESS)
+		if (typeof gameId != "string" || !gameId) { return ack({ status: 400, message: "Invalid game id" }); }
+		if (!config.chatEnabled) { return ack({ status: 403, message: "Chat is off" }); }
+		if (!socket.rooms.has(`game:${gameId}`)) { return ack({ status: 403, message: "Player is not in this game" }); }
+		if (Date.now() >= socket.data.expiresAt) { return ack({ status: 401, message: "SESSION EXPIRED" }); }
+		const cleaned = cleanChat(text);
+		if (cleaned.status) { return ack({ status: cleaned.status, message: cleaned.message }); }
+		const limited = chatLimits.check(socket.data.playerId, cleaned.text);
+		if (limited) { return ack(limited); }
+
+		const response = await withRequest(socket.request, () => sendChat(gameId, cleaned.text));
+		if (response.status != 200) { return ack({ status: response.status, message: response.message }); }
+		const { color, at, text: saved } = response.chat;
+		io.to(`game:${gameId}`).emit("chat", { game_id: gameId, color, at, text: saved }); // NOT emitToGame: THAT ALSO REACHES THE WATCH ROOM
+		return ack({ status: 200, message: "Sent" });
+	} catch (err) {
+		if (err.name == "SessionExpired") { return ack({ status: 401, message: "SESSION EXPIRED" }); }
+		if (err.name == "DataServiceDown") { console.error(err.message); return ack({ status: 503, message: "Try again in a moment" }); }
+		console.log(err);
+		return ack({ status: 500, message: "Chat failed" });
+	}
+}
+
+/**
+ * @description Forgets every player's chat flood limits (between tests)
+ */
+function resetChatLimits() {
+	chatLimits = createChatLimits();
 }
 
 /**
@@ -312,4 +361,4 @@ function disconnectPlayer(playerId) {
 }
 
 
-module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, isOnline, isInGameRoom, disconnectPlayer };
+module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, isOnline, isInGameRoom, disconnectPlayer, resetChatLimits };

@@ -70,7 +70,7 @@ async function searchUsernames(prefix) {
  * they're read again & the change made again
  * @param  {[string]} userId [the requester]
  * @param  {[string]} otherId [the other player, never the requester]
- * @param  {[function]} change [(mine, theirs) => edits both { friends, sent, received }, or answers { status, message } to refuse.
+ * @param  {[function]} change [(mine, theirs) => edits both { friends, sent, received, blocked }, or answers { status, message } to refuse.
  * It can run more than once]
  * @return {[object]} response [{ status: 200, message } | the refusal | { status: 404 } (a row is gone) | { status: 500 } (lost every try)]
  */
@@ -98,10 +98,22 @@ async function changeFriends(userId, otherId, change) {
  * @description A row's friend_lists, a JSON string like its game lists. It's one attribute, so a save can check nothing in it changed.
  * Older rows have none
  * @param  {[object]} userData [user row, undefined = no row]
- * @return {[object]} lists [{ friends, sent, received }, arrays of player ids]
+ * @return {[object]} lists [{ friends, sent, received, blocked }, arrays of player ids. Rows saved before blocks (#111) read blocked: []]
  */
 function readFriendLists(userData) {
-	return userData?.friend_lists ? JSON.parse(userData.friend_lists.S) : { friends: [], sent: [], received: [] };
+	return { friends: [], sent: [], received: [], blocked: [], ...(userData?.friend_lists ? JSON.parse(userData.friend_lists.S) : {}) };
+}
+
+/**
+ * @description Whether either player has blocked the other (#111): no chat, request, invite, challenge link or rematch between them.
+ * Both rows are read consistent, so a block made a moment ago counts
+ * @param  {[string]} userId [a player]
+ * @param  {[string]} otherId [the other player]
+ * @return {[boolean]} blocked
+ */
+async function blockedEither(userId, otherId) {
+	const [user, other] = await Promise.all([dbUsers.retrieveUser(userId, true), dbUsers.retrieveUser(otherId, true)]);
+	return readFriendLists(user.user_data).blocked.includes(otherId) || readFriendLists(other.user_data).blocked.includes(userId);
 }
 
 /**
@@ -131,8 +143,8 @@ function saveFriendLists(userData, lists) {
 /**
  * @description A player's friends & requests with each one's current username (a rename shows straight away). A row that's gone isn't listed
  * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @return {[object]} response [{ status: 200, friends, sent, received, message },
- * each list [{ player_id, username }] sorted by name, ignoring capitals. A friend also has watch_game_id: their open friend game when it can be
+ * @return {[object]} response [{ status: 200, friends, sent, received, blocked, message },
+ * each list [{ player_id, username }] sorted by name, ignoring capitals, except blocked: [{ username }] (no ids, the browser unblocks by name). A friend also has watch_game_id: their open friend game when it can be
  * watched, else null (db.watch.js)]
  */
 async function retrieveFriends(userId) {
@@ -141,11 +153,14 @@ async function retrieveFriends(userId) {
 	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
 	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
 	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)));
+	const blockedRows = await batchReadPlayers(lists.blocked); // ITS OWN BATCH GET: THE ONE ABOVE CAN ALREADY HOLD 100 KEYS
+	const blockedNames = new Map([...blockedRows].map(([id, row]) => [id, row.username.S]));
 	return {
 		status: 200,
 		friends: namedPlayers(lists.friends, names).map((friend) => ({ ...friend, watch_game_id: watchIds[friend.player_id] })),
 		sent: namedPlayers(lists.sent, names),
 		received: namedPlayers(lists.received, names),
+		blocked: namedPlayers(lists.blocked, blockedNames).map(({ username }) => ({ username })),
 		message: `Retrieved friends: ${userId}`
 	};
 }
@@ -204,6 +219,8 @@ module.exports = {
 	findUsername,
 	searchUsernames,
 	changeFriends,
+	readFriendLists,
+	blockedEither,
 	retrieveFriends,
 	leaveFriends
 };

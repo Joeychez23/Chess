@@ -8,6 +8,7 @@
 const router = require('express').Router()
 const { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage } = require('../controllers/pageController.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
+const { reportsPage } = require('../controllers/adminController.js')
 
 // PAGES: THE SERVER PICKS THE .html FILE (client/dist) FOR THE URL, THE CLIENT MOVES BETWEEN THEM WITH window.location.href
 
@@ -28,6 +29,8 @@ router.route('/settings').get(settingsPage);     // /settings      -> SIGNED IN 
 router.route('/u/:username').get(profilePage);  // /u/:username   -> SIGNED IN -> profile.html (A PLAYER'S RATING, RECORD, RATING HISTORY & RECENT GAMES), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/leaderboard').get(leaderboardPage); // /leaderboard -> SIGNED IN -> leaderboard.html (THE TOP RATED PLAYERS), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/reports').get(reportsPage);      // /reports       -> AN ADMIN (ADMIN_PLAYER_IDS) -> reports.html (CHAT REPORTS, READ-ONLY), ANYONE ELSE SIGNED IN -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/login').get(loginPage);          // /login         -> SIGNED OUT -> login.html, SIGNED IN -> ?returnTo= OR HOME
 

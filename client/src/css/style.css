@@ -393,8 +393,18 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-#moveListToggle {
+#moveListTabs { /* THE TABS & THE SHEET'S CLOSE */
 	flex: none;
+	display: flex;
+}
+
+#moveListTablist { /* THE MOVES TAB (THE TOGGLE) & THE CHAT TAB. WITHOUT CHAT ONLY THE TOGGLE, AS WIDE AS THE PANEL */
+	flex: 1 1 auto;
+	display: flex;
+}
+
+#moveListToggle {
+	flex: 1 1 auto;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -461,6 +471,270 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 #moveListRows span:first-child {
 	color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- */
+/* Chat (gameplay/chat/index.js), the move list panel's second tab */
+/* ---------------------------------------------------------------- */
+
+#moveListToggle[aria-selected="false"] { /* ON THE CHAT TAB: THE MOVES TAB IS QUIET & HAS NO ARROW */
+	color: var(--muted);
+}
+
+#moveListToggle[aria-selected="false"]::after {
+	content: none;
+}
+
+#chatTab,
+#chatClose {
+	flex: none;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 12px;
+	border: none;
+	background: none;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+#chatTab[aria-selected="true"] {
+	color: inherit;
+	box-shadow: inset 0 -2px 0 var(--gold);
+}
+
+#chatUnread,
+#optChatUnread { /* THE OPPONENT'S MESSAGES NOT SEEN YET, EMPTY AT NONE */
+	color: var(--gold);
+}
+
+#chatTab:focus-visible,
+#chatClose:focus-visible,
+#chatPane button:focus-visible,
+#chatInput:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+#chatTab[hidden],
+#chatClose[hidden],
+#chatPane[hidden],
+#chatMenuList[hidden] {
+	display: none;
+}
+
+#chatPane {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 0 8px 8px;
+	font-size: 12px;
+}
+
+#chatHeader {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+}
+
+#chatOpponent {
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--font-label);
+	font-weight: 700;
+}
+
+#chatPane button {
+	min-height: 32px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 8px;
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 11.5px;
+	cursor: pointer;
+}
+
+#chatPane button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+#chatMenuList { /* MUTE, REPORT PLAYER & BLOCK, UNDER THE ... BUTTON */
+	position: absolute;
+	z-index: 1;
+	top: 100%;
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 4px;
+	border-radius: 8px;
+	background-color: var(--walnut);
+}
+
+#chatRows {
+	flex: 1 1 auto;
+	min-height: 48px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	touch-action: pan-y;
+	list-style: none;
+}
+
+#chatRows li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px;
+	padding: 2px 0;
+	line-height: 18px;
+}
+
+#chatRows .chatWho {
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-weight: 700;
+}
+
+#chatRows .theirs .chatWho {
+	color: var(--gold);
+}
+
+#chatRows .chatText {
+	min-width: 0;
+	overflow-wrap: anywhere; /* A LONG WORD OR LINK WRAPS, NEVER CUT OFF */
+	white-space: pre-wrap;
+}
+
+#chatRows .chatReportMessage {
+	min-height: 24px;
+	padding: 0 6px;
+	font-size: 10.5px;
+}
+
+#chatNote {
+	margin: 0;
+	color: var(--muted);
+}
+
+#chatNote:empty {
+	display: none;
+}
+
+#chatQuick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+#chatForm {
+	display: flex;
+	gap: 4px;
+}
+
+#chatInput {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 32px;
+	box-sizing: border-box;
+	padding: 0 8px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 8px;
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	font-size: 16px; /* 16PX: iOS DOESN'T ZOOM IN WHEN IT TAKES FOCUS */
+}
+
+#moveList.sheet { /* NO ROOM NEXT TO THE BOARD (OR THE PANEL IS ON THE 3D MONITOR): THE MENU'S CHAT ITEM OPENS IT ALONG THE PAGE'S BOTTOM, ON TOP OF A PHONE'S KEYBOARD (chat/index.js --chat-sheet-bottom) */
+	z-index: 18; /* ABOVE THE BOARD'S HTML, UNDER THE MENU (19) */
+	left: 0 !important; /* !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
+	right: 0;
+	top: auto !important;
+	bottom: var(--chat-sheet-bottom, 0px);
+	width: auto !important;
+	max-width: none;
+	max-height: 60vh !important;
+	height: 60vh;
+	border-radius: 14px 14px 0 0;
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+#moveList.sheet[data-on-monitor] { /* 3D: THE PANEL IS ON THE MONITOR, THE SHEET STILL SHOWS */
+	display: flex !important;
+}
+
+#chatReport { /* REPORT A MESSAGE OR THE PLAYER */
+	width: min(320px, calc(100vw - 32px));
+	box-sizing: border-box;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 14px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 13px;
+}
+
+#chatReport::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+
+#chatReportForm {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+#chatReportTitle {
+	margin: 0;
+	font-weight: 700;
+}
+
+#chatReport fieldset {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	border: none;
+	padding: 0;
+}
+
+#chatReportNote {
+	box-sizing: border-box;
+	width: 100%;
+	border-radius: 8px;
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	font-size: 16px;
+}
+
+#chatReportButtons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+#chatReport button {
+	min-height: 44px;
+	padding: 0 12px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 8px;
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	font-family: var(--font-label);
+	cursor: pointer;
 }
 
 /* ---------------------------------------------------------------- */

@@ -1,8 +1,9 @@
 /*
  *  index.js  --  chess frontend
  *	Settings Page (/settings, signed in)
- *	Seven boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
- *	Default start settings (what Home's dropdowns start on), User Experience (Chess Cards' status display, cards/statusPref.js), Friends & Closed games (placeholders for now)
+ *	Eight boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
+ *	Default start settings (what Home's dropdowns start on), User Experience (Chess Cards' status display, cards/statusPref.js, & the chat setting), Friends (a link Home),
+ *	Blocked players (each with Unblock), Closed games (a placeholder for now)
  *	and Delete my account (deletes the Auth0 login, forfeits & cancels everything, deletes the user_db row & frees the username, then signs out)
  *
  */
@@ -15,7 +16,7 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 const { InternalAuth } = require("../../auth/index.js");
-const { getUserGameData, saveSettings, saveUsername, deleteUserData, request } = require("../../gameplay/validate/index.js");
+const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js), THE GAME LISTS & SAVED SETTINGS
@@ -38,6 +39,11 @@ const settingsNote = document.getElementById("settingsNote"); // "SAVED", OR WHY
 const statusDisplaySelect = document.getElementById("statusDisplay"); // USER EXPERIENCE: EFFECTS OR BADGES
 const saveUxBtn = document.getElementById("saveUx");
 const uxNote = document.getElementById("uxNote"); // "SAVED", OR WHY IT WASN'T
+const chatSelect = document.getElementById("chatSetting"); // USER EXPERIENCE: CHAT ON, QUICK OR OFF, SAVED ON CHANGE
+const chatSettingNote = document.getElementById("chatSettingNote"); // "SAVED", OR WHY IT WASN'T
+const noBlocked = document.getElementById("noBlocked"); // "LOADING...", "YOU HAVEN'T BLOCKED ANYONE" OR THE NO-ANSWER TEXT
+const blockedList = document.getElementById("blockedList"); // ONE ROW PER BLOCKED NAME, EACH WITH UNBLOCK
+const blockedNote = document.getElementById("blockedNote"); // WHY AN UNBLOCK DIDN'T GO THROUGH
 const deleteDataBtn = document.getElementById("deleteData");
 const deleteNote = document.getElementById("deleteNote"); // "PRESS AGAIN TO DELETE", OR WHY IT DIDN'T
 
@@ -53,6 +59,7 @@ startLogoutButtons(auth); // LOGOUT IN THE MENU & SIGN OUT ARE A POST (#332)
 usernameForm.addEventListener("submit", handleSaveUsername); // SAVE BUTTON & ENTER IN THE FIELD
 saveSettingsBtn.addEventListener("click", handleSaveSettings);
 saveUxBtn.addEventListener("click", handleSaveUx);
+chatSelect.addEventListener("change", handleSaveChat);
 deleteDataBtn.addEventListener("click", handleDeleteData);
 
 startSettings();
@@ -74,7 +81,7 @@ async function startSettings() {
 		accountEmail.innerText = sessionUser.email;
 	}
 	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
-	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded)]);
+	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded), loadBlocked()]);
 }
 
 /**
@@ -91,6 +98,17 @@ async function loadSettings(playerId, levelsLoaded) {
 	aiColorSelect.value = gameData.settings.ai_color;
 	friendColorSelect.value = gameData.settings.friend_color;
 	statusDisplaySelect.value = gameData.settings.status_display === "badges" ? "badges" : "effects"; // AN OLDER SERVER SENDS NONE: THE DEFAULT
+	chatSelect.value = chatValue(gameData.settings.chat);
+	chatSelect.dataset.saved = chatSelect.value; // A REFUSED CHANGE GOES BACK TO IT
+}
+
+/**
+ * @description The chat select's value for a saved chat setting
+ * @param  {[string]} chat [settings.chat: "on", "quick" or "off"; an older server sends none]
+ * @return {[string]} value ["quick" or "off" as saved, anything else "on" (the default)]
+ */
+function chatValue(chat) {
+	return chat === "quick" || chat === "off" ? chat : "on";
 }
 
 /* ---------------------------------------------------------------- */
@@ -171,6 +189,75 @@ async function handleSaveUx(e) {
 	const response = await request(`${USER_URL}/settings/status-display`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status_display: statusDisplaySelect.value }) });
 	uxNote.innerText = response?.status == 200 ? "Saved. Your next card game shows it." : response?.status == 429 ? "Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes." : "Couldn't save, try again"; // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
 	saveUxBtn.disabled = false;
+}
+
+/**
+ * @description Saves the chat setting as soon as it's picked (PUT /api/user/settings/chat), only that field. A refusal puts the select back on the saved value
+ */
+async function handleSaveChat() {
+	const chat = chatSelect.value;
+	chatSelect.disabled = true; // ONE SAVE AT A TIME
+	chatSettingNote.innerText = "";
+	const response = await request(`${USER_URL}/settings/chat`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat }) });
+	if (response?.status == 200) {
+		chatSelect.value = chatValue(response.settings?.chat ?? chat);
+		chatSettingNote.innerText = "Saved. Your games use it now.";
+	} else {
+		chatSelect.value = chatSelect.dataset.saved || "on";
+		chatSettingNote.innerText = response?.status == 429 ? "Too many changes. Try again in a few minutes." : "Couldn't save, try again";
+	}
+	chatSelect.dataset.saved = chatSelect.value;
+	chatSelect.disabled = false;
+}
+
+/* ---------------------------------------------------------------- */
+// Blocked Players
+/* ---------------------------------------------------------------- */
+/**
+ * @description Lists the blocked players from GET /api/user/friends (blocked: [{ username }]), each with Unblock
+ */
+async function loadBlocked() {
+	const friends = await getFriends(USER_URL);
+	if (friends?.status != 200) {
+		noBlocked.innerText = "Couldn't load your blocked players. Try again.";
+		noBlocked.hidden = false; // IT'S HIDDEN WHILE THE LIST HAS NAMES
+		return;
+	}
+	const blocked = friends.blocked || [];
+	const rows = blocked.map(function (player) {
+		const listElement = document.createElement("li");
+		const name = document.createElement("span");
+		const unblock = document.createElement("button");
+		name.innerText = player.username;
+		unblock.className = "btn btnLine";
+		unblock.type = "button";
+		unblock.innerText = "Unblock";
+		unblock.setAttribute("aria-label", `Unblock ${player.username}`);
+		unblock.addEventListener("click", () => handleUnblock(player.username, unblock));
+		listElement.append(name, unblock);
+		return listElement;
+	});
+	blockedList.replaceChildren(...rows);
+	noBlocked.hidden = blocked.length > 0;
+	if (!blocked.length) { noBlocked.innerText = "You haven't blocked anyone."; }
+}
+
+/**
+ * @description Unblocks a player (POST /api/user/friends/unblock), then redraws the list
+ * @param  {[string]} username [the blocked player's username]
+ * @param  {[object]} button [their Unblock button, disabled while it sends]
+ */
+async function handleUnblock(username, button) {
+	button.disabled = true;
+	blockedNote.innerText = "";
+	const response = await friendAction(USER_URL, "unblock", username);
+	if (response?.status != 200) {
+		button.disabled = false;
+		return blockedNote.innerText = response?.message || "Couldn't reach the server. Try again.";
+	}
+	blockedNote.innerText = `${username} is unblocked.`;
+	button.closest("li").remove(); // GONE EVEN IF THE RELOAD BELOW FAILS
+	await loadBlocked();
 }
 
 /* ---------------------------------------------------------------- */

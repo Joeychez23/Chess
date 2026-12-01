@@ -16,6 +16,7 @@ const { readAiLevel, isColor } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
 const { refuse } = require("../utils/refuse.js");
 const { FRIEND_ACTIONS } = require("../utils/friends.js");
+const { CHAT_MODES } = require("../db/db.chat.js");
 
 /* ---------------------------------------------------------------- */
 // Get User (GET)
@@ -38,14 +39,16 @@ async function getMe(req, res) {
 /**
  * @description The requester's settings (the settings page): Default start settings & how statuses show. Each field is optional, at least one is sent,
  * every one sent must be a real value (the chess server defaults bad ones before this). Only the sent fields change, the rest stay (updateUserSettings)
- * @param  {[object]} req.body [{ ai_level (600 - 3200 in steps of 100), ai_color, friend_color ("w" | "b" | "random"), status_display ("effects" | "badges") }]
+ * @param  {[object]} req.body [{ ai_level (600 - 3200 in steps of 100), ai_color, friend_color ("w" | "b" | "random"), status_display ("effects" | "badges"),
+ * chat ("on" | "quick" | "off") }]
  * @return {[object]} response [updateUserSettings' { status, user_data, message }]
  */
 const SETTING_CHECKS = {
 	ai_level: (value) => !!readAiLevel(value),
 	ai_color: isColor,
 	friend_color: isColor,
-	status_display: (value) => value === "effects" || value === "badges"
+	status_display: (value) => value === "effects" || value === "badges",
+	chat: (value) => CHAT_MODES.includes(value) // #108
 };
 async function saveSettings(req, res) {
 	const settings = req.body || {};
@@ -113,13 +116,14 @@ async function searchByUsername(req, res) {
  * @description A player's profile by username, ignoring capitals: their rating, record, newest finished games & rating history.
  * The chess server shapes it for the browser & keeps player_id to itself
  * @param  {[string]} req.params.username [the name as typed]
- * @return {[object]} response [retrieveProfile's { status: 200, player_id, username, rating, record, games, rating_history, message } | { status: 404, message }]
+ * @return {[object]} response [retrieveProfile's { status: 200, player_id, username, rating, record, games, rating_history, blocked (the requester
+ * blocked them), message } | { status: 404, message }]
  */
 async function getProfile(req, res) {
 	const checked = checkUsername(req.params.username);
 	const found = checked.username ? await findUsername(checked.username) : null;
 	if (!found?.player_id) { return res.json({ status: 404, message: "Username not found" }); }
-	return res.json(await retrieveProfile(found.player_id, found.username));
+	return res.json(await retrieveProfile(found.player_id, found.username, req.player.id));
 }
 
 /* ---------------------------------------------------------------- */
@@ -138,7 +142,8 @@ async function getLeaderboard(req, res) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The requester's friends & friend requests
- * @return {[object]} response [retrieveFriends' { status: 200, friends, sent, received, message }, each list [{ player_id, username }]]
+ * @return {[object]} response [retrieveFriends' { status: 200, friends, sent, received, blocked, message }, each list [{ player_id, username }],
+ * blocked [{ username }]]
  */
 async function getFriends(req, res) {
 	return res.json(await retrieveFriends(req.player.id));
@@ -146,7 +151,7 @@ async function getFriends(req, res) {
 
 /**
  * @description One friend action on the player holding a username, saved on both rows (changeFriends)
- * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove", utils/friends.js]
+ * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock", utils/friends.js]
  * @return {[function]} route [req.body: { username }, answers { status, player_id (the chess server tells them), message } | { status: 400 | 404 | 409, message }]
  */
 function friendAction(action) {

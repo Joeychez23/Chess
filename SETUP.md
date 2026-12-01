@@ -116,7 +116,11 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/data-service/.env; ls -l /opt/data-service/aut
 | `DATA_SERVICE_URL` (`http://172.31.64.10:8090`) | `AUTH0_ISSUER_BASE_URL_ORIGIN`, `AUTH0_CLIENT_ID` (the same as the server's) |
 | `DATA_SERVICE_SECRET` | `DYNAMODB_REGION` (optional, `us-west-2`) |
 | `SESSION_PUBLIC_KEY` | and the file `auth0-jwks.json` next to it |
+| `CHAT_ENABLED` (`true` turns in-game chat on; left out, chat is off) | `ADMIN_PLAYER_IDS` (the same as the server's) |
+| `ADMIN_PLAYER_IDS` (optional: the player ids, without `auth0|`, who can open `/reports`) | |
 | **No** `JWT_SECRET` | **No** `JWT_SECRET` |
+
+**Chat needs the `report_db` table first.** Run `terraform apply` before deploying a version with chat (1.22.0 on): the data service's health check reads `report_db`, so without the table `/api/health` answers 503 (the `chess-site-down` alarm) and every report answers 500.
 
 ## Editing a `.env`
 

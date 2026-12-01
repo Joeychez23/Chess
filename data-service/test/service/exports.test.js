@@ -21,13 +21,14 @@ describe("db/", () => {
 	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
-	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating)
+	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
+	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat)
 	const EXPECTED_EXPORTS = [
-		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "cancelRematch", "changeFriends", "checkTables", "claimUsername",
+		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimUsername",
 		"closeGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
-		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "movePlayersGame", "offerDraw", "pruneClosedGames",
-		"pruneInvites", "pruneOpenGames", "rateGame", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "searchUsernames", "startSession",
+		"finishClosedGame", "initializeGame", "initializeUser", "leaveFriends", "listReports", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "saveReport", "searchUsernames", "startSession",
 		"takeOpenSeat", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 
@@ -99,9 +100,9 @@ describe("controllers/game/", () => {
 
 	// The export list taken before the split (t26-exports.json, gameController.after) & what's been added since: liveGames, watchGame (spectating)
 	const EXPECTED_EXPORTS = [
-		"acceptGame", "aiDrawGame", "aiMoveGame", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
-		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
-		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "rematchGame", "saveCardsGame", "takebackGame", "watchGame",
+		"acceptGame", "aiDrawGame", "aiMoveGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
+		"declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "moveGame",
+		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "postChat", "rematchGame", "reportGame", "saveCardsGame", "takebackGame", "watchGame",
 	];
 
 	test("controllers/game/index.js exports the pre-split set", () => {

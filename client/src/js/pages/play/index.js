@@ -22,6 +22,8 @@ const { preloadImages } = require("../../gameplay/images/index.js");
 const { validate, newAiGame, getRatings, getUserGameData, getWatchGame } = require("../../gameplay/validate/index.js");
 const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
+const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
+const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
 
@@ -63,6 +65,7 @@ window.addEventListener("load", async function () {
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
 
 	let playerData;
+	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
 		const playerId = sessionUser.userId.split("auth0|")[1];
 		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
@@ -71,6 +74,8 @@ window.addEventListener("load", async function () {
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
 		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; } // innerText, THE NAME IS NEVER READ AS HTML
 		if (!response.ai && !watching) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
+		// ONLY THE SERVER'S chat: true (A FRIEND CHESS GAME, CHAT SWITCHED ON). NEVER A SPECTATOR OR A REPLAY
+		if (chatStarts(response, watching, replay)) { chatGame = { gameId, playerColor: response.player_color, opponentName: response.opponent_name }; }
 		playerData = { GAME_URL: CHESS_URL, GAME_ID: gameId, PLAYER_ID: playerId }
 		if (response.mode === "cards" && !replay) { Object.assign(playerData, { CARD_GAME: { startColor: response.start_params?.color }, VIEW: VIEWS.THREE_D }); } // CHESS CARDS: 3D ONLY, cards/flow.js PLAYS IT. GUESTS CAN'T START ONE (NO BOX ON THEIR PAGE), THEIR SAVED ID IS ALWAYS A CHESS GAME'S
 		if (playerData.CARD_GAME) { // THE STATUS DISPLAY IS SEEDED BEFORE THE BOARD DRAWS ANY STATUS. NO ANSWER: "effects"
@@ -94,6 +99,7 @@ window.addEventListener("load", async function () {
 	const loaded = await renderCanvas(playerData);
 	if (replay && loaded) { startReplay(loaded); }
 	if (watching && loaded) { startWatch(loaded); }
+	if (chatGame && loaded) { startChat(chatGame); }
 }, false);
 
 

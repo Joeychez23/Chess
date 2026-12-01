@@ -19,6 +19,7 @@ const connection = new DynamoDB({ region: config.dynamoRegion });
 
 // Table names match terraform/aws-enviroment/locals.tf (the folder really is spelled that way)
 const CHESS_TABLE = "chess_db"; // Key: game_id (S)
+const REPORT_TABLE = process.env.REPORT_TABLE || "report_db"; // Key: report_id (S). Reported chat messages & players (#110)
 const USER_TABLE = "user_db"; // Key: user_id (S). Players' rows, and the username#<name> items that hold each username (claimUsername)
 
 const GAME_TTL = 60 * 60 * 24 * 25; // Games expire 25 days after the last move (seconds)
@@ -47,7 +48,8 @@ function expireTime() {
 async function checkTables() {
 	await Promise.all([
 		connection.getItem({ TableName: CHESS_TABLE, Key: { game_id: { S: "health-check" } } }),
-		connection.getItem({ TableName: USER_TABLE, Key: { user_id: { S: "health-check" } } })
+		connection.getItem({ TableName: USER_TABLE, Key: { user_id: { S: "health-check" } } }),
+		connection.getItem({ TableName: REPORT_TABLE, Key: { report_id: { S: "health-check" } } })
 	]);
 }
 
@@ -74,6 +76,7 @@ module.exports = {
 	connection,
 	CHESS_TABLE,
 	USER_TABLE,
+	REPORT_TABLE,
 	LIST_SAVE_TRIES,
 	BATCH_READ_TRIES,
 	BATCH_READ_DELAY,

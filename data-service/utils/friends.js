@@ -11,15 +11,17 @@
 
 const MAX_FRIENDS = 50; // WITH THE REQUESTS BELOW, AT MOST 100 NAMES TO LOOK UP: ONE BATCH GET
 const MAX_REQUESTS = 25; // SENT & RECEIVED EACH, SO NOBODY'S ROW CAN BE FILLED WITH REQUESTS
+const MAX_BLOCKED = 50; // BLOCKED PLAYERS ON ONE ROW (#111), READ BY THEMSELVES IN A SECOND BATCH GET
 
 const drop = (list, id) => { const at = list.indexOf(id); if (at >= 0) { list.splice(at, 1); } return at >= 0; };
+const blocks = (mine, theirs, me, them) => mine.blocked.includes(them) || theirs.blocked.includes(me); // EITHER WAY, THE BLOCKED PLAYER IS NEVER TOLD
 
 /* ---------------------------------------------------------------- */
 // Actions
 /* ---------------------------------------------------------------- */
 /**
  * @description Each action edits both players' lists, or answers why it can't. They can run more than once, on fresh lists (changeFriends)
- * @param  {[object]} mine [the requester's { friends, sent, received }, arrays of player ids]
+ * @param  {[object]} mine [the requester's { friends, sent, received, blocked }, arrays of player ids]
  * @param  {[object]} theirs [the other player's]
  * @param  {[string]} me [the requester's id]
  * @param  {[string]} them [the other player's id]
@@ -27,6 +29,7 @@ const drop = (list, id) => { const at = list.indexOf(id); if (at >= 0) { list.sp
  */
 const FRIEND_ACTIONS = {
 	request(mine, theirs, me, them) {
+		if (blocks(mine, theirs, me, them)) { return { status: 403, message: "You can't send them a request" }; }
 		if (mine.friends.includes(them)) { return { status: 409, message: "You're already friends" }; }
 		if (mine.sent.includes(them)) { return { status: 409, message: "You already sent them a request" }; }
 		if (mine.received.includes(them)) { return { status: 409, message: "They already sent you a request, accept it in Friends" }; }
@@ -38,6 +41,7 @@ const FRIEND_ACTIONS = {
 	},
 	accept(mine, theirs, me, them) {
 		if (!mine.received.includes(them)) { return { status: 404, message: "That request was cancelled" }; }
+		if (blocks(mine, theirs, me, them)) { return { status: 403, message: "You can't send them a request" }; }
 		if (mine.friends.length >= MAX_FRIENDS) { return { status: 409, message: "Your friends list is full" }; }
 		if (theirs.friends.length >= MAX_FRIENDS) { return { status: 409, message: "Their friends list is full" }; }
 		drop(mine.received, them);
@@ -57,6 +61,15 @@ const FRIEND_ACTIONS = {
 		if (!drop(mine.friends, them)) { return { status: 404, message: "You're not friends" }; }
 		drop(theirs.friends, me);
 	},
+	block(mine, theirs, me, them) { // ENDS THE FRIENDSHIP & ANY REQUEST EITHER WAY, IN THE SAME SAVE
+		if (mine.blocked.includes(them)) { return { status: 409, message: "You already blocked them" }; }
+		if (mine.blocked.length >= MAX_BLOCKED) { return { status: 409, message: "Your block list is full" }; }
+		unlinkFriends(mine, theirs, me, them);
+		mine.blocked.push(them);
+	},
+	unblock(mine, theirs, me, them) {
+		if (!drop(mine.blocked, them)) { return { status: 404, message: "You haven't blocked them" }; }
+	},
 };
 
 /**
@@ -70,4 +83,4 @@ function unlinkFriends(mine, theirs, me, them) {
 }
 
 
-module.exports = { FRIEND_ACTIONS, unlinkFriends, MAX_FRIENDS, MAX_REQUESTS };
+module.exports = { FRIEND_ACTIONS, unlinkFriends, MAX_FRIENDS, MAX_REQUESTS, MAX_BLOCKED };

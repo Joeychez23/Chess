@@ -86,6 +86,9 @@ const config = {
 
   // DYNAMODB, THE REGION chess_db AND user_db ARE IN
   dynamoRegion: process.env.DYNAMODB_REGION || "us-west-2",
+
+  // THE PLAYERS WHO CAN READ REPORTS (#110): PLAYER IDS WITHOUT "auth0|", COMMA SEPARATED, THE SAME LIST AS THE CHESS SERVER'S
+  adminPlayerIds: (process.env.ADMIN_PLAYER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
 };
 
 module.exports = config;

@@ -16,11 +16,11 @@ before(async () => { server = await service.start(); });
 after(() => server.close());
 
 describe("GET /health/tables", () => {
-	test("answers OK with no player, reading both tables", async () => {
+	test("answers OK with no player, reading every table", async () => {
 		const read = mock.method(DynamoDB.prototype, "getItem");
 		const res = await service.call("GET", "/health/tables");
 		assert.equal(res.http, 200);
-		assert.deepEqual(read.mock.calls.map((call) => call.arguments[0].TableName).sort(), ["chess_db", "user_db"]);
+		assert.deepEqual(read.mock.calls.map((call) => call.arguments[0].TableName).sort(), ["chess_db", "report_db", "user_db"]);
 		read.mock.restore();
 	});
 

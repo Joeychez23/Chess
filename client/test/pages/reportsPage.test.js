@@ -1,0 +1,49 @@
+// THE REPORTS PAGE (/reports, ADMINS ONLY): A REPORT'S ROW, ITS MESSAGE LINES, THE EMPTY TEXT & THAT IT NEVER WRITES SERVER TEXT AS HTML.
+// THE PAGE NEEDS ITS DOM AS IT LOADS, SO reportRows' SOURCE IS RUN ON ITS OWN (AS livePage.test.js DOES)
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/reports/index.js"), "utf8");
+const body = /function reportRows\([^)]*\) \{([\s\S]*?)\n\}/.exec(source)[1];
+const reportRows = (reports) => new Function("reports", body)(reports);
+
+const at = Date.UTC(2026, 10, 30, 14, 5);
+const report = (fields) => ({
+	report_id: "g1#w#3", created_at: at, reason: "abuse", note: "rude", game_id: "g1", reporter: "alice", reported: "bob", reported_color: "b", message_at: 3,
+	messages: [{ color: "w", at: 1, text: "hi" }, { color: "b", at: 3, text: "<b>go away</b>" }, { color: "w", at: 4, text: "ok" }],
+	...fields
+});
+
+test("a report row says who reported whom, the reason and when", () => {
+	const [row] = reportRows([report()]);
+	assert.equal(row.who, "alice reported bob");
+	assert.equal(row.reason, "abuse");
+	assert.equal(row.note, "rude");
+	assert.equal(row.when, "2026-11-30 14:05 UTC");
+});
+
+test("a report's lines name the speaker and mark the reported message", () => {
+	assert.deepEqual(reportRows([report()])[0].lines, ["alice: hi", "> bob: <b>go away</b>", "alice: ok"]);
+});
+
+test("a player report marks no line", () => {
+	assert.deepEqual(reportRows([report({ message_at: null })])[0].lines, ["alice: hi", "bob: <b>go away</b>", "alice: ok"]);
+});
+
+test("an empty list shows No reports", () => {
+	assert.deepEqual(reportRows([]), []);
+	assert.deepEqual(reportRows(undefined), []);
+	assert.match(source, /"No reports\."/);
+});
+
+test("a report with no note or messages still makes a row", () => {
+	const [row] = reportRows([report({ note: undefined, messages: undefined })]);
+	assert.equal(row.note, "");
+	assert.deepEqual(row.lines, []);
+});
+
+test("the page never writes server text as HTML", () => {
+	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+});

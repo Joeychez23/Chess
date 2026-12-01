@@ -48,6 +48,10 @@ const config = {
   port: port,
   isProduction: process.env.NODE_ENV === "production",
 
+  // CHAT (#80): "true" TURNS IN-GAME CHAT ON, ANYTHING ELSE IS OFF. ADMIN_PLAYER_IDS (PLAYER IDS WITHOUT "auth0|", COMMA SEPARATED) CAN OPEN /reports
+  chatEnabled: process.env.CHAT_ENABLED === "true",
+  adminPlayerIds: (process.env.ADMIN_PLAYER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
+
   // AUTH0 (LOGIN + MANAGEMENT API USER LOOKUP)
   auth0Domain: required("AUTH0_ISSUER_BASE_URL_ORIGIN"),
   auth0Connection: process.env.AUTH0_CONNECTION || "auth0-default-connection",

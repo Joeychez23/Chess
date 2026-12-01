@@ -10,6 +10,7 @@
  *  game.new.js      new games vs the AI (signed in, guest, Chess Cards)
  *  game.invites.js  invites & challenge links
  *  game.watch.js    spectating: a friend game for a player who isn't in it, the live list
+ *  game.chat.js     chat, reports & blocking the other player
  *  game.shared.js   steps more than one of them takes
  *
  */
@@ -20,6 +21,7 @@ const gameNew = require("./game.new.js");
 const gameInvites = require("./game.invites.js");
 const gameShared = require("./game.shared.js");
 const gameWatch = require("./game.watch.js");
+const gameChat = require("./game.chat.js");
 
 
 module.exports = {
@@ -49,4 +51,8 @@ module.exports = {
 	currentGame: gameShared.currentGame,
 	watchGame: gameWatch.watchGame,
 	liveGames: gameWatch.liveGames,
+	getChat: gameChat.getChat,
+	postChat: gameChat.postChat,
+	reportGame: gameChat.reportGame,
+	blockOpponent: gameChat.blockOpponent,
 };

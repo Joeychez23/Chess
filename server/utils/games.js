@@ -17,6 +17,10 @@ const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL T
 for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // THE LEVELS IN server/utils/ai.js (LEVELS): THEIR ELO, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
 const DEFAULT_LEVEL = 1300;
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
+const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE CHAT MESSAGE (#107)
+const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST: 200 x 200 STAYS WELL UNDER A DYNAMODB ITEM'S 400 KB
+const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // SENT WITH ONE PRESS, ALL A "QUICK MESSAGES ONLY" PLAYER SENDS OR SEES (#111)
+const REPORT_REASONS = ["abuse", "spam", "cheating", "other"]; // #110
 const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
 
 /* ---------------------------------------------------------------- */
@@ -204,6 +208,16 @@ function watchable(gameData, now = Date.now()) {
 }
 
 /**
+ * @description True for a game whose two players can chat (#107): a friend chess game that was accepted, while it's going & after it ends
+ * ("good game"). Never an AI game, a Chess Cards game or an invite
+ * @param  {[object]} gameData [game item]
+ * @return {[boolean]} allowed
+ */
+function chatAllowed(gameData) {
+	return !!gameData && !isAiGame(gameData) && gameData.mode?.S != "cards" && !gamePending(gameData);
+}
+
+/**
  * @description How many takebacks a friend game has left, between both players
  * @param  {[object]} gameData [game item, takeback_count is how many were accepted]
  * @return {[number]} left [0 when the invite turned them off]
@@ -268,4 +282,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };

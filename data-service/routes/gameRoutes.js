@@ -11,7 +11,7 @@ const { onlyFields } = require('../middleware/fields.js')
 const {
 	getGame, moveGame, aiMoveGame, takebackGame, declineTakebackGame, openingGame, forfeitGame, drawGame, declineDrawGame, aiDrawGame,
 	getRatings, newAiGame, newGuestGame, inviteGame, challengeGame, getChallenge, joinGame, acceptGame, declineGame,
-	rematchGame, cancelRematchGame, newCardsGame, saveCardsGame, watchGame, liveGames,
+	rematchGame, cancelRematchGame, newCardsGame, saveCardsGame, watchGame, liveGames, getChat, postChat, reportGame, blockOpponent,
 } = require('../controllers/game/index.js')
 
 // Every route acts for req.player (middleware/player.js) & names the body fields it takes, a body with anything else is refused (400)
@@ -70,6 +70,12 @@ router.route('/:gameId/rematch').post(requirePlayer, onlyFields([]), rematchGame
 router.route('/:gameId/rematch/cancel').post(requirePlayer, onlyFields([]), cancelRematchGame);
 // GET /games/:gameId/watch -> a friend game for any signed in player, only when it can be watched (403 "This game can't be watched")
 router.route('/:gameId/watch').get(requirePlayer, onlyFields([]), watchGame);
+// GET /games/:gameId/chat -> a friend game's messages & both chat settings, for its players only. POST: one message as the requester's color
+router.route('/:gameId/chat').get(requirePlayer, onlyFields([]), getChat).post(requirePlayer, onlyFields(["text"]), postChat);
+// POST /games/:gameId/report -> reports the other player's message (at) or the other player, once each; block: true also blocks them
+router.route('/:gameId/report').post(requirePlayer, onlyFields(["at", "reason", "note", "block"]), reportGame);
+// POST /games/:gameId/block -> blocks the other player of the game (answers their id for the chess server only)
+router.route('/:gameId/block').post(requirePlayer, onlyFields([]), blockOpponent);
 // GET /games/:gameId/ratings -> both players' ratings for the game menu
 router.route('/:gameId/ratings').get(requirePlayer, onlyFields([]), getRatings);
 module.exports = router

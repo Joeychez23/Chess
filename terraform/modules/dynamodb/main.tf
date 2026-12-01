@@ -115,3 +115,27 @@ resource "aws_dynamodb_table" "user_table" {
     prevent_destroy = true # HOLDS LIVE USERS, TERRAFORM WILL REFUSE TO DELETE OR REPLACE IT
   }
 }
+
+# ---------------------------------------------------------------- #
+# Report Table (one item per report, #110)
+# ---------------------------------------------------------------- #
+# A REPORTED CHAT MESSAGE OR PLAYER, WITH THE MESSAGES AROUND IT. ONLY THE DATA SERVICE READS IT (GET /reports, ADMINS)
+resource "aws_dynamodb_table" "report_table" {
+  name         = "report_db"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "report_id" # <game_id>#<reporter's color>#<message time | "player">: ONE REPORT PER PLAYER PER MESSAGE
+
+  attribute {
+    name = "report_id"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expires_at" # 90 DAYS AFTER THE REPORT (EPOCH SECONDS)
+    enabled        = true
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+}

@@ -319,6 +319,47 @@ function retrieveLiveGames() {
 }
 
 /**
+ * @description A friend game's chat as one of its players sees it (#107)
+ * @return {[object]} response [{ status, messages: [{ color, at, text }], mine, theirs ("on" | "quick" | "off") } | 403 | 404]
+ */
+function retrieveChat(gameId) {
+	return call("GET", `/games/${pathId(gameId)}/chat`);
+}
+
+/**
+ * @description Saves the requester's chat message in their friend game. The text is already cleaned (utils/chatFilter.js)
+ * @return {[object]} response [{ status, chat: { color, at, text } } | 400 | 403 (chat off, quick only, blocked, not their game)]
+ */
+function sendChat(gameId, text) {
+	return call("POST", `/games/${pathId(gameId)}/chat`, { text });
+}
+
+/**
+ * @description Reports the opponent, or one of their chat messages (#110)
+ * @param  {[object]} body [{ at (the message's time, left out for the player), reason, note, block }]
+ * @return {[object]} response [{ status } | 400 | 403 | 409 "Already reported"]
+ */
+function reportGame(gameId, body) {
+	return call("POST", `/games/${pathId(gameId)}/report`, body);
+}
+
+/**
+ * @description Blocks the requester's opponent in a friend game (#110)
+ * @return {[object]} response [{ status, player_id (the blocked player, to tell their Home), message }]
+ */
+function blockOpponent(gameId) {
+	return call("POST", `/games/${pathId(gameId)}/block`, {});
+}
+
+/**
+ * @description The newest reports, for an admin (#110)
+ * @return {[object]} response [{ status, reports } | 403]
+ */
+function retrieveReports() {
+	return call("GET", "/reports");
+}
+
+/**
  * @description A signed in player's new game vs the AI. The data service draws the side when the color is random.
  * @param  {[object]} settings [{ color, level, start_fen }], the data service makes the game id
  */
@@ -590,6 +631,11 @@ module.exports = {
 	retrieveRatings,
 	retrieveWatchGame,
 	retrieveLiveGames,
+	retrieveChat,
+	sendChat,
+	reportGame,
+	blockOpponent,
+	retrieveReports,
 	newAiGame,
 	newGuestGame,
 	newCardsGame,

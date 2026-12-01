@@ -15,6 +15,7 @@ const { readRating } = require("../utils/rating.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
+const { readFriendLists } = require("./db.friends.js");
 
 const PROFILE_GAMES = 20; // Recent games a profile lists
 const HISTORY_GAMES = 100; // Newest closed games read for the list & the rating history (one batch get holds 100 keys)
@@ -28,10 +29,12 @@ const RATING_INDEX = "rating-board"; // Rows with board = "rating" (10+ rated ga
  * @description A player's profile from their row & their newest closed games
  * @param  {[string]} userId [the player's user_id]
  * @param  {[string]} username [their username, as the caller found it]
+ * @param  {[string]} requesterId [who's looking, left out = nobody: no blocked field]
  * @return {[object]} response [status 200 with player_id, username, rating, record, games (newest first), rating_history (oldest first),
- * watch_game_id (their open friend game when it can be watched, else null, db.watch.js), 404 when the row is gone]
+ * watch_game_id (their open friend game when it can be watched, else null, db.watch.js), blocked (the requester blocked them, #111),
+ * 404 when the row is gone]
  */
-async function retrieveProfile(userId, username) {
+async function retrieveProfile(userId, username, requesterId) {
 	const user = await dbUsers.retrieveUser(userId);
 	if (user.status != 200) { return { status: 404, message: "Username not found" }; }
 	const ids = [...new Set(JSON.parse(user.user_data.closed_games?.S || "[]"))].slice(-HISTORY_GAMES); // A batch get fails on duplicate keys
@@ -49,6 +52,7 @@ async function retrieveProfile(userId, username) {
 		games: games.slice(0, PROFILE_GAMES),
 		rating_history: ratingHistory([...games].reverse(), userId),
 		watch_game_id: watchIds[userId],
+		...(requesterId ? { blocked: readFriendLists((await dbUsers.retrieveUser(requesterId, true)).user_data).blocked.includes(userId) } : {}),
 		message: `Profile: ${username}`
 	};
 }

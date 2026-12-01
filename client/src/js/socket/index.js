@@ -4,7 +4,8 @@
  *  The server pushes "move" when a friend game's board changes, "game-over" when the opponent forfeits or accepts a draw,
  *  "draw-offer" when a draw is offered or declined, "takeback" when a takeback is asked for, declined or accepted,
  *  "rematch" when both players asked for one & "player-left" / "player-back" when the opponent leaves or returns to the
- *  game page (server/socket.js) & "watchers" when a spectator joins or leaves the room.
+ *  game page (server/socket.js), "watchers" when a spectator joins or leaves the room & "chat" when either player sends a chat message
+ *  (only to the players' room, never a spectator's). sendChat sends one.
  *  A spectator's board (/watch/:gameId, #104) joins the same room with "watch-game" (watchGame): it hears the same events & can't send any.
  *  The socket is only open while a friend game is on screen. Guests & AI games never open one.
  *  Home opens its own (watchGames) & gets "games" when an invite or friend game changes, "friends" when a friend request or friend does.
@@ -16,6 +17,7 @@ const { othersEvent } = require("../gameplay/watch/rules.js"); // A player skips
 
 let socket = null;
 let homeSocket = null; // Home's socket (watchGames)
+const CHAT_ACK_TIME = 10000; // HOW LONG A CHAT MESSAGE WAITS FOR THE SERVER'S ANSWER (ms)
 
 /* ---------------------------------------------------------------- */
 // Join Game
@@ -28,7 +30,8 @@ let homeSocket = null; // Home's socket (watchGames)
  * drawOffer({ state, mine }) a draw was offered or declined, takeback({ state, mine, board }) a takeback was asked for, declined
  * or accepted, rematch(newGameId) both asked for a rematch, opponentLeft() the opponent left the game page, opponentBack() they
  * returned, connectionLost() trying to reconnect, reconnected() back in the room, connectionFailed() it won't come back without a reload,
- * watchers(count) how many players are watching, from the join's answer & the "watchers" event (optional) }]
+ * watchers(count) how many players are watching, from the join's answer & the "watchers" event (optional), chat({ color, at, text }, gameId) a chat
+ * message, the sender's own too (optional, chat/index.js sets it), chatRejoined() back in the room after a drop, messages may be missed (optional) }]
  * @param  {[string]} event [the join's socket event: "join-game" (a player) or "watch-game" (a spectator, watchGame)]
  */
 export function joinGame(gameId, playerId, handlers, event = "join-game") {
@@ -59,6 +62,7 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 			}
 			if (joined) { // Reconnected: the opponent may have moved or forfeited while this page was offline
 				handlers.move();
+				handlers.chatRejoined?.(); // And chatted
 				// The ends that come without a move
 				const endedWithoutMove = response.reason == "forfeit" || response.reason == "agreement" || response.reason == "timeout";
 				if (response.state == "CLOSED" && endedWithoutMove) { handlers.gameOver(response); }
@@ -87,6 +91,10 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 
 	gameSocket.on("rematch", function (data) {
 		if (data?.game_id == `${gameId}`) { handlers.rematch(data.new_game_id); }
+	});
+
+	gameSocket.on("chat", function (data) { // Both players' tabs, the sender's too: it's drawn from here, not when it's sent
+		if (data?.game_id == `${gameId}`) { handlers.chat?.({ color: data.color, at: data.at, text: data.text }, data.game_id); }
 	});
 
 	gameSocket.on("watchers", function (data) {
@@ -127,6 +135,25 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 		if (reason != "io server disconnect" || socket != gameSocket) { return; } // Socket.IO reconnects by itself
 		if (refreshed) { return handlers.connectionFailed(); } // Closed again with the new cookie
 		refreshAndReconnect();
+	});
+}
+
+/* ---------------------------------------------------------------- */
+// Send Chat
+/* ---------------------------------------------------------------- */
+/**
+ * @description Sends a chat message on the game's socket (server/socket.js "chat"). It comes back to both players as a "chat" event.
+ * No answer in time (offline: Socket.IO keeps it buffered until then) answers 0, the text stays in the box to send again
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} text [the message]
+ * @return {[Promise<object>]} ack [{ status, message }: 200, or a refusal (400 bad text, 403 chat off or blocked, 429 too fast)]
+ */
+export function sendChat(gameId, text) {
+	return new Promise(function (resolve) {
+		if (!socket) { return resolve({ status: 0, message: "Not connected" }); }
+		socket.timeout(CHAT_ACK_TIME).emit("chat", `${gameId}`, text, function (err, response) {
+			resolve(err ? { status: 0, message: "Not sent. Check your connection" } : response || { status: 0, message: "Not sent" });
+		});
 	});
 }
 
