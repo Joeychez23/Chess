@@ -19,3 +19,7 @@ output "table_arns" {
 output "report_table_arn" {
   value = aws_dynamodb_table.report_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (THE ADMIN'S REPORT LIST)
 }
+
+output "due_index_arn" {
+  value = "${aws_dynamodb_table.chess_table.arn}/index/due-games" # THE DEADLINE WARNINGS, THE DATA SERVICE CAN ALSO Query THIS
+}

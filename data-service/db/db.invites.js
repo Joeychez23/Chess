@@ -9,7 +9,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { moveDeadline, OPEN_SEAT } = require("../utils/games.js");
+const { moveDeadline, deadlineWarnAt, OPEN_SEAT } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 
@@ -40,6 +40,7 @@ async function acceptInvite(gameData) {
 		}
 	}
 	if (deadline) { params.ExpressionAttributeValues[":move_deadline"] = { N: deadline }; }
+	const due = addToDueList(params, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
 
 	const saved = await dbClient.updateOrConflict(params, `Invite was already answered: ${gameId}`);
 	if (saved.status != 200) { return saved; }
@@ -49,6 +50,7 @@ async function acceptInvite(gameData) {
 
 	gameData.state = { S: "OPEN" };
 	if (deadline) { gameData.move_deadline = { N: deadline }; }
+	Object.assign(gameData, due);
 	return {
 		status: 200,
 		game_data: gameData,
@@ -90,6 +92,7 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 	}
 	if (name) { params.ExpressionAttributeValues[":name"] = { S: name }; }
 	if (deadline) { params.ExpressionAttributeValues[":move_deadline"] = { N: deadline }; }
+	const due = addToDueList(params, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
 
 	// Not updateOrConflict: losing the seat is a 409, not a 500
 	try {
@@ -99,7 +102,7 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 		throw err;
 	}
 
-	const game = { ...gameData, state: { S: "OPEN" }, [`${side}_player_id`]: { S: playerId } };
+	const game = { ...gameData, ...due, state: { S: "OPEN" }, [`${side}_player_id`]: { S: playerId } };
 	if (name) { game[`${side}_name`] = { S: name }; }
 	if (deadline) { game.move_deadline = { N: deadline }; }
 	const listError = await movePlayersGame(game, gameId, "requested_games", "open_games");
@@ -110,6 +113,24 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 		game_data: game,
 		message: `Joined game id: ${gameId}`
 	}
+}
+
+/**
+ * @description Puts a game that just started on the due list (db.games.js DUE_VALUE) when it has a deadline warning: adds due & warn_at to the
+ * accept's or the join's update
+ * @param  {[object]} params [the updateItem params, changed in place]
+ * @param  {[object]} started [the game as it'll be saved: OPEN, with its new move_deadline]
+ * @return {[object]} attributes [{ due, warn_at } as saved, {} when it has no warning]
+ */
+function addToDueList(params, started) {
+	const warnAt = deadlineWarnAt(started);
+	if (!warnAt) { return {}; }
+	const { DUE_VALUE } = require("./db.games.js"); // Required here: db.games.js needs this file
+	const attributes = { due: { S: DUE_VALUE }, warn_at: { N: `${warnAt}` } };
+	params.UpdateExpression += ", #due = :due, warn_at = :warn_at";
+	params.ExpressionAttributeNames["#due"] = "due";
+	Object.assign(params.ExpressionAttributeValues, { ":due": attributes.due, ":warn_at": attributes.warn_at });
+	return attributes;
 }
 
 /* ---------------------------------------------------------------- */

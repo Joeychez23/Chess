@@ -25,7 +25,8 @@ const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id" }
 const INDEXES = { // MATCH terraform/modules/dynamodb
 	"username-search": { table: "user_db", hash: "search_group", range: "search_name" },
 	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true }, // number: THE RANGE KEY IS N, SORTED AS A NUMBER
-	"live-games": { table: "chess_db", hash: "live", range: "live_at", number: true }
+	"live-games": { table: "chess_db", hash: "live", range: "live_at", number: true },
+	"due-games": { table: "chess_db", hash: "due", range: "warn_at", number: true }
 };
 
 /* ---------------------------------------------------------------- */
@@ -238,16 +239,19 @@ function project(item, { ProjectionExpression, ExpressionAttributeNames = {} }) 
 }
 
 /**
- * @description A query on an index, with a key condition of "hash = :value", optionally "AND begins_with(range, :prefix)". Items without both keys aren't in the index (sparse),
+ * @description A query on an index, with a key condition of "hash = :value", optionally "AND begins_with(range, :prefix)" or "AND range <= :value"
+ * (either key may be a #name). Items without both keys aren't in the index (sparse),
  * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false
  */
-async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
+async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
 	const index = INDEXES[IndexName];
-	const condition = KeyConditionExpression.match(/^(\w+) = (:\w+)(?: AND begins_with\((\w+), (:\w+)\))?$/);
-	if (index?.table != TableName || condition?.[1] != index.hash || (condition[3] && condition[3] != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
+	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) <= (:\w+)))?$/);
+	const [hash, prefixRange, atMostRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
+	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (atMostRange && atMostRange != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
 	const rangeOf = (item) => (index.number ? Number(item[index.range].N) : item[index.range].S);
 	const matches = [...table(TableName).values()]
-		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!condition[3] || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
+		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
+		.filter((item) => !atMostRange || rangeOf(item) <= Number(ExpressionAttributeValues[condition[6]].N))
 		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1))
 		.slice(0, Limit);
 	const fields = ProjectionExpression.split(",").map((part) => part.trim());

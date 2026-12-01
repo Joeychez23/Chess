@@ -36,10 +36,13 @@ module.exports = (env, argv) => {
 			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
 			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
 			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
-			legal: './src/js/pages/legal/index.js'   // /privacy, /terms ANYONE
+			legal: './src/js/pages/legal/index.js',  // /privacy, /terms ANYONE
+			unsubscribe: './src/js/pages/unsubscribe/index.js', // /unsubscribe AN EMAIL'S LINK, ANYONE
+			sw: './src/sw.js'                        // /sw.js         THE SERVICE WORKER (PUSH ONLY, #122), IN NO PAGE
 		},
 		output: {
-			filename: dev ? '[name].bundle.js' : '[name].[contenthash].bundle.js', // THE HASH CHANGES WITH THE CONTENT, SO BUNDLES CAN BE CACHED LONG-TERM
+			filename: (pathData) => pathData.chunk.name == 'sw' ? 'sw.js' // ALWAYS /sw.js: A WORKER'S SCOPE IS ITS FOLDER & THE BROWSER RE-FETCHES THAT ONE URL FOR UPDATES
+				: dev ? '[name].bundle.js' : '[name].[contenthash].bundle.js', // THE HASH CHANGES WITH THE CONTENT, SO BUNDLES CAN BE CACHED LONG-TERM
 			clean: !dev && { keep: (asset) => !/\.js$|\.LICENSE\.txt$/.test(asset) }, // OLD HASHED BUNDLES DON'T PILE UP IN client/dist (LOCAL images/ & audio/ STAY)
 			path: path.resolve(__dirname, 'dist'),
 			publicPath: '/', // BUNDLES LOAD FROM THE ROOT, SO /play/:gameId DOESN'T ASK FOR /play/play.bundle.js
@@ -58,13 +61,20 @@ module.exports = (env, argv) => {
 			new HtmlWebpackPlugin({ template: './src/js/pages/login/signup.html', filename: 'signup.html', chunks: ['login'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/privacy.html', filename: 'privacy.html', chunks: ['legal'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/terms.html', filename: 'terms.html', chunks: ['legal'] }),
+			new HtmlWebpackPlugin({ template: './src/js/pages/unsubscribe/unsubscribe.html', filename: 'unsubscribe.html', chunks: ['unsubscribe'] }),
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
 				filename: 'manifest.json',
 				inject: false,
 				fingerprints: false,
 				publicPath: '/',
-				start_url: '/'
+				start_url: '/',
+				name: 'Chess',
+				short_name: 'Chess',
+				orientation: 'any', // THE PLUGIN'S DEFAULT IS portrait, WHICH WOULD LOCK THE HOME SCREEN APP UPRIGHT
+				display: 'standalone', // iOS ONLY ALLOWS PUSH FOR A SITE ADDED TO THE HOME SCREEN AS AN APP (#123)
+				background_color: '#0c2a1f',
+				theme_color: '#0c2a1f'
 			}),
 
 			new Dotenv({ // client/.env -> process.env.* IN THE BUNDLES & PAGES (CHESS_ASSETS_URL, ...)
@@ -107,7 +117,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/privacy' || pathname == '/terms', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/privacy' || pathname == '/terms' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

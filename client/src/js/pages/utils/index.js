@@ -18,6 +18,7 @@ const { imageProgress } = require("../../gameplay/images/index.js");
 const { confirmPress } = require("./confirm.js"); // Logout in the menu needs a second press
 const { setFill } = require("./menuItem.js"); // Logout in the menu fills while it waits
 const { timeLeftText } = require("./timeLeft.js");
+const { removeThisDevice } = require("../../notify/push.js"); // Sign-out unsubscribes this device first, for the next player on it
 
 export { startNav } from "./nav.js"; // The menu button
 export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Login, Signup & Settings)
@@ -49,7 +50,7 @@ export function startLogoutButtons(auth) {
  * @param  {[object]} button [the Logout or Sign out button]
  * @param  {[object]} auth [the page's InternalAuth]
  */
-function handleLogout(e, button, auth) {
+async function handleLogout(e, button, auth) {
 	e.preventDefault();
 	if (button.disabled) { return; }
 	if (button.closest("#menuContainer") && !confirmPress(button)) { return; } // The first press asks
@@ -58,6 +59,7 @@ function handleLogout(e, button, auth) {
 		button.innerText = "Logging Out";
 		setFill(button);
 	}
+	await removeThisDevice(); // Needs the session, 2 seconds at most
 	auth.logout(); // POST /api/auth/logout, then the guest page
 }
 

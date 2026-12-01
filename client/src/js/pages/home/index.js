@@ -32,6 +32,7 @@ const {
 	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn,
 } = require("./invites.js");
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
+const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -139,6 +140,7 @@ async function startHome() {
 	const homeDrawn = refreshHome(true);
 	const settingsUsed = useSettings(levelsLoaded, homeDrawn);
 	watchGames(refreshHome); // Invites & friend games change without a reload
+	startNotifyPrompt(document.getElementById("notifyPrompt")).catch(() => {}); // Not awaited: Home never waits on it, and without it Home is as before
 	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
 	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
 	showPageWhenDrawn([levelsLoaded, homeDrawn, settingsUsed]);

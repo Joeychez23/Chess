@@ -52,6 +52,15 @@ const config = {
   chatEnabled: process.env.CHAT_ENABLED === "true",
   adminPlayerIds: (process.env.ADMIN_PLAYER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
 
+  // NOTIFICATIONS (#84). EMAIL (SES) IS OFF UNTIL EMAIL_FROM & NOTIFY_SECRET ARE SET, PUSH UNTIL THE THREE VAPID VALUES ARE (npx web-push generate-vapid-keys).
+  // NOTIFY_SECRET SIGNS THE EMAILS' UNSUBSCRIBE LINKS, CHANGING IT BREAKS THE LINKS ALREADY SENT
+  emailFrom: process.env.EMAIL_FROM || "",
+  sesRegion: process.env.SES_REGION || "us-east-1",
+  notifySecret: process.env.NOTIFY_SECRET ? longSecret("NOTIFY_SECRET") : "",
+  vapidPublicKey: process.env.VAPID_PUBLIC_KEY || "",
+  vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || "",
+  vapidSubject: process.env.VAPID_SUBJECT || "", // "mailto:<an address>" OR THE SITE'S https:// URL, THE PUSH SERVICES' CONTACT
+
   // AUTH0 (LOGIN + MANAGEMENT API USER LOOKUP)
   auth0Domain: required("AUTH0_ISSUER_BASE_URL_ORIGIN"),
   auth0Connection: process.env.AUTH0_CONNECTION || "auth0-default-connection",
@@ -76,5 +85,8 @@ const config = {
   dataServiceUrl: process.env.DATA_SERVICE_URL || "http://127.0.0.1:8090", // ON AWS: THE DATA SERVICE'S PRIVATE IP
   dataServiceSecret: longSecret("DATA_SERVICE_SECRET"), // SIGNS EVERY CALL, THE SAME VALUE AS data-service/.env
 };
+
+config.emailEnabled = !!(config.emailFrom && config.notifySecret);
+config.pushEnabled = !!(config.vapidPublicKey && config.vapidPrivateKey && config.vapidSubject);
 
 module.exports = config;

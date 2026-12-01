@@ -12,7 +12,7 @@
 
 const { retrieveUser, pruneOpenGames, pruneClosedGames, expireFinishedAiGames, anonymizeFriendGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
-const { readAiLevel, isColor } = require("../utils/games.js");
+const { readAiLevel, isColor, NOTIFY_FIELDS } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
 const { refuse } = require("../utils/refuse.js");
 const { FRIEND_ACTIONS } = require("../utils/friends.js");
@@ -40,7 +40,7 @@ async function getMe(req, res) {
  * @description The requester's settings (the settings page): Default start settings & how statuses show. Each field is optional, at least one is sent,
  * every one sent must be a real value (the chess server defaults bad ones before this). Only the sent fields change, the rest stay (updateUserSettings)
  * @param  {[object]} req.body [{ ai_level (600 - 3200 in steps of 100), ai_color, friend_color ("w" | "b" | "random"), status_display ("effects" | "badges"),
- * chat ("on" | "quick" | "off") }]
+ * chat ("on" | "quick" | "off"), the six NOTIFY_FIELDS switches (booleans) }]
  * @return {[object]} response [updateUserSettings' { status, user_data, message }]
  */
 const SETTING_CHECKS = {
@@ -48,7 +48,8 @@ const SETTING_CHECKS = {
 	ai_color: isColor,
 	friend_color: isColor,
 	status_display: (value) => value === "effects" || value === "badges",
-	chat: (value) => CHAT_MODES.includes(value) // #108
+	chat: (value) => CHAT_MODES.includes(value), // #108
+	...Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, (value) => typeof value == "boolean"])) // #124
 };
 async function saveSettings(req, res) {
 	const settings = req.body || {};
@@ -58,12 +59,13 @@ async function saveSettings(req, res) {
 }
 
 /**
- * @description A row as it's answered: without its session id, which stays in this service (controllers/sessionController.js)
+ * @description A row as it's answered: without its session id, which stays in this service (controllers/sessionController.js),
+ * or its push subscriptions, which only the chess server's notify read gets (db/db.notify.js)
  * @param  {[object]} response [{ status, user_data, message }]
- * @return {[object]} response [the same, user_data.sid removed]
+ * @return {[object]} response [the same, user_data.sid & user_data.push_subs removed]
  */
 function withoutSession(response) {
-	if (response.user_data) { delete response.user_data.sid; }
+	if (response.user_data) { delete response.user_data.sid; delete response.user_data.push_subs; }
 	return response;
 }
 

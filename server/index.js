@@ -17,12 +17,14 @@ const { playerContext, dataServiceDown } = require("./dataClient.js");
 const { securityHeaders } = require("./middleware/securityHeaders.js");
 const { logServerErrors } = require("./middleware/logServerErrors.js");
 const { requireOurPage } = require("./middleware/csrf.js");
+const { staticHeaders } = require("./middleware/securityHeaders.js");
+const { startDeadlineWarnings } = require("./utils/notify/deadlines.js");
 
 const app = express();
 app.disable("x-powered-by"); // NO "X-Powered-By: Express" (#191)
 app.set("trust proxy", "loopback"); // nginx ON THE SAME MACHINE SENDS X-Forwarded-For, SO req.ip IS THE PLAYER'S ADDRESS (THE NEW GAME LIMITS)
 const buildDir = path.join(`${__dirname}/../client/dist/`);
-const serveBuild = express.static(buildDir, { index: false }); // BUNDLES, MANIFEST & LOCAL ASSETS
+const serveBuild = express.static(buildDir, { index: false, setHeaders: staticHeaders }); // BUNDLES, MANIFEST & LOCAL ASSETS. /sw.js IS NEVER CACHED LONG (staticHeaders)
 app.use(logServerErrors); // A LOG LINE FOR EACH 5xx ANSWER, AN ALARM COUNTS THEM (#194)
 app.use(securityHeaders); // CSP, NO FRAMING, nosniff, Referrer-Policy & HSTS IN PRODUCTION (middleware/securityHeaders.js)
 app.use("/api", requireOurPage); // A WRITE TO THE API FROM ANYWHERE BUT OUR OWN PAGE GETS 403 (middleware/csrf.js)
@@ -40,6 +42,7 @@ const io = initSocket(server);
 
     server.listen(config.port, () => {
         console.log(`Listening on http://localhost:${config.port}`);
+        if (config.emailEnabled || config.pushEnabled) { startDeadlineWarnings(); } // EVERY 10 MINUTES: WARN THE PLAYERS WHOSE MOVE DEADLINE IS NEAR (utils/notify/deadlines.js). WITH BOTH OFF A CLAIM WOULD USE UP WARNINGS IT CAN'T SEND
     });
 
 process.on("SIGTERM", () => io.close(() => process.exit(0))); // A RESTART ENDS THE SOCKETS (CLIENTS RECONNECT), TAKES NO NEW REQUESTS & LETS THE RUNNING ONES FINISH (#358)

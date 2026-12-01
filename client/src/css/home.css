@@ -645,3 +645,42 @@ body {
 	font-family: "IBM Plex Mono", monospace;
 	font-size: 13px;
 }
+
+/* ---------------------------------------------------------------- */
+/* Notifications (Settings) */
+/* ---------------------------------------------------------------- */
+
+.notifyTable { /* A ROW PER EVENT, A CHECKBOX PER CHANNEL */
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.notifyTable th,
+.notifyTable td {
+	padding: 8px 0;
+	text-align: left;
+	font-weight: inherit;
+}
+
+.notifyTable thead th {
+	font-family: "IBM Plex Mono", monospace;
+	font-size: 12px;
+	text-transform: uppercase;
+}
+
+.notifyTable td,
+.notifyTable thead th + th {
+	width: 25%;
+	text-align: center;
+}
+
+.notifyTable tbody tr {
+	border-top: 1px solid var(--line);
+}
+
+.notifyTable input[type=checkbox] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--gold);
+	cursor: pointer;
+}

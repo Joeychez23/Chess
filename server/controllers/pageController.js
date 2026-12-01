@@ -147,6 +147,7 @@ function signupPage(req, res) {
  */
 function privacyPage(req, res) { return sendPage(res, "privacy.html"); }
 function termsPage(req, res) { return sendPage(res, "terms.html"); }
+function unsubscribePage(req, res) { return sendPage(res, "unsubscribe.html"); } // SIGNED OUT TOO: AN EMAIL'S LINK, ITS TOKEN IS IN ?t= (#123)
 
 /**
  * @description Sends a page from client/dist (max-age 0, so a new build shows up on the next load)
@@ -156,4 +157,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage };
+module.exports = { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage };

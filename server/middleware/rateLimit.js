@@ -131,6 +131,19 @@ const REPORT_LIMITS = {
 	reportSession: { burst: 5, refillMs: 2 * 60 * 1000 },
 };
 
+// Push subscriptions (#122), a user_db write each. A device turns push on or off now & then
+const PUSH_LIMITS = {
+	// A signed in player: 5 at once, then 1 every 2 minutes (never more than 10 in any 10 minutes)
+	pushSession: { burst: 5, refillMs: 2 * 60 * 1000 },
+};
+
+// Email unsubscribe links (#123): anyone can post one, the token is checked after
+const UNSUBSCRIBE_LIMITS = {
+	// An IP: 60 at once, then 1 a second. Loose on purpose: mail providers send the one-click POSTs from a few shared servers, and an unsubscribe
+	// that gets a 429 is a player still getting mail. A bad token costs one HMAC & never reaches the data service
+	unsubscribeIp: { burst: 60, refillMs: 1000 },
+};
+
 // Every limit above, for the sweep
 const ALL_LIMITS = [
 	NEW_GAME_LIMITS,
@@ -147,6 +160,8 @@ const ALL_LIMITS = [
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
 	REPORT_LIMITS,
+	PUSH_LIMITS,
+	UNSUBSCRIBE_LIMITS,
 ];
 
 // Buckets kept per limit; full ones are dropped first
@@ -406,6 +421,16 @@ function sweep(now) {
 // unref: the timer doesn't keep the process (or the tests) running
 setInterval(() => sweep(Date.now()), SWEEP_EVERY).unref();
 
+// POST /api/notify/push & /api/notify/push/remove. After requireAuth
+const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
+	pushSession: `user:${req.user.user_id}`,
+}));
+
+// POST /api/notify/unsubscribe & POST /unsubscribe (an email's one-click), signed out
+const limitUnsubscribe = limiter(UNSUBSCRIBE_LIMITS, "Unsubscribe", "unsubscribe requests", (req) => ({
+	unsubscribeIp: ipKey(req.ip),
+}));
+
 /* ---------------------------------------------------------------- */
 // IP Key
 /* ---------------------------------------------------------------- */
@@ -457,6 +482,8 @@ module.exports = {
 	limitStatusDisplay,
 	limitSettings,
 	limitReports,
+	limitPush,
+	limitUnsubscribe,
 	takeTokens,
 	ipKey,
 	resetLimits,
@@ -474,4 +501,6 @@ module.exports = {
 	STATUS_DISPLAY_LIMITS,
 	SETTINGS_LIMITS,
 	REPORT_LIMITS,
+	PUSH_LIMITS,
+	UNSUBSCRIBE_LIMITS,
 };

@@ -6,7 +6,9 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage } = require('../controllers/pageController.js')
+const { unsubscribe } = require('../controllers/notifyController.js')
+const { limitUnsubscribe } = require('../middleware/rateLimit.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
 const { reportsPage } = require('../controllers/adminController.js')
 
@@ -39,6 +41,9 @@ router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT 
 router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html
 
 router.route('/terms').get(termsPage);          // /terms         -> ANYONE -> terms.html
+
+router.route('/unsubscribe').get(unsubscribePage); // /unsubscribe?t= -> ANYONE -> unsubscribe.html (AN EMAIL'S LINK, ONE BUTTON THAT POSTS /api/notify/unsubscribe)
+router.route('/unsubscribe').post(limitUnsubscribe, unsubscribe); // A MAIL PROVIDER'S ONE-CLICK POST TO THE SAME LINK (List-Unsubscribe-Post), ?t= IS THE TOKEN
 
 
 module.exports = router

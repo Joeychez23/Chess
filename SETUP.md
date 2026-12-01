@@ -118,9 +118,13 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/data-service/.env; ls -l /opt/data-service/aut
 | `SESSION_PUBLIC_KEY` | and the file `auth0-jwks.json` next to it |
 | `CHAT_ENABLED` (`true` turns in-game chat on; left out, chat is off) | `ADMIN_PLAYER_IDS` (the same as the server's) |
 | `ADMIN_PLAYER_IDS` (optional: the player ids, without `auth0|`, who can open `/reports`) | |
+| `EMAIL_FROM`, `NOTIFY_SECRET` (optional: both set turns notification email on; the sender is an address on the domain SES verified) | |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional: all three set turns browser push on; make the pair once with `npx web-push generate-vapid-keys`) | |
 | **No** `JWT_SECRET` | **No** `JWT_SECRET` |
 
 **Chat needs the `report_db` table first.** Run `terraform apply` before deploying a version with chat (1.22.0 on): the data service's health check reads `report_db`, so without the table `/api/health` answers 503 (the `chess-site-down` alarm) and every report answers 500.
+
+**Notifications need Terraform first too.** Run `terraform apply` before deploying 1.23.0 on: the data service puts timed friend games on the `due-games` index and the chess server asks for it every 10 minutes, and email needs the SES identity, its DKIM records and the server role's `ses:SendEmail`. Then add the five values above to the chess server's `.env` (they are not in Terraform) and deploy the data service before the server. A new AWS account is in the SES sandbox and only mails verified addresses until AWS moves it out (terraform/README.md -> Email). Without the values, email and push stay off and nothing else changes.
 
 ## Editing a `.env`
 

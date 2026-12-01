@@ -203,5 +203,30 @@ async function deleteAuth0User(userId) {
 	if (!response.ok) { throw new Error(`Auth0 user delete failed: ${response.status}`); }
 }
 
+/* ---------------------------------------------------------------- */
+// Get Auth0 Email (notifications)
+/* ---------------------------------------------------------------- */
+/**
+ * @description A player's email, read from Auth0 at send time so the game never stores it. Never throws: a notification can't fail a request
+ * @param  {[string]} playerId [player id, without the "auth0|"]
+ * @return {[string]} email [the address when Auth0 says it's verified, else null (not found, unverified, refused, timed out)]
+ */
+async function getAuth0Email(playerId) {
+	if (typeof playerId !== "string" || !playerId) { return null; }
+	try {
+		const clientToken = await getManagementToken();
+		const response = await auth0Fetch("user email", `/api/v2/users/${encodeURIComponent(`auth0|${playerId}`)}?fields=email,email_verified&include_fields=true`, {
+			method: "GET",
+			headers: { authorization: `Bearer ${clientToken}` }
+		});
+		if (!response.ok) { throw new Error(`Auth0 user email failed: ${response.status}`); }
+		const { email, email_verified } = response.body || {};
+		return (email_verified === true && typeof email === "string" && email) ? email : null;
+	} catch (err) {
+		console.error(err.message); // NEVER THE ADDRESS: THESE MESSAGES NAME THE CALL & STATUS ONLY
+		return null;
+	}
+}
 
-module.exports = { timeouts, passwordLogin, signup, requestPasswordReset, getAuth0User, deleteAuth0User };
+
+module.exports = { timeouts, passwordLogin, signup, requestPasswordReset, getAuth0User, deleteAuth0User, getAuth0Email };

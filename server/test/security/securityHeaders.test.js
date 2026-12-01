@@ -11,7 +11,12 @@ const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const config = require("../../config");
-const { contentSecurityPolicy } = require("../../middleware/securityHeaders.js");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const http = require("http");
+const express = require("express");
+const { contentSecurityPolicy, staticHeaders } = require("../../middleware/securityHeaders.js");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -62,5 +67,30 @@ describe("security headers", () => {
 		config.isProduction = true;
 		try { assert.equal((await headersOf("/play")).get("strict-transport-security"), "max-age=31536000; includeSubDomains"); }
 		finally { config.isProduction = false; }
+	});
+});
+
+describe("push worker", () => {
+	test("the policy allows a same-origin worker and manifest", () => {
+		const csp = contentSecurityPolicy();
+		assert.match(csp, /worker-src 'self'(;|$)/);
+		assert.match(csp, /manifest-src 'self'(;|$)/);
+	});
+
+	test("/sw.js is served with no long-lived cache", async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sw-"));
+		fs.writeFileSync(path.join(dir, "sw.js"), "self.addEventListener('push', () => {});");
+		fs.writeFileSync(path.join(dir, "main.js"), "1");
+		const app = express().use(express.static(dir, { index: false, setHeaders: staticHeaders })); // AS index.js SERVES client/dist
+		const listener = http.createServer(app).listen(0, "127.0.0.1");
+		await new Promise((resolve) => listener.once("listening", resolve));
+		try {
+			const base = `http://127.0.0.1:${listener.address().port}`;
+			assert.equal((await fetch(`${base}/sw.js`)).headers.get("cache-control"), "no-cache");
+			assert.notEqual((await fetch(`${base}/main.js`)).headers.get("cache-control"), "no-cache");
+		} finally {
+			listener.close();
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

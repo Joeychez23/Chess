@@ -7,6 +7,7 @@
 	<link rel="icon" type="image/png" sizes="32x32" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-32.png" />
 	<link rel="icon" type="image/png" sizes="192x192" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-192.png" />
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
+	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +52,7 @@
 			<div class="heroText">
 				<p class="spec" id="signedInAs">Signed in</p>
 				<h1 class="title" id="settingsTitle">Settings</h1>
-				<p class="lead" id="settingsLead">Your username, your account, the start settings Home begins with, and your data.</p>
+				<p class="lead" id="settingsLead">Your username, your account, the start settings Home begins with, your notifications, and your data.</p>
 			</div>
 		</section>
 
@@ -117,25 +118,44 @@
 				</div>
 				<p class="spec note" id="chatSettingNote" role="status"></p>
 			</div>
+			<div class="box boxWalnut" id="notifyBox">
+				<div class="boxHead"><h2 class="label">Notifications</h2><span class="spec">No. 05</span></div>
+				<p class="boxText">Friend games only: when it's your move, when a friend invites you, and when your move's deadline is close. Each one saves as soon as you tick it.</p>
+				<table class="notifyTable">
+					<thead><tr><th scope="col">Event</th><th scope="col">Email</th><th scope="col">Push</th></tr></thead>
+					<tbody>
+						<tr><th scope="row">Your turn</th><td><input type="checkbox" data-field="email_turn" aria-label="Email when it's your turn"></td><td><input type="checkbox" data-field="push_turn" aria-label="Push when it's your turn" checked></td></tr>
+						<tr><th scope="row">Invites</th><td><input type="checkbox" data-field="email_invite" aria-label="Email when a friend invites you"></td><td><input type="checkbox" data-field="push_invite" aria-label="Push when a friend invites you" checked></td></tr>
+						<tr><th scope="row">Deadlines</th><td><input type="checkbox" data-field="email_deadline" aria-label="Email when your move's deadline is close"></td><td><input type="checkbox" data-field="push_deadline" aria-label="Push when your move's deadline is close" checked></td></tr>
+					</tbody>
+				</table>
+				<p class="spec note" id="notifySettingNote" role="status"></p>
+				<p class="boxText" id="notifyEmail">Email goes to the address you sign in with; it must be verified.</p>
+				<div class="actions boxBottom" id="notifyDevice" hidden>
+					<p class="boxText" id="notifyDeviceText" hidden></p>
+					<button class="btn btnLine" id="notifyDeviceBtn" type="button" hidden>Turn on notifications on this device</button>
+				</div>
+				<p class="spec note" id="notifyDeviceNote" role="status"></p>
+			</div>
 			<div class="box boxMaple" id="friendsBox">
-				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 05</span></div>
+				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 06</span></div>
 				<p class="boxText">Add friends, answer their requests and challenge them from the Friends box on Home.</p>
 				<a class="btn btnLine boxBottom" href="/#friends">Go to Friends</a>
 			</div>
 			<div class="box boxBaize" id="blockedBox">
-				<div class="boxHead"><h2 class="label">Blocked players</h2><span class="spec">No. 06</span></div>
+				<div class="boxHead"><h2 class="label">Blocked players</h2><span class="spec">No. 07</span></div>
 				<p class="boxText">Players you blocked can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.</p>
 				<p id="noBlocked">Loading...</p>
 				<ul id="blockedList" class="blockedList" aria-label="Blocked players"></ul>
 				<p class="spec note" id="blockedNote" role="status"></p>
 			</div>
 			<div class="box boxMaple" id="closedBox">
-				<div class="boxHead"><h2 class="label">Closed games</h2><span class="spec">No. 07</span></div>
+				<div class="boxHead"><h2 class="label">Closed games</h2><span class="spec">No. 08</span></div>
 				<p class="boxText">Your finished games will be here, ready to go through move by move once game analysis is added.</p>
 				<p class="spec boxBottom">Coming soon</p>
 			</div>
 			<div class="box boxWalnut" id="deleteBox">
-				<div class="boxHead"><h2 class="label">Delete my account</h2><span class="spec">No. 08</span></div>
+				<div class="boxHead"><h2 class="label">Delete my account</h2><span class="spec">No. 09</span></div>
 				<p class="boxText">Deletes your sign in, forfeits your open games, cancels and declines your invites, removes you from your friends' lists, deletes your game lists, settings and rating, frees your username, and signs you out. Finished friend games stay for your opponents, with your name replaced by "Deleted player". This can't be undone.</p>
 				<div class="actions boxBottom">
 					<button class="btn btnLine" id="deleteData" type="button">Delete my account</button>

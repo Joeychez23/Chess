@@ -1,7 +1,8 @@
 /*
  *  settings.test.js  --  chess server tests
  *	Account Settings (#39)
- *  The settings page's routes: PUT /api/user/settings (Default start settings, read back by GET /api/chess/user/:userId)
+ *  The settings page's routes: PUT /api/user/settings (Default start settings, read back by GET /api/chess/user/:userId),
+ *  PUT /api/user/settings/notify (the six notification switches, #124)
  *  and DELETE /api/user (Delete my data: leave every game, then the user_db row goes)
  *
  */
@@ -10,7 +11,8 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, named, peek, auth0WillRefuseDeletes, hasAuth0User } = testServer;
+const { call, send, player, named, peek, auth0WillRefuseDeletes, hasAuth0User } = testServer;
+const config = require("../../config");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -18,6 +20,7 @@ after(() => server.close());
 beforeEach(() => testServer.reset());
 
 const list = (item, name) => JSON.parse(item[name].S);
+const NOTIFY_DEFAULTS = { email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true }; // EMAIL OFF, PUSH ON (#124)
 
 /**
  * @description An open friend game: the inviter sends, the friend accepts
@@ -42,7 +45,7 @@ describe("default start settings", () => {
 		assert.deepEqual(saved.settings, { ai_level: 2200, ai_color: "b", friend_color: "w" });
 
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
-		assert.deepEqual(home.settings, { ai_level: 2200, ai_color: "b", friend_color: "w", status_display: "effects", chat: "on" });
+		assert.deepEqual(home.settings, { ai_level: 2200, ai_color: "b", friend_color: "w", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS });
 		assert.equal(home.games_finished, 0);
 	});
 
@@ -74,6 +77,57 @@ describe("default start settings", () => {
 	test("need a signed in player", async () => {
 		assert.equal((await call("PUT", "/api/user/settings", { body: { ai_level: 2 } })).http, 401);
 		assert.equal((await call("DELETE", "/api/user")).http, 401);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Notification Switches
+/* ---------------------------------------------------------------- */
+
+describe("notify settings", () => {
+	test("the notify settings route saves only the six fields, each a boolean", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } }); // SO SHE HAS A ROW
+		const ok = await call("PUT", "/api/user/settings/notify", { as: alice, body: { email_turn: true, push_invite: false } });
+		assert.equal(ok.http, 200);
+		assert.deepEqual(ok.settings, { email_turn: true, push_invite: false });
+		const stored = JSON.parse(peek("user_db", "alice").settings.S);
+		assert.equal(stored.email_turn, true);
+		assert.equal(stored.push_invite, false);
+
+		for (const body of [{ email_turn: "yes" }, { chat: "off" }, { email_turn: true, chat: "off" }, {}, { email_turn: null }]) {
+			const res = await call("PUT", "/api/user/settings/notify", { as: alice, body });
+			assert.equal(res.http, 400, JSON.stringify(body));
+			assert.equal(res.message, "Invalid settings");
+		}
+		assert.equal((await call("PUT", "/api/user/settings/notify", { body: { email_turn: true } })).http, 401);
+	});
+
+	test("the notify switches are saved only at /api/user/settings/notify", async () => {
+		const other = await send("PUT", "/api/chess/user/settings/notify", {}, { headers: { "Content-Type": "application/json", Origin: new URL(config.clientUrl).origin }, body: JSON.stringify({ email_invite: true }) });
+		assert.equal(other.http, 404); // NO ROUTE (A SIGNED-IN ROUTE WOULD SAY 401)
+		assert.equal((await call("PUT", "/api/user/settings/notify", { body: { email_invite: true } })).http, 401);
+	});
+
+	test("the default-settings route still cannot overwrite a notify switch", async () => {
+		const alice = player("alice");
+		await call("PUT", "/api/user/settings/notify", { as: alice, body: { email_turn: true, push_turn: false } });
+		const res = await call("PUT", "/api/user/settings", { as: alice, body: { ai_level: 1500, email_turn: false, push_turn: true } });
+		assert.equal(res.http, 200);
+		assert.deepEqual(res.settings, { ai_level: 1500, ai_color: "alternate", friend_color: "alternate" });
+		const home = await call("GET", "/api/chess/user/alice", { as: alice });
+		assert.equal(home.settings.email_turn, true);
+		assert.equal(home.settings.push_turn, false);
+	});
+
+	test("the user payload carries the six switches with their defaults", async () => {
+		const alice = player("alice");
+		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
+		const home = await call("GET", "/api/chess/user/alice", { as: alice });
+		assert.deepEqual(home.settings, {
+			ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on",
+			email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true,
+		});
 	});
 });
 
@@ -154,6 +208,6 @@ describe("delete my data", () => {
 		const game = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
 		assert.equal(game.status, 200);
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
-		assert.deepEqual(home.settings, { ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on" }); // THE OLD SETTINGS WENT WITH THE ROW
+		assert.deepEqual(home.settings, { ai_level: 1300, ai_color: "alternate", friend_color: "alternate", status_display: "effects", chat: "on", ...NOTIFY_DEFAULTS }); // THE OLD SETTINGS WENT WITH THE ROW
 	});
 });

@@ -12,6 +12,7 @@ const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrie
 const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
+const { NOTIFY_FIELDS } = require("../utils/games.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 
@@ -37,7 +38,8 @@ async function getUser(req, res) {
  * @return {[object]} response [{ status, settings (as saved), message }]
  */
 async function saveSettings(req, res) {
-	const { status_display, chat, ...settings } = readSettings(req.body); // NOT status_display OR chat: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
+	const { status_display, chat, ...settings } = readSettings(req.body); // NOT status_display, chat OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
+	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
 	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
 }
@@ -73,6 +75,22 @@ async function saveChatSetting(req, res) {
 	const settings = { chat: req.body.chat };
 	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
+}
+
+/**
+ * @description The notification switches (the settings page's Notifications box, #124): any of the six NOTIFY_FIELDS, each a boolean
+ * @param  {[object]} req.body [{ email_turn, email_invite, email_deadline, push_turn, push_invite, push_deadline }, one or more]
+ * @return {[object]} response [{ status, settings (as saved), message } | { status: 400, message: "Invalid settings" }]
+ */
+async function saveNotifySettings(req, res) {
+	const fields = Object.keys(req.body || {});
+	if (!fields.length || fields.some((field) => !NOTIFY_FIELDS.includes(field) || typeof req.body[field] != "boolean")) {
+		return res.status(400).json({ status: 400, message: "Invalid settings" });
+	}
+	const settings = Object.fromEntries(fields.map((field) => [field, req.body[field]]));
+	const response = await updateUserSettings(settings); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
+	const message = response.status == 200 ? "Notification settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -168,4 +186,4 @@ async function deleteUserData(req, res) {
 }
 
 
-module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };
+module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };

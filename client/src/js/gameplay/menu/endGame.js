@@ -6,6 +6,7 @@ const { handleInitialData } = require("../draw/index.js"); // NEW drawScreen FOR
 const { getRestartPieces, startRestartSlide } = require("../animate/index.js"); // THE PIECES SLIDING HOME AFTER RESTART & REMATCH
 const { setInitialData, refreshData } = require("../moves/index.js"); // LOADS THE GAME, A FRIEND'S MOVE FROM THE SOCKET, RESETS THE BOARD, TAKES BACK A MOVE THAT ISN'T FINISHED
 const { InternalAuth } = require("../../auth/index.js"); // LOGOUT IS A POST TO THE SERVER (#297)
+const { removeThisDevice } = require("../../notify/push.js");
 const { joinGame, leaveGame } = require("../../socket/index.js"); // FRIEND GAMES: THE SERVER PUSHES MOVES, FORFEITS & REMATCHES
 const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { confirmPress } = require("../../pages/utils/confirm.js"); // FORFEIT & LOGOUT NEED A SECOND PRESS
@@ -369,5 +370,6 @@ export async function handleExit(e) {
 	optExitBtn.innerText = "Logging Out";
 	setFill(optExitBtn);
 	if (rematchWaiting) { await cancelRematch(game.GAME_URL, game.GAME_ID); }
+	await removeThisDevice(); // NEEDS THE SESSION, 2 SECONDS AT MOST: THE NEXT PLAYER ON THIS BROWSER MUSTN'T GET THIS ONE'S NOTIFICATIONS
 	await new InternalAuth().logout();
 }

@@ -141,6 +141,22 @@ function overdue(gameData) {
 	return gameOpen(gameData) && !gamePending(gameData) && !!gameData.move_deadline && Number(gameData.move_deadline.N) * 1000 <= Date.now();
 }
 
+const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
+const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
+const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
+const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
+
+/**
+ * @description When a game's deadline warning is due: its lead before move_deadline. Only an open friend chess game with a time limit has one
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} warnAt [epoch seconds, null when there's nothing to warn about]
+ */
+function deadlineWarnAt(gameData) {
+	if (!gameData?.move_deadline?.N || isAiGame(gameData) || gameData.mode?.S == "cards" || gamePending(gameData) || !gameOpen(gameData)) { return null; }
+	const lead = DEADLINE_WARN_LEAD[startParams(gameData).days_per_move];
+	return lead ? Number(gameData.move_deadline.N) - lead : null;
+}
+
 /**
  * @description Who wins when the player to move runs out of time: the other side, or nobody when that side can't checkmate
  * (only a king, or a king & one bishop or knight, the usual rule for insufficient material on time)
@@ -282,4 +298,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
