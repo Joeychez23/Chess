@@ -202,5 +202,9 @@
 	"Finish your friend game first.": "Termina primero tu partida con un amigo.",
 	"You're already in a game.": "Ya estás en una partida.",
 	"Searching in another tab.": "Buscando en otra pestaña.",
-	"Couldn't find a game. Try again.": "No se encontró partida. Inténtalo de nuevo."
+	"Couldn't find a game. Try again.": "No se encontró partida. Inténtalo de nuevo.",
+	"Puzzles": "Problemas",
+	"Find the best move. Rated puzzles from Lichess.": "Encuentra la mejor jugada. Problemas con puntuación, de Lichess.",
+	"Solve puzzles": "Resolver problemas",
+	"Puzzle rating // {rating}": "Puntuación de problemas // {rating}"
 }

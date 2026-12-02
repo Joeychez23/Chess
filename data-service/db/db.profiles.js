@@ -12,6 +12,7 @@
 
 const { readRecord } = require("../utils/record.js");
 const { readRating } = require("../utils/rating.js");
+const { readPuzzleRating } = require("../utils/glicko2.js");
 const { isAiGame } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
@@ -31,7 +32,7 @@ const RATING_INDEX = "rating-board"; // Rows with board = "rating" (10+ rated ga
  * @param  {[string]} userId [the player's user_id]
  * @param  {[string]} username [their username, as the caller found it]
  * @param  {[string]} requesterId [who's looking, left out = nobody: no blocked field]
- * @return {[object]} response [status 200 with player_id, username, rating, record, games (newest first), rating_history (oldest first),
+ * @return {[object]} response [status 200 with player_id, username, rating, puzzle_rating ({ rating, rd, vol, attempts }), record, games (newest first), rating_history (oldest first),
  * watch_game_id (their open friend game when it can be watched, else null, db.watch.js), blocked (the requester blocked them, #111),
  * names ({ [player_id]: username }, the listed friend games' opponents as they're named now, left out when they can't be read),
  * 404 when the row is gone]
@@ -52,6 +53,7 @@ async function retrieveProfile(userId, username, requesterId) {
 		player_id: userId,
 		username,
 		rating: readRating(user.user_data),
+		puzzle_rating: readPuzzleRating(user.user_data),
 		record: readRecord(user.user_data),
 		games: listed,
 		rating_history: ratingHistory([...games].reverse(), userId),

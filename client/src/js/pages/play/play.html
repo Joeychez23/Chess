@@ -143,6 +143,16 @@
 				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
 			</form>
 		</section>
+		<section id="puzzlePanel" hidden> <!-- /puzzles ONLY (gameplay/puzzle/index.js), ALL TEXT BY textContent -->
+			<p id="puzzleStatus" role="status" tabindex="-1"></p> <!-- TAKES FOCUS WHEN A FOCUSED BUTTON HIDES ITSELF -->
+			<p id="puzzleRating" aria-live="polite"></p> <!-- THE RATING CHANGE IS READ OUT -->
+			<p id="puzzleInfo"></p>
+			<button id="puzzleShow" type="button" hidden>See the move</button>
+			<button id="puzzleNext" type="button" hidden>Next puzzle</button>
+			<label for="puzzleTheme">Theme</label>
+			<select id="puzzleTheme"></select>
+			<a id="puzzleSource" rel="noopener noreferrer" target="_blank" hidden>The game on Lichess</a>
+		</section>
 		<details id="explorerBox" hidden> <!-- /analysis & /replay: THE OPENING EXPLORER (#93, gameplay/explorer/index.js), ALL TEXT BY textContent -->
 			<summary>Opening explorer</summary>
 			<div id="explorerDbs" role="group" aria-label="Database">

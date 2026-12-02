@@ -396,13 +396,14 @@ function freeNameItem(userId, oldUsername) {
 // Delete user (DELETE)
 /* ---------------------------------------------------------------- */
 /**
- * @description Deletes a player's user_db row, their game lists, settings & rating (Delete my data, after leaveAllGames), & frees their username.
+ * @description Deletes a player's user_db row, their game lists, settings & rating (Delete my data, after leaveAllGames), their puzzle attempts, & frees their username.
  * The friend games stay in chess_db: a friend's finished games still show the result, with their name replaced (anonymizeFriendGames,
  * their AI games expire, expireFinishedAiGames)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status, message }]
  */
 async function deleteUser(userId) {
+	await deletePuzzleAttempts(userId); // BEFORE THE ROW: A FAILURE THROWS WITH THE ROW KEPT, SO DELETE MY DATA CAN RUN AGAIN
 	for (let i = 0; i < dbClient.LIST_SAVE_TRIES; i++) {
 		const user = await retrieveUser(userId, true);
 		const username = user.user_data?.username?.S;
@@ -443,6 +444,19 @@ async function deleteUser(userId) {
 		} // Renamed since the read: read it again
 	}
 	return { status: 500, message: `User delete failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}` };
+}
+
+/**
+ * @description Deletes a player's puzzle attempt items (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem)
+ * @param  {[string]} userId [auth0 user id without "auth0|"]
+ */
+async function deletePuzzleAttempts(userId) {
+	let ExclusiveStartKey;
+	do {
+		const page = await dbClient.connection.query({ TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk", ...(ExclusiveStartKey ? { ExclusiveStartKey } : {}) });
+		for (const Key of page.Items) { await dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }); }
+		ExclusiveStartKey = page.LastEvaluatedKey;
+	} while (ExclusiveStartKey);
 }
 
 module.exports = {

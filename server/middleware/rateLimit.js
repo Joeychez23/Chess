@@ -78,6 +78,16 @@ const EXPLORER_LIMITS = {
 	explorerSite: { burst: 120, refillMs: 500 },
 };
 
+// /puzzle asks the data service for the next puzzle or the one being solved, each move is one request. Open to signed out visitors
+const PUZZLE_LIMITS = {
+	// A signed in player or a guest: 30 at once, then 1 every 2 seconds
+	puzzleSession: { burst: 30, refillMs: 2000 },
+	// An IP: 60 at once, then 1 a second
+	puzzleIp: { burst: 60, refillMs: 1000 },
+	// The whole site: 200 at once, then 4 a second
+	puzzleSite: { burst: 200, refillMs: 250 },
+};
+
 // Browser error reports become log lines, so a loop in the browser must not be able to fill the logs
 const CLIENT_ERROR_LIMITS = {
 	// An IP: 10 at once, then 1 every 30 seconds
@@ -170,6 +180,7 @@ const ALL_LIMITS = [
 	AI_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
 	EXPLORER_LIMITS,
+	PUZZLE_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
 	PROFILE_LIMITS,
@@ -304,6 +315,13 @@ const limitExplorer = limiter(EXPLORER_LIMITS, "Explorer", "explorer requests", 
 	explorerSession: sessionKey(req),
 	explorerIp: ipKey(req.ip),
 	explorerSite: "all",
+}));
+
+// GET /api/chess/puzzle/next & POST /api/chess/puzzle/:puzzleId/move. After optionalAuth and before the data service is asked
+const limitPuzzles = limiter(PUZZLE_LIMITS, "Puzzle", "puzzle requests", (req) => ({
+	puzzleSession: sessionKey(req),
+	puzzleIp: ipKey(req.ip),
+	puzzleSite: "all",
 }));
 
 // POST /api/client-errors
@@ -506,6 +524,7 @@ module.exports = {
 	limitCardActions,
 	limitAnalysis,
 	limitExplorer,
+	limitPuzzles,
 	limitClientErrors,
 	limitPlayerSearch,
 	limitProfiles,
@@ -527,6 +546,7 @@ module.exports = {
 	AI_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
 	EXPLORER_LIMITS,
+	PUZZLE_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
 	PROFILE_LIMITS,

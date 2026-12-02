@@ -55,6 +55,11 @@ variable "report_table_arn" {
   description = "report_db, the data service can Scan it for the admin's report list"
 }
 
+variable "puzzle_table_arn" {
+  type        = string
+  description = "puzzle_db, the data service can Query it for a player's attempts and a band's puzzles"
+}
+
 variable "due_index_arn" {
   description = "The due-games index on chess_db (the deadline warnings), also Queried by the data service"
   type        = string

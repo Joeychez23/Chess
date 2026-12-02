@@ -43,6 +43,7 @@ const SEARCH_DELAY = 250; // ms after the last key before a player search, so a 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
 const welcome = document.getElementById("welcome"); // "Welcome back, username"
 const playerRating = document.getElementById("playerRating"); // "Rating // 1520?", friend games change it
+const playerPuzzleRating = document.getElementById("playerPuzzleRating"); // "Puzzle rating // 1480?", puzzles change it
 const soloBox = document.getElementById("soloBox"); // Play the AI
 const optNewSoloBtn = document.getElementById("optNewSolo"); // Play the AI: Play AI, or New game while an AI game is open
 const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, filled from the server's levels
@@ -204,6 +205,7 @@ async function drawHome(firstLoad) {
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
+		showPuzzleRating(gameData?.puzzle_rating);
 		const friendGame = await openGame(gameData?.friend_game_id);
 		// Its board picture, drawn alongside the rest
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
@@ -248,6 +250,16 @@ function showRating(rating) {
 		? t("Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't", { games: rating.rated_games })
 		: t("Friend games change it, AI games don't");
 	playerRating.hidden = false;
+}
+
+/**
+ * @description Shows the player's puzzle rating under the rating, with a ? while it's provisional, once they've tried a puzzle
+ * @param  {[object]} rating [{ rating, provisional, attempts }, left out or no attempts = nothing shown]
+ */
+function showPuzzleRating(rating) {
+	if (!rating?.attempts) { return; }
+	playerPuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	playerPuzzleRating.hidden = false;
 }
 
 /**

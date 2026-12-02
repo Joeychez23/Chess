@@ -43,6 +43,7 @@
 				<li><a class="menuButton" href="/leaderboard">Leaderboard</a></li>
 				<li><a class="menuButton" href="/live">Live Games</a></li>
 				<li><a class="menuButton" href="/analysis">Analysis</a></li>
+				<li><a class="menuButton" href="/puzzles">Puzzles</a></li>
 				<li><a class="menuButton" href="/settings">Settings</a></li>
 			</ul>
 			<ul role="group" aria-label="Account">
@@ -64,6 +65,7 @@
 				<h1 class="title" id="welcome">Welcome back</h1>
 				<p class="lead">Start a new game, or pick up one you left.</p>
 				<p class="spec" id="playerRating" hidden></p>
+				<p class="spec" id="playerPuzzleRating" hidden></p>
 			</div>
 			<figure class="heroImage">
 				<img src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
@@ -106,6 +108,13 @@
 					</div>
 				</div>
 				<p class="spec note" id="onlineNote" role="status"></p>
+			</div>
+			<div class="box boxMaple" id="puzzlesBox">
+				<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 09</span></div>
+				<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
+				<div class="field fieldStack boxBottom">
+					<a class="btn btnCream" href="/puzzles">Solve puzzles</a>
+				</div>
 			</div>
 			<div class="box boxWalnut" id="friendBox">
 				<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 02</span></div>

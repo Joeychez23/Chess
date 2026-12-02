@@ -61,7 +61,7 @@ test("a move on the free board is added to the line and nothing is sent", () => 
 	assert.deepEqual(calls.setMoves.at(-1)[0], ["e4"]);
 	assert.deepEqual(state.response.moves, ["e4"]);
 	// NOTHING IS SENT: board.js CAN'T REACH A REQUEST, & validateMove HANDS THE MOVE OVER FIRST (THIS IS THE CHECK)
-	assert.match(body("moves/index.js", "validateMove"), /^function validateMove\(\) \{\n\tif \(game\.freeBoard\) \{ return require\("\.\.\/freeboard\/index\.js"\)\.freeMove\(\); \}/, "validateMove hands the free board's move over before anything is sent");
+	assert.match(body("moves/index.js", "validateMove"), /^function validateMove\(\) \{\n(?:\tif \(game\.puzzle\) \{ return require\("\.\.\/puzzle\/index\.js"\)\.puzzleMove\(\); \}[^\n]*\n)?\tif \(game\.freeBoard\) \{ return require\("\.\.\/freeboard\/index\.js"\)\.freeMove\(\); \}/, "validateMove hands the free board's move over before anything is sent");
 });
 
 test("after a move the other side can be picked up", () => {

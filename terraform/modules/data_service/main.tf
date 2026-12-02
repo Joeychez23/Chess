@@ -74,8 +74,8 @@ resource "aws_vpc_endpoint" "dynamodb" {
       }, {
       Effect    = "Allow"
       Principal = "*"
-      Action    = ["dynamodb:Query"] # PLAYER SEARCH, THE LEADERBOARD, THE LIVE GAMES LIST & THE DEADLINE WARNINGS
-      Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn, var.due_index_arn]
+      Action    = ["dynamodb:Query"] # PLAYER SEARCH, THE LEADERBOARD, THE LIVE GAMES LIST, THE DEADLINE WARNINGS & PUZZLES
+      Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn, var.due_index_arn, var.puzzle_table_arn]
       }, {
       Effect    = "Allow"
       Principal = "*"
@@ -188,7 +188,7 @@ resource "aws_iam_role_policy" "dynamodb" {
       }, {
       Effect    = "Allow"
       Action    = ["dynamodb:Query"]
-      Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn, var.due_index_arn]
+      Resource  = [var.username_index_arn, var.rating_index_arn, var.live_index_arn, var.due_index_arn, var.puzzle_table_arn]
       Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.dynamodb.id } }
       }, {
       Effect    = "Allow"

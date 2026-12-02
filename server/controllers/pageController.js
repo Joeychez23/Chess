@@ -106,6 +106,14 @@ function analysisPage(req, res) {
 }
 
 /* ---------------------------------------------------------------- */
+// Puzzles Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /puzzles -> puzzles.html, for anyone: a guest's puzzles are checked but not rated
+ */
+function puzzlesPage(req, res) { return sendPage(res, "puzzles.html"); }
+
+/* ---------------------------------------------------------------- */
 // Watch Page
 /* ---------------------------------------------------------------- */
 /**
@@ -184,4 +192,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };

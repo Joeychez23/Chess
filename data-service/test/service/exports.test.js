@@ -23,13 +23,13 @@ describe("db/", () => {
 	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
 	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
 	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat),
-	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications)
+	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications), nextPuzzle, retrievePuzzle, savePuzzleResult (puzzles)
 	const EXPECTED_EXPORTS = [
 		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
 		"closeGame", "closeOverdueGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
-		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "nextPuzzle", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "savePuzzleResult", "saveReport", "saveReview", "searchUsernames", "startSession",
 		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 

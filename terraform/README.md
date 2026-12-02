@@ -193,6 +193,10 @@ couldn't load.
 
 `due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. Apply it before deploying 1.23.0.
 
+### Puzzle table
+
+`puzzle_db` (#134, hash `pk`, range `sk`, both strings; on demand, point-in-time recovery, no index, no TTL) holds three kinds of item: a puzzle (`p#<id>` / `p`), a band pointer for picking a puzzle near a rating (`b#<band>` or `b#<band>#<theme>` / 8 hex characters), and a player's attempt (`u#<user_id>` / `<puzzle id>`). It has `prevent_destroy` because it holds players' attempts. The data service gets Get, Put, Update, BatchGet and Delete on it (through `table_arns`) and Query, through its role and its DynamoDB endpoint. `terraform plan` must show the table and its `chess-dynamodb-throttled-puzzle_db` alarm created, the endpoint policy (`aws_vpc_endpoint.dynamodb`) and the role policy (`aws_iam_role_policy.dynamodb`) changed in place, the two older throttle alarms changed in place (they now count `Query` too), and nothing replaced or destroyed. After the apply, with admin credentials and from your own machine (not the data service instance: its endpoint policy has no `BatchWriteItem`), run the import in `data-service/` (`node scripts/importPuzzles.js <path to lichess_db_puzzle.csv>`, its top comment says where to get the file), then deploy.
+
 ### Email
 
 `modules/server` makes the SES identity for the site's domain in us-east-1, its three DKIM records, a `_dmarc` TXT record (`p=none`) and the server role's `ses:SendEmail` on that identity only. After `apply`, wait for the identity to show Verified in the SES console. A new account is in the SES sandbox: it can only send to verified addresses. Ask to leave it in the console (SES -> Account dashboard -> Request production access), saying the mail is opt-in game notifications with an unsubscribe link. If the zone already has a `_dmarc` record for the site's domain, import it or remove the resource before `apply`.
@@ -291,7 +295,7 @@ Every alarm emails when it fires and again when it clears:
 - `chess-site-down`: `GET /api/health` is failing, about 3 minutes after it starts.
 - `chess-stockfish-failed`: a `STOCKFISH FAILED` line in 5 minutes.
 - `chess-server-5xx`: 5 or more 5xx answers in 5 minutes. Not 1, because a deploy's restart can cause a few.
-- `chess-dynamodb-throttled-chess_db` and `-user_db`: any throttled request in 5 minutes.
+- `chess-dynamodb-throttled-chess_db`, `-user_db` and `-puzzle_db`: any throttled request in 5 minutes.
 
 The two log alarms stay quiet if the agent stops, because no lines looks the same as no errors.
 `chess-site-down` doesn't depend on the agent.
@@ -308,7 +312,7 @@ terraform/
   aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP
   modules/server/            IAM role + instance profile, chess + engine DNS records
   modules/cloudfront/        Assets: ACM cert, DNS validation, CloudFront, Route 53 alias
-  modules/dynamodb/          Chess (games) and user tables
+  modules/dynamodb/          Chess (games), user, report and puzzle tables
   modules/monitoring/        The uptime check, the chess server's log group, the alarms and their emails, the DynamoDB budget
   modules/data_service/      The data service's private subnet, DynamoDB endpoint, security group, role and instance, and the upkeep NAT
 ```

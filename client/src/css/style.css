@@ -1125,12 +1125,14 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 /* Analysis Board (/analysis, gameplay/freeboard/index.js) */
 /* ---------------------------------------------------------------- */
 
-#analysisPanel { /* IN THE MOVE LIST PANEL, ABOVE THE ROWS */
+#analysisPanel,
+#puzzlePanel { /* IN THE MOVE LIST PANEL, ABOVE THE ROWS */
 	flex: none;
 	padding: 0 8px 8px;
 }
 
-#analysisPanel[hidden] { display: none; }
+#analysisPanel[hidden],
+#puzzlePanel[hidden] { display: none; }
 
 #enginePanel { /* THE ENGINE'S SCORE, DEPTH, STOP / GO & LINES, ABOVE THE LOAD FORM */
 	display: flex;
@@ -1310,12 +1312,16 @@ button.explorerMove:focus-visible,
 
 #analysisInput:focus-visible,
 #analysisLoadBtn:focus-visible,
+#puzzlePanel button:focus-visible,
+#puzzleTheme:focus-visible,
+#puzzleSource:focus-visible,
 #replayAnalyze:focus-visible {
 	outline: 2px solid var(--gold);
 	outline-offset: 2px;
 }
 
-#analysisLoadBtn {
+#analysisLoadBtn,
+#puzzlePanel button {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 14px;
 	border: 1px solid rgba(201, 163, 90, 0.35);
@@ -1325,6 +1331,27 @@ button.explorerMove:focus-visible,
 	font-family: var(--font-label);
 	font-weight: 700;
 	cursor: pointer;
+}
+
+#puzzlePanel { /* THE PUZZLE'S TEXT, ITS BUTTONS & THE THEME LIST (gameplay/puzzle/index.js) */
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+}
+
+#puzzlePanel p {
+	flex: 1 1 100%;
+	margin: 0;
+}
+
+#puzzleTheme {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 8px;
+	background-color: rgba(0, 0, 0, 0.25);
+	color: var(--maple);
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
 }
 
 #analysisLoadMessage {

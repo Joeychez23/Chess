@@ -284,6 +284,7 @@ export function playMoveSound() {
  * player is told (moveFailed)
  */
 export async function validateMove() {
+	if (game.puzzle) { return require("../puzzle/index.js").puzzleMove(); } // THE PUZZLES PAGE: CHECKED BY THE SERVER ON ITS OWN ROUTE, BEFORE THE FREE BOARD'S LINE
 	if (game.freeBoard) { return require("../freeboard/index.js").freeMove(); } // THE ANALYSIS BOARD: PLAYED ON ITS LINE, NEVER SENT. REQUIRED HERE: freeboard REACHES THIS FILE
 	try {
 		playMoveSound();

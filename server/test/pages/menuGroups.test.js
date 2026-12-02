@@ -37,13 +37,13 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Profile", "Leaderboard", "Live Games", "Analysis", "Settings"]],
+			["Navigation", ["Profile", "Leaderboard", "Live Games", "Analysis", "Puzzles", "Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		guest: [
 			["On this page", ["Play the AI"]],
-			["Navigation", ["Analysis"]],
+			["Navigation", ["Analysis", "Puzzles"]],
 			["Account", ["Login/Signup"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],

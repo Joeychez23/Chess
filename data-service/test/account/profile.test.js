@@ -33,7 +33,7 @@ const closedGames = (userId, ids) => poke("user_db", userId, { closed_games: { S
 test("a player with no games: starting rating, zero record, no history", async () => {
 	signIn("alice");
 	assert.deepEqual(await retrieveProfile("alice", "Alice"), { status: 200, player_id: "alice", username: "Alice",
-		rating: { rating: 1500, rated_games: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, names: {}, message: "Profile: Alice" });
+		rating: { rating: 1500, rated_games: 0 }, puzzle_rating: { rating: 1500, rd: 350, vol: 0.06, attempts: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, names: {}, message: "Profile: Alice" });
 });
 
 test("the record and rating come from the player's row", async () => {
@@ -41,6 +41,8 @@ test("the record and rating come from the player's row", async () => {
 	poke("user_db", "alice", { rating: { N: "1612" }, rated_games: { N: "14" }, friend_wins: { N: "3" }, ai_draws: { N: "1" } });
 	const profile = await retrieveProfile("alice", "Alice");
 	assert.deepEqual(profile.rating, { rating: 1612, rated_games: 14 });
+	poke("user_db", "alice", { puzzle_rating: { N: "1720" }, puzzle_rd: { N: "90" }, puzzle_vol: { N: "0.059" }, puzzle_attempts: { N: "31" } });
+	assert.deepEqual((await retrieveProfile("alice", "Alice")).puzzle_rating, { rating: 1720, rd: 90, vol: 0.059, attempts: 31 });
 	assert.deepEqual(profile.record, { friend: { wins: 3, losses: 0, draws: 0 }, ai: { wins: 0, losses: 0, draws: 1 } });
 });
 

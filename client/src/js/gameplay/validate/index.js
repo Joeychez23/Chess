@@ -358,6 +358,30 @@ export async function getExplorer(gameUrl, fen, db) {
 }
 
 /**
+ * @description A puzzle near the player's puzzle rating (GET /puzzle/next): a signed in player's open puzzle comes back until it's done
+ * @param  {[string]} theme [one of Lichess's 12 theme names, "" or null for any]
+ * @return {[object]} response [{ status: 200, puzzle: { id, fen, first, rating, themes, url }, rated, puzzle_rating: { rating, provisional, attempts } | null } | { status: 400 | 404 | 429 | 503, message }]
+ */
+export async function getNextPuzzle(gameUrl, theme) {
+	return request(`${gameUrl}/puzzle/next${theme ? `?theme=${encodeURIComponent(theme)}` : ""}`, { method: "GET" });
+}
+
+/**
+ * @description The player's move in a puzzle, checked by the server (POST /puzzle/:puzzleId/move)
+ * @param  {[number]} ply [the index of the position the move is played from]
+ * @param  {[object]} move [{ from, to, promotion? }]
+ * @return {[object]} response [{ status: 200, correct: true, reply, done, rating? } | { status: 200, correct: false, best, rating? } | { status: 400 | 404 | 429, message }]
+ */
+export async function sendPuzzleMove(gameUrl, puzzleId, ply, move) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ply, from: move.from, to: move.to, promotion: move.promotion })
+	};
+	return request(`${gameUrl}/puzzle/${encodeURIComponent(puzzleId)}/move`, options);
+}
+
+/**
  * @description AI games: takes back the player's last move & the AI's reply to it, if it made one. Friend games: asks
  * the opponent, or accepts their request (POST /game/:gameId/takeback)
  * @return {[object]} response [the game, same as GET /game/:gameId | { status, requested: true, opponent_name } friend

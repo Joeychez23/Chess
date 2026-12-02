@@ -62,7 +62,7 @@
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">What we keep</h2><span class="spec">No. 02</span></div>
 					<p class="boxText">Your account: your email address, password, screenname, and first and last name, held by our sign in provider, Auth0. We never see your saved password.</p>
-					<p class="boxText">Your play: your username, games and moves, rating, default start settings, and friends and friend requests.</p>
+					<p class="boxText">Your play: your username, games and moves, rating, default start settings, and friends and friend requests. If you solve puzzles while signed in: your puzzle rating, which puzzles you have tried and when. Signed out, your puzzle counts stay in your browser.</p>
 					<p class="boxText">The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account (your choice, or your browser's language if the account has none yet), a device with no saved choice takes your account's language and saves it in the browser, and your account's language is used to write your emails and notifications.</p>
 					<p class="boxText">Guests: the game you are playing, with no account.</p>
 					<p class="boxText">Chat messages you send in a friend game are stored with that game and deleted with it. If a player reports you or one of your messages, the report (who reported whom, their note and up to 10 messages around it) is kept for up to 90 days so it can be reviewed, even if you delete your account in that time.</p>
@@ -76,7 +76,7 @@
 				</div>
 				<div class="box boxBaize legalBox">
 					<div class="boxHead"><h2 class="label">What other players see</h2><span class="spec">No. 04</span></div>
-					<p class="boxText">Any signed-in player can open your profile: your username, your rating and how it has changed, your wins, losses and draws, and your last 20 finished games with who they were against. Once you have 10 rated games you can appear on the leaderboard. Any signed-in player can also watch a friend game while it is being played and for 10 minutes after it ends, and see its moves and both players' usernames, unless spectators were turned off when the game was made. Your friends also see whether you are online. Friends can find you by your username, and a player who knows your email can invite you with it. Your email itself isn't shown to them.</p>
+					<p class="boxText">Any signed-in player can open your profile: your username, your rating and how it has changed, your puzzle rating, your wins, losses and draws, and your last 20 finished games with who they were against. Once you have 10 rated games you can appear on the leaderboard. Any signed-in player can also watch a friend game while it is being played and for 10 minutes after it ends, and see its moves and both players' usernames, unless spectators were turned off when the game was made. Your friends also see whether you are online. Friends can find you by your username, and a player who knows your email can invite you with it. Your email itself isn't shown to them.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">Who handles it</h2><span class="spec">No. 05</span></div>
@@ -92,7 +92,7 @@
 				</div>
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">Deleting your account</h2><span class="spec">No. 08</span></div>
-					<p class="boxText">Use <a href="/settings">Delete my account</a> on the settings page. It deletes your sign in, game lists, settings, rating and friends, and frees your username. Your finished friend games stay for your opponents, with your name replaced by "Deleted player" and an internal id that no longer links to an account. Your finished AI games are deleted 25 days later.</p>
+					<p class="boxText">Use <a href="/settings">Delete my account</a> on the settings page. It deletes your sign in, game lists, settings, rating, puzzle rating and puzzle history, and friends, and frees your username. Your finished friend games stay for your opponents, with your name replaced by "Deleted player" and an internal id that no longer links to an account. Your finished AI games are deleted 25 days later.</p>
 				</div>
 				<div class="box boxMaple legalBox">
 					<div class="boxHead"><h2 class="label">Your rights</h2><span class="spec">No. 09</span></div>
@@ -119,7 +119,7 @@
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">Qué guardamos</h2><span class="spec">N.º 02</span></div>
 					<p class="boxText">Tu cuenta: tu dirección de correo electrónico, tu contraseña, tu nombre visible y tu nombre y apellidos, que guarda nuestro proveedor de inicio de sesión, Auth0. Nunca vemos tu contraseña guardada.</p>
-					<p class="boxText">Tu juego: tu nombre de usuario, tus partidas y jugadas, tu puntuación, tus ajustes predeterminados para empezar una partida, y tus amigos y solicitudes de amistad.</p>
+					<p class="boxText">Tu juego: tu nombre de usuario, tus partidas y jugadas, tu puntuación, tus ajustes predeterminados para empezar una partida, y tus amigos y solicitudes de amistad. Si resuelves problemas con la sesión iniciada: tu puntuación de problemas, qué problemas has intentado y cuándo. Sin sesión, tus cuentas de problemas se quedan en tu navegador.</p>
 					<p class="boxText">El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta (tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno), un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador, y el idioma de tu cuenta se usa para redactar tus correos electrónicos y notificaciones.</p>
 					<p class="boxText">Invitados: la partida que estás jugando, sin cuenta.</p>
 					<p class="boxText">Los mensajes de chat que envías en una partida con un amigo se guardan con esa partida y se eliminan con ella. Si un jugador te denuncia a ti o a uno de tus mensajes, la denuncia (quién denunció a quién, su nota y hasta 10 mensajes cercanos a él) se conserva hasta 90 días para que pueda revisarse, aunque elimines tu cuenta en ese plazo.</p>
@@ -133,7 +133,7 @@
 				</div>
 				<div class="box boxBaize legalBox">
 					<div class="boxHead"><h2 class="label">Qué ven otros jugadores</h2><span class="spec">N.º 04</span></div>
-					<p class="boxText">Cualquier jugador que haya iniciado sesión puede abrir tu perfil: tu nombre de usuario, tu puntuación y cómo ha cambiado, tus victorias, derrotas y tablas, y tus últimas 20 partidas terminadas, con el rival de cada una. Cuando tengas 10 partidas puntuadas puedes aparecer en la clasificación. Cualquier jugador que haya iniciado sesión también puede ver una partida entre amigos mientras se juega y durante los 10 minutos posteriores a su final, con sus jugadas y los nombres de usuario de ambos jugadores, salvo que se hayan desactivado los espectadores al crear la partida. Tus amigos también ven si estás conectado. Los amigos pueden encontrarte por tu nombre de usuario, y un jugador que conozca tu correo electrónico puede invitarte con él. Tu correo en sí no se les muestra.</p>
+					<p class="boxText">Cualquier jugador que haya iniciado sesión puede abrir tu perfil: tu nombre de usuario, tu puntuación y cómo ha cambiado, tu puntuación de problemas, tus victorias, derrotas y tablas, y tus últimas 20 partidas terminadas, con el rival de cada una. Cuando tengas 10 partidas puntuadas puedes aparecer en la clasificación. Cualquier jugador que haya iniciado sesión también puede ver una partida entre amigos mientras se juega y durante los 10 minutos posteriores a su final, con sus jugadas y los nombres de usuario de ambos jugadores, salvo que se hayan desactivado los espectadores al crear la partida. Tus amigos también ven si estás conectado. Los amigos pueden encontrarte por tu nombre de usuario, y un jugador que conozca tu correo electrónico puede invitarte con él. Tu correo en sí no se les muestra.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">Quién lo trata</h2><span class="spec">N.º 05</span></div>
@@ -149,7 +149,7 @@
 				</div>
 				<div class="box boxWalnut legalBox">
 					<div class="boxHead"><h2 class="label">Eliminar tu cuenta</h2><span class="spec">N.º 08</span></div>
-					<p class="boxText">Usa <a href="/settings">Eliminar mi cuenta</a> en la página de ajustes. Elimina tu inicio de sesión, tus listas de partidas, tus ajustes, tu puntuación y tus amigos, y libera tu nombre de usuario. Tus partidas terminadas con amigos se conservan para tus rivales, con tu nombre sustituido por "Jugador eliminado" y un id interno que ya no está vinculado a ninguna cuenta. Tus partidas terminadas contra la IA se eliminan 25 días después.</p>
+					<p class="boxText">Usa <a href="/settings">Eliminar mi cuenta</a> en la página de ajustes. Elimina tu inicio de sesión, tus listas de partidas, tus ajustes, tu puntuación, tu puntuación de problemas y tu historial de problemas, y tus amigos, y libera tu nombre de usuario. Tus partidas terminadas con amigos se conservan para tus rivales, con tu nombre sustituido por "Jugador eliminado" y un id interno que ya no está vinculado a ninguna cuenta. Tus partidas terminadas contra la IA se eliminan 25 días después.</p>
 				</div>
 				<div class="box boxMaple legalBox">
 					<div class="boxHead"><h2 class="label">Tus derechos</h2><span class="spec">N.º 09</span></div>

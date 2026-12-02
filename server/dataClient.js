@@ -574,6 +574,34 @@ function saveExplorer(key, data) {
 }
 
 /**
+ * @description The next puzzle near the requester's puzzle rating, for a signed in player or a guest
+ * @param  {[string]} theme [one of the themes, undefined for any]
+ * @return {[object]} response [{ status: 200, puzzle (with its moves), rated, puzzle_rating ({ rating, rd, vol, attempts } | null) } | 400 | 404]
+ */
+function nextPuzzle(theme) {
+	return call("POST", "/puzzles/next", { theme });
+}
+
+/**
+ * @description A puzzle with its solution, to check a move against (a chess server call, no player)
+ * @param  {[string]} puzzleId
+ * @return {[object]} response [{ status: 200, puzzle } | 400 | 404]
+ */
+function loadPuzzle(puzzleId) {
+	return context.exit(() => call("GET", `/puzzles/${pathId(puzzleId)}`));
+}
+
+/**
+ * @description Saves the signed in player's result on a puzzle, rated once per puzzle by the data service
+ * @param  {[string]} puzzleId
+ * @param  {[boolean]} solved
+ * @return {[object]} response [{ status: 200, counted: true, rating: { before, after } } | { status: 200, counted: false } | 4xx]
+ */
+function savePuzzleResult(puzzleId, solved) {
+	return call("POST", `/puzzles/${pathId(puzzleId)}/result`, { solved });
+}
+
+/**
  * @description The requester's row with expired games and invites pruned, plus ai_game_id, friend_game_id,
  * open_game_list, closed_game_list, sent_invite and received_invites
  */
@@ -783,6 +811,9 @@ module.exports = {
 	saveReview,
 	loadExplorer,
 	saveExplorer,
+	nextPuzzle,
+	loadPuzzle,
+	savePuzzleResult,
 	updateUserSettings,
 	claimUsername,
 	deleteUser,

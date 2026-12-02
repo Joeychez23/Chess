@@ -67,7 +67,7 @@ describe("a profile", () => {
 	test("never carries an id or an email", async () => {
 		const { alice } = await aliceBeatsBob();
 		const { http, ...body } = await profile(alice, "Bob");
-		assert.deepEqual(Object.keys(body).sort(), ["blocked", "is_me", "rating", "rating_history", "recent_games", "record", "status", "username", "watch_game_id"]);
+		assert.deepEqual(Object.keys(body).sort(), ["blocked", "is_me", "puzzle_rating", "rating", "rating_history", "recent_games", "record", "status", "username", "watch_game_id"]);
 		assert.deepEqual(Object.keys(body.recent_games[0]).sort(), ["ai", "ai_level", "can_open", "can_replay", "game_id", "mode", "opponent_name", "player_color", "reason", "winner"]);
 		const sent = JSON.stringify(body);
 		for (const secret of ["bob@test", "alice@test", "auth0|", "player_id", '"bob"', '"alice"']) { assert.ok(!sent.includes(secret), `the profile says ${secret}`); }
@@ -169,6 +169,37 @@ describe("a profile", () => {
 
 	test("signed out is a 401", async () => {
 		assert.equal((await call("GET", "/api/user/profile/Bob")).http, 401);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Puzzle Rating
+/* ---------------------------------------------------------------- */
+
+describe("the puzzle rating Home and the profile show", () => {
+	test("Home reads the puzzle fields of the player's row", async () => {
+		const alice = player("alice");
+		assert.deepEqual((await call("GET", "/api/chess/user/alice", { as: alice })).puzzle_rating, { rating: 1500, provisional: true, attempts: 0 });
+		poke("user_db", "alice", { puzzle_rating: { N: "1612" }, puzzle_rd: { N: "80" }, puzzle_vol: { N: "0.06" }, puzzle_attempts: { N: "40" } });
+		assert.deepEqual((await call("GET", "/api/chess/user/alice", { as: alice })).puzzle_rating, { rating: 1612, provisional: false, attempts: 40 });
+	});
+
+	test("Home reads a damaged field as its start value", async () => {
+		const alice = player("alice");
+		await call("GET", "/api/chess/user/alice", { as: alice });
+		poke("user_db", "alice", { puzzle_rating: { S: "1612" }, puzzle_rd: { N: "0" }, puzzle_attempts: { N: "7" } });
+		assert.deepEqual((await call("GET", "/api/chess/user/alice", { as: alice })).puzzle_rating, { rating: 1500, provisional: true, attempts: 7 });
+	});
+
+	test("the profile summarises the data service's puzzle_rating, and the start when it has none", async () => {
+		const alice = player("alice");
+		const answer = { player_id: "bob", username: "Bob", rating: { rating: 1500, rated_games: 0 }, record: {}, games: [], rating_history: [] };
+		testServer.dataServiceWillAnswer("/users/profile/Bob", 200, undefined, { ...answer, puzzle_rating: { rating: 1612, rd: 80, vol: 0.06, attempts: 40 } });
+		assert.deepEqual((await profile(alice, "Bob")).puzzle_rating, { rating: 1612, provisional: false, attempts: 40 });
+		testServer.dataServiceWillAnswer("/users/profile/Bob", 200, undefined, { ...answer, puzzle_rating: { rating: "1612", rd: -1, vol: 0, attempts: 40 } });
+		assert.deepEqual((await profile(alice, "Bob")).puzzle_rating, { rating: 1500, provisional: true, attempts: 40 });
+		testServer.dataServiceWillAnswer("/users/profile/Bob", 200, undefined, answer);
+		assert.deepEqual((await profile(alice, "Bob")).puzzle_rating, { rating: 1500, provisional: true, attempts: 0 });
 	});
 });
 

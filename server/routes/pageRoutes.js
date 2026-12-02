@@ -6,7 +6,7 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, analysisPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
 const { unsubscribe } = require('../controllers/notifyController.js')
 const { limitUnsubscribe } = require('../middleware/rateLimit.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
@@ -25,6 +25,8 @@ router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED 
 router.route('/analysis').get(analysisPage);    // /analysis      -> ANYONE -> analysis.html (A FREE-MOVE BOARD, STOCKFISH RUNS IN THE BROWSER)
 
 router.route('/analysis/:gameId').get(analysisPage); // /analysis/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME ON THE ANALYSIS BOARD, STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/puzzles').get(puzzlesPage);     // /puzzles       -> ANYONE -> puzzles.html (A SIGNED IN PLAYER'S RESULTS ARE RATED)
 
 router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 

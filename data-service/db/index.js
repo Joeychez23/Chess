@@ -26,6 +26,7 @@ const dbReports = require("./db.reports.js");
 const dbNotify = require("./db.notify.js");
 const dbReview = require("./db.review.js");
 const dbExplorer = require("./db.explorer.js");
+const dbPuzzles = require("./db.puzzles.js");
 
 module.exports = {
 	// Health
@@ -112,5 +113,10 @@ module.exports = {
 	removePushSubs: dbNotify.removePushSubs,
 	hasPushSub: dbNotify.hasPushSub,
 	unsubscribeEmail: dbNotify.unsubscribeEmail,
-	claimDueWarnings: dbNotify.claimDueWarnings
+	claimDueWarnings: dbNotify.claimDueWarnings,
+
+	// Puzzles
+	nextPuzzle: dbPuzzles.nextPuzzle,
+	retrievePuzzle: dbPuzzles.retrievePuzzle,
+	savePuzzleResult: dbPuzzles.savePuzzleResult
 };

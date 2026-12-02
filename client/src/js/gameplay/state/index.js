@@ -75,6 +75,7 @@ export const game = {
 	SIGNED_IN: undefined, // A SIGNED IN PLAYER (NOT A GUEST): RESTART CHANGES THE URL, EXIT LOGS OUT
 	readOnly: false, // A BOARD THAT ONLY SHOWS THE GAME (A REPLAY, #100): NO PIECE IS PICKED UP, NO MOVE, AI OR SOCKET (SET BY renderCanvas)
 	freeBoard: false, // THE ANALYSIS BOARD (/analysis, #145): BOTH SIDES MOVE WITH chess.js ON ITS LINE (gameplay/freeboard), NO MOVE, AI OR SOCKET REQUEST (SET BY renderCanvas)
+	puzzle: false, // THE PUZZLES PAGE (/puzzles, #135): A FREE BOARD WHOSE MOVES THE SERVER CHECKS (gameplay/puzzle) (SET BY renderCanvas)
 	stepSlide: false, // THE STEPPER'S SLIDE (replay/index.js go): IT LANDS ON THE STEPPER, NOT AS A MOVE
 	cardGame: null, // A CHESS CARDS GAME: { startColor } (Restart keeps it), cards/flow.js RUNS IT & NO CHESS ROUTE GETS ITS ID BUT FORFEIT. NULL IN A CHESS GAME (SET BY renderCanvas)
 	moveAudio: undefined, // MOVE SOUND (MADE IN renderCanvas)

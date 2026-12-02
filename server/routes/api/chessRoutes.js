@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitAnalysis, limitExplorer, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitAnalysis, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -19,6 +19,8 @@ const {
 	analysisGame,
 	reviewGame,
 	getExplorer,
+	getNextPuzzle,
+	movePuzzle,
 	takebackGame,
 	declineTakebackGame,
 	getLevels,
@@ -133,6 +135,13 @@ router.route('/live').get(requireAuth, getLiveGames);
 // /api/chess/explorer?fen=&db=: the moves played from a position in Lichess's opening explorer (db: lichess or masters) and
 // the opening's name, signed out too. Cached by position; 503 while Lichess can't be asked, 429 past the explorer limits
 router.route('/explorer').get(optionalAuth, limitExplorer, getExplorer);
+
+// /api/chess/puzzle/next?theme=: the next puzzle near the player's puzzle rating, without its solution, signed out too
+router.route('/puzzle/next').get(optionalAuth, limitPuzzles, getNextPuzzle);
+
+// /api/chess/puzzle/:puzzleId/move: checks one move of a puzzle; a signed in player's wrong or last right move saves the result
+// and answers the rating change. 429 past the puzzle limits
+router.route('/puzzle/:puzzleId/move').post(optionalAuth, limitPuzzles, movePuzzle);
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);

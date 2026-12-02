@@ -37,6 +37,7 @@ module.exports = (env, argv) => {
 			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
 			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
 			analysis: './src/js/pages/analysis/index.js', // /analysis ANYONE, /analysis/:gameId SIGNED IN
+			puzzles: './src/js/pages/puzzles/index.js', // /puzzles ANYONE
 			legal: './src/js/pages/legal/index.js',  // /privacy, /terms, /licenses ANYONE
 			unsubscribe: './src/js/pages/unsubscribe/index.js', // /unsubscribe AN EMAIL'S LINK, ANYONE
 			sw: './src/sw.js'                        // /sw.js         THE SERVICE WORKER (PUSH ONLY, #122), IN NO PAGE
@@ -64,6 +65,7 @@ module.exports = (env, argv) => {
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/terms.html', filename: 'terms.html', chunks: ['legal'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/legal/licenses.html', filename: 'licenses.html', chunks: ['legal'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'analysis.html', chunks: ['analysis'] }),
+			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'puzzles.html', chunks: ['puzzles'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/unsubscribe/unsubscribe.html', filename: 'unsubscribe.html', chunks: ['unsubscribe'] }),
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
@@ -134,7 +136,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};
