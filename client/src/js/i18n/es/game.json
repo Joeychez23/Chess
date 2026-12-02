@@ -249,5 +249,16 @@
 	"Loading engine…": "Cargando el motor…",
 	"Game over": "Partida terminada",
 	"The engine isn't available in this browser.": "El motor no está disponible en este navegador.",
-	"Engine lines": "Líneas del motor"
+	"Engine lines": "Líneas del motor",
+	"Opening explorer": "Explorador de aperturas",
+	"Database": "Base de datos",
+	"Masters": "Maestros",
+	"Moves played here": "Jugadas en esta posición",
+	"Opening data from": "Datos de aperturas de",
+	"Loading…": "Cargando…",
+	"No games": "Sin partidas",
+	"games": "partidas",
+	"Too many requests, try again in a moment.": "Demasiadas peticiones, vuelve a intentarlo en un momento.",
+	"The opening explorer couldn't be reached.": "No se pudo conectar con el explorador de aperturas.",
+	"White {white}%, draws {draws}%, Black {black}%": "Blancas {white}%, tablas {draws}%, negras {black}%"
 }

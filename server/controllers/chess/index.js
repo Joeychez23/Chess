@@ -13,6 +13,7 @@
  *  chess.watch.js    a friend game for a spectator & the live games
  *  chess.chat.js     a game's chat, reporting & blocking the other player
  *  chess.review.js   a finished game's review & the one reviewQueue
+ *  chess.explorer.js a position's games in Lichess's opening explorer & the one explorer
  *  chess.shapers.js  the bodies sent back & the read* helpers
  *  chess.guards.js   reading a game, who the requester is, loadMyGame & answering with the real HTTP status
  *
@@ -25,6 +26,7 @@ const chessInvites = require("./chess.invites.js");
 const chessWatch = require("./chess.watch.js");
 const chessChat = require("./chess.chat.js");
 const chessReview = require("./chess.review.js");
+const chessExplorer = require("./chess.explorer.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 
@@ -38,6 +40,7 @@ module.exports = {
 	aiMoveGame: chessPlay.aiMoveGame,
 	analysisGame: chessPlay.analysisGame,
 	reviewGame: chessReview.reviewGame,
+	getExplorer: chessExplorer.getExplorer,
 	takebackGame: chessOffers.takebackGame,
 	declineTakebackGame: chessOffers.declineTakebackGame,
 	getLevels: chessGames.getLevels,

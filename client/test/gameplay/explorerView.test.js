@@ -1,0 +1,56 @@
+// THE OPENING EXPLORER PANEL'S VIEW HELPERS (client/src/js/gameplay/explorer/view.js): THE MOVE ROWS & THEIR PERCENTS, THE GAME COUNTS,
+// A ROW'S MOVE ON THE BOARD, WHEN TO ASK & THE BAR'S LABEL
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { explorerRows, totalGames, gamesText, moveFor, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+test("explorerRows gives whole percents that add to 100 by largest remainder", () => {
+	const answer = { white: 0, draws: 0, black: 0, moves: [
+		{ san: "e4", white: 1, draws: 1, black: 1 },
+		{ san: "d4", white: 431551, draws: 610338, black: 326236 },
+	] };
+	assert.deepEqual(explorerRows(answer), [
+		{ san: "e4", games: 3, white: 34, draws: 33, black: 33 },
+		{ san: "d4", games: 1368125, white: 31, draws: 45, black: 24 },
+	]);
+});
+test("explorerRows leaves out a move with no games", () => {
+	const answer = { white: 1, draws: 0, black: 0, moves: [{ san: "e4", white: 1, draws: 0, black: 0 }, { san: "a3", white: 0, draws: 0, black: 0 }] };
+	assert.deepEqual(explorerRows(answer).map((row) => row.san), ["e4"]);
+});
+test("totalGames adds the position's three counts", () => {
+	assert.equal(totalGames({ white: 5, draws: 3, black: 2, moves: [] }), 10);
+});
+test("gamesText shortens with K, M and B and never rounds past its unit", () => {
+	assert.equal(gamesText(958), "958");
+	assert.equal(gamesText(12400), "12.4K");
+	assert.equal(gamesText(431551), "432K");
+	assert.equal(gamesText(2997412), "3M");
+	assert.equal(gamesText(99950), "100K");
+	assert.equal(gamesText(999950), "1M");
+	assert.equal(gamesText(6123000000), "6.12B");
+});
+test("moveFor gives the squares of a legal move", () => {
+	assert.deepEqual(moveFor(START, "e4"), { from: "e2", to: "e4", promotion: undefined });
+	assert.deepEqual(moveFor("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O"), { from: "e1", to: "g1", promotion: undefined });
+	assert.deepEqual(moveFor("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q+"), { from: "a7", to: "a8", promotion: "q" });
+});
+test("moveFor gives a promotion's piece letter", () => {
+	assert.deepEqual(moveFor("k7/4P3/8/8/8/8/8/4K3 w - - 0 1", "e8=Q"), { from: "e7", to: "e8", promotion: "q" });
+});
+test("moveFor gives null for an illegal move or a broken FEN", () => {
+	assert.equal(moveFor(START, "e5"), null);
+	assert.equal(moveFor("not a fen", "e4"), null);
+});
+test("shouldAsk stops only after the first empty position", () => {
+	assert.equal(shouldAsk(null, 30), true);
+	assert.equal(shouldAsk(12, 12), true);
+	assert.equal(shouldAsk(12, 13), false);
+});
+test("barLabel names each side's percent through t", () => {
+	const t = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+	assert.equal(barLabel({ white: 45, draws: 33, black: 22 }, t), "White 45%, draws 33%, Black 22%");
+});

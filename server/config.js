@@ -54,6 +54,7 @@ const config = {
   // THE ANALYSIS BOARD'S THREADED ENGINE (#146): "true" SENDS COEP require-corp ON /analysis & /engine/*, ANYTHING ELSE IS OFF.
   // ONLY ONCE THE ASSETS CDN SENDS Cross-Origin-Resource-Policy (terraform/modules/cloudfront), OR ITS IMAGES ARE BLOCKED THERE & THE ANALYSIS BOARD DOESN'T LOAD AT ALL
   analysisIsolated: process.env.ANALYSIS_ISOLATED === "true",
+  lichessToken: process.env.LICHESS_TOKEN || "", // A LICHESS PERSONAL TOKEN WITH NO SCOPES: THE OPENING EXPLORER (utils/explorer.js) IS OFF WITHOUT IT
   adminPlayerIds: (process.env.ADMIN_PLAYER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
 
   // NOTIFICATIONS (#84). EMAIL (SES) IS OFF UNTIL EMAIL_FROM & NOTIFY_SECRET ARE SET, PUSH UNTIL THE THREE VAPID VALUES ARE (npx web-push generate-vapid-keys).

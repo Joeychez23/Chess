@@ -27,9 +27,9 @@ describe("db/", () => {
 	const EXPECTED_EXPORTS = [
 		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
 		"closeGame", "closeOverdueGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
-		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
 		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 

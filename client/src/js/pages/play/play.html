@@ -143,6 +143,17 @@
 				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
 			</form>
 		</section>
+		<details id="explorerBox" hidden> <!-- /analysis & /replay: THE OPENING EXPLORER (#93, gameplay/explorer/index.js), ALL TEXT BY textContent -->
+			<summary>Opening explorer</summary>
+			<div id="explorerDbs" role="group" aria-label="Database">
+				<button id="explorerLichess" type="button" aria-pressed="true" translate="no">Lichess</button>
+				<button id="explorerMasters" type="button" aria-pressed="false">Masters</button>
+			</div>
+			<p id="explorerOpening" hidden></p> <!-- "B90 Sicilian Defense: Najdorf Variation" -->
+			<p id="explorerStatus" aria-live="polite"></p> <!-- "Loading…", "No games", OR WHY IT COULDN'T BE ASKED -->
+			<ol id="explorerRows" aria-label="Moves played here"></ol> <!-- A MOVE, ITS GAMES & ITS WHITE / DRAW / BLACK BAR -->
+			<p id="explorerCredit">Opening data from <a href="https://lichess.org" rel="noopener noreferrer" target="_blank" translate="no">Lichess</a></p>
+		</details>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">

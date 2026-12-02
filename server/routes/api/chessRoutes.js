@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitAnalysis, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitAnalysis, limitExplorer, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -18,6 +18,7 @@ const {
 	aiMoveGame,
 	analysisGame,
 	reviewGame,
+	getExplorer,
 	takebackGame,
 	declineTakebackGame,
 	getLevels,
@@ -128,6 +129,10 @@ router.route('/game/:gameId/block').post(requireAuth, limitFriends, blockOpponen
 
 // /api/chess/live: the friend games being played that can be watched, newest move first, names only
 router.route('/live').get(requireAuth, getLiveGames);
+
+// /api/chess/explorer?fen=&db=: the moves played from a position in Lichess's opening explorer (db: lichess or masters) and
+// the opening's name, signed out too. Cached by position; 503 while Lichess can't be asked, 429 past the explorer limits
+router.route('/explorer').get(optionalAuth, limitExplorer, getExplorer);
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);

@@ -81,6 +81,7 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/replay/:gameId?review=1` | The replay with the game review started at once. Review is also on Home's finished games and in the game-over menu |
 | `/analysis` | Anyone, guests too: `analysis.html`, a free board (play.html's board) where both sides move, the stepper steps the line, a form loads a FEN or PGN, and Stockfish runs in the browser (nothing is sent or saved). 2D only for now |
 | `/analysis/:gameId` | A signed-in player's finished game on the analysis board, from Replay's Analyze link, at the move Replay was on. A game that's still going opens `/play/:gameId`, an invite goes to `/`, signed out goes through `/api/auth/resume` and comes back |
+| Opening explorer | `/analysis` and `/replay/:gameId` have an Opening explorer box (a `details`) in the move list panel: the moves played from the position shown, Lichess or Masters. On the analysis board a clicked move is played; on a replay only the game's own next move is a button |
 | `/watch/:gameId` | Signed in: a friend game someone else is playing, on the read-only board from white's side (play.html with `READ_ONLY` and `WATCH`, `gameplay/watch/`). It follows the game over the socket (`watchGame()`): one new move slides in, anything else is set at once, the result shows when it ends and a rematch moves the page to the new game. A player of the game is sent to `/play/:gameId`. A game that can't be watched (an AI or Chess Cards game, an invite, spectators turned off, or a game that ended more than 10 minutes ago) says so. The game menu's Copy Watch Link, the friends list's and a profile's Watch, and `/live` link here |
 | `/live` | Signed in: `live.html`, up to 50 friend games being played that can be watched, newest move first, each a link to `/watch/:gameId`. Signed out: sign in first, then back here |
 | `/reports` | An admin (a player id in the server's `ADMIN_PLAYER_IDS`): `reports.html`, the newest 100 reported messages and players with the messages around each. Anyone else is sent Home. No menu links to it. |
@@ -219,10 +220,14 @@ client/
     engine/uci.js            The UCI text sent to Stockfish and the info / bestmove lines read back, scores from White's side, a line's moves in SAN (no DOM, no worker)
     engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), the single-threaded one to depth 22
     pages/analysis/index.js  The analysis page's entry: requires the engine files so webpack emits them, starts freeboard
+    pages/analysis/index.js
     pages/legal/licenses.html  The /licenses page (English and Spanish)
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
     review/index.js          The game review (/replay/:gameId, Review): asks the chess server every 2 seconds until the review is made, shows the progress, then labels the move list, fills the eval bar, draws the engine's best move and the accuracy
     review/view.js           The review's evaluation graph (click to jump to a move) and each side's accuracy with its inaccuracies, mistakes and blunders
+    explorer/view.js         The opening explorer's pure functions: the move rows, the white / draw / black bar, the credit line "Opening data from Lichess"
+    explorer/index.js        The Opening explorer panel: asks the chess server only while open, 300 ms after the board stops on a position; a clicked move is played (analysis) or steps forward (replay)
+    explorer/page.js         Puts the panel on the analysis and replay pages
     replay/positions.js      Every position of a game with its facing (the server's faceMove), move labels, facePair, stepPlan (no page state, the server tests run it)
     replay/keys.js           replayKeyAction(): what a key does in the replay (no page state, the server tests run it)
     monitor/data.js          Its pure part: actionsFrom(), resultText(), trimScores(), plyOf(), startPlyFor(). No DOM, tested in client/test

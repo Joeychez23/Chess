@@ -23,6 +23,7 @@ const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
 const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
+const { startExplorer } = require("../explorer/page.js"); // THE OPENING EXPLORER (#93)
 
 const bar = document.getElementById("replayBar"); // THE BAR UNDER THE BOARD
 const firstBtn = document.getElementById("replayFirst");
@@ -37,6 +38,7 @@ let positions = []; // replay/positions.js buildPositions()
 let index = 0; // THE POSITION ON THE BOARD, 0 = THE START
 let pending = null; // THE POSITION A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
 let stepHandler = null; // onStep
+let explorer = null; // THE OPENING EXPLORER OF A REPLAY (startReplay), THE ANALYSIS BOARD RUNS ITS OWN
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -57,6 +59,15 @@ export function startReplay(response) {
 		return showStatus("replay", t("This game's moves can't be replayed. Showing its final position."));
 	}
 	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
+	if (response.mode !== "cards") { // THE GAME'S OWN NEXT MOVE STEPS FORWARD, NO OTHER MOVE CAN BE PLAYED ON A REPLAY
+		explorer = startExplorer({
+			onPlay: function () { if (pending === null) { go(index + 1); } }, // A SECOND CLICK WHILE THE MOVE SLIDES WOULD SKIP THE NEXT ONE
+			canPlay: function (move, position) {
+				const next = positions[position.index + 1]?.move;
+				return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
+			},
+		});
+	}
 	startSteps(positions, positions.length - 1);
 	startReview(response);
 }
@@ -252,5 +263,6 @@ function show(i) {
 	forwardBtn.disabled = lastBtn.disabled = i === positions.length - 1;
 	if (focused?.disabled && bar.contains(focused)) { (i === 0 ? forwardBtn : backBtn).focus(); } // A BUTTON THAT JUST TURNED OFF WOULD DROP THE FOCUS TO THE PAGE
 	if (!analyzeLink.hidden) { analyzeLink.href = analysisLink(game.GAME_ID, i); }
+	explorer?.show({ fen, index: i, line: positions });
 	stepHandler?.(i, positions[i]);
 }

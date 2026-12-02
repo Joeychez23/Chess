@@ -26,8 +26,9 @@ require("stockfish/bin/stockfish-19.wasm");
 require("stockfish/Copying.txt");
 
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
-const { prepareFreeBoard, startFreeBoard } = require("../../gameplay/freeboard/index.js"); // THE BOARD WHERE BOTH SIDES MOVE
+const { prepareFreeBoard, startFreeBoard, currentLine, onLineChange, playLineMove } = require("../../gameplay/freeboard/index.js"); // THE BOARD WHERE BOTH SIDES MOVE
 const { startEnginePanel } = require("../../gameplay/freeboard/enginePanel.js"); // STOCKFISH'S LINES, THE BAR & THE ARROW
+const { createLineToken, startExplorer } = require("../../gameplay/explorer/page.js"); // THE OPENING EXPLORER (#93)
 const { openableGame, LOAD_MESSAGES } = require("../../gameplay/freeboard/board.js");
 const { newLine, lineFromMoves, readInput } = require("../../gameplay/freeboard/line.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -98,6 +99,13 @@ window.addEventListener("load", async function () {
 	if (loaded) {
 		startFreeBoard({ line });
 		startEnginePanel(); // AFTER THE BOARD HAS ITS FIRST POSITION
+		const explorer = startExplorer({ onPlay: playLineMove, canPlay: function () { return true; } }); // A CLICKED MOVE IS PLAYED ON THE BOARD
+		const lineToken = createLineToken(); // A NEW TOKEN ON A NEW LINE: THE PANEL FORGETS WHERE THE OLD ONE RAN OUT OF GAMES
+		const showExplorer = function (next) {
+			explorer.show({ fen: next.positions[next.index].fen, index: next.index, line: lineToken(next.positions) });
+		};
+		onLineChange(showExplorer);
+		showExplorer(currentLine());
 	}
 }, false);
 

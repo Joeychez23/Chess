@@ -1194,6 +1194,95 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #engineToggle[hidden],
 .engineLine[hidden] { display: none; }
 
+#explorerBox { /* THE OPENING EXPLORER (/analysis & /replay), UNDER THE ENGINE PANEL */
+	padding: 0 8px 8px;
+	font-size: 13px;
+}
+
+#explorerBox[hidden] { display: none; }
+
+#explorerBox summary {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	line-height: 44px;
+	font-family: var(--font-label);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#explorerDbs {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+#explorerDbs button,
+button.explorerMove {
+	min-height: 44px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 10px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	cursor: pointer;
+}
+
+#explorerDbs button { padding: 0 14px; }
+#explorerDbs button[aria-pressed="true"] { border-color: var(--gold); }
+
+#explorerOpening,
+#explorerStatus,
+#explorerCredit { margin: 4px 0; }
+
+#explorerOpening[hidden] { display: none; }
+#explorerCredit { font-size: 12px; }
+#explorerCredit a { color: inherit; }
+
+#explorerRows {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 40vh; /* A NARROW SCREEN: THE ROWS SCROLL, THE MOVE LIST STAYS REACHABLE */
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+#explorerRows li {
+	display: grid;
+	grid-template-columns: 64px 52px 1fr; /* THE MOVE, ITS GAMES, THE BAR */
+	align-items: center;
+	gap: 8px;
+}
+
+.explorerMove {
+	padding: 0 8px;
+	font-family: var(--font-mono, monospace);
+	font-weight: 700;
+	text-align: left;
+}
+
+.explorerGames { text-align: right; position: relative; } /* .srOnly STAYS INSIDE ITS CELL */
+
+.explorerBar {
+	display: flex;
+	height: 14px;
+	overflow: hidden;
+	border: 1px solid rgba(201, 163, 90, 0.6); /* THE WHITE PART SHOWS ON A LIGHT PANEL TOO */
+	border-radius: 4px;
+}
+
+.explorerBar .white { background-color: #f2f2f2; }
+.explorerBar .draws { background-color: #8a8a8a; }
+.explorerBar .black { background-color: #1c1c1c; }
+
+#explorerBox summary:focus-visible,
+#explorerDbs button:focus-visible,
+button.explorerMove:focus-visible,
+#explorerCredit a:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
 #engineToggle:focus-visible,
 .engineLine:focus-visible {
 	outline: 2px solid var(--gold);

@@ -555,6 +555,25 @@ function saveReview(gameId, review) {
 }
 
 /**
+ * @description A cached opening explorer answer (a chess server call, no player)
+ * @param  {[string]} key [utils/explorer.js explorerKey()]
+ * @return {[object]} response [{ status: 200, data } | { status: 404 }]
+ */
+function loadExplorer(key) {
+	return context.exit(() => call("GET", `/explorer/${pathId(key)}`));
+}
+
+/**
+ * @description Caches an opening explorer answer for 30 days (a chess server call, no player)
+ * @param  {[string]} key [utils/explorer.js explorerKey()]
+ * @param  {[object]} data [utils/explorer.js trimAnswer()]
+ * @return {[object]} response [{ status: 200 } | 400]
+ */
+function saveExplorer(key, data) {
+	return context.exit(() => call("PUT", `/explorer/${pathId(key)}`, { data }));
+}
+
+/**
  * @description The requester's row with expired games and invites pruned, plus ai_game_id, friend_game_id,
  * open_game_list, closed_game_list, sent_invite and received_invites
  */
@@ -762,6 +781,8 @@ module.exports = {
 	myGames,
 	matchGame,
 	saveReview,
+	loadExplorer,
+	saveExplorer,
 	updateUserSettings,
 	claimUsername,
 	deleteUser,

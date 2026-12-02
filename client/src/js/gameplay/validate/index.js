@@ -348,6 +348,16 @@ export async function getReview(gameUrl, gameId) {
 }
 
 /**
+ * @description The moves played from a position in Lichess's opening explorer, through the chess server (GET /explorer)
+ * @param  {[string]} fen [the position]
+ * @param  {[string]} db ["lichess" | "masters"]
+ * @return {[object]} response [{ status: 200, db, white, draws, black, moves: [{ san, white, draws, black }], opening: { eco, name } | null } | { status: 400 | 429 | 503, message }]
+ */
+export async function getExplorer(gameUrl, fen, db) {
+	return request(`${gameUrl}/explorer?fen=${encodeURIComponent(fen)}&db=${encodeURIComponent(db)}`, { method: "GET" });
+}
+
+/**
  * @description AI games: takes back the player's last move & the AI's reply to it, if it made one. Friend games: asks
  * the opponent, or accepts their request (POST /game/:gameId/takeback)
  * @return {[object]} response [the game, same as GET /game/:gameId | { status, requested: true, opponent_name } friend

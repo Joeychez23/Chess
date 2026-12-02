@@ -185,7 +185,7 @@ async function retrieveGame(gameId, consistent, noClose) {
 
 	let response = await dbClient.connection.getItem(params);
 
-	if (response.Item) {
+	if (response.Item && response.Item.moves) { // THE TABLE ALSO HOLDS CACHED OPENING EXPLORER ANSWERS (db.explorer.js): NOT A GAME, SO NOT FOUND
 		const gameData = gameItem(response.Item);
 		if (!noClose && overdue(gameData)) { return closeOverdueGame(gameData); }
 		return {
