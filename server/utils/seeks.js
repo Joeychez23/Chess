@@ -18,10 +18,10 @@ const { readTimeControl } = require("./games.js");
 
 /**
  * @description The seek handlers & tick bound to one queue
- * @param  {[object]} deps [{ queue, myGames, matchGame, emitToPlayer, emitToSocket, onMatched }]
+ * @param  {[object]} deps [{ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched }]
  * @return {[object]} [{ seek, cancel, drop, tick }]
  */
-function createSeeks({ queue, myGames, matchGame, emitToPlayer, emitToSocket, onMatched }) {
+function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched }) {
 	// A SEEK IS ALIVE WHILE ITS TOKEN IS IN live: FROM seek() UNTIL A CANCEL OR DROP OF ITS SOCKET, A NEWER QUEUED SEEK OF
 	// ITS PLAYER, OR ITS MATCH'S ANSWER. A DEAD SEEK IS NEVER QUEUED, RE-QUEUED OR SENT TO matchGame
 	const live = new Set(); // { playerId, socketId }
@@ -34,12 +34,14 @@ function createSeeks({ queue, myGames, matchGame, emitToPlayer, emitToSocket, on
 	}
 
 	/**
-	 * @description Queues the socket's player on a clock. Answers 400 bad clock, 401 expired, 409 friend game open, 503 rating read failed
+	 * @description Queues the socket's player on a clock. Answers 400 bad clock, 401 expired, 409 friend game open (without replace),
+	 * 503 rating read failed or the open friend game couldn't be forfeited
 	 * @param  {[object]} socket
 	 * @param  {[object]} timeControl [{ initial, increment } from the client]
 	 * @param  {[function]} ack
+	 * @param  {[boolean]} replace [true forfeits the player's open friend game first (the client's second press), as an invite's replace_current]
 	 */
-	async function seek(socket, timeControl, ack) {
+	async function seek(socket, timeControl, ack, replace = false) {
 		if (typeof ack != "function") { return; }
 		const control = readTimeControl(timeControl);
 		if (!control) { return ack({ status: 400 }); }
@@ -52,7 +54,15 @@ function createSeeks({ queue, myGames, matchGame, emitToPlayer, emitToSocket, on
 		} catch (err) {}
 		if (!live.has(token)) { return ack({ status: 200 }); } // CANCELLED OR DROPPED DURING THE READ: NOTHING QUEUED
 		if (!mine) { live.delete(token); return ack({ status: 503 }); }
-		if (mine.friendGameId) { live.delete(token); return ack({ status: 409, game_id: mine.friendGameId, open: true }); }
+		if (mine.friendGameId && !replace) { live.delete(token); return ack({ status: 409, game_id: mine.friendGameId, open: true }); }
+		if (mine.friendGameId) {
+			let closed = false;
+			try {
+				closed = await forfeitFriend(socket, mine.friendGame);
+			} catch (err) {}
+			if (!closed) { live.delete(token); return ack({ status: 503 }); }
+			if (!live.has(token)) { return ack({ status: 200 }); } // CANCELLED OR DROPPED DURING THE FORFEIT: THE GAME IS GONE, NOTHING QUEUED
+		}
 		const replaced = queue.add({ playerId: token.playerId, socketId: token.socketId, rating: mine.rating, timeControl: control });
 		const older = queued.get(token.playerId);
 		if (older) { kill(older); }

@@ -263,9 +263,10 @@ export function watchGames(handler) {
  * @param  {[object]} timeControl [{ initial, increment }, one of the friend form's clocks]
  * @param  {[object]} handlers [{ onAck(response) the server's answer: { status: 200 } queued, 409 a friend game is open, 400 | 401 | 503,
  * { status: 0 } no answer in 5 s, onMatched({ game_id }) an opponent was found, onEnded(reason) "busy" | "replaced" | "error" }]
+ * @param  {[boolean]} replace [true forfeits the player's open friend game first (503 when it can't be), left out = 409 while one is open]
  */
-export function startSeek(timeControl, handlers) {
-	seek = { timeControl, handlers };
+export function startSeek(timeControl, handlers, replace = false) {
+	seek = { timeControl, handlers, replace };
 	cancelled = null;
 	if (!homeSocket) { watchGames(() => {}); }
 	if (homeSocket.connected) { sendSeek(); } // Offline it goes on "connect", a buffered emit would go twice
@@ -277,7 +278,8 @@ export function startSeek(timeControl, handlers) {
 function sendSeek() {
 	const sent = seek;
 	const sentOn = homeSocket;
-	homeSocket.timeout(SEEK_ACK_TIME).emit("seek", sent.timeControl, function (err, response) {
+	// ONLY UNTIL IT'S QUEUED: SENT AGAIN AFTER A RECONNECT, A REPLACE WOULD FORFEIT THE GAME IT WAS MATCHED INTO
+	homeSocket.timeout(SEEK_ACK_TIME).emit("seek", sent.timeControl, { replace: sent.replace && !sent.queued }, function (err, response) {
 		if (seek != sent) { return; }
 		if (err && !sentOn.connected) { return; } // The socket dropped: the server dropped the search with it & "connect" sends it again
 		if (err) { sentOn.emit("cancel-seek", () => {}); } // No answer: the server may still hold it

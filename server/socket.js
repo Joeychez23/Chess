@@ -34,6 +34,7 @@ const { armClock } = require("./utils/clockTimers.js");
 const { createQueue } = require("./utils/matchmaking.js");
 const { createSeeks } = require("./utils/seeks.js");
 const { readRating } = require("./utils/plainItems.js");
+const { openGame } = require("./controllers/chess/chess.shapers.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
 const SEEK_TICK = 1000; // THE MATCHMAKING QUEUE IS PAIRED THIS OFTEN (ms)
@@ -69,6 +70,7 @@ function initSocket(server) {
 	const seeks = createSeeks({ // PLAY ONLINE (#86): utils/seeks.js OVER utils/matchmaking.js
 		queue: createQueue(),
 		myGames: seekerGames,
+		forfeitFriend,
 		matchGame,
 		emitToPlayer,
 		emitToSocket: (socketId, event, data) => io.to(socketId).emit(event, data),
@@ -95,9 +97,10 @@ function initSocket(server) {
 		socket.on("join-game", (gameId, ack) => joinGame(socket, gameId, ack));
 		socket.on("watch-game", (gameId, ack) => watchGame(socket, gameId, ack));
 		socket.on("chat", (gameId, text, ack) => sendChatMessage(socket, gameId, text, ack));
-		socket.on("seek", (timeControl, ack) => { // READS THE PLAYER'S ROW, SO IT SHARES THE JOIN LIMIT
+		socket.on("seek", (timeControl, options, ack) => { // READS THE PLAYER'S ROW, SO IT SHARES THE JOIN LIMIT. options: { replace } (LEFT OUT BY AN OLDER CLIENT)
+			if (typeof options == "function") { ack = options; options = null; }
 			if (takeJoin(socket)) { return typeof ack == "function" && ack({ status: 429 }); }
-			seeks.seek(socket, timeControl, ack);
+			seeks.seek(socket, timeControl, ack, options?.replace === true);
 		});
 		socket.on("cancel-seek", (ack) => seeks.cancel(socket, ack));
 	});
@@ -108,14 +111,27 @@ function initSocket(server) {
 /**
  * @description What a seek needs of its player: their rating & the friend game they have open (as the socket's player, like joinGame)
  * @param  {[object]} socket
- * @return {[object]} mine [{ rating, friendGameId (null when none) }]
+ * @return {[object]} mine [{ rating, friendGameId (null when none), friendGame (its item, for forfeitFriend) }]
  * @throws when their row can't be read
  */
 async function seekerGames(socket) {
 	const response = await withRequest(socket.request, () => myGames());
 	if (response?.status != 200) { throw new Error(response?.message || "No answer"); }
 	for (const gameData of response.user_data?.timed_out_games || []) { tellTimeout(gameData); }
-	return { rating: readRating(response.user_data).rating, friendGameId: response.user_data?.friend_game_id || null };
+	return { rating: readRating(response.user_data).rating, friendGameId: response.user_data?.friend_game_id || null, friendGame: openGame(response, false) };
+}
+
+/**
+ * @description A confirmed seek forfeits the player's open friend game, as a new invite does: the friend wins & their board shows it
+ * @param  {[object]} socket
+ * @param  {[object]} gameData [the open friend game, seekerGames' friendGame]
+ * @return {[boolean]} closed
+ */
+async function forfeitFriend(socket, gameData) {
+	if (!gameData) { return false; }
+	const { forfeitOpenGame } = require("./controllers/chess/chess.offers.js"); // REQUIRED HERE: chess.offers.js REQUIRES THIS FILE
+	const closed = await withRequest(socket.request, () => forfeitOpenGame(gameData, socket.data.playerId));
+	return closed?.status == 200;
 }
 
 /**

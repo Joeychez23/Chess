@@ -3,7 +3,7 @@
  *	Play Online (Home)
  *	Five clock buttons seek an opponent on Home's socket (socket/index.js startSeek). While it searches the buttons are hidden, a timer
  *	counts the wait & Cancel ends it. "matched" opens the new game, a search that ends otherwise says why in the note. With a friend
- *	game open the buttons are off: the server refuses a seek then (409)
+ *	game open the first press says it'll be forfeited & the second searches (the server forfeits it before queueing, as Home's Start)
  *
  */
 
@@ -18,6 +18,8 @@ const onlineStatus = document.getElementById("onlineStatus");
 const onlineCancel = document.getElementById("onlineCancel");
 const onlineNote = document.getElementById("onlineNote");
 let searchClock = null;
+let friendOpen = false; // A friend game is open: a press needs a second one, which forfeits it
+let confirmForfeit = false; // The first press was made
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -34,14 +36,14 @@ export function startOnline() {
 }
 
 /**
- * @description Draws the box for the player's open friend game: while one is open the buttons are off & the note says why
+ * @description Draws the box for the player's open friend game: while one is open a search needs a second press, which forfeits it
  * @param  {[object]} friendGame [the open friend game or null (drawHome)]
  */
 export function showOnlineBox(friendGame) {
-	timeButtons.forEach((button) => { button.disabled = Boolean(friendGame); });
-	if (!onlineSearching.hidden) { return; } // The search's own end says why (the server ends it "busy")
-	if (friendGame) { onlineNote.innerText = seekNote(409); }
-	else if (onlineNote.innerText == seekNote(409)) { onlineNote.innerText = ""; } // The game it was about is gone
+	friendOpen = Boolean(friendGame);
+	if (friendOpen || !onlineSearching.hidden) { return; } // The search's own end says why (the server ends it "busy")
+	confirmForfeit = false;
+	if (onlineNote.innerText == seekNote(409)) { onlineNote.innerText = ""; } // The game it was about is gone
 }
 
 /* ---------------------------------------------------------------- */
@@ -52,6 +54,12 @@ export function showOnlineBox(friendGame) {
  * @param  {[string]} value [a button's data-time, "180+2"]
  */
 function search(value) {
+	if (friendOpen && !confirmForfeit) { // First press
+		confirmForfeit = true;
+		return onlineNote.innerText = seekNote(409);
+	}
+	const replace = friendOpen;
+	confirmForfeit = false;
 	const started = Date.now();
 	const draw = () => { onlineStatus.innerText = searchText(Date.now() - started); };
 	timeButtons.forEach((button) => { button.hidden = true; });
@@ -61,12 +69,13 @@ function search(value) {
 	searchClock = setInterval(draw, SEARCH_TICK);
 	startSeek(readTimeSelect(value), {
 		onAck(response) {
-			if (response.status != 200) { stopSearching(seekNote(response.status)); }
-			if (response.status == 409) { showOnlineBox(response); } // A friend game is open: the buttons stay off until it ends
+			if (response.status == 200) { friendOpen = friendOpen && !replace; return; } // Queued, the open game forfeited first when asked
+			stopSearching(response.status == 503 && replace ? t("Your other game couldn't be closed. Try again.") : seekNote(response.status)); // Nothing queued
+			if (response.status == 409) { friendOpen = confirmForfeit = true; } // One opened since (another tab): the note asked, the next press forfeits it
 		},
 		onMatched(data) { location.href = "/play/" + encodeURIComponent(data.game_id); },
 		onEnded(reason) { stopSearching(seekNote(reason)); },
-	});
+	}, replace);
 }
 
 /**
@@ -92,12 +101,12 @@ export function searchText(elapsedMs) {
 
 /**
  * @description Why a search ended
- * @param  {[string|number]} reason [409 (a friend game is open), seek-ended's "busy" | "replaced" | "error", or the ack's other status
+ * @param  {[string|number]} reason [409 (a friend game is open: the first press's warning), seek-ended's "busy" | "replaced" | "error", or the ack's other status
  * (400 | 401 | 503, 0 = no answer in 5 s)]
  * @return {[string]} note
  */
 export function seekNote(reason) {
-	if (reason == 409) { return t("Finish your friend game first."); }
+	if (reason == 409) { return t("This forfeits your current game. Press again to search."); }
 	if (reason == "busy") { return t("You're already in a game."); }
 	if (reason == "replaced") { return t("Searching in another tab."); }
 	return t("Couldn't find a game. Try again.");

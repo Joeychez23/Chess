@@ -43,6 +43,23 @@ test("two players seeking the same clock are matched into one online game", asyn
 	assert.equal(again.game_id, matched.game_id);
 });
 
+test("a seek with replace forfeits the open online game, the opponent wins, and the search goes on", async () => {
+	const carol = player("carol"); // NOT ALICE & BOB: THE QUEUE WON'T PAIR A PAIR THAT JUST PLAYED
+	const carolTab = await listen(carol);
+	const daveTab = await listen(player("dave"));
+	await seek(carolTab, BLITZ);
+	await seek(daveTab, BLITZ);
+	const matched = await within(carolTab.heard("matched"), 3000);
+	await within(daveTab.heard("matched"), 3000);
+
+	const replaced = await new Promise((resolve) => carolTab.emit("seek", BLITZ, { replace: true }, resolve));
+	assert.deepEqual(replaced, { status: 200 });
+	const game = await call("GET", `/api/chess/game/${matched.game_id}`, { as: carol });
+	assert.equal(game.state, "CLOSED");
+	assert.equal(game.reason, "forfeit");
+	assert.equal(game.winner, game.opponent_color); // CAROL FORFEITED
+});
+
 test("different clocks aren't matched, an unknown clock is refused", async () => {
 	const aliceTab = await listen(player("alice"));
 	const bobTab = await listen(player("bob"));

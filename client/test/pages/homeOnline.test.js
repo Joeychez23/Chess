@@ -24,7 +24,7 @@ test("the search timer reads minutes and seconds", () => {
 });
 
 test("each way a search ends has its note, in English and Spanish", () => {
-	const notes = [[409, "Finish your friend game first.", "Termina primero tu partida con un amigo."], ["busy", "You're already in a game.", "Ya estás en una partida."],
+	const notes = [[409, "This forfeits your current game. Press again to search.", "Así abandonas tu partida actual. Pulsa de nuevo para buscar."], ["busy", "You're already in a game.", "Ya estás en una partida."],
 		["replaced", "Searching in another tab.", "Buscando en otra pestaña."], ["error", "Couldn't find a game. Try again.", "No se encontró partida. Inténtalo de nuevo."]];
 	for (const [reason, english, spanish] of notes) {
 		assert.equal(seekNote(en, reason), english);
@@ -49,7 +49,7 @@ test("the box's clock buttons are exactly the friend form's clocks", () => {
 
 test("every new string has its Spanish", () => {
 	const strings = ["Play online", "No. 08", "1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid", "Cancel", "Searching for an opponent… {time}",
-		"Finish your friend game first.", "You're already in a game.", "Searching in another tab.", "Couldn't find a game. Try again."];
+		"This forfeits your current game. Press again to search.", "Your other game couldn't be closed. Try again.", "You're already in a game.", "Searching in another tab.", "Couldn't find a game. Try again."];
 	for (const text of strings) { assert.equal(typeof esWords[text], "string", text); }
 });
 
@@ -85,7 +85,7 @@ test("startSeek sends the time control on Home's socket and answers its ack with
 	socket.watchGames(() => {});
 	const { seen, handlers } = seekHandlers();
 	socket.startSeek({ initial: 180, increment: 2 }, handlers);
-	assert.deepEqual(fake.sent, [["seek", { initial: 180, increment: 2 }]]);
+	assert.deepEqual(fake.sent, [["seek", { initial: 180, increment: 2 }, { replace: false }]]);
 	assert.equal(fake.waited, 5000);
 	fake.acks[0]({ status: 200 });
 	assert.deepEqual(seen.acks, [{ status: 200 }]);
@@ -119,6 +119,16 @@ test("a search sent again after a reconnect that finds a game open goes to that 
 	fake.acks[2]({ status: 409, game_id: "g7", open: true });
 	assert.deepEqual(first.seen.matched, []);
 	assert.equal(first.seen.acks[0].status, 409);
+});
+
+test("a replace is sent until the seek is queued, never again after a reconnect", () => {
+	const { socket, fake } = loadSocket();
+	socket.watchGames(() => {});
+	const { handlers } = seekHandlers();
+	socket.startSeek({ initial: 60, increment: 0 }, handlers, true);
+	fake.acks[0]({ status: 200 });
+	fake.fire("connect"); // THE OLD GAME IS GONE; A REPLACE NOW WOULD FORFEIT THE GAME IT WAS MATCHED INTO
+	assert.deepEqual(fake.sent.map((s) => s[2]), [{ replace: true }, { replace: false }]);
 });
 
 test("matched reaches a searching tab only, and ends its search", () => {
@@ -216,7 +226,7 @@ function loadBox() {
 	const location = { href: "" };
 	const modules = {
 		"../../i18n/index.js": { t: en.t },
-		"../../socket/index.js": { startSeek: (timeControl, handlers) => seeks.push(handlers), cancelSeek: () => {} },
+		"../../socket/index.js": { startSeek: (timeControl, handlers, replace) => seeks.push(Object.assign(handlers, { replace })), cancelSeek: () => {} },
 		"./invites.js": { readTimeSelect: (value) => value },
 	};
 	const document = { querySelectorAll: () => buttons, getElementById: (id) => ids[id] };
@@ -232,16 +242,50 @@ test("a friend game opening mid-search leaves the search line alone", () => {
 	box.showOnlineBox({ game_id: "3" });
 	assert.equal(ids.onlineSearching.hidden, false);
 	assert.equal(ids.onlineNote.innerText, "");
-	assert.ok(buttons.every((b) => b.hidden && b.disabled));
+	assert.ok(buttons.every((b) => b.hidden));
 });
 
-test("a refused seek for an open friend game puts the buttons back disabled with its note", () => {
+test("with a friend game open the first press warns and the second searches with a replace", () => {
+	const { box, buttons, ids, seeks } = loadBox();
+	box.showOnlineBox({ game_id: "3" });
+	assert.ok(buttons.every((b) => !b.disabled));
+	buttons[0].listeners.click();
+	assert.equal(seeks.length, 0);
+	assert.equal(ids.onlineSearching.hidden, true);
+	assert.equal(ids.onlineNote.innerText, "This forfeits your current game. Press again to search.");
+	buttons[1].listeners.click();
+	assert.equal(seeks.length, 1);
+	assert.equal(seeks[0].replace, true);
+	assert.equal(ids.onlineSearching.hidden, false);
+	seeks[0].onAck({ status: 200 }); // FORFEITED & QUEUED
+	ids.onlineCancel.listeners.click();
+	buttons[0].listeners.click(); // NO GAME LEFT TO WARN ABOUT
+	assert.equal(seeks[1].replace, false);
+});
+
+test("a forfeit that fails says so, and a press with no friend game sends no replace", () => {
+	const { box, buttons, ids, seeks } = loadBox();
+	buttons[0].listeners.click();
+	assert.equal(seeks[0].replace, false);
+	seeks[0].onAck({ status: 503 });
+	assert.equal(ids.onlineNote.innerText, "Couldn't find a game. Try again.");
+	box.showOnlineBox({ game_id: "3" });
+	buttons[0].listeners.click();
+	buttons[0].listeners.click();
+	seeks[1].onAck({ status: 503 });
+	assert.ok(ids.onlineSearching.hidden && buttons.every((b) => !b.hidden));
+	assert.equal(ids.onlineNote.innerText, "Your other game couldn't be closed. Try again.");
+});
+
+test("a seek refused for a friend game opened elsewhere warns, and the next press forfeits it", () => {
 	const { buttons, ids, seeks } = loadBox();
 	buttons[0].listeners.click();
 	seeks[0].onAck({ status: 409, game_id: "3", open: true });
 	assert.equal(ids.onlineSearching.hidden, true);
-	assert.equal(ids.onlineNote.innerText, "Finish your friend game first.");
-	assert.ok(buttons.every((b) => !b.hidden && b.disabled));
+	assert.equal(ids.onlineNote.innerText, "This forfeits your current game. Press again to search.");
+	assert.ok(buttons.every((b) => !b.hidden && !b.disabled));
+	buttons[0].listeners.click();
+	assert.equal(seeks[1].replace, true);
 });
 
 test("Cancel puts the buttons back, and a match opens the game", () => {
