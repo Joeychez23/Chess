@@ -13,9 +13,11 @@
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // HOME PAGE STYLES
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THE THEME'S COLOURS BEFORE ANYTHING IS DRAWN, AFTER THE ERROR REPORTS START, SO THE PAGE DOESN'T FLASH CLASSIC'S
 const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
+const { drawStartPicture } = require("../utils/boardPicture.js"); // THE HERO PICTURE IN THE CHOSEN THEME
 const { validate, newAiGame } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
 
@@ -41,6 +43,7 @@ showLoginFailure();
 startBoxNav(); // THE ARROWS MOVE BETWEEN THE BOXES LIKE HOME, ENTER ON THE HERO GOES TO SIGN IN
 startDropdowns(); // ENTER OPENS A DROPDOWN, A NATIVE <select> CAN'T BE OPENED BY A SCRIPT IN SAFARI
 preloadImages(); // THE GAME'S IMAGES, AS SOON AS THE PAGE OPENS, SO THE GAME OPENS FROM THE BROWSER CACHE
+drawStartPicture(document.getElementById("heroBoard")); // NOT AWAITED: THE STATIC PICTURE SHOWS UNTIL THE THEME'S IS DRAWN
 startGameLinks(); // CONTINUE CURRENT GAME SAYS LOADING TOO
 checkSession();
 showPageWhenDrawn([loadLevels(CHESS_URL, aiLevelSelect), loadGuestGame()]); // FROM A GAME (ITS HOME BUTTON) THE GAME STAYS ON SCREEN UNTIL THESE ARE IN, THEN FADES INTO THIS PAGE

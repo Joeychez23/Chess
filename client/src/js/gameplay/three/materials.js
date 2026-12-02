@@ -7,6 +7,7 @@
  */
 
 import { DataTexture, RepeatWrapping, LinearFilter, Color, MeshStandardMaterial } from "three";
+import { frameColor, readTheme } from "../themes/index.js";
 
 /**
  * @description Tileable grayscale wood grain (wobbly vertical stripes), multiplied into each wood's color
@@ -52,7 +53,7 @@ const wood = (color, rim) => withRim(new MeshStandardMaterial({ color, map: grai
 export const maple = wood(0xF3E7CF, 0x000000); // WHITE'S PIECES: LIGHT ENOUGH ON BOTH SQUARES, NO RIM
 export const walnut = wood(0x3A2416, 0x5A4430); // BLACK'S PIECES: A WARM RIM KEEPS THEM READABLE ON DARK SQUARES
 export const gold = new MeshStandardMaterial({ color: 0xD4A63A, metalness: 0.8, roughness: 0.3 }); // CROWNS, COLLARS, FRAME INLAY
-export const frameWood = wood(0x2E1B10, 0x000000); // DARKER THAN BLACK'S PIECES SO THEY STAND OUT AGAINST IT
+export const frameWood = wood(frameColor(readTheme()), 0x000000); // DARKER THAN BLACK'S PIECES SO THEY STAND OUT AGAINST IT
 
 // THE 2D PIECES' shade() (_dep/generator/glsl-common.js at the repo root), SO THE MODELS MATCH THE SPRITES: ITS OWN LAMP & SKY, THE SCENE'S LIGHTS ONLY TOUCH THE BOARD.
 // ITS DIRECTIONS ARE THE SPRITE CAMERA'S, SO THEY TURN WITH THE CAMERA AROUND THE BOARD (toSprite): THE LAMP STAYS OVER THE PLAYER'S RIGHT SHOULDER FROM EITHER SIDE

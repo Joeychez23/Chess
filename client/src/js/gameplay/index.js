@@ -22,6 +22,7 @@ const { playAi } = require("./ai/index.js"); // Asks the server for the AI's mov
 const { momentFor } = require("./bots/index.js");
 const { sayLine } = require("./bots/say.js"); // & says it beside the board
 const { imageProgress } = require("./images/index.js"); // How many of the game's images have loaded (0 - 1)
+const { tableBackground } = require("./themes/index.js"); // The theme's table behind the board, over Classic's
 const { handleWindowResize } = require("./layout/index.js");
 const { handleInitialData } = require("./draw/index.js");
 const { setTakenPieceArr } = require("./draw/taken.js"); // The taken piece trays
@@ -107,7 +108,7 @@ export async function renderCanvas(playerData) {
 	loadEvalBar(); // The player's saved evaluation bar on / off
 
 	canvas.style.backgroundRepeat = "repeat-y"; // The table behind the board
-	canvas.style.backgroundImage = `url("${process.env.CHESS_ASSETS_URL}/images/board/table.webp")`;
+	canvas.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
 	canvas.style.backgroundSize = "cover";
 	canvas.style.backgroundPosition = "center";
 	main.append(canvas);
@@ -165,7 +166,7 @@ async function startGame(view) {
 
 	// Just in case
 	canvas.style.backgroundRepeat = "repeat-y"; // The table behind the board
-	canvas.style.backgroundImage = `url("${process.env.CHESS_ASSETS_URL}/images/board/table.webp")`;
+	canvas.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
 	canvas.style.backgroundSize = "cover";
 	canvas.style.backgroundPosition = "center";
 	main.append(canvas);

@@ -23,7 +23,7 @@ body {
 	overflow: hidden;
 	overscroll-behavior: none; /* MOBILE: NO PULL TO REFRESH / RUBBER BANDING */
 	/* background-color: #220B00; */
-	background-color: #0c2a1f;
+	background-color: var(--baize);
 	-webkit-tap-highlight-color: transparent;
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
@@ -66,7 +66,7 @@ button {
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	max-width: calc(100vw - 96px);
 	padding: 10px 14px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -135,7 +135,7 @@ body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TO
 #drawPrompt button, #takebackPrompt button, #cardPrompt button {
 	min-height: 44px;
 	padding: 8px 14px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -302,7 +302,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	margin: 0;
 	padding: 6px 12px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -320,7 +320,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	z-index: 21;
 	margin: 0;
 	padding: 6px 12px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -393,7 +393,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	box-sizing: border-box;
 	width: 14px;
 	overflow: hidden;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 7px;
 	background-color: var(--walnut);
 	pointer-events: none;
@@ -439,7 +439,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	flex-direction: column;
 	box-sizing: border-box;
 	overflow: hidden;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -621,7 +621,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 #chatPane button {
 	min-height: 32px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 8px;
 	background-color: var(--walnut-2);
 	color: var(--maple);
@@ -716,7 +716,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	min-height: 32px;
 	box-sizing: border-box;
 	padding: 0 8px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 8px;
 	background-color: var(--walnut-2);
 	color: var(--maple);
@@ -744,7 +744,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 #chatReport { /* REPORT A MESSAGE OR THE PLAYER */
 	width: min(320px, calc(100vw - 32px));
 	box-sizing: border-box;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -794,7 +794,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 #chatReport button {
 	min-height: 44px;
 	padding: 0 12px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 8px;
 	background-color: var(--walnut-2);
 	color: var(--maple);
@@ -828,7 +828,7 @@ body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' 
 	box-sizing: border-box;
 	width: var(--move-box-width);
 	padding: 8px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -859,7 +859,7 @@ body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' 
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	box-sizing: border-box;
 	padding: 0 10px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 8px;
 	background-color: var(--walnut-2);
 	color: inherit;
@@ -968,7 +968,7 @@ body.replay { --replay-bar-height: 56px; }
 	min-width: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	min-height: 44px;
 	padding: 0 10px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -992,7 +992,7 @@ body.replay { --replay-bar-height: 56px; }
 
 #moveListRows .current { /* THE REPLAY'S MOVE ON THE BOARD (gameplay/movelist setCurrentPly) */
 	border-radius: 4px;
-	background-color: rgba(201, 163, 90, 0.35);
+	background-color: color-mix(in srgb, var(--gold) 35%, transparent);
 }
 
 body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
@@ -1002,7 +1002,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 	align-items: center;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 12px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1056,7 +1056,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #replayReview { /* LIKE THE BAR'S BUTTONS */
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 12px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1089,7 +1089,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #reviewPanel {
 	width: 100%;
 	padding: 8px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1107,7 +1107,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 }
 
 #reviewGraphLine { stroke: var(--maple); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-#reviewGraphMiddle { stroke: rgba(201, 163, 90, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; } /* EVEN */
+#reviewGraphMiddle { stroke: color-mix(in srgb, var(--gold) 35%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; } /* EVEN */
 #reviewGraphCursor { stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; } /* THE MOVE ON THE BOARD */
 
 #reviewPanel table { width: 100%; margin-top: 6px; border-collapse: collapse; }
@@ -1157,7 +1157,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #engineToggle,
 .engineLine {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 10px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1220,7 +1220,7 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #explorerDbs button,
 button.explorerMove {
 	min-height: 44px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 10px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1269,7 +1269,7 @@ button.explorerMove {
 	display: flex;
 	height: 14px;
 	overflow: hidden;
-	border: 1px solid rgba(201, 163, 90, 0.6); /* THE WHITE PART SHOWS ON A LIGHT PANEL TOO */
+	border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); /* THE WHITE PART SHOWS ON A LIGHT PANEL TOO */
 	border-radius: 4px;
 }
 
@@ -1302,7 +1302,7 @@ button.explorerMove:focus-visible,
 	box-sizing: border-box;
 	resize: vertical;
 	padding: 6px 8px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 8px;
 	background-color: rgba(0, 0, 0, 0.25);
 	color: var(--maple);
@@ -1324,7 +1324,7 @@ button.explorerMove:focus-visible,
 #puzzlePanel button {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 14px;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 10px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -1347,7 +1347,7 @@ button.explorerMove:focus-visible,
 
 #puzzleTheme {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 8px;
 	background-color: rgba(0, 0, 0, 0.25);
 	color: var(--maple);

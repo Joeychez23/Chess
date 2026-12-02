@@ -12,7 +12,7 @@ const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrie
 const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
-const { NOTIFY_FIELDS, LANGUAGES } = require("../utils/games.js");
+const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 
@@ -38,7 +38,7 @@ async function getUser(req, res) {
  * @return {[object]} response [{ status, settings (as saved), message }]
  */
 async function saveSettings(req, res) {
-	const { status_display, chat, language, ...settings } = readSettings(req.body); // NOT status_display, chat, language OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
+	const { status_display, chat, language, theme, ...settings } = readSettings(req.body); // NOT status_display, chat, language, theme OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
 	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
 	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
@@ -103,6 +103,18 @@ async function saveLanguage(req, res) {
 	const response = await updateUserSettings({ language: req.body.language }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
 	const message = response.status == 200 ? "Language saved" : response.message;
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), message });
+}
+
+/**
+ * @description The account's board & piece theme (the settings page's Theme box, #153): a new device starts on it
+ * @param  {[object]} req.body [{ theme: an id passing isThemeName }]
+ * @return {[object]} response [{ status, theme (as saved), message: "Theme saved" } | { status: 400, message: "Invalid theme" }]
+ */
+async function saveTheme(req, res) {
+	if (!isThemeName(req.body?.theme)) { return res.status(400).json({ status: 400, message: "Invalid theme" }); }
+	const response = await updateUserSettings({ theme: req.body.theme }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
+	const message = response.status == 200 ? "Theme saved" : response.message;
+	return res.status(httpStatus(response)).json({ status: httpStatus(response), theme: req.body.theme, message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -198,4 +210,4 @@ async function deleteUserData(req, res) {
 }
 
 
-module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };
+module.exports = { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveTheme, saveUsername, deleteUserData, searchPlayers, getFriends, friendAction };

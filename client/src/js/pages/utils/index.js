@@ -15,6 +15,7 @@ const { drawBoardPicture } = require("./boardPicture.js");
 const { getLevels } = require("../../gameplay/validate/index.js");
 const { botFor } = require("../../gameplay/bots/index.js"); // The bot that plays at a level
 const { imageProgress } = require("../../gameplay/images/index.js");
+const { tableBackground } = require("../../gameplay/themes/index.js"); // THE THEME'S TABLE, OVER CLASSIC'S
 const { confirmPress } = require("./confirm.js"); // Logout in the menu needs a second press
 const { setFill } = require("./menuItem.js"); // Logout in the menu fills while it waits
 const { timeLeftText } = require("./timeLeft.js");
@@ -73,7 +74,7 @@ async function handleLogout(e, button, auth) {
 export function showTable() {
 	const main = document.querySelector("#main");
 	main.style.backgroundRepeat = "repeat-y";
-	main.style.backgroundImage = `url("${process.env.CHESS_ASSETS_URL}/images/board/table.webp")`;
+	main.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
 	main.style.backgroundSize = "cover";
 	main.style.backgroundPosition = "center";
 }

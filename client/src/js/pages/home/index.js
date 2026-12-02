@@ -16,6 +16,8 @@
 import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
+const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
+applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
 const { InternalAuth } = require("../../auth/index.js");
 const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
@@ -23,6 +25,7 @@ const { newCardsGame } = require("../../gameplay/cards/api.js");
 const { hasWebGL } = require("../../gameplay/three/load.js"); // Chess Cards is 3D only
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
+const { drawStartPicture } = require("../utils/boardPicture.js"); // The hero picture in the chosen theme
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
@@ -111,6 +114,7 @@ startBoxNav();
 startDropdowns(); // Enter opens a dropdown, a script can't open a native <select> in Safari
 startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
+drawStartPicture(document.getElementById("heroBoard")); // Not awaited: the static picture shows until the theme's is drawn
 startGameLinks(); // Continue current game & Your games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
 optNewCardsBtn.addEventListener("click", handleNewCardsGame);
@@ -201,7 +205,7 @@ async function drawHome(firstLoad) {
 		botLevels(CHESS_URL),
 	]);
 	if (firstLoad) { SETTINGS = gameData?.settings || null; } // Only on load, a redraw doesn't undo a pick
-	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); } // The account's language (emails & push) & this device's agree
+	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); syncTheme(gameData.settings.theme, saveTheme); } // The account's language (emails & push) & theme agree with this device's
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
@@ -226,6 +230,15 @@ async function drawHome(firstLoad) {
  */
 function saveLanguage(code) {
 	return request(`${USER_URL}/settings/language`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: code }) });
+}
+
+/**
+ * @description Saves the account's theme, so a new device opens in it (syncTheme calls it)
+ * @param  {[string]} id [a theme id listed in THEMES]
+ * @return {[object]} response [a promise of PUT /api/user/settings/theme's answer]
+ */
+function saveTheme(id) {
+	return request(`${USER_URL}/settings/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: id }) });
 }
 
 /**

@@ -32,7 +32,7 @@
 }
 
 .gameRows a[aria-current="true"] { /* THE LEADERBOARD: YOUR OWN ROW */
-	background-color: rgba(35, 22, 14, 0.08);
+	background-color: color-mix(in srgb, var(--walnut) 8%, transparent);
 	font-weight: 700; /* NOT BY COLOR ALONE, HOVER USES THE SAME TINT */
 }
 

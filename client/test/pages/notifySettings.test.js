@@ -47,10 +47,10 @@ test("the box shows three events by two channels, checked from the player's sett
 	assert.deepEqual(boxes.map((b) => b.checked), [false, false, false, true, true, true]);
 });
 
-test("the boxes are numbered in order after Notifications goes in", () => {
+test("the boxes are numbered in order, Notifications after Theme", () => {
 	const numbers = [...html.matchAll(/<span class="spec">No\. (\d\d)<\/span>/g)].map((m) => m[1]);
-	assert.deepEqual(numbers, ["01", "02", "03", "04", "05", "06", "07", "08", "09"]);
-	assert.match(/id="notifyBox">[\s\S]*?No\. (\d\d)/.exec(html)[1], /05/);
+	assert.deepEqual(numbers, ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]);
+	assert.match(/id="notifyBox">[\s\S]*?No\. (\d\d)/.exec(html)[1], /06/);
 });
 
 test("ticking a box saves only that field and says Saved", async () => {

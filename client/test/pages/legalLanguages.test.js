@@ -49,8 +49,14 @@ test("the privacy policy says how the language is picked, where it is saved and 
 	const { en, es } = blocks(read("privacy.html"));
 	assert.ok(en.body.includes(`<p class="boxText">${LANGUAGE_EN}</p>`), "the English language sentence");
 	assert.ok(es.body.includes(`<p class="boxText">${LANGUAGE_ES}</p>`), "the Spanish language sentence");
-	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list and the site's language,"), "Cookies & storage names the language choice");
-	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list, the theme and the site's language,"), "Cookies & storage names the language choice");
+	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas, del tema y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+});
+
+test("the privacy policy names the theme, on the account and in the browser, in both languages", () => {
+	const { en, es } = blocks(read("privacy.html"));
+	assert.ok(en.body.includes("default start settings and theme,"), "Your play names the theme");
+	assert.ok(es.body.includes("para empezar una partida y tu tema,"), "Tu juego names the theme");
 });
 
 test("the licenses page links the engine's license, its sources and the libraries' licenses", () => {

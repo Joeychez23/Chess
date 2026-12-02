@@ -35,10 +35,10 @@ test("the settings page tells the account its language once the settings load", 
 	const synced = [], requests = [];
 	const el = () => ({ value: "", innerText: "", dataset: {} });
 	const run = new Function("playerId", "levelsLoaded", "getUserGameData", "CHESS_URL", "USER_URL", "request", "syncLanguage", "showNotify", "notifyBoxes", "chatValue", "t",
-		"gamesFinished", "aiLevelSelect", "aiColorSelect", "friendColorSelect", "statusDisplaySelect", "chatSelect", `return (async () => {${body(source, "loadSettings")}\n})();`);
+		"gamesFinished", "aiLevelSelect", "aiColorSelect", "friendColorSelect", "statusDisplaySelect", "chatSelect", "syncTheme", "saveTheme", "readTheme", "applySiteTheme", "themeSelect", "showThemePreview", `return (async () => {${body(source, "loadSettings")}\n})();`);
 	const load = (gameData) => run("p1", Promise.resolve(), async () => gameData, "/api/chess", "/api/user", async (url, options) => { requests.push({ url, options }); return { status: 200 }; },
 		(account, save) => synced.push({ account, save }), () => {}, [], (chat) => chat || "on", (text, vars = {}) => text.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m),
-		el(), el(), el(), el(), el(), el());
+		el(), el(), el(), el(), el(), el(), async () => {}, async () => {}, () => "classic", () => {}, { value: "classic" }, () => {});
 	await load({ status: 200, games_finished: 3, settings: { ai_level: 1300, ai_color: "alternate", friend_color: "random", language: "es" } });
 	assert.equal(synced.length, 1);
 	assert.equal(synced[0].account, "es");

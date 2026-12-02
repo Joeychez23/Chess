@@ -158,6 +158,16 @@ Mate beats check, and check beats a capture. While it is the bot's turn the idle
 
 To add an expression: add its parts to `PARTS` if it needs new ones, add an entry to `FACES` (`colour`, `frames`, and `loop` or `then`), and return its name from `faceFor()` for the event it reacts to. The drawing code doesn't change. `client/test/monitor/faces.test.js` checks the table.
 
+## Themes
+
+A player picks a theme on the settings page (Theme box). It sets the pieces, the board, the table, the highlights, the 3D board and the site's colours together. The choice is kept in the browser (`chess_theme`) and on the account (`settings.theme`, `PUT /api/user/settings/theme`); Home and Settings line the two up the way the language does. The picker is on the signed-in settings page; a browser that never picked one shows Classic, and a stored choice stays after signing out. `client/src/js/gameplay/themes/index.js` holds the list (`THEMES`) and every rule below.
+
+- **Files.** Classic is today's `images/...`. A theme's file is the same path under `images/themes/<id>/`: `white-pieces/`, `black-pieces/`, `board/`, `chess-ui/`, and `3d/` (`blend/pieces.glb`, the six `pieces-*.webp`, `board.jpg`). Image numbers 0–51 and 58–87 follow the theme; the props (52–57) are always Classic's.
+- **Fallbacks.** A 2D file a theme lacks loads from Classic, one file at a time (the table behind the board is drawn as the theme's over Classic's). The 3D model and its six textures come from one theme or all from Classic, never mixed; `board.jpg` falls back on its own.
+- **Sizes.** Pieces 512×512 with the base centre at (256, 263) and 214 px per square; `chess-board.png` 2293×1938 and `raw-board.png` 1888×1588 (the squares are found from the difference); highlights 246×210; `pieces-w/b.webp` 2048²; the other textures and `board.jpg` 1024².
+- **Site colours.** `client/src/css/themes.css` sets the 11 colour variables of `nav.css` per theme on `html[data-theme="<id>"]`; every page calls `applySiteTheme()` right after `startErrorReports()`, which also sets the browser bar colour.
+- **Add a theme.** Upload its folder to S3 under `images/themes/<id>/`, add its palette block to `themes.css`, then add `{ id, label, frame3d }` to `THEMES` (and its label to `client/src/js/i18n/es/pages.json`).
+
 ## Layout
 
 ```text

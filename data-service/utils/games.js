@@ -190,6 +190,16 @@ const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TO
 const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
 const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
 const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
+const THEME_NAME = /^[a-z0-9-]{1,24}$/; // A THEME'S FOLDER NAME; THE CLIENT LISTS THE REAL ONES (client/src/js/gameplay/themes/index.js) (#153)
+
+/**
+ * @description Whether a value can be a theme id: lowercase letters, digits & dashes, 1 - 24 long
+ * @param  {[any]} value [a theme setting]
+ * @return {[boolean]} ok
+ */
+function isThemeName(value) {
+	return typeof value == "string" && THEME_NAME.test(value);
+}
 const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
 
 /**
@@ -361,4 +371,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };
+module.exports = { LANGUAGES, isThemeName, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };

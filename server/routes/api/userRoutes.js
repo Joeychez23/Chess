@@ -8,7 +8,7 @@
 const router = require('express').Router()
 const { requireAuth } = require('../../middleware/auth.js')
 const { limitPlayerSearch, limitProfiles, limitFriends, limitAccountDeletes, limitStatusDisplay, limitSettings } = require('../../middleware/rateLimit.js')
-const { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveUsername, searchPlayers, getFriends, friendAction, deleteUserData } = require('../../controllers/userController.js')
+const { getUser, saveSettings, checkStatusDisplay, saveStatusDisplay, saveChatSetting, saveNotifySettings, saveLanguage, saveTheme, saveUsername, searchPlayers, getFriends, friendAction, deleteUserData } = require('../../controllers/userController.js')
 const { getProfile, getLeaderboard } = require('../../controllers/profileController.js')
 
 
@@ -25,6 +25,8 @@ router.route('/settings/chat').put(requireAuth, limitSettings, saveChatSetting);
 router.route('/settings/notify').put(requireAuth, limitSettings, saveNotifySettings);    // /api/user/settings/notify -> NOTIFICATIONS (SETTINGS PAGE): ANY OF THE SIX email_* / push_* SWITCHES, EACH A BOOLEAN. 400 FOR ANYTHING ELSE. 429 WHEN A LIMIT IS HIT
 
 router.route('/settings/language').put(requireAuth, limitSettings, saveLanguage);    // /api/user/settings/language -> THE ACCOUNT'S LANGUAGE (HOME, SETTINGS PAGE): ONE OF LANGUAGES, WHAT EMAILS & PUSH ARE WRITTEN IN. 400 FOR ANYTHING ELSE. 429 WHEN A LIMIT IS HIT
+
+router.route('/settings/theme').put(requireAuth, limitSettings, saveTheme);    // /api/user/settings/theme -> BOARD & PIECE THEME (SETTINGS PAGE): AN ID PASSING isThemeName, A NEW DEVICE STARTS ON IT. 400 FOR ANYTHING ELSE. 429 WHEN A LIMIT IS HIT
 
 router.route('/username').put(requireAuth, saveUsername);    // /api/user/username -> USERNAME (SETTINGS PAGE), WHAT FRIENDS SEE. 409 WHEN SOMEONE HAS IT
 
