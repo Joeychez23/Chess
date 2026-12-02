@@ -11,7 +11,12 @@
 /* ---------------------------------------------------------------- */
 
 const DEFAULT_THEME = "classic";
-const THEMES = [{ id: "classic", label: "Classic", frame3d: 0x2E1B10 }];
+const THEMES = [ // frame3d: THE 3D FRAME, EACH 2D FRAME'S COLOUR AT CLASSIC'S RATIO
+	{ id: "classic", label: "Classic", frame3d: 0x2E1B10 },
+	{ id: "olympus", label: "Olympus", frame3d: 0x1D140D },
+	{ id: "armory", label: "Armory", frame3d: 0x151312 },
+	{ id: "club", label: "Club", frame3d: 0x2C0F0B },
+];
 const STORAGE_KEY = "chess_theme";
 const THEMED_NUMBERS = Array.from({ length: 88 }, (_, n) => n).filter((n) => n < 52 || n > 57); // 52 - 57 ARE THE PROPS, ALWAYS CLASSIC'S
 

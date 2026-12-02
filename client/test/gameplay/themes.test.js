@@ -202,3 +202,13 @@ test("the table behind the board is the theme's over Classic's", () => {
 	assert.equal(tableBackground("A/images/board/table.webp", "test-set"), 'url("A/images/themes/test-set/board/table.webp"), url("A/images/board/table.webp")');
 	assert.equal(tableBackground("A/images/board/table.webp", "../x"), 'url("A/images/board/table.webp")');
 });
+
+test("the four themes are listed with valid ids and frame colours", () => {
+	const listed = THEMES.filter((theme) => theme.id !== "test-set");
+	assert.deepEqual(listed.map((theme) => theme.id), ["classic", "olympus", "armory", "club"]);
+	for (const theme of listed) {
+		assert.match(theme.id, /^[a-z0-9-]{1,24}$/);
+		assert.equal(typeof theme.frame3d, "number");
+		assert.equal(typeof theme.label, "string");
+	}
+});
