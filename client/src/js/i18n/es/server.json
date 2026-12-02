@@ -81,6 +81,11 @@
 		"Language saved": "Idioma guardado",
 		"Invalid language": "Idioma no válido",
 		"Try again in a moment": "Inténtalo de nuevo en un momento",
+		"The review couldn't be made. Try again later.": "No se pudo hacer la revisión. Vuelve a intentarlo más tarde.",
+		"Reviews are busy. Try again later.": "Hay muchas revisiones en curso. Vuelve a intentarlo más tarde.",
+		"One review at a time": "Solo una revisión a la vez",
+		"This game is still going": "Esta partida sigue en curso",
+		"This game can't be reviewed": "Esta partida no se puede revisar",
 		"Wrong route": "Ruta incorrecta",
 		"Invalid game id": "Partida no válida",
 		"Join failed": "No se pudo entrar en la partida",
@@ -310,9 +315,13 @@
 		["^Not allowed: (.+)$", "No permitido: {1}"],
 		["^Board changed before the move saved: (.+)$", "El tablero cambió antes de guardar la jugada: {1}"],
 		["^Board changed before the opening saved: (.+)$", "El tablero cambió antes de guardar la apertura: {1}"],
-		["^Game is already over: (.+)$", "La partida ya terminó: {1}"]
+		["^Game is already over: (.+)$", "La partida ya terminó: {1}"],
+		["^Review not saved: (.+)$", "La revisión no se guardó: {1}"]
 	],
 	"notShown": {
+		"Not for a card game": "POST /games/:gameId/review (data-service/controllers/game/game.review.js) is only called by the chess server's review queue (server/utils/reviewQueue.js), which answers the browser 503 \"The review couldn't be made. Try again later.\" instead",
+		"Game is not over": "POST /games/:gameId/review (data-service/controllers/game/game.review.js) is only called by the chess server's review queue (server/utils/reviewQueue.js), which answers the browser 503 \"The review couldn't be made. Try again later.\" instead",
+		"Invalid review": "POST /games/:gameId/review (data-service/controllers/game/game.review.js) is only called by the chess server's review queue (server/utils/reviewQueue.js), which answers the browser 503 \"The review couldn't be made. Try again later.\" instead",
 		"Invalid players": "POST /games/match (data-service/controllers/game/game.match.js) is only called by the chess server's matchmaking (server/utils/seeks.js), which tells the browser seek-ended instead",
 		"Invalid lag": "the chess server works out lag_ms itself (playerLag in server/socket.js, always a whole number from 0 to 500), no browser can send one",
 		"Unsigned request": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",

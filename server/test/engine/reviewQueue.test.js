@@ -1,0 +1,163 @@
+/*
+ *  reviewQueue.test.js  --  chess server tests
+ *	Game Review Queue (#149)
+ *  ask & the one worker over a fake analyze (a gate the test releases, counting calls in flight), a fake save and a fake clock
+ *
+ */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
+
+const FENS = ["fen0", "fen1", "fen2"];
+const PLAYED = [{ color: "w", from: "e2", to: "e4" }, { color: "b", from: "e7", to: "e5" }];
+const ANALYSIS = { from: "e2", to: "e4", eval: 20, mate: null, winChance: 52 };
+
+/**
+ * @description A queue over fakes
+ * @param  {[object]} options [hold: analyze waits for release(); fails: fen -> throws left; saveAnswer: fn returning save's promise]
+ * @return {[object]} the queue & what the fakes saw
+ */
+function setup({ hold = false, fails = {}, saveAnswer } = {}) {
+	const clock = { t: 0 };
+	const gates = [];
+	const counts = { inFlight: 0, maxInFlight: 0, calls: 0 };
+	const throwsLeft = { ...fails };
+	const saved = [];
+	const queue = createReviewQueue({
+		analyze: async (fen) => {
+			counts.calls++;
+			counts.inFlight++;
+			counts.maxInFlight = Math.max(counts.maxInFlight, counts.inFlight);
+			if (hold) { await new Promise((resolve) => gates.push(resolve)); }
+			counts.inFlight--;
+			if (throwsLeft[fen] > 0) {
+				throwsLeft[fen]--;
+				throw new Error("engine down");
+			}
+			return ANALYSIS;
+		},
+		save: (gameId, review) => {
+			saved.push({ gameId, review });
+			return saveAnswer ? saveAnswer(gameId) : Promise.resolve({ status: 200 });
+		},
+		now: () => clock.t,
+	});
+	const release = () => gates.splice(0).forEach((resolve) => resolve());
+	// RELEASES EVERY GATE UNTIL THE WORKER STOPS, SO NO TEST LEAVES A PENDING CALL
+	const finish = async () => {
+		await flush();
+		while (gates.length) { release(); await flush(); }
+	};
+	const job = (gameId, playerId) => ({ gameId, playerId, fens: FENS, played: PLAYED });
+	return { clock, queue, counts, saved, release, finish, job };
+}
+
+// LETS THE WORKER RUN EVERY STEP IT CAN WITHOUT A GATE
+async function flush() {
+	for (let i = 0; i < 20; i++) { await new Promise(setImmediate); }
+}
+
+test("a job runs position by position and ends done with the review saved once", async () => {
+	const { queue, saved, counts, job } = setup();
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "queued", done: 0, total: 3, waiting: 0 });
+	await flush();
+	assert.equal(counts.calls, 3);
+	assert.equal(saved.length, 1);
+	assert.equal(saved[0].gameId, "g1");
+	assert.equal(saved[0].review.labels.length, 2);
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "done", review: saved[0].review });
+	assert.equal(queue.size(), 0);
+});
+
+test("only one analyze call is in flight across two jobs", async () => {
+	const { queue, counts, saved, release, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1"));
+	assert.deepEqual(queue.ask(job("g2", "p2")), { state: "queued", done: 0, total: 3, waiting: 1 });
+	assert.equal(queue.size(), 2);
+	for (let i = 0; i < 6; i++) {
+		await flush();
+		assert.equal(counts.inFlight, 1);
+		if (i == 1) { assert.deepEqual(queue.ask(job("g1", "p1")), { state: "queued", done: 1, total: 3, waiting: 0 }); }
+		release();
+	}
+	await flush();
+	assert.equal(counts.maxInFlight, 1);
+	assert.equal(counts.calls, 6);
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g1", "g2"]);
+});
+
+test("the same game asked by the other player gets the same job's progress", async () => {
+	const { queue, finish, job } = setup({ hold: true });
+	const first = queue.ask(job("g1", "p1"));
+	assert.deepEqual(queue.ask(job("g1", "p2")), first);
+	assert.equal(queue.size(), 1);
+	await finish();
+	assert.equal(queue.ask(job("g1", "p2")).state, "done");
+});
+
+test("a second game from the same player is busy; the 21st waiting job is full", async () => {
+	const { queue, release, finish, job } = setup({ hold: true });
+	queue.ask(job("g0", "p0")); // RUNNING
+	assert.deepEqual(queue.ask(job("other", "p0")), { state: "busy" });
+	for (let i = 1; i <= MAX_WAITING; i++) {
+		assert.equal(queue.ask(job(`g${i}`, `p${i}`)).waiting, i);
+	}
+	assert.deepEqual(queue.ask(job("late", "late")), { state: "full" });
+	assert.equal(queue.size(), MAX_WAITING + 1);
+	// A PLAYER IS FREE AGAIN ONCE THEIR JOB ENDS
+	for (let i = 0; i < 3; i++) { await flush(); release(); }
+	await flush();
+	assert.equal(queue.ask(job("other", "p0")).state, "queued");
+	await finish();
+	assert.equal(queue.size(), 0);
+});
+
+test("a position that fails twice fails the job: nothing saved, failed for 60 s, then queued again", async () => {
+	const { queue, clock, saved, counts, job } = setup({ fails: { fen1: 2 } });
+	queue.ask(job("g1", "p1"));
+	await flush();
+	assert.equal(counts.calls, 3); // fen0, fen1, fen1 AGAIN; fen2 NEVER
+	assert.equal(saved.length, 0);
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
+	assert.equal(queue.size(), 0);
+	clock.t += FAIL_WAIT_MS - 1;
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
+	clock.t += 1;
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "queued", done: 0, total: 3, waiting: 0 });
+	await flush();
+	assert.equal(saved.length, 1);
+});
+
+test("a position that fails once is retried and the job still finishes", async () => {
+	const { queue, saved, counts, job } = setup({ fails: { fen1: 1 } });
+	queue.ask(job("g1", "p1"));
+	await flush();
+	assert.equal(counts.calls, 4);
+	assert.equal(saved.length, 1);
+	assert.equal(queue.ask(job("g1", "p1")).state, "done");
+});
+
+test("a failed save fails the job and the next job still runs", async () => {
+	const answers = { g1: () => Promise.reject(new Error("table down")), g2: () => Promise.resolve({ status: 500 }) };
+	const { queue, saved, job } = setup({ saveAnswer: (gameId) => (answers[gameId] ? answers[gameId]() : Promise.resolve()) });
+	queue.ask(job("g1", "p1"));
+	queue.ask(job("g2", "p2"));
+	queue.ask(job("g3", "p3"));
+	await flush();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g1", "g2", "g3"]);
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
+	assert.deepEqual(queue.ask(job("g2", "p2")), { state: "failed" });
+	assert.equal(queue.ask(job("g3", "p3")).state, "done"); // AN undefined ANSWER IS SAVED
+});
+
+test("done is forgotten after 60 s", async () => {
+	const { queue, clock, job } = setup();
+	queue.ask(job("g1", "p1"));
+	await flush();
+	clock.t += DONE_KEEP_MS - 1;
+	assert.equal(queue.ask(job("g1", "p1")).state, "done");
+	clock.t += 1;
+	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "queued", done: 0, total: 3, waiting: 0 });
+	await flush();
+});

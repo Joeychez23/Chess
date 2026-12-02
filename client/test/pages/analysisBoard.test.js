@@ -194,6 +194,12 @@ test("the replay's Analyze link points at the position on the board", () => {
 	assert.match(boot, /Number\(query\.get\("ply"\) \|\| undefined\)/, "an empty ?ply= opens the last position, like none");
 });
 
+test("a review opens in 2D: ?review=1 forces it for the page, and Review in 3D reloads with it", () => {
+	const page = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/index.js"), "utf8");
+	assert.match(page, /if \(replay && new URLSearchParams\(window\.location\.search\)\.get\("review"\)\) \{ playerData\.VIEW = VIEWS\.TWO_D; \}/);
+	assert.match(body("replay/index.js", "startReview"), /if \(currentView\(\) !== VIEWS\.TWO_D\) \{ return window\.location\.assign\(`\$\{window\.location\.pathname\}\?review=1`\); \}\n\t\treview\.start\(\);/);
+});
+
 test("the free board never joins a game's socket room", () => {
 	const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/index.js"), "utf8");
 	const join = source.split("\n").findIndex((line) => line.includes("joinGame(game.GAME_ID"));

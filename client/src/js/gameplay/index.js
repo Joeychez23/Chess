@@ -244,6 +244,7 @@ async function startGame(view) {
 	optSettingsBtn.addEventListener("click", handleLeave);
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
+	document.getElementById("optReview").addEventListener("click", handleLeave); // ITS OWN href, /replay/:gameId?review=1
 	optExitBtn.addEventListener("click", handleExit);
 	if (listeners.moveList) { addMoveListListeners(); } // The toggle & its keys
 	// On in remote-only mode too, a keyboard can still type. Remote-only mode can't reach the menu's Type a move, it only

@@ -30,7 +30,7 @@ describe("the menus' groups", () => {
 			["Current game", ["Resume"]],
 			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Chat", "Monitor"]],
 			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN", "Copy Watch Link"]],
-			["End the game", ["Restart", "Cancel", "Replay"]],
+			["End the game", ["Restart", "Cancel", "Review", "Replay"]],
 			["Navigation", ["Home", "Analysis", "Settings"]],
 			["Account", ["Exit"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
@@ -113,6 +113,11 @@ describe("the menus' labels & link types", () => {
 		assert.ok(handler.indexOf("e.metaKey") < handler.indexOf("e.preventDefault"));
 		assert.ok(handler.indexOf("e.metaKey") < handler.indexOf("stopFrames"));
 		assert.match(handler, /stopFrames\(\);[\s\S]*leaveGame\(\);[\s\S]*cancelRematch[\s\S]*fillThenGo\(link, link\.href\)/);
+	});
+
+	test("Replay & Review leave the game like Home, so a waiting rematch is cancelled", () => {
+		const wiring = read("src/js/gameplay/index.js");
+		for (const id of ["optReplay", "optReview"]) { assert.match(wiring, new RegExp(`getElementById\\("${id}"\\)\\.addEventListener\\("click", handleLeave\\)`), id); }
 	});
 
 	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };

@@ -38,7 +38,7 @@ describe("controllers/chess", () => {
 		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame",
 			"declineGame", "declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getLevels", "getLiveGames", "getPgn", "getRatings", "getUserGames", "getWatchGame",
 			"httpStatus", "inviteGame", "isStatusDisplay", "joinGame", "leaveAllGames", "moveGame", "newGame", "notInGame", "notYours", "playerInGame",
-			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "takebackGame", "userPlayerId"];
+			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "takebackGame", "userPlayerId"];
 		assert.deepStrictEqual(Object.keys(chess).sort(), expected);
 		for (const name of expected) { assert.equal(typeof chess[name], "function", name); }
 	});

@@ -14,7 +14,10 @@ const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED S
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A STEP & ITS SOUND
 const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { setCurrentPly, onMoveSelect } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT & ITS CLICKS
+const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
+const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
+const { useLocalEval, showLocalEval } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD, FILLED FROM THE REVIEW
+const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
@@ -55,6 +58,54 @@ export function startReplay(response) {
 	}
 	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
 	startSteps(positions, positions.length - 1);
+	startReview(response);
+}
+
+/**
+ * @description The Review button of a replay (#91): the server reviews the game once, the page asks until it's made, then the moves get
+ * their labels & each step fills the bar & draws the engine's move (gameplay/review/index.js). Not for an aborted game, one with
+ * no moves or one too long to review (the server's MAX_REVIEW_PLIES). /replay/:gameId?review=1 starts it at once
+ * @param  {[object]} response [the game, from renderCanvas()]
+ */
+function startReview(response) {
+	const plies = positions.length - 1;
+	const asked = new URLSearchParams(window.location.search).get("review"); // HOME'S & THE MENU'S REVIEW LINKS
+	if (response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400) { // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
+		if (asked) { showStatus("replay", t("This game can't be reviewed")); }
+		return;
+	}
+	const box = document.getElementById("reviewBox");
+	const button = document.getElementById("replayReview");
+	let barOn = false;
+	const review = createReview({
+		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
+		setMoveLabels,
+		showEval: function (chance) {
+			if (!barOn) { useLocalEval(); barOn = true; } // THE BAR SHOWS THE REVIEW'S NUMBERS, THE SERVER ISN'T ASKED AGAIN
+			showLocalEval(Math.round(chance));
+		},
+		setArrow: function (arrow) { game.engineArrow = arrow; game.refresh = true; }, // THE ENGINE'S MOVE FROM THE POSITION SHOWN (draw/index.js drawAnnotations)
+		goToPly: go,
+		onStep,
+		currentPly: at,
+		t,
+		elements: {
+			button,
+			status: document.getElementById("reviewStatus"),
+			panel: document.getElementById("reviewPanel"),
+			graph: document.getElementById("reviewGraph"),
+			graphLine: document.getElementById("reviewGraphLine"),
+			graphCursor: document.getElementById("reviewGraphCursor"),
+			summary: document.getElementById("reviewSummary"),
+		},
+	});
+	box.hidden = false;
+	button.addEventListener("click", function () { // THE REVIEW IS 2D ONLY (THE ARROW IS DRAWN ON THE 2D BOARD): IN 3D THE SAME REPLAY OPENS IN 2D WITH IT STARTED
+		if (currentView() !== VIEWS.TWO_D) { return window.location.assign(`${window.location.pathname}?review=1`); }
+		review.start();
+	});
+	window.addEventListener("pagehide", review.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
+	if (asked) { review.start(); }
 }
 
 /**

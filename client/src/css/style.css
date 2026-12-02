@@ -1015,6 +1015,113 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #replayAnalyze[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- */
+/* Game Review (/replay/:gameId, gameplay/review/index.js) */
+/* ---------------------------------------------------------------- */
+
+.srOnly { /* HEARD BY A SCREEN READER, NOT SEEN (A REVIEWED MOVE'S LABEL IN THE MOVE LIST) */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#moveListRows [data-ply] { position: relative; } /* .srOnly STAYS INSIDE ITS MOVE */
+#moveListRows [data-mark]::after { content: attr(data-mark); margin-left: 2px; font-weight: 700; } /* "??" AFTER THE MOVE */
+#moveListRows [data-label="blunder"] { color: #ff8a80; } /* ON THE PANEL'S DARK WALNUT */
+#moveListRows [data-label="mistake"] { color: #ffb74d; }
+#moveListRows [data-label="inaccuracy"] { color: #ffe082; }
+#moveListRows [data-label="best"] { color: #a5d6a7; }
+
+#reviewBox { /* BOTTOM RIGHT, ABOVE THE REPLAY BAR'S STRIP */
+	position: fixed;
+	z-index: 18;
+	right: 8px;
+	bottom: calc(var(--replay-bar-height) + env(safe-area-inset-bottom, 0px) + 8px);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+	width: min(300px, calc(100vw - 16px));
+	pointer-events: none; /* ONLY ITS OWN CONTROLS TAKE CLICKS, THE BOARD UNDER THE GAPS STILL DOES */
+}
+
+#reviewBox[hidden],
+#replayReview[hidden],
+#reviewPanel[hidden] { display: none; }
+
+#reviewBox > * { pointer-events: auto; }
+
+#replayReview { /* LIKE THE BAR'S BUTTONS */
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 12px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 12px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#replayReview:disabled { opacity: 0.4; cursor: default; }
+
+#replayReview:focus-visible,
+#reviewPanel:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+#reviewStatus {
+	margin: 0;
+	padding: 4px 8px;
+	border-radius: 8px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-mono, monospace);
+	font-size: 13px;
+}
+
+#reviewStatus:empty { display: none; }
+
+#reviewPanel {
+	width: 100%;
+	padding: 8px;
+	border: 1px solid rgba(201, 163, 90, 0.35);
+	border-radius: 12px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-mono, monospace);
+	font-size: 13px;
+}
+
+#reviewGraph { /* WHITE'S WIN CHANCE ACROSS THE GAME, WHITE WINNING IS THE TOP */
+	display: block;
+	width: 100%;
+	height: 80px;
+	border-radius: 6px;
+	background-color: rgba(0, 0, 0, 0.35);
+	cursor: pointer;
+}
+
+#reviewGraphLine { stroke: var(--maple); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#reviewGraphMiddle { stroke: rgba(201, 163, 90, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; } /* EVEN */
+#reviewGraphCursor { stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; } /* THE MOVE ON THE BOARD */
+
+#reviewPanel table { width: 100%; margin-top: 6px; border-collapse: collapse; }
+#reviewPanel th { font-weight: 700; text-align: right; }
+#reviewPanel th[scope="row"] { font-weight: 400; text-align: left; }
+#reviewPanel td { padding: 2px 0; }
+#reviewPanel td + td { text-align: right; }
+
+@media (max-width: 700px) { /* A PHONE: THE PANEL IS AS WIDE AS THE SCREEN, THE GRAPH SHORTER */
+	#reviewBox { left: 8px; width: auto; }
+	#reviewGraph { height: 56px; }
+}
+
+/* ---------------------------------------------------------------- */
 /* Analysis Board (/analysis, gameplay/freeboard/index.js) */
 /* ---------------------------------------------------------------- */
 

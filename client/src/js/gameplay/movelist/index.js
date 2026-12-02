@@ -18,6 +18,8 @@ const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
 const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
+const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIEW'S MARK ("??") & NAME FOR A MOVE'S LABEL
+const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
@@ -46,6 +48,7 @@ let placedWidth = null; // THE PAGE WIDTH THE PANEL WAS LAST PLACED FOR
 let sheet = false; // THE CHAT IS OPEN AS A SHEET ALONG THE PAGE'S BOTTOM (setSheet)
 let hiddenBeforeSheet = true; // THE PANEL'S hidden BEFORE THE SHEET OPENED, PUT BACK WHEN IT CLOSES
 let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
+let labels = []; // THE GAME REVIEW'S LABEL FOR EACH MOVE (setMoveLabels), labels[ply - 1], [] = NO REVIEW
 
 /* ---------------------------------------------------------------- */
 // Moves
@@ -69,6 +72,19 @@ function renderRows() {
 			const cell = document.createElement("span");
 			cell.textContent = text;
 			if (ply) { cell.dataset.ply = ply; } // THE REPLAY HIGHLIGHTS IT & JUMPS TO IT
+			const label = ply && labels[ply - 1];
+			if (label) {
+				cell.dataset.label = label;
+				const mark = labelMark(label);
+				const name = labelName(label) && t(labelName(label));
+				if (mark) { cell.dataset.mark = mark; cell.title = name; } // "best" HAS NO MARK, ONLY ITS LABEL
+				if (name) { // A SCREEN READER HEARS THE LABEL: THE MARK IS ONLY CSS & A title ISN'T READ
+					const said = document.createElement("span");
+					said.className = "srOnly";
+					said.textContent = `, ${name}`;
+					cell.append(said);
+				}
+			}
 			item.append(cell);
 		});
 		return item;
@@ -86,6 +102,16 @@ function renderRows() {
 export function setMoves(savedMoves, fen) {
 	moves = [...(savedMoves || [])];
 	startFen = fen || null;
+	labels = []; // A NEW GAME HAS NO REVIEW YET
+	renderRows();
+}
+
+/**
+ * @description The game review's labels on the moves (review/index.js)
+ * @param  {[array]} next [labels[ply - 1] is that move's "best", "inaccuracy", "mistake", "blunder" or "", null or [] clears them]
+ */
+export function setMoveLabels(next) {
+	labels = next || [];
 	renderRows();
 }
 

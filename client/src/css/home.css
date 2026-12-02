@@ -585,6 +585,31 @@ body {
 	.gameRows a:hover { background-color: rgba(35, 22, 14, 0.08); transition: ease-in 125ms; }
 }
 
+#finishedList li { /* A FINISHED GAME'S ROW: ITS LINK, THEN REVIEW (#91) */
+	display: flex;
+	align-items: center;
+}
+
+#finishedList li > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+
+.gameRows .reviewLink {
+	flex: none;
+	margin: 0 0 0 12px;
+	min-width: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	justify-content: center;
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.gameRows .reviewLink:focus-visible {
+	outline: 2px solid var(--walnut);
+	outline-offset: 2px;
+}
+
 .gameRows .label {
 	white-space: nowrap;
 }

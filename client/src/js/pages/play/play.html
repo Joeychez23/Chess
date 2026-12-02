@@ -64,6 +64,7 @@
 			<ul role="group" aria-label="End the game">
 				<li><button class="menuButton" id="optRestart">Restart</button></li>
 				<li hidden><button class="menuButton" id="optCancelRematch">Cancel</button></li>
+				<li hidden data-chess-only><a class="menuButton" id="optReview" href="/">Review</a></li> <!-- THE SAME PLAYERS: /replay/:gameId?review=1, THE GAME'S REVIEW (#91) -->
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
 			<ul role="group" aria-label="Navigation">
@@ -198,6 +199,22 @@
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
 		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
+	</div>
+
+	<div id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), ABOVE THE BAR (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
+		<button id="replayReview" type="button">Review</button>
+		<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
+		<div id="reviewPanel" role="region" aria-label="Review" tabindex="-1" hidden>
+			<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
+				<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
+				<polyline id="reviewGraphLine" fill="none"></polyline>
+				<line id="reviewGraphCursor"></line>
+			</svg>
+			<table>
+				<thead><tr><td></td><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+				<tbody id="reviewSummary"></tbody> <!-- ACCURACY, INACCURACIES, MISTAKES & BLUNDERS -->
+			</table>
+		</div>
 	</div>
 
 	<main id="main"></main>

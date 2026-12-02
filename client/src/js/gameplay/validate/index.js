@@ -337,6 +337,17 @@ export async function getAnalysis(gameUrl, gameId) {
 }
 
 /**
+ * @description A finished game's review: every move's evaluation, label & each side's accuracy (POST /game/:gameId/review). Asked again while it is made
+ * @return {[object]} response [{ status: 200, review } | { status: 202, done, total, waiting } still being made | { status: 400 | 401 | 403 | 409 | 429 | 503, message }]
+ */
+export async function getReview(gameUrl, gameId) {
+	const options = {
+		method: "POST"
+	};
+	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}/review`, options);
+}
+
+/**
  * @description AI games: takes back the player's last move & the AI's reply to it, if it made one. Friend games: asks
  * the opponent, or accepts their request (POST /game/:gameId/takeback)
  * @return {[object]} response [the game, same as GET /game/:gameId | { status, requested: true, opponent_name } friend

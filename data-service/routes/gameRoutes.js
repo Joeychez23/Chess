@@ -11,7 +11,7 @@ const { onlyFields } = require('../middleware/fields.js')
 const {
 	getGame, moveGame, flagGame, aiMoveGame, takebackGame, declineTakebackGame, openingGame, forfeitGame, drawGame, declineDrawGame, aiDrawGame,
 	getRatings, newAiGame, newGuestGame, inviteGame, challengeGame, getChallenge, joinGame, acceptGame, declineGame,
-	rematchGame, cancelRematchGame, matchGame, newCardsGame, saveCardsGame, watchGame, liveGames, getChat, postChat, reportGame, blockOpponent,
+	rematchGame, cancelRematchGame, matchGame, saveReviewGame, newCardsGame, saveCardsGame, watchGame, liveGames, getChat, postChat, reportGame, blockOpponent,
 } = require('../controllers/game/index.js')
 
 // Every route acts for req.player (middleware/player.js) & names the body fields it takes, a body with anything else is refused (400)
@@ -42,6 +42,8 @@ router.route('/:gameId').get(onlyFields([]), getGame);
 router.route('/:gameId/move').post(requirePlayer, onlyFields(["from", "to", "promotion", "lag_ms"]), moveGame);
 // POST /games/:gameId/flag -> the chess server's clock timer (signed, no player): the read closes a timed game whose flag fell
 router.route('/:gameId/flag').post(onlyFields([]), flagGame);
+// POST /games/:gameId/review -> the chess server's finished review (signed, no player), saved once on a closed game (#91)
+router.route('/:gameId/review').post(onlyFields(["review"]), saveReviewGame);
 // PUT /games/:gameId/cards -> card games: the new engine state, only on the stored cards_version (409), winner & reason close the game
 router.route('/:gameId/cards').put(requirePlayer, onlyFields(["version", "state", "fen", "winner", "reason"]), saveCardsGame);
 // POST /games/:gameId/ai-move -> AI games: the AI's move (from the engine), only on its turn

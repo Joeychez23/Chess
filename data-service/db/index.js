@@ -24,6 +24,7 @@ const dbWatch = require("./db.watch.js");
 const dbChat = require("./db.chat.js");
 const dbReports = require("./db.reports.js");
 const dbNotify = require("./db.notify.js");
+const dbReview = require("./db.review.js");
 
 module.exports = {
 	// Health
@@ -70,6 +71,7 @@ module.exports = {
 	endSession: dbSessions.endSession,
 
 	// A player's game lists, read for Home and for Delete my data
+	saveReview: dbReview.saveReview,
 	pruneOpenGames: dbPrune.pruneOpenGames,
 	pruneClosedGames: dbPrune.pruneClosedGames,
 	pruneInvites: dbPrune.pruneInvites,

@@ -1,0 +1,122 @@
+/*
+ *  index.js  --  chess frontend
+ *	Review
+ *	The game review on the replay page: asks the server for it, polls while it is being made, then draws the move labels,
+ *	the win chance graph & its cursor, the summary table, and each position's eval & best move arrow. Everything it touches is passed in
+ *
+ */
+const { graphPoints, plyAtX, summaryRows, arrowFor } = require("./view.js");
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+const POLL_MS = 2000;
+const GRAPH_WIDTH = 300;
+const GRAPH_HEIGHT = 80;
+const FALLBACK = "The review couldn't be made. Try again later.";
+
+/* ---------------------------------------------------------------- */
+// Review
+/* ---------------------------------------------------------------- */
+/**
+ * @description The review button's flow & the review it shows
+ * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, elements, t, createElement, setTimer, clearTimer }]
+ * @return {[object]} review [{ start, stop }]
+ */
+function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, elements, t,
+	createElement = (tag) => document.createElement(tag), setTimer = setTimeout, clearTimer = clearTimeout }) {
+	const { button, status, panel, graph, graphLine, graphCursor, summary } = elements;
+	let running = false;
+	let shown = false; // THE REVIEW IS ON THE PAGE: start HAS NOTHING LEFT TO DO
+	let round = 0; // BUMPED BY stop, SO AN ANSWER FROM BEFORE IT IS IGNORED
+	let timer = null;
+	let said = null; // THE done LAST SHOWN IN THE PROGRESS LINE
+
+	function ask() {
+		const mine = round;
+		timer = null;
+		new Promise((resolve) => resolve(post())).then((answer) => {
+			if (mine !== round) { return; }
+			if (answer && answer.status === 202) {
+				if (answer.waiting > 0) { say(t("Waiting for other reviews…")); } // THE SERVER REVIEWS ONE GAME AT A TIME
+				else if (said === null || answer.done < said || answer.done - said >= 10) { // EVERY 10 POSITIONS: THE LINE IS READ ALOUD (aria-live), NOT EVERY 2 SECONDS
+					said = answer.done;
+					say(t("Reviewing… {done} / {total}", { done: answer.done, total: answer.total }));
+				}
+				timer = setTimer(ask, POLL_MS);
+			} else if (answer && answer.status === 200 && answer.review) {
+				show(answer.review);
+			} else {
+				fail(answer && answer.message);
+			}
+		}, () => { if (mine === round) { fail(); } });
+	}
+
+	function say(text) {
+		if (status.textContent !== text) { status.textContent = text; }
+	}
+
+	function fail(message) {
+		running = false;
+		status.textContent = t(message || FALLBACK);
+		button.disabled = false;
+	}
+
+	function show(review) {
+		const count = review.positions.length;
+		const xAt = (ply) => count > 1 ? Math.round(ply * GRAPH_WIDTH / (count - 1) * 10) / 10 : 0; // THE SPREAD graphPoints USES
+		shown = true;
+		button.hidden = true;
+		status.textContent = "";
+		setMoveLabels(review.labels);
+		panel.hidden = false;
+		graph.setAttribute("viewBox", `0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`);
+		graphLine.setAttribute("points", graphPoints(review.positions, GRAPH_WIDTH, GRAPH_HEIGHT));
+		summary.replaceChildren(...summaryRows(review).map((row) => {
+			const tr = createElement("tr");
+			tr.append(...[t(row.name), row.white, row.black].map((text, column) => {
+				const td = createElement(column ? "td" : "th"); // THE ROW'S NAME IS ITS HEADER
+				if (!column) { td.scope = "row"; }
+				td.textContent = text;
+				return td;
+			}));
+			return tr;
+		}));
+		function step(i) {
+			const position = review.positions[i];
+			if (!position) { return; }
+			showEval(position.winChance);
+			setArrow(arrowFor(position));
+			graphCursor.setAttribute("x1", xAt(i));
+			graphCursor.setAttribute("x2", xAt(i));
+			graphCursor.setAttribute("y1", 0);
+			graphCursor.setAttribute("y2", GRAPH_HEIGHT);
+		}
+		onStep(step);
+		graph.addEventListener("click", (event) => {
+			const rect = graph.getBoundingClientRect();
+			const x = rect.width ? (event.clientX - rect.left) / rect.width * GRAPH_WIDTH : 0;
+			goToPly(plyAtX(x, GRAPH_WIDTH, count));
+		});
+		step(currentPly());
+		if (panel.focus) { panel.focus(); } // THE BUTTON IS GONE: THE FOCUS GOES TO THE REVIEW, A SCREEN READER HEARS ITS NAME
+	}
+
+	return {
+		start() {
+			if (running || shown) { return; }
+			running = true;
+			said = null;
+			button.disabled = true;
+			ask();
+		},
+		stop() {
+			round++;
+			running = false;
+			if (timer !== null) { clearTimer(timer); timer = null; }
+			if (!shown) { button.disabled = false; status.textContent = ""; } // A PAGE BROUGHT BACK (BACK / FORWARD) CAN ASK AGAIN
+		},
+	};
+}
+
+module.exports = { POLL_MS, GRAPH_WIDTH, GRAPH_HEIGHT, createReview };

@@ -545,6 +545,16 @@ function matchGame(players, timeControl) {
 }
 
 /**
+ * @description Saves a finished game's review (#91), for no player: only the chess server makes one. Written once, a second save gets the first
+ * @param  {[string]} gameId
+ * @param  {[object]} review [buildReview's answer (utils/review.js)]
+ * @return {[object]} response [{ status: 200, review } | 400 | 404 | 409 the game isn't over]
+ */
+function saveReview(gameId, review) {
+	return context.exit(() => call("POST", `/games/${pathId(gameId)}/review`, { review }));
+}
+
+/**
  * @description The requester's row with expired games and invites pruned, plus ai_game_id, friend_game_id,
  * open_game_list, closed_game_list, sent_invite and received_invites
  */
@@ -751,6 +761,7 @@ module.exports = {
 	retrieveUser,
 	myGames,
 	matchGame,
+	saveReview,
 	updateUserSettings,
 	claimUsername,
 	deleteUser,

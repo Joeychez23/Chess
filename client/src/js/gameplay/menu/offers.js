@@ -16,7 +16,7 @@ const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PR
 const { syncClocks, stopClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 import { moveInFlight, optBtn, syncDeadline, optRestartBtn, optResumeBtn, openMenu } from "./index.js";
-import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, optReplayBtn, resultAnnouncement, resultDisplay, resultReason } from "./endGame.js";
+import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, optReplayBtn, optReviewBtn, resultAnnouncement, resultDisplay, resultReason } from "./endGame.js";
 
 export const optTakebackBtn = document.getElementById("optTakeback"); // MENU: TAKEBACK, WHILE THE GAME IS GOING
 export const optDrawBtn = document.getElementById("optDraw"); // MENU: OFFER DRAW, WHILE THE GAME IS GOING
@@ -362,6 +362,8 @@ export function showGameOver(result, onLoad) {
 	optRestartBtn.textContent = game.ai ? t("Restart") : t("Rematch");
 	optReplayBtn.href = `/replay/${encodeURIComponent(game.GAME_ID)}`; // STEP THROUGH THE GAME THAT JUST ENDED (#78)
 	optReplayBtn.parentElement.hidden = !game.SIGNED_IN || game.readOnly || Boolean(game.cardGame); // THE REPLAY PAGE IS FOR SIGNED IN PLAYERS & DOESN'T KNOW THE CARDS
+	optReviewBtn.href = `${optReplayBtn.href}?review=1`; // THE REPLAY, WITH ITS REVIEW STARTED (#91)
+	optReviewBtn.parentElement.hidden = optReplayBtn.parentElement.hidden || result?.reason == "abort"; // AN ABORTED GAME HAS NOTHING TO REVIEW
 	if (!zoomed) {
 		handleRemoteMenuEnter(optRestartBtn); // REMOTE-ONLY MODE: SELECT RESTART / REMATCH
 		if (!game.REMOTE_ONLY_CONDITIONAL) { optRestartBtn.focus(); } // KEYBOARD: THE NEXT THING TO PRESS

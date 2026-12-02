@@ -96,6 +96,7 @@ window.addEventListener("load", async function () {
 	playerData.SIGNED_IN = !!sessionUser; // EXIT: LOGOUT OR LOGIN, A NEW GAME ID GOES IN THE URL
 	playerData.READ_ONLY = replay || watching; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET (A SPECTATOR'S IS startWatch's)
 	playerData.WATCH = watching;
+	if (replay && new URLSearchParams(window.location.search).get("review")) { playerData.VIEW = VIEWS.TWO_D; } // THE REVIEW IS 2D ONLY, FOR THIS PAGE: THE SAVED VIEW STAYS (ONLY handleView SAVES ONE)
 
 	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 

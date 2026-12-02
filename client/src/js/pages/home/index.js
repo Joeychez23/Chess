@@ -334,6 +334,14 @@ function listFinishedGames(gameData, levels) {
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
+		if (game.mode !== "cards" && game.reason != "abort") { // THE GAME'S REVIEW, ON ITS REPLAY (#91)
+			const reviewLink = document.createElement("a");
+			reviewLink.className = "reviewLink";
+			reviewLink.href = `${gameLink.href}?review=1`;
+			reviewLink.innerText = t("Review");
+			reviewLink.setAttribute("aria-label", t("Review the game against {opponent}", { opponent }));
+			listElement.append(reviewLink);
+		}
 		return listElement;
 	});
 	finishedList.replaceChildren(...rows); // Built first, then swapped in one step, as in listGames

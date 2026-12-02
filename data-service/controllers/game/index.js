@@ -21,6 +21,7 @@ const gameOffers = require("./game.offers.js");
 const gameNew = require("./game.new.js");
 const gameInvites = require("./game.invites.js");
 const gameMatch = require("./game.match.js");
+const gameReview = require("./game.review.js");
 const gameShared = require("./game.shared.js");
 const gameWatch = require("./game.watch.js");
 const gameChat = require("./game.chat.js");
@@ -50,6 +51,7 @@ module.exports = {
 	acceptGame: gameInvites.acceptGame,
 	declineGame: gameInvites.declineGame,
 	matchGame: gameMatch.matchGame,
+	saveReviewGame: gameReview.saveReviewGame,
 	rematchGame: gameOffers.rematchGame,
 	cancelRematchGame: gameOffers.cancelRematchGame,
 	currentGame: gameShared.currentGame,

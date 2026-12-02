@@ -134,6 +134,8 @@
 	"Draw|result": "Tablas",
 	"Won": "Ganada",
 	"Aborted": "Anulada",
+	"Review": "Revisar",
+	"Review the game against {opponent}": "Revisar la partida contra {opponent}",
 	"Lost": "Perdida",
 	"No finished games yet. They show up here when a game ends.": "Aún no tienes partidas terminadas. Aparecen aquí cuando termina una partida.",
 	"New game": "Nueva partida",

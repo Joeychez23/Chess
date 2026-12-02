@@ -1,0 +1,151 @@
+// THE REVIEW ON THE REPLAY PAGE: ASKS THE SERVER, POLLS WHILE IT IS MADE, THEN DRAWS THE LABELS, GRAPH, SUMMARY, EVAL & ARROW.
+// EVERYTHING IS INJECTED, SO IT RUNS ON PLAIN-OBJECT ELEMENTS, A FAKE post & FAKE TIMERS
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { makeI18n } = require("../../src/js/i18n/index.js");
+const { createReview, POLL_MS, GRAPH_WIDTH, GRAPH_HEIGHT } = require("../../src/js/gameplay/review/index.js");
+
+const { t } = makeI18n({ lang: "en", words: {} });
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+const REVIEW = {
+	version: 1,
+	positions: [
+		{ eval: 20, mate: null, winChance: 50, best: "e2e4" },
+		{ eval: 30, mate: null, winChance: 60, best: "e7e5" },
+		{ eval: null, mate: 0, winChance: 100, best: null },
+	],
+	labels: ["best", "blunder"],
+	white: { accuracy: 90, inaccuracy: 0, mistake: 0, blunder: 0 },
+	black: { accuracy: 40, inaccuracy: 0, mistake: 0, blunder: 1 },
+};
+
+function setup(answers, { ply = 0 } = {}) {
+	const el = () => ({
+		hidden: false, disabled: false, textContent: "", attrs: {}, listeners: {}, children: [],
+		setAttribute(name, value) { this.attrs[name] = String(value); },
+		addEventListener(type, fn) { this.listeners[type] = fn; },
+		replaceChildren(...children) { this.children = children; },
+		append(...children) { this.children.push(...children); },
+		getBoundingClientRect: () => ({ left: 10, width: 600 }),
+	});
+	const elements = { button: el(), status: el(), panel: Object.assign(el(), { hidden: true }), graph: el(), graphLine: el(), graphCursor: el(), summary: el() };
+	const seen = { posts: 0, labels: [], evals: [], arrows: [], plies: [], timers: [], cleared: [], step: null };
+	const post = () => { seen.posts++; const next = answers.shift(); return typeof next === "function" ? next() : Promise.resolve(next); };
+	const review = createReview({
+		gameId: "7", post, elements, t,
+		setMoveLabels: (labels) => seen.labels.push(labels),
+		showEval: (chance) => seen.evals.push(chance),
+		setArrow: (arrow) => seen.arrows.push(arrow),
+		goToPly: (i) => seen.plies.push(i),
+		onStep: (fn) => { seen.step = fn; },
+		currentPly: () => ply,
+		createElement: (tag) => el(),
+		setTimer: (fn, ms) => { seen.timers.push({ fn, ms }); return seen.timers.length; },
+		clearTimer: (id) => seen.cleared.push(id),
+	});
+	return { review, elements, seen };
+}
+
+test("202 shows the progress and polls again after 2 s; 200 shows the review", async () => {
+	const { review, elements, seen } = setup([{ status: 202, done: 3, total: 81 }, { status: 200, review: REVIEW }]);
+	review.start();
+	assert.equal(elements.button.disabled, true);
+	await flush();
+	assert.equal(elements.status.textContent, "Reviewing… 3 / 81");
+	assert.equal(seen.timers.length, 1);
+	assert.equal(seen.timers[0].ms, 2000);
+	assert.equal(POLL_MS, 2000);
+	seen.timers[0].fn();
+	await flush();
+	assert.equal(seen.posts, 2);
+	assert.deepEqual(seen.labels, [REVIEW.labels]);
+	assert.equal(elements.panel.hidden, false);
+	assert.equal(elements.button.hidden, true);
+	assert.equal(elements.status.textContent, "");
+	assert.equal(elements.graph.attrs.viewBox, `0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`);
+	assert.equal(elements.graphLine.attrs.points, "0,40 150,32 300,0");
+	assert.equal(elements.summary.children.length, 4);
+	assert.deepEqual(elements.summary.children[0].children.map((c) => c.textContent), ["Accuracy", "90%", "40%"]);
+	assert.deepEqual(elements.summary.children[3].children.map((c) => String(c.textContent)), ["Blunders", "0", "1"]);
+});
+
+test("each step shows that position's eval and arrow; the last position of a mate has no arrow", async () => {
+	const { review, elements, seen } = setup([{ status: 200, review: REVIEW }], { ply: 1 });
+	review.start();
+	await flush();
+	// THE POSITION SHOWN WHEN THE REVIEW ARRIVES IS DRAWN AT ONCE
+	assert.deepEqual(seen.evals, [60]);
+	assert.deepEqual(seen.arrows, [["e7", "e5"]]);
+	assert.equal(elements.graphCursor.attrs.x1, "150");
+	assert.equal(elements.graphCursor.attrs.x2, "150");
+	assert.equal(elements.graphCursor.attrs.y1, "0");
+	assert.equal(elements.graphCursor.attrs.y2, String(GRAPH_HEIGHT));
+	seen.step(0);
+	assert.equal(seen.evals.at(-1), 50);
+	assert.deepEqual(seen.arrows.at(-1), ["e2", "e4"]);
+	assert.equal(elements.graphCursor.attrs.x1, "0");
+	seen.step(2);
+	assert.equal(seen.evals.at(-1), 100);
+	assert.equal(seen.arrows.at(-1), null);
+	assert.equal(elements.graphCursor.attrs.x1, "300");
+});
+
+test("a click on the graph jumps to the nearest ply", async () => {
+	const { review, elements, seen } = setup([{ status: 200, review: REVIEW }]);
+	review.start();
+	await flush();
+	elements.graph.listeners.click({ clientX: 10 + 380 }); // 380 / 600 OF 300 = 190 UNITS, NEAREST 150 (PLY 1)
+	elements.graph.listeners.click({ clientX: 10 + 590 });
+	assert.deepEqual(seen.plies, [1, 2]);
+});
+
+test("503 shows the server's message, enables the button and stops polling", async () => {
+	const { review, elements, seen } = setup([{ status: 503, message: "The review queue is full. Try again later." }]);
+	review.start();
+	await flush();
+	assert.equal(elements.status.textContent, "The review queue is full. Try again later.");
+	assert.equal(elements.button.disabled, false);
+	assert.equal(seen.timers.length, 0);
+	assert.equal(elements.panel.hidden, true);
+	review.start();
+	assert.equal(seen.posts, 2); // A FAILED REVIEW CAN BE ASKED FOR AGAIN
+});
+
+test("a rejected post shows the fallback message and stops polling", async () => {
+	const { review, elements, seen } = setup([() => Promise.reject(new Error("offline"))]);
+	review.start();
+	await flush();
+	assert.equal(elements.status.textContent, "The review couldn't be made. Try again later.");
+	assert.equal(elements.button.disabled, false);
+	assert.equal(seen.timers.length, 0);
+});
+
+test("stop cancels the timer and a late answer changes nothing", async () => {
+	let answer;
+	const { review, elements, seen } = setup([{ status: 202, done: 1, total: 9 }, () => new Promise((resolve) => { answer = resolve; })]);
+	review.start();
+	await flush();
+	review.stop();
+	assert.deepEqual(seen.cleared, [1]);
+	// A POST ALREADY IN FLIGHT WHEN stop IS CALLED
+	const second = setup([() => new Promise((resolve) => { answer = resolve; })]);
+	second.review.start();
+	second.review.stop();
+	answer({ status: 200, review: REVIEW });
+	await flush();
+	assert.equal(second.elements.panel.hidden, true);
+	assert.deepEqual(second.seen.labels, []);
+	assert.equal(seen.posts, 1);
+	assert.equal(elements.status.textContent, ""); // stop CLEARS THE PROGRESS & FREES THE BUTTON, THE PAGE CAN ASK AGAIN
+	assert.equal(elements.button.disabled, false);
+});
+
+test("start twice posts once", async () => {
+	const { review, seen } = setup([{ status: 202, done: 0, total: 5 }]);
+	review.start();
+	review.start();
+	await flush();
+	review.start();
+	assert.equal(seen.posts, 1);
+});
