@@ -16,6 +16,9 @@ test("a row becomes a puzzle with only the known themes", () => {
 		moves: ["e8d7", "a2e6", "d7d8", "f7f8"], rating: 1760, rd: 80, popularity: 83, plays: 72,
 		themes: ["mateIn2", "middlegame"], url: "https://lichess.org/yyznGmXs/black#34" });
 });
+test("a row with columns Lichess added at the end is still read", () => {
+	assert.equal(parseRow(`${ROW},`).id, "00sHx"); // ...,OpeningTags,DailyDate
+});
 test("rows that can't be used are null", () => {
 	assert.equal(parseRow("PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags"), null);
 	assert.equal(parseRow(ROW.replace("e8d7 a2e6 d7d8 f7f8", "e8d7 a2e6 d7d8")), null); // ODD

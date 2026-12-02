@@ -5,6 +5,7 @@
  *
  */
 
+globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

@@ -19,7 +19,7 @@ const MAX_BAND = 2800;
 const PER_BAND = 2500;
 const PUZZLE_ID = /^[A-Za-z0-9]{4,8}$/;
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
-const COLUMNS = 10; // PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
+const COLUMNS = 10; // AT LEAST: PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags. LICHESS ADDS COLUMNS AT THE END (DailyDate)
 const DIGITS = /^\d+$/; // Number() alone would take "1e3", "0x10" and "" (as 0)
 
 /**
@@ -57,7 +57,7 @@ function bandKey(band, theme) {
  */
 function parseRow(line) {
 	const columns = line.trim().split(",");
-	if (columns.length != COLUMNS) { return null; }
+	if (columns.length < COLUMNS) { return null; }
 	const [id, fen, moveText, rating, rd, popularity, plays, themeText, url] = columns;
 	const moves = moveText.split(" ");
 	const numberText = [rating, rd, popularity, plays];

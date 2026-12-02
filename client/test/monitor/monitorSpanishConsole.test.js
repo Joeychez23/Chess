@@ -7,6 +7,7 @@
 
 globalThis.localStorage = { getItem: () => "es", setItem() {}, removeItem() {} }; // THE PAGE'S SAVED CHOICE, READ ONCE WHEN i18n LOADS
 
+globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { run } = require("../../src/js/gameplay/three/monitor/commands.js");
