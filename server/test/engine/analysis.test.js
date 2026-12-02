@@ -274,7 +274,7 @@ describe("analysis limits", () => {
 
 		const limited = await call("POST", "/api/chess/game/guest1/analysis");
 		assert.equal(limited.http, 429);
-		assert.match(limited.message, /^Too many hint requests, try again in \d+ seconds?$/);
+		assert.match(limited.message, /^Too many hint requests. Try again in \d+ seconds?$/);
 
 		await call("PUT", "/api/chess/game/guest1", { body: { move: ["e2", "e4"] } });
 		engineWillPlay("e7", "e5");

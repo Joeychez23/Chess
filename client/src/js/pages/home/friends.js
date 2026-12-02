@@ -118,7 +118,7 @@ async function runFriendAction(action, username, button) {
 	await refreshHome();
 	button.disabled = false;
 	if (response?.status == 200) { return true; }
-	friendNote.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends, try again");
+	friendNote.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends. Try again");
 	return false;
 }
 

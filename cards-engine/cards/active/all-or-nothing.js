@@ -53,7 +53,7 @@ module.exports = {
 		},
 		{
 			rarity: "legendary", skulls: 2,
-			text: DUEL + "losing a hand forfeits every card you hold but not the piece; the duel just ends.",
+			text: DUEL + "losing a hand forfeits every card you hold but not the piece; the duel ends.",
 			/**
 			 * @description Start the duel with the legendary stakes (duel.result reads them from state.duel.card).
 			 */

@@ -21,7 +21,7 @@ export async function handleMultiSubmit(e) {
 	if (FRIEND_GAME_ID && !confirmInvite) { // FIRST PRESS
 		confirmInvite = true;
 		multiEmailBtn.innerText = t("Forfeit & invite");
-		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to send the invite.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to send the invite.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
@@ -40,7 +40,7 @@ export async function handleMultiSubmit(e) {
 			resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
 			multiNote.innerText = inviteError(response);
 		}
-	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = t("Couldn't send the invite, try again"); }
+	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = t("Couldn't send the invite. Try again"); }
 	multiEmailBtn.disabled = false;
 }
 
@@ -54,7 +54,7 @@ export async function handleCreateChallenge(e) {
 	if (FRIEND_GAME_ID && !confirmChallenge) { // FIRST PRESS
 		confirmChallenge = true;
 		createChallengeBtn.innerText = t("Forfeit & create link");
-		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to create the link.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to create the link.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
@@ -69,7 +69,7 @@ export async function handleCreateChallenge(e) {
 		multiNote.innerText = t("You already have a friend game open");
 	} else {
 		resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
-		multiNote.innerText = response?.status == 400 || response?.status == 429 ? tm(response.message) : t("Couldn't create the link, try again"); // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
+		multiNote.innerText = response?.status == 400 || response?.status == 429 ? tm(response.message) : t("Couldn't create the link. Try again"); // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
 	}
 	createChallengeBtn.disabled = false;
 }
@@ -83,7 +83,7 @@ export async function handleCopyChallenge() {
 		inviteNote.innerText = t("Link copied");
 	} catch {
 		challengeLinkInput.select();
-		inviteNote.innerText = t("Couldn't copy, the link is selected to copy by hand");
+		inviteNote.innerText = t("Couldn't copy. The link is selected so you can copy it by hand");
 	}
 }
 
@@ -138,9 +138,9 @@ function inviteError(response) {
 	const message = response?.message; // THE SERVER'S ENGLISH, COMPARED AS IT CAME
 	if (message == "Opponent not found") { return t("No player has that username"); }
 	if (message == "That's your username") { return t("That's your username, invite a friend"); }
-	if (message == "They already invited you") { return t("They already invited you, accept it in Invites"); }
+	if (message == "They already invited you") { return t("They already invited you. Accept it in Invites"); }
 	if (response?.status == 400 || response?.status == 429) { return tm(message); } // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
-	return t("Couldn't send the invite, try again");
+	return t("Couldn't send the invite. Try again");
 }
 
 /**

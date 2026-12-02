@@ -84,7 +84,7 @@ async function handleLogin(e) {
 	const response = await auth.passwordLogin(emailInput.value, passwordInput.value, returnTo);
 	if (response?.status == 200) { return goToPage(response.returnTo, true); }
 	stopLoading();
-	loginNote.innerText = [400, 401, 429].includes(response?.status) ? tm(response.message) : t("Sign in isn't working right now, try again in a moment.");
+	loginNote.innerText = [400, 401, 429].includes(response?.status) ? tm(response.message) : t("Sign in isn't working right now. Try again in a moment.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -100,7 +100,7 @@ async function handleForgot(e) {
 	forgotNote.innerText = "";
 	const response = await auth.forgotPassword(forgotEmail.value);
 	stopLoading();
-	forgotNote.innerText = [200, 400, 429].includes(response?.status) ? tm(response.message) : t("Password reset isn't working right now, try again in a moment.");
+	forgotNote.innerText = [200, 400, 429].includes(response?.status) ? tm(response.message) : t("Password reset isn't working right now. Try again in a moment.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -119,5 +119,5 @@ async function handleSignup(e) {
 	const response = await auth.signup({ ...Object.fromEntries(new FormData(signupForm)), returnTo });
 	if (response?.status == 200) { return goToPage(response.returnTo, true); }
 	stopLoading();
-	signupNote.innerText = [202, 400, 429].includes(response?.status) ? tm(response.message) : t("Creating an account isn't working right now, try again in a moment.");
+	signupNote.innerText = [202, 400, 429].includes(response?.status) ? tm(response.message) : t("Creating an account isn't working right now. Try again in a moment.");
 }

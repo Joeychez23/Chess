@@ -156,7 +156,7 @@ function showUsername(screenname) {
 	if (USERNAME) { return usernameInput.value = USERNAME; }
 	usernameInput.value = suggestUsername(screenname);
 	settingsTitle.innerText = t("Pick a username");
-	settingsLead.innerText = t("Friends see it on your invites and games. Save it to start playing, you can change it here later.");
+	settingsLead.innerText = t("Friends see it on your invites and games. Save it to start playing. You can change it here later.");
 	usernameInput.focus();
 }
 
@@ -180,7 +180,7 @@ async function handleSaveUsername(e) {
 	const response = await saveUsername(USER_URL, usernameInput.value);
 	if (response?.status != 200) {
 		saveUsernameBtn.disabled = false;
-		return usernameNote.innerText = response?.status == 400 || response?.status == 409 ? tm(response.message) : t("Couldn't save, try again"); // TAKEN, RESERVED OR NOT 3 - 20 LETTERS
+		return usernameNote.innerText = response?.status == 400 || response?.status == 409 ? tm(response.message) : t("Couldn't save. Try again"); // TAKEN, RESERVED OR NOT 3 - 20 LETTERS
 	}
 	const firstName = !USERNAME;
 	USERNAME = response.username;
@@ -205,7 +205,7 @@ async function handleSaveSettings(e) {
 	saveSettingsBtn.disabled = true; // ONE SAVE PER PRESS
 	settingsNote.innerText = "";
 	const response = await saveSettings(USER_URL, { ai_level: aiLevelSelect.value, ai_color: aiColorSelect.value, friend_color: friendColorSelect.value });
-	settingsNote.innerText = response?.status == 200 ? t("Saved. Home starts on these now.") : t("Couldn't save, try again");
+	settingsNote.innerText = response?.status == 200 ? t("Saved. Home starts on these now.") : t("Couldn't save. Try again");
 	saveSettingsBtn.disabled = false;
 }
 
@@ -221,7 +221,7 @@ async function handleSaveUx(e) {
 	saveUxBtn.disabled = true; // ONE SAVE PER PRESS
 	uxNote.innerText = "";
 	const response = await request(`${USER_URL}/settings/status-display`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status_display: statusDisplaySelect.value }) });
-	uxNote.innerText = response?.status == 200 ? t("Saved. Your next card game shows it.") : response?.status == 429 ? t("Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes.") : t("Couldn't save, try again"); // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
+	uxNote.innerText = response?.status == 200 ? t("Saved. Your next card game shows it.") : response?.status == 429 ? t("Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes.") : t("Couldn't save. Try again"); // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
 	saveUxBtn.disabled = false;
 }
 
@@ -238,7 +238,7 @@ async function handleSaveChat() {
 		chatSettingNote.innerText = t("Saved. Your games use it now.");
 	} else {
 		chatSelect.value = chatSelect.dataset.saved || "on";
-		chatSettingNote.innerText = response?.status == 429 ? t("Too many changes. Try again in a few minutes.") : t("Couldn't save, try again");
+		chatSettingNote.innerText = response?.status == 429 ? t("Too many changes. Try again in a few minutes.") : t("Couldn't save. Try again");
 	}
 	chatSelect.dataset.saved = chatSelect.value;
 	chatSelect.disabled = false;
@@ -296,7 +296,7 @@ async function handleSaveTheme() {
 	themeNote.textContent = !kept ? t("This browser can't keep it (storage is blocked).")
 		: response?.status == 200 ? t("Saved. Your next game uses it.")
 		: response?.status == 429 ? t("Too many changes. Try again in a few minutes.")
-		: t("Saved on this device. Couldn't save it to your account, try again.");
+		: t("Saved on this device. Couldn't save it to your account. Try again.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -335,7 +335,7 @@ async function handleSaveNotify(e) {
 		notifySettingNote.textContent = t("Saved.");
 	} else {
 		box.checked = !checked;
-		notifySettingNote.textContent = response?.status === 429 ? t("Too many changes. Try again in a few minutes.") : response?.status === 400 && response.message ? tm(response.message) : t("Couldn't save, try again");
+		notifySettingNote.textContent = response?.status === 429 ? t("Too many changes. Try again in a few minutes.") : response?.status === 400 && response.message ? tm(response.message) : t("Couldn't save. Try again");
 	}
 	box.disabled = false;
 }
@@ -365,7 +365,7 @@ async function handleDevice() {
 	notifyDeviceNote.textContent = "";
 	const state = await changing.catch(() => notifyDeviceBtn.dataset.state);
 	showDevice(state);
-	notifyDeviceNote.textContent = state === "on" ? (turningOff ? t("Couldn't turn them off, try again") : t("On for this device.")) : state === "off" ? (turningOff ? t("Off for this device.") : t("Couldn't turn them on, try again")) : "";
+	notifyDeviceNote.textContent = state === "on" ? (turningOff ? t("Couldn't turn them off. Try again") : t("On for this device.")) : state === "off" ? (turningOff ? t("Off for this device.") : t("Couldn't turn them on. Try again")) : "";
 	notifyDeviceBtn.disabled = false;
 }
 
@@ -448,7 +448,7 @@ async function handleDeleteData(e) {
 	if (response?.status != 200) {
 		deleteDataBtn.disabled = false;
 		deleteDataBtn.innerText = t("Delete my account");
-		return deleteNote.innerText = t("Couldn't delete your account, try again");
+		return deleteNote.innerText = t("Couldn't delete your account. Try again");
 	}
 	await removeThisDevice(); // THE NEXT PLAYER ON THIS DEVICE DOESN'T GET THIS ACCOUNT'S PUSH, 2 SECONDS AT MOST
 	auth.logout(); // POST /api/auth/logout, THEN THE GUEST PAGE

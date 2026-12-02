@@ -12,7 +12,7 @@ const { explorerRows, gamesText, moveFor, shouldAsk, barLabel } = require("./vie
 /* ---------------------------------------------------------------- */
 const ASK_DELAY_MS = 300;
 const FALLBACK = "The opening explorer couldn't be reached.";
-const TOO_MANY = "Too many requests, try again in a moment.";
+const TOO_MANY = "Too many requests. Try again in a moment.";
 
 /* ---------------------------------------------------------------- */
 // Panel

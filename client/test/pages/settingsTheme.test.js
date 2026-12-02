@@ -65,9 +65,9 @@ test("a change recolours the page at once", async () => {
 test("a refused account save keeps the device's choice", async () => {
 	let result = await change("test-set", { response: { status: 500 } });
 	assert.deepEqual(result.stored, ["test-set"]);
-	assert.equal(result.note, "Saved on this device. Couldn't save it to your account, try again.");
+	assert.equal(result.note, "Saved on this device. Couldn't save it to your account. Try again.");
 	result = await change("test-set", { response: null });
-	assert.equal(result.note, "Saved on this device. Couldn't save it to your account, try again.");
+	assert.equal(result.note, "Saved on this device. Couldn't save it to your account. Try again.");
 	result = await change("test-set", { response: { status: 429 } });
 	assert.equal(result.note, "Too many changes. Try again in a few minutes.");
 	result = await change("test-set", { kept: false });

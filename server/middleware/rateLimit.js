@@ -214,7 +214,7 @@ let buckets = {};
  * does nothing
  * @param  {[object]} limits [the buckets to take from, e.g. LOGIN_LIMITS]
  * @param  {[string]} logLabel [starts the log line: "<logLabel> limit (...)"]
- * @param  {[string]} refused [ends the player's message: "Too many <refused>, try again in ..."]
+ * @param  {[string]} refused [ends the player's message: "Too many <refused>. Try again in ..."]
  * @param  {[function]} keysFor [req -> { limit name: bucket key }, a limit without a key isn't checked]
  * @return {[function]} middleware
  */
@@ -234,7 +234,7 @@ function limiter(limits, logLabel, refused, keysFor) {
 		}
 		res.set("Retry-After", String(seconds));
 		const plural = seconds == 1 ? "" : "s";
-		return res.status(429).json({ status: 429, message: `Too many ${refused}, try again in ${seconds} second${plural}` });
+		return res.status(429).json({ status: 429, message: `Too many ${refused}. Try again in ${seconds} second${plural}` });
 	};
 }
 

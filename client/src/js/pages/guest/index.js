@@ -32,8 +32,8 @@ const optNewSoloBtn = document.getElementById("optNewSolo"); // PLAY AI, OR NEW 
 const loginNote = document.getElementById("loginNote"); // WHY SIGNING IN DIDN'T WORK
 
 const LOGIN_FAILURES = { // ?login= FROM THE LOGIN CALLBACK (server/controllers/authController.js)
-	failed: "Sign in didn't work, try again.",
-	unavailable: "Sign in isn't working right now, try again in a moment."
+	failed: "Sign in didn't work. Try again.",
+	unavailable: "Sign in isn't working right now. Try again in a moment."
 };
 
 const auth = new InternalAuth;

@@ -176,7 +176,7 @@ async function joinGame(socket, gameId, ack) {
 	if (typeof ack != "function") { return; }
 	if (typeof gameId != "string" || !gameId) { return ack({ status: 400, message: "Invalid game id" }); }
 	const retryMs = takeJoin(socket);
-	if (retryMs) { return ack({ status: 429, message: `Too many joins, try again in ${Math.ceil(retryMs / 1000)} seconds` }); }
+	if (retryMs) { return ack({ status: 429, message: `Too many joins. Try again in ${Math.ceil(retryMs / 1000)} seconds` }); }
 	if (Date.now() >= socket.data.expiresAt) { return ack({ status: 401, message: "SESSION EXPIRED" }); } // THE HANDSHAKE'S COOKIES CAN'T READ THE GAME ANY MORE
 
 	try {
@@ -219,7 +219,7 @@ async function watchGame(socket, gameId, ack) {
 	if (typeof ack != "function") { return; }
 	if (typeof gameId != "string" || !gameId) { return ack({ status: 400, message: "Invalid game id" }); }
 	const retryMs = takeJoin(socket);
-	if (retryMs) { return ack({ status: 429, message: `Too many joins, try again in ${Math.ceil(retryMs / 1000)} seconds` }); }
+	if (retryMs) { return ack({ status: 429, message: `Too many joins. Try again in ${Math.ceil(retryMs / 1000)} seconds` }); }
 	if (Date.now() >= socket.data.expiresAt) { return ack({ status: 401, message: "SESSION EXPIRED" }); }
 
 	try {

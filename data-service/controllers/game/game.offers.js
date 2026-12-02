@@ -93,7 +93,7 @@ async function friendTakeback(req, res, gameData, playerId) {
 	if (movesPlayed < takebackCount(gameData, playerId)) { return refuse(req, res, 409, "No moves to take back"); }
 	if (Number(gameData.takeback_move?.N) == movesPlayed) { return refuse(req, res, 409, "A takeback was already asked for this move"); }
 	// A move or the opponent's request landed first
-	if (!await requestTakeback(gameData, playerId)) { return refuse(req, res, 409, "The takeback request didn't save, try again"); }
+	if (!await requestTakeback(gameData, playerId)) { return refuse(req, res, 409, "The takeback request didn't save. Try again"); }
 	return res.json({ status: 200, requested: true, message: "Takeback requested" });
 }
 
@@ -180,7 +180,7 @@ async function drawGame(req, res) {
 	const color = playerColor(playerId, gameData);
 	if (gameData[`draw_offered_${color}`]) { return refuse(req, res, 409, "You already offered a draw this move"); }
 	// A move or the opponent's offer landed first
-	if (!await offerDraw(gameData, playerId, color)) { return refuse(req, res, 409, "The draw offer didn't save, try again"); }
+	if (!await offerDraw(gameData, playerId, color)) { return refuse(req, res, 409, "The draw offer didn't save. Try again"); }
 	return res.json({ status: 200, offered: true, message: "Draw offered" });
 }
 

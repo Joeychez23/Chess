@@ -445,7 +445,7 @@ export async function validateMove() {
 function moveFailed(response) {
 	console.log(response?.message || "Move failed: no answer from the server");
 	if (noAnswer(response)) { // Stays until a request works
-		showStatus("server", t("The server isn't answering. The board was reset, try your move again."));
+		showStatus("server", t("The server isn't answering. The board was reset. Try your move again."));
 	}
 	else { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board

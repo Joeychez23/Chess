@@ -159,7 +159,7 @@ test("a 503 and a 429 show their message, leave the rows empty and are asked aga
 	assert.equal(elements.rows.children.length, 0);
 	panel.show({ fen: START, index: 0, line: [] });
 	await fire();
-	assert.equal(elements.status.textContent, "Too many requests, try again in a moment.");
+	assert.equal(elements.status.textContent, "Too many requests. Try again in a moment.");
 	assert.equal(elements.rows.children.length, 0);
 	panel.show({ fen: START, index: 0, line: [] });
 	await fire();

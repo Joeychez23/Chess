@@ -96,7 +96,7 @@ test("the game screen's Spanish uses the agreed chess and offer terms", () => {
 		["Evaluation: White's win chance is {chance}%", "Evaluación: las blancas tienen un {chance}% de probabilidad de ganar"],
 		["Takeback Asked", "Petición enviada"],
 		["This forfeits your other open game. Press Restart again to start a new one.", "Esto hará que abandones tu otra partida abierta. Pulsa Reiniciar otra vez para empezar una nueva."],
-		["The server isn't answering. The board was reset, try your move again.", "El servidor no responde. Se restableció el tablero; vuelve a intentar tu jugada."],
+		["The server isn't answering. The board was reset. Try your move again.", "El servidor no responde. Se restableció el tablero; vuelve a intentar tu jugada."],
 	]) { assert.equal(game[key], es, key); }
 });
 

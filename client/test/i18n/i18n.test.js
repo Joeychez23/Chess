@@ -21,7 +21,7 @@ const W = {
 	"{count} suggestions": { one: "{count} sugerencia", other: "{count} sugerencias" },
 	"Invalid game id": "Partida no válida",
 };
-const P = [["^Too many joins, try again in (\\d+) seconds$", "Demasiados intentos, vuelve a intentarlo en {1} segundos"]];
+const P = [["^Too many joins. Try again in (\\d+) seconds$", "Demasiados intentos. Vuelve a intentarlo en {1} segundos"]];
 const es = makeI18n({ lang: "es", words: W, patterns: P });
 const en = makeI18n({ lang: "en", words: W, patterns: P });
 
@@ -79,7 +79,7 @@ test("English returns the text it was given", () => {
 
 test("a server message is looked up, matched by pattern, or shown as it came", () => {
 	assert.equal(es.tm("Invalid game id"), "Partida no válida");
-	assert.equal(es.tm("Too many joins, try again in 12 seconds"), "Demasiados intentos, vuelve a intentarlo en 12 segundos");
+	assert.equal(es.tm("Too many joins. Try again in 12 seconds"), "Demasiados intentos. Vuelve a intentarlo en 12 segundos");
 	assert.equal(es.tm("Something new"), "Something new");
 	assert.equal(es.tm(undefined), undefined);
 	assert.equal(es.tm(42), 42);

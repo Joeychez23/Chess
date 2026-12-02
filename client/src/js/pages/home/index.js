@@ -547,7 +547,7 @@ async function showPlayers(prefix, turn) {
 	const response = await searchPlayers(USER_URL, prefix);
 	if (turn != searchTurn) { return; }
 	if (response?.status == 429) { return playerSearchNote.innerText = tm(response.message); }
-	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players, try again"); }
+	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players. Try again"); }
 	if (!response.usernames.length) { return playerSearchNote.innerText = t("No players found"); }
 	playerResults.replaceChildren(...response.usernames.map(playerResult));
 	playerResults.hidden = false;
@@ -610,7 +610,7 @@ export async function handleAccept(e, gameId, acceptBtn) {
 		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = t("Accept")); // One warning at a time
 		confirmAccept = gameId;
 		acceptBtn.innerText = t("Forfeit & accept");
-		return inviteNote.innerText = t("This forfeits your game vs {name}, they win. Press again to accept.", { name: FRIEND_NAME });
+		return inviteNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to accept.", { name: FRIEND_NAME });
 	}
 	startLoading(acceptBtn); // "Loading" & the fill, one game per press
 	inviteNote.innerText = "";
@@ -620,8 +620,8 @@ export async function handleAccept(e, gameId, acceptBtn) {
 	await refreshHome(); // The invite or the open game changed since
 	if (response?.status == 409 && response.game_id) { inviteNote.innerText = t("You already have a friend game open"); }
 	else if (response?.message == "They're in another game now") { // The server's English, as it came
-		inviteNote.innerText = t("They're in another game now, the invite was removed");
+		inviteNote.innerText = t("They're in another game now, so the invite was removed");
 	}
 	else if (response?.message == "Invite not found") { inviteNote.innerText = t("That invite was cancelled"); }
-	else { inviteNote.innerText = t("Couldn't accept, try again"); }
+	else { inviteNote.innerText = t("Couldn't accept. Try again"); }
 }

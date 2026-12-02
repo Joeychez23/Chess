@@ -23,8 +23,8 @@ async function accept(response) {
 
 test("Accept: only the 409 with the open game's id says a friend game is open", async () => {
 	assert.equal(await accept({ status: 409, game_id: "f1", message: OPEN }), "You already have a friend game open");
-	assert.equal(await accept({ status: 409, message: "They're in another game now" }), "They're in another game now, the invite was removed");
-	assert.equal(await accept({ status: 409, message: "Invite was already answered" }), "Couldn't accept, try again");
+	assert.equal(await accept({ status: 409, message: "They're in another game now" }), "They're in another game now, so the invite was removed");
+	assert.equal(await accept({ status: 409, message: "Invite was already answered" }), "Couldn't accept. Try again");
 	assert.equal(await accept({ status: 404, message: "Invite not found" }), "That invite was cancelled");
 });
 
@@ -59,13 +59,13 @@ async function invite(response) {
 test("Invite: each refusal keeps its own line, only the open friend game's 409 says one is open", async () => {
 	assert.equal(await invite({ status: 409, game_id: "f1", open: true, message: OPEN }), "You already have a friend game open");
 	assert.equal(await invite({ status: 409, game_id: "f1", open: true, message: "A reworded message" }), "You already have a friend game open"); // THE FIELD SAYS IT, NOT THE TEXT
-	assert.equal(await invite({ status: 409, game_id: "f1", message: OPEN }), "Couldn't send the invite, try again");
-	assert.equal(await invite({ status: 409, game_id: "i1", message: "They already invited you" }), "They already invited you, accept it in Invites");
+	assert.equal(await invite({ status: 409, game_id: "f1", message: OPEN }), "Couldn't send the invite. Try again");
+	assert.equal(await invite({ status: 409, game_id: "i1", message: "They already invited you" }), "They already invited you. Accept it in Invites");
 	assert.equal(await invite({ status: 400, message: "That's your username" }), "That's your username, invite a friend");
 	assert.equal(await invite({ status: 404, message: "Opponent not found" }), "No player has that username");
 	assert.equal(await invite({ status: 400, message: "start_fen can't be played" }), "start_fen can't be played");
 	assert.equal(await invite({ status: 429, message: "Too many new games" }), "Too many new games");
-	assert.equal(await invite({ status: 409, message: "Game lists changed before the save: alice" }), "Couldn't send the invite, try again");
+	assert.equal(await invite({ status: 409, message: "Game lists changed before the save: alice" }), "Couldn't send the invite. Try again");
 });
 
 async function challenge(response) {
@@ -78,5 +78,5 @@ async function challenge(response) {
 
 test("Challenge link: a 409 without the open game's id is the plain failure", async () => {
 	assert.equal(await challenge({ status: 409, game_id: "f1", message: OPEN }), "You already have a friend game open");
-	assert.equal(await challenge({ status: 409, message: "Game lists changed before the save: alice" }), "Couldn't create the link, try again");
+	assert.equal(await challenge({ status: 409, message: "Game lists changed before the save: alice" }), "Couldn't create the link. Try again");
 });

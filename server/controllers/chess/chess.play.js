@@ -238,7 +238,7 @@ async function analysisGame(req, res) {
 	} catch (err) {
 		// The line must start with this: an alarm matches it (terraform/modules/monitoring)
 		console.log(`STOCKFISH FAILED, NO ANALYSIS: ${err.message}`);
-		return res.status(503).json({ status: 503, message: "The engine isn't answering, try again in a moment" });
+		return res.status(503).json({ status: 503, message: "The engine isn't answering. Try again in a moment" });
 	}
 }
 
