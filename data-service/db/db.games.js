@@ -12,7 +12,7 @@
 const { Chess } = require("chess.js");
 const { startPieces } = require("../utils/validate.js");
 const { newRating, scoreFor, isRated, readRating, PROVISIONAL_GAMES } = require("../utils/rating.js");
-const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, OPEN_SEAT } = require("../utils/games.js");
+const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, turnColor, readTimeControl, abortAt, ABORT_MS, OPEN_SEAT } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbInvites = require("./db.invites.js");
 const dbUsers = require("./db.users.js");
@@ -45,7 +45,8 @@ const DUE_VALUE = "friend";
  * so a link opened later can say it's taken,
  * reset_player: a guest's reset, their player id: the stored game is replaced only while it's still theirs (or it expired),
  * cards: a Chess Cards game, { state (the engine's state as a JSON string, never read here), fen (its board, game_board mirrors it) },
- * starts at cards_version 1 }]
+ * starts at cards_version 1,
+ * online: a matched online game (always timed), aborted unless white moves by abort_at (ABORT_MS from now) }]
  * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game id already in use" }]
  * @throws when a player's game list couldn't be saved, so a game is only reported as created once it's on both lists
  * (the route answers 500, the chess server 503)
@@ -102,7 +103,7 @@ async function initializeGame(existingGameId, playerId1, playerId2, aiLevel, opt
  * @return {[object]} item [the item as DynamoDB stores it]
  */
 function newGameItem(gameId, playerId1, playerId2, aiLevel, options) {
-	const { names, pending, start_params, inviter_id, challenge, cards } = options || {};
+	const { names, pending, start_params, inviter_id, challenge, cards, online } = options || {};
 	// The card engine's board, a set position (the start position box) or the standard one
 	const board = cards?.fen || start_params?.fen || new Chess().fen();
 	const pieces = startPieces(board); // Every knight, king, queen, bishop and rook on the board, none have moved
@@ -128,8 +129,13 @@ function newGameItem(gameId, playerId1, playerId2, aiLevel, options) {
 	if (names?.b) { item.black_name = { S: names.b }; }
 	if (inviter_id) { item.inviter_id = { S: inviter_id }; } // Friend games: sent or received, and whose color start_params holds (kept on a rematch)
 	if (challenge) { item.challenge = { BOOL: true }; }
+	if (online) { Object.assign(item, { online: { BOOL: true }, abort_at: { N: String(Date.now() + ABORT_MS) } }); }
 	if (cards) { // saveCardsState bumps the version on every save
 		Object.assign(item, { mode: { S: "cards" }, cards_state: { S: cards.state }, cards_version: { N: "1" } });
+	}
+	const control = !aiLevel && !cards && readTimeControl(start_params?.time_control); // AI & card games stay untimed
+	if (control) { // Both clocks full & stopped, the first move starts them (no turn_started_at)
+		Object.assign(item, { white_ms: { N: String(control.initial * 1000) }, black_ms: { N: String(control.initial * 1000) } });
 	}
 
 	const deadline = pending ? null : moveDeadline(item); // A rematch starts right away, an invite's clock starts when it's accepted
@@ -168,7 +174,7 @@ async function addToGameList(userId, gameId, pending) {
  * for reading what another request just saved. Left out, a read can briefly return the game from before the last save]
  * @return {[object]} response [{ status, game_data, message }, timed_out: true when this read closed the game]
  */
-async function retrieveGame(gameId, consistent) {
+async function retrieveGame(gameId, consistent, noClose) {
 	const params = {
 		TableName: dbClient.CHESS_TABLE,
 		Key: {
@@ -179,9 +185,9 @@ async function retrieveGame(gameId, consistent) {
 
 	let response = await dbClient.connection.getItem(params);
 
-	if (response.Item) {
+	if (response.Item && response.Item.moves) { // THE TABLE ALSO HOLDS CACHED OPENING EXPLORER ANSWERS (db.explorer.js): NOT A GAME, SO NOT FOUND
 		const gameData = gameItem(response.Item);
-		if (overdue(gameData)) { return closeOverdueGame(gameData); }
+		if (!noClose && overdue(gameData)) { return closeOverdueGame(gameData); }
 		return {
 			status: 200,
 			game_data: gameData,
@@ -196,28 +202,36 @@ async function retrieveGame(gameId, consistent) {
 }
 
 /**
- * @description Closes a game on time. A move that saved since this read keeps the game going: closeGame only saves on the deadline that was read
+ * @description Closes a game on time, or aborts a matched online game past its abort_at (checked first).
+ * A move that saved since this read keeps the game going: closeGame only saves on the deadline (or abort_at) that was read
  * @param  {[object]} gameData [overdue game item, it may be from before the last save]
  * @return {[object]} response [{ status, game_data, message, timed_out: true } when this closed it, otherwise the game as it is now]
  */
 async function closeOverdueGame(gameData) {
 	const gameId = gameData.game_id.S;
 	try {
-		const closed = await closeGame(gameData, timeoutWinner(gameData), "timeout");
+		const aborted = abortAt(gameData) !== null && abortAt(gameData) <= Date.now();
+		const closed = aborted ? await closeGame(gameData, "draw", "abort") : await closeGame(gameData, timeoutWinner(gameData), "timeout");
 		if (closed.status == 200) { return { ...closed, timed_out: true }; }
 	} catch (err) {
 		console.log(`Finishing timed out game failed: ${gameId}: ${err.message}`); // The result is saved, the read still answers
 	}
-	return retrieveGame(gameId, true);
+	const latest = await retrieveGame(gameId, true, true); // noClose: A CLOSE THAT KEEPS FAILING ANSWERS THE GAME AS IT IS, IT DOESN'T READ & CLOSE FOR EVER
+	// Closed on time after all (the close saved & then threw, or another read's close won): both players are still told, twice does no harm
+	if (latest.game_data?.state?.S == "CLOSED" && ["timeout", "abort"].includes(latest.game_data.reason?.S)) { latest.timed_out = true; }
+	return latest;
 }
 
 /**
  * @description A chess_db item the way the routes use it
  * @param  {[object]} item [item as DynamoDB stores it]
- * @return {[object]} gameData [a copy with moves & prev_move parsed into arrays]
+ * @return {[object]} gameData [a copy with moves & prev_move parsed into arrays, a timed game's clock_now (this service's time, never stored)]
  */
 function gameItem(item) {
-	return { ...item, moves: { S: JSON.parse(item.moves.S) }, prev_move: { S: JSON.parse(item.prev_move.S) } };
+	const gameData = { ...item, moves: { S: JSON.parse(item.moves.S) }, prev_move: { S: JSON.parse(item.prev_move.S) } };
+	if (item.review) { gameData.review = { S: JSON.parse(item.review.S) }; } // A reviewed game's review (#91), saved as a string like the moves
+	if (item.white_ms) { gameData.clock_now = { N: String(Date.now()) }; } // The client counts the running clock down from here
+	return gameData;
 }
 
 /* ---------------------------------------------------------------- */
@@ -236,19 +250,23 @@ function gameItem(item) {
  * the chess server saves the right one after]
  * @param  {[string]} takebackBy [an accepted friend game takeback: the player who asked, their request has to be standing.
  * It's counted & they can ask again from the earlier move]
+ * @param  {[object]} clock [a timed game's clocks after the move (clockAfterMove, never the flagged form): saved in the same write.
+ * A move that ends the game stops the clock (turn_started_at is removed)]
+ * A matched online game's first move gives the other side a new ABORT_MS (abort_at), its second move or its end removes abort_at
  * @return {[object]} response [{ status, game_data (the game as saved), message }]
  */
-async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy) {
+async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy, clock) {
 	const keepForever = result && keepsFinished(gameData); // DynamoDB refuses a SET and a REMOVE of expireAt in one write
 	const deadline = result ? null : moveDeadline(gameData); // Every save is a new turn, the next player gets the game's full time
 	const live = !result && watchable(gameData);
 	const warnAt = deadline ? deadlineWarnAt({ ...gameData, move_deadline: { N: deadline } }) : null;
+	const abortAgain = gameData.online?.BOOL && !result && gameData.moves.S.length == 1; // gameData already holds the move
 	const params = {
 		TableName: dbClient.CHESS_TABLE,
 		Key: {
 			game_id: { S: gameData.game_id.S }
 		},
-		UpdateExpression: `SET moves = :moves, prev_move = :prev_move, game_board = :game_board, w_knight = :w_knight, b_knight = :b_knight, w_piece = :w_piece, b_piece = :b_piece${keepForever ? "" : ", expireAt = :expireAt"}${result ? ", #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at" : ""}${takebackBy ? ", takeback_count = :takeback_count" : ""}${deadline ? ", move_deadline = :move_deadline" : ""}${live ? ", live = :live, live_at = :live_at" : ""}${warnAt ? ", #due = :due, warn_at = :warn_at" : ""} REMOVE ${OFFER_ATTRIBUTES.join(", ")}${takebackBy ? ", takeback_move" : ""}${clearOpening ? ", opening" : ""}${keepForever ? ", expireAt" : ""}${result ? ", live, live_at" : ""}${warnAt ? "" : ", #due, warn_at"}`,
+		UpdateExpression: `SET moves = :moves, prev_move = :prev_move, game_board = :game_board, w_knight = :w_knight, b_knight = :b_knight, w_piece = :w_piece, b_piece = :b_piece${keepForever ? "" : ", expireAt = :expireAt"}${result ? ", #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at" : ""}${takebackBy ? ", takeback_count = :takeback_count" : ""}${deadline ? ", move_deadline = :move_deadline" : ""}${live ? ", live = :live, live_at = :live_at" : ""}${warnAt ? ", #due = :due, warn_at = :warn_at" : ""}${clock ? ", white_ms = :white_ms, black_ms = :black_ms" : ""}${clock && !result ? ", turn_started_at = :turn_started_at" : ""}${abortAgain ? ", abort_at = :abort_at" : ""} REMOVE ${OFFER_ATTRIBUTES.join(", ")}${takebackBy ? ", takeback_move" : ""}${clearOpening ? ", opening" : ""}${keepForever ? ", expireAt" : ""}${result ? ", live, live_at, turn_started_at" : ""}${warnAt ? "" : ", #due, warn_at"}${gameData.online?.BOOL && !abortAgain ? ", abort_at" : ""}`,
 		ConditionExpression: '(attribute_not_exists(#state) OR #state = :open)', // Games from before state are open
 		ExpressionAttributeNames: { "#state": "state", "#due": "due" }, // "state" is a DynamoDB reserved word
 		ExpressionAttributeValues: {
@@ -271,6 +289,9 @@ async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy)
 	if (warnAt) { Object.assign(params.ExpressionAttributeValues, { ":due": { S: DUE_VALUE }, ":warn_at": { N: `${warnAt}` } }); }
 	if (live) { Object.assign(params.ExpressionAttributeValues, { ":live": { S: LIVE_VALUE }, ":live_at": { N: `${Math.floor(Date.now() / 1000)}` } }); }
 	if (result) { params.ExpressionAttributeValues[":ended_at"] = { N: `${Math.floor(Date.now() / 1000)}` }; } // A finished game stays watchable for WATCH_AFTER_END
+	if (clock) { Object.assign(params.ExpressionAttributeValues, { ":white_ms": { N: `${clock.white_ms}` }, ":black_ms": { N: `${clock.black_ms}` } }); }
+	if (clock && !result) { params.ExpressionAttributeValues[":turn_started_at"] = { N: `${clock.turn_started_at}` }; }
+	if (abortAgain) { params.ExpressionAttributeValues[":abort_at"] = { N: `${Date.now() + ABORT_MS}` }; }
 	if (takebackBy) {
 		params.ConditionExpression = `takeback_player_id = :takeback_by AND ${params.ConditionExpression}`;
 		Object.assign(params.ExpressionAttributeValues, {
@@ -396,11 +417,11 @@ async function saveCardsState(gameData, version, state, fen, result) {
  * @description Ends a game without a move (a forfeit, a draw by agreement or running out of time): saves the result, then finishClosedGame.
  * A move that ends the game saves its result in updateGame.
  * Signed-in players' finished games are kept forever (expireAt is removed, keepsFinished), guests' still expire 25 days after the last move.
- * It leaves the live list (live & live_at are removed)
+ * It leaves the live list (live & live_at are removed), & a timed game's clock stops (turn_started_at is removed)
  * @param  {[object]} gameData [game item from retrieveGame]
  * @param  {[string]} winner ["w", "b" or "draw"]
  * @param  {[string]} reason ["checkmate", "stalemate", "insufficient material", "fifty-move rule", "threefold repetition", "forfeit",
- * "agreement" or "timeout"]
+ * "agreement", "timeout" or "abort" (a matched online game without its first moves: a draw that saves only on the abort_at that was read)]
  * @param  {[string]} offeredBy [a draw by agreement: the player whose offer was accepted,
  * the close only saves while that offer stands (a move ends it)]
  * @return {[object]} response [{ status, game_data, message }]
@@ -414,7 +435,7 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 			game_id: { S: gameId }
 		},
 		// No expireAt means TTL never deletes it
-		UpdateExpression: `SET #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at REMOVE ${OFFER_ATTRIBUTES.join(", ")}, live, live_at, #due, warn_at${keepForever ? ", expireAt" : ""}`,
+		UpdateExpression: `SET #state = :closed, #winner = :winner, #reason = :reason, ended_at = :ended_at REMOVE ${OFFER_ATTRIBUTES.join(", ")}, live, live_at, #due, warn_at, turn_started_at, abort_at${keepForever ? ", expireAt" : ""}`,
 		ConditionExpression: 'attribute_not_exists(#state) OR #state <> :closed', // Only one close wins (a forfeit and a checkmate at the same time)
 		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#due": "due" }, // "state" is a DynamoDB reserved word
 		ExpressionAttributeValues: {
@@ -429,9 +450,24 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 		params.ConditionExpression = `draw_offer_player_id = :offered_by AND (${params.ConditionExpression})`;
 		params.ExpressionAttributeValues[":offered_by"] = { S: offeredBy };
 	}
-	if (reason == "timeout") { // A move saved since the read pushed the deadline back
+	// A running clock: the side to move's time stops where it is (0 on time), so a reload & the watch page show the play page's final times
+	const flaggedMs = gameData.turn_started_at && gameData.white_ms ? `${turnColor(gameData) == "w" ? "white" : "black"}_ms` : null;
+	const leftMs = reason == "timeout" ? 0 : Math.max(0, Number(gameData[flaggedMs]?.N) - Math.max(0, Date.now() - Number(gameData.turn_started_at?.N)));
+	if (flaggedMs) {
+		params.UpdateExpression = params.UpdateExpression.replace(" REMOVE ", `, ${flaggedMs} = :flagged_ms REMOVE `);
+		params.ExpressionAttributeValues[":flagged_ms"] = { N: String(leftMs) };
+	}
+	if (flaggedMs && reason == "timeout") { // A timed game: a move saved since the read started a new turn. The side to move's clock ran out
+		params.ConditionExpression = `turn_started_at = :started AND (${params.ConditionExpression})`;
+		params.ExpressionAttributeValues[":started"] = gameData.turn_started_at;
+	}
+	else if (reason == "timeout") { // A move saved since the read pushed the deadline back
 		params.ConditionExpression = `move_deadline = :deadline AND (${params.ConditionExpression})`;
 		params.ExpressionAttributeValues[":deadline"] = gameData.move_deadline;
+	}
+	if (reason == "abort") { // A move saved since the read moved abort_at on or removed it
+		params.ConditionExpression = `abort_at = :abort_at AND (${params.ConditionExpression})`;
+		params.ExpressionAttributeValues[":abort_at"] = gameData.abort_at;
 	}
 
 	const saved = await dbClient.updateOrConflict(params, `Game is already over: ${gameId}`);
@@ -443,7 +479,8 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 	gameData.winner = { S: winner };
 	gameData.reason = { S: reason };
 	gameData.ended_at = params.ExpressionAttributeValues[":ended_at"];
-	for (const attribute of [...OFFER_ATTRIBUTES, "live", "live_at", "due", "warn_at"]) { delete gameData[attribute]; }
+	for (const attribute of [...OFFER_ATTRIBUTES, "live", "live_at", "due", "warn_at", "turn_started_at", "abort_at"]) { delete gameData[attribute]; }
+	if (flaggedMs) { gameData[flaggedMs] = { N: String(leftMs) }; }
 	if (keepForever) { delete gameData.expireAt; }
 	return {
 		status: 200,
@@ -582,11 +619,13 @@ function ratingsUpdate(gameId, ratings) {
 module.exports = {
 	initializeGame,
 	retrieveGame,
+	closeOverdueGame,
 	updateGame,
 	saveOpening,
 	saveCardsState,
 	closeGame,
 	finishClosedGame,
 	rateGame,
+	keepsFinished,
 	DUE_VALUE
 };

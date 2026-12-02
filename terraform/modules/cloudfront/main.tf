@@ -36,6 +36,16 @@ resource "aws_cloudfront_response_headers_policy" "assets" {
     }
   }
 
+  # THE ANALYSIS BOARD'S THREADED ENGINE (#146): A COEP require-corp PAGE ONLY LOADS THESE IMAGES & SOUNDS WITH THIS HEADER.
+  # APPLY THIS, CHECK AN IMAGE'S HEADERS, THEN SET ANALYSIS_ISOLATED=true ON THE SERVER
+  custom_headers_config {
+    items {
+      header   = "Cross-Origin-Resource-Policy"
+      value    = "cross-origin"
+      override = true
+    }
+  }
+
   security_headers_config {
     content_type_options {
       override = false

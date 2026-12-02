@@ -42,6 +42,8 @@
 				<li><a class="menuButton" id="menuProfile" href="/settings">Profile</a></li>
 				<li><a class="menuButton" href="/leaderboard">Leaderboard</a></li>
 				<li><a class="menuButton" href="/live">Live Games</a></li>
+				<li><a class="menuButton" href="/analysis">Analysis</a></li>
+				<li><a class="menuButton" href="/puzzles">Puzzles</a></li>
 				<li><a class="menuButton" href="/settings">Settings</a></li>
 			</ul>
 			<ul role="group" aria-label="Account">
@@ -51,6 +53,7 @@
 			<ul role="group" aria-label="Legal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
+				<li><a class="menuButton" href="/licenses">Licenses</a></li>
 			</ul>
 		</div>
 	</nav>
@@ -62,9 +65,10 @@
 				<h1 class="title" id="welcome">Welcome back</h1>
 				<p class="lead">Start a new game, or pick up one you left.</p>
 				<p class="spec" id="playerRating" hidden></p>
+				<p class="spec" id="playerPuzzleRating" hidden></p>
 			</div>
 			<figure class="heroImage">
-				<img src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
+				<img id="heroBoard" src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
 			</figure>
 		</section>
 
@@ -89,6 +93,28 @@
 					<button class="btn btnCream" id="optNewSolo" type="button">Play AI</button>
 				</div>
 				<p class="spec note" id="soloNote" role="status"></p>
+			</div>
+			<div class="box boxWalnut" id="onlineBox">
+				<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 08</span></div>
+				<div class="field fieldStack boxBottom">
+					<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0 Bullet</button>
+					<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2 Blitz</button>
+					<button class="btn btnCream onlineTime" type="button" data-time="300+0">5+0 Blitz</button>
+					<button class="btn btnCream onlineTime" type="button" data-time="600+0">10+0 Rapid</button>
+					<button class="btn btnCream onlineTime" type="button" data-time="900+10">15+10 Rapid</button>
+					<div id="onlineSearching" hidden>
+						<p class="spec" id="onlineStatus"></p>
+						<button class="btn btnLine" id="onlineCancel" type="button">Cancel</button>
+					</div>
+				</div>
+				<p class="spec note" id="onlineNote" role="status"></p>
+			</div>
+			<div class="box boxMaple" id="puzzlesBox">
+				<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 09</span></div>
+				<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
+				<div class="field fieldStack boxBottom">
+					<a class="btn btnCream" href="/puzzles">Solve puzzles</a>
+				</div>
 			</div>
 			<div class="box boxWalnut" id="friendBox">
 				<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 02</span></div>
@@ -116,6 +142,14 @@
 						<select id="friendSpectators" aria-label="Spectators">
 							<option value="1" selected>Spectators: allowed</option>
 							<option value="0">Spectators: off</option>
+						</select>
+						<select id="friendTime" aria-label="Clock">
+							<option value="" selected>Clock: none</option>
+							<option value="60+0">Clock: 1+0 bullet</option>
+							<option value="180+2">Clock: 3+2 blitz</option>
+							<option value="300+0">Clock: 5+0 blitz</option>
+							<option value="600+0">Clock: 10+0 rapid</option>
+							<option value="900+10">Clock: 15+10 rapid</option>
 						</select>
 						<select id="friendDays" aria-label="Time per move">
 							<option value="" selected>Time per move: none</option>

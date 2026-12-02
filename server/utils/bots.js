@@ -126,7 +126,7 @@ const BOTS = {
 			start: ["No hurry. We have all game.", "Let's play a long one."],
 			capture: ["A small edge. I'll take it.", "Every pawn counts."],
 			check: ["Check. Slowly does it.", "Check. Your king is getting crowded."],
-			win: ["The endgame always tells the truth.", "Patience wins games."],
+			win: ["The endgame decided it. Good game.", "Patience wins games."],
 			lose: ["You were the patient one today.", "Well ground out. Good game."],
 		},
 	},
@@ -182,7 +182,7 @@ const BOTS = {
 			capture: ["You overreached.", "The counterattack begins."],
 			check: ["Check. The tables have turned.", "Check. Now it's my turn."],
 			win: ["Defence first, then the win.", "You came at me. I was ready."],
-			lose: ["You broke through. Impressive.", "My walls fell. Well played."],
+			lose: ["You broke through. Impressive.", "My walls fell. You earned it."],
 		},
 	},
 	2200: {
@@ -191,7 +191,7 @@ const BOTS = {
 		lines: {
 			start: ["Let's play a proper game.", "I'll be watching for tricks."],
 			capture: ["Precise.", "That was the cleanest way."],
-			check: ["Check.", "Check. The position is critical."],
+			check: ["Check. No tricks.", "Check. The position is critical."],
 			win: ["A well-fought game. Thank you.", "Good game. Precision decided it."],
 			lose: ["Excellent. Beating a master is no small thing.", "Very well played. I have no complaints."],
 		},
@@ -204,7 +204,7 @@ const BOTS = {
 			capture: ["As calculated.", "Five moves ago I knew this was coming."],
 			check: ["Check. It's forced from here.", "Check. Calculate carefully."],
 			win: ["The calculation held. Good game.", "Thank you for a sharp game."],
-			lose: ["You calculated further. Brilliant.", "I missed something deep. Well played."],
+			lose: ["You calculated further. Brilliant.", "I missed something deep. Congratulations."],
 		},
 	},
 	2400: {
@@ -226,7 +226,7 @@ const BOTS = {
 			capture: ["A small gain is enough.", "Thank you."],
 			check: ["Check.", "Check. The end is near."],
 			win: ["Thank you for the game.", "Well fought. Small edges add up."],
-			lose: ["You beat a grandmaster. Remember this one.", "Outstanding. Truly well played."],
+			lose: ["You beat a grandmaster. Remember this one.", "Outstanding. That was a real fight."],
 		},
 	},
 	2600: {
@@ -257,7 +257,7 @@ const BOTS = {
 		lines: {
 			start: ["Let's play a long game.", "Best of luck. Genuinely."],
 			capture: ["Relentless.", "One step closer."],
-			check: ["Check.", "Check. Keep fighting."],
+			check: ["Check. Still a long game.", "Check. Keep fighting."],
 			win: ["Thank you. You fought to the end.", "Good game. Nothing to be ashamed of."],
 			lose: ["Incredible. A world-class game from you.", "I'm stunned. Brilliant play."],
 		},
@@ -270,7 +270,7 @@ const BOTS = {
 			capture: ["Material gained.", "Evaluation improving."],
 			check: ["Check. Evaluating your replies.", "Check. Few legal moves remain."],
 			win: ["Game complete. Well resisted.", "Result recorded. Thank you for playing."],
-			lose: ["Unexpected. Recalculating everything.", "Error in my evaluation. Well played."],
+			lose: ["Unexpected. Recalculating everything.", "Error in my evaluation. You played better."],
 		},
 	},
 	3000: {
@@ -281,7 +281,7 @@ const BOTS = {
 			capture: ["Optimal.", "Predicted."],
 			check: ["Check. Forced sequence found.", "Check."],
 			win: ["Outcome as predicted.", "Game over. You held on admirably."],
-			lose: ["Impossible. And yet.", "Anomaly detected. Congratulations."],
+			lose: ["Loss recorded. I did not see that line.", "Anomaly detected. Congratulations."],
 		},
 	},
 	3100: {
@@ -300,10 +300,10 @@ const BOTS = {
 		bio: "Full-strength engine, no limits. Beating it would be a story to tell.",
 		lines: {
 			start: ["Full strength. No limits. Good luck.", "Every move, the best move. Begin."],
-			capture: ["Inevitable.", "Material is only the beginning."],
-			check: ["Check.", "Check. The search goes deeper than you know."],
+			capture: ["Inevitable.", "Another piece off the board."],
+			check: ["Check.", "Check. Every reply is already searched."],
 			win: ["As expected. Thank you for trying.", "Full strength wins again."],
-			lose: ["You beat full strength. Screenshot this.", "Unprecedented. Truly well played."],
+			lose: ["You beat full strength. Screenshot this.", "Unprecedented. Remember this game."],
 		},
 	},
 };

@@ -110,7 +110,7 @@ describe("new game limits", () => {
 		const limited = await newGuestGame("one-more");
 		assert.equal(limited.http, 429);
 		assert.equal(limited.status, 429);
-		assert.match(limited.message, /^Too many new games, try again in \d+ seconds?$/);
+		assert.match(limited.message, /^Too many new games. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0 && Number(limited.retry_after) <= 60);
 		assert.equal(peek("chess_db", "one-more"), undefined);
 
@@ -183,7 +183,7 @@ describe("player search limits", () => {
 		}
 		const limited = await call("GET", "/api/user/search?q=bo", { as: alice });
 		assert.equal(limited.http, 429);
-		assert.match(limited.message, /^Too many searches, try again in \d+ seconds?$/);
+		assert.match(limited.message, /^Too many searches. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0);
 		assert.equal((await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } })).http, 200);
 	});
@@ -197,7 +197,7 @@ describe("account delete limits", () => {
 		}
 		const limited = await call("DELETE", "/api/user", { as: alice });
 		assert.equal(limited.http, 429);
-		assert.match(limited.message, /^Too many delete requests, try again in \d+ seconds?$/);
+		assert.match(limited.message, /^Too many delete requests. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0);
 		assert.equal((await call("DELETE", "/api/user", { as: player("bob") })).http, 200); // ANOTHER PLAYER ISN'T TOUCHED
 	});
@@ -211,7 +211,7 @@ describe("AI move limits", () => {
 
 		const limited = await call("POST", "/api/chess/game/guest1/ai-move");
 		assert.equal(limited.http, 429);
-		assert.match(limited.message, /^Too many AI move requests, try again in \d+ seconds?$/);
+		assert.match(limited.message, /^Too many AI move requests. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0);
 		assert.equal((await call("PUT", "/api/chess/game/guest1", { body: { move: ["d2", "d4"] } })).status, 200); // MOVES AREN'T LIMITED
 	});

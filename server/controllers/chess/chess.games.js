@@ -23,6 +23,7 @@ const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
 const chessInvites = require("./chess.invites.js");
+const { readPuzzleRating, puzzleSummary } = require("./chess.puzzle.js");
 
 /* ---------------------------------------------------------------- */
 // Get Game (GET)
@@ -31,7 +32,7 @@ const chessInvites = require("./chess.invites.js");
  * @description Returns the board & the player's color. Used to load a game and when the socket says the opponent moved
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [{ status, game_id, game_board, mode ("chess" | "cards"), ai, ai_level, start_params, player_color, opponent_color,
- * opponent_name, moves, prev_move, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, draw_offer, message }]
+ * opponent_name, moves, prev_move, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, draw_offer, clock, message }]
  */
 async function getGame(req, res) {
 	const response = await chessGuards.loadMyGame(req, res);
@@ -226,7 +227,7 @@ async function getLevels(req, res) {
  * closed_game_list (the same & winner, reason, the last 20 finished games, newest first),
  * sent_invite ({ game_id, name, player_color, start_params, open_seat (a challenge link) } or null),
  * received_invites ([{ game_id, name, player_color, start_params }]),
- * rating ({ rating, provisional, rated_games }, Home's "Rating // 1520?"), message }]
+ * rating ({ rating, provisional, rated_games }, Home's "Rating // 1520?"), puzzle_rating ({ rating, provisional, attempts }), message }]
  */
 async function getUserGames(req, res) {
 	const userId = req.params.userId;
@@ -236,7 +237,7 @@ async function getUserGames(req, res) {
 	const response = await chessGuards.myGames();
 	// No games yet, the starting rating
 	if (!response.user_data) {
-		return chessGuards.reply(res, { status: response.status, rating: ratingSummary(readRating(null)), message: response.message });
+		return chessGuards.reply(res, { status: response.status, rating: ratingSummary(readRating(null)), puzzle_rating: puzzleSummary(null), message: response.message });
 	}
 	const userData = response.user_data;
 
@@ -266,6 +267,8 @@ async function getUserGames(req, res) {
 		games_finished: JSON.parse(userData.closed_games).length,
 		// Friend games change it (closeGame in data-service/db/)
 		rating: ratingSummary(readRating(userData)),
+		// Puzzle results change it (data-service/utils/glicko2.js)
+		puzzle_rating: puzzleSummary(readPuzzleRating(userData)),
 		message: response.message,
 	});
 }

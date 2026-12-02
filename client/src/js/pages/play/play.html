@@ -12,7 +12,7 @@
 	<meta name="theme-color" content="#220B00" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap" crossorigin> <!-- CORS: A COEP require-corp PAGE (/analysis, #146) BLOCKS A no-cors CROSS-ORIGIN STYLESHEET -->
 	<title>Chess</title>
 	<style> /* IN THE PAGE, NOT style.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* FROM HOME: ONE FADE FROM HOME INTO THE GAME (home.html & guest.html OPT IN TOO) */
@@ -64,10 +64,12 @@
 			<ul role="group" aria-label="End the game">
 				<li><button class="menuButton" id="optRestart">Restart</button></li>
 				<li hidden><button class="menuButton" id="optCancelRematch">Cancel</button></li>
+				<li hidden data-chess-only><a class="menuButton" id="optReview" href="/">Review</a></li> <!-- THE SAME PLAYERS: /replay/:gameId?review=1, THE GAME'S REVIEW (#91) -->
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
 			<ul role="group" aria-label="Navigation">
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
+				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
@@ -77,12 +79,17 @@
 			<ul role="group" aria-label="Legal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
 				<li><a class="menuButton" href="/privacy" target="_blank" rel="noopener">Privacy</a></li>
 				<li><a class="menuButton" href="/terms" target="_blank" rel="noopener">Terms</a></li>
+				<li><a class="menuButton" href="/licenses" target="_blank" rel="noopener">Licenses</a></li>
 			</ul>
 		</div>
 	</nav>
 
 	<p id="gameStatus" role="status"></p> <!-- REFUSED MOVES & CONNECTION PROBLEMS (gameplay/status/index.js) -->
 	<p id="moveDeadline"></p> <!-- FRIEND GAMES WITH A TIME LIMIT: THE TIME LEFT, NOT A LIVE REGION: IT CHANGES EVERY MINUTE (gameplay/menu/index.js) -->
+	<p id="clockTop" class="clock" role="timer" aria-label="Their clock" hidden></p> <!-- A FRIEND GAME WITH A TIME CONTROL: THE CLOCK AT THE TOP OF THE BOARD, NOT A LIVE REGION: IT TICKS EVERY TENTH (gameplay/clock/index.js) -->
+	<p id="clockBottom" class="clock" role="timer" aria-label="Your clock" hidden></p> <!-- THE BOTTOM SIDE'S CLOCK (game.viewColor) -->
+	<p id="clockTopName" class="clockName" translate="no" hidden></p> <!-- THE NAME & RATING BY THE TOP CLOCK, "Bob 1480?" (setClockNames) -->
+	<p id="clockBottomName" class="clockName" translate="no" hidden></p> <!-- BY THE BOTTOM CLOCK, "You 1520?" -->
 	<p id="resultAnnouncement" role="status"></p> <!-- SCREEN READERS ONLY: THE RESULT WHEN A GAME ENDS (gameplay/menu/index.js) -->
 	<p id="monitorAnnouncement" role="status"></p> <!-- SCREEN READERS ONLY: THE 3D ROOM'S MONITOR, ITS CHANNEL, WHAT IT SHOWS, ITS FOCUSED BUTTON & THE BANNER (gameplay/monitor/index.js) -->
 	<div id="monitorFocus" role="application" tabindex="-1" aria-label="Monitor" aria-describedby="monitorAnnouncement" hidden></div> <!-- THE FOCUS WHILE ZOOMED ON THE MONITOR, SO ITS KEYS REACH IT (gameplay/monitor/index.js) -->
@@ -119,6 +126,44 @@
 			</div>
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
+		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
+			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
+				<p id="engineScore" aria-live="off"></p>
+				<p id="engineDepth"></p>
+				<button id="engineToggle" type="button">Stop</button>
+				<ol id="engineLines" aria-label="Engine lines">
+					<li><button type="button" class="engineLine" hidden></button></li>
+					<li><button type="button" class="engineLine" hidden></button></li>
+					<li><button type="button" class="engineLine" hidden></button></li>
+				</ol>
+			</div>
+			<form id="analysisLoad">
+				<textarea id="analysisInput" aria-label="FEN or PGN" aria-describedby="analysisLoadMessage" rows="3" maxlength="20000" spellcheck="false"></textarea>
+				<button id="analysisLoadBtn" type="submit">Load</button>
+				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
+			</form>
+		</section>
+		<section id="puzzlePanel" hidden> <!-- /puzzles ONLY (gameplay/puzzle/index.js), ALL TEXT BY textContent -->
+			<p id="puzzleStatus" role="status" tabindex="-1"></p> <!-- TAKES FOCUS WHEN A FOCUSED BUTTON HIDES ITSELF -->
+			<p id="puzzleRating" aria-live="polite"></p> <!-- THE RATING CHANGE IS READ OUT -->
+			<p id="puzzleInfo"></p>
+			<button id="puzzleShow" type="button" hidden>See the move</button>
+			<button id="puzzleNext" type="button" hidden>Next puzzle</button>
+			<label for="puzzleTheme">Theme</label>
+			<select id="puzzleTheme"></select>
+			<a id="puzzleSource" rel="noopener noreferrer" target="_blank" hidden>The game on Lichess</a>
+		</section>
+		<details id="explorerBox" hidden> <!-- /analysis & /replay: THE OPENING EXPLORER (#93, gameplay/explorer/index.js), ALL TEXT BY textContent -->
+			<summary>Opening explorer</summary>
+			<div id="explorerDbs" role="group" aria-label="Database">
+				<button id="explorerLichess" type="button" aria-pressed="true" translate="no">Lichess</button>
+				<button id="explorerMasters" type="button" aria-pressed="false">Masters</button>
+			</div>
+			<p id="explorerOpening" hidden></p> <!-- "B90 Sicilian Defense: Najdorf Variation" -->
+			<p id="explorerStatus" aria-live="polite"></p> <!-- "Loading…", "No games", OR WHY IT COULDN'T BE ASKED -->
+			<ol id="explorerRows" aria-label="Moves played here"></ol> <!-- A MOVE, ITS GAMES & ITS WHITE / DRAW / BLACK BAR -->
+			<p id="explorerCredit">Opening data from <a href="https://lichess.org" rel="noopener noreferrer" target="_blank" translate="no">Lichess</a></p>
+		</details>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">
@@ -174,6 +219,23 @@
 		<p id="replayMove" aria-live="polite" data-i18n-context="replay">Start</p> <!-- "12... Nxe4" -->
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
+		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
+	</div>
+
+	<div id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), ABOVE THE BAR (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
+		<button id="replayReview" type="button">Review</button>
+		<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
+		<div id="reviewPanel" role="region" aria-label="Review" tabindex="-1" hidden>
+			<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
+				<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
+				<polyline id="reviewGraphLine" fill="none"></polyline>
+				<line id="reviewGraphCursor"></line>
+			</svg>
+			<table>
+				<thead><tr><td></td><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+				<tbody id="reviewSummary"></tbody> <!-- ACCURACY, INACCURACIES, MISTAKES & BLUNDERS -->
+			</table>
+		</div>
 	</div>
 
 	<main id="main"></main>

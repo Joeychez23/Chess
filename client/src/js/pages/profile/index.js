@@ -15,6 +15,7 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
@@ -31,6 +32,7 @@ const NOT_FOUND = "No player has that username";
 const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL"
 const profileTitle = document.getElementById("profileTitle"); // THE USERNAME, OR WHY THERE'S NO PROFILE
 const profileRating = document.getElementById("profileRating"); // "RATING // 1520?"
+const profilePuzzleRating = document.getElementById("profilePuzzleRating"); // "PUZZLE RATING // 1480?"
 const profileActions = document.getElementById("profileActions"); // CHALLENGE & THE FRIEND BUTTON, HIDDEN ON YOUR OWN PROFILE
 const challengeLink = document.getElementById("challengeLink");
 const watchButton = document.getElementById("watchLink"); // THEIR FRIEND GAME'S BOARD, HIDDEN WHEN THEY HAVE NONE THAT CAN BE WATCHED
@@ -100,6 +102,7 @@ async function loadProfile(username) {
 	document.title = `${profile.username} // Chess`;
 	profileTitle.innerText = profile.username;
 	showRating(profile.rating);
+	showPuzzleRating(profile.puzzle_rating);
 	friendRecord.innerText = t("Friends // {record}", { record: recordLine(profile.record?.friend) });
 	aiRecord.innerText = t("AI // {record}", { record: recordLine(profile.record?.ai) });
 	drawChart(profile.rating_history || []);
@@ -146,6 +149,16 @@ function showRating(rating) {
 		? t("Provisional until 10 rated games ({count} so far). Friend games change it, AI games don't", { count: rating.rated_games })
 		: t("Friend games change it, AI games don't");
 	profileRating.hidden = false;
+}
+
+/**
+ * @description Shows the player's puzzle rating under the rating, with a ? while it's provisional, once they've tried a puzzle
+ * @param  {[object]} rating [{ rating, provisional, attempts }, left out or no attempts = nothing shown]
+ */
+function showPuzzleRating(rating) {
+	if (!rating?.attempts) { return; }
+	profilePuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	profilePuzzleRating.hidden = false;
 }
 
 
@@ -230,6 +243,7 @@ function opponentText(game, levels) {
  * @return {[string]} text [" // By Checkmate", " // Forfeit" or ""]
  */
 function reasonText(reason) {
+	if (reason == "abort") { return ""; } // THE RESULT WORD ALREADY SAYS ABORTED
 	const text = reasonLine(reason) || t(reason || "", {}, "reason"); // NO LINE FOR A FORFEIT: ITS OWN WORD, IN THE PAGE'S LANGUAGE
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }

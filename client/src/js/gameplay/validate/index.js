@@ -138,10 +138,11 @@ export async function getLiveGames(gameUrl) {
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game, rematches keep it]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit, rematches keep it]
  * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can, rematches keep it]
+ * @param  {[object]} timeControl [{ initial, increment } in seconds, left out = no clock]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
+export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators, timeControl) {
 	let options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -153,7 +154,8 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
 			start_fen: startFen,
 			takebacks,
 			days_per_move: daysPerMove,
-			spectators
+			spectators,
+			time_control: timeControl
 		})
 	};
 	return request(`${gameUrl}/invite`, options);
@@ -169,10 +171,11 @@ export async function initMultiplayerGame(gameUrl, _id, opponent, replaceCurrent
  * @param  {[number]} takebacks [0 = takebacks off, left out = up to 3 per game]
  * @param  {[number]} daysPerMove [1, 3 or 7 days for each move, left out = no limit]
  * @param  {[number]} spectators [0 = nobody can watch the game, left out = signed in players can]
+ * @param  {[object]} timeControl [{ initial, increment } in seconds, left out = no clock]
  * @return {[object]} response [{ status, game_id, state: "PENDING" } | { status: 409, game_id (the open one) }
  * | { status: 400, message } (the FEN can't be played)]
  */
-export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators) {
+export async function createChallenge(gameUrl, replaceCurrent, startColor, startFen, takebacks, daysPerMove, spectators, timeControl) {
 	const options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -182,7 +185,8 @@ export async function createChallenge(gameUrl, replaceCurrent, startColor, start
 			start_fen: startFen,
 			takebacks,
 			days_per_move: daysPerMove,
-			spectators
+			spectators,
+			time_control: timeControl
 		})
 	};
 	return request(`${gameUrl}/challenge`, options);
@@ -330,6 +334,51 @@ export async function getAnalysis(gameUrl, gameId) {
 		method: "POST"
 	};
 	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}/analysis`, options);
+}
+
+/**
+ * @description A finished game's review: every move's evaluation, label & each side's accuracy (POST /game/:gameId/review). Asked again while it is made
+ * @return {[object]} response [{ status: 200, review } | { status: 202, done, total, waiting } still being made | { status: 400 | 401 | 403 | 409 | 429 | 503, message }]
+ */
+export async function getReview(gameUrl, gameId) {
+	const options = {
+		method: "POST"
+	};
+	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}/review`, options);
+}
+
+/**
+ * @description The moves played from a position in Lichess's opening explorer, through the chess server (GET /explorer)
+ * @param  {[string]} fen [the position]
+ * @param  {[string]} db ["lichess" | "masters"]
+ * @return {[object]} response [{ status: 200, db, white, draws, black, moves: [{ san, white, draws, black }], opening: { eco, name } | null } | { status: 400 | 429 | 503, message }]
+ */
+export async function getExplorer(gameUrl, fen, db) {
+	return request(`${gameUrl}/explorer?fen=${encodeURIComponent(fen)}&db=${encodeURIComponent(db)}`, { method: "GET" });
+}
+
+/**
+ * @description A puzzle near the player's puzzle rating (GET /puzzle/next): a signed in player's open puzzle comes back until it's done
+ * @param  {[string]} theme [one of Lichess's 12 theme names, "" or null for any]
+ * @return {[object]} response [{ status: 200, puzzle: { id, fen, first, rating, themes, url }, rated, puzzle_rating: { rating, provisional, attempts } | null } | { status: 400 | 404 | 429 | 503, message }]
+ */
+export async function getNextPuzzle(gameUrl, theme) {
+	return request(`${gameUrl}/puzzle/next${theme ? `?theme=${encodeURIComponent(theme)}` : ""}`, { method: "GET" });
+}
+
+/**
+ * @description The player's move in a puzzle, checked by the server (POST /puzzle/:puzzleId/move)
+ * @param  {[number]} ply [the index of the position the move is played from]
+ * @param  {[object]} move [{ from, to, promotion? }]
+ * @return {[object]} response [{ status: 200, correct: true, reply, done, rating? } | { status: 200, correct: false, best, rating? } | { status: 400 | 404 | 429, message }]
+ */
+export async function sendPuzzleMove(gameUrl, puzzleId, ply, move) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ply, from: move.from, to: move.to, promotion: move.promotion })
+	};
+	return request(`${gameUrl}/puzzle/${encodeURIComponent(puzzleId)}/move`, options);
 }
 
 /**

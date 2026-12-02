@@ -32,5 +32,5 @@ const spectatorsSetting = (select) => new Function("select", new RegExp(`functio
 test("the invite form's spectators setting is sent only when off", () => {
 	assert.equal(spectatorsSetting({ value: "0" }), 0);
 	assert.equal(spectatorsSetting({ value: "1" }), undefined);
-	assert.equal((inviteSource.match(/spectatorsSetting\(friendSpectatorsSelect\)\);/g) || []).length, 2); // BOTH THE INVITE & THE CHALLENGE LINK SEND IT
+	assert.equal((inviteSource.match(/spectatorsSetting\(friendSpectatorsSelect\), limits\.timeControl\);/g) || []).length, 2); // BOTH THE INVITE & THE CHALLENGE LINK SEND IT
 });

@@ -9,6 +9,7 @@ locals {
 	domain_name = "assets.chess.aws-prac-route53.com"
 	chess_table_name = "chess_db"
 	user_table_name = "user_db"
+	puzzle_table_name = "puzzle_db" # ITS TABLE IS NAMED IN modules/dynamodb, THIS IS FOR ITS THROTTLING ALARM
 
 	# EC2 INSTANCE THAT RUNS THE CHESS SERVER AND chess-engine-api
 	server_ip = "52.11.177.148" # ITS ELASTIC IP

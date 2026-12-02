@@ -16,6 +16,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import * as materials from "../materials.js";
+import { readTheme } from "../../themes/index.js";
+import { pieceSets, loadFirst } from "./themeAssets.js";
 
 // Segments around a lathe: keeps the 32 pieces well under 50k triangles.
 const SEGMENTS = 20;
@@ -164,7 +166,10 @@ async function loadModels() {
 	try {
 		const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 		const timeout = new Promise((resolve, reject) => setTimeout(reject, MODEL_TIMEOUT_MS, new Error("timed out")));
-		const [gltf, ...atlases] = await Promise.race([Promise.all([loader.loadAsync(MODEL_URL), ...ATLAS_URLS.map(loadAtlas)]), timeout]);
+		// The theme's model & textures as one set, else Classic's whole set: never a theme's model with Classic's textures
+		const loadSet = (set) => Promise.all([loader.loadAsync(set.model), ...set.atlases.map(loadAtlas)]);
+		const sets = pieceSets(readTheme(), { model: MODEL_URL, atlases: ATLAS_URLS });
+		const [gltf, ...atlases] = await Promise.race([loadFirst(sets, loadSet), timeout]);
 		const [colorW, colorB, roughMetalW, roughMetalB, normal, light] = atlases;
 		colorW.colorSpace = colorB.colorSpace = SRGBColorSpace;
 		const models = {};

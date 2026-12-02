@@ -37,12 +37,17 @@
 				<li><a class="menuButton" href="#soloBox">Play the AI</a></li>
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
+			<ul role="group" aria-label="Navigation">
+				<li><a class="menuButton" href="/analysis">Analysis</a></li>
+				<li><a class="menuButton" href="/puzzles">Puzzles</a></li>
+			</ul>
 			<ul role="group" aria-label="Account">
 				<li><a class="menuButton" href="/login">Login/Signup</a></li>
 			</ul>
 			<ul role="group" aria-label="Legal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
+				<li><a class="menuButton" href="/licenses">Licenses</a></li>
 			</ul>
 		</div>
 	</nav>
@@ -59,7 +64,7 @@
 				<p class="spec note" id="loginNote" role="status"></p>
 			</div>
 			<figure class="heroImage">
-				<img src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
+				<img id="heroBoard" src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
 			</figure>
 		</section>
 
@@ -87,7 +92,7 @@
 			</div>
 			<div class="box boxWalnut">
 				<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 02</span></div>
-				<p>Sign in, then invite a friend by the email they sign in with. Each move shows up on both boards as it's played.</p>
+				<p>Sign in, then invite a friend by their username. Each move shows up on both boards as it's played.</p>
 			</div>
 			<div class="box boxMaple">
 				<div class="boxHead"><h2 class="label">Keep your games</h2><span class="spec">No. 03</span></div>
@@ -100,6 +105,13 @@
 					<button class="btn btnCream" type="button" disabled aria-describedby="cardsNote">Start</button>
 				</div>
 				<p class="spec note" id="cardsNote">Work in progress: not open to guests yet. Sign in to play it.</p>
+			</div>
+			<div class="box boxWalnut" id="puzzlesBox">
+				<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 05</span></div>
+				<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
+				<div class="field fieldStack boxBottom">
+					<a class="btn btnCream" href="/puzzles">Solve puzzles</a>
+				</div>
 			</div>
 		</section>
 	</main>

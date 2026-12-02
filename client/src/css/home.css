@@ -122,17 +122,24 @@ body {
 
 .heroImage {
 	overflow: hidden;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 22px;
 	background-color: var(--walnut);
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
-.heroImage img {
+.heroImage img,
+.heroImage canvas { /* THE IMAGE, OR THE THEMED START PICTURE DRAWN IN ITS PLACE */
 	display: block;
 	width: 100%;
 	height: auto;
 	aspect-ratio: 1300 / 1080;
+}
+
+.themePreview canvas { /* SETTINGS: THE CHOSEN THEME'S START PICTURE */
+	width: 100%;
+	height: auto;
+	display: block;
 }
 
 .actions {
@@ -201,12 +208,12 @@ body {
 
 .boxBaize {
 	background-color: var(--baize-2);
-	border: 1px solid rgba(236, 217, 180, 0.1);
+	border: 1px solid color-mix(in srgb, var(--maple) 10%, transparent);
 }
 
 .boxWalnut {
 	background-color: var(--walnut);
-	border: 1px solid rgba(201, 163, 90, 0.25);
+	border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
 }
 
 .boxMaple {
@@ -260,7 +267,7 @@ body {
 
 .btnLine {
 	background-color: transparent;
-	border-color: rgba(236, 217, 180, 0.4);
+	border-color: color-mix(in srgb, var(--maple) 40%, transparent);
 	color: var(--maple);
 }
 
@@ -271,7 +278,7 @@ body {
 
 @media (hover: hover) {
 	.btnCream:hover:enabled, a.btnCream:hover { background-color: var(--maple-2); transition: ease-in 125ms; }
-	.btnLine:hover { background-color: rgba(236, 217, 180, 0.08); border-color: var(--maple); transition: ease-in 125ms; }
+	.btnLine:hover { background-color: color-mix(in srgb, var(--maple) 8%, transparent); border-color: var(--maple); transition: ease-in 125ms; }
 	.btnWalnut:hover:enabled { background-color: var(--walnut-3); transition: ease-in 125ms; }
 }
 
@@ -385,7 +392,7 @@ body {
 	margin: 0;
 	padding: 6px;
 	overflow-y: auto;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
@@ -484,7 +491,7 @@ body {
 	width: 100%;
 	height: auto;
 	aspect-ratio: 880 / 720;
-	border: 1px solid rgba(201, 163, 90, 0.35);
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
 	border-radius: 14px;
 	background-color: var(--walnut);
 }
@@ -509,7 +516,7 @@ body {
 	align-items: center;
 	gap: 10px;
 	padding: 12px 14px;
-	border: 1px solid rgba(201, 163, 90, 0.25);
+	border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
 	border-radius: 14px;
 	background-color: rgba(0, 0, 0, 0.18);
 }
@@ -565,7 +572,7 @@ body {
 }
 
 .gameRows li + li {
-	border-top: 1px solid rgba(35, 22, 14, 0.15);
+	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
 }
 
 .gameRows a {
@@ -582,7 +589,32 @@ body {
 }
 
 @media (hover: hover) {
-	.gameRows a:hover { background-color: rgba(35, 22, 14, 0.08); transition: ease-in 125ms; }
+	.gameRows a:hover { background-color: color-mix(in srgb, var(--walnut) 8%, transparent); transition: ease-in 125ms; }
+}
+
+#finishedList li { /* A FINISHED GAME'S ROW: ITS LINK, THEN REVIEW (#91) */
+	display: flex;
+	align-items: center;
+}
+
+#finishedList li > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+
+.gameRows .reviewLink {
+	flex: none;
+	margin: 0 0 0 12px;
+	min-width: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	justify-content: center;
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.gameRows .reviewLink:focus-visible {
+	outline: 2px solid var(--walnut);
+	outline-offset: 2px;
 }
 
 .gameRows .label {
@@ -613,7 +645,7 @@ body {
 
 .blockedList li + li,
 .reportList li + li {
-	border-top: 1px solid rgba(35, 22, 14, 0.15);
+	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
 }
 
 .blockedList li { /* THE NAME, THEN UNBLOCK AT THE RIGHT */

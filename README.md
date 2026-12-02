@@ -47,12 +47,17 @@ AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
 | **Moving** | Drag and drop or click to move, with legal moves and check highlighted, or press `/` and type a move like `e4`, choosing from the legal moves it lists. Promote by clicking one of your captured pieces. Touch and a remote-only mode (`REMOTE_ONLY` in `client/src/js/pages/play/index.js`) work too. |
 | **Play the AI** | 27 levels, 100 Elo apart from about 600 to full strength ([AI levels](server/README.md#ai-levels)) and a color (Alternate, the default: random at first, then switching each game; Random, White, Black). The server picks and saves the AI's moves. Forfeit ends an unfinished game after a second press, then Restart starts a new game with the same level and color. One open AI game per player. |
 | **Chess Cards** | A card game against Card Guy, in 3D only. See [Chess Cards](#chess-cards). |
-| **Play a friend** | Invite by username with your color. They Accept or Decline on Home, and moves arrive live over Socket.IO. One sent invite and one open friend game at a time; starting another forfeits after a second press. Forfeit asks first. |
+| **Play a friend** | Invite by username with your color. They Accept or Decline on Home, and moves arrive live over Socket.IO. One sent invite and one open friend game at a time; starting another forfeits after a second press. Forfeit asks first. Pick a **Clock** (1+0, 3+2, 5+0, 10+0 or 15+10: minutes plus seconds added per move) for a timed game, #85. It starts after the first move, turns takebacks off, can't be combined with the daily time per move limit, and a rematch keeps it. AI and Chess Cards games have no clock. The clocks sit over the board (yours at the bottom, spectators see both) and show tenths under 10 seconds, with one beep when yours goes under 10 (not when sound is off). The final times stay after the game ends, and Home shows the time control (for example 3+2) in its rows and invites. A move after the flag, any read of the game, or a timer on the server ends it as `timeout`; the server gives back each move's measured lag, at most 500 ms. |
+| **Play online** | The **Play online** box on Home has the five clocks (1+0, 3+2, 5+0, 10+0, 15+10). Press one to search for an opponent (a timer and Cancel), and both players go to the game when it's found. Only the same clock is paired, by rating: 100 points apart at first, 50 wider for every 5 seconds waited. The same two players aren't paired twice in a row until both have waited 20 seconds, and blocked players are never paired. A matched game is a friend game with a clock, so it takes your one open friend game slot (Play online never forfeits a game) and has ratings, chat, spectators and rematch as usual. Each side's first move has 30 seconds, otherwise the game is aborted: a draw with no record and no rating change. |
 | **Set positions** | An optional FEN in **Start position**. The server refuses broken or finished positions with the reason, and Restart and Rematch keep it. |
 | **Captured pieces** | Each side's captured pieces sit beside the board, and a promotion is chosen from yours. |
 | **Replay and analysis** | `/replay/:gameId` steps through a finished game on a read-only board (bar, arrow keys, move list). Finished games can show the eval bar. Download PGN is in the game menu. |
+| **Game review** | **Review** on Home's finished games, in the game-over menu and on the replay page (`/replay/:gameId?review=1` starts it) has Stockfish check every move of a finished game. It shows its progress, then each move's label in the move list (best, good, inaccuracy, mistake or blunder), the eval bar, the engine's best move as an arrow, an evaluation graph (click it to jump to a move) and each side's accuracy with its inaccuracies, mistakes and blunders. The review is made once, saved on the game, and is not for games against Card Guy or games of more than 400 moves. English and Spanish. |
+| **Analysis board** | `/analysis` is a free board: move both sides, step back and forward, and load a FEN or PGN. Replay's Analyze link opens one of your finished games at any move (`/analysis/:gameId`). Stockfish's evaluation, top 3 lines and best-move arrow are computed in your own browser, so nothing is sent to the server. Open to guests. 2D only for now. See [Stockfish license](#stockfish-license) for the engine files. |
+| **Opening explorer** | An Opening explorer box in the move list on `/analysis` and on the replay lists the moves played from the position shown in Lichess's opening explorer: games, a white / draw / black bar per move, the opening's name, and two databases (Lichess, Masters). It asks only while open. On the analysis board a clicked move is played; on a replay only the game's own next move is a button. Open to guests. Opening data from Lichess. |
+| **Puzzles** | `/puzzles` has rated tactics puzzles from the Lichess puzzle database (CC0), open to guests. A theme filter has 12 themes (mate in 1, 2 and 3, fork, pin, skewer, discovered attack, sacrifice, hanging piece, opening, middlegame, endgame). The server checks every move and the browser gets only the opponent's first move, then one reply per right move; any checkmate counts as right. A signed in player has a puzzle rating (Glicko-2, shown on Home and the profile, with a ? while it is provisional); game ratings stay Elo. Only the first attempt at a puzzle counts, and an open puzzle comes back until it has a result. A guest gets puzzles near 1500 and their solved and failed counts stay in the browser. Delete my data removes a player's puzzle attempts. 2D only. English and Spanish. |
 | **Spectating** | Watch a friend game from `/watch/:gameId` (Copy Watch Link in the game menu), or pick one from `/live`, which lists up to 50 games being played. Spectators only listen, and the chat is hidden from them. |
-| **Game over** | Checkmate, stalemate, insufficient material, the fifty-move rule, threefold repetition, a forfeit, a draw by agreement or running out of time (`timeout`). Both boards show the result. |
+| **Game over** | Checkmate, stalemate, insufficient material, the fifty-move rule, threefold repetition, a forfeit, a draw by agreement or running out of time (`timeout`) on the clock or the daily limit. Both boards show the result. |
 | **Hints** | In AI games, Hint in the game menu highlights a good move from the engine, and Turn Eval Bar shows who's winning in a bar beside the board. Finished games can show the bar too. Friend games that are still going show neither. |
 | **Takebacks** | Takeback in the game menu. AI games, guests too: your last move and the AI's reply go back, with no limit per game. Friend games: your opponent can accept or decline, once per move, and the next move cancels it. Accepted, your last move goes back, and their reply if they made one, up to 3 per game. The invite can turn them off. |
 | **Premoves** | While it's your opponent's turn (a friend or the AI), drag one of your pieces, or click it and then a square, to queue your next move. Its two squares turn blue and the piece stays put. It plays by itself the moment their move lands, or disappears without a word if it's no longer legal. One at a time: queueing another replaces it. A pawn reaching the last rank asks for its piece when you queue it. Cancel with a right click on the board or a click on a square that holds none of your pieces (in remote-only mode, Escape). To premove a recapture onto a square your own piece stands on, drag (a click on your own piece picks that piece up instead). Not in Chess Cards games. |
@@ -184,7 +189,7 @@ eslint.config.js  ESLint flat config for the whole repo (npm run lint); rules ar
 Proprietary, all rights reserved: see [LICENSE](LICENSE). To contribute, see
 [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems as described in
 [SECURITY.md](SECURITY.md). Third-party packages keep their own licenses, and
-Stockfish isn't included in this repo (see below).
+Stockfish's code isn't in this repo (see below).
 
 ## Stockfish license
 
@@ -195,10 +200,23 @@ the Stockfish developers, distributed under the
 code (or a link to it) for that exact binary have to go with it, and any
 changes to its source have to be released under GPL v3 too.
 
-- **This repo doesn't include or ship Stockfish.** The chess server asks the
-  [chess-engine-api](../chess-engine-api) service for moves, and the browser
-  never downloads an engine. That service runs Stockfish built, unmodified,
-  from the official
+- **This repo contains no Stockfish code, but the build adds the engine for
+  the analysis page.** It takes unmodified files from the npm package
+  [`stockfish`](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) 19.0.1
+  (stockfish.js by Nathan Rugg, a WebAssembly build of Stockfish 19, GPL v3)
+  and serves them from `/engine/` on `/analysis`: `stockfish-19-single.js` and
+  `.wasm` (single-threaded), `stockfish-19.js` and `.wasm` (multi-threaded,
+  used only when the page is cross-origin isolated, see
+  [`ANALYSIS_ISOLATED`](server/README.md#setup)), with `Copying.txt` beside
+  them. They run in a Web Worker, and the site's code only exchanges UCI text
+  with them. `/licenses` says so on the site and links the sources:
+  [stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) and
+  [`sf_19`](https://github.com/official-stockfish/Stockfish/tree/sf_19). Each
+  engine `.wasm` is about 99 MB; a visitor downloads one only on `/analysis`,
+  and `npm install` adds about 200 MB for the package.
+- **The AI opponent** still uses the server's engine: the chess server asks the
+  [chess-engine-api](../chess-engine-api) service for moves. That service runs
+  Stockfish built, unmodified, from the official
   [`sf_19` source](https://github.com/official-stockfish/Stockfish/tree/sf_19)
   (see the Stockfish license section in its README).
 - **The EC2 instance's AMI has a Stockfish binary in it.** Keep it private.

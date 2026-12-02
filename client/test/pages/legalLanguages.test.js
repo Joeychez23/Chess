@@ -19,7 +19,7 @@ function blocks(html) {
 	};
 }
 
-for (const file of ["privacy.html", "terms.html"]) {
+for (const file of ["privacy.html", "terms.html", "licenses.html"]) {
 	test(`${file} holds its text in English and in Spanish`, () => {
 		const html = read(file);
 		const { open, en, es } = blocks(html);
@@ -42,15 +42,37 @@ for (const file of ["privacy.html", "terms.html"]) {
 	});
 }
 
-const LANGUAGE_EN = "The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account (your choice, or your browser's language if the account has none yet), a device with no saved choice takes your account's language and saves it in the browser, and your account's language is used to write your emails and notifications.";
-const LANGUAGE_ES = "El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta (tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno), un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador, y el idioma de tu cuenta se usa para redactar tus correos electrónicos y notificaciones.";
+const LANGUAGE_EN = "The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account: your choice, or your browser's language if the account has none yet. A device with no saved choice takes your account's language and saves it in the browser. Your emails and notifications are written in your account's language.";
+const LANGUAGE_ES = "El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta: tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno. Un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador. Tus correos electrónicos y notificaciones se redactan en el idioma de tu cuenta.";
 
 test("the privacy policy says how the language is picked, where it is saved and what uses it, in both languages", () => {
 	const { en, es } = blocks(read("privacy.html"));
 	assert.ok(en.body.includes(`<p class="boxText">${LANGUAGE_EN}</p>`), "the English language sentence");
 	assert.ok(es.body.includes(`<p class="boxText">${LANGUAGE_ES}</p>`), "the Spanish language sentence");
-	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list and the site's language,"), "Cookies & storage names the language choice");
-	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+	assert.ok(en.body.includes("your choices for sound, the evaluation bar, the move list, the theme and the site's language,"), "Cookies & storage names the language choice");
+	assert.ok(es.body.includes("tus preferencias de sonido, de la barra de evaluación, de la lista de jugadas, del tema y del idioma del sitio,"), "Cookies y almacenamiento names the language choice");
+});
+
+test("the privacy policy names the theme, on the account and in the browser, in both languages", () => {
+	const { en, es } = blocks(read("privacy.html"));
+	assert.ok(en.body.includes("default start settings and theme,"), "Your play names the theme");
+	assert.ok(es.body.includes("para empezar una partida y tu tema,"), "Tu juego names the theme");
+});
+
+test("the licenses page links the engine's license, its sources and the libraries' licenses", () => {
+	const { en, es } = blocks(read("licenses.html"));
+	const links = hrefs(en.body);
+	for (const href of ["/engine/Copying.txt", "https://github.com/nmrugg/stockfish.js/tree/v19.0.1", "https://github.com/official-stockfish/Stockfish/tree/sf_19"]) {
+		assert.ok(links.includes(href), href);
+	}
+	for (const name of ["stockfish-19-single.js", "stockfish-19-single.wasm", "Copying.txt", "chess.js", "three.js", "socket.io-client"]) {
+		assert.ok(en.body.includes(name), name);
+	}
+	for (const name of ["stockfish-19.js", "stockfish-19.wasm"]) { // THE THREADED BUILD, SERVED TOO (#146)
+		assert.ok(en.body.includes(`<code>${name}</code>`), name);
+		assert.ok(es.body.includes(`<code>${name}</code>`), `${name} in Spanish`);
+	}
+	for (const file of ["privacy.html", "terms.html"]) { assert.match(read(file), /<a class="menuButton" href="\/licenses">Licenses<\/a>/, file); }
 });
 
 test("the legal pages start their language first", () => {

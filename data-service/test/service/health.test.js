@@ -20,7 +20,7 @@ describe("GET /health/tables", () => {
 		const read = mock.method(DynamoDB.prototype, "getItem");
 		const res = await service.call("GET", "/health/tables");
 		assert.equal(res.http, 200);
-		assert.deepEqual(read.mock.calls.map((call) => call.arguments[0].TableName).sort(), ["chess_db", "report_db", "user_db"]);
+		assert.deepEqual(read.mock.calls.map((call) => call.arguments[0].TableName).sort(), ["chess_db", "puzzle_db", "report_db", "user_db"]);
 		read.mock.restore();
 	});
 

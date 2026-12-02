@@ -105,7 +105,7 @@
 			"start": ["Sin prisa. Tenemos toda la partida.", "Juguemos una larga."],
 			"capture": ["Una pequeña ventaja. Me la quedo.", "Cada peón cuenta."],
 			"check": ["Jaque. Despacito.", "Jaque. Tu rey se está quedando sin espacio."],
-			"win": ["El final siempre dice la verdad.", "La paciencia gana partidas."],
+			"win": ["El final lo decidió. Buena partida.", "La paciencia gana partidas."],
 			"lose": ["Hoy el paciente fuiste tú.", "Bien trabajada. Buena partida."]
 		}
 	},
@@ -156,7 +156,7 @@
 			"capture": ["Te pasaste.", "Empieza el contraataque."],
 			"check": ["Jaque. Las tornas han cambiado.", "Jaque. Ahora me toca a mí."],
 			"win": ["Primero la defensa, luego la victoria.", "Viniste a por mí. Estaba lista."],
-			"lose": ["Rompiste mis defensas. Impresionante.", "Cayeron mis murallas. Bien jugado."]
+			"lose": ["Rompiste mis defensas. Impresionante.", "Cayeron mis murallas. Te lo ganaste."]
 		}
 	},
 	"2200": {
@@ -164,7 +164,7 @@
 		"lines": {
 			"start": ["Juguemos una partida como es debido.", "Estaré atento a las trampas."],
 			"capture": ["Preciso.", "Era la forma más limpia."],
-			"check": ["Jaque.", "Jaque. La posición es crítica."],
+			"check": ["Jaque. Sin trucos.", "Jaque. La posición es crítica."],
 			"win": ["Una partida bien peleada. Gracias.", "Buena partida. La precisión la decidió."],
 			"lose": ["Excelente. Ganarle a un maestro no es poca cosa.", "Muy bien jugado. No tengo ninguna queja."]
 		}
@@ -176,7 +176,7 @@
 			"capture": ["Según lo calculado.", "Hace cinco jugadas que sabía que esto venía."],
 			"check": ["Jaque. A partir de aquí es forzado.", "Jaque. Calcula con cuidado."],
 			"win": ["El cálculo aguantó. Buena partida.", "Gracias por una partida tan afilada."],
-			"lose": ["Calculaste más lejos. Brillante.", "Se me escapó algo profundo. Bien jugado."]
+			"lose": ["Calculaste más lejos. Brillante.", "Se me escapó algo profundo. Enhorabuena."]
 		}
 	},
 	"2400": {
@@ -196,7 +196,7 @@
 			"capture": ["Una pequeña ganancia basta.", "Gracias."],
 			"check": ["Jaque.", "Jaque. El final está cerca."],
 			"win": ["Gracias por la partida.", "Bien peleado. Las pequeñas ventajas se suman."],
-			"lose": ["Le ganaste a una gran maestra. Recuerda esta partida.", "Extraordinario. Muy bien jugado, de verdad."]
+			"lose": ["Le ganaste a una gran maestra. Recuerda esta partida.", "Extraordinario. Fue una lucha de verdad."]
 		}
 	},
 	"2600": {
@@ -224,7 +224,7 @@
 		"lines": {
 			"start": ["Juguemos una partida larga.", "Mucha suerte. De verdad."],
 			"capture": ["Implacable.", "Un paso más cerca."],
-			"check": ["Jaque.", "Jaque. Sigue luchando."],
+			"check": ["Jaque. Aún queda partida.", "Jaque. Sigue luchando."],
 			"win": ["Gracias. Luchaste hasta el final.", "Buena partida. No hay nada de qué avergonzarse."],
 			"lose": ["Increíble. Una partida de nivel mundial.", "Me has dejado sin palabras. Juego brillante."]
 		}
@@ -236,7 +236,7 @@
 			"capture": ["Material ganado.", "La evaluación mejora."],
 			"check": ["Jaque. Evaluando tus respuestas.", "Jaque. Quedan pocas jugadas legales."],
 			"win": ["Partida completada. Buena resistencia.", "Resultado registrado. Gracias por jugar."],
-			"lose": ["Inesperado. Recalculando todo.", "Error en mi evaluación. Bien jugado."]
+			"lose": ["Inesperado. Recalculando todo.", "Error en mi evaluación. Jugaste mejor."]
 		}
 	},
 	"3000": {
@@ -246,7 +246,7 @@
 			"capture": ["Óptimo.", "Previsto."],
 			"check": ["Jaque. Secuencia forzada encontrada.", "Jaque."],
 			"win": ["Resultado según lo previsto.", "Fin de la partida. Resististe admirablemente."],
-			"lose": ["Imposible. Y sin embargo.", "Anomalía detectada. Enhorabuena."]
+			"lose": ["Derrota registrada. No vi esa línea.", "Anomalía detectada. Enhorabuena."]
 		}
 	},
 	"3100": {
@@ -263,10 +263,10 @@
 		"bio": "Motor a máxima potencia, sin límites. Ganarle sería una historia para contar.",
 		"lines": {
 			"start": ["Máxima potencia. Sin límites. Buena suerte.", "Cada jugada, la mejor jugada. Comienza."],
-			"capture": ["Inevitable.", "El material es solo el principio."],
-			"check": ["Jaque.", "Jaque. La búsqueda llega más hondo de lo que crees."],
+			"capture": ["Inevitable.", "Otra pieza fuera del tablero."],
+			"check": ["Jaque.", "Jaque. Cada respuesta ya está calculada."],
 			"win": ["Lo esperado. Gracias por intentarlo.", "La máxima potencia vuelve a ganar."],
-			"lose": ["Le ganaste a la máxima potencia. Haz una captura de pantalla.", "Sin precedentes. Muy bien jugado, de verdad."]
+			"lose": ["Le ganaste a la máxima potencia. Haz una captura de pantalla.", "Sin precedentes. Recuerda esta partida."]
 		}
 	}
 }

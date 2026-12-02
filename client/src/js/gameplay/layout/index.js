@@ -15,6 +15,7 @@ const { images } = require("../images/index.js"); // THE LOADED IMAGES BY IMAGE 
 const { tableShdw, boardImg, boardShdw, rawBoardImg } = require("../sprites/index.js"); // IMAGE NUMBERS
 const { placeMoveList } = require("../movelist/index.js"); // MOVES THE MOVE LIST PANEL TO THE FREE SPACE NEXT TO THE BOARD
 const { placeEvalBar } = require("../analysis/index.js"); // PUTS THE EVALUATION BAR BESIDE THE BOARD
+const { placeClocks } = require("../clock/index.js"); // PUTS THE CHESS CLOCKS ABOVE & BELOW THE BOARD
 const { drawBoard } = require("../renderer/index.js"); // DRAWS THE BOARD THAT'S ON (2D OR 3D)
 
 const xBoardShadowRatio = 0.985; // NUDGES THE SQUARES RIGHT A LITTLE TO LINE UP WITH THE BOARD IMAGE
@@ -123,6 +124,7 @@ export function renderBoard() {
 	game.yPieceOffset = bh / 4.25;
 	placeMoveList(xBoardStart, yBoardStart, boardHeight);
 	placeEvalBar(xBoardStart, yBoardStart, boardHeight);
+	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
 
 	const onBoard = (tile) => Math.min(Math.max(tile, 0), 7); // A DRAGGED PIECE STAYS ON THE BOARD: THE EDGE SQUARE NEAREST THE MOUSE
 	let clickX = onBoard(game.tileX) * game.tileWidth; // SQUARE UNDER THE MOUSE IN PIXELS

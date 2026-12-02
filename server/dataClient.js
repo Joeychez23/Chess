@@ -222,9 +222,19 @@ function retrieveGame(gameId, consistent) {
  * friend game)
  * @param  {[array]} move [[from, to]]
  * @param  {[string]} promotion ["q", "r", "b" or "n", left out for any other move]
+ * @param  {[number]} lagMs [a timed game's measured round trip in ms, given back on the clock; 0 or left out = not sent]
+ * @return {[object]} response [{ status, game_data, message }, { status: 200, game_data (closed), timed_out: true } when the mover's flag fell]
  */
-function saveMove(gameId, move, promotion) {
-	return call("POST", `/games/${pathId(gameId)}/move`, { from: move[0], to: move[1], promotion: promotion || undefined });
+function saveMove(gameId, move, promotion, lagMs) {
+	return call("POST", `/games/${pathId(gameId)}/move`, { from: move[0], to: move[1], promotion: promotion || undefined, lag_ms: lagMs || undefined });
+}
+
+/**
+ * @description Closes a timed game whose flag fell (the chess server's timer), for no player
+ * @return {[object]} response [{ status, game_data, timed_out: true } when this closed it, otherwise the game as it is]
+ */
+function flagGame(gameId) {
+	return context.exit(() => call("POST", `/games/${pathId(gameId)}/flag`));
 }
 
 /**
@@ -399,7 +409,7 @@ function saveCardsState(gameId, version, state, extra) {
 
 /**
  * @description The requester invites a friend, a PENDING game. The names come from the usernames, else the screennames.
- * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators }], the data service makes the
+ * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators, time_control }], the data service makes the
  * game id
  */
 function invite(details) {
@@ -418,7 +428,7 @@ function accept(gameId, replaceCurrent) {
 
 /**
  * @description The requester makes a challenge link, a PENDING game with the other seat empty
- * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators }], the data service makes the game id
+ * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators, time_control }], the data service makes the game id
  */
 function challenge(details) {
 	return call("POST", "/games/challenge", details);
@@ -522,6 +532,73 @@ function endSession(refreshToken) {
  */
 function retrieveUser(consistent) {
 	return call("GET", `/users/me${consistent ? "?consistent=true" : ""}`);
+}
+
+/**
+ * @description Makes the online game of two matched players (#86), for no player: only the chess server pairs
+ * @param  {[array]} players [two player ids]
+ * @param  {[object]} timeControl [one of TIME_CONTROLS]
+ * @return {[object]} response [{ status: 200, game_data } | 409 with busy: [ids in a friend game] | 403 with blocked: true | 400 | 404]
+ */
+function matchGame(players, timeControl) {
+	return context.exit(() => call("POST", "/games/match", { players, time_control: timeControl }));
+}
+
+/**
+ * @description Saves a finished game's review (#91), for no player: only the chess server makes one. Written once, a second save gets the first
+ * @param  {[string]} gameId
+ * @param  {[object]} review [buildReview's answer (utils/review.js)]
+ * @return {[object]} response [{ status: 200, review } | 400 | 404 | 409 the game isn't over]
+ */
+function saveReview(gameId, review) {
+	return context.exit(() => call("POST", `/games/${pathId(gameId)}/review`, { review }));
+}
+
+/**
+ * @description A cached opening explorer answer (a chess server call, no player)
+ * @param  {[string]} key [utils/explorer.js explorerKey()]
+ * @return {[object]} response [{ status: 200, data } | { status: 404 }]
+ */
+function loadExplorer(key) {
+	return context.exit(() => call("GET", `/explorer/${pathId(key)}`));
+}
+
+/**
+ * @description Caches an opening explorer answer for 30 days (a chess server call, no player)
+ * @param  {[string]} key [utils/explorer.js explorerKey()]
+ * @param  {[object]} data [utils/explorer.js trimAnswer()]
+ * @return {[object]} response [{ status: 200 } | 400]
+ */
+function saveExplorer(key, data) {
+	return context.exit(() => call("PUT", `/explorer/${pathId(key)}`, { data }));
+}
+
+/**
+ * @description The next puzzle near the requester's puzzle rating, for a signed in player or a guest
+ * @param  {[string]} theme [one of the themes, undefined for any]
+ * @return {[object]} response [{ status: 200, puzzle (with its moves), rated, puzzle_rating ({ rating, rd, vol, attempts } | null) } | 400 | 404]
+ */
+function nextPuzzle(theme) {
+	return call("POST", "/puzzles/next", { theme });
+}
+
+/**
+ * @description A puzzle with its solution, to check a move against (a chess server call, no player)
+ * @param  {[string]} puzzleId
+ * @return {[object]} response [{ status: 200, puzzle } | 400 | 404]
+ */
+function loadPuzzle(puzzleId) {
+	return context.exit(() => call("GET", `/puzzles/${pathId(puzzleId)}`));
+}
+
+/**
+ * @description Saves the signed in player's result on a puzzle, rated once per puzzle by the data service
+ * @param  {[string]} puzzleId
+ * @param  {[boolean]} solved
+ * @return {[object]} response [{ status: 200, counted: true, rating: { before, after } } | { status: 200, counted: false } | 4xx]
+ */
+function savePuzzleResult(puzzleId, solved) {
+	return call("POST", `/puzzles/${pathId(puzzleId)}/result`, { solved });
 }
 
 /**
@@ -699,6 +776,7 @@ module.exports = {
 	endSession,
 	retrieveGame,
 	saveMove,
+	flagGame,
 	saveAiMove,
 	takeback,
 	declineTakeback,
@@ -729,6 +807,13 @@ module.exports = {
 	cancelRematch,
 	retrieveUser,
 	myGames,
+	matchGame,
+	saveReview,
+	loadExplorer,
+	saveExplorer,
+	nextPuzzle,
+	loadPuzzle,
+	savePuzzleResult,
 	updateUserSettings,
 	claimUsername,
 	deleteUser,

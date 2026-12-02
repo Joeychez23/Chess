@@ -44,6 +44,19 @@ test("the finished-games reason uses reasonLine, first letter upper case; the ra
 	assert.match(body("listFinishedGames"), /reasonText\(game\.reason\)/);
 });
 
+test("an aborted finished game reads Aborted once, with no Draw and no repeated reason", () => {
+	const node = () => { const parts = {}; return { set innerHTML(v) {}, querySelector: (q) => (parts[q] ||= {}), parts }; };
+	const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
+	const document = { createElement: () => ({ ...node(), append(child) { this.child = child; } }) };
+	const abortLine = (r) => (r == "abort" ? "Game aborted" : reasonLine(r));
+	const reasonTextOf = (r) => new Function("reasonLine", "reason", "t", body("reasonText"))(abortLine, r, t);
+	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", body("listFinishedGames"))(
+		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonTextOf, () => "You play white", t);
+	const link = finishedList.rows[0].child;
+	assert.equal(link.parts[".label"].innerText, "Aborted");
+	assert.equal(link.parts[".gameInfo"].innerText, "vs Bob // You play white");
+});
+
 async function press(response, confirm = true, open = "g1") {
 	const calls = [];
 	const cardsNote = { innerText: "before" }, optNewCardsBtn = { innerText: "Forfeit & start" };

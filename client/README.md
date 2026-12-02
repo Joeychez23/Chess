@@ -75,9 +75,14 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 
 | Url | Page |
 | --- | --- |
-| `/` | Signed in: `home.html`, the Play the AI, Play a friend, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
+| `/` | Signed in: `home.html`, the Play the AI, Play a friend, Play online, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
+| `/replay/:gameId?review=1` | The replay with the game review started at once. Review is also on Home's finished games and in the game-over menu |
+| `/analysis` | Anyone, guests too: `analysis.html`, a free board (play.html's board) where both sides move, the stepper steps the line, a form loads a FEN or PGN, and Stockfish runs in the browser (nothing is sent or saved). 2D only for now |
+| `/analysis/:gameId` | A signed-in player's finished game on the analysis board, from Replay's Analyze link, at the move Replay was on. A game that's still going opens `/play/:gameId`, an invite goes to `/`, signed out goes through `/api/auth/resume` and comes back |
+| Opening explorer | `/analysis` and `/replay/:gameId` have an Opening explorer box (a `details`) in the move list panel: the moves played from the position shown, Lichess or Masters. On the analysis board a clicked move is played; on a replay only the game's own next move is a button |
+| `/puzzles` | Anyone, guests too: `puzzles.html`, the 2D board (`gameplay/puzzle/`) with a puzzle panel in the move list: what to do now, the puzzle rating (a guest's solved and failed counts instead), See the move, Next puzzle and a theme list of 12 (`?theme=` in the address). The opponent's first move slides in, then each move is sent to the chess server, which checks it and answers with the reply, so the browser never holds the solution. A guest's counts and their last 200 puzzle ids are in `localStorage` (`PUZZLE_PROGRESS`). Home and the profile show the player's puzzle rating ("Puzzle rating // 1480?", with a ? while it is provisional) |
 | `/watch/:gameId` | Signed in: a friend game someone else is playing, on the read-only board from white's side (play.html with `READ_ONLY` and `WATCH`, `gameplay/watch/`). It follows the game over the socket (`watchGame()`): one new move slides in, anything else is set at once, the result shows when it ends and a rematch moves the page to the new game. A player of the game is sent to `/play/:gameId`. A game that can't be watched (an AI or Chess Cards game, an invite, spectators turned off, or a game that ended more than 10 minutes ago) says so. The game menu's Copy Watch Link, the friends list's and a profile's Watch, and `/live` link here |
 | `/live` | Signed in: `live.html`, up to 50 friend games being played that can be watched, newest move first, each a link to `/watch/:gameId`. Signed out: sign in first, then back here |
 | `/reports` | An admin (a player id in the server's `ADMIN_PLAYER_IDS`): `reports.html`, the newest 100 reported messages and players with the messages around each. Anyone else is sent Home. No menu links to it. |
@@ -86,6 +91,7 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
 | `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
+| `/licenses` | Anyone: `licenses.html`, Stockfish's GPL v3, the engine files the analysis page serves, links to their sources and the libraries' licenses |
 | `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from every menu and the login and signup pages |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
 
@@ -152,11 +158,21 @@ Mate beats check, and check beats a capture. While it is the bot's turn the idle
 
 To add an expression: add its parts to `PARTS` if it needs new ones, add an entry to `FACES` (`colour`, `frames`, and `loop` or `then`), and return its name from `faceFor()` for the event it reacts to. The drawing code doesn't change. `client/test/monitor/faces.test.js` checks the table.
 
+## Themes
+
+A player picks a theme on the settings page (Theme box). It sets the pieces, the board, the table, the highlights, the 3D board and the site's colours together. The choice is kept in the browser (`chess_theme`) and on the account (`settings.theme`, `PUT /api/user/settings/theme`); Home and Settings line the two up the way the language does. The picker is on the signed-in settings page; a browser that never picked one shows Classic, and a stored choice stays after signing out. `client/src/js/gameplay/themes/index.js` holds the list (`THEMES`) and every rule below. Four themes are listed: Classic, Olympus (marble and patinated bronze, cloth knights, verde antico board, travertine table), Armory (steel and blackened iron, silver trim, limestone and slate board, flagstone table) and Club (all maple against all oxblood, bare horse knights, maple and rosewood board, oxblood leather table).
+
+- **Files.** Classic is today's `images/...`. A theme's file is the same path under `images/themes/<id>/`: `white-pieces/`, `black-pieces/`, `board/`, `chess-ui/`, and `3d/` (`blend/pieces.glb`, the six `pieces-*.webp`, `board.jpg`). Image numbers 0–51 and 58–87 follow the theme; the props (52–57) are always Classic's.
+- **Fallbacks.** A 2D file a theme lacks loads from Classic, one file at a time (the table behind the board is drawn as the theme's over Classic's). The 3D model and its six textures come from one theme or all from Classic, never mixed; `board.jpg` falls back on its own.
+- **Sizes.** Pieces 512×512 with the base centre at (256, 263) and 214 px per square; `chess-board.png` 2293×1938 and `raw-board.png` 1888×1588 (the squares are found from the difference); highlights 246×210; `pieces-w/b.webp` 2048²; the other textures and `board.jpg` 1024².
+- **Site colours.** `client/src/css/themes.css` sets the 11 colour variables of `nav.css` per theme on `html[data-theme="<id>"]`; every page calls `applySiteTheme()` right after `startErrorReports()`, which also sets the browser bar colour.
+- **Add a theme.** Upload its folder to S3 under `images/themes/<id>/`, add its palette block to `themes.css`, then add `{ id, label, frame3d }` to `THEMES` (and its label to `client/src/js/i18n/es/pages.json`).
+
 ## Layout
 
 ```text
 client/
-  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
+  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Play online (five clocks, search timer, Cancel), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
   src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
   src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
   src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
@@ -165,13 +181,14 @@ client/
   src/js/pages/login/signup.html  Signup markup: Create account, link to login, menu (Home), shares the login bundle
   src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), menu (Play the AI / Login/Signup)
   src/js/pages/play/play.html  Game menu markup, in groups (Resume / Hint, Takeback, Offer Draw, Type a Move, Monitor (3D, while the room's monitor is up) / Sound, Flip Board, Eval Bar, Download PGN / Forfeit or Restart or Rematch, Cancel / Home, Settings / Exit). At game over the Restart group moves under the result
-  webpack.config.js          One entry + HTML page each (home, guest, play, settings, login; signup shares login's entry), PWA manifest, dotenv, dev proxy (/api, /socket.io, pages)
+  webpack.config.js          One entry + HTML page each (home, guest, play, analysis, settings, login and the rest; signup shares login's entry, analysis.html is built from play.html's template, licenses.html uses the legal entry), PWA manifest, dotenv, dev proxy (/api, /socket.io, pages). The Stockfish files from the `stockfish` package (`stockfish-19(-single).js` / `.wasm`, `Copying.txt`) are emitted unchanged to `dist/engine/`, never minified (about 99 MB per `.wasm`)
   src/css/nav.css            The menu (3 line button, top right) on every page, plus the colors and fonts
   src/css/home.css           Home + guest homepage styles
   src/css/style.css          Play page layout (canvas), imported by pages/play
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, invites (send, accept, decline, cancel), friends (requests, Challenge fills the invite, Remove), color dropdowns, the open AI & friend games (Continue / forfeit)
+    home/online.js           Play online (#86): the five clock buttons, the search timer & Cancel, goes to /play/:gameId on matched, a message for busy / replaced / error, seeks again when the socket reconnects. With a friend game open the first press warns and the second forfeits it and searches
     guest/index.js           Guest homepage menu, re-ups an expired session, the guest's game board, Play AI / New game
     settings/index.js        Username (first pick goes Home), account info, saves the Default start settings, Delete my account (two presses, then logout)
     play/index.js            Finds the player + game (url or guest localStorage, a missing guest game is made as Random), starts renderCanvas()
@@ -181,8 +198,9 @@ client/
     utils/index.js           table background, showCurrentGame() / hideCurrentGame(), loadLevels(), colorText()
     utils/boardPicture.js    drawBoardPicture(): a still of a game's board, drawn like the play page
   src/js/auth/index.js       login() / logout() / getUser() / refresh() → server auth routes
-  src/js/socket/index.js     joinGame() / leaveGame(): friend game socket, watchGames(): Home's socket
+  src/js/socket/index.js     joinGame() / leaveGame(): friend game socket, watchGames(): Home's socket, startSeek() / cancelSeek(): Play online's search (seek, cancel-seek, matched, seek-ended)
   src/js/gameplay/
+    clock/                   Timed games' clocks (#85): rules.js (the text & countdown rules), index.js (two HTML elements over the board, yours at the bottom, tenths & a colour under 10 seconds, one low time beep)
     index.js                 renderCanvas() (sets up the canvas, starts once the sprites are in), startGame() (loads the game, joins a friend game, listeners), renderLoop() (runs on requestAnimationFrame, only while something changes)
     state/index.js           game: the state every gameplay file shares, plus the canvas, ctx & the chess.js boards
     images/index.js          preloadImages() / imageProgress(): loads the sprites into images[] (home, guest + play call it)
@@ -206,7 +224,25 @@ client/
     bots/say.js              Shows the bot beside the board (#botDisplay) & its lines
     renderer/index.js        Picks the 2D canvas or the 3D board (not on a phone, tablet or in remote-only mode yet: can3D(), the menu's View button says "3D touch in progress..." or "3D remote in progress..."). On 3D it keeps the pieces, camera side, highlights & the room's monitor (screen3D, setFace, syncMonitor3D) in step with the game
     monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
+    freeboard/line.js        The analysis board's line: every position from a start, the one shown, and what a played move, a FEN or a PGN does to it (no page state, never changed in place)
+    freeboard/board.js       The analysis board's moves: either side moves with chess.js on the line, the Analyze link's path (analysisLink), loading pasted text (no page state, the tests run it on stubs)
+    freeboard/index.js       Runs board.js on the page's modules: the stepper, the load form and its message, the move sound
+    freeboard/enginePanel.js The engine's panel: score, depth, eval bar, the best-move arrow and the top 3 lines in SAN (a click plays one's first move), Stop / Go, stops on a hidden tab (panelView & lineStep decide, createEnginePanel puts it on the page)
+    engine/uci.js            The UCI text sent to Stockfish and the info / bestmove lines read back, scores from White's side, a line's moves in SAN (no DOM, no worker)
+    engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), the single-threaded one to depth 22
+    pages/analysis/index.js  The analysis page's entry: requires the engine files so webpack emits them, starts freeboard
+    pages/analysis/index.js
+    pages/legal/licenses.html  The /licenses page (English and Spanish)
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
+    review/index.js          The game review (/replay/:gameId, Review): asks the chess server every 2 seconds until the review is made, shows the progress, then labels the move list, fills the eval bar, draws the engine's best move and the accuracy
+    review/view.js           The review's evaluation graph (click to jump to a move) and each side's accuracy with its inaccuracies, mistakes and blunders
+    explorer/view.js         The opening explorer's pure functions: the move rows, the white / draw / black bar, the credit line "Opening data from Lichess"
+    explorer/index.js        The Opening explorer panel: asks the chess server only while open, 300 ms after the board stops on a position; a clicked move is played (analysis) or steps forward (replay)
+    explorer/page.js         Puts the panel on the analysis and replay pages
+    puzzle/index.js          The puzzle panel (#puzzlePanel): status, the puzzle rating or a guest's counts, See the move, Next puzzle, the theme list; asks the chess server for the next puzzle and each move
+    puzzle/board.js          The puzzle board's moves: the first move slides in, each move is played on the line and sent, the answer slides the reply, solves, fails or puts the move back (no page state, the tests run it on stubs)
+    puzzle/rules.js          Puzzle rules with no DOM: UCI to a move, the player's side, a guest's progress in localStorage
+    pages/puzzles/index.js   The puzzles page's entry (/puzzles): asks for the first puzzle, then starts the board and the panel
     replay/positions.js      Every position of a game with its facing (the server's faceMove), move labels, facePair, stepPlan (no page state, the server tests run it)
     replay/keys.js           replayKeyAction(): what a key does in the replay (no page state, the server tests run it)
     monitor/data.js          Its pure part: actionsFrom(), resultText(), trimScores(), plyOf(), startPlyFor(). No DOM, tested in client/test

@@ -1,0 +1,60 @@
+/*
+ *  game.review.js  --  data service
+ *	Game Routes: game review
+ *  The chess server's finished review of a closed game, saved once on the game. Only the chess server calls it (signed, no player)
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+
+const { retrieveGame, saveReview } = require("../../db/index.js");
+const { refuse } = require("../../utils/refuse.js");
+
+// A 400 ply review is about 30000 characters
+const REVIEW_LENGTH = 100000;
+
+/* ---------------------------------------------------------------- */
+// Save Review (POST)
+/* ---------------------------------------------------------------- */
+/**
+ * @description Saves a closed game's review: one position per board (the start & after each move), one label per move.
+ * A game that already has a review keeps it & answers that one, so two saves at once both get the review that landed
+ * @param  {[string]} req.params.gameId [game id]
+ * @param  {[object]} req.body [{ review: { version: 1, positions, labels, white, black } }]
+ * @return {[object]} response [{ status: 200, review (the saved one) } | 404 no game | 409 not closed | 400 a card game or "Invalid review"]
+ */
+async function saveReviewGame(req, res) {
+	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
+
+	const response = await retrieveGame(req.params.gameId, true);
+	// Game not found
+	if (!response.game_data) { return res.json(response); }
+	const gameData = response.game_data;
+	if (gameData.mode?.S == "cards") { return refuse(req, res, 400, "Not for a card game"); }
+	if (gameData.state?.S != "CLOSED") { return refuse(req, res, 409, "Game is not over"); }
+
+	const { review } = req.body || {};
+	if (!validReview(review, gameData.moves.S.length)) { return refuse(req, res, 400, "Invalid review"); }
+	if (gameData.review) { return res.json({ status: 200, review: gameData.review.S }); }
+
+	if (await saveReview(gameData, review)) { return res.json({ status: 200, review }); }
+	// Another save landed since the read
+	const latest = await retrieveGame(req.params.gameId, true);
+	if (!latest.game_data?.review) { return refuse(req, res, 409, "Game is not over"); } // The condition failed on the state, not on a review
+	return res.json({ status: 200, review: latest.game_data.review.S });
+}
+
+/**
+ * @description Whether a review fits the game: version 1, a position per board, a label per move, & small enough to store
+ * @param  {[object]} review [the body's review]
+ * @param  {[number]} plies [the game's moves]
+ * @return {[boolean]} valid
+ */
+function validReview(review, plies) {
+	return review?.version === 1 && Array.isArray(review.positions) && review.positions.length == plies + 1
+		&& Array.isArray(review.labels) && review.labels.length == plies && JSON.stringify(review).length <= REVIEW_LENGTH;
+}
+
+module.exports = { saveReviewGame };

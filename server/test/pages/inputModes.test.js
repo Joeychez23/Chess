@@ -39,3 +39,8 @@ test("a spectator's read-only board has no Download PGN, that's for the players"
 		assert.deepEqual(listeners, { ...READ_ONLY, pgn: false });
 	}
 });
+
+test("the analysis board moves both sides with the mouse and the move box, and has no game actions, prompts or PGN", () => {
+	assert.deepEqual(listenersFor({ freeBoard: true, remoteOnly: false, override: false }), { pointer: true, remoteKeys: false, menu: true, prompts: false, gameActions: false, moveBox: true, moveList: true, pgn: false });
+	assert.equal(listenersFor({ freeBoard: true, remoteOnly: true, override: false }).pointer, false, "remote-only mode still has no mouse");
+});

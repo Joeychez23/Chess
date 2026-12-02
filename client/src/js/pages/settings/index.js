@@ -1,8 +1,9 @@
 /*
  *  index.js  --  chess frontend
  *	Settings Page (/settings, signed in)
- *	Nine boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
+ *	Ten boxes: Username (what friends see, Home sends a player who has none here first), Account (the email you sign in with, games finished, Sign out),
  *	Default start settings (what Home's dropdowns start on), User Experience (Chess Cards' status display, cards/statusPref.js, & the chat setting),
+ *	Theme (the board & pieces, gameplay/themes: saved on this device & the account as soon as it's picked, with a picture of the start position),
  *	Notifications (email & push switches per event, each saved on tick, & this device's push on or off, notify/push.js), Friends (a link Home),
  *	Blocked players (each with Unblock), Closed games (a placeholder for now)
  *	and Delete my account (deletes the Auth0 login, forfeits & cancels everything, deletes the user_db row & frees the username, then signs out)
@@ -16,10 +17,13 @@
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THE SITE'S COLOURS BEFORE ANYTHING IS DRAWN (#153)
 const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js");
 const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
+const { THEMES, readTheme, storeTheme, syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
+const { drawBoardPicture, START_PICTURE_GAME } = require("../utils/boardPicture.js");
 const { pushState, turnOnPush, turnOffPush, removeThisDevice } = require("../../notify/push.js"); // THIS DEVICE'S PUSH: PERMISSION, THE WORKER & THE SUBSCRIPTION
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js), THE GAME LISTS & SAVED SETTINGS
@@ -45,6 +49,9 @@ const saveUxBtn = document.getElementById("saveUx");
 const uxNote = document.getElementById("uxNote"); // "SAVED", OR WHY IT WASN'T
 const chatSelect = document.getElementById("chatSetting"); // USER EXPERIENCE: CHAT ON, QUICK OR OFF, SAVED ON CHANGE
 const chatSettingNote = document.getElementById("chatSettingNote"); // "SAVED", OR WHY IT WASN'T
+const themeSelect = document.getElementById("themeSelect"); // THEME: ONE OPTION PER LISTED THEME, SAVED ON CHANGE
+const themePreview = document.getElementById("themePreview"); // THEME: A <figure> HOLDING THE START POSITION'S PICTURE
+const themeNote = document.getElementById("themeNote"); // "SAVED", OR WHY IT WASN'T KEPT
 const notifyBoxes = document.querySelectorAll("#notifyBox input[type=checkbox]"); // NOTIFICATIONS: ONE PER EVENT & CHANNEL, data-field IS THE SETTING, SAVED ON TICK
 const notifySettingNote = document.getElementById("notifySettingNote"); // "SAVED", OR WHY IT WASN'T
 const notifyEmail = document.getElementById("notifyEmail"); // "EMAIL GOES TO EMAIL; IT MUST BE VERIFIED"
@@ -63,6 +70,7 @@ const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD 
 
 let USERNAME = null; // THE PLAYER'S SAVED USERNAME, null UNTIL THEY PICK ONE
 let confirmDelete = false; // DELETE MY ACCOUNT NEEDS A SECOND PRESS
+let previewToken = 0; // THE NEWEST THEME PREVIEW, AN OLDER ONE THAT FINISHES LATE IS DROPPED
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
@@ -72,10 +80,12 @@ usernameForm.addEventListener("submit", handleSaveUsername); // SAVE BUTTON & EN
 saveSettingsBtn.addEventListener("click", handleSaveSettings);
 saveUxBtn.addEventListener("click", handleSaveUx);
 chatSelect.addEventListener("change", handleSaveChat);
+themeSelect.addEventListener("change", handleSaveTheme);
 notifyBoxes.forEach((box) => box.addEventListener("change", handleSaveNotify));
 notifyDeviceBtn.addEventListener("click", handleDevice);
 deleteDataBtn.addEventListener("click", handleDeleteData);
 
+showThemes();
 startSettings();
 
 /* ---------------------------------------------------------------- */
@@ -117,6 +127,13 @@ async function loadSettings(playerId, levelsLoaded) {
 	chatSelect.value = chatValue(gameData.settings.chat);
 	chatSelect.dataset.saved = chatSelect.value; // A REFUSED CHANGE GOES BACK TO IT
 	showNotify(notifyBoxes, gameData.settings);
+	syncTheme(gameData.settings.theme, saveTheme); // A NEW DEVICE TAKES THE ACCOUNT'S THEME AT ONCE (BEFORE ITS FIRST await); THE PAGE DOESN'T WAIT FOR THE ACCOUNT SAVE
+	const theme = readTheme();
+	if (themeSelect.value !== theme) { // THE SYNC GAVE THIS DEVICE THE ACCOUNT'S THEME
+		themeSelect.value = theme;
+		applySiteTheme();
+		showThemePreview(theme);
+	}
 }
 
 /**
@@ -139,7 +156,7 @@ function showUsername(screenname) {
 	if (USERNAME) { return usernameInput.value = USERNAME; }
 	usernameInput.value = suggestUsername(screenname);
 	settingsTitle.innerText = t("Pick a username");
-	settingsLead.innerText = t("Friends see it on your invites and games. Save it to start playing, you can change it here later.");
+	settingsLead.innerText = t("Friends see it on your invites and games. Save it to start playing. You can change it here later.");
 	usernameInput.focus();
 }
 
@@ -163,7 +180,7 @@ async function handleSaveUsername(e) {
 	const response = await saveUsername(USER_URL, usernameInput.value);
 	if (response?.status != 200) {
 		saveUsernameBtn.disabled = false;
-		return usernameNote.innerText = response?.status == 400 || response?.status == 409 ? tm(response.message) : t("Couldn't save, try again"); // TAKEN, RESERVED OR NOT 3 - 20 LETTERS
+		return usernameNote.innerText = response?.status == 400 || response?.status == 409 ? tm(response.message) : t("Couldn't save. Try again"); // TAKEN, RESERVED OR NOT 3 - 20 LETTERS
 	}
 	const firstName = !USERNAME;
 	USERNAME = response.username;
@@ -188,7 +205,7 @@ async function handleSaveSettings(e) {
 	saveSettingsBtn.disabled = true; // ONE SAVE PER PRESS
 	settingsNote.innerText = "";
 	const response = await saveSettings(USER_URL, { ai_level: aiLevelSelect.value, ai_color: aiColorSelect.value, friend_color: friendColorSelect.value });
-	settingsNote.innerText = response?.status == 200 ? t("Saved. Home starts on these now.") : t("Couldn't save, try again");
+	settingsNote.innerText = response?.status == 200 ? t("Saved. Home starts on these now.") : t("Couldn't save. Try again");
 	saveSettingsBtn.disabled = false;
 }
 
@@ -204,7 +221,7 @@ async function handleSaveUx(e) {
 	saveUxBtn.disabled = true; // ONE SAVE PER PRESS
 	uxNote.innerText = "";
 	const response = await request(`${USER_URL}/settings/status-display`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status_display: statusDisplaySelect.value }) });
-	uxNote.innerText = response?.status == 200 ? t("Saved. Your next card game shows it.") : response?.status == 429 ? t("Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes.") : t("Couldn't save, try again"); // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
+	uxNote.innerText = response?.status == 200 ? t("Saved. Your next card game shows it.") : response?.status == 429 ? t("Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes.") : t("Couldn't save. Try again"); // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
 	saveUxBtn.disabled = false;
 }
 
@@ -221,10 +238,65 @@ async function handleSaveChat() {
 		chatSettingNote.innerText = t("Saved. Your games use it now.");
 	} else {
 		chatSelect.value = chatSelect.dataset.saved || "on";
-		chatSettingNote.innerText = response?.status == 429 ? t("Too many changes. Try again in a few minutes.") : t("Couldn't save, try again");
+		chatSettingNote.innerText = response?.status == 429 ? t("Too many changes. Try again in a few minutes.") : t("Couldn't save. Try again");
 	}
 	chatSelect.dataset.saved = chatSelect.value;
 	chatSelect.disabled = false;
+}
+
+/* ---------------------------------------------------------------- */
+// Theme
+/* ---------------------------------------------------------------- */
+/**
+ * @description Fills the theme select from the listed themes, on this device's choice, & draws its preview
+ */
+function showThemes() {
+	for (const theme of THEMES) {
+		const option = document.createElement("option");
+		option.value = theme.id;
+		option.textContent = t(theme.label);
+		themeSelect.append(option);
+	}
+	themeSelect.value = readTheme();
+	showThemePreview(themeSelect.value);
+}
+
+/**
+ * @description Draws the start position in a theme into a fresh canvas & shows it, unless a newer preview was asked for meanwhile
+ * @param  {[string]} theme [a listed theme id]
+ */
+async function showThemePreview(theme) {
+	const token = ++previewToken;
+	const canvas = document.createElement("canvas");
+	try { await drawBoardPicture(canvas, START_PICTURE_GAME, theme); } catch (err) { return console.log(err); } // AN IMAGE DIDN'T LOAD, THE OLD PICTURE STAYS
+	if (token === previewToken) { themePreview.replaceChildren(canvas); }
+}
+
+/**
+ * @description Saves the account's theme (PUT /api/user/settings/theme), only that field
+ * @param  {[string]} theme [a theme id]
+ * @return {[Promise]} response [{ status, theme, message }, or null when there was no answer]
+ */
+function saveTheme(theme) {
+	return request(`${USER_URL}/settings/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme }) });
+}
+
+/**
+ * @description Keeps a picked theme on this device, recolours the page, redraws the preview, then saves it to the account. A refused account save keeps the device's choice
+ */
+async function handleSaveTheme() {
+	const theme = themeSelect.value;
+	const kept = storeTheme(theme);
+	applySiteTheme();
+	showThemePreview(theme);
+	themeSelect.disabled = true; // ONE SAVE AT A TIME, LIKE THE CHAT SELECT, SO THE NOTES ARRIVE IN ORDER
+	themeNote.textContent = "";
+	const response = await saveTheme(theme);
+	themeSelect.disabled = false;
+	themeNote.textContent = !kept ? t("This browser can't keep it (storage is blocked).")
+		: response?.status == 200 ? t("Saved. Your next game uses it.")
+		: response?.status == 429 ? t("Too many changes. Try again in a few minutes.")
+		: t("Saved on this device. Couldn't save it to your account. Try again.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -263,7 +335,7 @@ async function handleSaveNotify(e) {
 		notifySettingNote.textContent = t("Saved.");
 	} else {
 		box.checked = !checked;
-		notifySettingNote.textContent = response?.status === 429 ? t("Too many changes. Try again in a few minutes.") : response?.status === 400 && response.message ? tm(response.message) : t("Couldn't save, try again");
+		notifySettingNote.textContent = response?.status === 429 ? t("Too many changes. Try again in a few minutes.") : response?.status === 400 && response.message ? tm(response.message) : t("Couldn't save. Try again");
 	}
 	box.disabled = false;
 }
@@ -293,7 +365,7 @@ async function handleDevice() {
 	notifyDeviceNote.textContent = "";
 	const state = await changing.catch(() => notifyDeviceBtn.dataset.state);
 	showDevice(state);
-	notifyDeviceNote.textContent = state === "on" ? (turningOff ? t("Couldn't turn them off, try again") : t("On for this device.")) : state === "off" ? (turningOff ? t("Off for this device.") : t("Couldn't turn them on, try again")) : "";
+	notifyDeviceNote.textContent = state === "on" ? (turningOff ? t("Couldn't turn them off. Try again") : t("On for this device.")) : state === "off" ? (turningOff ? t("Off for this device.") : t("Couldn't turn them on. Try again")) : "";
 	notifyDeviceBtn.disabled = false;
 }
 
@@ -376,7 +448,7 @@ async function handleDeleteData(e) {
 	if (response?.status != 200) {
 		deleteDataBtn.disabled = false;
 		deleteDataBtn.innerText = t("Delete my account");
-		return deleteNote.innerText = t("Couldn't delete your account, try again");
+		return deleteNote.innerText = t("Couldn't delete your account. Try again");
 	}
 	await removeThisDevice(); // THE NEXT PLAYER ON THIS DEVICE DOESN'T GET THIS ACCOUNT'S PUSH, 2 SECONDS AT MOST
 	auth.logout(); // POST /api/auth/logout, THEN THE GUEST PAGE

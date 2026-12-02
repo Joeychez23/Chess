@@ -158,3 +158,32 @@ resource "aws_dynamodb_table" "report_table" {
     enabled = true
   }
 }
+
+# ---------------------------------------------------------------- #
+# Puzzle Table (puzzles, their bands and players' attempts, #134)
+# ---------------------------------------------------------------- #
+# p#<id> / p: A PUZZLE. b#<band>[#<theme>] / <8 hex>: A POINTER TO PICK ONE NEAR A RATING. u#<user_id> / <puzzle id>: AN ATTEMPT
+resource "aws_dynamodb_table" "puzzle_table" {
+  name         = "puzzle_db"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+  range_key    = "sk"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  attribute {
+    name = "sk"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true # HOLDS PLAYERS' ATTEMPTS, TERRAFORM WILL REFUSE TO DELETE OR REPLACE IT
+  }
+}

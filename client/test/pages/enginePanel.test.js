@@ -1,0 +1,267 @@
+/*
+ *  enginePanel.test.js  --  chess frontend tests
+ *	The analysis board's engine panel (gameplay/freeboard/enginePanel.js on stubs): each position goes to the engine, its answer fills
+ *	the score, depth, bar, arrow & lines, Stop / Go & a hidden tab stop it, a finished position or a failed engine says so
+ *
+ */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { createEnginePanel, lineStep } = require("../../src/js/gameplay/freeboard/enginePanel.js");
+const { newLine, lineFromMoves, playMove } = require("../../src/js/gameplay/freeboard/line.js");
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+const focused = { at: null }; // THE STUB DOCUMENT'S activeElement
+
+/** A stub element: text, hidden, disabled, attributes & click listeners */
+function element() {
+	const listeners = [];
+	return {
+		textContent: "", hidden: false, disabled: false,
+		addEventListener(type, fn) { listeners.push(fn); },
+		click() { listeners.forEach((fn) => fn({ preventDefault() { } })); },
+		focus() { focused.at = this; },
+	};
+}
+
+/** A panel on a fake engine that records analyze / stop & lets the test send its updates */
+function panel(line = newLine()) {
+	const calls = { analyze: [], stop: 0, played: [], eval: [], barHidden: 0 };
+	let onUpdate = null;
+	const handlers = [];
+	const visibility = [];
+	const doc = { hidden: false, get activeElement() { return focused.at; }, addEventListener(type, fn) { if (type == "visibilitychange") { visibility.push(fn); } } };
+	const game = { engineArrow: ["a2", "a3"], refresh: false };
+	const els = { score: element(), depth: element(), toggle: element(), lines: [element(), element(), element()] };
+	let current = line;
+	createEnginePanel({
+		makeEngine(options) {
+			onUpdate = options.onUpdate;
+			return { analyze(fen) { calls.analyze.push(fen); }, stop() { calls.stop++; } };
+		},
+		currentLine: () => current,
+		onLineChange(handler) { handlers.push(handler); },
+		playLineMove(move) { calls.played.push(move); return true; },
+		showLocalEval(chance) { calls.eval.push(chance); },
+		hideBar() { calls.barHidden++; },
+		game, els, doc, t: (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]),
+	});
+	const change = (next) => { current = next; handlers.forEach((fn) => fn(next)); };
+	const send = (update) => onUpdate(update);
+	const setHidden = (hidden) => { doc.hidden = hidden; visibility.forEach((fn) => fn()); };
+	return { calls, game, els, change, send, setHidden, fen: () => current.positions[current.index].fen };
+}
+
+const THREE = [
+	{ score: { cp: 34 }, pv: ["e2e4", "e7e5", "g1f3"] },
+	{ score: { cp: 20 }, pv: ["d2d4", "d7d5"] },
+	{ score: { cp: 0 }, pv: ["g1f3"] },
+];
+
+test("a new position is sent to the engine and the old arrow goes", () => {
+	const { calls, game, change } = panel();
+	assert.deepEqual(calls.analyze, [START]);
+	game.engineArrow = ["e2", "e4"];
+	const next = playMove(newLine(), { from: "e2", to: "e4" });
+	change(next);
+	assert.equal(game.engineArrow, null);
+	assert.equal(calls.analyze.at(-1), next.positions[1].fen);
+});
+
+test("an answer for the board's position fills the score, depth, bar, arrow and three lines", () => {
+	const { calls, game, els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	assert.equal(els.score.textContent, "+0.34");
+	assert.equal(els.depth.textContent, "Depth 18/22");
+	assert.deepEqual(calls.eval.at(-1), 53);
+	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
+	assert.equal(game.refresh, true);
+	assert.deepEqual(els.lines.map((b) => b.textContent), ["+0.34 e4 e5 Nf3", "+0.20 d4 d5", "0.00 Nf3"]);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [false, false, false]);
+	assert.equal(els.toggle.textContent, "Stop");
+});
+
+test("an answer for another position changes nothing", () => {
+	const { calls, game, els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	send({ status: "thinking", fen: "8/8/8/8/8/8/4K3/k7 w - - 0 1", depth: 20, lines: [{ score: { cp: -900 }, pv: ["e2e3"] }] });
+	assert.equal(els.score.textContent, "+0.34");
+	assert.equal(els.depth.textContent, "Depth 18/22");
+	assert.deepEqual(calls.eval, [null, 53]);
+	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
+});
+
+test("black to move with a White-side score of -50 shows -0.50 and fills under half", () => {
+	const line = playMove(newLine(), { from: "e2", to: "e4" });
+	const { calls, els, send, fen } = panel(line);
+	send({ status: "thinking", fen: fen(), depth: 12, lines: [{ score: { cp: -50 }, pv: ["e7e5"] }] });
+	assert.equal(els.score.textContent, "-0.50");
+	assert.ok(calls.eval.at(-1) < 50);
+});
+
+test("a position that is over stops the engine and says so", () => {
+	const mate = lineFromMoves(["f3", "e5", "g4", "Qh4#"]);
+	const { calls, els, change } = panel();
+	const before = calls.analyze.length;
+	change(mate);
+	assert.equal(calls.stop, 1);
+	assert.equal(calls.analyze.length, before);
+	assert.equal(els.score.textContent, "Game over");
+	assert.equal(els.toggle.disabled, true);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	const atStart = panel(mate);
+	assert.deepEqual(atStart.calls.analyze, [], "a board that starts on a finished position never asks");
+});
+
+test("clicking a line plays its first move", () => {
+	const { calls, els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	els.lines[0].click();
+	assert.deepEqual(calls.played, [{ from: "e2", to: "e4", promotion: undefined }]);
+});
+
+test("Stop stops, Go asks again", () => {
+	const { calls, els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 5, lines: THREE });
+	els.toggle.click();
+	assert.equal(calls.stop, 1);
+	send({ status: "stopped", fen: START, depth: 5, lines: THREE });
+	assert.equal(els.toggle.textContent, "Go");
+	els.toggle.click();
+	assert.deepEqual(calls.analyze, [START, START]);
+	send({ status: "done", fen: START, depth: 22, lines: THREE });
+	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("a hidden tab stops the engine and a shown one asks again", () => {
+	const { calls, setHidden } = panel();
+	setHidden(true);
+	assert.equal(calls.stop, 1);
+	setHidden(false);
+	assert.deepEqual(calls.analyze, [START, START]);
+});
+
+test("an engine that failed leaves a message and no controls", () => {
+	const { calls, els, send } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	assert.equal(els.score.textContent, "Loading engine…");
+	send({ status: "failed", fen: START, depth: 0, lines: [] });
+	assert.equal(els.score.textContent, "The engine isn't available in this browser.");
+	assert.equal(els.toggle.hidden, true);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	assert.equal(calls.barHidden, 1);
+});
+
+test("fewer than three legal moves show fewer lines", () => {
+	const { els, send } = panel();
+	send({ status: "done", fen: START, depth: 22, lines: [THREE[0]] });
+	assert.deepEqual(els.lines.map((b) => b.hidden), [false, true, true]);
+});
+
+const STALEMATE_FROM = "k7/8/2K5/8/8/8/8/1Q6 w - - 0 1"; // Qb6 STALEMATES
+
+test("a finished position gives the bar its result: White mates 100, Black mates 0, a draw 50", () => {
+	assert.deepEqual(lineStep(lineFromMoves(["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"]), true), { over: true, chance: 100 });
+	assert.deepEqual(lineStep(lineFromMoves(["f3", "e5", "g4", "Qh4#"]), true), { over: true, chance: 0 });
+	assert.deepEqual(lineStep(lineFromMoves(["Qb6"], STALEMATE_FROM), true), { over: true, chance: 50 });
+	assert.deepEqual(lineStep(newLine(), true), { analyze: START });
+});
+
+test("a finished position fills the bar with its result", () => {
+	const { calls, change } = panel();
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(calls.eval.at(-1), 0);
+});
+
+test("a new position clears the score and depth at once and marks the bar stale, on or off", () => {
+	const { calls, els, send, change } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(els.score.textContent, "");
+	assert.equal(els.depth.textContent, "");
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	assert.equal(calls.eval.at(-1), null, "null marks the bar stale");
+	const off = panel();
+	off.send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	off.els.toggle.click();
+	off.change(playMove(newLine(), { from: "d2", to: "d4" }));
+	assert.equal(off.els.score.textContent, "");
+	assert.equal(off.calls.eval.at(-1), null);
+});
+
+test("a move while the engine loads keeps the loading message", () => {
+	const { els, send, change } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(els.score.textContent, "Loading engine…");
+});
+
+test("Stop while the engine loads clears the loading message", () => {
+	const { els, send } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	els.toggle.click();
+	assert.equal(els.score.textContent, "");
+	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("a tab shown again while the engine is off keeps the stopped result", () => {
+	const { calls, els, send, setHidden } = panel();
+	send({ status: "thinking", fen: START, depth: 9, lines: THREE });
+	els.toggle.click();
+	send({ status: "stopped", fen: START, depth: 9, lines: THREE });
+	setHidden(true);
+	setHidden(false);
+	assert.deepEqual(calls.analyze, [START]);
+	assert.equal(els.score.textContent, "+0.34");
+	assert.equal(els.lines[0].hidden, false);
+});
+
+test("a line button that played its move hands focus to the toggle", () => {
+	const { els, send, change } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	els.lines[0].focus();
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(focused.at, els.toggle);
+});
+
+test("a best line with no legal moves leaves the bar stale", () => {
+	const { calls, send } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: [{ score: { cp: 300 }, pv: ["e2e5"] }] });
+	assert.equal(calls.eval.at(-1), null);
+});
+
+test("a step back from a finished position while the engine loads says it is loading, not game over", () => {
+	const { els, send, change } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	const mate = lineFromMoves(["f3", "e5", "g4", "Qh4#"]);
+	change(mate);
+	assert.equal(els.score.textContent, "Game over");
+	change({ ...mate, index: 2 });
+	assert.equal(els.score.textContent, "Loading engine…");
+	assert.equal(els.toggle.textContent, "Stop");
+	assert.equal(els.toggle.disabled, false);
+});
+
+test("Go after a Stop while the engine loads says it is loading again and offers Stop", () => {
+	const { calls, els, send } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	els.toggle.click();
+	els.toggle.click();
+	assert.deepEqual(calls.analyze, [START, START]);
+	assert.equal(els.score.textContent, "Loading engine…");
+	assert.equal(els.toggle.textContent, "Stop");
+	els.toggle.click();
+	assert.equal(calls.stop, 2, "the toggle still stops");
+	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("an endless search shows its depth without a limit", () => {
+	const { els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 31, lines: THREE, infinite: true });
+	assert.equal(els.depth.textContent, "Depth 31");
+	assert.equal(els.toggle.textContent, "Stop");
+	send({ status: "stopped", fen: START, depth: 31, lines: THREE, infinite: true });
+	assert.equal(els.depth.textContent, "Depth 31");
+	assert.equal(els.toggle.textContent, "Go");
+});

@@ -20,6 +20,7 @@ const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SE
 const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
+const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { watchStep, refetchOutcome } = require("./rules.js"); // SLIDE, JUMP OR NOTHING & WHETHER A FAILED FETCH TRIES AGAIN
 
 const RETRY_TIME = 5000; // A FAILED FETCH TRIES AGAIN AFTER THIS (ms)
@@ -39,6 +40,7 @@ let retry = null;
  */
 export function startWatch(response) {
 	shown = shownOf(response);
+	syncClocks(response);
 	if (response.state == "CLOSED") { showEnd(response); }
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
 	const nothing = function () { };
@@ -149,6 +151,7 @@ function show(fetched) {
 	setMoves(fetched.moves, fetched.start_params?.fen);
 	showOpening(fetched.opening);
 	shown = shownOf(fetched);
+	syncClocks(fetched);
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
 }
 

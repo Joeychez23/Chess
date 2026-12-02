@@ -70,6 +70,7 @@ async function inviteGame(req, res) {
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
 		spectators: params.spectators,
+		time_control: params.time_control,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
 
@@ -143,6 +144,7 @@ async function challengeGame(req, res) {
 		takebacks: params.takebacks,
 		days_per_move: params.days_per_move,
 		spectators: params.spectators,
+		time_control: params.time_control,
 	});
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
 

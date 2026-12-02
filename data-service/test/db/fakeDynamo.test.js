@@ -78,3 +78,18 @@ test("the username search still finds names by prefix, in name order", async () 
 		ProjectionExpression: "username", ExpressionAttributeValues: { ":search_group": { S: "al" }, ":prefix": { S: "al" } }, Limit: 10 });
 	assert.deepEqual(all.Items.map((item) => item.username.S), ["username#alfred", "username#alice", "username#alma"]);
 });
+
+test("a table with a range key: items by both keys, a query with no index from a sort key on, ascending, with the limit", async () => {
+	const item = (pk, sk) => connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: pk }, sk: { S: sk }, id: { S: `${pk}:${sk}` } } });
+	await item("b#1500", "c0000000"); await item("b#1500", "10000000"); await item("b#1500", "80000000"); await item("b#1500", "f0000000"); await item("b#1550", "90000000");
+	assert.equal((await connection.getItem({ TableName: "puzzle_db", Key: { pk: { S: "b#1500" }, sk: { S: "80000000" } } })).Item.id.S, "b#1500:80000000");
+	assert.ok(fakeDynamo.peek("puzzle_db", "b#1500/10000000"));
+	const page = await connection.query({ TableName: "puzzle_db", KeyConditionExpression: "pk = :pk AND sk >= :sk",
+		ExpressionAttributeValues: { ":pk": { S: "b#1500" }, ":sk": { S: "50000000" } }, Limit: 2 });
+	assert.deepEqual(page.Items, [{ pk: { S: "b#1500" }, sk: { S: "80000000" }, id: { S: "b#1500:80000000" } }, { pk: { S: "b#1500" }, sk: { S: "c0000000" }, id: { S: "b#1500:c0000000" } }]); // WHOLE ITEMS: NO ProjectionExpression
+	const all = await connection.query({ TableName: "puzzle_db", KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: "b#1500" } }, ProjectionExpression: "sk" });
+	assert.deepEqual(all.Items.map((found) => found.sk.S), ["10000000", "80000000", "c0000000", "f0000000"]);
+	await connection.deleteItem({ TableName: "puzzle_db", Key: { pk: { S: "b#1500" }, sk: { S: "80000000" } } });
+	assert.equal(fakeDynamo.peek("puzzle_db", "b#1500/80000000"), undefined);
+	assert.ok(fakeDynamo.peek("puzzle_db", "b#1550/90000000"));
+});

@@ -14,8 +14,11 @@ const path = require("path");
 const { readSessionUser } = require("../middleware/auth.js");
 const { retrieveGame, retrieveChallenge, retrieveUser } = require("../dataClient.js");
 const { returnPath } = require("./authController.js");
+const { ISOLATED } = require("../middleware/securityHeaders.js");
+const config = require("../config");
 
 const BUILD_DIR = path.join(__dirname, "../../client/dist"); // SAME FOLDER server/index.js SERVES THE BUNDLES FROM
+const NOT_CACHED = { cacheControl: false, lastModified: false, headers: { "Cache-Control": "no-store" } }; // sendPage. NO etag: EXPRESS 5 OVERWRITES IT WITH THE APP'S SETTING
 
 /* ---------------------------------------------------------------- */
 // Home Page
@@ -73,14 +76,42 @@ async function gamePage(req, res) {
  * Signed out (or the access token expired) -> /api/auth/resume, then back here. A game that's still going opens its live board
  * (/play/:gameId) & an invite goes Home. Whose game it is gets checked by the chess routes, a failed lookup still sends the page
  */
-async function replayPage(req, res) {
+function replayPage(req, res) { return finishedGamePage(req, res, "play.html"); }
+
+/**
+ * @description The checks /replay/:gameId & /analysis/:gameId share: signed out -> /api/auth/resume, then back; an invite -> Home;
+ * a game still going -> its live board; otherwise the page
+ */
+async function finishedGamePage(req, res, page) {
 	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null);
 	const gameData = response?.game_data;
 	if (gameData?.state == "PENDING") { return res.redirect("/"); }
 	if (gameData && (gameData.state || "OPEN") == "OPEN") { return res.redirect(`/play/${encodeURIComponent(req.params.gameId)}`); } // GAMES FROM BEFORE state ARE OPEN
-	return sendPage(res, "play.html");
+	return sendPage(res, page);
 }
+
+/* ---------------------------------------------------------------- */
+// Analysis Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /analysis -> the free-move analysis board, for anyone (the engine runs in the visitor's browser).
+ * /analysis/:gameId -> a signed in player's finished game on it, with the same checks as /replay/:gameId.
+ * With ANALYSIS_ISOLATED it is the only page with COEP: cross-origin isolated, it runs the threaded engine (#146)
+ */
+function analysisPage(req, res) {
+	if (config.analysisIsolated) { res.set(ISOLATED); }
+	if (!req.params.gameId) { return sendPage(res, "analysis.html"); }
+	return finishedGamePage(req, res, "analysis.html");
+}
+
+/* ---------------------------------------------------------------- */
+// Puzzles Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /puzzles -> puzzles.html, for anyone: a guest's puzzles are checked but not rated
+ */
+function puzzlesPage(req, res) { return sendPage(res, "puzzles.html"); }
 
 /* ---------------------------------------------------------------- */
 // Watch Page
@@ -140,21 +171,25 @@ function signupPage(req, res) {
 }
 
 /* ---------------------------------------------------------------- */
-// Privacy & Terms Pages
+// Privacy, Terms & Licenses Pages
 /* ---------------------------------------------------------------- */
 /**
- * @description /privacy & /terms -> the policies, for anyone: the App Store & players read them signed out
+ * @description /privacy, /terms & /licenses -> the policies & the open source licenses, for anyone: the App Store & players read them signed out
  */
 function privacyPage(req, res) { return sendPage(res, "privacy.html"); }
 function termsPage(req, res) { return sendPage(res, "terms.html"); }
+function licensesPage(req, res) { return sendPage(res, "licenses.html"); } // STOCKFISH'S GPL v3 & THE LIBRARIES' LICENSES
 function unsubscribePage(req, res) { return sendPage(res, "unsubscribe.html"); } // SIGNED OUT TOO: AN EMAIL'S LINK, ITS TOKEN IS IN ?t= (#123)
 
 /**
- * @description Sends a page from client/dist (max-age 0, so a new build shows up on the next load)
+ * @description Sends a page from client/dist (max-age 0, so a new build shows up on the next load). The analysis page is never
+ * stored or revalidated: a 304 would keep a cached copy's COEP after ANALYSIS_ISOLATED is turned off
  */
 function sendPage(res, page) {
-	return res.sendFile(path.join(BUILD_DIR, page));
+	if (page != "analysis.html") { return res.sendFile(path.join(BUILD_DIR, page)); }
+	for (const header of ["if-match", "if-unmodified-since", "if-none-match", "if-modified-since"]) { delete res.req.headers[header]; } // NEVER A 304 OR 412
+	return res.sendFile(path.join(BUILD_DIR, page), NOT_CACHED);
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };

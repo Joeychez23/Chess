@@ -7,6 +7,8 @@ import {
 
 import { updateShadow, disposePiece } from "./board/pieces.js";
 import { createSurroundings } from "./board/board.js";
+import { boardImages } from "./board/themeAssets.js";
+import { readTheme } from "../themes/index.js"; // THE PLAYER'S BOARD & PIECE THEME
 import { BAIZE_FOG } from "./materials.js";
 import { createRoom, turnRoom, disposeRoom } from "./room/room.js"; // The library around the board and its CRT monitor
 import { createCards } from "./cardTable/promotionCards.js"; // The promotion cards on the desk
@@ -287,7 +289,18 @@ export function mount(container, {
 		view.textureReady = true;
 		requestRender();
 	};
-	const boardTexture = new TextureLoader().load(BOARD_IMAGE, squaresIn, undefined, squaresIn);
+	// The theme's squares, else Classic's (board.jpg falls back on its own)
+	const boardUrls = boardImages(readTheme(), BOARD_IMAGE);
+	const boardFailed = function () {
+		boardUrls.shift();
+		if (!boardUrls.length) { return squaresIn(); }
+		new TextureLoader().load(boardUrls[0], function (loaded) {
+			boardTexture.image = loaded.image;
+			boardTexture.needsUpdate = true;
+			squaresIn();
+		}, undefined, boardFailed);
+	};
+	const boardTexture = new TextureLoader().load(boardUrls[0], squaresIn, undefined, boardFailed);
 	boardTexture.colorSpace = SRGBColorSpace; // Colors match the 2D board
 	boardTexture.minFilter = LinearMipmapLinearFilter;
 	boardTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8); // Sharp at the camera's low angle

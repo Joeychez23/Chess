@@ -22,10 +22,11 @@ function recordLine(totals) {
 
 /**
  * @description A finished game's result for the profile owner
- * @param  {[object]} game [{ winner: "w" | "b" | "draw", player_color: "w" | "b" }]
- * @return {[string]} word ["Won", "Lost" or "Draw"]
+ * @param  {[object]} game [{ winner: "w" | "b" | "draw", reason, player_color: "w" | "b" }]
+ * @return {[string]} word ["Won", "Lost", "Draw" or "Aborted" (winner "draw", reason "abort")]
  */
 function resultWord(game) {
+	if (game.reason == "abort") { return t("Aborted"); }
 	if (game.winner == "draw") { return t("Draw", {}, "result"); }
 	return game.winner == game.player_color ? t("Won") : t("Lost");
 }

@@ -9,6 +9,7 @@
  *  A spectator's board (/watch/:gameId, #104) joins the same room with "watch-game" (watchGame): it hears the same events & can't send any.
  *  The socket is only open while a friend game is on screen. Guests & AI games never open one.
  *  Home opens its own (watchGames) & gets "games" when an invite or friend game changes, "friends" when a friend request or friend does.
+ *  Play online seeks an opponent on Home's socket (startSeek / cancelSeek) & hears "matched" or "seek-ended" back.
  *
  */
 
@@ -17,7 +18,11 @@ const { othersEvent, catchesUpOnJoin } = require("../gameplay/watch/rules.js"); 
 
 let socket = null;
 let homeSocket = null; // Home's socket (watchGames)
+let seek = null; // Play online's search while it's on: { timeControl, handlers } (startSeek)
+let cancelled = null; // The search Cancel just ended: { handlers, at } (cancelSeek)
 const CHAT_ACK_TIME = 10000; // HOW LONG A CHAT MESSAGE WAITS FOR THE SERVER'S ANSWER (ms)
+const SEEK_ACK_TIME = 5000; // HOW LONG A SEEK WAITS FOR THE SERVER'S ANSWER (ms)
+const CANCEL_MATCH_TIME = 3000; // HOW LONG AFTER CANCEL A "matched" STILL OPENS THE GAME: THE SERVER HAD PAIRED THEM ALREADY (ms)
 
 /* ---------------------------------------------------------------- */
 // Join Game
@@ -65,12 +70,14 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 			if (joined) { // Reconnected: the opponent may have moved or forfeited while this page was offline
 				handlers.chatRejoined?.(); // And chatted
 				// The ends that come without a move
-				const endedWithoutMove = response.reason == "forfeit" || response.reason == "agreement" || response.reason == "timeout";
+				const endedWithoutMove = response.reason == "forfeit" || response.reason == "agreement" || response.reason == "timeout" || response.reason == "abort";
 				if (response.state == "CLOSED" && endedWithoutMove) { handlers.gameOver(response); }
 			}
 			joined = true;
 		});
 	});
+
+	gameSocket.on("rtt", (ack) => { if (typeof ack == "function") { ack(); } }); // The server measures the round trip of a timed game's moves (#128)
 
 	gameSocket.on("move", function (data) {
 		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.move(); }
@@ -211,10 +218,24 @@ export function watchGames(handler) {
 		refreshed = false;
 		if (connected) { redrawSoon(); } // Reconnected, something may have changed while offline
 		connected = true;
+		if (seek) { sendSeek(); } // The server drops a search when its socket goes
 	});
 
 	gamesSocket.on("games", redrawSoon);
 	gamesSocket.on("friends", redrawSoon);
+
+	gamesSocket.on("matched", function (data) { // A tab that isn't searching ignores it, unless it cancelled just now
+		const searching = seek || (cancelled && Date.now() - cancelled.at <= CANCEL_MATCH_TIME ? cancelled : null);
+		seek = null;
+		cancelled = null;
+		searching?.handlers.onMatched(data);
+	});
+
+	gamesSocket.on("seek-ended", function (data) {
+		const searching = seek;
+		seek = null;
+		searching?.handlers.onEnded(data?.reason);
+	});
 
 	async function refreshAndReconnect() { // Re-up once & try again
 		refreshed = true;
@@ -231,4 +252,51 @@ export function watchGames(handler) {
 	gamesSocket.on("disconnect", function (reason) {
 		if (reason == "io server disconnect" && !refreshed && homeSocket == gamesSocket) { refreshAndReconnect(); }
 	});
+}
+
+/* ---------------------------------------------------------------- */
+// Seek
+/* ---------------------------------------------------------------- */
+/**
+ * @description Play online: asks the server for an opponent on Home's socket (opened here if watchGames hasn't yet). While the search is on,
+ * a reconnect sends it again. It ends on "matched", "seek-ended", a refused answer or cancelSeek()
+ * @param  {[object]} timeControl [{ initial, increment }, one of the friend form's clocks]
+ * @param  {[object]} handlers [{ onAck(response) the server's answer: { status: 200 } queued, 409 a friend game is open, 400 | 401 | 503,
+ * { status: 0 } no answer in 5 s, onMatched({ game_id }) an opponent was found, onEnded(reason) "busy" | "replaced" | "error" }]
+ * @param  {[boolean]} replace [true forfeits the player's open friend game first (503 when it can't be), left out = 409 while one is open]
+ */
+export function startSeek(timeControl, handlers, replace = false) {
+	seek = { timeControl, handlers, replace };
+	cancelled = null;
+	if (!homeSocket) { watchGames(() => {}); }
+	if (homeSocket.connected) { sendSeek(); } // Offline it goes on "connect", a buffered emit would go twice
+}
+
+/**
+ * @description Sends the search on Home's socket; an answer for a search that has since ended is dropped
+ */
+function sendSeek() {
+	const sent = seek;
+	const sentOn = homeSocket;
+	// ONLY UNTIL IT'S QUEUED: SENT AGAIN AFTER A RECONNECT, A REPLACE WOULD FORFEIT THE GAME IT WAS MATCHED INTO
+	homeSocket.timeout(SEEK_ACK_TIME).emit("seek", sent.timeControl, { replace: sent.replace && !sent.queued }, function (err, response) {
+		if (seek != sent) { return; }
+		if (err && !sentOn.connected) { return; } // The socket dropped: the server dropped the search with it & "connect" sends it again
+		if (err) { sentOn.emit("cancel-seek", () => {}); } // No answer: the server may still hold it
+		const answer = err ? { status: 0 } : response || { status: 0 };
+		if (answer.status != 200) { seek = null; }
+		if (answer.status == 409 && sent.queued && answer.game_id) { return sent.handlers.onMatched({ game_id: answer.game_id }); } // SENT AGAIN AFTER A RECONNECT: "matched" WAS MISSED WHILE THE SOCKET WAS DOWN
+		sent.queued = answer.status == 200;
+		sent.handlers.onAck(answer);
+	});
+}
+
+/**
+ * @description Ends the search (Play online's Cancel). Offline there's nothing to cancel, the server dropped it with the socket
+ */
+export function cancelSeek() {
+	if (!seek) { return; }
+	cancelled = { handlers: seek.handlers, at: Date.now() };
+	seek = null;
+	if (homeSocket?.connected) { homeSocket.emit("cancel-seek", () => {}); }
 }

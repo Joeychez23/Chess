@@ -89,6 +89,7 @@ every sprite, sound, and the favicon load from it.
 | `API_PORT` | `8080`. chess-engine-api has 3001, and `deploy/nginx.conf` forwards to 8080 |
 | `CLIENT_URL` | `https://chess.aws-prac-route53.com/` |
 | `ENGINE_URL` | `http://127.0.0.1:3001/v1` |
+| `LICHESS_TOKEN` | Optional: a Lichess personal access token with no scopes, for the opening explorer (without it the explorer answers 503). Never commit it |
 | `SESSION_PUBLIC_KEY` | The public half of the live data service's key ([Making the session keys](../data-service/README.md#making-the-session-keys)), not your Mac's, so a session made on your Mac can't be used on the live site |
 | `DATA_SERVICE_URL` | `http://<data-service-ip>:8090`, the data service's private IP ([Data service instance](../terraform/README.md#data-service-instance)) |
 | `DATA_SERVICE_SECRET` | A new one (the command is in `server/.env.example`). The same value goes in the data service's `.env` in step 10 |

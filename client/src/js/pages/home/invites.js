@@ -2,7 +2,7 @@
 const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
 const { colorText } = require("../utils/index.js");
 const { t, tm } = require("../../i18n/index.js");
-import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
+import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
 let confirmInvite = false; // INVITE NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
@@ -21,12 +21,13 @@ export async function handleMultiSubmit(e) {
 	if (FRIEND_GAME_ID && !confirmInvite) { // FIRST PRESS
 		confirmInvite = true;
 		multiEmailBtn.innerText = t("Forfeit & invite");
-		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to send the invite.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to send the invite.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
+	const limits = friendLimits();
 	try {
-		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
+		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
 		if (response?.status == 200) {
 			multiEmailInput.value = "";
 			friendFenInput.value = "";
@@ -39,7 +40,7 @@ export async function handleMultiSubmit(e) {
 			resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
 			multiNote.innerText = inviteError(response);
 		}
-	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = t("Couldn't send the invite, try again"); }
+	} catch (err) { console.log(err); resetInviteBtn(); multiNote.innerText = t("Couldn't send the invite. Try again"); }
 	multiEmailBtn.disabled = false;
 }
 
@@ -53,11 +54,12 @@ export async function handleCreateChallenge(e) {
 	if (FRIEND_GAME_ID && !confirmChallenge) { // FIRST PRESS
 		confirmChallenge = true;
 		createChallengeBtn.innerText = t("Forfeit & create link");
-		return multiNote.innerText = t("This forfeits your game vs {name}, they win. Press again to create the link.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to create the link.", { name: FRIEND_NAME });
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
-	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, Number(friendTakebacksSelect.value), Number(friendDaysSelect.value) || undefined, spectatorsSetting(friendSpectatorsSelect));
+	const limits = friendLimits();
+	const response = await createChallenge(CHESS_URL, confirmChallenge, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
 	if (response?.status == 200) {
 		friendFenInput.value = "";
 		resetInviteBtn();
@@ -67,7 +69,7 @@ export async function handleCreateChallenge(e) {
 		multiNote.innerText = t("You already have a friend game open");
 	} else {
 		resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
-		multiNote.innerText = response?.status == 400 || response?.status == 429 ? tm(response.message) : t("Couldn't create the link, try again"); // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
+		multiNote.innerText = response?.status == 400 || response?.status == 429 ? tm(response.message) : t("Couldn't create the link. Try again"); // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
 	}
 	createChallengeBtn.disabled = false;
 }
@@ -81,7 +83,7 @@ export async function handleCopyChallenge() {
 		inviteNote.innerText = t("Link copied");
 	} catch {
 		challengeLinkInput.select();
-		inviteNote.innerText = t("Couldn't copy, the link is selected to copy by hand");
+		inviteNote.innerText = t("Couldn't copy. The link is selected so you can copy it by hand");
 	}
 }
 
@@ -95,15 +97,50 @@ export function spectatorsSetting(select) {
 }
 
 /**
+ * @description The clock select's value as the server takes it
+ * @param  {[string]} value [#friendTime: "180+2" (seconds each + seconds added per move), "" = no clock]
+ * @return {[object]} timeControl [{ initial: 180, increment: 2 }, undefined for no clock]
+ */
+export function readTimeSelect(value) {
+	if (!value) { return undefined; }
+	const [initial, increment] = value.split("+").map(Number);
+	return { initial, increment };
+}
+
+/**
+ * @description The invite form's takebacks, time per move & clock as the server takes them: a clock sends takebacks off & no time per move
+ * whatever the disabled selects hold (a restored form can skip the change event)
+ * @return {[object]} limits [{ takebacks, daysPerMove, timeControl }]
+ */
+function friendLimits() {
+	const timeControl = readTimeSelect(friendTimeSelect.value);
+	if (timeControl) { return { takebacks: 0, daysPerMove: undefined, timeControl }; }
+	return { takebacks: Number(friendTakebacksSelect.value), daysPerMove: Number(friendDaysSelect.value) || undefined, timeControl };
+}
+
+/**
+ * @description Picking a clock sets Takebacks off & Time per move none & disables them, Clock: none enables them again
+ */
+export function handleTimeChange() {
+	const timed = Boolean(friendTimeSelect.value);
+	if (timed) {
+		friendTakebacksSelect.value = "0";
+		friendDaysSelect.value = "";
+	}
+	friendTakebacksSelect.disabled = timed;
+	friendDaysSelect.disabled = timed;
+}
+
+/**
  * @description Why an invite didn't go through, from the server's answer ({ status, message })
  */
 function inviteError(response) {
 	const message = response?.message; // THE SERVER'S ENGLISH, COMPARED AS IT CAME
 	if (message == "Opponent not found") { return t("No player has that username"); }
 	if (message == "That's your username") { return t("That's your username, invite a friend"); }
-	if (message == "They already invited you") { return t("They already invited you, accept it in Invites"); }
+	if (message == "They already invited you") { return t("They already invited you. Accept it in Invites"); }
 	if (response?.status == 400 || response?.status == 429) { return tm(message); } // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
-	return t("Couldn't send the invite, try again");
+	return t("Couldn't send the invite. Try again");
 }
 
 /**
