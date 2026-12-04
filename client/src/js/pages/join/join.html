@@ -23,17 +23,26 @@
 		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
 			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
 		}
-		html { background-color: #0c2a1f; } /* THE PAGE'S GREEN FROM THE FIRST PAINT, NOT WHITE */
+		html { background-color: #0c2a1f; color: #ecd9b4; } /* THE PAGE'S GREEN & CREAM TEXT FROM THE FIRST PAINT, NOT BLACK ON WHITE */
 	</style>
 </head>
 
 <body id="body">
-	<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+	<header class="siteBar">
+		<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+		<a class="siteMark" href="/">Chess</a>
+		<nav class="siteLinks" aria-label="Site">
+			<a href="/puzzles">Puzzles</a>
+			<a href="/analysis">Analysis</a>
+			<a href="/live">Watch</a>
+			<a href="/leaderboard">Leaderboard</a>
+		</nav>
+		<a class="siteAccount" id="menuProfile" href="/settings">Profile</a>
+	</header>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Join game</div>
 		<div id="menuButtonList">
-			<ul role="group" aria-label="Navigation">
-				<li><a class="menuButton" href="/">Home</a></li>
+			<ul role="group" aria-label="Settings">
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
 			<ul role="group" aria-label="Account">
@@ -69,6 +78,9 @@
 			</div>
 		</section>
 	</main>
+<!-- impeccable-live-start -->
+<script src="http://localhost:8400/live.js?token=b942ee99-9ecf-449f-809d-e9af4f695e9e"></script>
+<!-- impeccable-live-end -->
 </body>
 
 </html>

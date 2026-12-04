@@ -15,10 +15,11 @@ test("a live game's row names both players and links to its board", () => {
 	assert.deepEqual(liveRow({ game_id: "g 1", white_name: "alice", black_name: null }), { text: "alice vs Player", href: "/watch/g%201" });
 });
 
-test("the live page's menu links Home, Leaderboard and Settings, and not itself", () => {
+test("the live page's sidebar links Settings and not itself, and its site bar marks Watch as the current page", () => {
 	const links = [...html.matchAll(/<a class="menuButton" href="([^"]+)">([^<]+)<\/a>/g)].map((match) => [match[1], match[2]]);
-	assert.deepEqual(links.slice(0, 3), [["/", "Home"], ["/leaderboard", "Leaderboard"], ["/settings", "Settings"]]);
+	assert.deepEqual(links[0], ["/settings", "Settings"]);
 	assert.ok(!links.some(([href]) => href == "/live"));
+	assert.match(html, /<a href="\/live" aria-current="page">Watch<\/a>/);
 });
 
 test("the page never writes server text as HTML", () => {

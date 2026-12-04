@@ -11,7 +11,7 @@ const path = require("node:path");
 
 const client = path.join(__dirname, "../../../client");
 // Each page's .html sits in its page folder (signup with login, privacy and terms with legal)
-const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal" };
+const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 
 /** The menu's groups: [[label, [every item's words or id]]] */
@@ -37,51 +37,67 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Profile", "Leaderboard", "Live Games", "Analysis", "Puzzles", "Settings"]],
+			["Navigation", ["Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		guest: [
 			["On this page", ["Play the AI"]],
-			["Navigation", ["Analysis", "Puzzles"]],
-			["Account", ["Login/Signup"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		settings: [
-			["Navigation", ["Home", "Leaderboard", "Live Games"]],
+			["Settings", []],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		profile: [
-			["Navigation", ["Home", "Leaderboard", "Live Games", "Settings"]],
+			["Navigation", ["Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		leaderboard: [
-			["Navigation", ["Home", "Live Games", "Settings"]],
+			["Navigation", ["Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		live: [
-			["Navigation", ["Home", "Leaderboard", "Settings"]],
+			["Navigation", ["Settings"]],
 			["Account", ["Logout"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		login: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		signup: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		privacy: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Terms", "Licenses"]],
 		],
 		terms: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Licenses"]],
+		],
+		licenses: [
+			["Settings", []],
+			["Legal", ["Privacy", "Terms"]],
+		],
+		join: [
+			["Settings", []],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+		],
+		unsubscribe: [
+			["Settings", []],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+		],
+		reports: [
+			["Navigation", ["Settings"]],
+			["Account", ["Logout"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 	};
 
@@ -125,7 +141,7 @@ describe("the menus' labels & link types", () => {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);
 			assert.equal(html.match(/<div id="resultDisplay">([^<]*)</)[1], title);
-			assert.doesNotMatch(html, /aria-current/);
+			assert.doesNotMatch(html.match(/<nav id="menuContainer"[\s\S]*?<\/nav>/)[0], /aria-current/); // THE SITE BAR MARKS THE PAGE, THE MENU DOESN'T
 		});
 	}
 });

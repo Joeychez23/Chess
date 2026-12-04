@@ -319,6 +319,209 @@
 }
 
 /* ---------------------------------------------------------------- */
+/* Site Bar */
+/* ---------------------------------------------------------------- */
+
+/* EVERY PAGE BUT THE BOARD: A BAR ACROSS THE TOP (MENU BUTTON, WORDMARK, SITE LINKS, ACCOUNT), THE MENU OPENS AS A SIDEBAR FROM THE LEFT
+ * & ON A PHONE THE SITE LINKS MOVE TO A TAB BAR AT THE BOTTOM. play.html HAS NO .siteBar, SO EVERYTHING HERE IS SCOPED TO IT */
+
+.siteBar {
+	position: fixed;
+	z-index: 20; /* OVER THE SIDEBAR (19) */
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: content-box; /* 56PX UNDER THE PHONE'S NOTCH */
+	height: 56px;
+	padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px), calc(50% - 574px)) 0 max(16px, env(safe-area-inset-left, 0px), calc(50% - 574px)); /* THE ITEMS LINE UP WITH THE PAGE'S 1180PX COLUMN (.page, home.css) */
+	border-bottom: 1px solid var(--line);
+	background-color: var(--walnut);
+}
+
+.siteBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP RIGHT. KEEPS THE 3 LINES TO X */
+	position: static;
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border: none;
+	border-radius: 12px;
+	background-color: var(--walnut-2);
+	box-shadow: none;
+}
+
+@media (hover: hover) {
+	.siteBar #optBtn:hover {
+		background-color: var(--walnut-3);
+	}
+}
+
+.siteMark {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET, THE WORDS STAY 26PX */
+	padding: 0 4px;
+	font-family: var(--font-title);
+	font-size: 26px;
+	line-height: 1;
+	color: var(--maple);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.siteLinks {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.siteLinks a,
+.siteAccount {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 clamp(8px, 1vw, 12px); /* NARROWER JUST ABOVE THE PHONE WIDTH, WHERE THE 4 LINKS & THE ACCOUNT ONLY JUST FIT */
+	border-radius: 12px;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	line-height: 1.1;
+	text-transform: uppercase;
+	text-decoration: none;
+	white-space: nowrap;
+	touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.siteLinks a,
+	.siteAccount {
+		transition: ease-out 125ms;
+	}
+}
+
+.siteAccount {
+	flex: none;
+	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
+}
+
+@media (hover: hover) {
+	.siteLinks a:hover,
+	.siteAccount:hover,
+	.siteMark:hover {
+		background-color: color-mix(in srgb, var(--maple) 8%, transparent); /* LIKE .btnLine */
+	}
+
+	.siteMark:hover {
+		border-radius: 12px;
+	}
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.siteLinks a:hover,
+	.siteAccount:hover,
+	.siteMark:hover {
+		transition: ease-in 125ms;
+	}
+}
+
+.siteLinks a[aria-current="page"],
+.siteMark[aria-current="page"] { /* THE PAGE YOU'RE ON: A GOLD LINE UNDER THE WORDS (THE WORDMARK ON HOME) */
+	text-decoration-line: underline;
+	text-decoration-color: var(--gold);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 6px;
+}
+
+.siteMark:focus-visible,
+.siteLinks a:focus-visible,
+.siteAccount:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+html:has(.siteBar) { /* ANCHORS, TAB'S FOCUS SCROLL & boxNav.js'S scrollIntoView STOP BELOW THE BAR (56PX + ITS 1PX BORDER), FOR EVERY ELEMENT, NOT ONLY IDS */
+	scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 57px);
+}
+
+/* THE MENU: A FULL HEIGHT SIDEBAR FROM THE LEFT EDGE, UNDER THE BAR. nav.js STILL OPENS IT WITH style.display = "flex" */
+body:has(.siteBar) #menuContainer {
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: auto;
+	width: min(300px, 85vw);
+	max-height: none;
+	overflow-y: auto;
+	padding: calc(env(safe-area-inset-top, 0px) + 56px + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px) max(18px, env(safe-area-inset-left, 0px)); /* TOP CLEARS THE BAR */
+	border: none;
+	border-right: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 0;
+	box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5);
+}
+
+body:has(.siteBar) #menuContainer #menuButtonList { /* ONE COLUMN IN THE SIDEBAR, IT SCROLLS ON SHORT SCREENS INSTEAD */
+	column-count: 1;
+}
+
+@media (max-height: 500px) {
+	html body:has(.siteBar) #menuContainer { /* OVER THE MENU'S 2 COLUMN WIDTH ABOVE */
+		width: min(300px, 85vw);
+	}
+}
+
+/* PHONES: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM */
+@media (max-width: 639px) {
+	.siteLinks {
+		position: fixed;
+		z-index: 20;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		gap: 0;
+		box-sizing: content-box; /* 56PX ABOVE THE HOME INDICATOR */
+		height: 56px;
+		padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+		border-top: 1px solid var(--line);
+		background-color: var(--walnut);
+	}
+
+	.siteLinks a {
+		display: block; /* text-overflow NEEDS A BLOCK, NOT A FLEX BOX */
+		flex: 1 1 0;
+		min-width: 0;
+		padding: 0 4px;
+		font-size: 11px;
+		line-height: 44px;
+		text-align: center;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.siteLinks a[aria-current="page"] {
+		text-underline-offset: 4px;
+	}
+
+	html:has(.siteBar) { /* AND ABOVE THE TAB BAR (56PX + ITS 1PX BORDER) */
+		scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 57px);
+	}
+
+	body:has(.siteBar) { /* THE PAGE'S END SCROLLS UP ABOVE THE TAB BAR */
+		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+	}
+
+	body:has(.siteBar) #menuContainer {
+		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px + 18px); /* THE LAST ITEM SCROLLS ABOVE THE TAB BAR */
+	}
+}
+
+/* ---------------------------------------------------------------- */
 /* Loading (Buttons Into A Game & Home) */
 /* ---------------------------------------------------------------- */
 

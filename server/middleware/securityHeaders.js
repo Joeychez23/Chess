@@ -23,14 +23,15 @@ function originOf(url) {
 function contentSecurityPolicy() {
 	const assets = originOf(config.assetsUrl); // S3 / CLOUDFRONT: SPRITES, SOUNDS, FAVICONS, THE HOME PAGE BOARD
 	const sources = (...list) => list.filter(Boolean).join(" ");
+	const liveDev = !config.isProduction && process.env.IMPECCABLE_LIVE ? "http://localhost:8400" : null; // DEV ONLY: THE IMPECCABLE LIVE DESIGN PICKER, OFF UNLESS IMPECCABLE_LIVE IS SET
 	return [
 		"default-src 'self'",
-		"script-src 'self' 'wasm-unsafe-eval'", // WASM ONLY, STILL NO JS eval: THE 3D PIECES' MESHOPT DECODER (client/.../three/board/pieces.js)
+		`script-src ${sources("'self'", "'wasm-unsafe-eval'", liveDev)}`, // WASM ONLY, STILL NO JS eval: THE 3D PIECES' MESHOPT DECODER (client/.../three/board/pieces.js)
 		`style-src ${sources("'self'", "'unsafe-inline'", "https://fonts.googleapis.com")}`,
 		`font-src ${sources("'self'", "https://fonts.gstatic.com")}`,
 		`img-src ${sources("'self'", "data:", assets)}`,
 		`media-src ${sources("'self'", assets)}`,
-		`connect-src ${sources("'self'", assets)}`, // fetch() & SOCKET.IO SAME ORIGIN, THE ASSETS DOMAIN FOR THE 3D PIECES' .glb (GLTFLoader FETCHES IT)
+		`connect-src ${sources("'self'", assets, liveDev)}`, // fetch() & SOCKET.IO SAME ORIGIN, THE ASSETS DOMAIN FOR THE 3D PIECES' .glb (GLTFLoader FETCHES IT)
 		"worker-src 'self'", // THE PUSH SERVICE WORKER, /sw.js (#122)
 		"manifest-src 'self'", // THE HOME SCREEN APP'S MANIFEST
 		"object-src 'none'",

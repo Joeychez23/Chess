@@ -28,7 +28,7 @@ html {
 #invites,
 #games,
 #finished {
-	scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 72px); /* THE MENU'S LINKS STOP WITH THE BOX BELOW THE MENU BUTTON */
+	scroll-margin-top: 16px; /* A GAP UNDER THE SITE BAR: EVERY PAGE WITH home.css HAS ONE, nav.css'S scroll-padding-top CLEARS IT & THIS ADDS TO IT */
 }
 
 body {

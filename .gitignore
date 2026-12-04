@@ -34,3 +34,7 @@ docs
 .remember
 .cbmignore
 lichess_db_puzzle.csv
+client/.impeccable
+# Impeccable design system & tool state (local only)
+DESIGN.md
+.impeccable/

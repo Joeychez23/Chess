@@ -23,7 +23,7 @@ const { removeThisDevice } = require("../../notify/push.js"); // Sign-out unsubs
 const { t, tn } = require("../../i18n/index.js"); // The text the player reads, in the page's language
 
 export { startNav } from "./nav.js"; // The menu button
-export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Login, Signup & Settings)
+export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings)
 export { startDropdowns } from "./dropdown.js"; // The <select>s as a button & list that Enter opens (Home, Settings & Guest)
 
 let loadingBtn = null; // The button or link that says Loading (one at a time), stopLoading() puts it back

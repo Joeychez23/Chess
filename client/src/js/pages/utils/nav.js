@@ -10,7 +10,7 @@
  *	between the page's elements (the game picks its own, arrowStops).
  *	W, A, S & D are Up, Left, Down & Right (arrowKey), except where a letter is typed. Enter with nothing focused (Escape
  *	dropped it) goes to the menu button.
- *	Guest, Home, Login, Signup & Settings pass boxKeys (boxNav.js) & so turn off the browser's own keyboard scrolling
+ *	Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings pass boxKeys (boxNav.js) & so turn off the browser's own keyboard scrolling
  *	(scrollsPage): only moving the focus moves the page
  *
  */
@@ -50,7 +50,7 @@ export function startNav() {
  * & remote-only mode can open it without the mouse
  * @param  {[object]} hooks [optional: onOpen() before it opens, onClose() when it closes, canClose() false keeps it open,
  * arrowStops() the elements Left & Right move between (every element on the page without it), boxKeys(e, key) true when it used
- * the key (Guest, Home, Login, Signup & Settings: boxNav.js, only while the menu is closed), & with it the browser's keyboard
+ * the key (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings: boxNav.js, only while the menu is closed), & with it the browser's keyboard
  * scrolling is off (scrollsPage)]
  * @return {[object]} nav [toggleNav(true) opens, toggleNav(false) closes, toggleNav(false, true) closes even if canClose() says no.
  * addListeners() turns on the button, a click away & Escape]

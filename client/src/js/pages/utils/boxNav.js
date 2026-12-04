@@ -1,10 +1,11 @@
 /*
  *  boxNav.js  --  chess frontend
  *	Box Navigation
- *	The keyboard navigation between the boxes of Guest, Home, Login, Signup & Settings.
+ *	The keyboard navigation between the boxes of Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings.
  *	The row helpers: the page's elements grouped into rows by where they are on screen, & the steps between them.
  *	boxKeys() is the page's keys, passed to the menu (nav.js): arrows move between the boxes (the hero & .box elements)
- *	& the menu button, Enter goes into a box, Escape comes back out.
+ *	& the menu button, Enter goes into a box, Escape comes back out. The site bar (the menu button & its links) is the row above the boxes:
+ *	Up from the top boxes goes to the nearest bar item, Left & Right move along the bar, Down goes back to the box it came from.
  *	A text box or dropdown has two states: moving (data-moving: the arrows move past it, typing is blocked) & using
  *	(typing, its own arrows). Going to one starts it moving, Enter or Escape in a dropdown & Enter in a text box switch it.
  *	A text box in using still leaves with the arrow keys (not W, A, S & D, which type): Up & Down always, Left & Right
@@ -16,12 +17,13 @@ import { createNav, isMoving, typedIn, pageElements, canLeave } from "./nav.js";
 
 const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const TOP_STOPS = ".hero, .box"; // The boxes the arrows move between
+let barTrail = { box: null, item: null }; // The box Up left for the bar & the bar item it's on now, so Down goes back
 
 /* ---------------------------------------------------------------- */
 // Start Box Nav
 /* ---------------------------------------------------------------- */
 /**
- * @description Guest, Home, Login, Signup & Settings: the menu (nav.js) with the page's keys. The boxes can take focus (not Tab),
+ * @description Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings: the menu (nav.js) with the page's keys. The boxes can take focus (not Tab),
  * & a field stops moving when it loses focus
  * @return {[function]} toggleNav [toggleNav(true) opens the menu, toggleNav(false) closes it]
  */
@@ -73,7 +75,11 @@ export function boxKeys(e, key, optBtn) {
 	if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return false; }
 	if (!focused || focused == document.body) { return nothingFocusedKeys(e, key, optBtn); }
 	const stops = topStops();
-	if (focused == optBtn || stops.includes(focused)) { return topLevelKeys(e, key, focused, stops, optBtn); }
+	const barRows = siteBarRows(optBtn);
+	const inBar = barRows.some((row) => row.includes(focused));
+	if (inBar && ARROWS.includes(key)) { return barKeys(e, key, focused, barRows, stops, optBtn); }
+	if (inBar && focused != optBtn) { return false; } // Enter follows the link, Escape has nothing to come out of
+	if (focused == optBtn || stops.includes(focused)) { return topLevelKeys(e, key, focused, stops, optBtn, barRows); }
 	// contains, not pageElements: a button turned off mid-request can't take focus any more but is still in its box
 	const box = stops.find((stop) => stop.contains(focused));
 	if (!isField(focused)) { return boxItemKeys(e, key, focused, box, optBtn); }
@@ -128,15 +134,23 @@ function nothingFocusedKeys(e, key, optBtn) {
  * @param  {[object]} focused [the menu button or a box]
  * @param  {[array]} stops [topStops()]
  * @param  {[object]} optBtn [the menu button]
+ * @param  {[array]} barRows [siteBarRows(), empty with no site bar]
  * @return {[boolean]} taken
  */
-function topLevelKeys(e, key, focused, stops, optBtn) {
+function topLevelKeys(e, key, focused, stops, optBtn, barRows) {
 	if (key == "Escape") {
 		focused.blur();
 		return takeKey(e);
 	}
 	if (ARROWS.includes(key)) {
-		const next = stepIn(topRows(stops, optBtn), focused, key);
+		// With the site bar the menu button is in it, so the boxes are rows of their own
+		const rows = barRows.length ? rowsOf(stops, rectOf) : topRows(stops, optBtn);
+		if (barRows.length && key == "ArrowUp" && rows[0].includes(focused)) {
+			barTrail = { box: focused, item: nearestByX(barRows[0], focused) };
+			barTrail.item.focus({ preventScroll: true }); // The bar is fixed, always in view
+			return takeKey(e);
+		}
+		const next = stepIn(rows, focused, key);
 		if (next) { goTo(next, optBtn); }
 		return takeKey(e);
 	}
@@ -144,6 +158,34 @@ function topLevelKeys(e, key, focused, stops, optBtn) {
 	// An info box or a hero with no links (Home's) has none, the focus stays
 	const first = rowsOf(pageElements(focused), rectOf)[0]?.[0];
 	if (first) { goTo(first, optBtn); }
+	return takeKey(e);
+}
+
+/**
+ * @description The site bar, the row above the boxes: Left & Right move along it in screen order & stop at the ends, Down goes back
+ * to the box Up came from (if the focus hasn't left the bar's item since), else the nearest top box, Up stays
+ * @param  {[object]} e [the keydown]
+ * @param  {[string]} key [an arrow]
+ * @param  {[object]} focused [the menu button or a bar link]
+ * @param  {[array]} barRows [siteBarRows()]
+ * @param  {[array]} stops [topStops()]
+ * @param  {[object]} optBtn [the menu button]
+ * @return {[boolean]} taken
+ */
+function barKeys(e, key, focused, barRows, stops, optBtn) {
+	const items = barRows.flat();
+	const remembered = barTrail.item == focused && stops.includes(barTrail.box);
+	if (key == "ArrowLeft" || key == "ArrowRight") {
+		const next = items[items.indexOf(focused) + (key == "ArrowRight" ? 1 : -1)]; // undefined past the ends
+		if (next) {
+			next.focus({ preventScroll: true });
+			if (remembered) { barTrail.item = next; }
+		}
+	} else if (key == "ArrowDown") {
+		const top = rowsOf(stops, rectOf)[0];
+		const next = remembered ? barTrail.box : top && nearestByX(top, focused);
+		if (next) { goTo(next, optBtn); }
+	}
 	return takeKey(e);
 }
 
@@ -248,6 +290,29 @@ function topRows(stops, optBtn) {
 	if (menu == -1) { return [[optBtn]]; } // No boxes on screen
 	rows[menu].push(optBtn);
 	return rows;
+}
+
+/**
+ * @description The site bar's items (its links & the menu button) on screen, in rows. On a phone the links are a second row, the tab bar
+ * @param  {[object]} optBtn [the menu button, inside the bar]
+ * @return {[array]} rows [rowsOf(), empty on a page with no site bar]
+ */
+function siteBarRows(optBtn) {
+	const bar = optBtn?.closest?.(".siteBar");
+	if (!bar) { return []; }
+	return rowsOf([...bar.querySelectorAll("a, button")].filter((item) => item.getClientRects().length > 0), rectOf);
+}
+
+/**
+ * @description The element whose middle is nearest across to another's, the first one on a tie
+ * @param  {[array]} elements
+ * @param  {[object]} from
+ * @return {[object]} element
+ */
+function nearestByX(elements, from) {
+	const centre = (element) => (rectOf(element).left + rectOf(element).right) / 2;
+	const gap = (element) => Math.abs(centre(element) - centre(from));
+	return elements.reduce((best, element) => (gap(element) < gap(best) ? element : best));
 }
 
 /**
