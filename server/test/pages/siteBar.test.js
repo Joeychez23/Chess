@@ -15,10 +15,13 @@ const marked = (html) => [...html.matchAll(/<a ([^>]*)aria-current="page"[^>]*>(
 describe("siteBar", () => {
 	test("signed in: links and their order", () => {
 		const html = siteBar({ signedIn: true, current: null });
-		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis", "/live", "/leaderboard"]);
+		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/#games", "/puzzles", "/analysis", "/#friends", "/leaderboard", "/live"]);
+		assert.deepEqual([...html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1].matchAll(/<a [^>]*>(.*?)<\/a>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/ +/g, " ").trim()),
+			["Home", "Games", "Puzzles", "Analysis", "Friends", "Leaderboard Ranks", "Watch"]);
 		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/settings", "/settings"]);
 		assert.match(html, /<a id="menuProfile" href="\/settings">Profile<\/a><a href="\/settings">Settings<\/a>/);
-		assert.match(html, /<a href="\/leaderboard"><span class="tabLong">Leaderboard<\/span><span class="tabShort">Ranks<\/span><\/a>/);
+		assert.match(html, /<a class="tabWide" href="\/analysis">Analysis<\/a>/);
+		assert.match(html, /<a class="tabWide" href="\/leaderboard"><span class="tabLong">Leaderboard<\/span><span class="tabShort">Ranks<\/span><\/a>/);
 		assert.doesNotMatch(html, /Sign in/);
 	});
 
@@ -26,13 +29,13 @@ describe("siteBar", () => {
 		const html = siteBar({ signedIn: false, current: null });
 		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis"]);
 		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/login"]);
-		assert.doesNotMatch(html, /menuProfile|\/live|\/leaderboard/);
+		assert.doesNotMatch(html, /menuProfile|\/live|\/leaderboard|#games|#friends|tabWide/);
 	});
 
 	test("aria-current marks only the current page", () => {
-		const expect = { home: ["Chess", "Home"], live: ["Live"], leaderboard: ["Leaderboard"], profile: ["Profile"], settings: ["Settings"], login: [], null: [] };
+		const expect = { home: ["Home"], live: ["Watch"], leaderboard: ["Leaderboard"], profile: ["Profile"], settings: ["Settings"], login: [], null: [] };
 		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: true, current })), expect[current], `signed in, ${current}`);
-		const out = { home: ["Chess", "Home"], login: ["Sign in"] };
+		const out = { home: ["Home"], login: ["Sign in"] };
 		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: false, current })), out[current] || [], `signed out, ${current}`);
 	});
 
@@ -58,10 +61,12 @@ describe("siteBar", () => {
 			'\t\t<a class="siteMark" href="/">Chess</a>',
 			'\t\t<nav class="siteLinks" aria-label="Site">',
 			'\t\t\t<a class="siteHome" href="/">Home</a>',
+			'\t\t\t<a href="/#games">Games</a>',
 			'\t\t\t<a href="/puzzles">Puzzles</a>',
-			'\t\t\t<a href="/analysis">Analysis</a>',
-			'\t\t\t<a href="/live">Live</a>',
-			'\t\t\t<a href="/leaderboard" aria-current="page"><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
+			'\t\t\t<a class="tabWide" href="/analysis">Analysis</a>',
+			'\t\t\t<a href="/#friends">Friends</a>',
+			'\t\t\t<a class="tabWide" href="/leaderboard" aria-current="page"><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
+			'\t\t\t<a href="/live">Watch</a>',
 			'\t\t</nav>',
 			'\t\t<div class="siteAccount">',
 			'\t\t\t<a id="menuProfile" href="/settings">Profile</a><a href="/settings">Settings</a>',
@@ -76,9 +81,12 @@ describe("siteMenuFoot", () => {
 	test("signed out hint", () => {
 		assert.equal(siteMenuFoot({ signedIn: false }), `${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis</p>`);
 	});
-	test("signed in: the Experimental link (More) before Help, & the longer hint", () => {
-		const more = '<ul role="group" aria-label="More"><li><a class="menuButton" href="/experimental">Experimental</a></li></ul>';
-		assert.equal(siteMenuFoot({ signedIn: true }), `${more}${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings</p>`);
+	test("signed in: More (Analysis & Leaderboard for phones, then Experimental) before Help, & the longer hint", () => {
+		const more = '<ul role="group" aria-label="More">'
+			+ '<li class="menuNarrow"><a class="menuButton" href="/analysis">Analysis</a></li>'
+			+ '<li class="menuNarrow"><a class="menuButton" href="/leaderboard">Leaderboard</a></li>'
+			+ '<li><a class="menuButton" href="/experimental">Experimental</a></li></ul>';
+		assert.equal(siteMenuFoot({ signedIn: true }), `${more}${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis, W Watch, R Leaderboard, S Settings</p>`);
 	});
 });
 

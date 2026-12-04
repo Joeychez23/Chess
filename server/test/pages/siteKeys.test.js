@@ -46,13 +46,19 @@ describe("G then a letter", () => {
 	});
 
 	test("every letter goes to its page", () => {
-		const pages = { h: "/", p: "/puzzles", a: "/analysis", l: "/live", r: "/leaderboard", s: "/settings" };
+		const pages = { h: "/", p: "/puzzles", a: "/analysis", w: "/live", r: "/leaderboard", s: "/settings" };
 		for (const [letter, href] of Object.entries(pages)) {
 			assert.equal(doc.press("g"), false); // G ITSELF STAYS WITH THE PAGE
 			assert.equal(doc.press(letter), true);
 			assert.equal(went.at(-1), href);
 		}
 		assert.equal(went.length, 6);
+	});
+
+	test("G then L goes nowhere (Watch took W)", () => {
+		doc.press("g");
+		assert.equal(doc.press("l"), false);
+		assert.deepEqual(went, []);
 	});
 
 	test("a letter without G before it is left alone (W, A, S & D stay arrows)", () => {

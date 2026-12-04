@@ -1,0 +1,395 @@
+/* ---------------------------------------------------------------- */
+/* Home Layout (after home.css): the head, the grid of boxes & what's new inside them */
+/* ---------------------------------------------------------------- */
+
+/* THE HEAD: ONE LINE OF TYPE, NO PICTURE. THE BOARD MOVED INTO PLAY THE AI, WHERE IT SHOWS YOUR GAME */
+.homeHead {
+	display: grid;
+	gap: 12px 40px;
+	padding: 8px 0 36px;
+}
+
+.homeHead .title {
+	font-size: clamp(48px, 6vw, 88px);
+}
+
+.homeHead .lead {
+	max-width: 40ch;
+}
+
+.homeFacts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 24px;
+}
+
+@media (min-width: 900px) {
+	.homeHead {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+	}
+	.homeFacts {
+		flex-direction: column;
+		align-items: flex-end;
+		text-align: right;
+		padding-bottom: 6px;
+	}
+}
+
+/* THE GRID: ONE COLUMN IN DOM ORDER (OPEN GAMES & INVITES, THE WAYS TO PLAY, RECENT GAMES, FRIENDS & PUZZLES).
+   FROM 1100px THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
+.homeGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+.homeMain,
+.homeRailTop,
+.homeRailBottom {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	align-content: start;
+}
+
+.homeRailTop .box,
+.homeRailBottom .box {
+	min-height: 0; /* home.css GIVES BOXES 190px FROM 900px; A SHORT INVITES BOX STAYS SHORT */
+}
+
+#friends,
+#puzzlesBox {
+	scroll-margin-top: 16px; /* LIKE home.css'S #soloBox, #games...: /#friends LANDS A GAP BELOW THE SITE BAR */
+}
+
+@media (min-width: 1100px) {
+	.homeGrid {
+		grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 440px);
+		grid-template-rows: auto 1fr;
+		gap: 16px;
+	}
+	.homeMain,
+	.homeRailTop,
+	.homeRailBottom {
+		gap: 16px;
+	}
+	.homeMain {
+		grid-column: 1;
+		grid-row: 1 / span 2;
+	}
+	.homeRailTop {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.homeRailBottom {
+		grid-column: 2;
+		grid-row: 2;
+		align-self: start;
+	}
+}
+
+/* THE THREE WAYS TO START A GAME: AI WIDE, ONLINE NARROW, FRIEND FULL WIDTH UNDER THEM */
+.playRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+@media (min-width: 700px) {
+	.playRow {
+		grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+		gap: 16px;
+	}
+	#friendBox {
+		grid-column: 1 / -1;
+	}
+}
+
+/* PLAY THE AI: THE OPEN GAME'S BOARD ON THE LEFT, CONTINUE & THE SETTINGS ON THE RIGHT. NO GAME, THE SETTINGS TAKE THE BOX.
+   THE SPLIT GOES BY THE BOX'S OWN WIDTH: BESIDE THE RAIL THE BOX IS NARROW ON A WIDE SCREEN. A NARROW BOX PUTS THE BOARD ABOVE THE SETTINGS */
+#soloBox {
+	container-type: inline-size;
+}
+
+.aiBody {
+	display: grid;
+	gap: 16px;
+}
+
+@container (min-width: 540px) { /* 1440PX SCREENS GET THE BOARD BESIDE THE SETTINGS (THE BOX IS ABOUT 550PX THERE) */
+	.aiBody:has(.boardPicture:not([hidden])) {
+		grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+		align-items: start;
+	}
+}
+
+.aiBody .boardPicture,
+#friendBox .boardPicture {
+	max-width: 320px; /* THE CANVAS IS width: 100%; UNCAPPED IT FILLS A WIDE BOX */
+}
+
+.aiSettings {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+/* PLAY ONLINE: THE FIVE CLOCKS AS A GRID OF SHORT BUTTONS */
+.clockGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.clockGrid .btn {
+	flex-direction: column;
+	gap: 2px;
+	min-height: 56px;
+	padding: 0 10px;
+}
+
+.clockGrid .btn small {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 400;
+	letter-spacing: 0.02em;
+	text-transform: none;
+	opacity: 0.8;
+}
+
+.clockGrid .btn:last-child {
+	grid-column: 1 / -1;
+}
+
+/* PLAY A FRIEND: USERNAME, COLOR & CLOCK IN A ROW; THE RARE SETTINGS BEHIND "MORE SETTINGS" */
+.friendForm {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+
+@media (min-width: 700px) {
+	.friendForm {
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+.friendForm input,
+.friendForm select {
+	width: 100%;
+}
+
+.friendForm .playerResults .btn {
+	width: auto;
+	text-transform: none; /* A USERNAME'S CAPITALS ARE THE PLAYER'S (home.css'S .fieldStack RULE NO LONGER MATCHES THIS FORM) */
+}
+
+#multiNote:empty {
+	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS, LIKE #playerSearchNote */
+}
+
+.friendForm .playerResults,
+.friendForm .note,
+.moreSettings,
+.friendActions {
+	grid-column: 1 / -1;
+}
+
+.friendActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.friendActions .btn {
+	flex: 1 1 160px;
+}
+
+.moreSettings summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: var(--maple);
+	cursor: pointer;
+	list-style: none;
+}
+
+.moreSettings summary::-webkit-details-marker {
+	display: none;
+}
+
+.moreSettings summary::after { /* A CHEVRON: DOWN CLOSED, UP OPEN */
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--gold);
+	border-bottom: 2px solid var(--gold);
+	transform: translateY(-2px) rotate(45deg);
+}
+
+.moreSettings[open] summary::after {
+	transform: translateY(2px) rotate(225deg);
+}
+
+.moreSettings .moreGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 8px;
+	padding-top: 4px;
+}
+
+/* RECENT GAMES: THE COUNT & "ALL RECENT GAMES" UNDER THE LIST */
+.boxFoot {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding-top: 4px;
+}
+
+.boxFoot .btn {
+	min-height: 48px;
+	padding: 0 16px;
+}
+
+.boxMaple .btnLine {
+	border-color: color-mix(in srgb, var(--walnut) 40%, transparent);
+	color: var(--walnut);
+}
+
+@media (hover: hover) {
+	.boxMaple .btnLine:hover { /* home.css'S .btnLine:hover IS MAPLE, WHICH DOESN'T SHOW ON A MAPLE BOX */
+		border-color: var(--walnut);
+		background-color: color-mix(in srgb, var(--walnut) 8%, transparent);
+	}
+}
+
+/* FRIENDS: ONE LINE PER PERSON, THE NAME LINKS TO THEIR PROFILE, ONE MAIN BUTTON */
+.railList {
+	display: flex;
+	flex-direction: column;
+	list-style: none;
+}
+
+.railList li {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 52px;
+}
+
+.railList li + li {
+	border-top: 1px solid var(--line);
+}
+
+.railList .who {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.railList .who .spec {
+	pointer-events: none; /* THE NAME'S 44PX TARGET RUNS UNDER THE STATUS LINE: A PRESS THERE STILL OPENS THE PROFILE */
+}
+
+.railList .who a {
+	display: flex;
+	align-self: flex-start;
+	align-items: center;
+	min-height: 44px;
+	margin-block: -13px; /* A 44px TARGET THAT DOESN'T MAKE THE 52px ROW TALLER */
+	color: var(--maple);
+	text-decoration: none;
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+
+.railList .btn {
+	min-height: 40px;
+	padding: 0 14px;
+}
+
+.dot { /* ONLINE: A GOLD DOT; OFFLINE: AN EMPTY RING */
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background-color: var(--gold);
+	vertical-align: 1px;
+}
+
+.dot.off {
+	background-color: transparent;
+	border: 1px solid var(--muted);
+}
+
+/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, THE THEME LIST & START */
+.puzzleIntro {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.puzzleCopy {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.puzzleMark {
+	flex: none;
+	width: 64px;
+	height: 64px;
+}
+
+.pmFrame {
+	fill: var(--walnut);
+	stroke: color-mix(in srgb, var(--gold) 35%, transparent);
+	stroke-width: 1;
+}
+
+.pmEdge {
+	fill: none;
+	stroke: color-mix(in srgb, var(--maple) 25%, transparent);
+	stroke-width: 1;
+}
+
+.pmDark {
+	fill: color-mix(in srgb, var(--maple) 22%, var(--walnut));
+}
+
+.pmMove {
+	fill: none;
+	stroke: var(--gold);
+	stroke-width: 2.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.pmDot {
+	fill: var(--maple);
+}
+
+#puzzlesBox .field select {
+	flex: 1 1 160px;
+}
+
+#puzzlesBox .field .btn {
+	flex: 0 0 auto;
+}

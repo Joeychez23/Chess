@@ -17,12 +17,8 @@ const { getNextPuzzle, sendPuzzleMove } = require("../validate/index.js");
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { createPuzzleBoard } = require("./board.js");
 const { readProgress, addProgress } = require("./rules.js");
+const { THEMES, puzzlesHref } = require("./themes.js"); // LICHESS'S THEME NAMES & THEIR LABELS, ALSO HOME'S PUZZLES BOX
 
-const THEMES = [ // LICHESS'S NAMES & THEIR LABELS, IN THE ORDER OF THE THEME LIST
-	["mateIn1", "Mate in 1"], ["mateIn2", "Mate in 2"], ["mateIn3", "Mate in 3"], ["fork", "Fork"], ["pin", "Pin"], ["skewer", "Skewer"],
-	["discoveredAttack", "Discovered attack"], ["sacrifice", "Sacrifice"], ["hangingPiece", "Hanging piece"], ["opening", "Opening"],
-	["middlegame", "Middlegame"], ["endgame", "Endgame"],
-];
 const GUEST_TRIES = 3; // A GUEST ASKS AGAIN UP TO THIS MANY TIMES FOR A PUZZLE THEY HAVEN'T DONE
 
 const panel = document.getElementById("puzzlePanel"); // IN THE MOVE LIST PANEL, ABOVE THE ROWS
@@ -185,7 +181,7 @@ function startPanel() {
 	for (const [name, label] of THEMES) { themeSelect.append(new Option(t(label), name)); }
 	themeSelect.value = THEMES.some(function ([name]) { return name === theme; }) ? theme : "";
 	themeSelect.addEventListener("change", function () {
-		window.location.assign(themeSelect.value ? `/puzzles?theme=${encodeURIComponent(themeSelect.value)}` : "/puzzles");
+		window.location.assign(puzzlesHref(themeSelect.value));
 	});
 	showBtn.addEventListener("click", function () { board.showBest(); });
 	nextBtn.addEventListener("click", function () { nextPuzzle(theme); });

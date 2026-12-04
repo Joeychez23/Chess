@@ -18,13 +18,13 @@ test("a live game's row names both players and links to its board", () => {
 	assert.deepEqual(liveRow({ game_id: "g 1", white_name: "alice", black_name: null }), { text: "alice vs Player", href: "/watch/g%201" });
 });
 
-test("the live page's sidebar links neither Settings nor itself, and its site bar has Settings and marks Live as the current page", () => {
+test("the live page's sidebar links neither Settings nor itself, and its site bar has Settings and marks Watch as the current page", () => {
 	const menu = html.match(/<nav id="menuContainer"[\s\S]*?<\/nav>/)[0];
 	const links = [...menu.matchAll(/<a class="menuButton" href="([^"]+)">/g)].map((match) => match[1]);
 	assert.ok(!links.includes("/settings") && !links.includes("/live"));
 	const bar = html.match(/<header class="siteBar">[\s\S]*?<\/header>/)[0];
 	assert.match(bar, /<a href="\/settings">Settings<\/a>/);
-	assert.match(bar, /<a href="\/live" aria-current="page">Live<\/a>/);
+	assert.match(bar, /<a href="\/live" aria-current="page">Watch<\/a>/);
 });
 
 test("the page never writes server text as HTML", () => {

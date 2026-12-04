@@ -1,7 +1,7 @@
 /*
  *  siteKeys.js  --  chess frontend
  *	Site Keys
- *	G then a letter goes to one of the site bar's pages: H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings.
+ *	G then a letter goes to one of the site bar's pages: H Home, P Puzzles, A Analysis, W Watch, R Leaderboard, S Settings.
  *	Only on pages with the site bar, only to a link the bar has, never while a field takes typing or the sidebar is open.
  *	Only the letter right after G is used, so W, A, S & D stay arrows (nav.js arrowKey) the rest of the time
  *
@@ -9,7 +9,7 @@
 
 import { typedIn } from "./nav.js"; // A text box keeps its letters
 
-const PAGES = { h: "/", p: "/puzzles", a: "/analysis", l: "/live", r: "/leaderboard", s: "/settings" }; // The letter after G
+const PAGES = { h: "/", p: "/puzzles", a: "/analysis", w: "/live", r: "/leaderboard", s: "/settings" }; // The letter after G
 const ARMED_MS = 1500; // How long G waits for its letter
 
 /**

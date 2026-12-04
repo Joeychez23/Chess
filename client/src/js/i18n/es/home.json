@@ -183,8 +183,6 @@
 	"Request sent to {name}": "Solicitud enviada a {name}",
 	"Online": "En línea",
 	"Watch": "Ver",
-	"Press again": "Pulsa de nuevo",
-	"Remove": "Quitar",
 	"Couldn't update your friends. Try again": "No se pudieron actualizar tus amigos. Inténtalo de nuevo",
 	"This removes {name} from your friends. Press again to remove them.": "Así quitas a {name} de tus amigos. Pulsa de nuevo para quitarlo.",
 	"Not now": "Ahora no",
@@ -207,5 +205,16 @@
 	"Puzzles": "Problemas",
 	"Find the best move. Rated puzzles from Lichess.": "Encuentra la mejor jugada. Problemas con puntuación, de Lichess.",
 	"Solve puzzles": "Resolver problemas",
-	"Puzzle rating // {rating}": "Puntuación de problemas // {rating}"
+	"Puzzle rating // {rating}": "Puntuación de problemas // {rating}",
+	"Paired with a player near your rating.": "Te emparejamos con un jugador de puntuación parecida a la tuya.",
+	"Search for their username, or make a challenge link to send them. Once they accept, each move shows up on both boards.": "Busca su nombre de usuario o crea un enlace de desafío para enviárselo. Cuando acepte, cada jugada aparece en los dos tableros.",
+	"More settings": "Más ajustes",
+	"Bullet": "Bala",
+	"Blitz": "Blitz",
+	"Rapid": "Rápida",
+	"Offline": "Desconectado",
+	"Puzzle theme": "Tema del problema",
+	"{shown} of {total}": "{shown} de {total}",
+	"All recent games": "Todas las partidas recientes",
+	"Fewer recent games": "Menos partidas recientes"
 }

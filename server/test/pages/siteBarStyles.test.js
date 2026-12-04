@@ -37,6 +37,37 @@ function mediaBlocks(query) {
 
 const has = (bodies, re) => bodies.some((body) => re.test(body));
 
+/** `text` with every @media / @supports block removed, however deeply nested: top level rules only */
+function topLevel(text) {
+	let out = "";
+	let i = 0;
+	for (let at = text.indexOf("@", i); at !== -1; at = text.indexOf("@", i)) {
+		out += text.slice(i, at);
+		const semi = text.indexOf(";", at), open = text.indexOf("{", at);
+		if (semi !== -1 && (open === -1 || semi < open)) { i = semi + 1; continue; } // @import ...; HAS NO BLOCK
+		i = open + 1;
+		for (let depth = 1; depth; i++) depth += text[i] === "{" ? 1 : text[i] === "}" ? -1 : 0;
+	}
+	return out + text.slice(i);
+}
+
+/** [ids, classes, elements] of one selector such as `body:has(.a) #b li.c`: :is/:not/:has count their argument only (no :where) */
+function specificity(selector) {
+	const ids = (selector.match(/#[\w-]+/g) || []).length;
+	const classes = (selector.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)(?!(?:is|not|has)\()[\w-]+/g) || []).length;
+	const elements = (selector.replace(/[#.:][\w-]+|\[[^\]]*\]/g, " ").match(/[a-z][\w-]*/gi) || []).length;
+	return [ids, classes, elements];
+}
+
+const atLeast = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
+
+/** Bodies of rules in `text` whose selector names `cls` and out-ranks (or ties, coming later) `rival` */
+function winningRules(text, cls, rival) {
+	return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.filter(([, sel]) => sel.split(",").some((s) => s.includes(cls) && atLeast(specificity(s.trim()), specificity(rival))))
+		.map(([, , body]) => body);
+}
+
 /** The Site Bar section of nav.css, comments removed */
 function siteBarSection() {
 	const raw = fs.readFileSync(path.join(__dirname, "../../../client/src/css/nav.css"), "utf8");
@@ -93,9 +124,8 @@ describe("the site bar styles", () => {
 	});
 
 	test("the current link is marked", () => {
-		for (const selector of ['.siteLinks a[aria-current="page"]', '.siteMark[aria-current="page"]']) {
-			assert.ok(has(rules(css, selector), /text-decoration-color:\s*var\(--gold\)/), selector);
-		}
+		assert.ok(has(rules(css, '.siteLinks a[aria-current="page"]'), /text-decoration-color:\s*var\(--gold\)/));
+		assert.ok(!css.includes('.siteMark[aria-current'), "the Chess wordmark is never underlined");
 	});
 
 	test("the wordmark is a 44px touch target", () => {
@@ -134,11 +164,20 @@ describe("the site bar styles", () => {
 		assert.ok(has(link, /background-color:\s*var\(--walnut\)/));
 	});
 
-	test("Home & the short Leaderboard label only show on phones", () => {
+	test("Home shows at every width, the short Leaderboard label only on phones", () => {
 		const wide = mediaBlocks(WIDE);
-		assert.ok(wide.some((block) => has(rules(block, ".siteLinks .siteHome"), /display:\s*none/)), ".siteHome hidden from 800px");
+		assert.ok(!has(rules(css, ".siteLinks .siteHome"), /display:\s*none/), "nothing hides .siteHome");
+		assert.ok(!wide.some((block) => has(rules(block, ".siteLinks .siteHome"), /display:\s*none/)), ".siteHome not hidden from 800px");
 		assert.ok(wide.some((block) => has(rules(block, ".siteBar .tabShort"), /display:\s*none/)), ".tabShort hidden from 800px");
 		assert.ok(mediaBlocks(PHONE).some((block) => has(rules(block, ".siteBar .tabLong"), /display:\s*none/)), ".tabLong hidden on phones");
+	});
+
+	test("below 800px Analysis & Leaderboard leave the tab bar for the sidebar's More group", () => {
+		assert.ok(mediaBlocks(PHONE).some((block) => has(rules(block, ".siteLinks .tabWide"), /display:\s*none/)), ".tabWide hidden on phones");
+		const sidebarItem = "#menuContainer #menuButtonList li"; // display: flex, SO A PLAIN .menuNarrow LOSES TO IT
+		assert.deepEqual(specificity(sidebarItem), [2, 0, 1]);
+		assert.ok(has(winningRules(topLevel(css), ".menuNarrow", sidebarItem), /display:\s*none/), ".menuNarrow hidden from 800px, beating the sidebar item rule");
+		assert.ok(mediaBlocks(PHONE).some((block) => has(winningRules(block, ".menuNarrow", sidebarItem), /display:\s*flex/)), ".menuNarrow shown on phones as flex, like the other sidebar items");
 	});
 
 	test("five tabs fit a 360px phone: tab padding stays small", () => {
@@ -149,7 +188,7 @@ describe("the site bar styles", () => {
 		assert.ok(has(links, /text-overflow:\s*ellipsis/), "ellipsis safety kept");
 	});
 
-	test("the tab bar starts below 800px, not 640px (the wide bar needs about 730px)", () => {
+	test("the tab bar starts below 800px, not 640px (the wide bar needs about 715px, 745px in Spanish)", () => {
 		const section = siteBarSection();
 		assert.doesNotMatch(section, /(?:max|min)-width:\s*6[34]\dpx/);
 		assert.ok(mediaBlocks(PHONE).length > 0 && mediaBlocks(WIDE).length > 0);

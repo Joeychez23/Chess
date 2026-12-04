@@ -15,6 +15,7 @@
 /* ---------------------------------------------------------------- */
 import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
+import "../../../css/homeLayout.css"; // The redesign's grid, rail & boxes, after home.css so it wins
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
@@ -24,7 +25,7 @@ const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFr
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
-const { drawStartPicture } = require("../utils/boardPicture.js"); // The hero picture in the chosen theme
+const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Start's page
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
@@ -40,6 +41,7 @@ const { startOnline, showOnlineBox } = require("./online.js"); // Play online (#
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
+const RECENT_SHOWN = 5; // Recent games shown before "All recent games"
 const SEARCH_DELAY = 250; // ms after the last key before a player search, so a name typed quickly is one or two searches
 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
@@ -79,6 +81,12 @@ const loadingDiv = document.getElementById("loadingDiv"); // "Loading...", then 
 const gameList = document.getElementById("gameList");
 const noFinished = document.getElementById("noFinished"); // "Loading...", then "No finished games" if there are none
 const finishedList = document.getElementById("finishedList");
+const recentFoot = document.getElementById("recentFoot"); // Under Recent games: "5 of 20" & All recent games, more than 5 only
+const recentCount = document.getElementById("recentCount");
+const recentToggle = document.getElementById("recentToggle");
+const puzzleStartForm = document.getElementById("puzzleStart"); // Puzzles: the theme & Start
+const puzzleThemeSelect = document.getElementById("puzzleTheme");
+const puzzlesRating = document.getElementById("puzzlesRating"); // Puzzles: the puzzle rating, as in the head
 export const noFriends = document.getElementById("noFriends"); // Friends: "No friends yet"
 export const friendRequests = document.getElementById("friendRequests"); // "Bob wants to be friends", Accept & Decline
 export const sentRequests = document.getElementById("sentRequests"); // "Request sent to Bob // Waiting" & Cancel
@@ -100,14 +108,15 @@ export let confirmAccept = null; // The invite whose Accept was pressed once whi
 let searchTimer = null; // The player search waiting for SEARCH_DELAY
 let searchTurn = 0; // A newer key press makes an older search's answer stale
 let homeDrawing = Promise.resolve(); // One redraw at a time (refreshHome)
+let recentExpanded = false; // All recent games was pressed, a redraw keeps it
 let SETTINGS = null; // The player's default start settings (the Settings page), the dropdowns start on them
 
 startLanguage(); // Before any text is set: the static HTML is translated once & the menu gets its language button
 startBoxNav();
+for (const [name, label] of THEMES) { puzzleThemeSelect.append(new Option(t(label), name)); } // Before its dropdown is built
 startDropdowns(); // Enter opens a dropdown, a script can't open a native <select> in Safari
 startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
-drawStartPicture(document.getElementById("heroBoard")); // Not awaited: the static picture shows until the theme's is drawn
 startGameLinks(); // Continue current game & Open games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
 muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
@@ -118,6 +127,8 @@ handleTimeChange(); // A FORM THE BROWSER RESTORED WITH A CLOCK PICKED FIRES NO 
 copyChallengeBtn.addEventListener("click", handleCopyChallenge);
 cancelInviteBtn.addEventListener("click", handleCancelInvite);
 addFriendForm.addEventListener("submit", handleAddFriend);
+recentToggle.addEventListener("click", toggleRecentGames);
+puzzleStartForm.addEventListener("submit", handlePuzzleStart);
 
 startHome();
 
@@ -259,7 +270,19 @@ function showRating(rating) {
 function showPuzzleRating(rating) {
 	if (!rating?.attempts) { return; }
 	playerPuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	puzzlesRating.textContent = playerPuzzleRating.textContent; // The Puzzles box says it too
 	playerPuzzleRating.hidden = false;
+	puzzlesRating.hidden = false;
+}
+
+/**
+ * @description Puzzles' Start: the puzzles page, on the picked theme
+ * @param  {[object]} e [the form's submit]
+ */
+function handlePuzzleStart(e) {
+	e.preventDefault();
+	if (e.submitter) { startLoading(e.submitter); } // Enter in the list has no button
+	goToPage(puzzlesHref(puzzleThemeSelect.value));
 }
 
 /**
@@ -357,8 +380,32 @@ function listFinishedGames(gameData, levels) {
 		return listElement;
 	});
 	finishedList.replaceChildren(...rows); // Built first, then swapped in one step, as in listGames
+	showRecentRows(rows, recentExpanded);
 	noFinished.hidden = games.length > 0;
 	if (!games.length) { noFinished.innerText = t("No finished games yet. They show up here when a game ends."); }
+}
+
+/**
+ * @description Recent games shows RECENT_SHOWN rows, or all of them after All recent games. The foot ("5 of 20" & the button)
+ * shows only when there are more
+ * @param  {[array]} rows [the list's <li>s]
+ * @param  {[boolean]} expanded [true: all of them]
+ */
+function showRecentRows(rows, expanded) {
+	rows.forEach(function (row, i) { row.hidden = !expanded && i >= RECENT_SHOWN; });
+	recentFoot.hidden = rows.length <= RECENT_SHOWN;
+	recentToggle.setAttribute("aria-expanded", String(expanded)); // A SCREEN READER HEARS THE LIST OPEN
+	if (recentFoot.hidden) { return; }
+	recentCount.textContent = t("{shown} of {total}", { shown: expanded ? rows.length : RECENT_SHOWN, total: rows.length });
+	recentToggle.textContent = expanded ? t("Fewer recent games") : t("All recent games");
+}
+
+/**
+ * @description All recent games & Fewer recent games
+ */
+function toggleRecentGames() {
+	recentExpanded = !recentExpanded;
+	showRecentRows([...finishedList.children], recentExpanded);
 }
 
 /**

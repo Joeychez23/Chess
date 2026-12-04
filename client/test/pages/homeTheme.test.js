@@ -18,8 +18,9 @@ test("Home lines up the theme with the account once the player's data is in", ()
 	assert.equal(calls[0][1].body, JSON.stringify({ theme: "club" }));
 });
 
-test("Home and guest draw the chosen theme's homepage picture", () => {
-	for (const page of ["home", "guest"]) {
+test("the guest home draws the chosen theme's homepage picture; Home has none", () => {
+	assert.doesNotMatch(src("home/index.js"), /drawStartPicture/, "Home has no hero picture");
+	for (const page of ["guest"]) {
 		const source = src(`${page}/index.js`);
 		assert.match(source, /require\("\.\.\/utils\/boardPicture\.js"\)/, `${page} imports drawStartPicture`);
 		assert.match(source, /\n\s*drawStartPicture\(document\.getElementById\("heroBoard"\)\);/, `${page} draws it, not awaited`);

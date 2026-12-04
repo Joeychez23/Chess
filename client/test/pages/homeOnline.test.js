@@ -35,11 +35,11 @@ test("each way a search ends has its note, in English and Spanish", () => {
 
 test("the box's clock buttons are exactly the friend form's clocks", () => {
 	const html = src("pages/home/home.html");
-	const box = /<div class="box boxWalnut" id="onlineBox">([\s\S]*?)\n\t\t\t<\/div>/.exec(html)[1];
+	const box = /<div class="box boxWalnut" id="onlineBox">([\s\S]*?)\n\t\t\t\t\t<\/div>/.exec(html)[1];
 	assert.ok(html.indexOf('id="soloBox"') < html.indexOf('id="onlineBox"') && html.indexOf('id="onlineBox"') < html.indexOf('id="friendBox"'));
-	const times = [...box.matchAll(/<button class="btn btnCream onlineTime" type="button" data-time="([^"]+)">([^<]+)<\/button>/g)];
+	const times = [...box.matchAll(/<button class="btn btnCream onlineTime" type="button" data-time="([^"]+)">([^<]+)<small>([^<]+)<\/small><\/button>/g)];
 	assert.deepEqual(times.map((m) => m[1]), ["60+0", "180+2", "300+0", "600+0", "900+10"]);
-	assert.deepEqual(times.map((m) => m[2]), ["1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid"]);
+	assert.deepEqual(times.map((m) => `${m[2]} ${m[3]}`), ["1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid"]);
 	const friendTimes = [.../<select id="friendTime"[\s\S]*?<\/select>/.exec(html)[0].matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
 	assert.deepEqual(times.map((m) => m[1]), friendTimes);
 	assert.match(box, /<h2 class="label">Play online<\/h2>/);

@@ -29,8 +29,8 @@ test("an aborted finished game reads Aborted once, with no Draw and no repeated 
 	const document = { createElement: () => ({ ...node(), append(child) { this.child = child; } }) };
 	const abortLine = (r) => (r == "abort" ? "Game aborted" : reasonLine(r));
 	const reasonTextOf = (r) => new Function("reasonLine", "reason", "t", body("reasonText"))(abortLine, r, t);
-	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", body("listFinishedGames"))(
-		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonTextOf, () => "You play white", t);
+	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "showRecentRows", "recentExpanded", body("listFinishedGames"))(
+		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonTextOf, () => "You play white", t, () => {}, false);
 	const link = finishedList.rows[0].child;
 	assert.equal(link.parts[".label"].innerText, "Aborted");
 	assert.equal(link.parts[".gameInfo"].innerText, "vs Bob // You play white");

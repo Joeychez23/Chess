@@ -38,7 +38,7 @@ function menuGroups(page, signedIn) {
 
 describe("the menus' groups", () => {
 	const HELP = ["Help", ["Rules of chess"]]; // siteMenuFoot ENDS EVERY REGULAR PAGE'S MENU
-	const MORE = ["More", ["Experimental"]]; // siteMenuFoot, SIGNED IN ONLY: CHESS CARDS NEEDS AN ACCOUNT
+	const MORE = ["More", ["Analysis", "Leaderboard", "Experimental"]]; // siteMenuFoot, SIGNED IN ONLY: CHESS CARDS NEEDS AN ACCOUNT
 	const expected = {
 		play: [
 			["Current game", ["Resume"]],

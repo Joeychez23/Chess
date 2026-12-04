@@ -421,7 +421,7 @@ body:has(.siteBar) .skipLink:focus {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 clamp(8px, 1vw, 12px); /* NARROWER JUST ABOVE THE PHONE WIDTH, WHERE THE 4 LINKS & THE 2 ACCOUNT LINKS ONLY JUST FIT */
+	padding: 0 clamp(8px, 1vw, 12px); /* FULL SIZE FROM 1100PX; 800-1099PX TIGHTENS BELOW */
 	border-radius: 12px;
 	color: var(--maple);
 	font-family: var(--font-label);
@@ -451,11 +451,24 @@ body:has(.siteBar) .skipLink:focus {
 	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
 }
 
-@media (min-width: 800px) { /* HOME IS THE WORDMARK HERE, ONLY THE PHONE TAB BAR NEEDS IT; LEADERBOARD HAS ROOM FOR ITS LONG NAME */
-	.siteLinks .siteHome,
+@media (min-width: 800px) { /* LEADERBOARD HAS ROOM FOR ITS LONG NAME */
 	.siteBar .tabShort {
 		display: none;
 	}
+}
+
+@media (min-width: 800px) and (max-width: 1099px) { /* 7 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
+	.siteLinks a,
+	.siteAccount a {
+		padding: 0 4px;
+		font-size: 11px;
+		font-stretch: 100%;
+		letter-spacing: 0;
+	}
+}
+
+body:has(.siteBar) #menuContainer #menuButtonList li.menuNarrow { /* THE SIDEBAR'S ANALYSIS & LEADERBOARD, ONLY BELOW 800PX WHERE THE TAB BAR HAS NO ROOM FOR THEM; THE IDS OUT-RANK THE SIDEBAR'S li { display: flex } */
+	display: none;
 }
 
 @media (hover: hover) {
@@ -479,8 +492,7 @@ body:has(.siteBar) .skipLink:focus {
 }
 
 .siteLinks a[aria-current="page"],
-.siteAccount a[aria-current="page"],
-.siteMark[aria-current="page"] { /* THE PAGE YOU'RE ON: A GOLD LINE UNDER THE WORDS (THE WORDMARK ON HOME) */
+.siteAccount a[aria-current="page"] { /* THE PAGE YOU'RE ON: A GOLD LINE UNDER THE WORDS. NOT THE WORDMARK: ON HOME THE HOME LINK IS MARKED */
 	text-decoration-line: underline;
 	text-decoration-color: var(--gold);
 	text-decoration-thickness: 2px;
@@ -586,7 +598,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 }
 
-/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM (THE WIDE BAR NEEDS ABOUT 700PX, 730PX IN SPANISH) */
+/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM (THE WIDE BAR NEEDS ABOUT 715PX, 745PX IN SPANISH) */
 @media (max-width: 799px) {
 	.siteLinks {
 		position: fixed;
@@ -603,8 +615,13 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 		box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); /* THE BAR'S LIFT, MIRRORED */
 	}
 
-	.siteBar .tabLong {
+	.siteBar .tabLong,
+	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 5 TABS STAY */
 		display: none;
+	}
+
+	body:has(.siteBar) #menuContainer #menuButtonList li.menuNarrow:not([hidden]) {
+		display: flex; /* LIKE THE OTHER SIDEBAR ITEMS */
 	}
 
 	.siteLinks a {
