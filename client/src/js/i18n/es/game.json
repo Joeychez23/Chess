@@ -246,6 +246,8 @@
 	"Go": "Analizar",
 	"Depth {depth}/{max}": "Profundidad {depth}/{max}",
 	"Depth {depth}": "Profundidad {depth}",
+	"Max depth": "Profundidad máx.",
+	"No limit": "Sin límite",
 	"Loading engine…": "Cargando el motor…",
 	"Game over": "Partida terminada",
 	"The engine isn't available in this browser.": "El motor no está disponible en este navegador.",

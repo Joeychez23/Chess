@@ -3,14 +3,14 @@
  *	Engine Worker
  *	Owns the Stockfish Web Worker for the analysis board: starts it once, searches the last position asked about, stops an
  *	old search before the next & hands out its lines from White's side. A cross-origin isolated page runs the threaded build
- *	until it is stopped (#146), any other the single-threaded one to depth 22
+ *	(#146), any other the single-threaded one. Both search to the max depth the player picked (20 by default) or, with No limit, until stopped
  *
  */
 
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore } = require("./uci.js");
+const { DEFAULT_DEPTH, LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore } = require("./uci.js");
 
 const ENGINE_URL = "/engine/stockfish-19-single.js"; // THE .wasm SITS NEXT TO IT, THE SCRIPT FINDS IT ITSELF
 const ENGINE_URL_THREADS = "/engine/stockfish-19.js"; // NEEDS SharedArrayBuffer: ITS PTHREADS ARE WORKERS ON THIS SAME SCRIPT
@@ -46,9 +46,9 @@ function threadCount(cores) {
  * @param  {[function]} makeWorker [makes the worker on the URL given, a Web Worker by default]
  * @param  {[boolean]} isolated [the page is cross-origin isolated, self.crossOriginIsolated by default]
  * @param  {[number]} cores [navigator.hardwareConcurrency by default]
- * @param  {[function]} onUpdate [gets { status: "loading" | "thinking" | "done" | "stopped" | "failed", fen, depth, lines, infinite? }:
- * infinite (true, only for the threaded build) searches until stopped, so it never says "done"]
- * @return {[object]} engine [{ analyze(fen), stop(), state() }: state is "idle" | "loading" | "thinking" | "stopping" | "failed"]
+ * @param  {[function]} onUpdate [gets { status: "loading" | "thinking" | "done" | "stopped" | "failed", fen, depth, max, lines }:
+ * max is the search's depth limit; null searches until stopped, so it never says "done"]
+ * @return {[object]} engine [{ analyze(fen, max), stop(), state() }: state is "idle" | "loading" | "thinking" | "stopping" | "failed"]
  */
 function createEngine({ makeWorker = (url) => new Worker(url), isolated = globalThis.crossOriginIsolated === true, cores = globalThis.navigator?.hardwareConcurrency, onUpdate }) {
 	let threaded = engineUrl({ isolated, sharedMemory: typeof SharedArrayBuffer != "undefined" }) === ENGINE_URL_THREADS;
@@ -57,10 +57,12 @@ function createEngine({ makeWorker = (url) => new Worker(url), isolated = global
 	let wanted = null; // THE POSITION LAST ASKED ABOUT
 	let searching = null; // THE POSITION THE ENGINE IS SEARCHING
 	let depth = 0;
+	let max = DEFAULT_DEPTH; // THE SEARCH'S DEPTH LIMIT, null: NONE
+	let wantedMax = DEFAULT_DEPTH; // THE LIMIT LAST ASKED FOR
 	let lines = [];
 
 	const post = (commands) => commands.forEach((command) => worker.postMessage(command));
-	const update = (status, fen) => onUpdate({ status, fen, depth, lines: lines.slice(), ...(threaded && { infinite: true }) });
+	const update = (status, fen) => onUpdate({ status, fen, depth, max, lines: lines.slice() });
 
 	function fail() {
 		if (state === "failed") { return; }
@@ -96,10 +98,11 @@ function createEngine({ makeWorker = (url) => new Worker(url), isolated = global
 
 	function start() {
 		searching = wanted;
+		max = wantedMax;
 		depth = 0;
 		lines = [];
 		state = "thinking";
-		post(searchCommands(searching, { infinite: threaded }));
+		post(searchCommands(searching, max));
 		update("thinking", searching);
 	}
 
@@ -128,13 +131,14 @@ function createEngine({ makeWorker = (url) => new Worker(url), isolated = global
 		const was = state;
 		state = "idle";
 		if (was === "stopping" && wanted) { start(); return; } // STOPPED FOR A NEW POSITION
-		update(was === "stopping" || threaded ? "stopped" : "done", searching); // AN ENDLESS SEARCH ONLY ENDS WHEN STOPPED
+		update(was === "stopping" || max === null ? "stopped" : "done", searching); // AN ENDLESS SEARCH ONLY ENDS WHEN STOPPED
 		wanted = null;
 	}
 
-	function analyze(fen) {
-		if (state === "failed" || (state === "thinking" && fen === searching)) { return; }
+	function analyze(fen, limit = DEFAULT_DEPTH) {
+		if (state === "failed" || (state === "thinking" && fen === searching && limit === max)) { return; } // A NEW LIMIT RESTARTS THE SAME POSITION
 		wanted = fen;
+		wantedMax = limit;
 		if (fen !== searching) { depth = 0; lines = []; } // THE OLD POSITION'S LINES NO LONGER BELONG TO THE ONE ASKED ABOUT
 		if (!worker) {
 			boot();

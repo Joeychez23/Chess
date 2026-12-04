@@ -1154,6 +1154,26 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 	font-size: 12px;
 }
 
+#engineLimitRow {
+	flex: 1 1 100%;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+#engineLimitLabel {
+	font-size: 12px;
+}
+
+#engineLimit {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 8px;
+	background-color: rgba(0, 0, 0, 0.25);
+	color: var(--maple);
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
+}
+
 #engineToggle,
 .engineLine {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
@@ -1314,6 +1334,7 @@ button.explorerMove:focus-visible,
 #analysisLoadBtn:focus-visible,
 #puzzlePanel button:focus-visible,
 #puzzleTheme:focus-visible,
+#engineLimit:focus-visible,
 #puzzleSource:focus-visible,
 #replayAnalyze:focus-visible {
 	outline: 2px solid var(--gold);

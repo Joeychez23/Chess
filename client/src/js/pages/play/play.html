@@ -131,6 +131,17 @@
 				<p id="engineScore" aria-live="off"></p>
 				<p id="engineDepth"></p>
 				<button id="engineToggle" type="button">Stop</button>
+				<div id="engineLimitRow"> <!-- ITS OWN ROW: THE SCORE, DEPTH & STOP / GO STAY ON ONE LINE IN THE NARROW PANEL -->
+					<label id="engineLimitLabel" for="engineLimit">Max depth</label>
+					<select id="engineLimit"> <!-- THE FIRST GO STARTS AT 20 (engine/uci.js DEFAULT_DEPTH); THE LAST PICK IS SAVED (enginePanel.js) -->
+						<option value="10">10</option>
+						<option value="15">15</option>
+						<option value="20" selected>20</option>
+						<option value="25">25</option>
+						<option value="30">30</option>
+						<option value="0">No limit</option>
+					</select>
+				</div>
 				<ol id="engineLines" aria-label="Engine lines">
 					<li><button type="button" class="engineLine" hidden></button></li>
 					<li><button type="button" class="engineLine" hidden></button></li>

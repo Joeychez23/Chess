@@ -11,7 +11,7 @@
 /* ---------------------------------------------------------------- */
 const { Chess } = require("chess.js");
 
-const DEPTH = 22; // HOW DEEP EACH POSITION IS SEARCHED
+const DEFAULT_DEPTH = 20; // HOW DEEP EACH POSITION IS SEARCHED UNTIL THE PLAYER PICKS ANOTHER MAX DEPTH (play.html #engineLimit)
 const LINES = 3; // HOW MANY BEST LINES THE ENGINE KEEPS (MultiPV)
 
 /* ---------------------------------------------------------------- */
@@ -29,11 +29,11 @@ function setupCommands(threads = 1) {
 /**
  * @description The commands that search one position
  * @param  {[string]} fen [the position]
- * @param  {[object]} options [{ infinite: search until stop (the threaded build), otherwise to DEPTH }]
+ * @param  {[number]} depth [the deepest the search goes, null: until stopped]
  * @return {[array]} commands [UCI text lines]
  */
-function searchCommands(fen, { infinite = false } = {}) {
-	return [`position fen ${fen}`, infinite ? "go infinite" : `go depth ${DEPTH}`];
+function searchCommands(fen, depth = DEFAULT_DEPTH) {
+	return [`position fen ${fen}`, depth ? `go depth ${depth}` : "go infinite"];
 }
 
 /* ---------------------------------------------------------------- */
@@ -128,4 +128,4 @@ function pvSan(fen, pv, max = 8) {
 	return { sans, first };
 }
 
-module.exports = { DEPTH, LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore, winChance, scoreText, pvSan };
+module.exports = { DEFAULT_DEPTH, LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore, winChance, scoreText, pvSan };

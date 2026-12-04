@@ -28,7 +28,7 @@ test("the engine is set up once, then asked about the position", () => {
 	engine.analyze(FEN_A);
 	assert.equal(engine.state(), "loading");
 	worker.say("readyok");
-	assert.deepEqual(worker.posted, ["uci", "setoption name MultiPV value 3", "isready", `position fen ${FEN_A}`, "go depth 22"]);
+	assert.deepEqual(worker.posted, ["uci", "setoption name MultiPV value 3", "isready", `position fen ${FEN_A}`, "go depth 20"]);
 	assert.equal(engine.state(), "thinking");
 	worker.say("bestmove e2e4");
 	engine.analyze(FEN_B);
@@ -68,7 +68,7 @@ test("a new position stops the search and waits for its bestmove", () => {
 	worker.say("info depth 9 multipv 1 score cp 10 pv e2e4"); // THE OLD SEARCH, STILL TALKING
 	assert.equal(updates.filter((u) => u.fen == FEN_A && u.depth == 9).length, 0);
 	worker.say("bestmove e2e4");
-	assert.deepEqual(worker.posted.slice(-2), [`position fen ${FEN_B}`, "go depth 22"]);
+	assert.deepEqual(worker.posted.slice(-2), [`position fen ${FEN_B}`, "go depth 20"]);
 	assert.equal(engine.state(), "thinking");
 });
 
@@ -124,9 +124,9 @@ test("stop ends the search and says stopped", () => {
 test("a search that finishes says done", () => {
 	const { worker, updates, engine } = setup();
 	engine.analyze(FEN_A); worker.say("readyok");
-	worker.say("info depth 22 multipv 1 score cp 25 pv e2e4 e7e5");
+	worker.say("info depth 20 multipv 1 score cp 25 pv e2e4 e7e5");
 	worker.say("bestmove e2e4 ponder e7e5");
-	assert.deepEqual(updates.at(-1), { status: "done", fen: FEN_A, depth: 22, lines: [{ score: { cp: 25 }, pv: ["e2e4", "e7e5"] }] });
+	assert.deepEqual(updates.at(-1), { status: "done", fen: FEN_A, depth: 20, max: 20, lines: [{ score: { cp: 25 }, pv: ["e2e4", "e7e5"] }] });
 	assert.equal(engine.state(), "idle");
 	engine.analyze(FEN_A); // ASKED AGAIN AFTER IT FINISHED: SEARCHED AGAIN
 	assert.equal(searches(worker).length, 2);
@@ -294,32 +294,57 @@ test("a threaded engine that errors after it is ready says failed", () => {
 	assert.equal(updates.at(-1).status, "failed");
 });
 
-test("the threaded engine searches until it is stopped", () => {
+test("with no limit the threaded engine searches until it is stopped", () => {
 	const { workers, updates, engine } = threadedSetup();
-	engine.analyze(FEN_A); workers[0].say("readyok");
+	engine.analyze(FEN_A, null); workers[0].say("readyok");
 	assert.deepEqual(workers[0].posted.slice(-2), [`position fen ${FEN_A}`, "go infinite"]);
 	workers[0].say("info depth 40 multipv 1 score cp 25 pv e2e4");
-	assert.equal(updates.at(-1).infinite, true);
+	assert.equal(updates.at(-1).max, null);
 	assert.equal(updates.at(-1).depth, 40);
-	engine.analyze(FEN_B); workers[0].say("bestmove e2e4"); // A NEW POSITION STILL STOPS IT
+	engine.analyze(FEN_B, null); workers[0].say("bestmove e2e4"); // A NEW POSITION STILL STOPS IT
 	assert.deepEqual(workers[0].posted.slice(-3), ["stop", `position fen ${FEN_B}`, "go infinite"]);
 	engine.stop(); workers[0].say("bestmove e7e5");
 	assert.equal(updates.at(-1).status, "stopped");
 	assert.equal(updates.filter((u) => u.status == "done").length, 0);
-	engine.analyze(FEN_C); workers[0].say("bestmove e2e4"); // A bestmove NOBODY ASKED FOR STILL ISN'T "done"
+	engine.analyze(FEN_C, null); workers[0].say("bestmove e2e4"); // A bestmove NOBODY ASKED FOR STILL ISN'T "done"
 	assert.equal(updates.at(-1).status, "stopped");
 	assert.equal(updates.filter((u) => u.status == "done").length, 0);
 });
 
-test("the single-threaded engine still stops at depth 22", () => {
+test("both builds stop at depth 20 by default", () => {
 	const { worker, updates, engine } = setup();
 	engine.analyze(FEN_A); worker.say("readyok");
-	assert.equal(worker.posted.at(-1), "go depth 22");
-	worker.say("info depth 22 multipv 1 score cp 25 pv e2e4");
-	assert.equal(updates.at(-1).infinite, undefined);
-	const fellBack = threadedSetup({ throws: [1] }); // THE FALLBACK SEARCHES TO DEPTH 22 TOO
+	assert.equal(worker.posted.at(-1), "go depth 20");
+	worker.say("info depth 20 multipv 1 score cp 25 pv e2e4");
+	assert.equal(updates.at(-1).max, 20);
+	const fellBack = threadedSetup({ throws: [1] }); // THE FALLBACK SEARCHES TO DEPTH 20 TOO
 	fellBack.engine.analyze(FEN_A); fellBack.workers[0].say("readyok");
-	assert.equal(fellBack.workers[0].posted.at(-1), "go depth 22");
+	assert.equal(fellBack.workers[0].posted.at(-1), "go depth 20");
 	fellBack.workers[0].say("bestmove e2e4");
 	assert.equal(fellBack.updates.at(-1).status, "done");
+});
+
+test("a new max depth restarts the same position at that depth; the same one leaves it running", () => {
+	const { worker, updates, engine } = setup();
+	engine.analyze(FEN_A, 20); worker.say("readyok");
+	engine.analyze(FEN_A, 20);
+	assert.equal(searches(worker).length, 1, "the same position & limit keeps the search");
+	engine.analyze(FEN_A, 30);
+	assert.equal(worker.posted.at(-1), "stop");
+	worker.say("bestmove e2e4");
+	assert.deepEqual(worker.posted.slice(-2), [`position fen ${FEN_A}`, "go depth 30"]);
+	worker.say("info depth 25 multipv 1 score cp 25 pv e2e4");
+	assert.equal(updates.at(-1).max, 30);
+	assert.equal(updates.at(-1).depth, 25);
+});
+
+test("with no limit the single-threaded engine searches until stopped, & a finished search can go deeper", () => {
+	const { worker, updates, engine } = setup();
+	engine.analyze(FEN_A, 10); worker.say("readyok");
+	worker.say("bestmove e2e4");
+	assert.equal(updates.at(-1).status, "done");
+	engine.analyze(FEN_A, null); // DONE AT 10: NO LIMIT STARTS IT AGAIN
+	assert.deepEqual(worker.posted.slice(-2), [`position fen ${FEN_A}`, "go infinite"]);
+	engine.stop(); worker.say("bestmove e2e4");
+	assert.equal(updates.at(-1).status, "stopped");
 });

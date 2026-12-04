@@ -231,7 +231,7 @@ client/
     freeboard/index.js       Runs board.js on the page's modules: the stepper, the load form and its message, the move sound
     freeboard/enginePanel.js The engine's panel: score, depth, eval bar, the best-move arrow and the top 3 lines in SAN (a click plays one's first move), Stop / Go, stops on a hidden tab (panelView & lineStep decide, createEnginePanel puts it on the page)
     engine/uci.js            The UCI text sent to Stockfish and the info / bestmove lines read back, scores from White's side, a line's moves in SAN (no DOM, no worker)
-    engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), the single-threaded one to depth 22
+    engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), each search to the max depth picked on the panel (20 by default) or until stopped
     pages/analysis/index.js  The analysis page's entry: requires the engine files so webpack emits them, starts freeboard
     pages/analysis/index.js
     pages/legal/licenses.html  The /licenses page (English and Spanish)

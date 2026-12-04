@@ -10,11 +10,12 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { DEPTH, winChance, scoreText, pvSan } = require("../engine/uci.js");
+const { winChance, scoreText, pvSan } = require("../engine/uci.js");
 const { Chess } = require("chess.js");
 const { createEngine } = require("../engine/index.js");
 const { isOver } = require("./line.js");
 
+const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, "0" FOR NO LIMIT
 const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
 
 /* ---------------------------------------------------------------- */
@@ -22,7 +23,7 @@ const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
 /* ---------------------------------------------------------------- */
 /**
  * @description What the panel shows for an engine update
- * @param  {[object]} update [{ status, fen, depth, lines }: gameplay/engine/index.js]
+ * @param  {[object]} update [{ status, fen, depth, max, lines }: gameplay/engine/index.js]
  * @param  {[string]} fen [the position on the board]
  * @param  {[function]} t [i18n]
  * @return {[object]} view [{ score, depth, chance (null: the bar is stale), arrow, lines: [{ text, first } | null], toggle: "Stop" | "Go" | null (hidden), thinking }, null: for another position]
@@ -40,7 +41,7 @@ function panelView(update, fen, t) {
 	const best = update.lines[0];
 	return {
 		score: best ? scoreText(best.score) : "",
-		depth: !best ? "" : update.infinite ? t("Depth {depth}", { depth: update.depth }) : t("Depth {depth}/{max}", { depth: update.depth, max: DEPTH }), // THE THREADED BUILD HAS NO LIMIT
+		depth: !best ? "" : update.max == null ? t("Depth {depth}", { depth: update.depth }) : t("Depth {depth}/{max}", { depth: update.depth, max: update.max }), // NO LIMIT: NO /max
 		chance: lines[0] ? winChance(best.score) : null, // NO PLAYABLE LINE 1, NO BAR VALUE
 		arrow: lines[0] ? [lines[0].first.from, lines[0].first.to] : null,
 		lines,
@@ -68,7 +69,8 @@ function lineStep(line, on) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
- * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, toggle, lines }, doc, t }]
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, limit, toggle, lines }, doc, t }:
+ * limit is the Max depth select, its value a depth or "0" for no limit]
  */
 function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t }) {
 	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
@@ -77,6 +79,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 	let loading = false; // THE ENGINE HASN'T ANSWERED PAST "loading" YET: THE ENGINE'S STATE, NOT A POSITION'S
 	let firsts = []; // EACH LINE BUTTON'S FIRST MOVE
 	const engine = makeEngine({ onUpdate: show });
+	const limit = () => Number(els.limit.value) || null;
 
 	function setArrow(arrow) {
 		game.engineArrow = arrow;
@@ -130,7 +133,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		}
 		els.depth.textContent = "";
 		showLocalEval(null);
-		if (step.analyze) { engine.analyze(step.analyze); }
+		if (step.analyze) { engine.analyze(step.analyze, limit()); }
 	}
 
 	els.toggle.addEventListener("click", function () {
@@ -144,6 +147,9 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		}
 		on = true;
 		changed(currentLine());
+	});
+	els.limit.addEventListener("change", function () {
+		if (on) { changed(currentLine()); } // STOPPED: THE NEXT GO USES IT
 	});
 	els.lines.forEach(function (button, i) {
 		button.addEventListener("click", function () { if (firsts[i]) { playLineMove(firsts[i]); } });
@@ -167,12 +173,21 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	const { currentLine, onLineChange, playLineMove } = require("./index.js");
 	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
 	useLocalEval();
+	const limit = document.getElementById("engineLimit");
+	try {
+		const saved = localStorage.getItem(LIMIT_KEY);
+		if (Array.from(limit.options).some((option) => option.value === saved)) { limit.value = saved; } // AN OLD OR EDITED VALUE KEEPS THE DEFAULT
+	} catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
+	limit.addEventListener("change", function () {
+		try { localStorage.setItem(LIMIT_KEY, limit.value); } catch { } // NOT SAVED: ONLY UNTIL THE PAGE RELOADS
+	});
 	createEnginePanel({
 		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document,
 		hideBar: function () { hideEvalBar(true); },
 		els: {
 			score: document.getElementById("engineScore"),
 			depth: document.getElementById("engineDepth"),
+			limit,
 			toggle: document.getElementById("engineToggle"),
 			lines: Array.from(document.querySelectorAll("#engineLines .engineLine")),
 		},
