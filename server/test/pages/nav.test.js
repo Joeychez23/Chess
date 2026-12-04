@@ -386,6 +386,119 @@ describe("the menu's controller", () => {
 			assert.equal(global.document.activeElement, other); // A FOCUSED BUTTON KEEPS ITS ENTER
 		});
 
+		describe("alsoInside & extraItems (the board's panel as the menu's first tab)", () => {
+			let panel;
+
+			function inPanel(extra = {}) { // AN ELEMENT INSIDE THE PANEL, WHICH SITS OUTSIDE #menuContainer
+				const el = { inside: panel, closest: () => null, getBoundingClientRect: () => ({ left: 0, right: 10, top: 0 }), focus() { global.document.activeElement = el; }, ...extra };
+				return el;
+			}
+
+			beforeEach(() => { panel = fakeElement(); });
+
+			test("a click inside an alsoInside element keeps the menu open", () => {
+				const nav = createNav({ alsoInside: () => [panel] });
+				nav.addListeners();
+				nav.toggleNav(true);
+				page.fire("click", { target: inPanel() });
+				assert.ok(isOpen());
+				page.fire("click", { target: {} });
+				assert.ok(isClosed());
+			});
+
+			test("Tab runs through extraItems after the menu's own items, then wraps", () => {
+				const extra = [inPanel(), inPanel()];
+				const nav = createNav({ extraItems: () => extra });
+				nav.addListeners();
+				nav.toggleNav(true);
+				const press = (shiftKey) => page.fire("keydown", { key: "Tab", shiftKey });
+				items[3].focus();
+				press(false);
+				assert.equal(global.document.activeElement, extra[0]);
+				press(false);
+				assert.equal(global.document.activeElement, extra[1]);
+				press(false);
+				assert.equal(global.document.activeElement, items[0]);
+				press(true);
+				assert.equal(global.document.activeElement, extra[1]);
+			});
+
+			test("the unselected tab is skipped: the keyboard open and the first Tab stop land on the selected tab", () => {
+				const tab = (selected) => Object.assign(item(), { tabIndex: selected ? 0 : -1, getAttribute: (name) => (name == "role" ? "tab" : null) });
+				items = [tab(false), tab(true), item(), item()]; // THE SECOND TAB IS SELECTED (gameplay/menu/tabs.js showTab)
+				assert.deepEqual(menuItems(), [items[1], items[2], items[3]]);
+				const nav = createNav();
+				nav.addListeners();
+				optBtn.fire("click", { detail: 0 });
+				assert.ok(isOpen());
+				assert.equal(global.document.activeElement, items[1]);
+				global.document.activeElement = global.document.body;
+				page.fire("keydown", { key: "Tab" });
+				assert.equal(global.document.activeElement, items[1]);
+				items[3].focus();
+				page.fire("keydown", { key: "Tab" });
+				assert.equal(global.document.activeElement, items[1]);
+			});
+
+			test("Backspace typed in a field inside alsoInside does not close the menu", () => {
+				const nav = createNav({ alsoInside: () => [panel] });
+				nav.addListeners();
+				nav.toggleNav(true);
+				const field = inPanel({ tagName: "INPUT", type: "text" });
+				field.focus();
+				page.fire("keydown", { key: "Backspace", target: field });
+				assert.ok(isOpen());
+				const row = inPanel();
+				row.focus();
+				for (const key of ["Backspace", "Delete"]) { page.fire("keydown", { key, target: row }); }
+				assert.ok(isOpen());
+			});
+
+			test("arrows on an alsoInside element don't move the menu's focus", () => {
+				const nav = createNav({ alsoInside: () => [panel] });
+				nav.addListeners();
+				nav.toggleNav(true);
+				items.forEach((el) => { el.getBoundingClientRect = () => ({ left: 0, right: 10, top: 0 }); });
+				const row = inPanel();
+				row.focus();
+				let prevented = 0;
+				for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]) {
+					page.fire("keydown", { key, target: row, preventDefault() { prevented++; } });
+				}
+				assert.equal(prevented, 0);
+				assert.equal(global.document.activeElement, row);
+			});
+
+			test("Esc inside an alsoInside element closes the menu and focuses the menu button", () => {
+				const nav = createNav({ alsoInside: () => [panel] });
+				nav.addListeners();
+				nav.toggleNav(true);
+				const row = inPanel();
+				row.focus();
+				page.fire("keydown", { key: "Escape", target: row });
+				assert.ok(isClosed());
+				assert.equal(global.document.activeElement, optBtn);
+			});
+
+			test("with no options the site-bar menu behaves as before", () => {
+				global.document.querySelector = (selector) => (selector == ".siteBar" ? {} : null);
+				startNav();
+				optBtn.fire("click", { detail: 0 });
+				assert.ok(isOpen());
+				assert.equal(global.document.activeElement, items[0]);
+				items[3].focus();
+				page.fire("keydown", { key: "Tab" });
+				assert.equal(global.document.activeElement, items[0]);
+				page.fire("click", { target: inPanel() }); // OUTSIDE THE MENU: CLOSES
+				assert.ok(isClosed());
+				startNav()(true);
+				items[2].focus();
+				page.fire("keydown", { key: "Escape" });
+				assert.ok(isClosed());
+				assert.equal(global.document.activeElement, optBtn);
+			});
+		});
+
 		describe("boxKeys", () => {
 			const keyPress = (key) => { let prevented = 0; page.fire("keydown", { key, preventDefault() { prevented++; } }); return prevented; };
 

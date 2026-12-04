@@ -59,12 +59,12 @@ button {
 /* Message Area (gameplay/status/index.js) */
 /* ---------------------------------------------------------------- */
 
-#gameStatus { /* TOP LEFT, CLEAR OF THE MENU BUTTON. CLICKS GO THROUGH TO THE BOARD */
+#gameStatus { /* TOP LEFT, RIGHT OF THE MENU BUTTON. OVER THE OPEN MENU (22) SO IT STILL SAYS WHO OFFERS. CLICKS GO THROUGH TO THE BOARD */
 	position: fixed;
-	z-index: 21;
+	z-index: 25;
 	top: calc(env(safe-area-inset-top, 0px) + 14px);
-	left: calc(env(safe-area-inset-left, 0px) + 16px);
-	max-width: calc(100vw - 96px);
+	left: calc(env(safe-area-inset-left, 0px) + 64px);
+	max-width: calc(100vw - 80px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); /* A SIDE NOTCH DOESN'T PUSH IT PAST THE RIGHT EDGE */
 	padding: 10px 14px;
 	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
@@ -77,19 +77,20 @@ button {
 }
 
 body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TOP RIGHT, THE MESSAGE STOPS SHORT OF IT */
-	max-width: calc(100vw - 390px);
+	max-width: calc(100vw - 438px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
 @media (max-width: 640px) {
 	body:has(#moveBox:not([hidden])) #gameStatus { /* NO ROOM NEXT TO IT, THE MESSAGE GOES UNDER IT */
 		top: calc(env(safe-area-inset-top, 0px) + 76px);
-		max-width: calc(100vw - 64px);
+		left: calc(env(safe-area-inset-left, 0px) + 16px); /* UNDER THE MENU BUTTON TOO */
+		max-width: calc(100vw - 64px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 	}
 }
 
-#drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO */
+#drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO. OVER THE OPEN MENU: STILL ANSWERABLE */
 	position: fixed;
-	z-index: 21;
+	z-index: 25;
 	top: calc(env(safe-area-inset-top, 0px) + 64px);
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	display: flex;
@@ -102,7 +103,7 @@ body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TO
 
 #cardPrompt { /* CHESS CARDS: A CARD'S CHOICE OR CONFIRM (gameplay/cards/flow.js), CENTRED UNDER THE MESSAGE AREA, ITS BORDER THE ASKING CARD'S RARITY COLOUR */
 	position: fixed;
-	z-index: 21;
+	z-index: 25; /* OVER THE OPEN MENU, LIKE THE OFFERS */
 	top: calc(env(safe-area-inset-top, 0px) + 64px);
 	left: 50%;
 	transform: translateX(-50%);
@@ -724,7 +725,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 }
 
 #moveList.sheet { /* NO ROOM NEXT TO THE BOARD (OR THE PANEL IS ON THE 3D MONITOR): THE MENU'S CHAT ITEM OPENS IT ALONG THE PAGE'S BOTTOM, ON TOP OF A PHONE'S KEYBOARD (chat/index.js --chat-sheet-bottom) */
-	z-index: 18; /* ABOVE THE BOARD'S HTML, UNDER THE MENU (19) */
+	z-index: 18; /* ABOVE THE BOARD'S HTML, UNDER THE OPEN MENU (22) */
 	left: 0 !important; /* !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
 	right: 0;
 	top: auto !important;
@@ -739,6 +740,22 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 #moveList.sheet[data-on-monitor] { /* 3D: THE PANEL IS ON THE MONITOR, THE SHEET STILL SHOWS */
 	display: flex !important;
+}
+
+#moveList.inMenu { /* TABS MODE (gameplay/menu/tabs.js): THE PANEL FILLS THE OPEN MENU UNDER ITS TITLE ROW & TABS (nav.css --menu-head, --menu-tabs). !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
+	z-index: 23; /* OVER THE MENU'S VEIL (22), UNDER THE X (24) */
+	top: calc(env(safe-area-inset-top, 0px) + var(--menu-head) + var(--menu-tabs) + 16px) !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
+	left: calc(env(safe-area-inset-left, 0px) + 16px) !important;
+	right: calc(env(safe-area-inset-right, 0px) + 16px) !important;
+	width: auto !important;
+	max-width: none !important;
+	max-height: none !important;
+	padding-bottom: 0; /* bottom ALREADY CLEARS THE HOME BAR */
+}
+
+#moveList.inMenu #moveListTabs { /* THE MENU'S TABS STAND IN, CHAT IS THE MENU'S CHAT ITEM */
+	display: none;
 }
 
 #chatReport { /* REPORT A MESSAGE OR THE PLAYER */
@@ -807,20 +824,14 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 /* ---------------------------------------------------------------- */
 
 html {
-	--move-box-width: min(260px, calc(100vw - 16px)); /* THE MOVE BOX, THE GAME'S MENU & THE MOVE LIST */
+	--move-box-width: min(260px, calc(100vw - 16px)); /* THE MOVE BOX & THE MOVE LIST */
 }
 
-body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' MENUS KEEP nav.css'S WIDTH */
-	right: calc(env(safe-area-inset-right, 0px) + var(--menu-btn-right) - 8px); /* SAME WIDTH & right AS #moveBox, SO THEIR CENTERS LINE UP */
-	box-sizing: border-box;
-	width: var(--move-box-width);
-}
-
-#moveBox { /* TOP RIGHT AROUND THE MENU BUTTON, WHICH COVERS THE X. A PHONE'S KEYBOARD COMES UP FROM THE BOTTOM. UNDER THE MENU */
+#moveBox { /* TOP RIGHT. A PHONE'S KEYBOARD COMES UP FROM THE BOTTOM. UNDER THE MENU */
 	position: fixed;
 	z-index: 18;
-	top: calc(env(safe-area-inset-top, 0px) + var(--menu-btn-top) - 7px); /* THE INPUT'S MIDDLE LINES UP WITH THE BUTTON'S */
-	right: calc(env(safe-area-inset-right, 0px) + var(--menu-btn-right) - 8px);
+	top: calc(env(safe-area-inset-top, 0px) + 14px);
+	right: calc(env(safe-area-inset-right, 0px) + 16px);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -876,16 +887,23 @@ body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' 
 }
 
 #moveBoxClose {
+	position: relative; /* FOR ITS ::before */
 	flex: none;
 	width: 28px;
 	height: 28px;
-	margin: 8px; /* THE INPUT STAYS THE SAME WIDTH, THIS SPACE AROUND THE X DRAGS THE BOX */
+	margin: 8px; /* THE INPUT STAYS THE SAME WIDTH. THE X'S 44PX HIT AREA (::before) FILLS THIS SPACE, THE REST OF THE BOX'S EDGE DRAGS IT */
 	border: none;
 	border-radius: 8px;
 	background: none;
 	color: inherit;
 	font-size: 22px;
 	cursor: pointer;
+}
+
+#moveBoxClose::before { /* A 44PX TOUCH TARGET (PHONES HAVE NO Esc), THE X STILL LOOKS 28PX. IT FILLS ONLY THE X'S OWN 8PX MARGIN, OFF THE INPUT */
+	content: "";
+	position: absolute;
+	inset: -8px;
 }
 
 #moveBoxInput:focus-visible,

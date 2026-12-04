@@ -58,9 +58,9 @@ test("dropdown items are 17px serif lines with an 11px mono number", () => {
 	assert.match(number, /font-size:\s*11px/);
 });
 
-test("the menu button keeps its place, the 3D move box reads it", () => {
-	assert.match(css, /--menu-btn-top:\s*14px;/);
-	assert.match(css, /--menu-btn-right:\s*16px;/);
+test("the menu button sits top left, 6px down and 8px in", () => {
+	assert.match(css, /--menu-btn-top:\s*6px;/);
+	assert.match(css, /--menu-btn-left:\s*8px;/);
 });
 
 /** [ids, classes, elements] of one selector; :has/:not/:is count their argument, :where counts nothing */

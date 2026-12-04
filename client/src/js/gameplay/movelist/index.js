@@ -23,10 +23,9 @@ const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/
 const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
-const statusArea = document.getElementById("gameStatus"); // THE PANEL LINES UP WITH ITS LEFT EDGE (16PX + THE PHONE'S NOTCH)
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
 const openingDisplay = document.getElementById("openingDisplay"); // THE GAME'S OPENING
-const gameInfo = document.getElementById("gameInfo"); // HOLDS THOSE TWO, THE PANEL STAYS ABOVE IT
+const gameInfo = document.getElementById("gameInfo"); // HOLDS THOSE TWO, THE PANEL STAYS ABOVE IT & LINES UP WITH ITS LEFT EDGE (16PX + THE PHONE'S NOTCH)
 const chatTab = document.getElementById("chatTab"); // THE CHAT'S TAB, HIDDEN UNTIL chat/index.js STARTS IT
 const chatPane = document.getElementById("chatPane"); // THE CHAT, THE OTHER TAB'S PANE
 const chatInput = document.getElementById("chatInput"); // WHILE IT HAS FOCUS A PHONE'S KEYBOARD IS UP: THE PANEL STAYS PUT
@@ -47,6 +46,9 @@ let opening = null; // THE GAME'S OPENING { eco, name } (showOpening), THE 3D RO
 let placedWidth = null; // THE PAGE WIDTH THE PANEL WAS LAST PLACED FOR
 let sheet = false; // THE CHAT IS OPEN AS A SHEET ALONG THE PAGE'S BOTTOM (setSheet)
 let hiddenBeforeSheet = true; // THE PANEL'S hidden BEFORE THE SHEET OPENED, PUT BACK WHEN IT CLOSES
+let inMenu = false; // THE PANEL IS THE BOARD MENU'S FIRST TAB (setInMenu, gameplay/menu/tabs.js)
+let hiddenBeforeMenu = true; // THE PANEL'S hidden BEFORE IT WENT INTO THE MENU, PUT BACK WHEN IT LEAVES
+let outOfRoom = false; // THE LAST PLACING FOUND NO ROOM & HID THE PANEL (panelOutOfRoom)
 let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
 let labels = []; // THE GAME REVIEW'S LABEL FOR EACH MOVE (setMoveLabels), labels[ply - 1], [] = NO REVIEW
 
@@ -211,13 +213,14 @@ function handleMoveListToggle(e) {
 }
 
 /**
- * @description Escape closes the open panel & gives focus to the toggle, stopped so an open menu stays as it is. Up, Down, Home & End move between the rows
+ * @description Escape closes the open panel & gives focus to the toggle, stopped so an open menu stays as it is, unless the panel is in the menu. Up, Down, Home & End move between the rows
  */
 function handlePanelKey(e) {
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
 	const key = arrowKey(e); // W, A, S & D ARE THE ARROWS
 	if ((key == "ArrowLeft" || key == "ArrowRight") && rowList.contains(document.activeElement)) { toggleBtn.focus(); } // THE PANEL'S STOP IS ITS TOGGLE, THE PAGE'S KEYS MOVE ON FROM THERE
 	if (e.key == "Escape") {
+		if (inMenu) { return; } // IN THE BOARD MENU: ESCAPE CLOSES THE MENU (pages/utils/nav.js), THE ROWS STAY AS THEY ARE
 		e.stopPropagation();
 		toggleBtn.focus(); // BEFORE THE ROWS ARE HIDDEN, THAT WOULD DROP FOCUS TO THE PAGE
 		saveCollapsed(true);
@@ -310,6 +313,33 @@ export function setSheet(open) {
 	}
 }
 
+/**
+ * @description Puts the panel in the board menu as its first tab or takes it out (gameplay/menu/tabs.js): on a phone it has no room
+ * next to a 2D board. In, it's shown & stays where the menu puts it (css .inMenu). Out, it goes back as it was & is placed again
+ * @param  {[boolean]} on
+ */
+export function setInMenu(on) {
+	if (on == inMenu) { return; }
+	inMenu = on;
+	if (on) { hiddenBeforeMenu = panel.hidden; }
+	panel.classList.toggle("inMenu", on);
+	if (on) {
+		panel.hidden = false;
+	} else {
+		panel.hidden = hiddenBeforeMenu;
+		placedFor = null; // PLACED FOR THE PAGE AS IT IS NOW,
+		game.refresh = true; // ON THE NEXT FRAME
+	}
+}
+
+/**
+ * @description Was the panel hidden because the last placing found no room for it? The board menu then opens as tabs (gameplay/menu/tabs.js)
+ * @return {[boolean]} out of room
+ */
+export function panelOutOfRoom() {
+	return outOfRoom;
+}
+
 /* ---------------------------------------------------------------- */
 // Opening
 /* ---------------------------------------------------------------- */
@@ -373,7 +403,7 @@ function replayBarHeight() {
  * @return {[object]} spot [{ left, top, width, maxHeight, below }, null when nothing has the room]
  */
 function findSpot(xBoardStart, yBoardStart, boardHeight) {
-	const left = statusArea.getBoundingClientRect().left;
+	const left = gameInfo.getBoundingClientRect().left;
 	const opponent = opponentDisplay.hidden && openingDisplay.hidden ? null : gameInfo.getBoundingClientRect();
 	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight()) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR
 	const overhang = game.yPieceOffset / 2;
@@ -403,11 +433,12 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
  */
 export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
 	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()}`;
-	if (size == placedFor || sheet) { return; } // THE SHEET STAYS UNTIL IT'S CLOSED
+	if (size == placedFor || sheet || inMenu) { return; } // THE SHEET & THE MENU'S TAB STAY UNTIL THEY'RE CLOSED
 	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
 	placedFor = size;
 	placedWidth = game.cw;
 	const spot = findSpot(xBoardStart, yBoardStart, boardHeight);
+	outOfRoom = !spot;
 	panel.hidden = !spot;
 	if (!spot) { return; }
 	panel.classList.toggle("below", spot.below);

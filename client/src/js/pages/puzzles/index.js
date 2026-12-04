@@ -19,7 +19,9 @@ const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LAN
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
-const { askPuzzle, preparePuzzle, startPuzzle } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { askPuzzle, preparePuzzle, startPuzzle, onPuzzleOver } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { panelOutOfRoom } = require("../../gameplay/movelist/index.js"); // NO ROOM BESIDE THE BOARD: A PHONE
+const { openMenuOn } = require("../../gameplay/menu/index.js"); // THE MENU ON ITS PUZZLE TAB
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
@@ -64,7 +66,10 @@ window.addEventListener("load", async function () {
 		SIGNED_IN: !!sessionUser,
 		USERNAME: sessionUser?.username || null,
 	});
-	if (loaded) { startPuzzle(); }
+	if (loaded) {
+		onPuzzleOver(function () { if (panelOutOfRoom()) { openMenuOn("panel"); } }); // A PHONE: THE PANEL HAS NO ROOM, THE MENU SHOWS THE RESULT ON ITS PUZZLE TAB
+		startPuzzle();
+	}
 }, false);
 
 /* ---------------------------------------------------------------- */

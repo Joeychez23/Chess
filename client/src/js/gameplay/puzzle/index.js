@@ -143,7 +143,16 @@ function onState(state) {
 	if (state.rating) { lastChange = state.rating; }
 	showRating(lastChange);
 	keepFocus();
+	whenOver();
 }
+
+let whenOver = () => { }; // THE PAGE'S: A PHONE WITH NO ROOM FOR THE PANEL SHOWS THE RESULT IN THE MENU (pages/puzzles). NOT REQUIRED HERE: menu/index.js -> moves -> THIS FILE IS A CYCLE
+
+/**
+ * @description What runs each time a puzzle is solved or a move is wrong, after the panel shows it
+ * @param  {[function]} handler
+ */
+function onPuzzleOver(handler) { whenOver = handler; }
 
 /**
  * @description A focused button that just hid itself hands focus to the status, so the player stays in the panel & hears it
@@ -209,4 +218,4 @@ async function nextPuzzle(theme) {
 
 
 // Named one by one: a file that imports these by name only finds names it can read here
-module.exports = { askPuzzle, preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText };
+module.exports = { askPuzzle, preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText, onPuzzleOver };

@@ -204,3 +204,22 @@ test("the status can take focus and the rating line is a live region", () => {
 	assert.match(html, /<p id="puzzleStatus" role="status" tabindex="-1"><\/p>/);
 	assert.match(html, /<p id="puzzleRating" aria-live="polite"><\/p>/);
 });
+
+test("a wrong move tells the page the puzzle is over, after the panel shows it; nothing before", async () => {
+	const page = loadPage({ sends: [{ status: 200, correct: false, best: "d7d5" }] });
+	const seen = [];
+	page.panel.onPuzzleOver(() => seen.push(page.elements("puzzleStatus").textContent));
+	page.panel.preparePuzzle({ status: 200, rated: false, puzzle: PUZZLE });
+	page.panel.loadPuzzleBoard();
+	await atPlayersTurn(page);
+	assert.deepEqual(seen, []);
+	page.game.moveObj = { from: "e7", to: "e5" };
+	page.panel.puzzleMove();
+	await flush();
+	assert.deepEqual(seen, ["Not the move. Try again, or see the move."]);
+});
+
+test("the puzzles page opens the menu on its Puzzle tab only when the panel has no room", () => {
+	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/puzzles/index.js"), "utf8");
+	assert.match(source, /onPuzzleOver\(function \(\) \{ if \(panelOutOfRoom\(\)\) \{ openMenuOn\("panel"\); \} \}\);/);
+});

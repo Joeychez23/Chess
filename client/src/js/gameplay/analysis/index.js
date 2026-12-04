@@ -14,6 +14,7 @@
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE BAR TAKES NEXT TO THE BOARD
 const { getAnalysis } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
+const { setToggleLabel } = require("../menu/toggleLabel.js"); // THE EVAL BAR ITEM'S NAME & ITS STATE ON THE RIGHT
 const { showStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE FILL WHILE THE SERVER THINKS
 const { plyOf, startPlyFor, trimScores } = require("../monitor/data.js"); // A BOARD'S PLY, THE GAME'S START PLY, THE SCORES UP TO IT
@@ -141,10 +142,10 @@ export function loadEvalBar() {
 }
 
 /**
- * @description The words say what a press will do
+ * @description The words say whether the bar is on
  */
 function setBarWords() {
-	optEvalBarBtn.innerText = barOn ? t("Turn Eval Bar: Off") : t("Turn Eval Bar: On");
+	setToggleLabel(optEvalBarBtn, t("Eval bar"), barOn ? t("On") : t("Off"), barOn);
 }
 
 /**

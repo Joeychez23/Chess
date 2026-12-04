@@ -286,5 +286,19 @@
 	"Hanging piece": "Pieza colgada",
 	"Opening": "Apertura",
 	"Middlegame": "Medio juego",
-	"Endgame": "Final"
+	"Endgame": "Final",
+	"This game": "Este juego",
+	"Go to": "Ir a",
+	"Puzzle": "Problema",
+	"Esc or the X closes it, the game goes on underneath": "Esc o la X lo cierra, la partida sigue debajo",
+	"Sound": "Sonido",
+	"On": "Sí",
+	"Off": "No",
+	"Auto lean": "Inclinación automática",
+	"Eval bar": "Barra de evaluación",
+	"Status display": "Vista de estados",
+	"Effects": "Efectos",
+	"Badges": "Insignias",
+	"2D": "2D",
+	"3D": "3D"
 }

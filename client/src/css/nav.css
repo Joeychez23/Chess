@@ -1,7 +1,7 @@
 /*
  *  nav.css  --  chess frontend
  *	Nav & Colors
- *	The menu on every page: the 3 line button in the top right opens & closes it. On the play page it's also the game's menu
+ *	The menu on every page: the 3 line button opens & closes it (in the site bar, or top left over the board). On the play page it's also the game's menu
  *	(Resume, Restart, the result), which the game opens & closes the same way, menu.style.display (gameplay/index.js)
  *
  */
@@ -29,8 +29,10 @@
 	--font-label: "Archivo", "Helvetica Neue", Arial, sans-serif;
 	--font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
-	--menu-btn-top: 14px;    /* WHERE THE MENU BUTTON SITS, THE MOVE BOX (style.css) IS PLACED FROM THESE */
-	--menu-btn-right: 16px;
+	--menu-btn-top: 6px;     /* BOARD PAGES: WHERE THE MENU BUTTON SITS, TOP LEFT LIKE THE SITE BAR'S */
+	--menu-btn-left: 8px;
+	--menu-head: 56px;       /* THE OVERLAY'S TITLE ROW BESIDE THE X & ITS TABS: #moveList.inMenu (style.css) IS PINNED UNDER THEM */
+	--menu-tabs: 48px;
 }
 
 /* ---------------------------------------------------------------- */
@@ -68,24 +70,24 @@
 }
 
 /* ---------------------------------------------------------------- */
-/* Menu Button (3 Lines) */
+/* Menu Button (3 Lines, Top Left) */
 /* ---------------------------------------------------------------- */
 
 #optBtn {
 	position: fixed;
-	z-index: 20;
+	z-index: 24; /* OVER THE OPEN MENU (22) & ITS PANEL (23), IT'S THE X THAT CLOSES THEM */
 	top: calc(env(safe-area-inset-top, 0px) + var(--menu-btn-top));
-	right: calc(env(safe-area-inset-right, 0px) + var(--menu-btn-right));
+	left: calc(env(safe-area-inset-left, 0px) + var(--menu-btn-left));
 	display: flex; /* THE GAME HIDES IT WHILE A NEW BOARD LOADS & SETS IT BACK TO flex */
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
 	gap: 5px;
-	width: 48px; /* MOBILE: MINIMUM TOUCH TARGET IS 44 */
-	height: 48px;
+	width: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	height: 44px;
 	padding: 0;
 	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-	border-radius: 14px;
+	border-radius: 12px;
 	background-color: var(--walnut);
 	color: var(--maple);
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
@@ -147,13 +149,9 @@
 /* Menu */
 /* ---------------------------------------------------------------- */
 
-#menuContainer {
+#menuContainer { /* SHARED BY THE SITE BAR'S SIDEBAR (BELOW) & THE BOARD'S OVERLAY (Board Menu), WHICH PLACE IT */
 	position: fixed;
 	z-index: 19;
-	top: calc(env(safe-area-inset-top, 0px) + 72px);
-	right: calc(env(safe-area-inset-right, 0px) + 16px);
-	width: min(300px, calc(100vw - 32px));
-	max-height: calc(100dvh - 88px);
 	overflow-y: auto;
 	overscroll-behavior: contain; /* SCROLLING THE MENU DOESN'T SCROLL THE PAGE BEHIND IT */
 	display: none; /* OPENED WITH menu.style.display = "flex" */
@@ -199,7 +197,6 @@
 #menuContainer #menuButtonList {
 	--group-space: 8px;
 	margin: -6px 0 calc(0px - var(--group-space)); /* EVERY GROUP STARTS WITH A RULE SO COLUMNS LINE UP, THE FIRST ONES SIT UNDER THE TITLE */
-	column-gap: 14px; /* COLUMNS ON SHORT SCREENS, BELOW */
 }
 
 #menuContainer #menuButtonList ul { /* ONE GROUP: CURRENT CONTEXT, PAGE ACTIONS, NAVIGATION, ACCOUNT */
@@ -213,8 +210,8 @@
 	break-inside: avoid;
 }
 
-#menuContainer #menuButtonList ul:not(:has(li:not([hidden]))) { /* NOTHING TO SHOW, NO RULE EITHER */
-	display: none;
+#menuContainer #menuButtonList ul:not(:has(li:not([hidden]):not(.menuGroupName))) { /* NOTHING TO SHOW, NO RULE OR GROUP NAME EITHER. !important: THE BOARD'S GRIDS SET display AT THE SAME WEIGHT OR MORE */
+	display: none !important;
 }
 
 #menuContainer #menuButtonList li {
@@ -266,55 +263,350 @@
 	cursor: default;
 }
 
-/* SHORT SCREENS: THE GROUPS FLOW INTO COLUMNS. THE PLAY MENU HAS 6 GROUPS & NEEDS ABOUT 850PX IN ONE COLUMN, HOME HAS 3 & ONLY NEEDS IT ON A PHONE ON ITS SIDE */
-@media (max-height: 860px) {
-	#menuContainer:has(ul:nth-child(6)) {
-		width: min(560px, calc(100vw - 32px));
-	}
-
-	#menuContainer:has(ul:nth-child(6)) #menuButtonList {
-		column-count: 2;
-	}
-}
-
-@media (max-height: 500px) { /* A PHONE ON ITS SIDE: THE MENU STARTS BESIDE THE MENU BUTTON, NOT UNDER IT. body: style.css SETS THE PLAY MENU'S right */
-	body #menuContainer {
-		top: calc(env(safe-area-inset-top, 0px) + 14px);
-		right: calc(env(safe-area-inset-right, 0px) + 76px);
-		width: min(300px, calc(100vw - 92px));
-		max-height: calc(100dvh - 28px);
+@media (max-height: 500px) { /* A PHONE ON ITS SIDE: THE SITE BAR'S SIDEBAR TIGHTENS */
+	body:has(.siteBar) #menuContainer {
 		gap: 8px;
-		padding: 10px;
 	}
 
-	body #menuContainer:has(ul:nth-child(3)) {
-		width: min(560px, calc(100vw - 92px));
-	}
-
-	#menuContainer:has(ul:nth-child(3)) #menuButtonList {
-		column-count: 2;
-	}
-
-	#menuContainer:has(ul:nth-child(6)) #menuButtonList {
-		column-count: 3;
-	}
-
-	#menuContainer #menuButtonList {
+	body:has(.siteBar) #menuContainer #menuButtonList {
 		--group-space: 4px;
 		margin-top: -4px;
 	}
 
-	#menuContainer #menuButtonList ul {
+	body:has(.siteBar) #menuContainer #menuButtonList ul {
 		gap: 4px;
 	}
 
-	#menuContainer #resultDisplay {
+	body:has(.siteBar) #menuContainer #resultDisplay {
 		font-size: 22px;
 	}
 
-	#menuContainer .menuButton {
+	body:has(.siteBar) #menuContainer .menuButton {
 		min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 		padding: 0 10px;
+	}
+}
+
+#menuContainer .menuButton .menuState { /* A SETTING'S STATE WORD, "On" OR "3D", AT THE BUTTON'S RIGHT END (gameplay/menu/toggleLabel.js) */
+	flex: none;
+	margin-left: auto;
+	padding-left: 10px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-stretch: normal;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: none;
+	color: var(--gold);
+}
+
+/* ---------------------------------------------------------------- */
+/* Board Menu (play.html: Play, Analysis, Puzzles, Replay & Watch) */
+/* ---------------------------------------------------------------- */
+
+/* THE WHOLE SCREEN UNDER A SEE-THROUGH WALNUT VEIL, THE BOARD STAYS READABLE BEHIND IT. play.html HAS NO .siteBar.
+ * PHONES & TABS MODE: A TITLE ROW BESIDE THE X, THEN THE TABS (gameplay/menu/tabs.js), THE GROUPS TWO TO A ROW.
+ * FROM 700PX: THE GROUPS AS 4 COLUMNS UNDER A BIG TITLE, THE LEGAL LINKS AT THE FOOT */
+
+body:not(:has(.siteBar)) #menuContainer {
+	inset: 0;
+	z-index: 22; /* OVER THE CLOCKS & THE BOARD'S HTML (21 & LOWER), UNDER ITS PANEL (23), THE X (24) & THE OFFERS (25) */
+	gap: 0;
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(env(safe-area-inset-bottom, 0px) + 16px) env(safe-area-inset-left, 0px);
+	border: none;
+	border-radius: 0;
+	background-color: color-mix(in srgb, var(--walnut) 72%, transparent);
+	-webkit-backdrop-filter: blur(3px) saturate(0.85);
+	backdrop-filter: blur(3px) saturate(0.85); /* ENOUGH TO QUIET THE BOARD, NOT TO HIDE IT */
+	box-shadow: none;
+}
+
+@keyframes menuFade {
+	from { opacity: 0.6; } /* FROM AN ALREADY-VISIBLE STATE, NOT FROM NOTHING */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	body:not(:has(.siteBar)) #menuContainer { /* RUNS EACH TIME IT OPENS (display: none TO flex) */
+		animation: menuFade 160ms ease-out;
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer #resultDisplay { /* THE TITLE BESIDE THE X, LIKE THE WORDMARK BESIDE THE SITE BAR'S BUTTON */
+	display: flex;
+	align-items: center;
+	flex: none;
+	box-sizing: border-box;
+	min-height: var(--menu-head);
+	padding: 6px 20px 0 68px;
+	font-size: 34px;
+	line-height: 1;
+}
+
+body:not(:has(.siteBar)) #menuContainer #resultReason,
+body:not(:has(.siteBar)) #menuContainer #ratingDisplay {
+	margin: 0;
+	padding: 2px 20px 0 68px;
+	color: var(--maple); /* MUTED IS UNDER 4.5:1 ON THE VEIL OVER A LIGHT SQUARE (DESIGN.md: MUTED TO MAPLE) */
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuTabs { /* ONLY IN TABS MODE, BELOW */
+	display: none;
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #menuTabs { /* RIGHT UNDER THE TITLE ROW: #moveList.inMenu IS PINNED FROM --menu-head & --menu-tabs */
+	order: -1;
+	display: flex;
+	flex: none;
+	margin: 0 16px;
+	box-shadow: inset 0 -1px 0 var(--line); /* NOT A BORDER: THE STRIP STAYS --menu-tabs TALL, SO #moveList.inMenu SITS EXACTLY 16PX UNDER IT */
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #resultDisplay { /* A FIXED ROW: 2 LINES OF 28PX FIT IN 56PX, SO A LONG TITLE (SPANISH) WRAPS WITHOUT PUSHING THE TABS UNDER THE PANEL */
+	order: -2;
+	height: var(--menu-head);
+	padding: 0 20px 0 68px;
+	font-size: 28px;
+	line-height: 1;
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #resultReason,
+body:not(:has(.siteBar)) #menuContainer.tabs #ratingDisplay { /* UNDER THE TABS ON THE MENU TAB, THE TITLE ROW KEEPS ITS HEIGHT */
+	padding: 12px 18px 0;
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs[data-tab="panel"] #resultReason,
+body:not(:has(.siteBar)) #menuContainer.tabs[data-tab="panel"] #ratingDisplay { /* THE PANEL COVERS THAT SPACE */
+	display: none;
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"] {
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: var(--menu-tabs);
+	padding: 0 8px;
+	border: none;
+	background-color: transparent;
+	color: var(--maple); /* NOT --muted: IT FALLS UNDER 4.5:1 ON THE VEIL OVER A LIGHT SQUARE. THE SELECTED TAB HAS THE GOLD LINE & MORE WEIGHT */
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	font-weight: 500;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"][aria-selected="true"] { /* THE GOLD LINE IS STATE */
+	font-weight: 700;
+	box-shadow: inset 0 -2px 0 var(--gold);
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"]:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"]:hover {
+		background-color: color-mix(in srgb, var(--maple) 6%, transparent);
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuButtonList {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	margin: 16px 0 0;
+	padding: 0 16px;
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuButtonList ul {
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuButtonList li.menuGroupName { /* THE GROUP'S NAME OVER A RULE, aria-hidden: THE ul'S aria-label NAMES IT */
+	margin-bottom: 4px;
+	padding: 0 2px 10px;
+	border-bottom: 1px solid var(--line);
+	color: var(--maple); /* SMALL TEXT ON THE VEIL IS MAPLE (4.5:1 OVER A LIGHT SQUARE), THE NAME STANDS APART BY SIZE, CASE & TRACKING */
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+body:not(:has(.siteBar)) #menuContainer .menuButton { /* LONG WORDS WRAP (SPANISH), relative: THE STATE WORD'S .srOnly COPY STAYS IN ITS BUTTON */
+	position: relative;
+	min-width: 0;
+	padding: 6px 14px;
+	overflow-wrap: anywhere;
+}
+
+body:not(:has(.siteBar)) #menuContainer #optResume { /* THE ONE CREAM BUTTON: BACK TO THE GAME */
+	background-color: var(--maple);
+	color: var(--walnut);
+}
+
+body:not(:has(.siteBar)) #menuContainer #optReview,
+body:not(:has(.siteBar)) #menuContainer #optReplay { /* OUTLINED: THEY LEAVE THE GAME */
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	background-color: color-mix(in srgb, var(--walnut) 70%, transparent);
+}
+
+@media (hover: hover) {
+	body:not(:has(.siteBar)) #menuContainer #optResume:hover {
+		background-color: var(--maple-2);
+	}
+
+	body:not(:has(.siteBar)) #menuContainer #optReview:hover,
+	body:not(:has(.siteBar)) #menuContainer #optReplay:hover {
+		background-color: var(--walnut-3);
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer #optResume:active {
+	background-color: var(--maple-2);
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal { /* SMALL TEXT LINKS IN A ROW */
+	flex-direction: row;
+	flex-wrap: wrap;
+	column-gap: 18px;
+	row-gap: 0;
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal .menuButton {
+	width: auto;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET, THE WORDS STAY SMALL */
+	padding: 0 2px;
+	background-color: transparent;
+	color: var(--maple); /* NOT --muted, SEE li.menuGroupName */
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-stretch: normal;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	text-decoration: underline;
+	text-decoration-color: var(--line);
+	text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal .menuButton:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer #menuKeys { /* "Esc OR THE X CLOSES IT": ONLY WITH A MOUSE, BELOW */
+	display: none;
+	margin: 0;
+	color: var(--maple); /* NOT --muted, SEE li.menuGroupName */
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	body:not(:has(.siteBar)) #menuContainer #menuKeys {
+		display: flex;
+		align-items: center;
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs[data-tab="panel"] #menuButtonList, /* THE PANEL TAB: #moveList.inMenu SHOWS INSTEAD (tabs.js ALSO SETS hidden) */
+body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important: tabs.js CAN LEAVE hidden ON AFTER TABS MODE ENDS, THE WIDE GRID BELOW HAS THE SAME WEIGHT & COMES LATER */
+	display: none !important;
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList ul { /* TABS MODE AT ANY WIDTH (A SHORT LANDSCAPE SCREEN): TWO TO A ROW, AS ON PHONES BELOW */
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList li.menuGroupName,
+body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList li:has(> #optResume) {
+	grid-column: 1 / -1;
+}
+
+body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList .menuLegal { /* STILL A ROW OF LINKS */
+	display: flex;
+}
+
+@media (max-width: 699px) { /* PHONES: TWO TO A ROW SO THE WHOLE MENU FITS, THE GROUP NAMES & RESUME TAKE A ROW */
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList ul {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList li.menuGroupName,
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList li:has(> #optResume) {
+		grid-column: 1 / -1;
+	}
+
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal { /* STILL A ROW OF LINKS */
+		display: flex;
+	}
+}
+
+@media (min-width: 700px) {
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) {
+		gap: 10px;
+		padding: calc(env(safe-area-inset-top, 0px) + 72px) calc(env(safe-area-inset-right, 0px) + 64px) calc(env(safe-area-inset-bottom, 0px) + 40px) calc(env(safe-area-inset-left, 0px) + 64px); /* THE LEFT EDGE JUST CLEAR OF THE X */
+	}
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #resultDisplay {
+		display: block;
+		min-height: 0;
+		padding: 0;
+		font-size: 64px;
+	}
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #resultReason,
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #ratingDisplay {
+		padding: 0;
+	}
+
+	/* 4 COLUMNS: GAME & ITS ACTIONS, VIEW, END THE GAME, GO TO & ACCOUNT. A COLUMN'S SECOND GROUP SPANS INTO THE 1fr ROW (OR ITS FIRST
+	 * GROUP SPANS 2 ROWS), SO THE GRID GROWS THAT ROW, NOT THE ONE ABOVE, & EACH SECOND GROUP SITS 6PX UNDER ITS FIRST */
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuButtonList {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-rows: auto auto 1fr auto;
+		column-gap: 32px;
+		row-gap: 6px;
+		align-items: start;
+		margin-top: 30px;
+		padding: 0;
+	}
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuGame { grid-area: 1 / 1; }
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuActions { grid-area: 2 / 1 / 4; }
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuView { grid-area: 1 / 2 / 4; }
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuEnd { grid-area: 1 / 3 / 4; }
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuNav { grid-area: 1 / 4 / 3; }
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuAccount { grid-area: 3 / 4; }
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuButtonList .menuLegal { /* THE FOOT, UNDER A RULE ACROSS ALL 4 COLUMNS */
+		grid-area: 4 / 1 / 5 / -1;
+		margin-top: 26px;
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+	}
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuKeys { /* THE FOOT'S RIGHT END, LEVEL WITH THE LINKS */
+		grid-area: 4 / 3 / 5 / -1;
+		justify-self: end;
+		min-height: 44px;
+		margin-top: 43px; /* 26PX + THE 1PX RULE + 16PX */
+		text-align: right;
 	}
 }
 
@@ -593,7 +885,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 }
 
 @media (max-height: 500px) {
-	html body:has(.siteBar) #menuContainer { /* OVER THE MENU'S 2 COLUMN WIDTH ABOVE */
+	html body:has(.siteBar) #menuContainer { /* THE SAME WIDTH AS THE SIDEBAR'S OWN RULE: THE SHORT-SCREEN BOARD WIDTH IT USED TO BEAT IS GONE */
 		width: min(300px, 85vw);
 	}
 }

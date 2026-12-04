@@ -38,11 +38,16 @@
 		<div id="resultDisplay">Chess</div>
 		<p id="resultReason" hidden></p>
 		<p id="ratingDisplay" hidden></p>
+		<div id="menuTabs" role="tablist" aria-label="Menu" hidden> <!-- PHONES: SHOWN WHEN THE MOVE LIST PANEL HAS NO ROOM, THE FIRST TAB READS Moves, Analysis OR Puzzle (gameplay/menu/tabs.js) -->
+			<button id="menuPanelTab" type="button" role="tab" aria-selected="true" aria-controls="moveList">Moves</button>
+			<button id="menuListTab" type="button" role="tab" aria-selected="false" aria-controls="menuButtonList">Menu</button>
+		</div>
 		<div id="menuButtonList"> <!-- data-chess-only: HIDDEN IN A CHESS CARDS GAME (gameplay/cards/flow.js), THE MONITOR'S ACTIONS FOLLOW THE MENU -->
-			<ul role="group" aria-label="Current game">
+			<ul role="group" aria-label="Current game" class="menuGame"> <!-- EACH li.menuGroupName IS THE VISIBLE GROUP NAME, aria-hidden: THE ul'S aria-label ALREADY NAMES IT FOR SCREEN READERS -->
+				<li class="menuGroupName" aria-hidden="true">This game</li>
 				<li><button class="menuButton" id="optResume">Resume</button></li>
 			</ul>
-			<ul role="group" aria-label="Game actions">
+			<ul role="group" aria-label="Game actions" class="menuActions">
 				<li hidden data-chess-only><button class="menuButton" id="optHint">Hint</button></li> <!-- AI GAMES WHILE THEY'RE GOING -->
 				<li hidden data-chess-only><button class="menuButton" id="optTakeback">Takeback</button></li> <!-- WHILE THE GAME IS GOING, FRIEND GAMES WITH TAKEBACKS LEFT -->
 				<li hidden data-chess-only><button class="menuButton" id="optDraw">Offer Draw</button></li> <!-- WHILE THE GAME IS GOING -->
@@ -50,7 +55,8 @@
 				<li hidden data-chess-only><button class="menuButton" id="optChat">Chat<span id="optChatUnread"></span></button></li> <!-- FRIEND GAMES WITH CHAT, WHEN THE MOVE LIST PANEL HAS NO ROOM OR IS ON THE 3D MONITOR: OPENS THE CHAT AS A SHEET (gameplay/chat/index.js) -->
 				<li hidden><button class="menuButton" id="optMonitor">Monitor</button></li> <!-- 3D: ZOOMS IN TO THE ROOM'S MONITOR, SHOWN WHILE IT'S UP (gameplay/monitor/index.js) -->
 			</ul>
-			<ul role="group" aria-label="View">
+			<ul role="group" aria-label="View" class="menuView">
+				<li class="menuGroupName" aria-hidden="true">View</li>
 				<li><button class="menuButton" id="optSound">Turn Sound: Off</button></li>
 				<li><button class="menuButton" id="optFlip">Flip Board</button></li>
 				<li data-chess-only><button class="menuButton" id="optView">View: 3D</button></li>
@@ -61,26 +67,29 @@
 				<li data-chess-only><button class="menuButton" id="optPgn">Download PGN</button></li>
 				<li hidden data-chess-only><button class="menuButton" id="optWatchLink">Copy Watch Link</button></li> <!-- A PLAYER'S FRIEND GAME THAT CAN BE WATCHED: COPIES /watch/:gameId (gameplay/menu/index.js) -->
 			</ul>
-			<ul role="group" aria-label="End the game">
+			<ul role="group" aria-label="End the game" class="menuEnd">
+				<li class="menuGroupName" aria-hidden="true">End the game</li>
 				<li><button class="menuButton" id="optRestart">Restart</button></li>
 				<li hidden><button class="menuButton" id="optCancelRematch">Cancel</button></li>
 				<li hidden data-chess-only><a class="menuButton" id="optReview" href="/">Review</a></li> <!-- THE SAME PLAYERS: /replay/:gameId?review=1, THE GAME'S REVIEW (#91) -->
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
-			<ul role="group" aria-label="Navigation">
+			<ul role="group" aria-label="Navigation" class="menuNav">
+				<li class="menuGroupName" aria-hidden="true">Go to</li>
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
 				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
-			<ul role="group" aria-label="Account">
+			<ul role="group" aria-label="Account" class="menuAccount">
 				<li><button class="menuButton" id="optExit">Exit</button></li>
 			</ul>
-			<ul role="group" aria-label="Legal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
+			<ul role="group" aria-label="Legal" class="menuLegal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
 				<li><a class="menuButton" href="/privacy" target="_blank" rel="noopener">Privacy</a></li>
 				<li><a class="menuButton" href="/terms" target="_blank" rel="noopener">Terms</a></li>
 				<li><a class="menuButton" href="/licenses" target="_blank" rel="noopener">Licenses</a></li>
 			</ul>
+			<p id="menuKeys">Esc or the X closes it, the game goes on underneath</p>
 		</div>
 	</nav>
 

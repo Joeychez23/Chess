@@ -101,7 +101,7 @@ test("the move list panel's keys leave the chat box alone", () => {
 		const toggleBtn = { focus: () => acted.push("toggle focus") };
 		const letters = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" };
 		return load("movelist/index.js", "handlePanelKey", {
-			rowList, toggleBtn, typedIn, MOVE_KEYS: ["ArrowUp", "ArrowDown", "Home", "End"],
+			rowList, toggleBtn, typedIn, inMenu: false, MOVE_KEYS: ["ArrowUp", "ArrowDown", "Home", "End"],
 			arrowKey: (e) => letters[e.key] || e.key, // AS IF NOTHING TYPED: ONLY THE PANEL'S OWN GUARD MAY STOP IT
 			itemForKey: () => ({ focus: () => acted.push("row focus") }),
 			saveCollapsed: (collapsed) => acted.push(`collapsed ${collapsed}`),
