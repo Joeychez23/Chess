@@ -272,6 +272,8 @@
 	"Too many requests. Wait a moment.": "Demasiadas peticiones. Espera un momento.",
 	"The move couldn't be checked. Try again.": "No se pudo comprobar la jugada. Inténtalo de nuevo.",
 	"Puzzle rating {rating}": "Puntuación del problema {rating}",
+	"Your puzzle rating": "Tu puntuación de problemas",
+	"Load FEN or PGN": "Cargar FEN o PGN",
 	"Solved {solved} · Failed {failed}": "Resueltos {solved} · Fallados {failed}",
 	"No puzzle could be loaded. Try again later.": "No se pudo cargar ningún problema. Inténtalo más tarde.",
 	"Any theme": "Cualquier tema",

@@ -25,6 +25,8 @@ const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPEN
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
 const openingDisplay = document.getElementById("openingDisplay"); // THE GAME'S OPENING
+const panelTitle = document.getElementById("panelTitle"); // THE PANEL'S NAME AT ITS TOP (setPanelTitle), NOT ON EVERY PAGE
+const panelOpening = document.getElementById("panelOpening"); // THE OPENING AGAIN, IN THE PANEL'S HEAD, NOT ON EVERY PAGE
 const gameInfo = document.getElementById("gameInfo"); // HOLDS THOSE TWO, THE PANEL STAYS ABOVE IT & LINES UP WITH ITS LEFT EDGE (16PX + THE PHONE'S NOTCH)
 const chatTab = document.getElementById("chatTab"); // THE CHAT'S TAB, HIDDEN UNTIL chat/index.js STARTS IT
 const chatPane = document.getElementById("chatPane"); // THE CHAT, THE OTHER TAB'S PANE
@@ -33,8 +35,8 @@ const chatInput = document.getElementById("chatInput"); // WHILE IT HAS FOCUS A 
 const COLLAPSED_KEY = "MOVE_LIST"; // localStorage: "closed" WHEN THE PLAYER COLLAPSED IT, GUESTS TOO
 const GAP = 8; // SPACE BETWEEN THE PANEL & WHAT'S NEXT TO IT (PX)
 const STATUS_HEIGHT = 72; // THE PANEL STARTS UNDER THE MESSAGE AREA ON THE SIDE (PX)
-const MIN_WIDTH = 96; // ROOM FOR A NUMBER & TWO SHORT MOVES (PX)
-const MIN_HEIGHT = 68; // ROOM FOR THE TOGGLE & A ROW (PX)
+const MIN_WIDTH = 260; // A 1440 x 810 WINDOW LEAVES ~290: UNDER THIS THE PANEL GOES INTO THE BOARD MENU (menu/tabs.js) (PX)
+const MIN_HEIGHT = 140; // ROOM FOR THE HEAD (TITLE OR SERIF TABS, ~63), THE MOVES LABEL (44) & A ROW: SHORTER, THE PANEL GOES INTO THE BOARD MENU (PX)
 const MOVE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"]; // THE KEYS THAT MOVE BETWEEN THE ROWS
 
 let moves = []; // THE GAME'S SAN MOVES
@@ -354,7 +356,18 @@ export function showOpening(next) {
 	game.refresh = true; // THE MONITOR'S MOVES CHANNEL SHOWS IT
 	openingDisplay.textContent = text;
 	openingDisplay.hidden = !opening;
+	if (panelOpening) { panelOpening.textContent = text; panelOpening.hidden = !opening; }
 	placedFor = null;
+}
+
+/**
+ * @description Names the panel at its top (Analysis, Puzzle) & for a screen reader. textContent, it's never read as HTML
+ * @param  {[string]} name
+ */
+export function setPanelTitle(name) {
+	panelTitle.textContent = name;
+	panelTitle.hidden = false;
+	panel.setAttribute("aria-label", name); // THE REGION IS READ OUT BY ITS TITLE, NOT "Moves"
 }
 
 /* ---------------------------------------------------------------- */
@@ -404,7 +417,7 @@ function replayBarHeight() {
  */
 function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const left = gameInfo.getBoundingClientRect().left;
-	const opponent = opponentDisplay.hidden && openingDisplay.hidden ? null : gameInfo.getBoundingClientRect();
+	const opponent = opponentDisplay.hidden ? null : gameInfo.getBoundingClientRect(); // NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
 	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight()) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR
 	const overhang = game.yPieceOffset / 2;
 	const topTrayEnd = game.yBoardOff - game.tileHeight + overhang; // ROW -2

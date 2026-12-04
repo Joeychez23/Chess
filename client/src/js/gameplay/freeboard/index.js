@@ -12,12 +12,14 @@
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH
 const { showPosition, playMoveSound, refreshData } = require("../moves/index.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK
-const { setMoves } = require("../movelist/index.js"); // THE MOVE LIST PANEL
+const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS HEAD
+const { rememberOpen } = require("../movelist/folds.js"); // THE LOAD FOLD REMEMBERS OPEN OR CLOSED
 const { startSteps, setLine, onStep } = require("../replay/index.js"); // THE STEPPER: BAR, KEYS & MOVE LIST CLICKS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { createFreeBoard } = require("./board.js");
 
 const panel = document.getElementById("analysisPanel"); // IN THE MOVE LIST PANEL, ABOVE THE ROWS
+const loadBox = document.getElementById("analysisLoadBox"); // THE FOLD AT THE PANEL'S FOOT AROUND THE LOAD FORM
 const loadForm = document.getElementById("analysisLoad");
 const loadInput = document.getElementById("analysisInput");
 const loadMessage = document.getElementById("analysisLoadMessage"); // WHY PASTED TEXT DIDN'T LOAD
@@ -33,6 +35,9 @@ const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine
  */
 function startFreeBoard({ line }) {
 	panel.hidden = false;
+	setPanelTitle(t("Analysis"));
+	loadBox.hidden = false;
+	rememberOpen(loadBox, "FOLD_LOAD");
 	loadForm.addEventListener("submit", function (e) {
 		e.preventDefault();
 		if (loadText(loadInput.value)) { loadInput.value = ""; }

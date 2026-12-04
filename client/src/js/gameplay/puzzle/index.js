@@ -12,7 +12,7 @@
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH
 const { showPosition, playMoveSound, refreshData, startSlide, onReadOnlySlide } = require("../moves/index.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
-const { setMoves } = require("../movelist/index.js"); // THE MOVE LIST PANEL
+const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS TITLE
 const { getNextPuzzle, sendPuzzleMove } = require("../validate/index.js");
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { createPuzzleBoard } = require("./board.js");
@@ -23,7 +23,9 @@ const GUEST_TRIES = 3; // A GUEST ASKS AGAIN UP TO THIS MANY TIMES FOR A PUZZLE 
 
 const panel = document.getElementById("puzzlePanel"); // IN THE MOVE LIST PANEL, ABOVE THE ROWS
 const statusText = document.getElementById("puzzleStatus");
-const ratingText = document.getElementById("puzzleRating");
+const ratingLabel = document.getElementById("puzzleRatingLabel"); // "Your puzzle rating", SHOWN ONLY WHEN RATED
+const ratingValue = document.getElementById("puzzleRatingValue");
+const ratingChange = document.getElementById("puzzleRatingChange");
 const infoText = document.getElementById("puzzleInfo");
 const showBtn = document.getElementById("puzzleShow");
 const nextBtn = document.getElementById("puzzleNext");
@@ -162,21 +164,33 @@ function keepFocus() {
 }
 
 /**
+ * @description What the rating line's three parts say
+ * @param  {[object]} parts [{ rated, rating, provisional, diff (null: no counted result), solved, failed (a guest's count) }]
+ * @return {[object]} { label: the "Your puzzle rating" label shows, value, change: signed, "" for none }
+ */
+function ratingParts({ rated, rating, provisional, diff, solved, failed }) {
+	if (!rated) { return { label: false, value: t("Solved {solved} · Failed {failed}", { solved, failed }), change: "" }; }
+	return { label: true, value: `${rating}${provisional ? "?" : ""}`, change: diff == null ? "" : `${diff >= 0 ? "+" : ""}${diff}` };
+}
+
+/**
  * @description The player's puzzle rating ("?" while provisional) & its change after a counted result, or a guest's count
  * @param  {[object]} change [{ before, after } after a counted result, else null]
  */
 function showRating(change) {
-	const say = function (text) { if (ratingText.textContent !== text) { ratingText.textContent = text; } }; // aria-live: THE SAME TEXT WRITTEN AGAIN IS READ AGAIN
-	if (!current.rated) {
-		const { solved, failed } = readProgress(storage());
-		return say(t("Solved {solved} · Failed {failed}", { solved, failed }));
+	const say = function (el, text) { if (el.textContent !== text) { el.textContent = text; } }; // aria-live: THE SAME TEXT WRITTEN AGAIN IS READ AGAIN
+	let parts;
+	if (!current.rated) { parts = ratingParts({ rated: false, ...readProgress(storage()) }); }
+	else if (!current.puzzle_rating) { parts = { label: false, value: "", change: "" }; }
+	else {
+		const summary = current.puzzle_rating;
+		if (change) { summary.rating = Math.round(change.after); } // THE NEXT PUZZLE'S ANSWER BRINGS THE NEW provisional
+		const diff = change ? Math.round(change.after) - Math.round(change.before) : null;
+		parts = ratingParts({ rated: true, rating: summary.rating, provisional: summary.provisional, diff });
 	}
-	const summary = current.puzzle_rating;
-	if (!summary) { return say(""); }
-	if (change) { summary.rating = Math.round(change.after); } // THE NEXT PUZZLE'S ANSWER BRINGS THE NEW provisional
-	const diff = change ? Math.round(change.after) - Math.round(change.before) : null;
-	say(t("Puzzle rating // {rating}", { rating: `${summary.rating}${summary.provisional ? "?" : ""}` })
-		+ (diff === null ? "" : ` ${diff >= 0 ? "+" : ""}${diff}`));
+	ratingLabel.hidden = !parts.label;
+	say(ratingValue, parts.value);
+	say(ratingChange, parts.change);
 }
 
 /**
@@ -185,6 +199,7 @@ function showRating(change) {
 function startPanel() {
 	started = true;
 	panel.hidden = false;
+	setPanelTitle(t("Puzzle"));
 	const theme = new URLSearchParams(window.location.search).get("theme") || "";
 	themeSelect.append(new Option(t("Any theme"), ""));
 	for (const [name, label] of THEMES) { themeSelect.append(new Option(t(label), name)); }
@@ -218,4 +233,4 @@ async function nextPuzzle(theme) {
 
 
 // Named one by one: a file that imports these by name only finds names it can read here
-module.exports = { askPuzzle, preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText, onPuzzleOver };
+module.exports = { ratingParts, askPuzzle, preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText, onPuzzleOver };
