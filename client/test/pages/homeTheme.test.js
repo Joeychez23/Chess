@@ -19,13 +19,15 @@ test("Home lines up the theme with the account once the player's data is in", ()
 });
 
 test("Home and guest draw the chosen theme's homepage picture", () => {
-	for (const page of ["home", "guest"]) {
-		const source = src(`${page}/index.js`);
-		assert.match(source, /require\("\.\.\/utils\/boardPicture\.js"\)/, `${page} imports drawStartPicture`);
-		assert.match(source, /\n\s*drawStartPicture\(document\.getElementById\("heroBoard"\)\);/, `${page} draws it, not awaited`);
-		assert.ok(source.indexOf("preloadImages();") < source.indexOf('drawStartPicture(document.getElementById("heroBoard"))'), `${page} draws it after preloadImages`);
-		assert.match(src(`${page}/${page}.html`), /<img id="heroBoard"/);
-	}
+	const guest = src("guest/index.js");
+	assert.match(guest, /require\("\.\.\/utils\/boardPicture\.js"\)/, "guest imports drawStartPicture");
+	assert.match(guest, /\n\s*drawStartPicture\(document\.getElementById\("heroBoard"\)\);/, "guest draws it, not awaited");
+	assert.ok(guest.indexOf("preloadImages();") < guest.indexOf('drawStartPicture(document.getElementById("heroBoard"))'), "guest draws it after preloadImages");
+	assert.match(src("guest/guest.html"), /<img id="heroBoard"/);
+	// HOME: THE PREVIEW'S BOARD, THE START POSITION IN THE THEME UNTIL A GAME LINE IS IN FOCUS, FIRST DRAWN ONCE HOME IS IN
+	assert.match(src("home/preview.js"), /require\("\.\.\/utils\/boardPicture\.js"\)/, "the preview draws with boardPicture.js");
+	assert.match(src("home/preview.js"), /draw\(picture, game \|\| START_PICTURE_GAME\)/);
+	assert.match(src("home/index.js"), /previewOpenLine\(\);/, "Home fills the preview on every draw");
 });
 
 test("Home and guest take the site theme first", () => {

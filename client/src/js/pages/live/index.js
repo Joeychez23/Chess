@@ -18,6 +18,7 @@ const { InternalAuth } = require("../../auth/index.js");
 const { t, startLanguage } = require("../../i18n/index.js");
 const { getLiveGames } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js): THE LIVE GAMES
 
@@ -28,6 +29,7 @@ const gameList = document.getElementById("liveList");
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
+renderSiteNav({ signedIn: true, current: "watch" }); // ONCE, BEFORE startLanguage & THE LOGOUT WIRING: THEY ATTACH TO ITS BUTTONS
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
@@ -43,6 +45,7 @@ startLive();
 async function startLive() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/live"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteNav(sessionUser); // NOT AWAITED
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLiveGames()]);
 }

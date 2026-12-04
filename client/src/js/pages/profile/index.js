@@ -21,6 +21,7 @@ const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
 const { chartPoints, chartLabel } = require("./chart.js");
 const { recordLine, resultWord } = require("./text.js");
 
@@ -57,6 +58,7 @@ let BLOCKED = false; // YOU HAVE BLOCKED THIS PLAYER (THE PROFILE'S blocked)
 let confirmBlock = false; // BLOCK NEEDS A SECOND PRESS
 let confirmTimer = null; // PUTS THE BUTTON BACK WHEN THE SECOND PRESS NEVER COMES
 
+renderSiteNav({ signedIn: true }); // ONCE, BEFORE startLanguage & THE LOGOUT WIRING: THEY ATTACH TO ITS BUTTONS
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
@@ -74,8 +76,10 @@ startProfile();
 async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	const friends = getFriends(USER_URL); // ONE GET /api/user/friends FOR THE FRIEND BUTTON & THE MENU'S FRIENDS COUNT
+	fillSiteNav(sessionUser, { friendData: friends }); // NOT AWAITED
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
-	showPageWhenDrawn([loadProfile(pathUsername())]);
+	showPageWhenDrawn([loadProfile(pathUsername(), friends)]);
 }
 
 /**
@@ -93,8 +97,9 @@ function pathUsername() {
 /**
  * @description GETs the profile & draws it, or says why there isn't one
  * @param  {[string]} username [from the URL]
+ * @param  {[Promise]} friends [the GET /api/user/friends the page already sent, for the friend button]
  */
-async function loadProfile(username) {
+async function loadProfile(username, friends) {
 	const [profile, levels] = username ? await Promise.all([getProfile(USER_URL, username), botLevels()]) : [{ status: 404 }, null];
 	if (profile?.status == 404) { return showMissing(t(NOT_FOUND)); }
 	if (profile?.status != 200) { return showMissing(t("Couldn't load this profile. Try again.")); }
@@ -116,7 +121,7 @@ async function loadProfile(username) {
 	profileActions.hidden = false;
 	BLOCKED = profile.blocked === true;
 	drawBlockButton();
-	await drawFriendButton();
+	await drawFriendButton(friends);
 }
 
 /**
@@ -268,9 +273,10 @@ export function friendButton(friends, username) {
 
 /**
  * @description Draws the friend button from a fresh GET /api/user/friends
+ * @param  {[Promise]} answer [optional: the one the page sent on load; after an action it asks again]
  */
-async function drawFriendButton() {
-	const friends = await getFriends(USER_URL);
+async function drawFriendButton(answer = getFriends(USER_URL)) {
+	const friends = await answer;
 	const button = friendButton(friends?.status == 200 ? friends : undefined, USERNAME);
 	friendBtn.hidden = !button || BLOCKED; // NO FRIEND BUTTON WHILE YOU BLOCK THEM
 	if (!button) { return; }

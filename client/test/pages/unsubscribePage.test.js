@@ -26,7 +26,7 @@ function load(answer, search = `?t=${TOKEN}`) {
 	const window = { location: { search, href: `https://chess.example/unsubscribe${search}` } };
 	const utils = { startNav() {}, showPageWhenDrawn() {} };
 	const i18n = { t, startLanguage() {} }; // THE LANGUAGE NEEDS NO SIGN IN
-	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : /themes\/index\.js$/.test(name) ? { applySiteTheme() {} } : assert.fail(`unexpected require ${name}`);
+	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /siteNav\.js$/.test(name) ? { renderSiteNav() {} } : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : /themes\/index\.js$/.test(name) ? { applySiteTheme() {} } : assert.fail(`unexpected require ${name}`);
 	const code = source.replace(/^import .*$/gm, "");
 	new Function("require", "document", "window", "fetch", code)(fakeRequire, document, window, fetch);
 	const button = Object.values(elements).find((e) => e.listeners.click);

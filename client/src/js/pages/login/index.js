@@ -17,6 +17,7 @@ const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { startBoxNav, showPageWhenDrawn, startLoading, goToPage, stopLoading, startGameLinks } = require("../utils/index.js");
+const { renderSiteNav } = require("../utils/siteNav.js");
 
 const loginForm = document.getElementById("loginForm");
 const emailInput = document.getElementById("loginEmail");
@@ -34,6 +35,7 @@ const forgotNote = document.getElementById("forgotNote"); // THE SAME ANSWER WIT
 
 const auth = new InternalAuth;
 
+renderSiteNav({ signedIn: false }); // ONCE, BEFORE startLanguage & THE MENU WIRING
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 preloadImages(); // THE LOADING FILL & goToPage() WAIT ON THESE (THEY'RE ALSO HOME'S & THE GAME'S, SO THE NEXT PAGE OPENS FROM THE BROWSER CACHE)

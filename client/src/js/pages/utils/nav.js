@@ -11,7 +11,8 @@
  *	W, A, S & D are Up, Left, Down & Right (arrowKey), except where a letter is typed. Enter with nothing focused (Escape
  *	dropped it) goes to the menu button.
  *	Guest, Home, Login, Signup & Settings pass boxKeys (boxNav.js) & so turn off the browser's own keyboard scrolling
- *	(scrollsPage): only moving the focus moves the page
+ *	(scrollsPage): only moving the focus moves the page. Bar pages (body.barPage) show the menu as a top bar from 900px wide
+ *	(isBarMode): it never opens or closes there, & crossing 900px closes an open dropdown
  *
  */
 
@@ -29,6 +30,8 @@ const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp"
 // Space presses or types in these, it only scrolls from anything else
 const SPACE_PRESSES = "a[href], button, input, select, textarea, summary, [contenteditable]";
 const ESCAPE_KEYS = ["Delete", "Backspace"]; // Escape too, outside a text box (deleteAsEscape). A Mac's delete key is Backspace
+
+const BAR_QUERY = "(min-width: 900px)"; // Bar pages (body.barPage) show the menu as a top bar from this width, a dropdown below
 
 let deleteKeyOn = false; // One listener for the page, however many menus start
 
@@ -60,6 +63,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	const menu = document.getElementById("menuContainer");
 
 	function toggleNav(open, force) { // True opens the menu, false closes it
+		if (isBarMode() && (open || !force)) { return; } // The bar is always shown: nothing opens or closes, force still closes
 		if (open) { onOpen?.(); }
 		else {
 			if (!force && canClose && !canClose()) { return; }
@@ -71,8 +75,19 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		optBtn.setAttribute("aria-expanded", open);
 	}
 
+	// Open as a dropdown. The bar is never open, so Tab & the arrows go around the page & boxKeys gets its keys
+	function isOpen() { return menu.style.display == "flex" && !isBarMode(); }
+
+	// Crossing 900px: an open dropdown closes first, then the inline display goes so nav.css shows the bar or hides the dropdown
+	function barChange() {
+		if (menu.style.display == "flex") { toggleNav(false, true); }
+		menu.style.display = "";
+		// Leaving the bar hides its items: focus goes to the menu button, shown again below 900px
+		if (!isBarMode() && menu.contains(document.activeElement)) { optBtn.focus(); }
+	}
+
 	function moveFocus(e, key) {
-		if (menu.style.display != "flex" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+		if (!isOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
 		const focused = document.activeElement;
 		// The arrows stay with a text box or dropdown on the page
 		if (!menu.contains(focused) && focused != optBtn && focused != document.body) { return; }
@@ -81,7 +96,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	}
 
 	function closeWithDelete(e) {
-		if (menu.style.display != "flex" || typedIn(document.activeElement)) { return; } // A text box keeps its Delete
+		if (!isOpen() || typedIn(document.activeElement)) { return; } // A text box keeps its Delete
 		e.preventDefault();
 		toggleNav(false);
 	}
@@ -89,7 +104,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	function moveTab(e) {
 		if (e.altKey || e.ctrlKey || e.metaKey) { return; }
 		const focused = document.activeElement;
-		if (menu.style.display == "flex") { // Around the items, nothing behind the menu
+		if (isOpen()) { // Around the items, nothing behind the menu
 			e.preventDefault();
 			const items = menuItems();
 			const index = items.indexOf(focused);
@@ -106,7 +121,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	function moveSide(e, key) {
 		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
 		const focused = document.activeElement;
-		if (menu.style.display == "flex") {
+		if (isOpen()) {
 			if (typedIn(focused)) { return; }
 			e.preventDefault();
 			const items = menuItems();
@@ -126,33 +141,42 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		optBtn.addEventListener("click", function (e) {
 			e.preventDefault();
 			e.stopPropagation();
-			const opening = menu.style.display != "flex";
+			const opening = !isOpen();
 			toggleNav(opening);
 			if (opening && e.detail === 0) { menuItems()[0]?.focus(); } // A key pressed it (a mouse or finger's click counts from 1)
 		});
 		menu.addEventListener("click", function (e) {
 			const link = e.target.closest("a");
 			if (!link) { return; }
-			const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey; // This page stays
+			const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target == "_blank"; // This page stays (a game keeps running)
 			// A link on this page (#games) closes it too
 			if (newTab || link.getAttribute("href").startsWith("#")) { return toggleNav(false); }
 			e.preventDefault();
 			if (!isBusy(link)) { fillThenGo(link, link.href); } // .loading only stops clicks, a keyboard can still press it
 		});
-		document.addEventListener("click", function (e) { if (!menu.contains(e.target)) { toggleNav(false); } }); // Click outside
+		document.addEventListener("click", function (e) { if (!menu.contains(e.target)) { toggleNav(false); } }); // Click or tap outside
+		if (document.body?.classList?.contains("barPage")) {
+			window.matchMedia(BAR_QUERY).addEventListener("change", barChange);
+			// A touch outside too: iOS doesn't always send a click on a blank page. Bar pages only: on a board the click path
+			// (handleCanvasClick) closes the menu so the tap isn't also played
+			document.addEventListener("pointerdown", function (e) {
+				if (e.pointerType == "touch" && isOpen() && !menu.contains(e.target) && !optBtn.contains(e.target)) { toggleNav(false); }
+			});
+		}
 		document.addEventListener("keydown", function (e) {
 			const key = arrowKey(e); // W, A, S & D are the arrows
 			// The page's boxes take the key, an open menu keeps its own
-			if (boxKeys && menu.style.display != "flex" && boxKeys(e, key)) { return; }
+			if (boxKeys && !isOpen() && boxKeys(e, key)) { return; }
 			if (e.key == "Escape") { toggleNav(false); }
 			else if (e.key == "Delete" || e.key == "Backspace") { closeWithDelete(e); }
 			else if (e.key == "Tab") { moveTab(e); }
 			else if (MOVE_KEYS.includes(key)) { moveFocus(e, key); }
 			else if (SIDE_KEYS.includes(key)) { moveSide(e, key); }
-			else if (e.key == "Enter" && menu.style.display != "flex" && document.body && document.activeElement == document.body) {
-				// Nothing has the focus (Escape dropped it): the menu button first, the next Enter opens it
+			else if (e.key == "Enter" && !isOpen() && document.body && document.activeElement == document.body) {
+				// Nothing has the focus (Escape dropped it): the menu button first, the next Enter opens it. The bar hides the
+				// button, so its first item instead (as boxNav.js does)
 				e.preventDefault();
-				optBtn.focus();
+				(isBarMode() ? menuItems()[0] : optBtn)?.focus();
 			}
 			if (boxKeys && scrollsPage(e)) { e.preventDefault(); } // After the moves above: only the focus moves the page
 		});
@@ -160,6 +184,16 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 
 	optBtn.setAttribute("aria-expanded", false);
 	return { toggleNav, addListeners };
+}
+
+/**
+ * @description The menu is the top bar: a bar page (body.barPage: Home, Guest...) at 900px or wider. Play, analysis & puzzles
+ * keep the dropdown at every width
+ * @return {[boolean]} bar
+ */
+export function isBarMode() {
+	// A page can run this before it has a body (the tests' stand-in pages have none)
+	return Boolean(document.body?.classList?.contains("barPage") && window.matchMedia(BAR_QUERY).matches);
 }
 
 /* ---------------------------------------------------------------- */

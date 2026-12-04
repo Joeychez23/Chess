@@ -118,6 +118,18 @@ describe("the menu's controller", () => {
 		assert.ok(!target.link.classList.contains("loading"));
 	});
 
+	test("a link that opens in a new tab (target _blank) closes it without the fill & lets the browser open it", () => {
+		startNav()(true);
+		const target = linkTarget("/privacy");
+		target.link.target = "_blank";
+		let prevented = 0;
+		menu.fire("click", { target, preventDefault() { prevented++; } });
+		assert.ok(isClosed());
+		assert.equal(prevented, 0);
+		assert.ok(!target.link.classList.contains("loading"));
+		assert.equal(target.link.innerText, "Settings");
+	});
+
 	test("the hooks run & canClose keeps it open from every way of closing", () => {
 		let opens = 0;
 		let closes = 0;

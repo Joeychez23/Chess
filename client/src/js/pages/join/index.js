@@ -19,6 +19,7 @@ const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getChallenge, joinChallenge } = require("../../gameplay/validate/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { startNav, startLogoutButtons, colorText, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js)
 const NOT_FOUND = "Game data not found"; // CANCELLED OR EXPIRED
@@ -35,6 +36,7 @@ const auth = new InternalAuth;
 const gameId = decodeURIComponent(window.location.pathname.split("/")[2] || ""); // /play/:gameId
 let confirmJoin = false; // JOIN GAME NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
 
+renderSiteNav({ signedIn: true }); // ONCE (THE SERVER SENDS THIS PAGE ONLY TO SIGNED IN PLAYERS), BEFORE startLanguage & THE MENU WIRING
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
@@ -52,6 +54,7 @@ showPageWhenDrawn([loadChallenge()]);
 async function loadChallenge() {
 	const sessionUser = await auth.getUser();
 	if (!sessionUser) { return auth.login(window.location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteNav(sessionUser); // NOT AWAITED
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 
 	const challenge = await getChallenge(CHESS_URL, gameId);

@@ -22,6 +22,7 @@ const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js");
 const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
 const { THEMES, readTheme, storeTheme, syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 const { drawBoardPicture, START_PICTURE_GAME } = require("../utils/boardPicture.js");
 const { pushState, turnOnPush, turnOffPush, removeThisDevice } = require("../../notify/push.js"); // THIS DEVICE'S PUSH: PERMISSION, THE WORKER & THE SUBSCRIPTION
@@ -72,6 +73,7 @@ let USERNAME = null; // THE PLAYER'S SAVED USERNAME, null UNTIL THEY PICK ONE
 let confirmDelete = false; // DELETE MY ACCOUNT NEEDS A SECOND PRESS
 let previewToken = 0; // THE NEWEST THEME PREVIEW, AN OLDER ONE THAT FINISHES LATE IS DROPPED
 
+renderSiteNav({ signedIn: true }); // ONCE, BEFORE startLanguage & THE LOGOUT WIRING: THEY ATTACH TO ITS BUTTONS
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startDropdowns(); // ENTER OPENS A DROPDOWN, A NATIVE <select> CAN'T BE OPENED BY A SCRIPT IN SAFARI
@@ -97,6 +99,8 @@ startSettings();
 async function startSettings() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/settings"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	const friends = getFriends(USER_URL); // ONE GET /api/user/friends FOR THE BLOCKED LIST & THE MENU'S FRIENDS COUNT
+	fillSiteNav(sessionUser, { friendData: friends }); // NOT AWAITED
 	const playerId = sessionUser.userId.split("auth0|")[1];
 	USERNAME = sessionUser.username;
 	showUsername(sessionUser.screenname);
@@ -106,7 +110,7 @@ async function startSettings() {
 	}
 	notifyEmail.textContent = notifyEmailText(sessionUser.email);
 	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
-	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded), loadBlocked(), pushState().then(showDevice)]);
+	showPageWhenDrawn([levelsLoaded, loadSettings(playerId, levelsLoaded), loadBlocked(friends), pushState().then(showDevice)]);
 }
 
 /**
@@ -374,9 +378,10 @@ async function handleDevice() {
 /* ---------------------------------------------------------------- */
 /**
  * @description Lists the blocked players from GET /api/user/friends (blocked: [{ username }]), each with Unblock
+ * @param  {[Promise]} answer [optional: the one the page sent on load; after an unblock it asks again]
  */
-async function loadBlocked() {
-	const friends = await getFriends(USER_URL);
+async function loadBlocked(answer = getFriends(USER_URL)) {
+	const friends = await answer;
 	if (friends?.status != 200) {
 		noBlocked.innerText = t("Couldn't load your blocked players. Try again.");
 		noBlocked.hidden = false; // IT'S HIDDEN WHILE THE LIST HAS NAMES

@@ -17,6 +17,8 @@ require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THE
 const { InternalAuth } = require("../../auth/index.js");
 const { request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
+const { startLanguage } = require("../../i18n/index.js"); // ONLY FOR THE MENU'S #langBtn: FILLS IT, OR HIDES IT WHILE SPANISH IS OFF
 
 const ADMIN_URL = "/api/admin"; // ADMIN ROUTES (server/controllers/adminController.js): THE REPORTS
 
@@ -27,6 +29,8 @@ const reportList = document.getElementById("reportList");
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
+renderSiteNav({ signedIn: true }); // ONCE, BEFORE startLanguage & THE LOGOUT WIRING: THEY ATTACH TO ITS BUTTONS
+startLanguage();
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 
@@ -41,6 +45,7 @@ startReports();
 async function startReports() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/reports"); } // THE SERVER ONLY SENDS THIS PAGE TO ADMINS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteNav(sessionUser); // NOT AWAITED
 	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
 	showPageWhenDrawn([loadReports()]);
 }

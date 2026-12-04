@@ -20,12 +20,13 @@ test("each page starts its language before it writes text", () => {
 		assert.match(source, /const \{[^}]*\bstartLanguage\b[^}]*\} = require\("\.\.\/\.\.\/i18n\/index\.js"\)/, page);
 		const start = source.search(/^startLanguage\(\);/m);
 		assert.ok(start > 0, `${page} calls startLanguage()`);
-		const firstCall = source.search(/^(?!require\(|startLanguage\(|const |let |import )[A-Za-z_][\w.]*\(/m);
+		const firstCall = source.search(/^(?!require\(|renderSiteNav\(|startLanguage\(|const |let |import )[A-Za-z_][\w.]*\(/m);
 		assert.ok(start < firstCall, `${page}: startLanguage() runs before the page's other calls`);
+		assert.ok(source.search(/^renderSiteNav\(/m) > 0 && source.search(/^renderSiteNav\(/m) < start, `${page}: renderSiteNav() draws #langBtn before startLanguage() fills it`);
 	}
 	for (const file of HTML) {
 		const menu = /<nav id="menuContainer"[\s\S]*?<\/nav>/.exec(read(file))[0];
-		assert.match(menu, /<li><button class="menuButton" type="button" id="langBtn" translate="no"><\/button><\/li>/, file);
+		assert.match(menu, /<div id="menuButtonList"><\/div>/, file); // renderSiteNav DRAWS IT, WITH #langBtn SIGNED IN OR OUT
 	}
 });
 

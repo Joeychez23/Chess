@@ -24,7 +24,8 @@ test("the page starts its language before it writes text", () => {
 	const firstWrite = source.search(/\.(innerText|textContent|innerHTML)\s*=/);
 	assert.ok(start < firstWrite, "startLanguage() comes before the first text the page writes");
 	assert.ok(start < source.indexOf("require(\"../../gameplay/index.js\")"), "and before the game's modules load (some set their words on load)");
-	assert.match(fs.readFileSync(path.join(SRC, "pages/play/play.html"), "utf8"), /<button[^>]*id="langBtn"[^>]*translate="no"|<button[^>]*translate="no"[^>]*id="langBtn"/);
+	const draw = source.indexOf("renderSiteNav({");
+	assert.ok(draw != -1 && draw < start, "the menu's #langBtn (siteNav.js, translate=no) is drawn before startLanguage() fills it");
 });
 
 test("a quick message is shown in the reader's language and a typed one as typed", () => {

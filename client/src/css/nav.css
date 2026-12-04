@@ -161,7 +161,7 @@
 	gap: 14px;
 	padding: 18px;
 	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 20px;
+	border-radius: 4px; /* THE LEDGER'S SQUARE CORNERS */
 	background-color: var(--walnut);
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
@@ -202,10 +202,9 @@
 	column-gap: 14px; /* COLUMNS ON SHORT SCREENS, BELOW */
 }
 
-#menuContainer #menuButtonList ul { /* ONE GROUP: CURRENT CONTEXT, PAGE ACTIONS, NAVIGATION, ACCOUNT */
+#menuContainer #menuButtonList ul { /* ONE GROUP: NAVIGATION, ACCOUNT, LEGAL (siteNav.js), THE PLAY PAGE'S GAME GROUPS FIRST */
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
 	margin-bottom: var(--group-space);
 	padding-top: var(--group-space);
 	border-top: 1px solid var(--line);
@@ -225,34 +224,58 @@
 	display: none;
 }
 
+#menuContainer #menuButtonList li:not([hidden]) ~ li { /* A HAIRLINE BETWEEN LINES, NOT ABOVE THE FIRST ONE SHOWN */
+	border-top: 1px solid var(--line);
+}
+
+/* ONE LINE: A SERIF WORD, THE NAVIGATION'S MONO "No. 01" BEFORE IT & ITS COUNT AT THE END. THE PLAY PAGE'S GAME ITEMS HAVE NO NUMBER */
 #menuContainer .menuButton {
 	display: flex;
 	align-items: center;
+	gap: 12px;
 	width: 100%;
 	min-height: 46px;
-	padding: 0 14px;
+	padding: 0 10px;
 	border: none;
-	border-radius: 12px;
-	background-color: var(--walnut-2);
+	border-radius: 0;
+	background-color: transparent;
 	color: var(--maple);
-	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	line-height: 1.1;
+	font-family: var(--font-title);
+	font-size: 19px;
+	font-weight: 400;
+	line-height: 1.15;
 	text-align: left;
-	text-transform: uppercase;
 	text-decoration: none;
 	cursor: pointer;
 	touch-action: manipulation;
-	transition: ease-out 125ms;
+	transition: background-color 125ms ease-out, color 125ms ease-out;
+}
+
+#menuContainer .navNo {
+	flex: none;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+#menuContainer .navCount { /* GAMES WAITING & FRIENDS ONLINE (siteNav.js setNavCounts), HIDDEN AT 0 */
+	margin-left: auto;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--gold);
+}
+
+#menuContainer .menuButton.navGold { /* EXPERIMENTAL */
+	color: var(--gold);
 }
 
 @media (hover: hover) {
 	#menuContainer .menuButton:hover {
-		background-color: var(--walnut-3);
-		transition: ease-in 125ms;
+		background-color: var(--walnut-2);
 	}
 }
 
@@ -260,10 +283,47 @@
 	background-color: var(--walnut-3);
 }
 
-#menuContainer .menuButton[aria-disabled="true"] { /* CAN'T ACT RIGHT NOW (pages/utils/menuItem.js), IT STILL GETS FOCUS SO THE WORDS CAN BE READ */
+#menuContainer .menuButton[aria-current="page"] { /* THE PAGE YOU'RE ON */
 	background-color: var(--walnut-2);
+}
+
+#menuContainer .menuButton[aria-current="page"] .navNo {
+	color: var(--gold);
+}
+
+#menuContainer .menuButton[aria-disabled="true"] { /* CAN'T ACT RIGHT NOW (pages/utils/menuItem.js), IT STILL GETS FOCUS SO THE WORDS CAN BE READ */
+	background-color: transparent;
 	opacity: 0.55;
 	cursor: default;
+}
+
+/* LEGAL, ALWAYS THE LAST GROUP: SMALL MONO LINKS IN A ROW AT THE FOOT. BY PLACE, NOT aria-label, WHICH IS TRANSLATED */
+#menuContainer #menuButtonList > ul:last-child {
+	flex-direction: row;
+	flex-wrap: wrap;
+	column-gap: 12px;
+}
+
+#menuContainer #menuButtonList > ul:last-child li {
+	border-top: none;
+}
+
+#menuContainer #menuButtonList > ul:last-child .menuButton {
+	width: auto;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 4px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+@media (hover: hover) {
+	#menuContainer #menuButtonList > ul:last-child .menuButton:hover {
+		color: var(--maple);
+	}
 }
 
 /* SHORT SCREENS: THE GROUPS FLOW INTO COLUMNS. THE PLAY MENU HAS 6 GROUPS & NEEDS ABOUT 850PX IN ONE COLUMN, HOME HAS 3 & ONLY NEEDS IT ON A PHONE ON ITS SIDE */
@@ -314,7 +374,179 @@
 
 	#menuContainer .menuButton {
 		min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-		padding: 0 10px;
+		padding: 0 8px;
+		font-size: 17px;
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Top Bar (900px & Up, Pages With body.barPage) */
+/* ---------------------------------------------------------------- */
+
+.siteFoot { /* THE LEGAL LINKS AT THE FOOT OF THE PAGE, ONLY WITH THE BAR (siteNav.js ADDS IT) */
+	display: none;
+}
+
+/* ONE ROW, 44PX: THE TITLE, THE NAVIGATION (IT SCROLLS SIDEWAYS WHEN IT DOESN'T FIT), THE ACCOUNT. LEGAL MOVES TO .siteFoot. AFTER THE SHORT SCREEN RULES SO IT WINS THEIR TIES.
+   SIZED SO THE ENGLISH BAR (8 LINKS, A 12 LETTER USERNAME, SETTINGS, LOGOUT) FITS AT 900PX: ~7.5PX A LETTER, 6PX EACH SIDE OF AN ITEM */
+@media (min-width: 900px) {
+	body.barPage #optBtn {
+		display: none;
+	}
+
+	html body.barPage #menuContainer { /* html: TIES WITH THE SHORT SCREEN :has(ul:nth-child(3)) WIDTH RULE, & COMES LATER */
+		display: flex !important; /* nav.js NEVER SETS AN INLINE display IN BAR MODE, THIS COVERS ONE LEFT FROM THE DROPDOWN */
+		position: sticky;
+		top: 0;
+		right: auto;
+		flex-direction: row;
+		align-items: center;
+		gap: 12px;
+		width: auto;
+		height: 44px;
+		max-height: none;
+		overflow: visible;
+		padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+		border: none;
+		border-bottom: 1px solid var(--line);
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	body.barPage #menuContainer #resultDisplay {
+		flex: none;
+		padding: 0;
+		font-size: 24px;
+	}
+
+	body.barPage #menuContainer #menuButtonList {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		margin: 0;
+		column-count: auto;
+		gap: 4px;
+	}
+
+	body.barPage #menuContainer #menuButtonList ul {
+		flex-direction: row;
+		flex: none;
+		gap: 0; /* THE SHORT-WINDOW DROPDOWN'S 4px GAP WOULD PUSH THE ENGLISH BAR PAST 900px */
+		margin: 0;
+		padding: 0;
+		border-top: none;
+	}
+
+	body.barPage #menuContainer #menuButtonList > ul:first-child { /* NAVIGATION */
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow-x: auto;
+		overflow-y: hidden;
+		align-self: stretch; /* THE 3px SCROLLBAR STAYS INSIDE THE 44px BAR, UNDER THE 41px ITEMS, NEVER HANGING OVER THE PAGE */
+		margin-right: auto; /* THE ACCOUNT SITS AT THE RIGHT */
+	}
+
+	body.barPage #menuContainer #menuButtonList > ul:first-child::-webkit-scrollbar { /* FIREFOX: THE THIN GOLD ONE FROM THE TOP OF THIS FILE */
+		height: 3px;
+	}
+
+	body.barPage #menuContainer #menuButtonList > ul:first-child::-webkit-scrollbar-thumb {
+		border: none;
+		border-radius: 0;
+		background-color: var(--gold);
+	}
+
+	body.barPage #menuContainer #menuButtonList > ul:last-child { /* LEGAL */
+		display: none;
+	}
+
+	body.barPage #menuContainer #menuButtonList li {
+		border-top: none;
+	}
+
+	body.barPage #menuContainer .menuButton {
+		display: block;
+		width: auto;
+		min-height: 0;
+		padding: 0 6px;
+		border-bottom: 2px solid transparent;
+		background-color: transparent;
+		color: var(--muted);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		line-height: 41px; /* + THE 2PX RULE = 43PX, THE BAR'S 44PX LESS ITS 1PX BORDER */
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	body.barPage #menuContainer .menuButton:focus-visible {
+		outline-offset: -2px; /* THE NAVIGATION SCROLLS, AN OUTSIDE RING WOULD BE CUT OFF */
+	}
+
+	body.barPage #menuContainer #menuProfile { /* A 20 LETTER USERNAME ENDS IN AN ELLIPSIS, SETTINGS & LOGOUT STAY IN VIEW */
+		box-sizing: content-box; /* THE 12CH IS THE NAME, NOT THE PADDING */
+		max-width: 12ch;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	body.barPage #menuContainer .navNo {
+		display: none;
+	}
+
+	body.barPage #menuContainer .navCount {
+		margin-left: 4px;
+		font-size: 11px;
+	}
+
+	body.barPage #menuContainer .menuButton.navGold {
+		color: var(--gold);
+	}
+
+	body.barPage #menuContainer .menuButton[aria-current="page"] {
+		border-bottom-color: var(--gold);
+		color: var(--maple);
+	}
+
+	body.barPage #menuContainer .menuButton:active {
+		color: var(--maple);
+	}
+
+	body.barPage .siteFoot {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 16px;
+		padding: 0 16px;
+		border-top: 1px solid var(--line);
+		background-color: var(--walnut);
+	}
+
+	body.barPage .siteFoot a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--muted);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		text-decoration: none;
+		text-transform: uppercase;
+	}
+
+	body.barPage .siteFoot a:focus-visible {
+		outline: 2px solid var(--gold);
+		outline-offset: 2px;
+	}
+}
+
+@media (min-width: 900px) and (hover: hover) {
+	body.barPage #menuContainer .menuButton:hover,
+	body.barPage .siteFoot a:hover {
+		color: var(--maple);
 	}
 }
 

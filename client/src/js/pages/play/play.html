@@ -67,20 +67,7 @@
 				<li hidden data-chess-only><a class="menuButton" id="optReview" href="/">Review</a></li> <!-- THE SAME PLAYERS: /replay/:gameId?review=1, THE GAME'S REVIEW (#91) -->
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
-			<ul role="group" aria-label="Navigation">
-				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
-				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
-				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
-				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
-			</ul>
-			<ul role="group" aria-label="Account">
-				<li><button class="menuButton" id="optExit">Exit</button></li>
-			</ul>
-			<ul role="group" aria-label="Legal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
-				<li><a class="menuButton" href="/privacy" target="_blank" rel="noopener">Privacy</a></li>
-				<li><a class="menuButton" href="/terms" target="_blank" rel="noopener">Terms</a></li>
-				<li><a class="menuButton" href="/licenses" target="_blank" rel="noopener">Licenses</a></li>
-			</ul>
+			<!-- THE SITE'S NAVIGATION, ACCOUNT & LEGAL GROUPS FOLLOW, DRAWN BY renderSiteNav({ keep: true }) (pages/utils/siteNav.js) -->
 		</div>
 	</nav>
 

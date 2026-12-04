@@ -30,17 +30,17 @@ test("Accept: only the 409 with the open game's id says a friend game is open", 
 
 async function newGame(name, response) {
 	const calls = [], note = { innerText: "" };
-	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewGame", "confirmNewCards", "optNewSoloBtn", "optNewCardsBtn", "soloNote", "cardsNote", "startLoading", "stopLoading", "newAiGame", "newCardsGame", "CHESS_URL", "aiColorSelect", "aiLevelSelect", "aiFenInput", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "console", "t", "tm",
+	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewGame", "confirmNewCards", "optNewSoloBtn", "optNewCardsBtn", "soloNote", "cardsNote", "startLoading", "stopLoading", "newAiGame", "newCardsGame", "CHESS_URL", "aiColorSelect", "aiLevelSelect", "aiFenInput", "cardsColorSelect", "cardsLevelSelect", "refreshHome", "goToPage", "console", "t", "tm",
 		`return (async () => {${body(home, name)}\n})();`);
 	const select = { value: "w" };
 	await run(EVENT, null, false, false, {}, {}, note, note, () => {}, () => {}, async () => response, async () => response, "/api/chess", select, select, select, select, select,
-		(id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), { log: () => calls.push("log") }, t, tm);
+		() => calls.push("refresh"), (url) => calls.push(`go:${url}`), { log: () => calls.push("log") }, t, tm);
 	return { note: note.innerText, calls };
 }
 
-test("Play AI & Chess Cards: a 409 without the open game's id loads no game", async () => {
+test("Play AI & Chess Cards: a 409 with the open game's id redraws Home to show it, one without loads nothing", async () => {
 	for (const name of ["handleNewSoloGame", "handleNewCardsGame"]) {
-		assert.deepEqual((await newGame(name, { status: 409, game_id: "a1", message: "AI game already open" })).calls, ["load:a1"], name);
+		assert.deepEqual((await newGame(name, { status: 409, game_id: "a1", message: "AI game already open" })).calls, ["refresh"], name);
 		assert.deepEqual((await newGame(name, { status: 409, message: "Game lists changed before the save: alice" })).calls, ["log"], name);
 	}
 });

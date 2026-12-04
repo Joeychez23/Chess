@@ -17,6 +17,9 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js"); // THE SITE'S LINKS, AFTER THE GAME'S OWN GROUPS
+const urlSignedIn = !!window.location.pathname.split("/")[2]; // /analysis/:gameId NEEDS A SESSION, A BARE /analysis IS DRAWN AGAIN ONCE THE SESSION IS KNOWN
+renderSiteNav({ signedIn: urlSignedIn, current: "analysis", keep: true }); // BEFORE startLanguage FILLS #langBtn & THE BOARD BINDS THE LINKS
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 
 // THE ENGINE FILES ARE EMITTED UNCHANGED TO /engine/ (THE ASSET RULE IN webpack.config.js), THESE ONLY MAKE WEBPACK EMIT THEM: THE WORKER LOADS THEM BY URL (gameplay/engine/index.js ENGINE_URL)
@@ -41,8 +44,6 @@ const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (serv
 
 const resultDisplay = document.getElementById("resultDisplay");
 const loadMessage = document.getElementById("analysisLoadMessage"); // A ?fen= THAT DIDN'T LOAD SAYS WHY HERE
-const optSettingsBtn = document.getElementById("optSettings");
-const optExitBtn = document.getElementById("optExit");
 
 const auth = new InternalAuth;
 const gameId = decodeURIComponent(window.location.pathname.split("/")[2] || ""); // /analysis/:gameId, EMPTY ON /analysis
@@ -63,8 +64,8 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
 	if (gameId && !sessionUser) { return auth.login(window.location.pathname + window.location.search); } // A GAME IS THE PLAYER'S: LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
-	optSettingsBtn.parentElement.hidden = !sessionUser;
-	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup");
+	if (!!sessionUser != urlSignedIn) { renderSiteNav({ signedIn: !!sessionUser, current: "analysis", keep: true }); } // BEFORE THE BOARD BINDS THE LINKS
+	if (sessionUser) { fillSiteNav(sessionUser); } // NOT AWAITED
 	const playerId = sessionUser ? sessionUser.userId.split("auth0|")[1] : null;
 
 	let line;
@@ -125,9 +126,7 @@ function refuse(title) {
 	for (const id of ["optResume", "optSound", "optFlip", "optView", "optTypeMove", "optPgn", "optRestart"]) {
 		document.getElementById(id).parentElement.hidden = true;
 	}
-	optExitBtn.textContent = t("Logout");
-	optExitBtn.classList.add("logoutBtn");
-	startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
+	startLogoutButtons(auth); // THE SITE MENU'S Logout, THE SAME SECOND PRESS AS HOME & SETTINGS
 	const toggleNav = startNav();
 	toggleNav(true); // OPEN, THE TITLE SAYS WHAT HAPPENED
 	resultDisplay.tabIndex = -1; // A SCREEN READER READS IT FIRST, THE TAB KEY STILL SKIPS IT

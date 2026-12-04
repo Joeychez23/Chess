@@ -18,6 +18,7 @@ const { InternalAuth } = require("../../auth/index.js");
 const { t, tn, startLanguage } = require("../../i18n/index.js");
 const { getLeaderboard } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js");
 
 const USER_URL = "/api/user"; // USER ROUTES (server/routes/api/userRoutes.js): THE LEADERBOARD
 
@@ -28,6 +29,7 @@ const playerList = document.getElementById("playerList");
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
+renderSiteNav({ signedIn: true, current: "leaderboard" }); // BEFORE startLanguage & THE LOGOUT WIRING: IT DRAWS THE MENU THEY FILL IN
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
@@ -43,6 +45,7 @@ startLeaderboard();
 async function startLeaderboard() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/leaderboard"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteNav(sessionUser); // NOT AWAITED
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLeaderboard(sessionUser.username)]);
 }

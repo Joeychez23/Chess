@@ -16,7 +16,7 @@ const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
 const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 const { startChat, stopChat } = require("../chat/index.js"); // A REMATCH'S CHAT IS THE NEW GAME'S (chat/index.js IMPORTS menu/index.js, NOT require: THIS LOADS IT MID-CYCLE)
-import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
+import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers } from "./index.js";
 import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
 
 export const resultDisplay = document.getElementById("resultDisplay"); // MENU TITLE ("Chess" OR THE RESULT)
@@ -263,7 +263,7 @@ export function placeEndGroup(top) {
 	const group = optRestartBtn.closest("ul");
 	const focused = document.activeElement;
 	if (top) { group.parentElement.prepend(group); }
-	else { group.parentElement.insertBefore(group, optHomepageBtn.closest("ul")); }
+	else { group.parentElement.insertBefore(group, group.parentElement.querySelector("[data-site-nav]")); } // ABOVE THE SITE'S GROUPS (siteNav.js)
 	if (group.contains(focused)) { focused.focus(); }
 }
 
@@ -295,7 +295,7 @@ export function showResult(result) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The menu of a board that only shows the game (a replay, #100): the result (a finished game) & what still works there,
- * Sound, Flip Board, View, Download PGN, Home, Settings & Exit. Nothing that plays: Resume, Hint, Takeback, Offer Draw, Type a Move,
+ * Sound, Flip Board, View, Download PGN & the site's links (Logout too). Nothing that plays: Resume, Hint, Takeback, Offer Draw, Type a Move,
  * the eval bar (it scores the saved board, not the one shown) & Restart. It doesn't open by itself, the board is what's looked at
  * @param  {[object]} response [game from the server]
  */
@@ -355,24 +355,20 @@ export function handleLeave(e) {
 }
 
 /* ---------------------------------------------------------------- */
-// Exit Button (Menu)
+// Logout Button (Menu)
 /* ---------------------------------------------------------------- */
 /**
- * @description Exits game: a guest logs in, a signed in player logs out after a second press (the server's auth routes, server/routes/api/authRoutes.js).
- * One logout per press. A waiting rematch is cancelled first, the cancel needs the session & a late press would start a game without them
+ * @description The menu's Logout (siteNav.js, signed in only): logs out after a second press (the server's auth routes, server/routes/api/authRoutes.js).
+ * A guest's Sign in is a site link, it leaves like Home (handleLeave). One logout per press. A waiting rematch is cancelled first, the cancel needs the session & a late press would start a game without them
  */
 export async function handleExit(e) {
 	e.preventDefault();
 	e.stopPropagation();
-	if (!game.SIGNED_IN) {
-		optExitBtn.innerText = t("Loading");
-		setFill(optExitBtn, 1);
-		return new InternalAuth().login();
-	}
-	if (optExitBtn.disabled || !confirmPress(optExitBtn)) { return; } // FIRST PRESS ASKS (REMOTE-ONLY MODE'S ENTER ISN'T STOPPED BY disabled)
-	optExitBtn.disabled = true;
-	optExitBtn.innerText = t("Logging Out");
-	setFill(optExitBtn);
+	const logoutBtn = e.currentTarget; // THE SITE MENU'S .logoutBtn
+	if (logoutBtn.disabled || !confirmPress(logoutBtn)) { return; } // FIRST PRESS ASKS (REMOTE-ONLY MODE'S ENTER ISN'T STOPPED BY disabled)
+	logoutBtn.disabled = true;
+	logoutBtn.innerText = t("Logging Out");
+	setFill(logoutBtn);
 	if (rematchWaiting) { await cancelRematch(game.GAME_URL, game.GAME_ID); }
 	await removeThisDevice(); // NEEDS THE SESSION, 2 SECONDS AT MOST: THE NEXT PLAYER ON THIS BROWSER MUSTN'T GET THIS ONE'S NOTIFICATIONS
 	await new InternalAuth().logout();

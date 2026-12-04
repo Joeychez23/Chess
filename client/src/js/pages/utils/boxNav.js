@@ -9,10 +9,11 @@
  *	(typing, its own arrows). Going to one starts it moving, Enter or Escape in a dropdown & Enter in a text box switch it.
  *	A text box in using still leaves with the arrow keys (not W, A, S & D, which type): Up & Down always, Left & Right
  *	with the cursor at that end.
+ *	In bar mode (nav.js isBarMode()) the site bar's items take the menu button's place as the top row.
  *
  */
 
-import { createNav, isMoving, typedIn, pageElements, canLeave } from "./nav.js";
+import { createNav, isMoving, typedIn, pageElements, canLeave, isBarMode, menuItems } from "./nav.js";
 
 const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const TOP_STOPS = ".hero, .box"; // The boxes the arrows move between
@@ -71,9 +72,10 @@ export function boxKeys(e, key, optBtn) {
 	const focused = document.activeElement;
 	if (isMoving(focused) && editsMoving(e)) { return takeKey(e); }
 	if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return false; }
-	if (!focused || focused == document.body) { return nothingFocusedKeys(e, key, optBtn); }
+	const bar = barItems();
+	if (!focused || focused == document.body) { return nothingFocusedKeys(e, key, bar[0] || optBtn); }
 	const stops = topStops();
-	if (focused == optBtn || stops.includes(focused)) { return topLevelKeys(e, key, focused, stops, optBtn); }
+	if (focused == optBtn || stops.includes(focused) || bar.includes(focused)) { return topLevelKeys(e, key, focused, stops, optBtn, bar); }
 	// contains, not pageElements: a button turned off mid-request can't take focus any more but is still in its box
 	const box = stops.find((stop) => stop.contains(focused));
 	if (!isField(focused)) { return boxItemKeys(e, key, focused, box, optBtn); }
@@ -108,10 +110,10 @@ function editsMoving(e) {
 }
 
 /**
- * @description Nothing has the focus (Escape dropped it): an arrow or Enter goes to the menu button
+ * @description Nothing has the focus (Escape dropped it): an arrow or Enter goes to the menu button (the first bar item in bar mode)
  * @param  {[object]} e [the keydown]
  * @param  {[string]} key [arrowKey(e)]
- * @param  {[object]} optBtn [the menu button]
+ * @param  {[object]} optBtn [the menu button, or the first bar item]
  * @return {[boolean]} taken
  */
 function nothingFocusedKeys(e, key, optBtn) {
@@ -121,26 +123,27 @@ function nothingFocusedKeys(e, key, optBtn) {
 }
 
 /**
- * @description The top level, the menu button or a box: the arrows move among the boxes, Enter goes into a box & Escape drops the focus.
- * Enter on the menu button is left to it, it opens the menu
+ * @description The top level, the menu button, a bar item or a box: the arrows move among the boxes, Enter goes into a box & Escape
+ * drops the focus. Enter on the menu button is left to it (it opens the menu), & on a bar item (the link is followed)
  * @param  {[object]} e [the keydown]
  * @param  {[string]} key [arrowKey(e)]
  * @param  {[object]} focused [the menu button or a box]
  * @param  {[array]} stops [topStops()]
  * @param  {[object]} optBtn [the menu button]
+ * @param  {[array]} bar [barItems(), empty outside bar mode]
  * @return {[boolean]} taken
  */
-function topLevelKeys(e, key, focused, stops, optBtn) {
+function topLevelKeys(e, key, focused, stops, optBtn, bar) {
 	if (key == "Escape") {
 		focused.blur();
 		return takeKey(e);
 	}
 	if (ARROWS.includes(key)) {
-		const next = stepIn(topRows(stops, optBtn), focused, key);
+		const next = bar.length ? barStep(bar, rowsOf(stops, rectOf), focused, key) : stepIn(topRows(stops, optBtn), focused, key);
 		if (next) { goTo(next, optBtn); }
 		return takeKey(e);
 	}
-	if (key != "Enter" || focused == optBtn) { return false; }
+	if (key != "Enter" || focused == optBtn || bar.includes(focused)) { return false; }
 	// An info box or a hero with no links (Home's) has none, the focus stays
 	const first = rowsOf(pageElements(focused), rectOf)[0]?.[0];
 	if (first) { goTo(first, optBtn); }
@@ -248,6 +251,52 @@ function topRows(stops, optBtn) {
 	if (menu == -1) { return [[optBtn]]; } // No boxes on screen
 	rows[menu].push(optBtn);
 	return rows;
+}
+
+/**
+ * @description Bar mode: the site bar's items on screen, the keyboard's top row in place of the menu button
+ * @return {[array]} items [menuItems() that are drawn, empty outside bar mode]
+ */
+function barItems() {
+	return isBarMode() ? menuItems().filter((item) => item.getClientRects().length > 0) : [];
+}
+
+/**
+ * @description Bar mode's top level: the bar above the rows of boxes. Up from the first row & Down from the bar go to the nearest
+ * item across, the other steps are stepIn()'s
+ * @param  {[array]} bar [barItems()]
+ * @param  {[array]} rows [rowsOf() the boxes]
+ * @param  {[object]} current [what has focus]
+ * @param  {[string]} key [an arrow]
+ * @return {[object]} element
+ */
+function barStep(bar, rows, current, key) {
+	const all = [bar, ...rows];
+	const from = all.findIndex((row) => row.includes(current));
+	if (rows.length && key == "ArrowUp" && from == 1) {
+		const item = nearestIn(bar, current);
+		cameUp = { item, box: current }; // Down from that item goes back to this box, even when another box's middle is closer
+		return item;
+	}
+	if (rows.length && key == "ArrowDown" && from == 0) {
+		return cameUp?.item == current && rows[0].includes(cameUp.box) ? cameUp.box : nearestIn(rows[0], current);
+	}
+	return stepIn(all, current, key);
+}
+
+let cameUp = null; // { item, box }: the last Up from the first row into the bar
+
+/**
+ * @description The item of a row whose middle is closest across to the current element's middle
+ * @param  {[array]} row
+ * @param  {[object]} current
+ * @return {[object]} element [the first one on a tie]
+ */
+function nearestIn(row, current) {
+	const middle = (rect) => (rect.left + rect.right) / 2;
+	const from = middle(rectOf(current));
+	const gaps = row.map((item) => Math.abs(middle(rectOf(item)) - from));
+	return row[gaps.indexOf(Math.min(...gaps))];
 }
 
 /**

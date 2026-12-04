@@ -38,9 +38,26 @@ for (const file of ["privacy.html", "terms.html", "licenses.html"]) {
 		}
 		assert.ok(count(en.body, /<p[\s>]/g) > 3, "the English body is inside its block");
 		assert.deepEqual(hrefs(es.body), hrefs(en.body), "the same links");
-		assert.match(html, /<button [^>]*id="langBtn"/, "the menu has the language button");
+		assert.match(html, /<div id="menuButtonList"><\/div>/, "the menu is drawn by renderSiteNav");
 	});
 }
+
+test("the legal pages' menu has the language button", () => {
+	// renderSiteNav({ signedIn: false }) on a bare stand-in DOM, then every element drawn into the menu
+	const node = (tag) => ({ tagName: tag.toUpperCase(), attrs: {}, dataset: {}, children: [], append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; }, setAttribute(k, v) { this.attrs[k] = String(v); } });
+	const list = node("div");
+	const walk = (n) => (n.children || []).flatMap((c) => [c, ...walk(c)]);
+	const document = { createElement: node, getElementById: () => list, querySelector: () => ({}), body: { append() {} } };
+	const modules = { "../../i18n/index.js": { t: (text) => text }, "../../gameplay/validate/index.js": {} };
+	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/utils/siteNav.js"), "utf8").replace(/^export /gm, "");
+	new Function("require", "document", `${source}\nrenderSiteNav({ signedIn: false });`)((name) => modules[name], document);
+	const lang = walk(list).find((n) => n.id == "langBtn");
+	assert.ok(lang, "the menu has the language button");
+	assert.equal(lang.tagName, "BUTTON");
+	assert.equal(lang.type, "button");
+	assert.equal(lang.attrs.translate, "no");
+	assert.match(read("index.js"), /^renderSiteNav\(\{ signedIn: false \}\);[^\n]*\nstartLanguage\(\);/m, "drawn before startLanguage fills or hides it");
+});
 
 const LANGUAGE_EN = "The site's language is the one you choose in the menu or, until you choose one, your browser's language; your choice is saved in your browser. When you are signed in, the language is also saved on your account: your choice, or your browser's language if the account has none yet. A device with no saved choice takes your account's language and saves it in the browser. Your emails and notifications are written in your account's language.";
 const LANGUAGE_ES = "El idioma del sitio es el que eliges en el menú o, mientras no elijas ninguno, el de tu navegador; tu elección se guarda en tu navegador. Cuando has iniciado sesión, el idioma también se guarda en tu cuenta: tu elección, o el idioma de tu navegador si la cuenta aún no tiene ninguno. Un dispositivo sin una elección guardada toma el idioma de tu cuenta y lo guarda en el navegador. Tus correos electrónicos y notificaciones se redactan en el idioma de tu cuenta.";
@@ -72,7 +89,10 @@ test("the licenses page links the engine's license, its sources and the librarie
 		assert.ok(en.body.includes(`<code>${name}</code>`), name);
 		assert.ok(es.body.includes(`<code>${name}</code>`), `${name} in Spanish`);
 	}
-	for (const file of ["privacy.html", "terms.html"]) { assert.match(read(file), /<a class="menuButton" href="\/licenses">Licenses<\/a>/, file); }
+	const nav = fs.readFileSync(path.join(__dirname, "../../src/js/pages/utils/siteNav.js"), "utf8"); // THE LEGAL LINKS EVERY PAGE'S MENU HAS
+	assert.match(nav, /\["\/licenses", "Licenses"\]/);
+	for (const file of ["privacy.html", "terms.html"]) { assert.match(read(file), /<div id="menuButtonList"><\/div>/, file); }
+	assert.match(read("index.js"), /renderSiteNav\(\{ signedIn: false \}\)/);
 });
 
 test("the legal pages start their language first", () => {

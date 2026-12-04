@@ -2,7 +2,7 @@
  *  index.js  --  chess frontend
  *	Play Page (/play, /play/:gameId, /replay/:gameId, /watch/:gameId)
  *	Starts the game on the canvas. The server picks this page (server/controllers/pageController.js), the game id
- *	comes from the url (signed in) or localStorage (guest). Home, Settings & Exit leave the page, so nothing has to be torn down.
+ *	comes from the url (signed in) or localStorage (guest). The site's links & Logout leave the page, so nothing has to be torn down.
  *	The menu (3 lines, top right) is the game's menu here, the game opens & closes it (createNav in gameplay/menu/index.js)
  *
  */
@@ -16,6 +16,10 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js"); // THE SITE'S LINKS, AFTER THE GAME'S OWN GROUPS
+const urlSignedIn = !!window.location.pathname.split("/")[2]; // A GAME IN THE URL NEEDS A SESSION (A GUEST IS SENT TO LOGIN), A BARE /play IS A GUEST'S (A PLAYER IS SENT HOME)
+const watching = window.location.pathname.startsWith("/watch/"); // SOMEONE ELSE'S FRIEND GAME, FOLLOWED ON A READ-ONLY BOARD (#104)
+renderSiteNav({ signedIn: urlSignedIn, current: watching ? "watch" : undefined, keep: true }); // BEFORE startLanguage FILLS #langBtn & THE GAME BINDS THE LINKS
 startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
 const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:gameId: STEPS THROUGH THE FINISHED GAME
@@ -43,13 +47,10 @@ const optFlipBtn = document.getElementById("optFlip");
 const optTypeMoveBtn = document.getElementById("optTypeMove");
 const optPgnBtn = document.getElementById("optPgn");
 const optRestartBtn = document.getElementById("optRestart");
-const optSettingsBtn = document.getElementById("optSettings");
-const optExitBtn = document.getElementById("optExit");
 
 const auth = new InternalAuth;
 const gameId = decodeURIComponent(window.location.pathname.split("/")[2] || ""); // /play/:gameId, /replay/:gameId OR /watch/:gameId, EMPTY ON A GUEST'S /play
 const replay = window.location.pathname.startsWith("/replay/"); // A FINISHED GAME, STEP BY STEP ON A READ-ONLY BOARD (#78)
-const watching = window.location.pathname.startsWith("/watch/"); // SOMEONE ELSE'S FRIEND GAME, FOLLOWED ON A READ-ONLY BOARD (#104)
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 preloadImages();
@@ -66,7 +67,7 @@ window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
 	if ((gameId || replay) && !sessionUser) { return auth.login(window.location.pathname); } // SIGNED OUT ON A GAME LINK: LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
 	if (!gameId && sessionUser) { return window.location.replace("/"); } // SIGNED IN PLAYERS PICK THEIR GAME ON HOME
-	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
+	if (sessionUser) { fillSiteNav(sessionUser); } // NOT AWAITED: THE PROFILE ITEM & THE COUNTS. THE REDIRECTS ABOVE MAKE urlSignedIn RIGHT, SO THE MENU IS NOT DRAWN AGAIN
 
 	let playerData;
 	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
@@ -98,8 +99,6 @@ window.addEventListener("load", async function () {
 	playerData.READ_ONLY = replay || watching; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET (A SPECTATOR'S IS startWatch's)
 	playerData.WATCH = watching;
 	if (replay && new URLSearchParams(window.location.search).get("review")) { playerData.VIEW = VIEWS.TWO_D; } // THE REVIEW IS 2D ONLY, FOR THIS PAGE: THE SAVED VIEW STAYS (ONLY handleView SAVES ONE)
-
-	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 
 	const loaded = await renderCanvas(playerData);
 	if (replay && loaded) { startReplay(loaded); }
@@ -179,9 +178,7 @@ function gameNotFound(title = t("Game not found")) {
 	optTypeMoveBtn.parentElement.hidden = true; // NO GAME: THEIR LISTENERS ARE ADDED WHEN IT STARTS
 	optPgnBtn.parentElement.hidden = true;
 	optRestartBtn.parentElement.hidden = true;
-	optExitBtn.textContent = t("Logout");
-	optExitBtn.classList.add("logoutBtn");
-	startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
+	startLogoutButtons(auth); // THE SITE MENU'S Logout, THE SAME SECOND PRESS AS HOME & SETTINGS (A GUEST HAS Sign in)
 	const toggleNav = startNav();
 	toggleNav(true); // OPEN, THE TITLE SAYS WHAT HAPPENED
 	resultDisplay.tabIndex = -1; // A SCREEN READER READS IT FIRST, THE TAB KEY STILL SKIPS IT

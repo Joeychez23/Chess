@@ -20,6 +20,7 @@ const { preloadImages } = require("../../gameplay/images/index.js");
 const { drawStartPicture } = require("../utils/boardPicture.js"); // THE HERO PICTURE IN THE CHOSEN THEME
 const { validate, newAiGame } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav } = require("../utils/siteNav.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js)
 
@@ -38,6 +39,7 @@ const LOGIN_FAILURES = { // ?login= FROM THE LOGIN CALLBACK (server/controllers/
 
 const auth = new InternalAuth;
 
+renderSiteNav({ signedIn: false, current: "home" }); // THE GUEST PAGE IS SERVED AT "/", ONCE, BEFORE startLanguage & THE MENU WIRING
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 showLoginFailure();
 startBoxNav(); // THE ARROWS MOVE BETWEEN THE BOXES LIKE HOME, ENTER ON THE HERO GOES TO SIGN IN

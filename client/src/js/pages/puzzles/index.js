@@ -16,6 +16,8 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
+const { renderSiteNav, fillSiteNav } = require("../utils/siteNav.js"); // THE SITE'S LINKS, AFTER THE GAME'S OWN GROUPS
+renderSiteNav({ signedIn: false, current: "puzzles", keep: true }); // BEFORE startLanguage FILLS #langBtn & THE BOARD BINDS THE LINKS. DRAWN AGAIN FOR A SIGNED IN PLAYER
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
@@ -27,8 +29,6 @@ const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 
 const resultDisplay = document.getElementById("resultDisplay");
-const optSettingsBtn = document.getElementById("optSettings");
-const optExitBtn = document.getElementById("optExit");
 
 const auth = new InternalAuth;
 const theme = new URLSearchParams(window.location.search).get("theme") || ""; // ONE OF LICHESS'S THEMES, THE SERVER CHECKS IT
@@ -46,8 +46,7 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
  */
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
-	optSettingsBtn.parentElement.hidden = !sessionUser;
-	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup");
+	if (sessionUser) { renderSiteNav({ signedIn: true, current: "puzzles", keep: true }); fillSiteNav(sessionUser); } // BEFORE THE BOARD BINDS THE LINKS. fillSiteNav IS NOT AWAITED
 	const playerId = sessionUser ? sessionUser.userId.split("auth0|")[1] : null;
 
 	const answer = await askPuzzle(CHESS_URL, theme); // AFTER THE SESSION CHECK: IT MAY HAVE REFRESHED THE SESSION
@@ -71,7 +70,7 @@ window.addEventListener("load", async function () {
 // Refused
 /* ---------------------------------------------------------------- */
 /**
- * @description No puzzle (none found, the server down, no answer): the menu with its reason, Home & Logout (Login/Signup for a guest).
+ * @description No puzzle (none found, the server down, no answer): the menu with its reason, Home & Logout (Sign in for a guest).
  * The board never starts, so startNav() runs the menu button (like the analysis page's refuse)
  * @param  {[string]} title [the menu's title]
  * @param  {[boolean]} signedIn
@@ -83,13 +82,8 @@ function refuse(title, signedIn) {
 	for (const id of ["optResume", "optSound", "optFlip", "optView", "optTypeMove", "optPgn", "optRestart"]) {
 		document.getElementById(id).parentElement.hidden = true;
 	}
-	if (signedIn) {
-		optExitBtn.textContent = t("Logout");
-		optExitBtn.classList.add("logoutBtn");
-		startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
-	} else {
-		optExitBtn.addEventListener("click", function () { auth.login(window.location.pathname + window.location.search); }); // BACK HERE AFTER
-	}
+	if (signedIn) { startLogoutButtons(auth); } // THE SITE MENU'S Logout, THE SAME SECOND PRESS AS HOME & SETTINGS
+	else { document.querySelector('[data-site-nav] a[href="/login"]').href = `/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; } // Sign in COMES BACK HERE (auth.login)
 	const toggleNav = startNav();
 	toggleNav(true); // OPEN, THE TITLE SAYS WHAT HAPPENED
 	resultDisplay.tabIndex = -1; // A SCREEN READER READS IT FIRST, THE TAB KEY STILL SKIPS IT

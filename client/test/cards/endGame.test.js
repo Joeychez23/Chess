@@ -37,7 +37,7 @@ test("reasonLine gives the line, or \"\" for a forfeit, null, an unknown word or
 
 /* ---- endGame.js on stubs ---- */
 
-const el = () => ({ innerText: "", innerHTML: "", textContent: "", hidden: false, style: {}, parentElement: { hidden: false }, closest: () => ({ parentElement: { prepend() {}, insertBefore() {} }, contains: () => false }) });
+const el = () => ({ innerText: "", innerHTML: "", textContent: "", hidden: false, style: {}, parentElement: { hidden: false }, closest: () => ({ parentElement: { prepend() {}, insertBefore() {}, querySelector: () => null }, contains: () => false }) });
 const S = globalThis.__F10 = { calls: [], game: {}, turn: "b", newCards: [], forfeit: [], els: {} };
 global.document = { getElementById: (id) => (S.els[id] = S.els[id] || el()), activeElement: null };
 const BTN = S.restartBtn = el();
@@ -56,7 +56,7 @@ const STUBS = {
 	"../renderer/index.js": "export function monitorState3D() { return 'off'; }",
 	"../premove/index.js": "export function clearPremove() {}",
 	"../chat/index.js": "const S = globalThis.__F10; export function startChat(options) { S.calls.push(['startChat', options]); } export function stopChat() { S.calls.push('stopChat'); }",
-	"./index.js": "const S = globalThis.__F10; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, nav = { toggleNav() {} }, optResumeBtn = { parentElement: {} }, optHomepageBtn = { closest: () => ({}) }, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, socketHandlers = {}, optExitBtn = {}; export function moveInFlight() { return false; }",
+	"./index.js": "const S = globalThis.__F10; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, nav = { toggleNav() {} }, optResumeBtn = { parentElement: {} }, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, socketHandlers = {}; export function moveInFlight() { return false; }",
 	"./offers.js": "const S = globalThis.__F10; export function showGameOver(r) { S.calls.push('gameOver'); } export const optTakebackBtn = {}, optDrawBtn = {};",
 };
 const IS_END_GAME = (url) => url && url.endsWith("/gameplay/menu/endGame.js");
@@ -193,4 +193,38 @@ test("a rematch without chat only stops the old game's", async () => {
 	await endGame.loadRematch("4");
 	assert.equal(S.calls.filter((c) => c[0] === "startChat").length, 0);
 	assert.ok(S.calls.includes("stopChat"));
+});
+
+/* ---- where the end of game group goes (placeEndGroup) ---- */
+
+// A menu of plain children: the game's groups, then the site's (data-site-nav, drawn by siteNav.js with keep: true)
+function menuWith(groups) {
+	const menu = {
+		children: groups,
+		prepend(g) { menu.children = [g, ...menu.children.filter((c) => c !== g)]; },
+		insertBefore(g, anchor) {
+			const rest = menu.children.filter((c) => c !== g);
+			const at = anchor ? rest.indexOf(anchor) : rest.length;
+			menu.children = [...rest.slice(0, at), g, ...rest.slice(at)];
+		},
+		querySelector: (selector) => (selector == "[data-site-nav]" ? menu.children.find((c) => c.siteNav) ?? null : null),
+	};
+	for (const g of groups) { g.parentElement = menu; g.contains = () => false; }
+	return menu;
+}
+
+test("placeEndGroup puts the end of game group above the first site group while the game runs, & at the top once it's over", () => {
+	const names = ["current", "actions", "end", "view", "navigation", "account", "legal"];
+	const groups = names.map((name) => ({ name, siteNav: ["navigation", "account", "legal"].includes(name) }));
+	const menu = menuWith(groups);
+	const closest = BTN.closest;
+	BTN.closest = () => groups[2];
+	try {
+		endGame.placeEndGroup(false);
+		assert.deepEqual(menu.children.map((g) => g.name), ["current", "actions", "view", "end", "navigation", "account", "legal"]);
+		endGame.placeEndGroup(true);
+		assert.deepEqual(menu.children.map((g) => g.name), ["end", "current", "actions", "view", "navigation", "account", "legal"]);
+		endGame.placeEndGroup(false);
+		assert.deepEqual(menu.children.map((g) => g.name), ["current", "actions", "view", "end", "navigation", "account", "legal"]);
+	} finally { BTN.closest = closest; }
 });

@@ -11,6 +11,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { startNav, showPageWhenDrawn } = require("../utils/index.js");
+const { renderSiteNav } = require("../utils/siteNav.js");
 const { t, startLanguage } = require("../../i18n/index.js"); // THE LANGUAGE ONLY: NOTHING HERE IS SIGNED IN
 
 const UNSUBSCRIBE_URL = "/api/notify/unsubscribe"; // server/routes/api/notifyRoutes.js, THE TOKEN IS ITS PROOF
@@ -18,6 +19,7 @@ const unsubscribeBtn = document.getElementById("unsubscribeBtn");
 const unsubscribeNote = document.getElementById("unsubscribeNote"); // "EMAIL NOTIFICATIONS ARE OFF", OR WHY NOT
 const token = new URLSearchParams(window.location.search).get("t") || ""; // NEVER SHOWN ON THE PAGE
 
+renderSiteNav({ signedIn: false }); // ONCE, BEFORE startLanguage & THE MENU WIRING
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startNav();
 unsubscribeBtn.addEventListener("click", handleUnsubscribe);

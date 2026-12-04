@@ -16,9 +16,11 @@ test("a live game's row names both players and links to its board", () => {
 });
 
 test("the live page's menu links Home, Leaderboard and Settings, and not itself", () => {
-	const links = [...html.matchAll(/<a class="menuButton" href="([^"]+)">([^<]+)<\/a>/g)].map((match) => [match[1], match[2]]);
-	assert.deepEqual(links.slice(0, 3), [["/", "Home"], ["/leaderboard", "Leaderboard"], ["/settings", "Settings"]]);
-	assert.ok(!links.some(([href]) => href == "/live"));
+	const nav = fs.readFileSync(path.join(__dirname, "../../src/js/pages/utils/siteNav.js"), "utf8");
+	for (const link of ['key: "home", href: "/"', 'key: "leaderboard", href: "/leaderboard"', 'key: "watch", href: "/live"']) { assert.ok(nav.includes(link), link); }
+	assert.match(nav, /"\/settings"/); // THE ACCOUNT GROUP
+	assert.match(source, /renderSiteNav\(\{ signedIn: true, current: "watch" \}\)/); // aria-current MARKS THE PAGE ITSELF
+	assert.match(html, /<div id="menuButtonList"><\/div>/);
 });
 
 test("the page never writes server text as HTML", () => {

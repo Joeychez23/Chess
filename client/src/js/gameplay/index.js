@@ -62,9 +62,6 @@ const optSoundBtn = document.getElementById("optSound");
 const optFlipBtn = document.getElementById("optFlip");
 const optPgnBtn = document.getElementById("optPgn");
 const optRestartBtn = document.getElementById("optRestart"); // Forfeit, then restart (AI games) or rematch (friend games)
-const optHomepageBtn = document.getElementById("optHome");
-const optSettingsBtn = document.getElementById("optSettings");
-const optExitBtn = document.getElementById("optExit");
 let aiThinking = false; // True while the server picks the AI's move
 const AI_RETRY_TIME = 5000; // Asks for the AI's move again after this when it didn't answer (ms)
 
@@ -243,13 +240,12 @@ async function startGame(view) {
 			document.getElementById(id).parentElement.hidden = true;
 		}
 	}
-	optHomepageBtn.addEventListener("click", handleLeave);
-	document.getElementById("optAnalysis").addEventListener("click", handleLeave);
-	optSettingsBtn.addEventListener("click", handleLeave);
+	// The site's links (pages/utils/siteNav.js, drawn before the game starts): Home, Settings, the profile & the rest. The legal links open a new tab, the game keeps running
+	for (const link of document.querySelectorAll("[data-site-nav] a:not([target])")) { link.addEventListener("click", handleLeave); }
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
 	document.getElementById("optReview").addEventListener("click", handleLeave); // ITS OWN href, /replay/:gameId?review=1
-	optExitBtn.addEventListener("click", handleExit);
+	document.querySelector("[data-site-nav] .logoutBtn")?.addEventListener("click", handleExit); // SIGNED IN ONLY: A GUEST'S Sign in IS ONE OF THE LINKS ABOVE
 	if (listeners.moveList) { addMoveListListeners(); } // The toggle & its keys
 	// On in remote-only mode too, a keyboard can still type. Remote-only mode can't reach the menu's Type a move, it only
 	// works with the / key there

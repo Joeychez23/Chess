@@ -75,7 +75,7 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 
 | Url | Page |
 | --- | --- |
-| `/` | Signed in: `home.html`, the Play the AI, Play a friend, Play online, Invites, Your games, Finished games and Friends boxes. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
+| `/` | Signed in: `home.html`, a ledger. A figures strip (your turn, invites, rating, puzzle rating, friends online), then three columns at 900px and up: numbered lines in Continue (open games and invites), New game (Play the AI, Play online, Play a friend), Study (Puzzles, Analysis board, Review your last game) and Experimental (Chess Cards); a preview column with a themed board picture (`pages/utils/boardPicture.js`); and panels (Puzzles, Friends, Recent results, the leaderboard's top three). Below 900px it is one column. A section with nothing in it is not drawn. A click or tap on a line opens its settings, and pointing at it previews it. Rematch fills the Play a friend line with that opponent. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Finished games and the game-over menu's Replay link here |
 | `/replay/:gameId?review=1` | The replay with the game review started at once. Review is also on Home's finished games and in the game-over menu |
@@ -92,7 +92,7 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
 | `/licenses` | Anyone: `licenses.html`, Stockfish's GPL v3, the engine files the analysis page serves, links to their sources and the libraries' licenses |
-| `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from every menu and the login and signup pages |
+| `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from the site menu's footer line and the login and signup pages |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
 
 Anything else goes to `/`, and an unknown `/api` route gets a JSON `404`.
@@ -172,29 +172,35 @@ A player picks a theme on the settings page (Theme box). It sets the pieces, the
 
 ```text
 client/
-  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Play online (five clocks, search timer, Cancel), Invites, Your games, Finished games, Friends, menu (Invites, Your games, Finished games, Friends / Settings / Logout)
-  src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, menu (Home / Logout)
+  src/js/pages/home/home.html  Home markup, the ledger: figures strip, the Continue, New game, Study and Experimental lines (Play the AI level, Play a friend username or challenge link, Play online five clocks, search timer, Cancel), the preview column, the panels
+  src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, the site menu (siteNav.js)
   src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
   src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
   src/js/pages/live/                   Live Games page (/live): index.js, live.html
-  src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, menu (Home)
-  src/js/pages/login/signup.html  Signup markup: Create account, link to login, menu (Home), shares the login bundle
-  src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), menu (Play the AI / Login/Signup)
+  src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, the site menu (siteNav.js)
+  src/js/pages/login/signup.html  Signup markup: Create account, link to login, the site menu (siteNav.js), shares the login bundle
+  src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), the site menu (siteNav.js)
   src/js/pages/play/play.html  Game menu markup, in groups (Resume / Hint, Takeback, Offer Draw, Type a Move, Monitor (3D, while the room's monitor is up) / Sound, Flip Board, Eval Bar, Download PGN / Forfeit or Restart or Rematch, Cancel / Home, Settings / Exit). At game over the Restart group moves under the result
   webpack.config.js          One entry + HTML page each (home, guest, play, analysis, settings, login and the rest; signup shares login's entry, analysis.html is built from play.html's template, licenses.html uses the legal entry), PWA manifest, dotenv, dev proxy (/api, /socket.io, pages). The Stockfish files from the `stockfish` package (`stockfish-19(-single).js` / `.wasm`, `Copying.txt`) are emitted unchanged to `dist/engine/`, never minified (about 99 MB per `.wasm`)
-  src/css/nav.css            The menu (3 line button, top right) on every page, plus the colors and fonts
+  src/css/nav.css            The site menu on every page (top bar at 900px and up on `body.barPage` pages, else the dropdown as numbered lines), plus the colors and fonts
+  src/css/ledger.css         The Home ledger: figures strip, columns, numbered lines, preview, panels
   src/css/home.css           Home + guest homepage styles
   src/css/style.css          Play page layout (canvas), imported by pages/play
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, invites (send, accept, decline, cancel), friends (requests, Challenge fills the invite, Remove), color dropdowns, the open AI & friend games (Continue / forfeit)
+    home/ledger.js           The ledger's lines: open, close (a touch outside closes), numbering, hiding empty sections, keeping the open line across redraws
+    home/preview.js          The preview column: the themed board picture for the line pointed at
+    home/continue.js         The Continue lines: open games and invites
+    home/panels.js           The figures strip, Recent results, the leaderboard's top three and the Puzzles panel
     home/online.js           Play online (#86): the five clock buttons, the search timer & Cancel, goes to /play/:gameId on matched, a message for busy / replaced / error, seeks again when the socket reconnects. With a friend game open the first press warns and the second forfeits it and searches
     guest/index.js           Guest homepage menu, re-ups an expired session, the guest's game board, Play AI / New game
     settings/index.js        Username (first pick goes Home), account info, saves the Default start settings, Delete my account (two presses, then logout)
     play/index.js            Finds the player + game (url or guest localStorage, a missing guest game is made as Random), starts renderCanvas()
-    utils/boxNav.js          startBoxNav() (Guest, Home, Login, Signup & Settings: arrows between the boxes, Enter goes in, Escape comes out, fields move then use, the arrow keys still leave a text box in use), boxKeys() (the hook it passes to createNav), watchMoving() (a click, losing focus & other ways of typing into a moving field), rowsOf(), rowStep(), sideStep(), menuRow()
+    utils/boxNav.js          startBoxNav() (Guest, Home, Login, Signup & Settings: arrows, the top bar is the top row between the boxes, Enter goes in, Escape comes out, fields move then use, the arrow keys still leave a text box in use), boxKeys() (the hook it passes to createNav), watchMoving() (a click, losing focus & other ways of typing into a moving field), rowsOf(), rowStep(), sideStep(), menuRow()
     utils/dropdown.js        startDropdowns() (Home, Settings & Guest: each <select> drawn as a button & list that Enter, Space or a click opens; Up, Down, W & S move & loop, Enter picks, Escape, Backspace or Delete closes; the hidden <select> keeps the value), stepOption(), listAction()
-    utils/nav.js             createNav() (opens & closes every page's menu, its keyboard focus, arrow keys, Tab around the page & Left and Right between the page's elements, the game passes hooks), arrowKey() (W, A, S & D are the arrows except where a letter is typed), isMoving() & typedIn() (a field the keys move past, not type in), scrollsPage() (the keys the browser scrolls with, stopped on pages that pass createNav a boxKeys hook: Guest, Home, Login, Signup & Settings), placeBefore() (the 3D monitor's stop, the leftmost), menuItems() (the visible items, remote-only mode uses them too), startNav() (pages without the game or boxes)
+    utils/nav.js             createNav() (opens & closes every page's menu, its keyboard focus, arrow keys, Tab around the page & Left and Right between the page's elements, the game passes hooks), isBarMode() (the top bar at 900px and up), arrowKey(), isMoving() & typedIn(), scrollsPage(), placeBefore(), menuItems(), startNav()
+    utils/siteNav.js         renderSiteNav() and fillSiteNav(): one list of links (Home, Games, Puzzles, Analysis, Friends, Leaderboard, Watch, Experimental; the account; the legal links) drawn into every non-board page. Games shows open games plus received invites and Friends shows friends online, as counts. Games, Friends and Experimental point at Home's sections until their own pages come in
     utils/index.js           table background, showCurrentGame() / hideCurrentGame(), loadLevels(), colorText()
     utils/boardPicture.js    drawBoardPicture(): a still of a game's board, drawn like the play page
   src/js/auth/index.js       login() / logout() / getUser() / refresh() → server auth routes

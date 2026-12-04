@@ -16,7 +16,10 @@ test("the page starts its language before it writes text", () => {
 	const home = src("home/index.js");
 	assert.match(home, /startLanguage\(\);/);
 	assert.ok(home.indexOf("startLanguage();") < home.indexOf("startBoxNav();"), "before the menu, the dropdowns & the boxes are filled");
-	assert.match(src("home/home.html"), /<button[^>]*id="langBtn"[^>]*translate="no"[^>]*><\/button>/);
+	assert.ok(home.indexOf("renderSiteNav(") < home.indexOf("startLanguage();"), "the menu, with its language button, is drawn first");
+	const nav = src("utils/siteNav.js"); // THE LANGUAGE BUTTON IS DRAWN BY renderSiteNav, EMPTY, translate="no"
+	assert.match(nav, /lang\.id = "langBtn";/);
+	assert.match(nav, /lang\.setAttribute\("translate", "no"\);/);
 });
 
 test("Home tells the account its language once the player's data is in", () => {
