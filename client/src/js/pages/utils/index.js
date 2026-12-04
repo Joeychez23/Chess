@@ -184,7 +184,7 @@ export async function loadLevels(gameUrl, select, named = true) {
 // Color Text
 /* ---------------------------------------------------------------- */
 /**
- * @description How a game's start settings read on Home: the picture's caption, Invites & Your games
+ * @description How a game's start settings read on Home: the picture's caption, Invites & Open games
  * @param  {[string]} playerColor ["w" or "b", the player's side in this game]
  * @param  {[object]} startParams [the game's start settings, { color: "alternate" | "random" | "w" | "b", fen (a set position) }]
  * @return {[string]} text ["You play white", "You play white (random)" when it was drawn, "You play white (alternating)",
@@ -206,7 +206,7 @@ export function colorText(playerColor, startParams) {
 // Loading
 /* ---------------------------------------------------------------- */
 /**
- * @description Every way into a game (Play AI, Accept, Continue current game & Your games), Home on Game not found & the login
+ * @description Every way into a game (Play AI, Accept, Continue current game & Open games), Home on Game not found & the login
  * & signup buttons: it says Loading & fills up from the left (--load, .loading in nav.css) as the game's images load,
  * preloadImages() started them when the page opened. The last 10% is the server (new game, accept), goToPage() fills it & goes
  * to the page. stopLoading() puts it back if it didn't go through
@@ -214,7 +214,7 @@ export function colorText(playerColor, startParams) {
  */
 export function startLoading(btn) {
 	if (loadingBtn) { stopLoading(); } // One at a time
-	const label = btn.querySelector(".gameOpen") || btn; // Your games: only "Open" says Loading
+	const label = btn.querySelector(".gameOpen") || btn; // Open games: only "Open" says Loading
 	loadingBtn = btn;
 	loadingText = label.innerText;
 	label.innerText = t("Loading");
@@ -265,7 +265,7 @@ export function stopLoading() {
 }
 
 /**
- * @description Continue current game, the games in Your games (Home & guest) & the links between login & signup load like Play AI.
+ * @description Continue current game, the games in Open games (Home & guest) & the links between login & signup load like Play AI.
  * Clicks that open a new tab (cmd, ctrl, shift, middle) open as usual. Back from the game can show this page as it was left
  * (the browser keeps it), so the button is put back
  */

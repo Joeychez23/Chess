@@ -76,8 +76,9 @@ describe("siteMenuFoot", () => {
 	test("signed out hint", () => {
 		assert.equal(siteMenuFoot({ signedIn: false }), `${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis</p>`);
 	});
-	test("signed in hint", () => {
-		assert.equal(siteMenuFoot({ signedIn: true }), `${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings</p>`);
+	test("signed in: the Experimental link (More) before Help, & the longer hint", () => {
+		const more = '<ul role="group" aria-label="More"><li><a class="menuButton" href="/experimental">Experimental</a></li></ul>';
+		assert.equal(siteMenuFoot({ signedIn: true }), `${more}${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings</p>`);
 	});
 });
 

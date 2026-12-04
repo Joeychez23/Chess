@@ -1,8 +1,8 @@
 /*
  *  index.js  --  chess frontend
  *	Home Page (/, signed in)
- *	Seven boxes: Play the AI (at a level & color), Play a friend (by username, with your color), Chess Cards (vs Card Guy at a
- *	level & color, 3D only), Invites (sent & received), the player's open games, their finished games & Friends.
+ *	The boxes: Play the AI (at a level & color), Play online, Puzzles, Play a friend (by username, with your color), Invites (sent &
+ *	received), the player's open games, their finished games & Friends. Chess Cards is on /experimental.
  *	A player has one AI game (a card game counts) & one friend game open at a time: each box shows its game's board & Continue
  *	current game, & starting another forfeits it (after a second press). Friend invites wait (PENDING) until the friend accepts
  *	them in Invites, a challenge link waits until someone opens it & joins, the socket redraws Play a friend & Invites when one
@@ -22,8 +22,6 @@ const { InternalAuth } = require("../../auth/index.js");
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
 const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
-const { newCardsGame } = require("../../gameplay/cards/api.js");
-const { hasWebGL } = require("../../gameplay/three/load.js"); // Chess Cards is 3D only
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { drawStartPicture } = require("../utils/boardPicture.js"); // The hero picture in the chosen theme
@@ -54,11 +52,6 @@ const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, fill
 const aiColorSelect = document.getElementById("aiColor"); // Alternate, random, white or black, Restart keeps it
 const aiFenInput = document.getElementById("aiFen"); // Start position (FEN), blank is the standard position, Restart keeps it
 const soloNote = document.getElementById("soloNote"); // New game: "This forfeits your current game"
-const cardsBox = document.getElementById("cardsBox"); // Chess Cards, its open game shows here (the same one at a time as an AI game)
-const optNewCardsBtn = document.getElementById("optNewCards"); // Chess Cards: Start, or New game while a card game is open
-const cardsLevelSelect = document.getElementById("cardsLevel"); // Card Guy's level, the same levels as the AI's
-const cardsColorSelect = document.getElementById("cardsColor"); // Alternate, random, white or black, Restart keeps it
-const cardsNote = document.getElementById("cardsNote"); // The forfeit warning, or why it can't start (no 3D)
 const friendBox = document.getElementById("friendBox"); // Play a friend
 const muliplayerForm = document.getElementById("muliplayerForm"); // Play a friend: username & Invite
 export const multiEmailInput = document.getElementById("enterMultiEmail");
@@ -101,7 +94,6 @@ const sessionCheck = auth.getUser(); // Starts checking the session now instead 
 export let PLAYER_ID;
 let CURRENT_GAME_ID = null; // The player's open AI game (one at a time)
 let confirmNewGame = false; // New game needs a second press while an AI game is open, it forfeits that one
-let confirmNewCards = false; // The same for Chess Cards' Start (a card game is the player's one open AI game too)
 export let FRIEND_GAME_ID = null; // The player's open friend game (one at a time)
 export let FRIEND_NAME = "Friend"; // Its opponent, for the forfeit warnings
 export let confirmAccept = null; // The invite whose Accept was pressed once while a friend game is open (same warning)
@@ -116,11 +108,8 @@ startDropdowns(); // Enter opens a dropdown, a script can't open a native <selec
 startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
 drawStartPicture(document.getElementById("heroBoard")); // Not awaited: the static picture shows until the theme's is drawn
-startGameLinks(); // Continue current game & Your games say Loading too
+startGameLinks(); // Continue current game & Open games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
-optNewCardsBtn.addEventListener("click", handleNewCardsGame);
-// A card game is 3D only
-if (cardsBlocked()) { optNewCardsBtn.disabled = true; cardsNote.innerText = t("Chess Cards needs 3D, which this device can't show."); }
 muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
 multiEmailInput.addEventListener("input", handlePlayerSearch);
 createChallengeBtn.addEventListener("click", handleCreateChallenge);
@@ -147,8 +136,7 @@ async function startHome() {
 	if (name) { welcome.innerText = t("Welcome back, {name}", { name }); }
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	fillSiteBar(sessionUser); // Until a username is picked the item goes to /settings
-	// One GET /levels for both, Card Guy's by Elo only
-	const levelsLoaded = Promise.all([loadLevels(CHESS_URL, aiLevelSelect), loadLevels(CHESS_URL, cardsLevelSelect, false)]);
+	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
 	const homeDrawn = refreshHome(true);
 	const settingsUsed = useSettings(levelsLoaded, homeDrawn);
 	watchGames(refreshHome); // Invites & friend games change without a reload
@@ -180,8 +168,6 @@ async function useSettings(levelsLoaded, homeDrawn) {
 	if (!SETTINGS) { return; } // No row yet: the dropdowns keep their defaults
 	aiLevelSelect.value = `${SETTINGS.ai_level}`;
 	aiColorSelect.value = SETTINGS.ai_color;
-	cardsLevelSelect.value = `${SETTINGS.ai_level}`; // Card Guy starts on the AI's defaults, it has none of its own
-	cardsColorSelect.value = SETTINGS.ai_color;
 	friendColorSelect.value = SETTINGS.friend_color;
 }
 
@@ -324,7 +310,7 @@ function listGames(gameData, levels) {
 }
 
 /**
- * @description How a game's opponent reads in Your games & Finished games: "Chess Cards" (always vs Card Guy), the AI level's bot
+ * @description How a game's opponent reads in Open games & Recent games: "Chess Cards" (always vs Card Guy), the AI level's bot
  * or the friend
  * @param  {[object]} game [one of GET /api/chess/user/:userId's game lists]
  * @param  {[object]} levels [GET /levels, botLevels()]
@@ -393,19 +379,17 @@ function reasonText(reason) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The player's open AI game: its board & Continue current game go in Play the AI, & Play AI becomes New game.
- * A Chess Cards game goes in its own box the same way (it's the player's one open AI game: starting either kind forfeits it,
- * both buttons ask first)
+ * A Chess Cards game is shown on /experimental, but it's the player's one open AI game too: New game still asks first, & says so
  * @param  {[string]} gameId [ai_game_id from the server]
  */
 async function loadCurrentGame(gameId) {
 	const game = await openGame(gameId);
 	if (!game) { return; } // Ended since, Play AI stays as it is
 	CURRENT_GAME_ID = gameId;
-	const cards = game.mode === "cards";
-	const button = cards ? optNewCardsBtn : optNewSoloBtn;
-	button.innerText = t("New game");
-	button.classList.replace("btnCream", "btnLine");
-	await showCurrentGame(cards ? cardsBox : soloBox, game, `/play/${encodeURIComponent(gameId)}`);
+	optNewSoloBtn.innerText = t("New game");
+	optNewSoloBtn.classList.replace("btnCream", "btnLine");
+	if (game.mode === "cards") { soloNote.innerText = t("Your Chess Cards game is open. A new game here forfeits it."); return; }
+	await showCurrentGame(soloBox, game, `/play/${encodeURIComponent(gameId)}`);
 }
 
 
@@ -433,7 +417,7 @@ async function handleNewSoloGame(e) {
 		stopLoading();
 		return soloNote.innerText = tm(response.message);
 	}
-	// The forfeit failed: nothing was created (as in handleNewCardsGame)
+	// The forfeit failed: nothing was created (as in Chess Cards' Start, /experimental)
 	if (response?.status == 503) { stopLoading(); return soloNote.innerText = confirmNewGame ? t("Your other game couldn't be closed. Try again.") : t("A new game couldn't be started. Try again."); }
 	if (response?.status == 409 && response.game_id) { // An AI game opened since (another tab): show it instead
 		stopLoading();
@@ -445,60 +429,6 @@ async function handleNewSoloGame(e) {
 		return console.log(response);
 	}
 	goToPage(`/play/${response.game_id}`); // Once the images are in
-}
-
-
-/* ---------------------------------------------------------------- */
-// Chess Cards
-/* ---------------------------------------------------------------- */
-/**
- * @description New Chess Cards game vs Card Guy at the picked level & color, then opens it (Restart keeps both). The same flow
- * as Play AI: while an AI or card game is open the first press says it'll be forfeited, the second starts the new game, & one
- * opened since (another tab) is shown instead. Off where 3D isn't available (cardsBlocked). A 503 (the open game couldn't be
- * forfeited) creates nothing & says so
- */
-async function handleNewCardsGame(e) {
-	e.preventDefault();
-	e.stopPropagation();
-	if (CURRENT_GAME_ID && !confirmNewCards) { // First press
-		confirmNewCards = true;
-		optNewCardsBtn.innerText = t("Forfeit & start");
-		return cardsNote.innerText = t("This forfeits your current game. Press again to start a new one.");
-	}
-	startLoading(optNewCardsBtn); // "Loading" & the fill, one game per press
-	cardsNote.innerText = "";
-	// The server makes the id & picks the sides
-	const response = await newCardsGame(CHESS_URL, cardsColorSelect.value, cardsLevelSelect.value, confirmNewCards);
-	if (response?.status === 400 || response?.status === 429) { // Too many new games: nothing was forfeited
-		stopLoading();
-		return cardsNote.innerText = tm(response.message);
-	}
-	// The forfeit failed: nothing was created, press again. With no replace asked it's the server's own 503 (the data service is down)
-	if (response?.status === 503) {
-		stopLoading();
-		return cardsNote.innerText = confirmNewCards
-			? t("Your other game couldn't be closed. Try again.")
-			: t("A new game couldn't be started. Try again.");
-	}
-	if (response?.status === 409 && response.game_id) { // An AI or card game opened since (another tab): show it instead
-		stopLoading();
-		cardsNote.innerText = t("You already have an AI or Chess Cards game open");
-		return loadCurrentGame(response.game_id);
-	}
-	if (response?.status !== 200) {
-		stopLoading();
-		return console.log(response);
-	}
-	goToPage(`/play/${response.game_id}`); // Once the images are in, the play page opens it by its mode
-}
-
-/**
- * @description Chess Cards is 3D only: off with no WebGL, & on a touch-first device, where the play page has no 3D (the renderer's
- * can3D() uses the same media query; the renderer stays out of Home's bundle)
- * @return {[boolean]} blocked
- */
-function cardsBlocked() {
-	return !hasWebGL() || window.matchMedia("(pointer: coarse)").matches;
 }
 
 

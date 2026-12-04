@@ -6,7 +6,7 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
 const { unsubscribe } = require('../controllers/notifyController.js')
 const { limitUnsubscribe } = require('../middleware/rateLimit.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
@@ -31,6 +31,8 @@ router.route('/puzzles').get(puzzlesPage);     // /puzzles       -> ANYONE -> pu
 router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/live').get(livePage);            // /live          -> SIGNED IN -> live.html (THE FRIEND GAMES BEING PLAYED), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/experimental').get(experimentalPage); // /experimental -> SIGNED IN -> experimental.html (CHESS CARDS & ANY MODE STILL BEING BUILT), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/settings').get(settingsPage);     // /settings      -> SIGNED IN -> settings.html (USERNAME, ACCOUNT, DEFAULT START SETTINGS, DELETE MY ACCOUNT), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 

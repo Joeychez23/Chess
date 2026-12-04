@@ -1354,6 +1354,33 @@ button.explorerMove:focus-visible,
 	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
 }
 
+#puzzleSource { /* THE GAME ON LICHESS: SHAPED LIKE THE PANEL'S BUTTONS, AN OUTLINE ONE, WITH THE NEW TAB ARROW */
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 10px;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#puzzleSource[hidden] { display: none; }
+
+#puzzleSource svg {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	color: var(--gold);
+}
+
+@media (hover: hover) {
+	#puzzleSource:hover { border-color: var(--gold); background-color: color-mix(in srgb, var(--maple) 8%, transparent); }
+}
+
 #analysisLoadMessage {
 	flex: 1 1 0;
 	align-self: center;

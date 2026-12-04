@@ -124,7 +124,7 @@ export async function renderCanvas(playerData) {
 		const startGameCheck = setInterval(async function () {
 			if (imageProgress() == 1) { // Every image preloadImages() started is in (the play page starts them before renderCanvas)
 				clearInterval(startGameCheck); // Before the await, or it would start the game again every 100ms while it loads
-				resolve(await startGame(playerData.VIEW || loadView())); // The player's saved view, 3D by default (2D on a phone or tablet)
+				resolve(await startGame(playerData.VIEW || loadView())); // The player's saved view, 2D by default (3D once they pick it, not on a phone or tablet)
 			}
 		}, 100);
 	});

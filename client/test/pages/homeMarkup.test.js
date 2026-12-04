@@ -41,7 +41,6 @@ const KEEP = ["optBtn", "menuContainer", "menuButtonList", "resultDisplay",
 	"aiLevel", "aiColor", "aiFen", "optNewSolo", "soloNote",
 	"onlineSearching", "onlineStatus", "onlineCancel", "onlineNote",
 	"muliplayerForm", "enterMultiEmail", "playerResults", "playerSearchNote", "friendColor", "friendTakebacks", "friendSpectators", "friendTime", "friendDays", "friendFen", "enterMultiSubmit", "createChallenge", "multiNote",
-	"cardsLevel", "cardsColor", "optNewCards", "cardsNote",
 	"inviteList", "sentInvite", "sentInviteText", "challengeLinkField", "challengeLink", "copyChallenge", "cancelInvite", "inviteNote",
 	"gameList", "finishedList", "friendRequests", "sentRequests", "friendList", "addFriendForm", "addFriendName", "addFriendBtn", "friendNote", "notifyPrompt"];
 

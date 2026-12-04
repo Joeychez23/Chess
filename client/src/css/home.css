@@ -102,8 +102,6 @@ body {
 
 .page {
 	width: 100%;
-	max-width: 1180px;
-	margin: 0 auto;
 	padding: calc(env(safe-area-inset-top, 0px) + 88px) max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); /* TOP CLEARS THE MENU BUTTON */
 }
 
@@ -157,8 +155,8 @@ body {
 
 @media (min-width: 900px) {
 	.page {
-		padding-left: 32px;
-		padding-right: 32px;
+		padding-left: max(clamp(32px, 3vw, 64px), env(safe-area-inset-left, 0px));
+		padding-right: max(clamp(32px, 3vw, 64px), env(safe-area-inset-right, 0px));
 	}
 	.hero {
 		grid-template-columns: 5fr 6fr;

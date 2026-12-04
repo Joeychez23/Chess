@@ -38,6 +38,7 @@ function menuGroups(page, signedIn) {
 
 describe("the menus' groups", () => {
 	const HELP = ["Help", ["Rules of chess"]]; // siteMenuFoot ENDS EVERY REGULAR PAGE'S MENU
+	const MORE = ["More", ["Experimental"]]; // siteMenuFoot, SIGNED IN ONLY: CHESS CARDS NEEDS AN ACCOUNT
 	const expected = {
 		play: [
 			["Current game", ["Resume"]],
@@ -49,9 +50,10 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		home: [
-			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
+			["On this page", ["Invites", "Open games", "Recent games", "Friends"]],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		guest: [
@@ -63,24 +65,28 @@ describe("the menus' groups", () => {
 			["Settings", []],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		profile: [
 			["Settings", []],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		leaderboard: [
 			["Settings", []],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		live: [
 			["Settings", []],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		login: [
@@ -112,6 +118,7 @@ describe("the menus' groups", () => {
 			["Settings", []],
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 		unsubscribe: [
@@ -119,9 +126,17 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 			HELP,
 		],
+		experimental: [
+			["Settings", []],
+			["Account", ["Sign out"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
+		],
 		reports: [
 			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
 			HELP,
 		],
 	};
@@ -136,7 +151,7 @@ describe("the menus' groups", () => {
 	for (const page of ["privacy", "terms", "licenses"]) {
 		test(`${page} signed in adds the Account group`, () => {
 			const groups = menuGroups(page, true);
-			assert.deepEqual(groups.map(([label]) => label), ["Settings", "Account", "Legal", "Help"]);
+			assert.deepEqual(groups.map(([label]) => label), ["Settings", "Account", "Legal", "More", "Help"]);
 			assert.deepEqual(groups[1], ["Account", ["Sign out"]]);
 		});
 	}

@@ -36,13 +36,14 @@ function siteBar({ signedIn, current }) {
 
 function siteMenuFoot({ signedIn }) {
 	const keys = "Shortcuts: G then H Home, P Puzzles, A Analysis" + (signedIn ? ", L Live, R Leaderboard, S Settings" : "");
-	return '<ul role="group" aria-label="Help" class="menuHelp"><li><a class="menuButton" href="https://en.wikipedia.org/wiki/Rules_of_chess">Rules of chess</a></li></ul>'
+	const more = signedIn ? '<ul role="group" aria-label="More"><li><a class="menuButton" href="/experimental">Experimental</a></li></ul>' : ""; // CHESS CARDS NEEDS AN ACCOUNT (#491)
+	return more + '<ul role="group" aria-label="Help" class="menuHelp"><li><a class="menuButton" href="https://en.wikipedia.org/wiki/Rules_of_chess">Rules of chess</a></li></ul>'
 		+ `<p class="siteKeys">${keys}</p>`;
 }
 
 const SITE_BAR_STRINGS = [
 	"Skip to content", "Menu", "Chess", "Site", "Home", "Puzzles", "Analysis", "Live", "Leaderboard", "Ranks", "Profile", "Settings", "Sign in",
-	"Help", "Rules of chess",
+	"More", "Experimental", "Help", "Rules of chess",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings",
 ];

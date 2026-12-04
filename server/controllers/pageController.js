@@ -139,6 +139,14 @@ function livePage(req, res) {
 	return sendPage(res, "live.html");
 }
 
+/**
+ * @description /experimental -> experimental.html, the modes still being built (Chess Cards). Signed out players sign in first
+ */
+function experimentalPage(req, res) {
+	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/experimental")}`); }
+	return sendPage(res, "experimental.html");
+}
+
 /* ---------------------------------------------------------------- */
 // Settings Page
 /* ---------------------------------------------------------------- */
@@ -194,4 +202,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };

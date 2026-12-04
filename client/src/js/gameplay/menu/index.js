@@ -50,7 +50,7 @@ export const optHintBtn = document.getElementById("optHint"); // MENU: HINT, AI 
 export const optEvalBarBtn = document.getElementById("optEvalBar"); // MENU: THE EVAL BAR ON / OFF (gameplay/analysis)
 export const optTypeMoveBtn = document.getElementById("optTypeMove"); // MENU: TYPE A MOVE (gameplay/movebox)
 
-const VIEW_KEY = "VIEW"; // localStorage: "2d" OR "3d", THE LAST ONE THE PLAYER PICKED. 3D IS THE DEFAULT, 2D ON A PHONE OR TABLET (can3D)
+const VIEW_KEY = "VIEW"; // localStorage: "2d" OR "3d", THE LAST ONE THE PLAYER PICKED. 2D IS THE DEFAULT, A SAVED "3d" ONLY WHERE 3D CAN RUN (can3D)
 const SOUND_KEY = "SOUND"; // localStorage: "off" WHEN THE PLAYER TURNED SOUND OFF, GUESTS TOO
 const AUTO_LEAN_KEY = "AUTO_LEAN"; // localStorage: "on" WHEN THE PLAYER TURNED AUTO LEAN ON, OFF OTHERWISE
 const DEADLINE_TICK = 30 * 1000; // HOW OFTEN THE TIME LEFT IS REDRAWN (ms)
@@ -177,14 +177,16 @@ export function handleSound(e) {
 // View & Reset View Buttons (Menu)
 /* ---------------------------------------------------------------- */
 /**
- * @description The saved view when the game starts. With none saved or storage blocked (private mode): 3D, or 2D on a phone or tablet (can3D, TEMPORARY)
+ * @description The saved view when the game starts. With none saved or storage blocked (private mode): 2D. A saved 3D only where 3D can run
+ * (can3D: not on a phone or tablet, TEMPORARY)
  * @return {[string]} [VIEWS.TWO_D or VIEWS.THREE_D]
  */
 export function loadView() {
 	setViewWords(VIEWS.TWO_D); // UNTIL showView() SAYS WHICH IS ON
 	onViewChange(setViewWords); // 3D THAT FELL BACK TO 2D BY ITSELF (LOST ITS WEBGL CONTEXT)
-	const fallback = can3D() ? VIEWS.THREE_D : VIEWS.TWO_D;
-	try { return localStorage.getItem(VIEW_KEY) == VIEWS.TWO_D ? VIEWS.TWO_D : fallback; } catch { return fallback; } // ONLY A SAVED "2d" KEEPS 3D OFF
+	let saved = null;
+	try { saved = localStorage.getItem(VIEW_KEY); } catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
+	return saved == VIEWS.THREE_D && can3D() ? VIEWS.THREE_D : VIEWS.TWO_D; // ONLY A SAVED "3d" TURNS 3D ON
 }
 
 /**
