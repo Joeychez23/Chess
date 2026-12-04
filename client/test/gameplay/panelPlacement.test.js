@@ -1,0 +1,162 @@
+/*
+ *  panelPlacement.test.js  --  chess frontend tests
+ *	The side panel's room & head (gameplay/movelist/index.js): MIN_WIDTH is 260, under it the panel has no spot & goes into the
+ *	menu (menu/tabs.js); leaving the menu after a resize places it again at the new width; showOpening mirrors into #panelOpening;
+ *	setPanelTitle names the panel. The functions are cut from the file & run with stand-ins, like movelistInMenu.test.js
+ *
+ */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
+
+/** One function's text, from the file */
+function cut(name) {
+	const start = SOURCE.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
+	assert.notEqual(start, -1, `${name} is in movelist/index.js`);
+	return SOURCE.slice(start, SOURCE.indexOf("\n}", start) + 2).replace(/^export /, "");
+}
+
+/** A const's value, from the file */
+function constant(name) {
+	const match = SOURCE.match(new RegExp(`^const ${name} = (\\d+);`, "m"));
+	assert.ok(match, `${name} is in movelist/index.js`);
+	return Number(match[1]);
+}
+
+const LEFT = 16; // #gameInfo's left edge
+const GAP = constant("GAP");
+
+/** The board's left edge that leaves a side spot this wide */
+function boardStartFor(width) {
+	return LEFT + GAP + width;
+}
+
+/** setInMenu, placeMoveList, panelOutOfRoom & the real findSpot sharing the file's state. No room below the board */
+function load(over = {}) {
+	const classes = new Set();
+	const panel = { hidden: false, style: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) } };
+	const scope = {
+		panel, game: { cw: 1000, ch: 600, evalBarShown: false, refresh: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false },
+		placedFor: null, placedWidth: null, sheet: false, inMenu: false, hiddenBeforeMenu: true, outOfRoom: false,
+		replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {}, scrollToNewest() { },
+		gameInfo: { getBoundingClientRect: () => ({ left: LEFT, right: LEFT, top: 600 }) },
+		opponentDisplay: { hidden: true }, openingDisplay: { hidden: true },
+		trayNudge: () => 0, EVAL_BAR_ROOM: 0, GAP, STATUS_HEIGHT: constant("STATUS_HEIGHT"), MIN_WIDTH: constant("MIN_WIDTH"), MIN_HEIGHT: constant("MIN_HEIGHT"),
+		...over,
+	};
+	const fns = new Function(...Object.keys(scope), `${cut("setInMenu")} ${cut("placeMoveList")} ${cut("panelOutOfRoom")} ${cut("findSpot")}
+		return { setInMenu, placeMoveList, panelOutOfRoom, findSpot };`)(...Object.values(scope));
+	return { ...fns, panel, game: scope.game };
+}
+
+test("MIN_WIDTH is 260", () => {
+	assert.equal(constant("MIN_WIDTH"), 260);
+});
+
+test("MIN_HEIGHT is 140: the head, the Moves label and a row", () => {
+	assert.equal(constant("MIN_HEIGHT"), 140);
+});
+
+test("findSpot finds no spot for a 139px tall side and the side spot for 140px", () => {
+	const { findSpot } = load();
+	const top = constant("STATUS_HEIGHT"); // THE SIDE STARTS UNDER THE MESSAGE AREA, THE BOARD AT 0
+	assert.equal(findSpot(boardStartFor(300), 0, top + 139), null);
+	assert.equal(findSpot(boardStartFor(300), 0, top + 140).maxHeight, 140);
+});
+
+test("findSpot doesn't stop above the opening line, which hides while the panel shows: two placements of one window match", () => {
+	const gameInfo = { getBoundingClientRect: () => ({ left: LEFT, right: LEFT + 200, top: 500 }) }; // THE OPENING LINE'S TOP
+	const { findSpot } = load({ gameInfo, openingDisplay: { hidden: false } });
+	assert.equal(findSpot(boardStartFor(300), 0, 590).maxHeight, 590 - constant("STATUS_HEIGHT")); // TO THE BOARD'S FOOT, NOT 500 - GAP
+});
+
+test("findSpot finds no spot for a 259px side and the side spot for 260px", () => {
+	const { findSpot } = load();
+	assert.equal(findSpot(boardStartFor(259), 0, 480), null);
+	const spot = findSpot(boardStartFor(260), 0, 480);
+	assert.equal(spot.below, false);
+	assert.equal(spot.width, 260);
+	assert.equal(spot.left, LEFT);
+});
+
+test("a 259px side hides the panel and marks it out of room", () => {
+	const { placeMoveList, panelOutOfRoom, panel } = load();
+	placeMoveList(boardStartFor(259), 0, 480);
+	assert.equal(panel.hidden, true);
+	assert.equal(panelOutOfRoom(), true);
+});
+
+test("a resize to a 400px side while in the menu places the panel at 400px when the menu closes", () => {
+	const { setInMenu, placeMoveList, panelOutOfRoom, panel, game } = load();
+	placeMoveList(boardStartFor(259), 0, 480); // NO ROOM: THE MENU OPENS AS TABS
+	assert.equal(panel.hidden, true);
+	setInMenu(true);
+	assert.equal(panel.hidden, false);
+	game.cw = 1200; // THE WINDOW WIDENS WHILE THE MENU IS OPEN
+	placeMoveList(boardStartFor(400), 0, 480); // SKIPPED IN THE MENU
+	assert.equal(panel.style.width, undefined);
+	setInMenu(false);
+	assert.equal(panel.hidden, true); // AS IT WAS, UNTIL THE NEXT FRAME
+	placeMoveList(boardStartFor(400), 0, 480);
+	assert.equal(panel.hidden, false);
+	assert.equal(panelOutOfRoom(), false);
+	assert.equal(panel.style.width, "400px");
+});
+
+test("a resize under 260px while in the menu keeps the panel hidden when the menu closes", () => {
+	const { setInMenu, placeMoveList, panelOutOfRoom, panel, game } = load();
+	game.cw = 1200;
+	placeMoveList(boardStartFor(400), 0, 480); // ROOM BESIDE THE BOARD
+	setInMenu(true);
+	game.cw = 1000; // THE WINDOW NARROWS WHILE THE MENU IS OPEN
+	setInMenu(false);
+	assert.equal(panel.hidden, false); // AS IT WAS, UNTIL THE NEXT FRAME
+	placeMoveList(boardStartFor(259), 0, 480);
+	assert.equal(panel.hidden, true);
+	assert.equal(panelOutOfRoom(), true);
+});
+
+/** A stand-in element with text & hidden */
+function el(hidden = true) {
+	return { textContent: "", hidden };
+}
+
+test("showOpening mirrors the opening into #panelOpening and hides it with none", () => {
+	const panelOpening = el();
+	const showOpening = new Function("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
+		el(), panelOpening, { refresh: false }, null, null);
+	showOpening({ eco: "B90", name: "Sicilian Defense" });
+	assert.equal(panelOpening.textContent, "B90 Sicilian Defense");
+	assert.equal(panelOpening.hidden, false);
+	showOpening(null);
+	assert.equal(panelOpening.textContent, "");
+	assert.equal(panelOpening.hidden, true);
+});
+
+test("showOpening works on a page with no #panelOpening", () => {
+	const openingDisplay = el();
+	const showOpening = new Function("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
+		openingDisplay, null, { refresh: false }, null, null);
+	assert.doesNotThrow(() => showOpening({ eco: "C20", name: "King's Pawn Game" }));
+	assert.equal(openingDisplay.textContent, "C20 King's Pawn Game");
+});
+
+test("setPanelTitle names the panel and shows #panelTitle", () => {
+	const panelTitle = el();
+	const attributes = {};
+	const panel = { setAttribute: function (name, value) { attributes[name] = value; } };
+	const setPanelTitle = new Function("panelTitle", "panel", `${cut("setPanelTitle")} return setPanelTitle;`)(panelTitle, panel);
+	setPanelTitle("Analysis");
+	assert.equal(panelTitle.textContent, "Analysis");
+	assert.equal(panelTitle.hidden, false);
+	assert.equal(attributes["aria-label"], "Analysis"); // THE REGION IS NAMED BY ITS TITLE
+});
+
+test("#panelTitle and #panelOpening are looked up at load like the panel's other parts", () => {
+	assert.match(SOURCE, /^const panelTitle = document\.getElementById\("panelTitle"\);/m);
+	assert.match(SOURCE, /^const panelOpening = document\.getElementById\("panelOpening"\);/m);
+});

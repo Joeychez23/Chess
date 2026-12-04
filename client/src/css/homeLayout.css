@@ -89,20 +89,27 @@
 	}
 }
 
-/* THE THREE WAYS TO START A GAME: AI WIDE, ONLINE NARROW, FRIEND FULL WIDTH UNDER THEM */
+/* THE THREE WAYS TO START A GAME: AI WIDE, ONLINE NARROW, FRIEND FULL WIDTH UNDER THEM.
+   THE SPLIT GOES BY THE MAIN COLUMN'S WIDTH, NOT THE SCREEN'S: BESIDE THE RAIL IT'S NARROWER THAN THE SCREEN SUGGESTS.
+   UNDER 720px AI & ONLINE EACH TAKE THE FULL WIDTH, SO NEITHER IS SQUEEZED OR STRETCHED TO MATCH THE OTHER */
+.homeMain {
+	container-type: inline-size;
+}
+
 .playRow {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 }
 
-@media (min-width: 700px) {
+#friendBox {
+	grid-column: 1 / -1;
+}
+
+@container (min-width: 720px) {
 	.playRow {
 		grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
 		gap: 16px;
-	}
-	#friendBox {
-		grid-column: 1 / -1;
 	}
 }
 
@@ -117,9 +124,9 @@
 	gap: 16px;
 }
 
-@container (min-width: 540px) { /* 1440PX SCREENS GET THE BOARD BESIDE THE SETTINGS (THE BOX IS ABOUT 550PX THERE) */
+@container (min-width: 400px) { /* THE BOARD SHRINKS BEFORE IT DROPS UNDER THE SETTINGS: STACKED, IT DOUBLED THE BOX'S HEIGHT & STRETCHED PLAY ONLINE */
 	.aiBody:has(.boardPicture:not([hidden])) {
-		grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+		grid-template-columns: minmax(150px, 240px) minmax(240px, 1fr);
 		align-items: start;
 	}
 }
@@ -135,7 +142,11 @@
 	gap: 10px;
 }
 
-/* PLAY ONLINE: THE FIVE CLOCKS AS A GRID OF SHORT BUTTONS */
+/* PLAY ONLINE: THE FIVE CLOCKS AS A GRID OF SHORT BUTTONS, ONE ROW OF FIVE WHEN THE BOX IS WIDE */
+#onlineBox {
+	container-type: inline-size;
+}
+
 .clockGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -160,6 +171,15 @@
 
 .clockGrid .btn:last-child {
 	grid-column: 1 / -1;
+}
+
+@container (min-width: 480px) {
+	.clockGrid {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+	.clockGrid .btn:last-child {
+		grid-column: auto;
+	}
 }
 
 /* PLAY A FRIEND: USERNAME, COLOR & CLOCK IN A ROW; THE RARE SETTINGS BEHIND "MORE SETTINGS" */
