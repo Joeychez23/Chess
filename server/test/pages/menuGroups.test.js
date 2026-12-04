@@ -13,18 +13,31 @@ const client = path.join(__dirname, "../../../client");
 // Each page's .html sits in its page folder (signup with login, privacy and terms with legal)
 const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
+const template = require("lodash/template");
+const { siteBar, siteMenuFoot } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
+
+// Each page's build values, read from webpack.config.js's templateParameters so this table can't drift: [signedIn, current]
+const PAGE_PARAMS = Object.fromEntries(require(path.join(client, "webpack.config.js"))({}, { mode: "development" }).plugins
+	.filter((plugin) => plugin.userOptions?.templateParameters && !plugin.userOptions.filename.includes("-signed-in"))
+	.map((plugin) => [plugin.userOptions.filename.replace(/\.html$/, ""), [plugin.userOptions.templateParameters.signedIn, plugin.userOptions.templateParameters.current]]));
+/** The page's template rendered as webpack builds it (signedIn defaults to the page's own build) */
+function render(page, signedIn = (PAGE_PARAMS[page] || [false])[0]) {
+	const current = (PAGE_PARAMS[page] || [])[1] ?? null;
+	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, signedIn, current });
+}
 
 /** The menu's groups: [[label, [every item's words or id]]] */
-function menuGroups(page) {
-	const html = fs.readFileSync(pageFile(page), "utf8");
+function menuGroups(page, signedIn) {
+	const html = render(page, signedIn);
 	const list = html.match(/<div id="menuButtonList">([\s\S]*?)<\/div>/)[1];
-	return [...list.matchAll(/<ul role="group" aria-label="([^"]+)">([\s\S]*?)<\/ul>/g)].map(([, label, items]) => [
+	return [...list.matchAll(/<ul role="group" aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/ul>/g)].map(([, label, items]) => [
 		label,
 		[...items.matchAll(/<li[^>]*><(?:a|button)[^>]*>([^<]+)</g)].map((item) => item[1]),
 	]);
 }
 
 describe("the menus' groups", () => {
+	const HELP = ["Help", ["Rules of chess"]]; // siteMenuFoot ENDS EVERY REGULAR PAGE'S MENU
 	const expected = {
 		play: [
 			["Current game", ["Resume"]],
@@ -37,73 +50,116 @@ describe("the menus' groups", () => {
 		],
 		home: [
 			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Settings"]],
-			["Account", ["Logout"]],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		guest: [
 			["On this page", ["Play the AI"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		settings: [
 			["Settings", []],
-			["Account", ["Logout"]],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		profile: [
-			["Navigation", ["Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		leaderboard: [
-			["Navigation", ["Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		live: [
-			["Navigation", ["Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		login: [
 			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		signup: [
 			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		privacy: [
 			["Settings", []],
 			["Legal", ["Terms", "Licenses"]],
+			HELP,
 		],
 		terms: [
 			["Settings", []],
 			["Legal", ["Privacy", "Licenses"]],
+			HELP,
 		],
 		licenses: [
 			["Settings", []],
 			["Legal", ["Privacy", "Terms"]],
+			HELP,
 		],
 		join: [
 			["Settings", []],
-			["Account", ["Logout"]],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		unsubscribe: [
 			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		reports: [
-			["Navigation", ["Settings"]],
-			["Account", ["Logout"]],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 	};
 
 	for (const [page, groups] of Object.entries(expected)) {
 		test(`${page} has its groups in order`, () => {
 			assert.deepEqual(menuGroups(page), groups);
+		});
+	}
+
+	// THE LEGAL PAGES ARE ALSO BUILT SIGNED IN (privacy-signed-in.html …): THEIR MENU GAINS Sign out BEFORE Legal
+	for (const page of ["privacy", "terms", "licenses"]) {
+		test(`${page} signed in adds the Account group`, () => {
+			const groups = menuGroups(page, true);
+			assert.deepEqual(groups.map(([label]) => label), ["Settings", "Account", "Legal", "Help"]);
+			assert.deepEqual(groups[1], ["Account", ["Sign out"]]);
+		});
+	}
+
+	test("unsubscribe has no Account group even if rendered signed in", () => {
+		assert.ok(!menuGroups("unsubscribe", true).some(([label]) => label == "Account"));
+	});
+});
+
+describe("the regular pages' generated site bar", () => {
+	for (const page of Object.keys(PAGE_PARAMS)) {
+		test(`${page} opens its body with the generated bar, marks its main & its Legal group`, () => {
+			const raw = fs.readFileSync(pageFile(page), "utf8");
+			assert.match(raw, /<body id="body">\n\t<%= siteBar\(\{ signedIn, current \}\) %>\n\t<nav id="menuContainer"/);
+			assert.doesNotMatch(raw, /<header/);
+			assert.match(raw, /<main class="page" id="content">/);
+			assert.match(raw, /<ul role="group" aria-label="Legal" class="menuLegal">/);
+			assert.match(raw, /\t\t\t<%= siteMenuFoot\(\{ signedIn \}\) %>\n\t\t<\/div>\n\t<\/nav>/);
+			assert.doesNotMatch(raw, /href="\/settings">Settings</); // SETTINGS IS IN THE BAR NOW
+			assert.doesNotMatch(raw, />Logout</);
+			const html = render(page);
+			assert.equal((html.match(/<header class="siteBar">/g) || []).length, 1);
+			assert.match(html, /<body id="body">\n\t<a class="skipLink" href="#content">/);
 		});
 	}
 });

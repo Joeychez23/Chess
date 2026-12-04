@@ -17,6 +17,7 @@ import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
@@ -74,6 +75,7 @@ startProfile();
 async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }

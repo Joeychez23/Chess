@@ -6,7 +6,8 @@
  *	(gameplay/menu/index.js). A link on this page (#games) closes it, a link that leaves the page fills up first (menuItem.js).
  *	Keyboard: opening with a key moves focus to the first item, closing gives focus back to the button. Site wide, Delete &
  *	Backspace are Escape anywhere a letter isn't typed (deleteAsEscape). While it's open Tab, Up, Down, Left, Right, Home & End
- *	stay in its items. While it's closed Tab goes around the page's elements, never out to the browser, & Left & Right move
+ *	stay in its items. While it's closed Tab goes around the page's elements, never out to the browser, on board pages (pages with
+ *	the site bar keep the browser's own Tab), & Left & Right move
  *	between the page's elements (the game picks its own, arrowStops).
  *	W, A, S & D are Up, Left, Down & Right (arrowKey), except where a letter is typed. Enter with nothing focused (Escape
  *	dropped it) goes to the menu button.
@@ -96,6 +97,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 			if (index == -1) { return (e.shiftKey ? items[items.length - 1] : items[0])?.focus(); }
 			return items[(index + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
 		}
+		if (document.querySelector(".siteBar")) { return; } // Pages with the site bar: the browser's own Tab, out to its address bar too
 		const next = wrapTab(pageElements(), focused, e.shiftKey);
 		if (next) {
 			e.preventDefault();

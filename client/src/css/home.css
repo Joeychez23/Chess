@@ -222,7 +222,11 @@ body {
 }
 
 .boxMaple .spec {
-	color: #7a6648;
+	color: color-mix(in srgb, var(--walnut) 72%, var(--maple)); /* 5.9:1 OR MORE ON MAPLE IN EVERY THEME */
+}
+
+.boxBaize .spec:not(.note) { /* MUTED IS 4.3:1 ON baize-2, MAPLE PASSES (THE BOARD'S CAPTION, No. 01); GOLD NOTES KEEP THEIR COLOUR */
+	color: var(--maple);
 }
 
 .boxBottom { /* PUSHES THE BOX'S CONTROLS TO THE BOTTOM */
@@ -624,7 +628,7 @@ body {
 .gameRows .gameInfo { /* "vs AI // LEVEL 3 // YOU PLAY WHITE (RANDOM)" */
 	min-width: 0;
 	overflow-wrap: anywhere; /* WRAPS ON A PHONE, A LONG SCREENNAME NEVER WIDENS THE PAGE */
-	color: #7a6648;
+	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
 }
 
 .gameRows .gameOpen {

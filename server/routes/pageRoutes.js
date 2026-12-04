@@ -44,11 +44,11 @@ router.route('/login').get(loginPage);          // /login         -> SIGNED OUT 
 
 router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT -> signup.html, SIGNED IN -> ?returnTo= OR HOME
 
-router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html
+router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html, SIGNED IN -> privacy-signed-in.html (THE FULL SITE BAR)
 
-router.route('/terms').get(termsPage);          // /terms         -> ANYONE -> terms.html
+router.route('/terms').get(termsPage);          // /terms         -> ANYONE -> terms.html, SIGNED IN -> terms-signed-in.html
 
-router.route('/licenses').get(licensesPage);    // /licenses      -> ANYONE -> licenses.html (STOCKFISH'S GPL v3, ITS SOURCE & THE LIBRARIES' LICENSES)
+router.route('/licenses').get(licensesPage);    // /licenses      -> ANYONE -> licenses.html, SIGNED IN -> licenses-signed-in.html (STOCKFISH'S GPL v3, ITS SOURCE & THE LIBRARIES' LICENSES)
 
 router.route('/unsubscribe').get(unsubscribePage); // /unsubscribe?t= -> ANYONE -> unsubscribe.html (AN EMAIL'S LINK, ONE BUTTON THAT POSTS /api/notify/unsubscribe)
 router.route('/unsubscribe').post(limitUnsubscribe, unsubscribe); // A MAIL PROVIDER'S ONE-CLICK POST TO THE SAME LINK (List-Unsubscribe-Post), ?t= IS THE TOKEN

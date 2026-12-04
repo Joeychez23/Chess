@@ -28,36 +28,26 @@
 </head>
 
 <body id="body">
-	<header class="siteBar">
-		<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
-		<a class="siteMark" href="/">Chess</a>
-		<nav class="siteLinks" aria-label="Site">
-			<a href="/puzzles">Puzzles</a>
-			<a href="/analysis">Analysis</a>
-			<a href="/live">Watch</a>
-			<a href="/leaderboard" aria-current="page">Leaderboard</a>
-		</nav>
-		<a class="siteAccount" id="menuProfile" href="/settings">Profile</a>
-	</header>
+	<%= siteBar({ signedIn, current }) %>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Leaderboard</div>
 		<div id="menuButtonList">
-			<ul role="group" aria-label="Navigation">
-				<li><a class="menuButton" href="/settings">Settings</a></li>
+			<ul role="group" aria-label="Settings">
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
 			<ul role="group" aria-label="Account">
-				<li><button class="menuButton logoutBtn" type="button">Logout</button></li>
+				<li><button class="menuButton logoutBtn" type="button">Sign out</button></li>
 			</ul>
-			<ul role="group" aria-label="Legal">
+			<ul role="group" aria-label="Legal" class="menuLegal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
 				<li><a class="menuButton" href="/licenses">Licenses</a></li>
 			</ul>
+			<%= siteMenuFoot({ signedIn }) %>
 		</div>
 	</nav>
 
-	<main class="page">
+	<main class="page" id="content">
 		<section class="hero heroPlain">
 			<div class="heroText">
 				<p class="spec" id="signedInAs">Signed in</p>

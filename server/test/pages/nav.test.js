@@ -233,6 +233,35 @@ describe("the menu's controller", () => {
 			assert.ok(isOpen());
 		});
 
+		function closedTab(siteBar) { // THE LAST ELEMENT ON A PAGE HAS FOCUS, TAB PRESSED WITH THE MENU CLOSED
+			const first = { getClientRects: () => [1], closest: () => null, focus() { global.document.activeElement = first; } };
+			const last = { getClientRects: () => [1], closest: () => null, compareDocumentPosition: () => 2 }; // EVERYTHING ELSE IS BEFORE IT
+			global.document.querySelectorAll = () => [first, last];
+			global.document.querySelector = (selector) => (selector == ".siteBar" && siteBar ? {} : null);
+			global.document.activeElement = last;
+			startNav();
+			let prevented = 0;
+			page.fire("keydown", { key: "Tab", preventDefault() { prevented++; } });
+			return { prevented, wrapped: global.document.activeElement == first };
+		}
+
+		test("Tab with the menu closed is the browser's own on a page with the site bar", () => {
+			assert.deepEqual(closedTab(true), { prevented: 0, wrapped: false });
+		});
+
+		test("Tab with the menu closed still goes around a page without the site bar (board pages)", () => {
+			assert.deepEqual(closedTab(false), { prevented: 1, wrapped: true });
+		});
+
+		test("Tab still stays in an open menu on a page with the site bar", () => {
+			global.document.querySelector = (selector) => (selector == ".siteBar" ? {} : null);
+			startNav()(true);
+			let prevented = 0;
+			page.fire("keydown", { key: "Tab", preventDefault() { prevented++; } });
+			assert.equal(prevented, 1);
+			assert.equal(global.document.activeElement, items[0]);
+		});
+
 		test("Delete & Backspace close it, a text box keeps them", () => {
 			const toggleNav = startNav();
 			for (const key of ["Delete", "Backspace"]) {

@@ -25,6 +25,10 @@ const { t, tn } = require("../../i18n/index.js"); // The text the player reads, 
 export { startNav } from "./nav.js"; // The menu button
 export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings)
 export { startDropdowns } from "./dropdown.js"; // The <select>s as a button & list that Enter opens (Home, Settings & Guest)
+const { startSiteKeys } = require("./siteKeys.js"); // G then a letter goes to a site bar page (none on board pages)
+
+// Every page imports this file: its script is deferred, so the site bar is already on the page
+if (typeof document != "undefined") { startSiteKeys(); }
 
 let loadingBtn = null; // The button or link that says Loading (one at a time), stopLoading() puts it back
 let loadingText; // Its text before it said Loading
@@ -47,7 +51,7 @@ export function startLogoutButtons(auth) {
 }
 
 /**
- * @description A press on Logout or Sign out: the menu's Logout asks first, then says Logging Out & fills while the session ends
+ * @description A press on Logout or Sign out: the menu's Logout asks first, then says Signing out & fills while the session ends
  * @param  {[object]} e [the click]
  * @param  {[object]} button [the Logout or Sign out button]
  * @param  {[object]} auth [the page's InternalAuth]
@@ -58,7 +62,7 @@ async function handleLogout(e, button, auth) {
 	if (button.closest("#menuContainer") && !confirmPress(button)) { return; } // The first press asks
 	button.disabled = true;
 	if (button.closest("#menuContainer")) {
-		button.innerText = t("Logging Out");
+		button.innerText = t("Signing out");
 		setFill(button);
 	}
 	await removeThisDevice(); // Needs the session, 2 seconds at most

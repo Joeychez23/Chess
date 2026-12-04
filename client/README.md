@@ -91,8 +91,8 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
 | `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
-| `/licenses` | Anyone: `licenses.html`, Stockfish's GPL v3, the engine files the analysis page serves, links to their sources and the libraries' licenses |
-| `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html`, linked from every page's sidebar, the game menu and the login and signup pages |
+| `/licenses` | Anyone: `licenses.html` (signed in: `licenses-signed-in.html`, the same page with the signed-in site bar and Sign out), Stockfish's GPL v3, the engine files the analysis page serves, links to their sources and the libraries' licenses |
+| `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html` (signed in: the `-signed-in.html` builds with the full site bar), linked from every page's sidebar, the game menu and the login and signup pages |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
 
 Anything else goes to `/`, and an unknown `/api` route gets a JSON `404`.
@@ -182,7 +182,7 @@ client/
   src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), site bar (Puzzles, Analysis, Log in), sidebar (Play the AI, Language / Legal)
   src/js/pages/play/play.html  Game menu markup, in groups (Resume / Hint, Takeback, Offer Draw, Type a Move, Monitor (3D, while the room's monitor is up) / Sound, Flip Board, Eval Bar, Download PGN / Forfeit or Restart or Rematch, Cancel / Home, Settings / Exit). At game over the Restart group moves under the result
   webpack.config.js          One entry + HTML page each (home, guest, play, analysis, settings, login and the rest; signup shares login's entry, analysis.html is built from play.html's template, licenses.html uses the legal entry), PWA manifest, dotenv, dev proxy (/api, /socket.io, pages). The Stockfish files from the `stockfish` package (`stockfish-19(-single).js` / `.wasm`, `Copying.txt`) are emitted unchanged to `dist/engine/`, never minified (about 99 MB per `.wasm`)
-  src/css/nav.css            The site bar on every regular page (fixed at the top: menu button, Chess wordmark, Puzzles, Analysis, Watch & Leaderboard, Profile or Log in; below 640px wide the links become a tab bar at the bottom), the sidebar the bar's menu button opens from the left (each page's #menuContainer), the board pages' menu (3 line button, top right), plus the colors and fonts
+  src/css/nav.css            The site bar on every regular page (printed from pages/utils/siteBar.js through webpack's templateParameters; fixed at the top: skip link, menu button, Chess wordmark, Puzzles, Analysis, Live & Leaderboard, Profile & Settings or Sign in; below 800px wide the links become a tab bar at the bottom with Home and Ranks), the sidebar the bar's menu button opens from the left (each page's #menuContainer), the board pages' menu (3 line button, top right), plus the colors and fonts
   src/css/home.css           Home + guest homepage styles
   src/css/style.css          Play page layout (canvas), imported by pages/play
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)

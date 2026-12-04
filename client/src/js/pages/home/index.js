@@ -19,6 +19,7 @@ require("../utils/reportErrors.js").startErrorReports(); // Before the other mod
 const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
 const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { newCardsGame } = require("../../gameplay/cards/api.js");
@@ -145,7 +146,7 @@ async function startHome() {
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
 	if (name) { welcome.innerText = t("Welcome back, {name}", { name }); }
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
-	if (sessionUser.username) { document.getElementById("menuProfile").href = `/u/${encodeURIComponent(sessionUser.username)}`; } // Until then the item goes to /settings, where a username is picked
+	fillSiteBar(sessionUser); // Until a username is picked the item goes to /settings
 	// One GET /levels for both, Card Guy's by Elo only
 	const levelsLoaded = Promise.all([loadLevels(CHESS_URL, aiLevelSelect), loadLevels(CHESS_URL, cardsLevelSelect, false)]);
 	const homeDrawn = refreshHome(true);

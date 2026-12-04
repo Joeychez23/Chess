@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/home.html"), "utf8");
+const template = require("lodash/template");
+const { siteBar, siteMenuFoot } = require("../../src/js/pages/utils/siteBar.js");
+// THE PAGE AS WEBPACK BUILDS IT (THE SITE BAR IS GENERATED: siteBar.js)
+const html = template(fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/home.html"), "utf8"))({ process, siteBar, siteMenuFoot, signedIn: true, current: "home" });
 
 // A SMALL TREE FROM THE PAGE'S OWN WELL-FORMED MARKUP: COMMENTS, <style> & <head> DROPPED, VOID TAGS CLOSE THEMSELVES
 const VOID = new Set(["meta", "link", "input", "br", "img", "hr"]);

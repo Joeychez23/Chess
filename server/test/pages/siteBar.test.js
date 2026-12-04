@@ -1,65 +1,101 @@
 /*
  *  siteBar.test.js  --  chess server tests
- *	The site bar on every regular page (client/src/js/pages/<page>/*.html): its links, the account link & the current page
+ *	The site bar markup every regular page prints (client/src/js/pages/utils/siteBar.js): links, order, the current page & the menu foot
  *
  */
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { siteBar, siteMenuFoot, SITE_BAR_STRINGS } = require("../../../client/src/js/pages/utils/siteBar.js");
 
-const pages = path.join(__dirname, "../../../client/src/js/pages");
-const FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
-const read = (page) => fs.readFileSync(path.join(pages, FOLDERS[page] || page, `${page}.html`), "utf8");
+const CURRENTS = ["home", "live", "leaderboard", "profile", "settings", "login", null];
+const hrefs = (html, block) => [...html.match(new RegExp(`<${block}[^>]*>([\\s\\S]*?)</${block.split(" ")[0]}>`))[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+const marked = (html) => [...html.matchAll(/<a ([^>]*)aria-current="page"[^>]*>([^<]*)/g)].map((m) => m[2] || "Leaderboard");
 
-const SIGNED_IN = ["home", "join", "leaderboard", "live", "profile", "reports", "settings"];
-const SIGNED_OUT = ["guest", "login", "signup", "privacy", "terms", "licenses", "unsubscribe"];
-const bar = (page) => (read(page).match(/<header class="siteBar">([\s\S]*?)<\/header>/) || [])[1];
-const siteLinks = (page) => [...bar(page).match(/<nav class="siteLinks" aria-label="Site">([\s\S]*?)<\/nav>/)[1].matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
+describe("siteBar", () => {
+	test("signed in: links and their order", () => {
+		const html = siteBar({ signedIn: true, current: null });
+		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis", "/live", "/leaderboard"]);
+		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/settings", "/settings"]);
+		assert.match(html, /<a id="menuProfile" href="\/settings">Profile<\/a><a href="\/settings">Settings<\/a>/);
+		assert.match(html, /<a href="\/leaderboard"><span class="tabLong">Leaderboard<\/span><span class="tabShort">Ranks<\/span><\/a>/);
+		assert.doesNotMatch(html, /Sign in/);
+	});
 
-describe("the site bar", () => {
-	test("every regular page has the site bar", () => {
-		for (const page of [...SIGNED_IN, ...SIGNED_OUT]) {
-			const html = read(page);
-			assert.equal(html.match(/<header class="siteBar">/g)?.length, 1, page);
-			assert.match(html, /<body[^>]*>\s*<header class="siteBar">/, `${page}: the bar is the first thing in <body>`);
-			assert.match(bar(page), /^\s*<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer">/, page);
-			assert.match(html, /<\/header>\s*<nav id="menuContainer" aria-label="Menu">/, page);
-			assert.match(bar(page), /<a class="siteMark" href="\/"( aria-current="page")?>Chess<\/a>/, page);
+	test("signed out: links and their order", () => {
+		const html = siteBar({ signedIn: false, current: null });
+		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis"]);
+		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/login"]);
+		assert.doesNotMatch(html, /menuProfile|\/live|\/leaderboard/);
+	});
+
+	test("aria-current marks only the current page", () => {
+		const expect = { home: ["Chess", "Home"], live: ["Live"], leaderboard: ["Leaderboard"], profile: ["Profile"], settings: ["Settings"], login: [], null: [] };
+		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: true, current })), expect[current], `signed in, ${current}`);
+		const out = { home: ["Chess", "Home"], login: ["Sign in"] };
+		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: false, current })), out[current] || [], `signed out, ${current}`);
+	});
+
+	test("an unknown current marks nothing", () => {
+		for (const current of ["games", "constructor", "", undefined]) assert.deepEqual(marked(siteBar({ signedIn: true, current })), []);
+	});
+
+	test("skip link first, then one bar with one optBtn", () => {
+		for (const signedIn of [true, false]) {
+			const html = siteBar({ signedIn, current: null });
+			assert.ok(html.startsWith('<a class="skipLink" href="#content">Skip to content</a>\n\t<header class="siteBar">\n\t\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>\n\t\t<a class="siteMark" href="/">Chess</a>'));
+			assert.equal(html.match(/id="optBtn"/g).length, 1);
+			assert.equal(html.match(/<header class="siteBar">/g).length, 1);
+			assert.ok(html.endsWith("\t</div>\n\t</header>"));
 		}
 	});
 
-	test("signed-in pages link Puzzles, Analysis, Watch and Leaderboard", () => {
-		for (const page of SIGNED_IN) {
-			assert.deepEqual(siteLinks(page), ["/puzzles", "/analysis", "/live", "/leaderboard"], page);
-			assert.match(bar(page), /<a class="siteAccount" id="menuProfile" href="\/settings">Profile<\/a>/, page);
+	test("exact signed-in markup", () => {
+		assert.equal(siteBar({ signedIn: true, current: "leaderboard" }), [
+			'<a class="skipLink" href="#content">Skip to content</a>',
+			'\t<header class="siteBar">',
+			'\t\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>',
+			'\t\t<a class="siteMark" href="/">Chess</a>',
+			'\t\t<nav class="siteLinks" aria-label="Site">',
+			'\t\t\t<a class="siteHome" href="/">Home</a>',
+			'\t\t\t<a href="/puzzles">Puzzles</a>',
+			'\t\t\t<a href="/analysis">Analysis</a>',
+			'\t\t\t<a href="/live">Live</a>',
+			'\t\t\t<a href="/leaderboard" aria-current="page"><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
+			'\t\t</nav>',
+			'\t\t<div class="siteAccount">',
+			'\t\t\t<a id="menuProfile" href="/settings">Profile</a><a href="/settings">Settings</a>',
+			'\t\t</div>',
+			'\t</header>',
+		].join("\n"));
+	});
+});
+
+describe("siteMenuFoot", () => {
+	const help = '<ul role="group" aria-label="Help" class="menuHelp"><li><a class="menuButton" href="https://en.wikipedia.org/wiki/Rules_of_chess">Rules of chess</a></li></ul>';
+	test("signed out hint", () => {
+		assert.equal(siteMenuFoot({ signedIn: false }), `${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis</p>`);
+	});
+	test("signed in hint", () => {
+		assert.equal(siteMenuFoot({ signedIn: true }), `${help}<p class="siteKeys">Shortcuts: G then H Home, P Puzzles, A Analysis, L Live, R Leaderboard, S Settings</p>`);
+	});
+});
+
+describe("output", () => {
+	test("no undefined or null in any output", () => {
+		for (const signedIn of [true, false]) {
+			for (const current of [...CURRENTS, undefined]) assert.doesNotMatch(siteBar({ signedIn, current }), /undefined|null/);
+			assert.doesNotMatch(siteMenuFoot({ signedIn }), /undefined|null/);
 		}
 	});
 
-	test("signed-out pages link Puzzles and Analysis", () => {
-		for (const page of SIGNED_OUT) { assert.deepEqual(siteLinks(page), ["/puzzles", "/analysis"], page); }
-		assert.match(bar("guest"), /<a class="siteAccount" href="\/login">Log in<\/a>/);
-		for (const page of SIGNED_OUT.filter((p) => p !== "guest")) { assert.doesNotMatch(read(page), /siteAccount/, page); }
-	});
-
-	test("the current page is marked", () => {
-		assert.match(bar("leaderboard"), /<a href="\/leaderboard" aria-current="page">Leaderboard<\/a>/);
-		assert.match(bar("live"), /<a href="\/live" aria-current="page">Watch<\/a>/);
-		assert.match(bar("home"), /<a class="siteMark" href="\/" aria-current="page">Chess<\/a>/);
-		const marks = { leaderboard: 1, live: 1, home: 1 };
-		for (const page of [...SIGNED_IN, ...SIGNED_OUT]) {
-			assert.equal(read(page).match(/aria-current/g)?.length ?? 0, marks[page] ?? 0, page);
+	test("SITE_BAR_STRINGS lists every visible string and aria-label printed", () => {
+		const printed = new Set();
+		for (const signedIn of [true, false]) {
+			const html = siteBar({ signedIn, current: "home" }) + siteMenuFoot({ signedIn });
+			for (const m of html.matchAll(/>([^<>]+)</g)) if (m[1].trim()) printed.add(m[1].trim());
+			for (const m of html.matchAll(/aria-label="([^"]+)"/g)) printed.add(m[1]);
 		}
-	});
-
-	test("the board page has no site bar", () => {
-		assert.doesNotMatch(read("play"), /siteBar/);
-	});
-
-	test("no page has two menuProfile ids", () => {
-		for (const page of [...SIGNED_IN, ...SIGNED_OUT, "play"]) {
-			assert.ok((read(page).match(/id="menuProfile"/g)?.length ?? 0) <= 1, page);
-		}
+		assert.deepEqual([...printed].sort(), [...new Set(SITE_BAR_STRINGS)].sort());
 	});
 });

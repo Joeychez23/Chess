@@ -339,6 +339,43 @@
 	padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px), calc(50% - 574px)) 0 max(16px, env(safe-area-inset-left, 0px), calc(50% - 574px)); /* THE ITEMS LINE UP WITH THE PAGE'S 1180PX COLUMN (.page, home.css) */
 	border-bottom: 1px solid var(--line);
 	background-color: var(--walnut);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); /* THE RAIL'S LIFT */
+}
+
+body:has(.siteBar) .skipLink { /* THE PAGE'S FIRST TAB STOP, A WALNUT CHIP OVER THE BAR'S TOP LEFT WHILE FOCUSED */
+	position: fixed;
+	z-index: 21; /* OVER THE BAR (20) */
+	top: calc(env(safe-area-inset-top, 0px) + 6px);
+	left: max(16px, env(safe-area-inset-left, 0px));
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: 12px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+body:has(.siteBar) .skipLink:not(:focus) { /* VISUALLY HIDDEN, SCREEN READERS STILL READ IT */
+	width: 1px;
+	height: 1px;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+body:has(.siteBar) .skipLink:focus {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
 }
 
 .siteBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP RIGHT. KEEPS THE 3 LINES TO X */
@@ -380,11 +417,11 @@
 }
 
 .siteLinks a,
-.siteAccount {
+.siteAccount a {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 clamp(8px, 1vw, 12px); /* NARROWER JUST ABOVE THE PHONE WIDTH, WHERE THE 4 LINKS & THE ACCOUNT ONLY JUST FIT */
+	padding: 0 clamp(8px, 1vw, 12px); /* NARROWER JUST ABOVE THE PHONE WIDTH, WHERE THE 4 LINKS & THE 2 ACCOUNT LINKS ONLY JUST FIT */
 	border-radius: 12px;
 	color: var(--maple);
 	font-family: var(--font-label);
@@ -401,19 +438,29 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	.siteLinks a,
-	.siteAccount {
+	.siteAccount a {
 		transition: ease-out 125ms;
 	}
 }
 
-.siteAccount {
+.siteAccount { /* PROFILE & SETTINGS, OR SIGN IN. STAYS IN THE TOP BAR ON PHONES */
 	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
 	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
+}
+
+@media (min-width: 800px) { /* HOME IS THE WORDMARK HERE, ONLY THE PHONE TAB BAR NEEDS IT; LEADERBOARD HAS ROOM FOR ITS LONG NAME */
+	.siteLinks .siteHome,
+	.siteBar .tabShort {
+		display: none;
+	}
 }
 
 @media (hover: hover) {
 	.siteLinks a:hover,
-	.siteAccount:hover,
+	.siteAccount a:hover,
 	.siteMark:hover {
 		background-color: color-mix(in srgb, var(--maple) 8%, transparent); /* LIKE .btnLine */
 	}
@@ -425,13 +472,14 @@
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
 	.siteLinks a:hover,
-	.siteAccount:hover,
+	.siteAccount a:hover,
 	.siteMark:hover {
 		transition: ease-in 125ms;
 	}
 }
 
 .siteLinks a[aria-current="page"],
+.siteAccount a[aria-current="page"],
 .siteMark[aria-current="page"] { /* THE PAGE YOU'RE ON: A GOLD LINE UNDER THE WORDS (THE WORDMARK ON HOME) */
 	text-decoration-line: underline;
 	text-decoration-color: var(--gold);
@@ -441,7 +489,7 @@
 
 .siteMark:focus-visible,
 .siteLinks a:focus-visible,
-.siteAccount:focus-visible {
+.siteAccount a:focus-visible {
 	outline: 2px solid var(--gold);
 	outline-offset: 2px;
 }
@@ -470,14 +518,76 @@ body:has(.siteBar) #menuContainer #menuButtonList { /* ONE COLUMN IN THE SIDEBAR
 	column-count: 1;
 }
 
+body:has(.siteBar) #menuContainer #menuButtonList ul[role="group"][aria-label]::before { /* EACH GROUP'S NAME OVER IT, SPEC STYLE. THE ALT TEXT KEEPS SCREEN READERS FROM READING IT TWICE */
+	content: attr(aria-label);
+	content: attr(aria-label) / "";
+	flex-basis: 100%; /* ITS OWN LINE OVER THE ROW OF LEGAL & HELP LINKS TOO */
+	padding: 0 4px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+body:has(.siteBar) #menuContainer .menuLegal,
+body:has(.siteBar) #menuContainer .menuHelp { /* SMALL TEXT LINKS IN A ROW, NOT SLABS */
+	flex-direction: row;
+	flex-wrap: wrap;
+	column-gap: 14px;
+	row-gap: 0;
+}
+
+body:has(.siteBar) #menuContainer .menuLegal .menuButton,
+body:has(.siteBar) #menuContainer .menuHelp .menuButton {
+	width: auto;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET, THE WORDS STAY SMALL */
+	padding: 0 4px;
+	background-color: transparent;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-stretch: normal;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+	text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+	body:has(.siteBar) #menuContainer .menuLegal .menuButton:hover,
+	body:has(.siteBar) #menuContainer .menuHelp .menuButton:hover {
+		color: var(--maple);
+	}
+}
+
+body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
+	margin: 0;
+	padding: 0 4px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--muted);
+}
+
+@media (hover: none) { /* NO KEYBOARD SHORTCUTS TO HINT AT ON A TOUCH-ONLY DEVICE */
+	body:has(.siteBar) #menuContainer .siteKeys {
+		display: none;
+	}
+}
+
 @media (max-height: 500px) {
 	html body:has(.siteBar) #menuContainer { /* OVER THE MENU'S 2 COLUMN WIDTH ABOVE */
 		width: min(300px, 85vw);
 	}
 }
 
-/* PHONES: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM */
-@media (max-width: 639px) {
+/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM (THE WIDE BAR NEEDS ABOUT 700PX, 730PX IN SPANISH) */
+@media (max-width: 799px) {
 	.siteLinks {
 		position: fixed;
 		z-index: 20;
@@ -490,14 +600,21 @@ body:has(.siteBar) #menuContainer #menuButtonList { /* ONE COLUMN IN THE SIDEBAR
 		padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
 		border-top: 1px solid var(--line);
 		background-color: var(--walnut);
+		box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); /* THE BAR'S LIFT, MIRRORED */
+	}
+
+	.siteBar .tabLong {
+		display: none;
 	}
 
 	.siteLinks a {
 		display: block; /* text-overflow NEEDS A BLOCK, NOT A FLEX BOX */
 		flex: 1 1 0;
 		min-width: 0;
-		padding: 0 4px;
+		padding: 0 2px; /* 5 TABS AT 360PX: ABOUT 66PX OF WORDS EACH */
 		font-size: 11px;
+		font-stretch: 100%; /* NORMAL WIDTH & NO TRACKING: "ANALYSIS" FITS 66PX WITH ROOM TO SPARE */
+		letter-spacing: 0;
 		line-height: 44px;
 		text-align: center;
 		overflow: hidden;
