@@ -36,6 +36,19 @@ export function startOnline() {
 }
 
 /**
+ * @description A guest's Play online clock (guest.html) signs in & comes back as /?online=180%2B2: that clock is searched, as if pressed.
+ * startHome calls it once the first draw knows the open friend game, so one open still asks first. Only the box's own clocks are searched
+ */
+export function searchLinkedClock() {
+	const url = new URL(window.location.href);
+	const value = url.searchParams.get("online");
+	if (value === null) { return; }
+	url.searchParams.delete("online");
+	window.history.replaceState(null, "", url.pathname + url.search + url.hash); // A reload doesn't search again
+	if ([...timeButtons].some((button) => button.dataset.time === value)) { search(value); }
+}
+
+/**
  * @description Draws the box for the player's open friend game: while one is open a search needs a second press, which forfeits it
  * @param  {[object]} friendGame [the open friend game or null (drawHome)]
  */

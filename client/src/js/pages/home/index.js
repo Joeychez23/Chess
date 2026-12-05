@@ -37,7 +37,7 @@ const {
 } = require("./invites.js");
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
-const { startOnline, showOnlineBox } = require("./online.js"); // Play online (#86)
+const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js"); // Play online (#86)
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -155,6 +155,7 @@ async function startHome() {
 	startNotifyPrompt(document.getElementById("notifyPrompt")).catch(() => {}); // Not awaited: Home never waits on it, and without it Home is as before
 	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
 	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
+	homeDrawn.then(searchLinkedClock); // A guest's Play online clock, back from signing in: /?online=180%2B2
 	showPageWhenDrawn([levelsLoaded, homeDrawn, settingsUsed]);
 }
 

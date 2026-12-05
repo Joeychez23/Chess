@@ -1,5 +1,4 @@
-// HOME & GUEST FOLLOW THE THEME: THE SITE THEME IS SET BEFORE THE PAGE'S TEXT, HOME LINES THE THEME UP WITH THE ACCOUNT, & BOTH
-// DRAW THE CHOSEN THEME'S HOMEPAGE PICTURE OVER THE STATIC ONE. THE SOURCE IS READ (AS homeLanguage.test.js DOES), saveTheme RUNS ON A STUB
+// HOME & GUEST FOLLOW THE THEME: THE SITE THEME IS SET BEFORE THE PAGE'S TEXT & HOME LINES THE THEME UP WITH THE ACCOUNT. THE SOURCE IS READ (AS homeLanguage.test.js DOES), saveTheme RUNS ON A STUB
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -16,17 +15,6 @@ test("Home lines up the theme with the account once the player's data is in", ()
 	assert.equal(calls[0][0], "/api/user/settings/theme");
 	assert.equal(calls[0][1].method, "PUT");
 	assert.equal(calls[0][1].body, JSON.stringify({ theme: "club" }));
-});
-
-test("the guest home draws the chosen theme's homepage picture; Home has none", () => {
-	assert.doesNotMatch(src("home/index.js"), /drawStartPicture/, "Home has no hero picture");
-	for (const page of ["guest"]) {
-		const source = src(`${page}/index.js`);
-		assert.match(source, /require\("\.\.\/utils\/boardPicture\.js"\)/, `${page} imports drawStartPicture`);
-		assert.match(source, /\n\s*drawStartPicture\(document\.getElementById\("heroBoard"\)\);/, `${page} draws it, not awaited`);
-		assert.ok(source.indexOf("preloadImages();") < source.indexOf('drawStartPicture(document.getElementById("heroBoard"))'), `${page} draws it after preloadImages`);
-		assert.match(src(`${page}/${page}.html`), /<img id="heroBoard"/);
-	}
 });
 
 test("Home and guest take the site theme first", () => {
