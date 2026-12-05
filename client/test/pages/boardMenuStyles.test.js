@@ -166,11 +166,11 @@ test("the panel tab hides the button list, which the hidden attribute also hides
 
 test("the wide menu is four columns with the legal links and keys at its foot", () => {
 	const wide = "@media (min-width: 700px)";
-	const list = body(navRules, `${BOARD} #menuContainer:not(.tabs) #menuButtonList`, wide);
+	const list = body(navRules, `${BOARD} #menuContainer #menuButtonList`, wide);
 	assert.match(list, /grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
 	assert.match(list, /column-gap:\s*32px/);
 	assert.match(body(navRules, `${BOARD} #menuContainer:not(.tabs) #resultDisplay`, wide), /font-size:\s*64px/);
-	assert.match(body(navRules, `${BOARD} #menuContainer:not(.tabs) #menuButtonList .menuLegal`, wide), /border-top:\s*1px solid var\(--line\)/);
+	assert.match(body(navRules, `${BOARD} #menuContainer #menuButtonList .menuLegal`, wide), /border-top:\s*1px solid var\(--line\)/);
 	const keys = navRules.filter((r) => /#menuKeys$/.test(r.selector) && /display:\s*(block|flex)/.test(r.body));
 	assert.ok(keys.length > 0 && keys.every((r) => /\(hover: hover\) and \(pointer: fine\)/.test(r.media)), "the keys show only with a mouse");
 });
@@ -227,12 +227,20 @@ test("small text on the veil is maple, which holds 4.5:1 over the board's light 
 	}
 });
 
-test("tabs mode puts the groups two to a row at any width", () => {
-	const grid = body(navRules, `${BOARD} #menuContainer.tabs #menuButtonList ul`); // NOT IN A MEDIA QUERY
-	assert.match(grid, /display:\s*grid/);
-	assert.match(grid, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
-	assert.match(body(navRules, `${BOARD} #menuContainer.tabs #menuButtonList li.menuGroupName`), /grid-column:\s*1 \/ -1/);
-	assert.match(body(navRules, `${BOARD} #menuContainer.tabs #menuButtonList li:has(> #optResume)`), /grid-column:\s*1 \/ -1/);
+test("only the width picks two to a row or four columns, tabs mode included", () => {
+	const twoUp = navRules.filter((r) => /#menuButtonList ul$/.test(r.selector) && /repeat\(2, minmax\(0, 1fr\)\)/.test(r.body));
+	assert.ok(twoUp.length > 0 && twoUp.every((r) => r.media == "@media (max-width: 699px)"), "two to a row only under 700px");
+	const fourUp = navRules.filter((r) => /#menuButtonList$/.test(r.selector) && /repeat\(4, minmax\(0, 1fr\)\)/.test(r.body));
+	assert.ok(fourUp.length > 0 && fourUp.every((r) => !/\.tabs/.test(r.selector)), "the four columns don't skip tabs mode");
+	const placed = navRules.filter((r) => /\.menu(Game|Actions|View|End|Nav|Account)$/.test(r.selector) && /grid-area/.test(r.body));
+	assert.equal(placed.length, 6);
+	assert.ok(placed.every((r) => !/\.tabs/.test(r.selector)), "each group keeps its column in tabs mode");
+});
+
+test("under 700px a button alone on its row takes the whole row, counting only the shown buttons", () => {
+	const phone = "@media (max-width: 699px)";
+	const lone = body(navRules, `${BOARD} #menuContainer #menuButtonList li:nth-child(odd of :not([hidden]):not(.menuGroupName)):nth-last-child(1 of :not([hidden]))`, phone);
+	assert.match(lone, /grid-column:\s*1 \/ -1/);
 });
 
 test("in tabs mode a two-line title fits the header, and the panel sits 16px under the tabs", () => {

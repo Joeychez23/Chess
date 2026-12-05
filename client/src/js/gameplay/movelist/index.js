@@ -35,7 +35,9 @@ const chatInput = document.getElementById("chatInput"); // WHILE IT HAS FOCUS A 
 const COLLAPSED_KEY = "MOVE_LIST"; // localStorage: "closed" WHEN THE PLAYER COLLAPSED IT, GUESTS TOO
 const GAP = 8; // SPACE BETWEEN THE PANEL & WHAT'S NEXT TO IT (PX)
 const STATUS_HEIGHT = 72; // THE PANEL STARTS UNDER THE MESSAGE AREA ON THE SIDE (PX)
-const MIN_WIDTH = 260; // A 1440 x 810 WINDOW LEAVES ~290: UNDER THIS THE PANEL GOES INTO THE BOARD MENU (menu/tabs.js) (PX)
+const MIN_WIDTH = 260; // UNDER THIS THE PANEL GOES INTO THE BOARD MENU (menu/tabs.js) (PX)
+const KEEP_WIDTH = 1000; // FROM THIS PAGE WIDTH THE BOARD MOVES RIGHT TO LEAVE THE PANEL MIN_WIDTH BESIDE IT (boardBeside) (PX)
+const EDGE = 16; // #gameInfo's LEFT EDGE (style.css), THE PANEL LINES UP WITH IT; THE BOARD KEEPS THE SAME ROOM ON ITS RIGHT (PX)
 const MIN_HEIGHT = 140; // ROOM FOR THE HEAD (TITLE OR SERIF TABS, ~63), THE MOVES LABEL (44) & A ROW: SHORTER, THE PANEL GOES INTO THE BOARD MENU (PX)
 const MOVE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"]; // THE KEYS THAT MOVE BETWEEN THE ROWS
 
@@ -401,6 +403,25 @@ export function moveHistory() {
  */
 function replayBarHeight() {
 	return parseFloat(getComputedStyle(document.body).getPropertyValue("--replay-bar-height")) || 0;
+}
+
+/**
+ * @description Where renderBoard() puts a landscape board so the panel keeps its column on the left. From KEEP_WIDTH wide, a
+ * centred board that leaves the panel under MIN_WIDTH moves right, centred in the space beside the panel, & shrinks when that
+ * space is narrower than it. Narrower pages, & boards that already leave the room, stay centred
+ * @param  {[number]} left       [the safe area's left inset]
+ * @param  {[number]} width      [the page's width inside the safe area]
+ * @param  {[number]} boardWidth [the board image's width, centred]
+ * @param  {[boolean]} evalBar   [the evaluation bar is shown, it sits between the panel & the board]
+ * @return {[object]} { x, width } [the board image's left & width]
+ */
+export function boardBeside(left, width, boardWidth, evalBar) {
+	const centred = left + (width - boardWidth) / 2;
+	const start = left + EDGE + MIN_WIDTH + GAP + (evalBar ? EVAL_BAR_ROOM : 0);
+	if (width < KEEP_WIDTH || centred >= start) { return { x: centred, width: boardWidth }; }
+	const room = left + width - EDGE - start;
+	const fit = Math.min(boardWidth, room);
+	return { x: start + (room - fit) / 2, width: fit };
 }
 
 /**

@@ -13,7 +13,7 @@
 const { game, canvas, ctx } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS
 const { images } = require("../images/index.js"); // THE LOADED IMAGES BY IMAGE NUMBER
 const { tableShdw, boardImg, boardShdw, rawBoardImg } = require("../sprites/index.js"); // IMAGE NUMBERS
-const { placeMoveList } = require("../movelist/index.js"); // MOVES THE MOVE LIST PANEL TO THE FREE SPACE NEXT TO THE BOARD
+const { placeMoveList, boardBeside } = require("../movelist/index.js"); // MOVES THE MOVE LIST PANEL TO THE FREE SPACE NEXT TO THE BOARD, & WHERE THE BOARD LEAVES IT ROOM
 const { placeEvalBar } = require("../analysis/index.js"); // PUTS THE EVALUATION BAR BESIDE THE BOARD
 const { placeClocks } = require("../clock/index.js"); // PUTS THE CHESS CLOCKS ABOVE & BELOW THE BOARD
 const { drawBoard } = require("../renderer/index.js"); // DRAWS THE BOARD THAT'S ON (2D OR 3D)
@@ -106,6 +106,10 @@ export function renderBoard() {
 	}
 
 	xBoardStart = safe.left + (cw - boardWidth) / 2; // DIFFERENCE OF THE X AXIS MARBLE EDGES OF THE BOARD TO JUST THE BOARD
+	if (!game.portraitBoard) { // FROM 1000PX WIDE THE BOARD MOVES RIGHT (& MAYBE SHRINKS) SO THE SIDE PANEL KEEPS ITS COLUMN ON THE LEFT
+		({ x: xBoardStart, width: boardWidth } = boardBeside(safe.left, cw, boardWidth, game.evalBarShown));
+		boardHeight = (9 * boardWidth) / 11; // THE BOARD IMAGE IS 11:9 (WIDE)
+	}
 	yBoardStart = safe.top + (ch - boardHeight) / 2; // DIFFERENCE OF THE Y AXIS MARBLE EDGES OF THE BOARD TO JUST THE BOARD
 
 	ctx.drawImage(images[tableShdw].image, 0, 0, game.cw, game.ch); // RENDER TABLE SHDW
@@ -114,7 +118,7 @@ export function renderBoard() {
 
 	bw = (boardWidth - (boardWidth * (images[boardImg].image.naturalWidth - images[rawBoardImg].image.naturalWidth) / images[boardImg].image.naturalWidth)) // THE WIDTH OF THE CHESS BOARD NO MARBLE
 	bh = (boardHeight - (boardHeight * (images[boardImg].image.naturalHeight - images[rawBoardImg].image.naturalHeight) / images[boardImg].image.naturalHeight)) // THE HEIGHT OF THE CHESS BOARD NO MARBLE
-	game.xBoardOff = safe.left + (cw - (bw * xBoardShadowRatio)) / 2; // WHERE THE FIRST TILE OF THE CHESS BOARD STARTS X
+	game.xBoardOff = xBoardStart + (boardWidth - (bw * xBoardShadowRatio)) / 2; // WHERE THE FIRST TILE OF THE CHESS BOARD STARTS X (FROM THE BOARD, WHICH ISN'T ALWAYS CENTRED)
 	game.yBoardOff = safe.top + (ch - bh) / 2; // WHERE THE FIRST TILE OF THE CHESS BOARD STARTS Y
 	game.tileWidth = bw / 8;
 	game.tileHeight = bh / 8;

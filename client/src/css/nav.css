@@ -305,8 +305,8 @@
 /* ---------------------------------------------------------------- */
 
 /* THE WHOLE SCREEN UNDER A SEE-THROUGH WALNUT VEIL, THE BOARD STAYS READABLE BEHIND IT. play.html HAS NO .siteBar.
- * PHONES & TABS MODE: A TITLE ROW BESIDE THE X, THEN THE TABS (gameplay/menu/tabs.js), THE GROUPS TWO TO A ROW.
- * FROM 700PX: THE GROUPS AS 4 COLUMNS UNDER A BIG TITLE, THE LEGAL LINKS AT THE FOOT */
+ * PHONES & TABS MODE: A TITLE ROW BESIDE THE X, THEN THE TABS (gameplay/menu/tabs.js). UNDER 700PX THE GROUPS ARE TWO TO A ROW.
+ * FROM 700PX, TABS OR NOT: THE GROUPS AS 4 COLUMNS (UNDER A BIG TITLE WITHOUT TABS), THE LEGAL LINKS AT THE FOOT */
 
 body:not(:has(.siteBar)) #menuContainer {
 	inset: 0;
@@ -526,20 +526,7 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important:
 	display: none !important;
 }
 
-body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList ul { /* TABS MODE AT ANY WIDTH (A SHORT LANDSCAPE SCREEN): TWO TO A ROW, AS ON PHONES BELOW */
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList li.menuGroupName,
-body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList li:has(> #optResume) {
-	grid-column: 1 / -1;
-}
-
-body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList .menuLegal { /* STILL A ROW OF LINKS */
-	display: flex;
-}
-
+/* ONLY THE WIDTH PICKS THE LAYOUT: TABS MODE (A SHORT SCREEN WITH NO ROOM FOR THE PANEL) KEEPS THE 4 COLUMNS FROM 700PX */
 @media (max-width: 699px) { /* PHONES: TWO TO A ROW SO THE WHOLE MENU FITS, THE GROUP NAMES & RESUME TAKE A ROW */
 	body:not(:has(.siteBar)) #menuContainer #menuButtonList ul {
 		display: grid;
@@ -548,6 +535,12 @@ body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList .menuLegal { /* STI
 
 	body:not(:has(.siteBar)) #menuContainer #menuButtonList li.menuGroupName,
 	body:not(:has(.siteBar)) #menuContainer #menuButtonList li:has(> #optResume) {
+		grid-column: 1 / -1;
+	}
+
+	/* A BUTTON WITH NOTHING TO ITS RIGHT TAKES THE ROW, AS WIDE AS RESUME. COUNTS ONLY THE SHOWN BUTTONS: A HIDDEN li (OFFER DRAW
+	 * AGAINST THE COMPUTER, RESET VIEW IN 2D) LEAVES NO GAP. NO COMMAS IN :not() SO THE SELECTOR LIST SPLITS CLEANLY */
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList li:nth-child(odd of :not([hidden]):not(.menuGroupName)):nth-last-child(1 of :not([hidden])) {
 		grid-column: 1 / -1;
 	}
 
@@ -576,32 +569,35 @@ body:not(:has(.siteBar)) #menuContainer.tabs #menuButtonList .menuLegal { /* STI
 
 	/* 4 COLUMNS: GAME & ITS ACTIONS, VIEW, END THE GAME, GO TO & ACCOUNT. A COLUMN'S SECOND GROUP SPANS INTO THE 1fr ROW (OR ITS FIRST
 	 * GROUP SPANS 2 ROWS), SO THE GRID GROWS THAT ROW, NOT THE ONE ABOVE, & EACH SECOND GROUP SITS 6PX UNDER ITS FIRST */
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuButtonList {
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList { /* TABS MODE TOO: UNDER THE TABS, ITS 16PX SIDES LINED UP WITH THEM */
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		grid-template-rows: auto auto 1fr auto;
 		column-gap: 32px;
 		row-gap: 6px;
 		align-items: start;
+	}
+
+	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuButtonList { /* UNDER THE BIG TITLE, THE CONTAINER'S PADDING IS THE EDGE */
 		margin-top: 30px;
 		padding: 0;
 	}
 
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuGame { grid-area: 1 / 1; }
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuActions { grid-area: 2 / 1 / 4; }
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuView { grid-area: 1 / 2 / 4; }
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuEnd { grid-area: 1 / 3 / 4; }
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuNav { grid-area: 1 / 4 / 3; }
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) .menuAccount { grid-area: 3 / 4; }
+	body:not(:has(.siteBar)) #menuContainer .menuGame { grid-area: 1 / 1; }
+	body:not(:has(.siteBar)) #menuContainer .menuActions { grid-area: 2 / 1 / 4; }
+	body:not(:has(.siteBar)) #menuContainer .menuView { grid-area: 1 / 2 / 4; }
+	body:not(:has(.siteBar)) #menuContainer .menuEnd { grid-area: 1 / 3 / 4; }
+	body:not(:has(.siteBar)) #menuContainer .menuNav { grid-area: 1 / 4 / 3; }
+	body:not(:has(.siteBar)) #menuContainer .menuAccount { grid-area: 3 / 4; }
 
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuButtonList .menuLegal { /* THE FOOT, UNDER A RULE ACROSS ALL 4 COLUMNS */
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal { /* THE FOOT, UNDER A RULE ACROSS ALL 4 COLUMNS */
 		grid-area: 4 / 1 / 5 / -1;
 		margin-top: 26px;
 		padding-top: 16px;
 		border-top: 1px solid var(--line);
 	}
 
-	body:not(:has(.siteBar)) #menuContainer:not(.tabs) #menuKeys { /* THE FOOT'S RIGHT END, LEVEL WITH THE LINKS */
+	body:not(:has(.siteBar)) #menuContainer #menuKeys { /* THE FOOT'S RIGHT END, LEVEL WITH THE LINKS */
 		grid-area: 4 / 3 / 5 / -1;
 		justify-self: end;
 		min-height: 44px;

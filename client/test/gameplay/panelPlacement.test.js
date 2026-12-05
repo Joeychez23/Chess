@@ -2,7 +2,7 @@
  *  panelPlacement.test.js  --  chess frontend tests
  *	The side panel's room & head (gameplay/movelist/index.js): MIN_WIDTH is 260, under it the panel has no spot & goes into the
  *	menu (menu/tabs.js); leaving the menu after a resize places it again at the new width; showOpening mirrors into #panelOpening;
- *	setPanelTitle names the panel. The functions are cut from the file & run with stand-ins, like movelistInMenu.test.js
+ *	setPanelTitle names the panel; boardBeside moves the board right from 1000px wide so the panel keeps its column. The functions are cut from the file & run with stand-ins, like movelistInMenu.test.js
  *
  */
 
@@ -159,4 +159,33 @@ test("setPanelTitle names the panel and shows #panelTitle", () => {
 test("#panelTitle and #panelOpening are looked up at load like the panel's other parts", () => {
 	assert.match(SOURCE, /^const panelTitle = document\.getElementById\("panelTitle"\);/m);
 	assert.match(SOURCE, /^const panelOpening = document\.getElementById\("panelOpening"\);/m);
+});
+
+/** boardBeside from the file, with the eval bar's room from state/index.js */
+function boardBeside(...args) {
+	const scope = { EDGE: constant("EDGE"), MIN_WIDTH: constant("MIN_WIDTH"), GAP, KEEP_WIDTH: constant("KEEP_WIDTH"), EVAL_BAR_ROOM: 20 };
+	return new Function(...Object.keys(scope), `${cut("boardBeside")} return boardBeside;`)(...Object.values(scope))(...args);
+}
+
+test("from 1000px wide a board centred too far left moves right, centred beside the panel, keeping its size", () => {
+	const { x, width } = boardBeside(0, 1200, 707, false); // 810 TALL: CENTRED IT WOULD LEAVE THE PANEL ABOUT 222PX
+	assert.equal(width, 707);
+	assert.equal(x, 284 + (1200 - 16 - 284 - 707) / 2);
+	const { findSpot } = load({ game: { cw: 1200, ch: 810, evalBarShown: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false } });
+	assert.ok(findSpot(x, 116, 578).width >= constant("MIN_WIDTH"), "the panel finds its side spot");
+});
+
+test("at 1000px the board shrinks to the room beside a 260px panel", () => {
+	assert.deepEqual(boardBeside(0, 1000, 707, false), { x: 16 + 260 + 8, width: 700 });
+});
+
+test("under 1000px, or with room already, the board stays centred", () => {
+	assert.deepEqual(boardBeside(0, 999, 707, false), { x: (999 - 707) / 2, width: 707 });
+	assert.deepEqual(boardBeside(0, 1440, 825, false), { x: (1440 - 825) / 2, width: 825 });
+});
+
+test("the eval bar and a notch push the board's start right by their width", () => {
+	assert.equal(boardBeside(0, 1000, 707, true).x, 16 + 260 + 8 + 20);
+	const notch = boardBeside(47, 1100, 707, false);
+	assert.equal(notch.x, 47 + 284 + (1100 - 16 - 284 - 707) / 2);
 });
