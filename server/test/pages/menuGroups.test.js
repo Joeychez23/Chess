@@ -224,8 +224,10 @@ describe("the menu's styles", () => {
 		assert.doesNotMatch(css, /counter-(reset|increment)|counter\(|\.menuButton[^{]*::before/);
 	});
 
-	test("scrolling the menu doesn't scroll the page, & short screens get columns", () => {
+	test("scrolling the menu doesn't scroll the page, & a short screen tightens the sidebar, its buttons still 44px", () => {
 		assert.match(css, /overscroll-behavior: contain/);
-		assert.match(css, /@media \(max-height: 500px\)[\s\S]*column-count: 2/);
+		const short = css.match(/@media \(max-height: 500px\) \{[^\n]*\n([\s\S]*?)\n\}/)[1];
+		assert.match(short, /body:has\(\.siteBar\) #menuContainer #menuButtonList ul \{\s*gap: 4px;/);
+		assert.match(short, /body:has\(\.siteBar\) #menuContainer \.menuButton \{\s*min-height: 44px;/);
 	});
 });

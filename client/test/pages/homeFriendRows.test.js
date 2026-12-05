@@ -1,4 +1,4 @@
-// HOME'S FRIEND ROWS: ONE LINE EACH, THE NAME LINKS TO THE PROFILE, ONLINE OR OFFLINE WITH A DOT, WATCH & CHALLENGE. NO PROFILE OR REMOVE (REMOVE IS ON THE PROFILE PAGE).
+// HOME'S FRIENDS BOX: EACH LIST (REQUESTS, SENT, FRIENDS) HIDDEN WHEN EMPTY, "No friends yet" ONLY WHEN ALL ARE. THE ROWS: ONE LINE EACH, THE NAME LINKS TO THE PROFILE, ONLINE OR OFFLINE WITH A DOT, WATCH & CHALLENGE. NO PROFILE OR REMOVE (REMOVE IS ON THE PROFILE PAGE).
 // friends.js IMPORTS ITS ELEMENTS FROM index.js, WHICH STARTS HOME, SO ITS SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -9,8 +9,13 @@ const { makeI18n } = require("../../src/js/i18n/index.js");
 const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/friends.js"), "utf8")
 	.replace(/^import [\s\S]*?;$/gm, "").replace(/^const \{[^}]*\} = require\(.*\);$/gm, "").replace(/^export /gm, "");
 
-class El { // JUST ENOUGH DOM FOR friends.js: innerHTML IS KEPT AS A STRING, NEVER PARSED
+class El { // JUST ENOUGH DOM FOR friends.js: innerHTML IS KEPT AS A STRING, ONLY ITS EMPTY <span class=...> SLOTS BECOME CHILDREN (A REQUEST ROW FILLS THEM)
 	constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], className: "", innerText: "", textContent: "", innerHTML: "", href: "", type: "", hidden: false, value: "", listeners: [], attributes: {} }); }
+	get innerHTML() { return this.html; }
+	set innerHTML(html) {
+		this.html = html;
+		for (const [, className] of html.matchAll(/<span class="([^"]+)"><\/span>/g)) { const slot = new El("span"); slot.className = className; this.children.push(slot); }
+	}
 	setAttribute(name, value) { this.attributes[name] = String(value); }
 	append(...nodes) { this.children.push(...nodes); }
 	replaceChildren(...nodes) { this.children = nodes; }
@@ -66,7 +71,7 @@ test("a friend game that can be watched adds Watch before Challenge", () => {
 	assert.deepEqual(buttons(row).map((b) => [b.innerText, b.className]), [["Watch", "btn btnLine"], ["Challenge", "btn btnCream"]]);
 	globalThis.window = { location: { href: "" } };
 	buttons(row)[0].click();
-	assert.equal(window.location.href, "/watch/g%201");
+	assert.equal(globalThis.window.location.href, "/watch/g%201");
 	delete globalThis.window;
 });
 
@@ -83,4 +88,35 @@ test("the friends list has no Profile or Remove buttons", () => {
 	const texts = rows.friendList.querySelectorAll("button").map((b) => b.innerText);
 	assert.deepEqual(texts, ["Watch", "Challenge", "Challenge"]);
 	assert.ok(!/confirmRemove|handleRemoveFriend/.test(source));
+});
+
+const friendData = ({ friends = [], sent = [], received = [] }) => ({ status: 200, friends, sent, received });
+const rowTexts = (list) => list.children.map((row) => row.text());
+
+test("each list draws its own rows: requests to the player, the ones they sent, then their friends", () => {
+	const box = loadRows();
+	box.loadFriends(friendData({ received: [{ username: "Ann" }], sent: [{ username: "Bob" }], friends: [{ username: "Cy", online: true }, { username: "Di", online: false }] }));
+	assert.equal(box.friendRequests.children.length, 1);
+	assert.match(rowTexts(box.friendRequests)[0], /Ann/);
+	assert.match(rowTexts(box.sentRequests)[0], /Bob/);
+	assert.deepEqual(rowTexts(box.friendList).map((text) => text.match(/Cy|Di/)[0]), ["Cy", "Di"]);
+	assert.equal(box.noFriends.hidden, true);
+});
+
+test("an empty list hides, and No friends yet shows only when all three are empty", () => {
+	const box = loadRows();
+	box.loadFriends(friendData({ sent: [{ username: "Bob" }] }));
+	assert.equal(box.friendRequests.hidden, true);
+	assert.equal(box.friendList.hidden, true);
+	assert.equal(box.sentRequests.hidden, false);
+	assert.equal(box.noFriends.hidden, true, "a sent request is something to show");
+	box.loadFriends(friendData({}));
+	assert.equal(box.noFriends.hidden, false);
+});
+
+test("a failed read keeps what is on screen", () => {
+	const box = loadRows();
+	box.loadFriends(friendData({ friends: [{ username: "Cy", online: true }] }));
+	box.loadFriends({ status: 500 });
+	assert.equal(box.friendList.children.length, 1);
 });

@@ -13,7 +13,13 @@ const html = template(fs.readFileSync(path.join(SRC, "home.html"), "utf8"))({ pr
 // A SMALL TREE FROM THE PAGE'S OWN WELL-FORMED MARKUP: COMMENTS, <style> & <head> DROPPED, VOID TAGS CLOSE THEMSELVES
 const VOID = new Set(["meta", "link", "input", "br", "img", "hr", "rect", "path", "circle"]);
 function parse(source) {
-	const text = source.replace(/<!--[\s\S]*?-->/g, "").replace(/<head>[\s\S]*?<\/head>/, "");
+	let text = source;
+	let previous;
+	do { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!-- (CodeQL js/incomplete-multi-character-sanitization)
+		previous = text;
+		text = text.replace(/<!--[\s\S]*?-->/g, "");
+	} while (text !== previous);
+	text = text.replace(/<head>[\s\S]*?<\/head>/, "");
 	const root = { tag: "#root", attrs: {}, children: [], parent: null, text: "" };
 	let node = root;
 	let last = 0;

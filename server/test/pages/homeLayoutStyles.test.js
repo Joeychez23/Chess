@@ -78,10 +78,10 @@ test("Play the AI only splits into board & settings while its board shows", () =
 	assert.ok(!has(rules(css, ".aiBody"), /grid-template-columns/), "a plain .aiBody stays one column");
 });
 
-test("Play the AI splits by its own box's width (from 540px), not the screen's", () => {
+test("Play the AI splits by its own box's width (from 400px), not the screen's", () => {
 	assert.ok(has(rules(topLevel(), "#soloBox"), /container-type:\s*inline-size;/));
 	const split = ".aiBody:has(.boardPicture:not([hidden]))";
-	assert.ok(has(rules(mediaBlocks("@container (min-width: 540px)").join("\n"), split), /grid-template-columns:/));
+	assert.ok(has(rules(mediaBlocks("@container (min-width: 400px)").join("\n"), split), /grid-template-columns:/));
 	const queries = [...new Set([...css.matchAll(/@media[^{]*/g)].map((m) => m[0].trim()))];
 	assert.ok(!queries.some((q) => mediaBlocks(q).some((block) => rules(block, split).length)), "no screen width query splits it");
 });

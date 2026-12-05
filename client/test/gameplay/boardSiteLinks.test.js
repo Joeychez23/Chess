@@ -1,7 +1,7 @@
 /*
  *  boardSiteLinks.test.js  --  chess frontend tests
- *	A board page's site links (pages/utils/siteNav.js, drawn with keep: true) as the game wires them in startGame (gameplay/index.js):
- *	every site link leaves through handleLeave, a legal link (target _blank) is left to open its new tab, Logout goes through handleExit.
+ *	A board page's links out of the game as startGame wires them (gameplay/index.js): the menu's Home, Analysis & Settings and the
+ *	game's Replay & Review leave through handleLeave, Exit goes through handleExit, a legal link (target _blank) opens its new tab.
  *	gameplay/index.js runs on stubs: a load hook turns its require lines into imports & a resolve hook swaps each import for a data:
  *	module with the same names (no-op functions unless set below), so only renderCanvas & startGame run, on a stand-in DOM
  *
@@ -73,7 +73,7 @@ const link = (href, attributes = {}, classes = []) => element("a", { href, ...at
 const home = link("/");
 const settings = link("/settings");
 const privacy = link("/privacy", { target: "_blank", rel: "noopener" });
-const logout = element("button", { type: "button" }, ["menuButton", "logoutBtn"]); // siteNav draws Logout & the language item as buttons
+const logout = element("button", { type: "button" }, ["menuButton", "logoutBtn"]); // A LOGOUT & LANGUAGE BUTTON IN A SITE GROUP: startGame LEAVES THEM ALONE
 const lang = element("button", { type: "button", id: "langBtn" }, ["menuButton"]);
 const gameItem = link("#", { id: "optReplay" }); // A game group's link: not a site link
 const menu = element("ul", {}, [], [
@@ -100,16 +100,15 @@ global.Audio = class { };
 const { renderCanvas } = require(SOURCE);
 const started = renderCanvas({ GAME_URL: "/api/chess", GAME_ID: "g1", PLAYER_ID: "p1", SIGNED_IN: true, VIEW: "2d" });
 
-test("every site link on a board page leaves through handleLeave, a game item & a legal link don't", async () => {
+test("the menu's Home, Analysis and Settings and the game's Replay and Review leave through handleLeave", async () => {
 	await started;
-	assert.deepEqual(home.listeners.click, [S.handleLeave]);
-	assert.deepEqual(settings.listeners.click, [S.handleLeave]);
+	for (const id of ["optHome", "optAnalysis", "optSettings", "optReplay", "optReview"]) {
+		assert.deepEqual(byId[id].listeners.click, [S.handleLeave], id);
+	}
 	assert.equal(privacy.listeners.click, undefined, "target _blank: the browser opens its new tab & the game keeps running");
-	assert.equal(gameItem.listeners.click, undefined, "the game's own groups aren't site links");
-	assert.equal(lang.listeners.click, undefined, "the language button stays on the page (startLanguage binds it)");
 });
 
-test("the site's Logout goes through handleExit, not handleLeave", async () => {
+test("Exit goes through handleExit, not handleLeave", async () => {
 	await started;
-	assert.deepEqual(logout.listeners.click, [S.handleExit]);
+	assert.deepEqual(byId.optExit.listeners.click, [S.handleExit]);
 });
