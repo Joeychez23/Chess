@@ -5,6 +5,7 @@
  *
  */
 
+globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -95,7 +96,7 @@ test("the game screen's Spanish uses the agreed chess and offer terms", () => {
 		["Evaluation: White's win chance is {chance}%", "Evaluación: las blancas tienen un {chance}% de probabilidad de ganar"],
 		["Takeback Asked", "Petición enviada"],
 		["This forfeits your other open game. Press Restart again to start a new one.", "Esto hará que abandones tu otra partida abierta. Pulsa Reiniciar otra vez para empezar una nueva."],
-		["The server isn't answering. The board was reset, try your move again.", "El servidor no responde. Se restableció el tablero; vuelve a intentar tu jugada."],
+		["The server isn't answering. The board was reset. Try your move again.", "El servidor no responde. Se restableció el tablero; vuelve a intentar tu jugada."],
 	]) { assert.equal(game[key], es, key); }
 });
 
@@ -116,4 +117,26 @@ test("a bot's lines are read through localBot before one is picked", () => {
 		if (!saved[0]) { delete require.cache[botsPath]; }
 		if (!saved[1]) { delete require.cache[indexPath]; }
 	}
+});
+
+test("an aborted game's reason reads \"Game aborted\", in Spanish too", () => {
+	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
+	assert.equal(reasonLine("abort"), "Game aborted");
+	assert.equal(spanish.t("Game aborted"), "Partida anulada");
+	assert.equal(require("../../src/js/i18n/es/home.json")["Game aborted"], "Partida anulada", "Home's finished games");
+	assert.ok(game["Make your first move within 30 seconds or the game is aborted."], "the first-move warning has Spanish");
+});
+
+test("the result for an aborted game is \"Game aborted\" with no Draw beside it", () => {
+	const source = fs.readFileSync(path.join(SRC, "gameplay/menu/endGame.js"), "utf8");
+	const body = /export function showResult\(result\) \{([\s\S]*?)\n\}/.exec(source)[1];
+	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
+	const resultDisplay = {};
+	const resultReason = {};
+	new Function("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "abort" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	assert.equal(resultDisplay.innerText, "Game aborted");
+	assert.ok(!`${resultDisplay.innerText} ${resultReason.innerText}`.includes("Draw"));
+	assert.equal(resultReason.hidden, true, "no line under the title");
+	new Function("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "agreement" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	assert.equal(resultDisplay.innerText, "Draw", "another draw still reads Draw");
 });

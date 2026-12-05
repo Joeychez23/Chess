@@ -13,7 +13,9 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // PLAIN ROWS, AS THE LEADERBOARD'S
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, startLanguage } = require("../../i18n/index.js");
 const { getLiveGames } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
@@ -42,6 +44,7 @@ startLive();
 async function startLive() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/live"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLiveGames()]);
 }

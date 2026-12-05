@@ -6,11 +6,12 @@
  *	(gameplay/menu/index.js). A link on this page (#games) closes it, a link that leaves the page fills up first (menuItem.js).
  *	Keyboard: opening with a key moves focus to the first item, closing gives focus back to the button. Site wide, Delete &
  *	Backspace are Escape anywhere a letter isn't typed (deleteAsEscape). While it's open Tab, Up, Down, Left, Right, Home & End
- *	stay in its items. While it's closed Tab goes around the page's elements, never out to the browser, & Left & Right move
+ *	stay in its items. While it's closed Tab goes around the page's elements, never out to the browser, on board pages (pages with
+ *	the site bar keep the browser's own Tab), & Left & Right move
  *	between the page's elements (the game picks its own, arrowStops).
  *	W, A, S & D are Up, Left, Down & Right (arrowKey), except where a letter is typed. Enter with nothing focused (Escape
  *	dropped it) goes to the menu button.
- *	Guest, Home, Login, Signup & Settings pass boxKeys (boxNav.js) & so turn off the browser's own keyboard scrolling
+ *	Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings pass boxKeys (boxNav.js) & so turn off the browser's own keyboard scrolling
  *	(scrollsPage): only moving the focus moves the page
  *
  */
@@ -50,14 +51,18 @@ export function startNav() {
  * & remote-only mode can open it without the mouse
  * @param  {[object]} hooks [optional: onOpen() before it opens, onClose() when it closes, canClose() false keeps it open,
  * arrowStops() the elements Left & Right move between (every element on the page without it), boxKeys(e, key) true when it used
- * the key (Guest, Home, Login, Signup & Settings: boxNav.js, only while the menu is closed), & with it the browser's keyboard
- * scrolling is off (scrollsPage)]
+ * the key (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings: boxNav.js, only while the menu is closed), & with it the browser's keyboard
+ * scrolling is off (scrollsPage), alsoInside() the elements outside the menu that count as inside it (the board's panel as the menu's
+ * first tab, gameplay/menu/tabs.js): a click there keeps it open & the arrows, Delete & Backspace there are left alone, extraItems() the
+ * elements Tab goes through after the menu's items]
  * @return {[object]} nav [toggleNav(true) opens, toggleNav(false) closes, toggleNav(false, true) closes even if canClose() says no.
  * addListeners() turns on the button, a click away & Escape]
  */
-export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements, boxKeys } = {}) {
+export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements, boxKeys, alsoInside = () => [], extraItems = () => [] } = {}) {
 	const optBtn = document.getElementById("optBtn"); // Menu button (3 lines)
 	const menu = document.getElementById("menuContainer");
+
+	function isAlsoInside(target) { return alsoInside().some((element) => element.contains(target)); }
 
 	function toggleNav(open, force) { // True opens the menu, false closes it
 		if (open) { onOpen?.(); }
@@ -65,14 +70,14 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 			if (!force && canClose && !canClose()) { return; }
 			onClose?.();
 			disarmConfirm();
-			if (menu.contains(document.activeElement)) { optBtn.focus(); } // Before it's hidden, that would drop focus to the page
+			if (menu.contains(document.activeElement) || isAlsoInside(document.activeElement)) { optBtn.focus(); } // Before it's hidden, that would drop focus to the page
 		}
 		menu.style.display = open ? "flex" : "none";
 		optBtn.setAttribute("aria-expanded", open);
 	}
 
 	function moveFocus(e, key) {
-		if (menu.style.display != "flex" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+		if (menu.style.display != "flex" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isAlsoInside(e.target)) { return; }
 		const focused = document.activeElement;
 		// The arrows stay with a text box or dropdown on the page
 		if (!menu.contains(focused) && focused != optBtn && focused != document.body) { return; }
@@ -81,7 +86,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	}
 
 	function closeWithDelete(e) {
-		if (menu.style.display != "flex" || typedIn(document.activeElement)) { return; } // A text box keeps its Delete
+		if (menu.style.display != "flex" || typedIn(document.activeElement) || isAlsoInside(e.target)) { return; } // A text box keeps its Delete
 		e.preventDefault();
 		toggleNav(false);
 	}
@@ -91,11 +96,12 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		const focused = document.activeElement;
 		if (menu.style.display == "flex") { // Around the items, nothing behind the menu
 			e.preventDefault();
-			const items = menuItems();
+			const items = [...menuItems(), ...extraItems()];
 			const index = items.indexOf(focused);
 			if (index == -1) { return (e.shiftKey ? items[items.length - 1] : items[0])?.focus(); }
 			return items[(index + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
 		}
+		if (document.querySelector(".siteBar")) { return; } // Pages with the site bar: the browser's own Tab, out to its address bar too
 		const next = wrapTab(pageElements(), focused, e.shiftKey);
 		if (next) {
 			e.preventDefault();
@@ -107,7 +113,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
 		const focused = document.activeElement;
 		if (menu.style.display == "flex") {
-			if (typedIn(focused)) { return; }
+			if (typedIn(focused) || isAlsoInside(e.target)) { return; }
 			e.preventDefault();
 			const items = menuItems();
 			return sideItem(items, items.map((item) => item.getBoundingClientRect()), focused, key)?.focus();
@@ -139,7 +145,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 			e.preventDefault();
 			if (!isBusy(link)) { fillThenGo(link, link.href); } // .loading only stops clicks, a keyboard can still press it
 		});
-		document.addEventListener("click", function (e) { if (!menu.contains(e.target)) { toggleNav(false); } }); // Click outside
+		document.addEventListener("click", function (e) { if (!menu.contains(e.target) && !isAlsoInside(e.target)) { toggleNav(false); } }); // Click outside
 		document.addEventListener("keydown", function (e) {
 			const key = arrowKey(e); // W, A, S & D are the arrows
 			// The page's boxes take the key, an open menu keeps its own
@@ -173,7 +179,8 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 export function menuItems() {
 	const items = document.getElementById("menuContainer").querySelectorAll("a[href], button:not([disabled])");
 	// data-on-monitor: shown on the 3D room's monitor instead (gameplay/monitor)
-	return [...items].filter((item) => !item.closest("[hidden], [data-on-monitor]"));
+	// The board menu's unselected tab (gameplay/menu/tabs.js): its row is one stop, the selected tab, & tabs.js's own Left & Right switch them
+	return [...items].filter((item) => !item.closest("[hidden], [data-on-monitor]") && !(item.getAttribute?.("role") == "tab" && item.tabIndex == -1));
 }
 
 /**

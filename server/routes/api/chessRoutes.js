@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitAnalysis, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitAnalysis, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -17,6 +17,10 @@ const {
 	restartGame,
 	aiMoveGame,
 	analysisGame,
+	reviewGame,
+	getExplorer,
+	getNextPuzzle,
+	movePuzzle,
 	takebackGame,
 	declineTakebackGame,
 	getLevels,
@@ -74,6 +78,10 @@ router.route('/game/:gameId/ai-move').post(optionalAuth, limitAiMoves, aiMoveGam
 // (the hint and the evaluation bar). Cached by FEN, one request at a time per game, 429 past the analysis limits
 router.route('/game/:gameId/analysis').post(optionalAuth, limitAnalysis, analysisGame);
 
+// /api/chess/game/:gameId/review: signed in players of a finished game. The saved review, or the game queued for the engine
+// and its progress (202), the client asks again until it's done. 429 past the analysis limits
+router.route('/game/:gameId/review').post(optionalAuth, limitAnalysis, reviewGame);
+
 // /api/chess/game/:gameId/takeback: AI games take back the player's last move and the AI's reply (409 while the AI's
 // move is being picked). Friend games ask the opponent, or accept their request
 router.route('/game/:gameId/takeback').post(optionalAuth, takebackGame);
@@ -123,6 +131,17 @@ router.route('/game/:gameId/block').post(requireAuth, limitFriends, blockOpponen
 
 // /api/chess/live: the friend games being played that can be watched, newest move first, names only
 router.route('/live').get(requireAuth, getLiveGames);
+
+// /api/chess/explorer?fen=&db=: the moves played from a position in Lichess's opening explorer (db: lichess or masters) and
+// the opening's name, signed out too. Cached by position; 503 while Lichess can't be asked, 429 past the explorer limits
+router.route('/explorer').get(optionalAuth, limitExplorer, getExplorer);
+
+// /api/chess/puzzle/next?theme=: the next puzzle near the player's puzzle rating, without its solution, signed out too
+router.route('/puzzle/next').get(optionalAuth, limitPuzzles, getNextPuzzle);
+
+// /api/chess/puzzle/:puzzleId/move: checks one move of a puzzle; a signed in player's wrong or last right move saves the result
+// and answers the rating change. 429 past the puzzle limits
+router.route('/puzzle/:puzzleId/move').post(optionalAuth, limitPuzzles, movePuzzle);
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);

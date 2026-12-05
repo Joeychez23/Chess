@@ -24,12 +24,12 @@
 		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
 			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
 		}
-		html { background-color: #0c2a1f; } /* THE PAGE'S GREEN FROM THE FIRST PAINT, NOT WHITE */
+		html { background-color: #0c2a1f; color: #ecd9b4; } /* THE PAGE'S GREEN & CREAM TEXT FROM THE FIRST PAINT, NOT BLACK ON WHITE */
 	</style>
 </head>
 
 <body id="body">
-	<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+	<%= siteBar({ signedIn, current }) %>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Home</div>
 		<div id="menuButtonList">
@@ -37,17 +37,16 @@
 				<li><a class="menuButton" href="#soloBox">Play the AI</a></li>
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
-			<ul role="group" aria-label="Account">
-				<li><a class="menuButton" href="/login">Login/Signup</a></li>
-			</ul>
-			<ul role="group" aria-label="Legal">
+			<ul role="group" aria-label="Legal" class="menuLegal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
+				<li><a class="menuButton" href="/licenses">Licenses</a></li>
 			</ul>
+			<%= siteMenuFoot({ signedIn }) %>
 		</div>
 	</nav>
 
-	<main class="page">
+	<main class="page" id="content">
 		<section class="hero">
 			<div class="heroText">
 				<p class="spec">No. 01 // Chess in the browser</p>
@@ -59,7 +58,7 @@
 				<p class="spec note" id="loginNote" role="status"></p>
 			</div>
 			<figure class="heroImage">
-				<img src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
+				<img id="heroBoard" src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
 			</figure>
 		</section>
 
@@ -87,19 +86,18 @@
 			</div>
 			<div class="box boxWalnut">
 				<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 02</span></div>
-				<p>Sign in, then invite a friend by the email they sign in with. Each move shows up on both boards as it's played.</p>
+				<p>Sign in, then invite a friend by their username. Each move shows up on both boards as it's played.</p>
 			</div>
 			<div class="box boxMaple">
 				<div class="boxHead"><h2 class="label">Keep your games</h2><span class="spec">No. 03</span></div>
 				<p>Signed in games are saved to your account for 25 days after the last move. Open any of them from Home, on any device.</p>
 			</div>
-			<div class="box boxBaize" id="cardsBox"> <!-- NOT FOR GUESTS YET (#491): THE SERVER REFUSES A GUEST'S CARD GAME, SO THE BUTTON STAYS OFF. SIGNED IN, HOME HAS THE WORKING BOX -->
-				<div class="boxHead"><h2 class="label">Chess Cards</h2><span class="spec">No. 04</span></div>
-				<p class="boxText">Chess where a hand of cards decides which pieces you can move, and other cards bend the rules. Against Card Guy, on the 3D board.</p>
+			<div class="box boxWalnut" id="puzzlesBox">
+				<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 04</span></div>
+				<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
 				<div class="field fieldStack boxBottom">
-					<button class="btn btnCream" type="button" disabled aria-describedby="cardsNote">Start</button>
+					<a class="btn btnCream" href="/puzzles">Solve puzzles</a>
 				</div>
-				<p class="spec note" id="cardsNote">Work in progress: not open to guests yet. Sign in to play it.</p>
 			</div>
 		</section>
 	</main>

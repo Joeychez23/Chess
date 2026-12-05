@@ -13,6 +13,7 @@ const cardsUi = require("./es/cardsUi.json");
 const server = require("./es/server.json");
 
 const LANGUAGES = ["en", "es"];
+const SPANISH_ENABLED = globalThis.CHESS_SPANISH === true; // SPANISH IS OFF UNTIL IT IS FINISHED (#612); TESTS TURN IT ON WITH globalThis.CHESS_SPANISH
 const LANG_KEY = "chess_lang";
 const NAMES = { en: "English", es: "Español" }; // EACH LANGUAGE IN ITS OWN WORDS, FOR THE MENU'S PICKER
 const LABELS = ["aria-label", "title", "placeholder", "alt"];
@@ -107,7 +108,7 @@ function browserLanguages() {
 }
 
 const current = makeI18n({
-	lang: pickLanguage(readChoice(), browserLanguages()),
+	lang: SPANISH_ENABLED ? pickLanguage(readChoice(), browserLanguages()) : "en",
 	words: Object.assign({}, home, pages, game, monitor, cardsUi, server.messages),
 	patterns: server.patterns,
 });
@@ -178,6 +179,7 @@ function startLanguage() {
 	applyPage(document);
 	const btn = document.getElementById("langBtn");
 	if (!btn) { return; }
+	if (!SPANISH_ENABLED) { (btn.closest ? btn.closest("li") || btn : btn).hidden = true; return; } // NO PICKER WHILE THERE IS ONE LANGUAGE
 	const other = code === "es" ? "en" : "es"; // shortcut: assumes two languages, a third needs a list in the menu
 	btn.textContent = NAMES[other];
 	btn.setAttribute("lang", other);
@@ -213,7 +215,7 @@ function makeSync({ stored, current: page, store, reload }) {
  */
 function syncLanguage(accountLanguage, save) {
 	return makeSync({
-		stored: readChoice(),
+		stored: SPANISH_ENABLED ? readChoice() : "en", // OFF: THE ACCOUNT (EMAILS & PUSH) GOES BACK TO ENGLISH
 		current: lang(),
 		store: (code) => { try { localStorage.setItem(LANG_KEY, code); } catch (e) { /* BLOCKED STORAGE */ } return readChoice() === code; },
 		reload: () => location.reload(),

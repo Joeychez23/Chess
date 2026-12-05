@@ -48,3 +48,15 @@ test("a spectator's board is fetched again after its first join, a player's only
 	assert.deepEqual(joins("watch-game"), [1, 2]);
 	assert.deepEqual(joins("join-game"), [0, 1]);
 });
+
+test("a rejoin that finds the game ended without a move shows the end at once, an abort too", () => {
+	const ends = (reason) => {
+		const { socket, fake, emits } = load();
+		const over = [];
+		socket.joinGame("1", "me", { ...handlers, gameOver(r) { over.push(r.reason); } });
+		for (let i = 0; i < 2; i++) { fake.listeners.connect(); emits.at(-1).at(-1)({ status: 200, state: "CLOSED", reason }); } // JOIN, THEN REJOIN
+		return over;
+	};
+	for (const reason of ["forfeit", "agreement", "timeout", "abort"]) { assert.deepEqual(ends(reason), [reason], reason); }
+	assert.deepEqual(ends("checkmate"), [], "an end by a move comes with the move's read");
+});

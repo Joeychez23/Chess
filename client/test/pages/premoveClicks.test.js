@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { premoveDrop, clickCancels, premoveMoves, premoveTiles, promotionPick, dropPremovePicker, opponentSliding } = require("../../src/js/gameplay/premove/clicks.js");
+const { premoveDrop, clickCancels, premoveMoves, premoveTiles, promotionPick, dropPremovePicker, opponentSliding, carriedPick, clickRecaptures } = require("../../src/js/gameplay/premove/clicks.js");
 
 const knight = { type: "n", color: "w", square: "g1" };
 
@@ -89,4 +89,38 @@ test("the opponent is sliding only while one of their pieces slides", () => {
 	assert.equal(opponentSliding([{ isSliding: true, color: "w" }, { color: "b" }], "w"), false); // THE PLAYER'S OWN
 	assert.equal(opponentSliding([{ isSliding: false, color: "b" }, { isSliding: null, color: "b" }], "w"), false);
 	assert.equal(opponentSliding(undefined, "w"), false);
+});
+
+const heldTiles = [{ square: "g1", color: "w", type: "n" }, { square: "e7", color: "b", type: "p" }];
+test("a piece held while the move saved is picked up again on the new board", () => {
+	assert.equal(carriedPick({ tiles: heldTiles, square: "g1", playerColor: "w", canPremove: true }), heldTiles[0]);
+});
+test("nothing is carried when a premove can't be queued, nothing was held, or the piece isn't the player's", () => {
+	assert.equal(carriedPick({ tiles: heldTiles, square: "g1", playerColor: "w", canPremove: false }), null);
+	assert.equal(carriedPick({ tiles: heldTiles, square: null, playerColor: "w", canPremove: true }), null);
+	assert.equal(carriedPick({ tiles: heldTiles, square: "e7", playerColor: "w", canPremove: true }), null);
+	assert.equal(carriedPick({ tiles: heldTiles, square: "h3", playerColor: "w", canPremove: true }), null);
+});
+
+const queen = { type: "q", color: "w", square: "d1" };
+test("clicking your own attacked piece on a premove square queues the recapture", () => {
+	assert.equal(clickRecaptures({ held: queen, clicked: { color: "w", square: "d5" }, playerColor: "w", attacked: true }), true);
+	assert.equal(clickRecaptures({ held: { type: "p", color: "w", square: "e4" }, clicked: { color: "w", square: "d5" }, playerColor: "w", attacked: true }), true);
+});
+test("clicking your own piece that isn't attacked switches the selection", () => {
+	assert.equal(clickRecaptures({ held: queen, clicked: { color: "w", square: "d5" }, playerColor: "w", attacked: false }), false);
+});
+test("a piece the held one can't reach, the held piece itself, or no held piece switches the selection", () => {
+	assert.equal(clickRecaptures({ held: { type: "n", color: "w", square: "g1" }, clicked: { color: "w", square: "g3" }, playerColor: "w", attacked: true }), false);
+	assert.equal(clickRecaptures({ held: queen, clicked: { color: "w", square: "d1" }, playerColor: "w", attacked: true }), false);
+	assert.equal(clickRecaptures({ held: null, clicked: { color: "w", square: "d5" }, playerColor: "w", attacked: true }), false);
+});
+test("a pawn's push or the king's castling step never queues a recapture, they can't capture", () => {
+	assert.equal(clickRecaptures({ held: { type: "p", color: "w", square: "e4" }, clicked: { color: "w", square: "e5" }, playerColor: "w", attacked: true }), false);
+	assert.equal(clickRecaptures({ held: { type: "p", color: "w", square: "e2" }, clicked: { color: "w", square: "e4" }, playerColor: "w", attacked: true }), false);
+	assert.equal(clickRecaptures({ held: { type: "k", color: "w", square: "e1" }, clicked: { color: "w", square: "g1" }, playerColor: "w", attacked: true }), false);
+	assert.equal(clickRecaptures({ held: { type: "k", color: "w", square: "e1" }, clicked: { color: "w", square: "f1" }, playerColor: "w", attacked: true }), true);
+});
+test("clicking an opponent's piece is never a recapture of your own", () => {
+	assert.equal(clickRecaptures({ held: queen, clicked: { color: "b", square: "d5" }, playerColor: "w", attacked: true }), false);
 });

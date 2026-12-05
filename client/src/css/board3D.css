@@ -51,9 +51,9 @@ body.replay #board3D { /* THE REPLAY BAR'S STRIP AT THE BOTTOM (css/style.css --
 	width: max-content;
 	max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 	padding: 10px 14px;
-	border: 1px solid rgba(201, 163, 90, 0.45);
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
-	background-color: rgba(35, 22, 14, 0.9);
+	background-color: color-mix(in srgb, var(--walnut) 90%, transparent);
 	color: var(--maple);
 	font-family: var(--font-label);
 	font-size: 14px;

@@ -41,6 +41,11 @@ test("a premove may be queued on the opponent's turn with the menu closed", () =
 	assert.equal(page(["e4"], { tiles: [{ isSliding: true, color: "w" }], moveSaving: true }).canPremoveNow(), true); // THE PLAYER'S MOVE LANDED & IS BEING SAVED (ITS TILE KEEPS isSliding UNTIL THE SERVER ANSWERS)
 });
 
+test("nothing is queued on a puzzle: the opponent's move there never plays a premove", () => {
+	assert.equal(page(["e4"], { puzzle: true }).canPremoveNow(), false);
+	assert.equal(page(["e4"], { puzzle: false }).canPremoveNow(), true);
+});
+
 test("it fires when the opponent's move made it the player's turn", () => {
 	const { game, slides, queuePremove, firePremove } = page(["e4", "e5"]);
 	queuePremove({ from: "g1", to: "f3" });

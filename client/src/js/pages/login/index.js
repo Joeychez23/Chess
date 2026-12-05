@@ -12,6 +12,7 @@
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME & SETTINGS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -83,7 +84,7 @@ async function handleLogin(e) {
 	const response = await auth.passwordLogin(emailInput.value, passwordInput.value, returnTo);
 	if (response?.status == 200) { return goToPage(response.returnTo, true); }
 	stopLoading();
-	loginNote.innerText = [400, 401, 429].includes(response?.status) ? tm(response.message) : t("Sign in isn't working right now, try again in a moment.");
+	loginNote.innerText = [400, 401, 429].includes(response?.status) ? tm(response.message) : t("Sign in isn't working right now. Try again in a moment.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -99,7 +100,7 @@ async function handleForgot(e) {
 	forgotNote.innerText = "";
 	const response = await auth.forgotPassword(forgotEmail.value);
 	stopLoading();
-	forgotNote.innerText = [200, 400, 429].includes(response?.status) ? tm(response.message) : t("Password reset isn't working right now, try again in a moment.");
+	forgotNote.innerText = [200, 400, 429].includes(response?.status) ? tm(response.message) : t("Password reset isn't working right now. Try again in a moment.");
 }
 
 /* ---------------------------------------------------------------- */
@@ -118,5 +119,5 @@ async function handleSignup(e) {
 	const response = await auth.signup({ ...Object.fromEntries(new FormData(signupForm)), returnTo });
 	if (response?.status == 200) { return goToPage(response.returnTo, true); }
 	stopLoading();
-	signupNote.innerText = [202, 400, 429].includes(response?.status) ? tm(response.message) : t("Creating an account isn't working right now, try again in a moment.");
+	signupNote.innerText = [202, 400, 429].includes(response?.status) ? tm(response.message) : t("Creating an account isn't working right now. Try again in a moment.");
 }

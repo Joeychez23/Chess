@@ -193,13 +193,13 @@ async function send(method, path, cookies = {}, options = {}) {
  * @description Opens a page like a browser, without following a redirect
  * @param  {[string]} path [e.g. "/"]
  * @param  {[object]} options [{ as: a player (left out = guest) }]
- * @return {[object]} response [{ http: the HTTP status, location: where a redirect goes (null when it sent the page) }]
+ * @return {[object]} response [{ http: the HTTP status, location: where a redirect goes (null when it sent the page), headers: the response headers }]
  */
 async function page(path, options = {}) {
 	const headers = options.as ? { Cookie: sessionCookie(options.as.user) } : {};
 	const res = await realFetch(`${baseUrl}${path}`, { headers, redirect: "manual" });
 	await res.arrayBuffer(); // THE BODY ISN'T NEEDED
-	return { http: res.status, location: res.headers.get("location") };
+	return { http: res.status, location: res.headers.get("location"), headers: res.headers };
 }
 
 /**

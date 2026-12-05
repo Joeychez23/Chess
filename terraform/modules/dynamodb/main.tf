@@ -47,7 +47,8 @@ resource "aws_dynamodb_table" "chess_table" {
     hash_key           = "live" # ALWAYS "friend"
     range_key          = "live_at"
     projection_type    = "INCLUDE"
-    non_key_attributes = ["white_name", "black_name"]
+    # MUST MATCH LIVE_FIELDS IN data-service/db/db.watch.js (LESS game_id, THE TABLE KEY IS ALWAYS PROJECTED): THE NAMES & WHAT overdue READS
+    non_key_attributes = ["white_name", "black_name", "game_board", "move_deadline", "turn_started_at", "white_ms", "black_ms", "abort_at"]
   }
 
   # DEADLINE WARNINGS (#121): ONLY GAMES WITH due = "friend" (updateGame IN data-service/db), THE DATA SERVICE TAKES THE ONES WHOSE warn_at HAS PASSED.
@@ -156,5 +157,34 @@ resource "aws_dynamodb_table" "report_table" {
 
   point_in_time_recovery {
     enabled = true
+  }
+}
+
+# ---------------------------------------------------------------- #
+# Puzzle Table (puzzles, their bands and players' attempts, #134)
+# ---------------------------------------------------------------- #
+# p#<id> / p: A PUZZLE. b#<band>[#<theme>] / <8 hex>: A POINTER TO PICK ONE NEAR A RATING. u#<user_id> / <puzzle id>: AN ATTEMPT
+resource "aws_dynamodb_table" "puzzle_table" {
+  name         = "puzzle_db"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+  range_key    = "sk"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  attribute {
+    name = "sk"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  lifecycle {
+    prevent_destroy = true # HOLDS PLAYERS' ATTEMPTS, TERRAFORM WILL REFUSE TO DELETE OR REPLACE IT
   }
 }

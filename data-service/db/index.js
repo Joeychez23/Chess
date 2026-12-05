@@ -24,6 +24,9 @@ const dbWatch = require("./db.watch.js");
 const dbChat = require("./db.chat.js");
 const dbReports = require("./db.reports.js");
 const dbNotify = require("./db.notify.js");
+const dbReview = require("./db.review.js");
+const dbExplorer = require("./db.explorer.js");
+const dbPuzzles = require("./db.puzzles.js");
 
 module.exports = {
 	// Health
@@ -32,6 +35,7 @@ module.exports = {
 	// Games
 	initializeGame: dbGames.initializeGame,
 	retrieveGame: dbGames.retrieveGame,
+	closeOverdueGame: dbGames.closeOverdueGame,
 	updateGame: dbGames.updateGame,
 	saveOpening: dbGames.saveOpening,
 	saveCardsState: dbGames.saveCardsState,
@@ -69,6 +73,9 @@ module.exports = {
 	endSession: dbSessions.endSession,
 
 	// A player's game lists, read for Home and for Delete my data
+	saveReview: dbReview.saveReview,
+	loadExplorer: dbExplorer.loadExplorer,
+	saveExplorer: dbExplorer.saveExplorer,
 	pruneOpenGames: dbPrune.pruneOpenGames,
 	pruneClosedGames: dbPrune.pruneClosedGames,
 	pruneInvites: dbPrune.pruneInvites,
@@ -106,5 +113,10 @@ module.exports = {
 	removePushSubs: dbNotify.removePushSubs,
 	hasPushSub: dbNotify.hasPushSub,
 	unsubscribeEmail: dbNotify.unsubscribeEmail,
-	claimDueWarnings: dbNotify.claimDueWarnings
+	claimDueWarnings: dbNotify.claimDueWarnings,
+
+	// Puzzles
+	nextPuzzle: dbPuzzles.nextPuzzle,
+	retrievePuzzle: dbPuzzles.retrievePuzzle,
+	savePuzzleResult: dbPuzzles.savePuzzleResult
 };

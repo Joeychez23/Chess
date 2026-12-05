@@ -14,6 +14,7 @@
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE BAR TAKES NEXT TO THE BOARD
 const { getAnalysis } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
+const { setToggleLabel } = require("../menu/toggleLabel.js"); // THE EVAL BAR ITEM'S NAME & ITS STATE ON THE RIGHT
 const { showStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE FILL WHILE THE SERVER THINKS
 const { plyOf, startPlyFor, trimScores } = require("../monitor/data.js"); // A BOARD'S PLY, THE GAME'S START PLY, THE SCORES UP TO IT
@@ -37,6 +38,7 @@ let scores = []; // WHITE'S WIN CHANCE BY PLY (INDEX 0 = THE START), ONLY THE AN
 let scoresFor = null; // THE GAME THEY'RE FOR, A NEW ONE (RESTART, REMATCH) STARTS THEM OVER
 let startPly = 0; // THE GAME'S START POSITION'S PLY (A SET POSITION'S IS PAST 0)
 let failed = false; // THE LAST ANSWER WAS BAD, THE MONITOR SHOWS "NO SIGNAL" UNTIL A GOOD ONE
+let local = false; // THE ANALYSIS BOARD: THE BROWSER'S ENGINE FILLS THE BAR (showLocalEval), THE SERVER IS NEVER ASKED
 
 /* ---------------------------------------------------------------- */
 // Ask The Server
@@ -64,9 +66,9 @@ async function analyze(asked) {
 export function syncAnalysis(response) {
 	if (!response?.game_board) { return; }
 	const over = response.state == "CLOSED";
-	barAllowed = Boolean(response.ai) || over;
-	optHintBtn.parentElement.hidden = !response.ai || over;
-	optEvalBarBtn.parentElement.hidden = !barAllowed;
+	barAllowed = local || Boolean(response.ai) || over;
+	optHintBtn.parentElement.hidden = local || !response.ai || over;
+	optEvalBarBtn.parentElement.hidden = local || !barAllowed;
 	if (response.game_board != board || over) {
 		game.hint = null;
 		game.refresh = true;
@@ -140,10 +142,10 @@ export function loadEvalBar() {
 }
 
 /**
- * @description The words say what a press will do
+ * @description The words say whether the bar is on
  */
 function setBarWords() {
-	optEvalBarBtn.innerText = barOn ? t("Turn Eval Bar: Off") : t("Turn Eval Bar: On");
+	setToggleLabel(optEvalBarBtn, t("Eval bar"), barOn ? t("On") : t("Off"), barOn);
 }
 
 /**
@@ -162,7 +164,7 @@ export function handleEvalBar(e) {
 
 // THE BAR COUNTS AS ON: THE PLAYER TURNED IT ON & THE MONITOR ISN'T SHOWING THE EVAL INSTEAD
 function barUsed() {
-	return barOn && !barHidden;
+	return (barOn || local) && !barHidden;
 }
 
 /**
@@ -182,6 +184,7 @@ function showBar() {
  * An answer for an old board is dropped, the new board asked for itself. A good one is kept by ply, a bad one sets failed (the next good one clears it)
  */
 async function updateBar() {
+	if (local) { return; } // showLocalEval FILLS IT
 	if (!(barUsed() || watched) || !barAllowed || board == barBoard) { return; }
 	const asked = board;
 	barBoard = asked;
@@ -199,6 +202,33 @@ async function updateBar() {
 	failed = false;
 	game.refresh = true; // THE MONITOR SHOWS IT
 	evalBarFill.style.height = `${whiteChance}%`; // winChance IS FROM WHITE'S SIDE, placeEvalBar PUTS WHITE'S END ON WHITE'S SIDE OF THE BOARD
+	evalBar.setAttribute("aria-label", t("Evaluation: White's win chance is {chance}%", { chance: whiteChance }));
+}
+
+/* ---------------------------------------------------------------- */
+// Local Engine
+/* ---------------------------------------------------------------- */
+/**
+ * @description The analysis board's bar (gameplay/freeboard/enginePanel.js): allowed & shown whatever the saved setting, filled by
+ * showLocalEval, never asked about through the server. The menu's Eval Bar & Hint stay hidden. Only the analysis page calls this
+ */
+export function useLocalEval() {
+	local = true;
+	barAllowed = true;
+	optHintBtn.parentElement.hidden = true;
+	optEvalBarBtn.parentElement.hidden = true;
+	showBar();
+}
+
+/**
+ * @description Fills the bar with the browser engine's answer, like the server's answer does
+ * @param  {[number]} whiteChance [White's win chance 0-100, null marks the bar stale: the last fill stays, dimmed, until the next answer]
+ */
+export function showLocalEval(whiteChance) {
+	const stale = typeof whiteChance != "number";
+	evalBar.classList.toggle("stale", stale);
+	if (stale) { return evalBar.setAttribute("aria-label", t("Evaluation")); }
+	evalBarFill.style.height = `${whiteChance}%`;
 	evalBar.setAttribute("aria-label", t("Evaluation: White's win chance is {chance}%", { chance: whiteChance }));
 }
 

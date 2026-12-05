@@ -12,8 +12,8 @@
 
 const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
-const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES } = require("../../utils/games.js");
-const { chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../../utils/games.js");
+const { abortAt, chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
 
 const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
 
@@ -92,7 +92,8 @@ function gameResponse(response) {
  * @param  {[object]} gameData [game item]
  * @return {[object]} result [{ state: "PENDING" | "OPEN" | "CLOSED", winner: "w" | "b" | "draw" | null, reason,
  * draw_offer: the color with a standing draw offer | null, takeback_request: the color with a standing takeback request | null,
- * takebacks_left: friend games' takebacks left, AI games have no limit: null, move_deadline: when the next move is due in epoch seconds | null }]
+ * takebacks_left: friend games' takebacks left, AI games have no limit: null, move_deadline: when the next move is due in epoch seconds | null,
+ * clock: a timed game's clocks | null, see clock(), abort_ms: ms an online game's side to move has left for its first move | null }]
  */
 function gameState(gameData) {
 	const drawOffer = gameData.draw_offer_player_id;
@@ -105,7 +106,37 @@ function gameState(gameData) {
 		takeback_request: takebackRequest ? (takebackRequest == gameData.white_player_id ? "w" : "b") : null,
 		takebacks_left: isAiGame(gameData) ? null : takebacksLeft(gameData),
 		move_deadline: openDeadline(gameData),
+		clock: clock(gameData),
+		abort_ms: abortMs(gameData),
 	};
+}
+
+/**
+ * @description A timed game's clocks at the moment of the response (#85)
+ * @param  {[object]} gameData [game item, a timed game has white_ms, black_ms & clock_now, turn_started_at once the first move is made]
+ * @return {[object]} clock [null for an untimed game, else { white_ms, black_ms (ms left), running: the side to move while its clock runs | null },
+ * the running side's time already counted down to clock_now]
+ */
+function clock(gameData) {
+	if (typeof gameData.white_ms != "number" || typeof gameData.black_ms != "number") { return null; } // 0 is a clock: the side that lost on time
+	const running = gameOpen(gameData) && gameData.turn_started_at ? gameData.game_board.split(" ")[1] : null;
+	const left = { white_ms: gameData.white_ms, black_ms: gameData.black_ms, running };
+	if (running) {
+		const key = running == "w" ? "white_ms" : "black_ms";
+		const elapsed = Math.max(0, (gameData.clock_now ?? gameData.turn_started_at) - gameData.turn_started_at); // A clock that stepped back adds no time
+		left[key] = Math.max(0, left[key] - elapsed);
+	}
+	return left;
+}
+
+/**
+ * @description How long the side to move has left for its first move in an online game (#132), counted from clock_now
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} ms [never below 0, null when the game has no abort pending]
+ */
+function abortMs(gameData) {
+	const abort = abortAt(gameData);
+	return abort === null ? null : Math.max(0, abort - (gameData.clock_now ?? Date.now()));
 }
 
 /**
@@ -190,13 +221,14 @@ function receivedInvites(mine) {
  * @description The start settings a request asks for (Home & the guest page's dropdowns & Start position box, the invite form).
  * With a fen, replaying the moves (threefold, PGN, takebacks, replays) has to start from it, not the standard position
  * @param  {[object]} body [req.body, { start_color: "alternate" | "random" | "w" | "b", takebacks (the invite form): 0 = off,
- * days_per_move (the invite form): 1, 3 or 7, spectators (the invite form): 0 = off }]
+ * days_per_move (the invite form): 1, 3 or 7, spectators (the invite form): 0 = off, time_control (the invite form): one of TIME_CONTROLS }]
  * @param  {[string]} fen [the set position from checkStartFen(body.start_fen), false = the standard position]
- * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit), spectators (only when off: 0) },
+ * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit), spectators (only when off: 0),
+ * time_control (only when timed, which turns takebacks & days_per_move off) },
  * any other color is Random (the default)]
  */
 function readStartParams(body, fen) {
-	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move, body?.spectators);
+	return newStartParams(body?.start_color, fen, body?.takebacks, body?.days_per_move, body?.spectators, body?.time_control);
 }
 
 /**
@@ -206,7 +238,7 @@ function readStartParams(body, fen) {
  * ai_color, friend_color ("alternate" | "random" | "w" | "b", anything else is Alternate),
  * status_display ("effects" | "badges", anything else is Effects), chat ("on" | "quick" | "off", anything else is On),
  * the six NOTIFY_FIELDS switches (a boolean, anything else is false for email_*, true for push_*),
- * language (one of LANGUAGES, anything else is null: not chosen yet) }]
+ * language (one of LANGUAGES, anything else is null: not chosen yet), theme (a theme id passing isThemeName, anything else is null) }]
  */
 function readSettings(body) {
 	return {
@@ -217,6 +249,7 @@ function readSettings(body) {
 		chat: isChatSetting(body?.chat) ? body.chat : "on",
 		...Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, typeof body?.[field] == "boolean" ? body[field] : field.startsWith("push_")])), // EMAIL OFF, PUSH ON UNTIL SWITCHED (#124)
 		language: LANGUAGES.includes(body?.language) ? body.language : null, // #71
+		theme: isThemeName(body?.theme) ? body.theme : null, // NULL: NONE SAVED, THE DEVICE KEEPS ITS OWN (#153)
 	};
 }
 
@@ -260,7 +293,7 @@ function userSettings(userData) {
 
 
 module.exports = {
-	playerGame, gameResponse, gameState, readOpening, aiLevel,
+	playerGame, gameResponse, gameState, clock, readOpening, aiLevel,
 	gameSummary, openGame, receivedInvites,
 	readStartParams, readSettings, isStatusDisplay, isChatSetting, userSettings,
 };

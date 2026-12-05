@@ -13,7 +13,9 @@
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getChallenge, joinChallenge } = require("../../gameplay/validate/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -21,7 +23,7 @@ const { startNav, startLogoutButtons, colorText, startLoading, goToPage, stopLoa
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES (server/routes/api/chessRoutes.js)
 const NOT_FOUND = "Game data not found"; // CANCELLED OR EXPIRED
-const TAKEN = "This game is taken, someone else joined first.";
+const TAKEN = "This game is taken. Someone else joined first.";
 const GONE = "This link was cancelled or has expired.";
 
 const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL"
@@ -51,12 +53,13 @@ showPageWhenDrawn([loadChallenge()]);
 async function loadChallenge() {
 	const sessionUser = await auth.getUser();
 	if (!sessionUser) { return auth.login(window.location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 
 	const challenge = await getChallenge(CHESS_URL, gameId);
 	if (challenge?.status == 200 && !challenge.open) { return showClosed(TAKEN); }
 	if (challenge?.message == NOT_FOUND) { return showClosed(GONE); }
-	if (challenge?.status != 200) { return showClosed("Couldn't load this link, reload to try again."); }
+	if (challenge?.status != 200) { return showClosed("Couldn't load this link. Reload to try again."); }
 	joinText.innerText = challenge.name ? t("{name} challenged you to a game.", { name: challenge.name }) : t("A player challenged you to a game."); // innerText, THE NAME IS NEVER READ AS HTML
 	joinParams.innerText = colorText(challenge.player_color, challenge.start_params);
 	joinBtn.hidden = false;
@@ -90,10 +93,10 @@ async function handleJoin(e) {
 	if (response?.status == 409 && response.game_id) { // FIRST PRESS
 		confirmJoin = true;
 		joinBtn.innerText = t("Forfeit & join");
-		return joinNote.innerText = t("This forfeits your open friend game, your opponent wins. Press again to join.");
+		return joinNote.innerText = t("This forfeits your open friend game, so your opponent wins. Press again to join.");
 	}
 	if (response?.message == "Game is taken") { return showClosed(TAKEN); }
 	if (response?.message == NOT_FOUND) { return showClosed(GONE); }
-	if (response?.message == "They're in another game now") { return joinNote.innerText = t("They're in another game now, try again later."); }
-	joinNote.innerText = response?.status == 403 ? tm(response.message) : t("Couldn't join, try again");
+	if (response?.message == "They're in another game now") { return joinNote.innerText = t("They're in another game now. Try again later."); }
+	joinNote.innerText = response?.status == 403 ? tm(response.message) : t("Couldn't join. Try again");
 }

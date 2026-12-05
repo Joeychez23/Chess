@@ -12,7 +12,7 @@
 
 const { retrieveUser, pruneOpenGames, pruneClosedGames, expireFinishedAiGames, anonymizeFriendGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
-const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES } = require("../utils/games.js");
+const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
 const { refuse } = require("../utils/refuse.js");
 const { FRIEND_ACTIONS } = require("../utils/friends.js");
@@ -40,7 +40,7 @@ async function getMe(req, res) {
  * @description The requester's settings (the settings page): Default start settings & how statuses show. Each field is optional, at least one is sent,
  * every one sent must be a real value (the chess server defaults bad ones before this). Only the sent fields change, the rest stay (updateUserSettings)
  * @param  {[object]} req.body [{ ai_level (600 - 3200 in steps of 100), ai_color, friend_color ("w" | "b" | "random"), status_display ("effects" | "badges"),
- * chat ("on" | "quick" | "off"), the six NOTIFY_FIELDS switches (booleans), language (one of LANGUAGES, what emails & push are written in) }]
+ * chat ("on" | "quick" | "off"), the six NOTIFY_FIELDS switches (booleans), language (one of LANGUAGES, what emails & push are written in), theme (isThemeName, the board & piece theme) }]
  * @return {[object]} response [updateUserSettings' { status, user_data, message }]
  */
 const SETTING_CHECKS = {
@@ -50,7 +50,8 @@ const SETTING_CHECKS = {
 	status_display: (value) => value === "effects" || value === "badges",
 	chat: (value) => CHAT_MODES.includes(value), // #108
 	...Object.fromEntries(NOTIFY_FIELDS.map((field) => [field, (value) => typeof value == "boolean"])), // #124
-	language: (value) => LANGUAGES.includes(value) // #71
+	language: (value) => LANGUAGES.includes(value), // #71
+	theme: isThemeName // #153
 };
 async function saveSettings(req, res) {
 	const settings = req.body || {};

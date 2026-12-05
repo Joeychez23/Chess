@@ -9,6 +9,7 @@
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { startNav, showPageWhenDrawn } = require("../utils/index.js");
 const { t, startLanguage } = require("../../i18n/index.js"); // THE LANGUAGE ONLY: NOTHING HERE IS SIGNED IN
 

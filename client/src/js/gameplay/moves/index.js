@@ -21,7 +21,8 @@ const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/i
 const { t } = require("../../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { showBot, sayLine } = require("../bots/say.js"); // The AI's bot beside the board
 const { setMoves, addMove, showOpening } = require("../movelist/index.js"); // The move list panel & the opening under it
-const { clearPremove } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
+const { clearPremove, canPremoveNow } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
+const { carriedPick } = require("../premove/clicks.js");
 import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
 
 /* ---------------------------------------------------------------- */
@@ -217,7 +218,7 @@ export function startSlide(from, to) {
 let readOnlyLanded = null; // The replay's landing (onReadOnlySlide)
 
 /**
- * @description What finishes a slide on a read-only board (the replay's step), instead of sending or saving a move
+ * @description What finishes a slide on a read-only board or the analysis board's step (the replay's stepper), instead of sending or saving a move
  * @param  {[function]} handler [handler(index), index = the tile that slid]
  */
 export function onReadOnlySlide(handler) {
@@ -230,7 +231,7 @@ export function onReadOnlySlide(handler) {
  * @param  {[number]} index [tile that slid]
  */
 export async function landSlide(index) {
-	if (game.readOnly) { return readOnlyLanded?.(index); }
+	if (game.readOnly || game.stepSlide) { return readOnlyLanded?.(index); } // THE ANALYSIS BOARD'S STEPS LAND ON THE STEPPER TOO
 	if (game.tiles[index].color == game.playerColor) { return updateUserStateSlide(index); }
 	if (game.tiles[index].color == game.opponentColor) { return updateOpponentStateSlide(index); }
 }
@@ -284,6 +285,8 @@ export function playMoveSound() {
  * player is told (moveFailed)
  */
 export async function validateMove() {
+	if (game.puzzle) { return require("../puzzle/index.js").puzzleMove(); } // THE PUZZLES PAGE: CHECKED BY THE SERVER ON ITS OWN ROUTE, BEFORE THE FREE BOARD'S LINE
+	if (game.freeBoard) { return require("../freeboard/index.js").freeMove(); } // THE ANALYSIS BOARD: PLAYED ON ITS LINE, NEVER SENT. REQUIRED HERE: freeboard REACHES THIS FILE
 	try {
 		playMoveSound();
 		game.revert = { ...game.response }; // Go back to this if the server says no (a copy: the lists below change response)
@@ -412,18 +415,24 @@ export async function validateMove() {
 			return;
 		}
 
+		const held = game.tiles.find((tile) => tile.isClicked)?.square; // A piece picked up during the save stays picked up (keepPick)
 		if (game.ai) {
 			game.tiles = await setTiles();
 			game.clickedTile = false; // A piece picked up or dragged during the save was on the old tiles
 			game.mousedownTile = false;
 			game.refresh = true;
+			keepPick(held);
 			game.aiTimer = setTimeout(function () { // The AI moves half a second later (renderLoop)
 				game.aiTurn = true;
 				game.refresh = true;
 			}, 500);
 			return;
 		}
-		else { return refreshData(game.response); } // A friend game: the socket says when they move
+		else { // A friend game: the socket says when they move
+			const response = refreshData(game.response);
+			keepPick(held);
+			return response;
+		}
 	} catch (err) {
 		console.log(err);
 		clearPremove(); // Queued on top of a move that never went through
@@ -435,6 +444,20 @@ export async function validateMove() {
 }
 
 /**
+ * @description The piece the player picked up while their move saved is picked up again on the new tiles, when a premove can be queued
+ * @param  {[string]} held [the held piece's square on the old tiles, or none]
+ */
+function keepPick(held) {
+	// shortcut: only a clicked piece is carried, a drag in progress (mousedownTile) is still dropped; carry it too if players report it
+	fillTiles(); // The new tiles get their squares on a draw
+	const tile = carriedPick({ tiles: game.tiles, square: held, playerColor: game.playerColor, canPremove: canPremoveNow() }); // Asked after the replacement: the old slid tile still slides
+	if (!tile) { return; }
+	tile.isClicked = true;
+	game.clickedTile = tile;
+	game.refresh = true;
+}
+
+/**
  * @description The server turned a move down or didn't answer: says so & goes back to the board from before the move,
  * ready for the next try
  * @param  {[object]} response [from validate/index.js]
@@ -443,7 +466,7 @@ export async function validateMove() {
 function moveFailed(response) {
 	console.log(response?.message || "Move failed: no answer from the server");
 	if (noAnswer(response)) { // Stays until a request works
-		showStatus("server", t("The server isn't answering. The board was reset, try your move again."));
+		showStatus("server", t("The server isn't answering. The board was reset. Try your move again."));
 	}
 	else { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board
@@ -498,7 +521,7 @@ export function refreshData(response) {
  * !NOTE: opposingMove is also true during the player's own slide, so the sliding piece's color says whose slide it is
  */
 export function revertUnfinishedMove() {
-	if (game.readOnly) { return; } // Nothing of the player's is unfinished, a replay's slide lands as it is
+	if (game.readOnly || game.stepSlide) { return; } // Nothing of the player's is unfinished, a replay's (or the analysis board's) step lands as it is
 	// A Chess Cards game: the card being played goes down (& its promotion cards go back).
 	// Required here, not at the top: flow.js reaches the menu, which requires this file
 	if (game.cardGame) { return require("../cards/flow.js").putDown(); }

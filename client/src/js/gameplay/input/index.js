@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { game, canvas, validateState } = require("../state/index.js");
+const { game, canvas, validateState, chessInst } = require("../state/index.js");
 const { playerMove } = require("../user/index.js"); // Turns a dropped tile into a { from, to, promotion } move
 const { tileToSquare, squareToTile, toggleAnnotation } = require("../utils/index.js");
 const { currentView, VIEWS, squareUnder3D, isCameraGesture, monitorState3D } = require("../renderer/index.js");
@@ -21,7 +21,7 @@ const { validateMove, refreshData } = require("../moves/index.js");
 const { closeMenu } = require("../menu/index.js");
 // A move made now is queued (the opponent's turn), not played: queues, cancels it & what a click does then
 const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js");
-const { premoveDrop, clickCancels, opponentSliding } = require("../premove/clicks.js");
+const { premoveDrop, clickCancels, opponentSliding, clickRecaptures } = require("../premove/clicks.js");
 // Only the order: cardLayout.js has no three.js in it, so the 3D chunk stays lazy
 const { CARD_ORDER } = require("../three/cardLayout.js");
 import { choosePromotion, remoteNavBox, holdPremovePromotion } from "./keys.js";
@@ -112,7 +112,8 @@ function squareUnder(e) {
  * (or puts it back down on its own square), a click on another square slides the picked up piece there & a dragged piece
  * is dropped where it's let go. Mouse up, touch end & remote-only mode's enter all end up here.
  * While a premove may be queued (canPremoveNow, the opponent's move may be sliding in) a drop queues it (dropPremove) & a click
- * with nothing in hand off the player's pieces cancels the queued one
+ * with nothing in hand off the player's pieces cancels the queued one. With a piece in hand, a click on one of the player's own
+ * attacked pieces in the held piece's reach queues the recapture
  */
 export async function handleCanvasClick(e) {
 	e.preventDefault();
@@ -207,6 +208,8 @@ export async function handleCanvasClick(e) {
 				&& (tile.isClicked && tile.color == game.playerColor && (game.tileX != tile.originX || game.tileY != tile.originY))) {
 				// A piece is picked up & the click is on another square
 				try {
+					if (canPremoveNow() && clicked?.square && clickRecaptures({ held: tile, clicked, playerColor: game.playerColor,
+						attacked: chessInst.isAttacked(clicked.square, game.opponentColor) })) { return dropPremove(tile, game.tileX, game.tileY); }
 					for (let z = 0; z < game.tiles.length; z++) {
 						game.tiles[z].isClicked = false;
 						game.clickedTile = false;

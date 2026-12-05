@@ -1,0 +1,71 @@
+/*
+ *  chess.review.js  --  chess server
+ *	Chess Routes: game review (#149)
+ *  A finished game's review: the saved one, or the game queued for the engine & its progress. This file holds the one
+ *  review queue (reviewQueue), so reviews use at most one engine call at a time
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+
+const { analyzePosition } = require("../../utils/ai.js");
+const { startParams } = require("../../utils/plainItems.js");
+const { gamePositions, MAX_REVIEW_PLIES } = require("../../utils/review.js");
+const { createReviewQueue } = require("../../utils/reviewQueue.js");
+const { saveReview } = require("../../dataClient.js");
+const chessGuards = require("./chess.guards.js");
+
+const reviewQueue = createReviewQueue({
+	analyze: (fen) => analyzePosition(fen).catch(function (err) {
+		console.log(`STOCKFISH FAILED, NO REVIEW: ${err.message}`); // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), THE QUEUE TRIES THE POSITION ONCE MORE
+		throw err;
+	}),
+	save: saveReview,
+});
+
+// Queue state -> the answer it gives
+const QUEUE_ANSWERS = {
+	failed: { status: 503, message: "The review couldn't be made. Try again later." },
+	full: { status: 503, message: "Reviews are busy. Try again later." },
+	busy: { status: 429, message: "One review at a time" },
+};
+
+/* ---------------------------------------------------------------- */
+// Review (POST)
+/* ---------------------------------------------------------------- */
+/**
+ * @description A finished game's review for a signed in player in it. The saved review if there is one, otherwise the game is queued
+ * (the positions come from the game's saved moves, never the request) and the answer is its progress; the client asks again until it's done
+ * @param  {[string]} req.params.gameId [game id]
+ * @return {[object]} response [{ status: 200, review } | { status: 202, done, total, waiting } | { status: 400 | 401 | 403 | 409 | 429 | 503, message }]
+ */
+async function reviewGame(req, res) {
+	if (!req.user) { return res.status(401).json({ status: 401, message: "NOT SIGNED IN" }); }
+	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
+	if (!response) { return; }
+
+	const gameData = response.game_data;
+	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	if (!chessGuards.playerInGame(req, gameData)) { return chessGuards.notInGame(req, res); }
+	if (gameData.state != "CLOSED") { return res.status(409).json({ status: 409, message: "This game is still going" }); }
+	if (gameData.review) { return res.json({ status: 200, review: gameData.review }); }
+
+	const sans = gameData.moves || [];
+	let positions;
+	try {
+		if (!sans.length || sans.length > MAX_REVIEW_PLIES) { throw new Error("no moves or too many"); }
+		positions = gamePositions(sans, startParams(gameData).fen);
+	} catch {
+		return res.status(400).json({ status: 400, message: "This game can't be reviewed" });
+	}
+
+	const answer = reviewQueue.ask({ gameId: gameData.game_id, playerId: chessGuards.userPlayerId(req.user), ...positions });
+	if (answer.state == "done") { return res.json({ status: 200, review: answer.review }); }
+	if (answer.state == "queued") { return res.status(202).json({ status: 202, done: answer.done, total: answer.total, waiting: answer.waiting }); }
+	return chessGuards.reply(res, QUEUE_ANSWERS[answer.state]);
+}
+
+
+module.exports = { reviewGame, reviewQueue };

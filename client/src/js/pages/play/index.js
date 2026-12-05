@@ -12,8 +12,10 @@
 /* ---------------------------------------------------------------- */
 
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
+import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
+require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
@@ -26,6 +28,7 @@ const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
 const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
 const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
+const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
 
@@ -95,6 +98,7 @@ window.addEventListener("load", async function () {
 	playerData.SIGNED_IN = !!sessionUser; // EXIT: LOGOUT OR LOGIN, A NEW GAME ID GOES IN THE URL
 	playerData.READ_ONLY = replay || watching; // THE BOARD ONLY SHOWS THE GAME: NO MOVES, AI OR SOCKET (A SPECTATOR'S IS startWatch's)
 	playerData.WATCH = watching;
+	if (replay && new URLSearchParams(window.location.search).get("review")) { playerData.VIEW = VIEWS.TWO_D; } // THE REVIEW IS 2D ONLY, FOR THIS PAGE: THE SAVED VIEW STAYS (ONLY handleView SAVES ONE)
 
 	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 
@@ -110,7 +114,7 @@ window.addEventListener("load", async function () {
 /* ---------------------------------------------------------------- */
 /**
  * @description Friend games: both players' ratings under the menu's title, "You 1520? // Bob 1480?" (? while provisional), and the
- * change once the game is over, "You 1532 (+12) // ...". Filled when the page loads (a Rematch keeps the line until the next load)
+ * change once the game is over, "You 1532 (+12) // ...", & the same by the clocks. Filled when the page loads (a Rematch keeps the line until the next load)
  * @param  {[string]} gameId [the friend game]
  */
 async function showRatings(gameId) {
@@ -119,8 +123,10 @@ async function showRatings(gameId) {
 	const text = (rating) => `${rating.rating}${rating.provisional ? "?" : ""}`; // 1520, OR 1520? WHILE PROVISIONAL
 	const change = ratings.rating_change ? ratings.rating_change.after - ratings.rating_change.before : null;
 	const changeText = change == null ? "" : ` (${change >= 0 ? "+" : "-"}${Math.abs(change)})`;
-	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name: ratings.opponent_name || t("Opponent"), them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
+	const name = ratings.opponent_name || t("Opponent");
+	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name, them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
 	ratingDisplay.hidden = false;
+	setClockNames({ top: `${name} ${text(ratings.opponent_rating)}`, bottom: `${t("You")} ${text(ratings.player_rating)}${changeText}` }); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
 }
 
 /* ---------------------------------------------------------------- */

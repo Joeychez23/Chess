@@ -16,10 +16,10 @@ async function save(response) {
 }
 
 test("a 429 (one status display save per 5 minutes, shared with the in-game toggle) says it can be saved again in 5 minutes, not try again", async () => {
-	const note = await save({ status: 429, message: "Too many status display changes, try again in 300 seconds" });
+	const note = await save({ status: 429, message: "Too many status display changes. Try again in 300 seconds" });
 	assert.match(note, /saved again in 5 minutes/);
 	assert.doesNotMatch(note, /try again/);
 	assert.equal(await save({ status: 200 }), "Saved. Your next card game shows it.");
-	assert.equal(await save({ status: 500 }), "Couldn't save, try again");
-	assert.equal(await save(null), "Couldn't save, try again");
+	assert.equal(await save({ status: 500 }), "Couldn't save. Try again");
+	assert.equal(await save(null), "Couldn't save. Try again");
 });

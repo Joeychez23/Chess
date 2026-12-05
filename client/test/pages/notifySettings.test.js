@@ -47,10 +47,10 @@ test("the box shows three events by two channels, checked from the player's sett
 	assert.deepEqual(boxes.map((b) => b.checked), [false, false, false, true, true, true]);
 });
 
-test("the boxes are numbered in order after Notifications goes in", () => {
+test("the boxes are numbered in order, Notifications after Theme", () => {
 	const numbers = [...html.matchAll(/<span class="spec">No\. (\d\d)<\/span>/g)].map((m) => m[1]);
-	assert.deepEqual(numbers, ["01", "02", "03", "04", "05", "06", "07", "08", "09"]);
-	assert.match(/id="notifyBox">[\s\S]*?No\. (\d\d)/.exec(html)[1], /05/);
+	assert.deepEqual(numbers, ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]);
+	assert.match(/id="notifyBox">[\s\S]*?No\. (\d\d)/.exec(html)[1], /06/);
 });
 
 test("ticking a box saves only that field and says Saved", async () => {
@@ -73,7 +73,7 @@ test("a failed save puts the box back and says why", async () => {
 	box.checked = true;
 	result = await saveNotify(box, undefined); // NO ANSWER
 	assert.equal(box.checked, false);
-	assert.equal(result.note, "Couldn't save, try again");
+	assert.equal(result.note, "Couldn't save. Try again");
 	box.checked = true;
 	result = await saveNotify(box, { status: 429, message: "Too many" });
 	assert.equal(box.checked, false);
@@ -146,9 +146,9 @@ test("pressing the device button asks inside the click, then redraws the row", a
 	assert.deepEqual(order, ["off", "returned"]);
 	assert.equal(row.notifyDeviceBtn.textContent, "Turn on notifications on this device");
 	({ row, note } = await press("off", "off")); // REFUSED BY THE SERVER, OR THE BROWSER FAILED
-	assert.match(note.textContent, /try again/);
+	assert.match(note.textContent, /Try again/);
 	({ row, note } = await press("on", "on")); // TURNING OFF FAILED: STILL ON, AND IT SAYS SO
-	assert.equal(note.textContent, "Couldn't turn them off, try again");
+	assert.equal(note.textContent, "Couldn't turn them off. Try again");
 	({ row, note } = await press("off", "denied"));
 	assert.equal(row.notifyDeviceBtn.hidden, true);
 	assert.equal(note.textContent, "");

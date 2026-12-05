@@ -3,7 +3,8 @@
  *	Board Picture
  *	A still picture of a game's board for Home & guest (Continue current game). It's drawn the way the play page draws a
  *	board at rest (renderBoard in gameplay/layout & renderPiecesToBoard in gameplay/draw): the same squares, sprites & the way each piece faces,
- *	so the picture matches the game when it opens. Taken pieces, highlights & props are left out
+ *	so the picture matches the game when it opens. Taken pieces, highlights & props are left out. It draws the chosen theme's images,
+ *	and drawStartPicture redraws the homepage's start position picture in a theme other than Classic
  *
  */
 
@@ -14,6 +15,7 @@
 const { Chess } = require("chess.js");
 const { SPRITES } = require("../../gameplay/sprites/index.js"); // IMAGE URLS BY IMAGE NUMBER, THE PAGE'S preloadImages() ALREADY ASKED FOR THEM
 const { facesAway, knightFacesRight, startsRight } = require("../../gameplay/draw/facing.js");
+const { DEFAULT_THEME, knownTheme, readTheme, themedSprites } = require("../../gameplay/themes/index.js");
 
 const WIDTH = 880; // CANVAS SIZE (PIXELS), CSS SCALES IT TO THE BOX
 const HEIGHT = 720;
@@ -46,7 +48,18 @@ const BLACK = {
 };
 const PIECE_NAMES = { k: "king", q: "queen", b: "bishop", r: "rook" };
 
-const loaded = {}; // IMAGE NUMBER -> PROMISE OF ITS IMAGE, EACH ONE LOADS ONCE
+const loaded = {}; // URL -> PROMISE OF ITS IMAGE, EACH ONE LOADS ONCE
+
+const unmoved = (squares) => JSON.stringify(squares.map((to) => ({ from: null, to })));
+// THE START POSITION AS A NEW GAME SAVES IT (startPieces IN server/utils/validate.js: RANK 1 FIRST, a TO h), WHITE AT THE BOTTOM
+export const START_PICTURE_GAME = {
+	game_board: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+	player_color: "w",
+	w_knight: unmoved(["b1", "g1"]),
+	b_knight: unmoved(["b8", "g8"]),
+	w_piece: unmoved(["a1", "c1", "d1", "e1", "f1", "h1"]),
+	b_piece: unmoved(["a8", "c8", "d8", "e8", "f8", "h8"]),
+};
 
 /* ---------------------------------------------------------------- */
 // Draw Board Picture
@@ -56,9 +69,10 @@ const loaded = {}; // IMAGE NUMBER -> PROMISE OF ITS IMAGE, EACH ONE LOADS ONCE
  * the table, the board & its shadow, then each piece's reflection, shadow & image row by row from the top
  * @param  {[object]} canvas [canvas element, its size is set here]
  * @param  {[object]} game [GET /api/chess/game/:gameId response: { game_board, player_color, w_knight, b_knight, w_piece, b_piece }]
- * @return {[object]} Promise [resolves once it's drawn, rejects if an image doesn't load]
+ * @param  {[string]} theme [a theme id, this device's by default]
+ * @return {[object]} Promise [resolves once it's drawn, rejects if an image doesn't load from the theme or Classic]
  */
-export async function drawBoardPicture(canvas, game) {
+export async function drawBoardPicture(canvas, game, theme = readTheme()) {
 	const playerColor = game.player_color == "b" ? "b" : "w";
 	// A card game saved between the two moves of a two-move turn has an en passant square chess.js refuses
 	const chessInst = new Chess(game.game_board, { skipValidation: true });
@@ -78,8 +92,9 @@ export async function drawBoardPicture(canvas, game) {
 
 	const imageNumbers = [tableImg, tableShdw, boardImg, boardShdw, rawBoardImg];
 	for (let i = 0; i < pieces.length; i++) { imageNumbers.push(...pieces[i].images); }
+	const urls = themedSprites(SPRITES, theme);
 	const images = {};
-	await Promise.all([...new Set(imageNumbers)].map(async function (n) { images[n] = await loadSprite(n); }));
+	await Promise.all([...new Set(imageNumbers)].map(async function (n) { images[n] = await loadSprite(urls[n], SPRITES[n]); }));
 
 	canvas.width = WIDTH;
 	canvas.height = HEIGHT;
@@ -127,6 +142,29 @@ export async function drawBoardPicture(canvas, game) {
 }
 
 /* ---------------------------------------------------------------- */
+// Draw Start Picture
+/* ---------------------------------------------------------------- */
+/**
+ * @description Swaps the homepage's start position <img> (Classic's art) for the start position drawn in the theme
+ * @param  {[object]} img [the <img>, its class & alt text go to the canvas]
+ * @param  {[string]} theme [a theme id, this device's by default]
+ * @return {[object]} Promise [true once the canvas replaced img; false for Classic or if it couldn't be drawn (img stays)]
+ */
+export async function drawStartPicture(img, theme = readTheme()) {
+	if (knownTheme(theme) == DEFAULT_THEME) { return false; } // AN UNLISTED ID WOULD ONLY REDRAW CLASSIC
+	const canvas = document.createElement("canvas");
+	try {
+		await drawBoardPicture(canvas, START_PICTURE_GAME, theme);
+	} catch (err) { console.log(err); return false; }
+	canvas.className = img.className;
+	canvas.id = img.id;
+	canvas.setAttribute("role", "img");
+	canvas.setAttribute("aria-label", img.alt.split(":")[0]); // THE ALT'S DETAILS DESCRIBE CLASSIC'S COLOURS
+	img.replaceWith(canvas);
+	return true;
+}
+
+/* ---------------------------------------------------------------- */
 // Piece Images
 /* ---------------------------------------------------------------- */
 /**
@@ -156,18 +194,20 @@ function pieceImages(piece, chessInst, lists, playerColor) {
 // Load Sprite
 /* ---------------------------------------------------------------- */
 /**
- * @description Loads one of the game's images by its image number. preloadImages() already asked for the same url, so it comes from the browser cache
- * @param  {[number]} n [image number, the index in SPRITES]
+ * @description Loads one of the game's images by its url. preloadImages() already asked for the same url, so it comes from the browser cache
+ * @param  {[string]} url [the image's url in the theme]
+ * @param  {[string]} fallback [Classic's url for the same image number]
  * @return {[object]} Promise [the loaded Image]
  */
-function loadSprite(n) {
-	if (!loaded[n]) {
-		loaded[n] = new Promise(function (resolve, reject) {
+function loadSprite(url, fallback) {
+	if (!loaded[url]) {
+		loaded[url] = new Promise(function (resolve, reject) {
 			const img = new Image();
 			img.onload = () => resolve(img);
-			img.onerror = () => reject(new Error(`Couldn't load ${SPRITES[n]}`));
-			img.src = SPRITES[n];
+			img.onerror = () => reject(new Error(`Couldn't load ${url}`));
+			img.src = url;
 		});
+		if (fallback != url) { loaded[url] = loaded[url].catch(() => loadSprite(fallback, fallback)); } // A THEME MISSING A FILE DRAWS CLASSIC'S
 	}
-	return loaded[n];
+	return loaded[url];
 }

@@ -67,6 +67,27 @@ const ANALYSIS_LIMITS = {
 	analysisIp: { burst: 60, refillMs: 250 },
 };
 
+// /explorer asks Lichess's opening explorer on a cache miss (utils/explorer.js), which allows this server one request at
+// a time. Open to signed out visitors (the analysis board is)
+const EXPLORER_LIMITS = {
+	// A signed in player or a guest: 20 at once, then 1 every 2 seconds
+	explorerSession: { burst: 20, refillMs: 2000 },
+	// An IP: 40 at once, then 1 a second
+	explorerIp: { burst: 40, refillMs: 1000 },
+	// The whole site: 120 at once, then 2 a second
+	explorerSite: { burst: 120, refillMs: 500 },
+};
+
+// /puzzle asks the data service for the next puzzle or the one being solved, each move is one request. Open to signed out visitors
+const PUZZLE_LIMITS = {
+	// A signed in player or a guest: 30 at once, then 1 every 2 seconds
+	puzzleSession: { burst: 30, refillMs: 2000 },
+	// An IP: 60 at once, then 1 a second
+	puzzleIp: { burst: 60, refillMs: 1000 },
+	// The whole site: 200 at once, then 4 a second
+	puzzleSite: { burst: 200, refillMs: 250 },
+};
+
 // Browser error reports become log lines, so a loop in the browser must not be able to fill the logs
 const CLIENT_ERROR_LIMITS = {
 	// An IP: 10 at once, then 1 every 30 seconds
@@ -158,6 +179,8 @@ const ALL_LIMITS = [
 	FORGOT_LIMITS,
 	AI_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
+	EXPLORER_LIMITS,
+	PUZZLE_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
 	PROFILE_LIMITS,
@@ -191,7 +214,7 @@ let buckets = {};
  * does nothing
  * @param  {[object]} limits [the buckets to take from, e.g. LOGIN_LIMITS]
  * @param  {[string]} logLabel [starts the log line: "<logLabel> limit (...)"]
- * @param  {[string]} refused [ends the player's message: "Too many <refused>, try again in ..."]
+ * @param  {[string]} refused [ends the player's message: "Too many <refused>. Try again in ..."]
  * @param  {[function]} keysFor [req -> { limit name: bucket key }, a limit without a key isn't checked]
  * @return {[function]} middleware
  */
@@ -211,7 +234,7 @@ function limiter(limits, logLabel, refused, keysFor) {
 		}
 		res.set("Retry-After", String(seconds));
 		const plural = seconds == 1 ? "" : "s";
-		return res.status(429).json({ status: 429, message: `Too many ${refused}, try again in ${seconds} second${plural}` });
+		return res.status(429).json({ status: 429, message: `Too many ${refused}. Try again in ${seconds} second${plural}` });
 	};
 }
 
@@ -285,6 +308,20 @@ const limitCardActions = limiter(AI_MOVE_LIMITS, "Card action", "card actions", 
 const limitAnalysis = limiter(ANALYSIS_LIMITS, "Analysis", "hint requests", (req) => ({
 	analysisSession: sessionKey(req),
 	analysisIp: ipKey(req.ip),
+}));
+
+// GET /api/chess/explorer. After optionalAuth and before the cache or Lichess is asked
+const limitExplorer = limiter(EXPLORER_LIMITS, "Explorer", "explorer requests", (req) => ({
+	explorerSession: sessionKey(req),
+	explorerIp: ipKey(req.ip),
+	explorerSite: "all",
+}));
+
+// GET /api/chess/puzzle/next & POST /api/chess/puzzle/:puzzleId/move. After optionalAuth and before the data service is asked
+const limitPuzzles = limiter(PUZZLE_LIMITS, "Puzzle", "puzzle requests", (req) => ({
+	puzzleSession: sessionKey(req),
+	puzzleIp: ipKey(req.ip),
+	puzzleSite: "all",
 }));
 
 // POST /api/client-errors
@@ -486,6 +523,8 @@ module.exports = {
 	limitAiMoves,
 	limitCardActions,
 	limitAnalysis,
+	limitExplorer,
+	limitPuzzles,
 	limitClientErrors,
 	limitPlayerSearch,
 	limitProfiles,
@@ -506,6 +545,8 @@ module.exports = {
 	FORGOT_LIMITS,
 	AI_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
+	EXPLORER_LIMITS,
+	PUZZLE_LIMITS,
 	CLIENT_ERROR_LIMITS,
 	SEARCH_LIMITS,
 	PROFILE_LIMITS,

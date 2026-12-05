@@ -1,0 +1,218 @@
+/*
+ *  enginePanel.js  --  chess frontend
+ *	Engine Panel (#148)
+ *	The analysis board's Stockfish (gameplay/engine): each position on the board is searched, its answer shows as a score, the depth,
+ *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move). Stop / Go & a
+ *	hidden tab stop it. panelView & lineStep decide, createEnginePanel only puts that on the page
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+// Global
+/* ---------------------------------------------------------------- */
+const { winChance, scoreText, pvSan } = require("../engine/uci.js");
+const { Chess } = require("chess.js");
+const { createEngine } = require("../engine/index.js");
+const { isOver } = require("./line.js");
+
+const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, 10 TO 30 ("0" WAS THE OLD NO LIMIT)
+const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
+
+/* ---------------------------------------------------------------- */
+// What It Shows
+/* ---------------------------------------------------------------- */
+/**
+ * @description What the panel shows for an engine update
+ * @param  {[object]} update [{ status, fen, depth, max, lines }: gameplay/engine/index.js]
+ * @param  {[string]} fen [the position on the board]
+ * @param  {[function]} t [i18n]
+ * @return {[object]} view [{ score, depth, progress (depth / max, null: no meter), chance (null: the bar is stale), arrow, lines: [{ score, moves, first } | null],
+ * toggle: "Stop" | "Go" | null (hidden), thinking, message (true: the score place holds a sentence, not a score) }, null: for another position]
+ */
+function panelView(update, fen, t) {
+	const none = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true }; // NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
+	if (update.status == "failed") { return { ...none, score: t("The engine isn't available in this browser."), toggle: null }; } // NO FEN TO MATCH: THE WHOLE ENGINE IS GONE
+	if (update.fen != fen) { return null; }
+	if (update.status == "loading") { return { ...none, score: t("Loading engine…"), toggle: t("Stop"), thinking: true }; }
+	const lines = update.lines.map(function (line) {
+		if (!line) { return null; } // A LINE THAT HASN'T COME YET
+		const { sans, first } = pvSan(fen, line.pv);
+		return sans.length ? { score: scoreText(line.score), moves: sans.join(" "), first } : null;
+	});
+	const best = update.lines[0];
+	return {
+		score: best ? scoreText(best.score) : "",
+		message: false,
+		depth: best ? t("Depth {depth}", { depth: update.depth }) : "", // THE MAX SHOWS BESIDE IT, ON THE SLIDER (#engineLimitValue)
+		progress: best && update.max ? update.depth / update.max : null, // NO LIMIT: NO METER
+		chance: lines[0] ? winChance(best.score) : null, // NO PLAYABLE LINE 1, NO BAR VALUE
+		arrow: lines[0] ? [lines[0].first.from, lines[0].first.to] : null,
+		lines,
+		toggle: update.status == "thinking" ? t("Stop") : t("Go"),
+		thinking: update.status == "thinking",
+	};
+}
+
+/**
+ * @description What a new position on the board does
+ * @param  {[object]} line [freeboard/line.js]
+ * @param  {[boolean]} on [the engine wasn't stopped]
+ * @return {[object]} step [{ over: true, chance }: stop & say so, the bar shows the result, { analyze: fen | null }]
+ */
+function lineStep(line, on) {
+	if (isOver(line)) {
+		const chess = new Chess(fenOf(line));
+		return { over: true, chance: !chess.isCheckmate() ? 50 : chess.turn() == "b" ? 100 : 0 }; // THE SIDE TO MOVE IS MATED, ANY OTHER END IS A DRAW
+	}
+	return { analyze: on ? fenOf(line) : null };
+}
+
+/* ---------------------------------------------------------------- */
+// Panel
+/* ---------------------------------------------------------------- */
+/**
+ * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines }, doc, t }:
+ * limit is the Max depth slider, its value a depth]
+ */
+function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t }) {
+	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
+	let thinking = false; // THE TOGGLE SAYS STOP
+	let failed = false;
+	let loading = false; // THE ENGINE HASN'T ANSWERED PAST "loading" YET: THE ENGINE'S STATE, NOT A POSITION'S
+	let firsts = []; // EACH LINE BUTTON'S FIRST MOVE
+	const engine = makeEngine({ onUpdate: show });
+	const limit = () => Number(els.limit.value) || null;
+
+	function setArrow(arrow) {
+		game.engineArrow = arrow;
+		game.refresh = true;
+	}
+
+	function apply(view) {
+		els.score.textContent = view.score;
+		els.score.classList.toggle("message", view.message);
+		els.depth.textContent = view.depth;
+		els.meter.hidden = view.progress == null;
+		if (view.progress != null) { els.meter.querySelector("i").style.width = `${Math.min(view.progress, 1) * 100}%`; }
+		firsts = els.lines.map((button, i) => view.lines[i]?.first || null);
+		els.lines.forEach(function (button, i) {
+			button.hidden = !view.lines[i];
+			button.querySelector(".lineScore").textContent = view.lines[i]?.score || "";
+			button.querySelector(".lineMoves").textContent = view.lines[i]?.moves || "";
+		});
+		els.toggle.hidden = view.toggle === null;
+		if (view.toggle) { els.toggle.textContent = view.toggle; }
+		thinking = view.thinking;
+		showLocalEval(view.chance);
+		setArrow(view.arrow);
+	}
+
+	function show(update) {
+		const view = panelView(update, fenOf(currentLine()), t);
+		if (!view) { return; }
+		loading = update.status == "loading";
+		if (update.status == "failed") {
+			failed = true;
+			hideBar();
+		}
+		apply(view);
+	}
+
+	function changed(line) {
+		setArrow(null);
+		if (failed) { return; }
+		const step = lineStep(line, on);
+		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); } // ITS BUTTON HIDES BELOW: FOCUS STAYS IN THE PANEL
+		els.toggle.disabled = Boolean(step.over);
+		if (step.over) {
+			engine.stop();
+			apply({ score: t("Game over"), message: true, depth: "", chance: step.chance, arrow: null, lines: [], toggle: t("Go"), thinking: false });
+			return;
+		}
+		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
+		els.lines.forEach(function (button) { button.hidden = true; });
+		const waiting = loading && Boolean(step.analyze); // ASKED, BUT A LOADING ENGINE SENDS NOTHING UNTIL IT IS READY
+		els.score.textContent = waiting ? t("Loading engine…") : "";
+		els.score.classList.toggle("message", waiting);
+		if (waiting) {
+			els.toggle.textContent = t("Stop");
+			thinking = true;
+		}
+		els.depth.textContent = "";
+		els.meter.hidden = true;
+		showLocalEval(null);
+		if (step.analyze) { engine.analyze(step.analyze, limit()); }
+	}
+
+	els.toggle.addEventListener("click", function () {
+		if (thinking) {
+			on = false;
+			engine.stop();
+			els.toggle.textContent = t("Go"); // A STOP WHILE IT LOADS SENDS NO UPDATE
+			if (loading) { els.score.textContent = ""; } // STILL LOADING: A LATER GO SAYS SO AGAIN
+			thinking = false;
+			return;
+		}
+		on = true;
+		changed(currentLine());
+	});
+	els.limit.addEventListener("change", function () {
+		if (on) { changed(currentLine()); } // STOPPED: THE NEXT GO USES IT
+	});
+	els.lines.forEach(function (button, i) {
+		button.addEventListener("click", function () { if (firsts[i]) { playLineMove(firsts[i]); } });
+	});
+	doc.addEventListener("visibilitychange", function () {
+		if (doc.hidden) { engine.stop(); }
+		else if (on) { changed(currentLine()); } // ASKS AGAIN ONLY IF IT WAS ON
+	});
+	onLineChange(changed);
+	changed(currentLine()); // THE BOARD HAS ITS FIRST POSITION: THE PAGE STARTS THIS AFTER startFreeBoard
+}
+
+/**
+ * @description Starts the panel on the analysis page, once, after startFreeBoard: the bar is the engine's from now on
+ * @param  {[object]} options [{ makeEngine }: gameplay/engine/index.js createEngine by default]
+ */
+function startEnginePanel({ makeEngine = createEngine } = {}) {
+	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
+	const { game } = require("../state/index.js");
+	const { t } = require("../../i18n/index.js");
+	const { currentLine, onLineChange, playLineMove } = require("./index.js");
+	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
+	useLocalEval();
+	const limit = document.getElementById("engineLimit");
+	const row = document.getElementById("engineLimitRow");
+	const value = document.getElementById("engineLimitValue");
+	const stops = Array.from(document.querySelectorAll("#engineLimitStops span"));
+	function paint() { // THE NUMBER BESIDE THE LABEL, WHERE THE RAIL'S WASH & METER END (--pos), THE STOP UNDER THE THUMB
+		value.textContent = limit.value;
+		row.style.setProperty("--pos", `${(limit.value - limit.min) / (limit.max - limit.min) * 100}%`);
+		stops.forEach((stop) => stop.classList.toggle("on", stop.textContent === limit.value));
+	}
+	try {
+		const saved = localStorage.getItem(LIMIT_KEY);
+		if (saved === "0") { limit.value = limit.max; } // THE OLD NO LIMIT: THE DEEPEST THERE IS NOW
+		else if (/^\d+$/.test(saved)) { limit.value = saved; } // THE SLIDER CLAMPS AN EDITED VALUE TO 10–30
+	} catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
+	paint();
+	limit.addEventListener("input", paint); // WHILE DRAGGING; THE SEARCH RESTARTS ON change, AT THE RELEASE
+	limit.addEventListener("change", function () {
+		try { localStorage.setItem(LIMIT_KEY, limit.value); } catch { } // NOT SAVED: ONLY UNTIL THE PAGE RELOADS
+	});
+	createEnginePanel({
+		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document,
+		hideBar: function () { hideEvalBar(true); },
+		els: {
+			score: document.getElementById("engineScore"),
+			depth: document.getElementById("engineDepth"),
+			meter: document.getElementById("engineMeter"),
+			limit,
+			toggle: document.getElementById("engineToggle"),
+			lines: Array.from(document.querySelectorAll("#engineLines .engineLine")),
+		},
+	});
+}
+
+module.exports = { panelView, lineStep, createEnginePanel, startEnginePanel };

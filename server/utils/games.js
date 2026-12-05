@@ -133,18 +133,73 @@ function moveDeadline(gameData) {
 }
 
 /**
- * @description True for an open game whose player to move ran out of time
+ * @description True for an open game whose player to move ran out of time, or a matched online game past its abort_at
  * @param  {[object]} gameData [game item, the game lists' projection is enough]
  * @return {[boolean]} overdue
  */
 function overdue(gameData) {
+	const flag = flagAt(gameData);
+	if (flag !== null && flag + LAG_CAP_MS <= Date.now()) { return true; }
+	const abort = abortAt(gameData);
+	if (abort !== null && abort <= Date.now()) { return true; }
 	return gameOpen(gameData) && !gamePending(gameData) && !!gameData.move_deadline && Number(gameData.move_deadline.N) * 1000 <= Date.now();
+}
+
+/**
+ * @description When a matched online game is aborted for want of a first move (abort_at, set at the start & again on white's first move)
+ * @param  {[object]} gameData [game item]
+ * @return {[number]} abortAt [epoch ms, null when the game is pending, not open or has no abort_at]
+ */
+function abortAt(gameData) {
+	if (!gameData.abort_at || !gameOpen(gameData) || gamePending(gameData)) { return null; }
+	return Number(gameData.abort_at.N);
+}
+
+/**
+ * @description When the side to move's clock runs out in a timed game
+ * @param  {[object]} gameData [game item with white_ms, black_ms & turn_started_at]
+ * @return {[number]} flagAt [epoch ms, null when the game isn't going or its clock hasn't started]
+ */
+function flagAt(gameData) {
+	if (!gameData.turn_started_at || !gameOpen(gameData) || gamePending(gameData)) { return null; }
+	const left = turnColor(gameData) == "w" ? gameData.white_ms : gameData.black_ms;
+	return left ? Number(gameData.turn_started_at.N) + Number(left.N) : null;
+}
+
+/**
+ * @description The clocks after a move in a timed game: the mover pays the turn's time less its lag (capped at LAG_CAP_MS,
+ * never above what the turn started with) & gets the increment. The first move starts the clock & costs nothing
+ * @param  {[object]} gameData [game item before the move, so turnColor is the mover]
+ * @param  {[number]} now [epoch ms of the move]
+ * @param  {[number]} lagMs [the mover's measured round trip]
+ * @return {[object]} clock [null for an untimed game, { flagged: true } when the mover ran out, else { white_ms, black_ms, turn_started_at }]
+ */
+function clockAfterMove(gameData, now, lagMs = 0) {
+	if (!gameData.white_ms) { return null; }
+	let clock = { white_ms: Number(gameData.white_ms.N), black_ms: Number(gameData.black_ms.N), turn_started_at: now };
+	if (!gameData.turn_started_at) { return clock; }
+	const key = turnColor(gameData) == "w" ? "white_ms" : "black_ms";
+	const lag = Number.isFinite(lagMs) ? Math.round(Math.min(Math.max(lagMs, 0), LAG_CAP_MS)) : 0; // A MISSING OR GARBLED ROUND TRIP WOULD SAVE A NaN CLOCK THAT NEVER FLAGS
+	const left = clock[key] - (now - Number(gameData.turn_started_at.N)) + lag;
+	if (left <= 0) { return { flagged: true }; }
+	clock[key] = Math.min(left, clock[key]) + (startParams(gameData).time_control?.increment || 0) * 1000;
+	return clock;
 }
 
 const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
 const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
 const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
 const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
+const THEME_NAME = /^[a-z0-9-]{1,24}$/; // A THEME'S FOLDER NAME; THE CLIENT LISTS THE REAL ONES (client/src/js/gameplay/themes/index.js) (#153)
+
+/**
+ * @description Whether a value can be a theme id: lowercase letters, digits & dashes, 1 - 24 long
+ * @param  {[any]} value [a theme setting]
+ * @return {[boolean]} ok
+ */
+function isThemeName(value) {
+	return typeof value == "string" && THEME_NAME.test(value);
+}
 const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
 
 /**
@@ -178,6 +233,20 @@ function timeoutWinner(gameData) {
 const MAX_TAKEBACKS = 3; // ACCEPTED TAKEBACKS PER FRIEND GAME
 const DAYS_PER_MOVE = [1, 3, 7]; // THE TIME LIMITS A FRIEND GAME CAN HAVE
 const SECONDS_PER_DAY = 24 * 60 * 60;
+const TIME_CONTROLS = [{ initial: 60, increment: 0 }, { initial: 180, increment: 2 }, { initial: 300, increment: 0 }, { initial: 600, increment: 0 }, { initial: 900, increment: 10 }]; // A TIMED FRIEND GAME'S CLOCKS, SECONDS EACH + SECONDS ADDED PER MOVE (#85)
+const ABORT_MS = 30000; // A MATCHED ONLINE GAME IS ABORTED WHEN A SIDE DOESN'T MAKE ITS FIRST MOVE IN THIS LONG
+const LAG_CAP_MS = 500; // MOST OF A MOVE'S MEASURED ROUND TRIP GIVEN BACK, & HOW LONG PAST THE FLAG A GAME STAYS OPEN FOR A MOVE IN FLIGHT (#85)
+
+/**
+ * @description The time control preset a value names
+ * @param  {[object]} value [{ initial, increment } in seconds]
+ * @return {[object]} timeControl [a copy of the matching TIME_CONTROLS entry, null for anything else]
+ */
+function readTimeControl(value) {
+	if (!value || typeof value != "object" || Object.keys(value).length != 2) { return null; }
+	const preset = TIME_CONTROLS.find((control) => control.initial === value.initial && control.increment === value.increment);
+	return preset ? { ...preset } : null;
+}
 
 /**
  * @description A new game's start settings: the color the player picked, a set position & friend games' takeback setting & time limit. Restart & Rematch reuse them
@@ -186,27 +255,30 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
  * @param  {[number]} takebacks [0 turns friend game takebacks off, anything else leaves the limit (MAX_TAKEBACKS)]
  * @param  {[number]} daysPerMove [1, 3 or 7 days to make each move, anything else is no limit]
  * @param  {[number]} spectators [0 turns watching a friend game off (#104), anything else leaves it on]
+ * @param  {[object]} timeControl [one of TIME_CONTROLS for a timed game (#85), which turns takebacks & days per move off; anything else is untimed]
  * @return {[object]} params [{ color, fen (only for a set position), takebacks (only when off: 0), days_per_move (only with a limit),
- * spectators (only when off: 0) }]
+ * spectators (only when off: 0), time_control (only when timed) }]
  */
-function newStartParams(color, fen, takebacks, daysPerMove, spectators) {
+function newStartParams(color, fen, takebacks, daysPerMove, spectators, timeControl) {
 	let params = { color: isColor(color) ? color : "random" };
+	const control = readTimeControl(timeControl);
 	if (fen) { params.fen = fen; }
-	if (takebacks === 0) { params.takebacks = 0; }
-	if (DAYS_PER_MOVE.includes(daysPerMove)) { params.days_per_move = daysPerMove; }
+	if (takebacks === 0 || control) { params.takebacks = 0; }
+	if (DAYS_PER_MOVE.includes(daysPerMove) && !control) { params.days_per_move = daysPerMove; }
 	if (spectators === 0) { params.spectators = 0; }
+	if (control) { params.time_control = control; }
 	return params;
 }
 
 /**
  * @description A game's saved start settings, games from before start_params are random from the standard position
  * @param  {[object]} gameData [game item]
- * @return {[object]} params [{ color, fen, takebacks, days_per_move, spectators }]
+ * @return {[object]} params [{ color, fen, takebacks, days_per_move, spectators, time_control }]
  */
 function startParams(gameData) {
 	let params = {};
 	try { params = JSON.parse(gameData.start_params?.S || "{}"); } catch { }
-	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators);
+	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators, params.time_control);
 }
 
 const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
@@ -299,4 +371,4 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { LANGUAGES, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, OPEN_SEAT };
+module.exports = { LANGUAGES, isThemeName, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };

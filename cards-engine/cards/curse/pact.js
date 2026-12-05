@@ -1,6 +1,6 @@
 /*
  *  pact.js  --  chess cards engine
- *	Curse: looks like a gift: draw 2 cards now. After 3 turns it becomes Debt. Can't be cleared before it turns.
+ *	Curse: draw 2 cards now. After 3 turns it becomes Debt. Can't be cleared before it turns.
  *
  */
 
@@ -8,7 +8,7 @@ const other = (c) => (c === "w" ? "b" : "w");
 
 module.exports = {
 	key: "pact", kind: "curse", name: "Pact", rarity: "uncommon",
-	text: "Looks like a gift: draw 2 cards now. After 3 turns it becomes Debt. Can't be cleared before it turns.",
+	text: "Draw 2 cards now. After 3 turns it becomes Debt. Can't be cleared before it turns.",
 	/**
 	 * @description left: the holder's turns still to pass before it turns.
 	 */

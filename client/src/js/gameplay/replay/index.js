@@ -2,7 +2,8 @@
  *  index.js  --  chess frontend
  *	Replay Viewer (#78)
  *	Steps through a finished game on the read-only board (/replay/:gameId): the bar under the board (first, back, forward, last & the
- *	move, "12... Nxe4"), Left, Right, Home & End. Every position comes from replay/positions.js, the board draws it with showPosition
+ *	move, "12... Nxe4"), Left, Right, Home & End. Every position comes from replay/positions.js, the board draws it with showPosition.
+ *	The analysis board (/analysis, gameplay/freeboard) steps through its line with the same stepper (startSteps, setLine, onStep)
  *
  */
 
@@ -13,11 +14,16 @@ const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED S
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A STEP & ITS SOUND
 const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { setCurrentPly, onMoveSelect } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT & ITS CLICKS
+const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
+const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
+const { useLocalEval, showLocalEval } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD, FILLED FROM THE REVIEW
+const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
+const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
+const { startExplorer } = require("../explorer/page.js"); // THE OPENING EXPLORER (#93)
 
 const bar = document.getElementById("replayBar"); // THE BAR UNDER THE BOARD
 const firstBtn = document.getElementById("replayFirst");
@@ -26,10 +32,13 @@ const forwardBtn = document.getElementById("replayForward");
 const lastBtn = document.getElementById("replayLast");
 const moveText = document.getElementById("replayMove"); // "12... Nxe4", SCREEN READERS HEAR EACH STEP
 const moveListPanel = document.getElementById("moveList"); // ITS OWN KEYS MOVE BETWEEN THE ROWS
+const analyzeLink = document.getElementById("replayAnalyze"); // A REPLAY'S POSITION ON THE ANALYSIS BOARD (HIDDEN THERE ITSELF)
 
 let positions = []; // replay/positions.js buildPositions()
 let index = 0; // THE POSITION ON THE BOARD, 0 = THE START
 let pending = null; // THE POSITION A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
+let stepHandler = null; // onStep
+let explorer = null; // THE OPENING EXPLORER OF A REPLAY (startReplay), THE ANALYSIS BOARD RUNS ITS OWN
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -49,6 +58,75 @@ export function startReplay(response) {
 		positions = [];
 		return showStatus("replay", t("This game's moves can't be replayed. Showing its final position."));
 	}
+	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
+	if (response.mode !== "cards") { // THE GAME'S OWN NEXT MOVE STEPS FORWARD, NO OTHER MOVE CAN BE PLAYED ON A REPLAY
+		explorer = startExplorer({
+			onPlay: function () { if (pending === null) { go(index + 1); } }, // A SECOND CLICK WHILE THE MOVE SLIDES WOULD SKIP THE NEXT ONE
+			canPlay: function (move, position) {
+				const next = positions[position.index + 1]?.move;
+				return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
+			},
+		});
+	}
+	startSteps(positions, positions.length - 1);
+	startReview(response);
+}
+
+/**
+ * @description The Review button of a replay (#91): the server reviews the game once, the page asks until it's made, then the moves get
+ * their labels & each step fills the bar & draws the engine's move (gameplay/review/index.js). Not for an aborted game, one with
+ * no moves or one too long to review (the server's MAX_REVIEW_PLIES). /replay/:gameId?review=1 starts it at once
+ * @param  {[object]} response [the game, from renderCanvas()]
+ */
+function startReview(response) {
+	const plies = positions.length - 1;
+	const asked = new URLSearchParams(window.location.search).get("review"); // HOME'S & THE MENU'S REVIEW LINKS
+	if (response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400) { // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
+		if (asked) { showStatus("replay", t("This game can't be reviewed")); }
+		return;
+	}
+	const box = document.getElementById("reviewBox");
+	const button = document.getElementById("replayReview");
+	let barOn = false;
+	const review = createReview({
+		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
+		setMoveLabels,
+		showEval: function (chance) {
+			if (!barOn) { useLocalEval(); barOn = true; } // THE BAR SHOWS THE REVIEW'S NUMBERS, THE SERVER ISN'T ASKED AGAIN
+			showLocalEval(Math.round(chance));
+		},
+		setArrow: function (arrow) { game.engineArrow = arrow; game.refresh = true; }, // THE ENGINE'S MOVE FROM THE POSITION SHOWN (draw/index.js drawAnnotations)
+		goToPly: go,
+		onStep,
+		currentPly: at,
+		t,
+		elements: {
+			button,
+			status: document.getElementById("reviewStatus"),
+			panel: document.getElementById("reviewPanel"),
+			graph: document.getElementById("reviewGraph"),
+			graphLine: document.getElementById("reviewGraphLine"),
+			graphCursor: document.getElementById("reviewGraphCursor"),
+			summary: document.getElementById("reviewSummary"),
+		},
+	});
+	box.hidden = false;
+	button.addEventListener("click", function () { // THE REVIEW IS 2D ONLY (THE ARROW IS DRAWN ON THE 2D BOARD): IN 3D THE SAME REPLAY OPENS IN 2D WITH IT STARTED
+		if (currentView() !== VIEWS.TWO_D) { return window.location.assign(`${window.location.pathname}?review=1`); }
+		review.start();
+	});
+	window.addEventListener("pagehide", review.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
+	if (asked) { review.start(); }
+}
+
+/**
+ * @description Starts the stepper on positions (what startReplay does once it has checked them, & the analysis board's line): the bar,
+ * its buttons, the keys & the move list's clicks, then the position at index
+ * @param  {[array]} stepPositions [replay/positions.js buildPositions()]
+ * @param  {[number]} start [the position shown first]
+ */
+export function startSteps(stepPositions, start) {
+	positions = stepPositions;
 	document.body.classList.add("replay"); // THE BAR'S STRIP: THE BOARD, TRAYS & MOVE LIST MOVE UP (css/style.css --replay-bar-height)
 	bar.hidden = false;
 	firstBtn.addEventListener("click", function () { go(0); });
@@ -58,7 +136,26 @@ export function startReplay(response) {
 	onReadOnlySlide(landStep); // A STEP'S SLIDE LANDED (gameplay/draw)
 	onMoveSelect(function (ply) { go(ply); }); // A MOVE IN THE LIST: THE POSITION AFTER IT
 	document.addEventListener("keydown", handleReplayKey, true); // CAPTURE: BEFORE THE PAGE'S LEFT & RIGHT MOVE THE FOCUS (pages/utils/nav.js)
-	show(positions.length - 1);
+	show(start);
+}
+
+/**
+ * @description New positions for the stepper (the analysis board played or loaded a line), showing index at once. A slide going stops
+ * @param  {[array]} stepPositions [replay/positions.js buildPositions()]
+ * @param  {[number]} i [the position shown]
+ */
+export function setLine(stepPositions, i) {
+	positions = stepPositions;
+	pending = null;
+	show(i);
+}
+
+/**
+ * @description Called at the end of every step, with the position on the board (the analysis board's turn & its listeners)
+ * @param  {[function]} handler [handler(i, positions[i])]
+ */
+export function onStep(handler) {
+	stepHandler = handler;
 }
 
 /* ---------------------------------------------------------------- */
@@ -111,6 +208,8 @@ function go(target, { repeat = false } = {}) {
 	if (plan.kind === "forward") { // THE MOVE SLIDES LIKE THE OPPONENT'S IN A GAME (knights hop), IT'S PLAYED WHEN IT LANDS
 		pending = from + 1;
 		game.moveObj = { from: plan.move.from, to: plan.move.to, promotion: plan.move.promotion };
+		game.stepSlide = true; // IT LANDS ON landStep, NOT AS A MOVE (moves/index.js landSlide)
+		game.opposingMove = true; // NOTHING IS PICKED UP WHILE IT SLIDES
 		return startSlide(plan.move.from, plan.move.to);
 	}
 	if (plan.kind === "back") { // THE MOVE SLIDES IN REVERSE, to -> from, FACING THE WAY IT DID BEFORE (KNIGHTS HOP BACKWARDS). THE POSITION BEFORE IT
@@ -122,6 +221,8 @@ function go(target, { repeat = false } = {}) {
 		}
 		pending = from - 1;
 		game.moveObj = { from: move.to, to: move.from, face: plan.face || undefined };
+		game.stepSlide = true;
+		game.opposingMove = true;
 		return startSlide(move.to, move.from);
 	}
 	pending = null;
@@ -150,6 +251,7 @@ function landStep() {
  * @param  {[number]} i [the position]
  */
 function show(i) {
+	game.stepSlide = false; // THE SLIDE LANDED, OR A JUMP WON
 	const { fen, facing, move } = positions[i];
 	showPosition({ fen, facing, lastMove: move ? [move.from, move.to] : null });
 	index = i;
@@ -160,4 +262,7 @@ function show(i) {
 	firstBtn.disabled = backBtn.disabled = i === 0;
 	forwardBtn.disabled = lastBtn.disabled = i === positions.length - 1;
 	if (focused?.disabled && bar.contains(focused)) { (i === 0 ? forwardBtn : backBtn).focus(); } // A BUTTON THAT JUST TURNED OFF WOULD DROP THE FOCUS TO THE PAGE
+	if (!analyzeLink.hidden) { analyzeLink.href = analysisLink(game.GAME_ID, i); }
+	explorer?.show({ fen, index: i, line: positions });
+	stepHandler?.(i, positions[i]);
 }

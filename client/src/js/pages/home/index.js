@@ -1,8 +1,8 @@
 /*
  *  index.js  --  chess frontend
  *	Home Page (/, signed in)
- *	Seven boxes: Play the AI (at a level & color), Play a friend (by username, with your color), Chess Cards (vs Card Guy at a
- *	level & color, 3D only), Invites (sent & received), the player's open games, their finished games & Friends.
+ *	The boxes: Play the AI (at a level & color), Play online, Puzzles, Play a friend (by username, with your color), Invites (sent &
+ *	received), the player's open games, their finished games & Friends. Chess Cards is on /experimental.
  *	A player has one AI game (a card game counts) & one friend game open at a time: each box shows its game's board & Continue
  *	current game, & starting another forfeits it (after a second press). Friend invites wait (PENDING) until the friend accepts
  *	them in Invites, a challenge link waits until someone opens it & joins, the socket redraws Play a friend & Invites when one
@@ -15,14 +15,17 @@
 /* ---------------------------------------------------------------- */
 import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
+import "../../../css/homeLayout.css"; // The redesign's grid, rail & boxes, after home.css so it wins
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
+const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
+applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
 const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
-const { newCardsGame } = require("../../gameplay/cards/api.js");
-const { hasWebGL } = require("../../gameplay/three/load.js"); // Chess Cards is 3D only
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
+const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Start's page
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
@@ -30,29 +33,27 @@ const {
 	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn,
 } = require("../utils/index.js");
 const {
-	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn,
+	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn, handleTimeChange,
 } = require("./invites.js");
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
+const { startOnline, showOnlineBox } = require("./online.js"); // Play online (#86)
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
+const RECENT_SHOWN = 5; // Recent games shown before "All recent games"
 const SEARCH_DELAY = 250; // ms after the last key before a player search, so a name typed quickly is one or two searches
 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
 const welcome = document.getElementById("welcome"); // "Welcome back, username"
 const playerRating = document.getElementById("playerRating"); // "Rating // 1520?", friend games change it
+const playerPuzzleRating = document.getElementById("playerPuzzleRating"); // "Puzzle rating // 1480?", puzzles change it
 const soloBox = document.getElementById("soloBox"); // Play the AI
 const optNewSoloBtn = document.getElementById("optNewSolo"); // Play the AI: Play AI, or New game while an AI game is open
 const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, filled from the server's levels
 const aiColorSelect = document.getElementById("aiColor"); // Alternate, random, white or black, Restart keeps it
 const aiFenInput = document.getElementById("aiFen"); // Start position (FEN), blank is the standard position, Restart keeps it
 const soloNote = document.getElementById("soloNote"); // New game: "This forfeits your current game"
-const cardsBox = document.getElementById("cardsBox"); // Chess Cards, its open game shows here (the same one at a time as an AI game)
-const optNewCardsBtn = document.getElementById("optNewCards"); // Chess Cards: Start, or New game while a card game is open
-const cardsLevelSelect = document.getElementById("cardsLevel"); // Card Guy's level, the same levels as the AI's
-const cardsColorSelect = document.getElementById("cardsColor"); // Alternate, random, white or black, Restart keeps it
-const cardsNote = document.getElementById("cardsNote"); // The forfeit warning, or why it can't start (no 3D)
 const friendBox = document.getElementById("friendBox"); // Play a friend
 const muliplayerForm = document.getElementById("muliplayerForm"); // Play a friend: username & Invite
 export const multiEmailInput = document.getElementById("enterMultiEmail");
@@ -62,6 +63,7 @@ export const multiEmailBtn = document.getElementById("enterMultiSubmit");
 export const friendColorSelect = document.getElementById("friendColor"); // The inviter's color, the invite shows it & rematches keep it
 export const friendTakebacksSelect = document.getElementById("friendTakebacks"); // The game's takeback setting, rematches keep it
 export const friendSpectatorsSelect = document.getElementById("friendSpectators"); // Whether signed-in players may watch the game, rematches keep it
+export const friendTimeSelect = document.getElementById("friendTime"); // The game's clock, it turns takebacks & time per move off
 export const friendDaysSelect = document.getElementById("friendDays"); // The game's time per move, rematches keep it
 export const friendFenInput = document.getElementById("friendFen"); // Start position (FEN) for the invite, blank is the standard position
 export const createChallengeBtn = document.getElementById("createChallenge"); // A link anyone signed in can open to play you, same settings
@@ -79,6 +81,12 @@ const loadingDiv = document.getElementById("loadingDiv"); // "Loading...", then 
 const gameList = document.getElementById("gameList");
 const noFinished = document.getElementById("noFinished"); // "Loading...", then "No finished games" if there are none
 const finishedList = document.getElementById("finishedList");
+const recentFoot = document.getElementById("recentFoot"); // Under Recent games: "5 of 20" & All recent games, more than 5 only
+const recentCount = document.getElementById("recentCount");
+const recentToggle = document.getElementById("recentToggle");
+const puzzleStartForm = document.getElementById("puzzleStart"); // Puzzles: the theme & Start
+const puzzleThemeSelect = document.getElementById("puzzleTheme");
+const puzzlesRating = document.getElementById("puzzlesRating"); // Puzzles: the puzzle rating, as in the head
 export const noFriends = document.getElementById("noFriends"); // Friends: "No friends yet"
 export const friendRequests = document.getElementById("friendRequests"); // "Bob wants to be friends", Accept & Decline
 export const sentRequests = document.getElementById("sentRequests"); // "Request sent to Bob // Waiting" & Cancel
@@ -94,31 +102,33 @@ const sessionCheck = auth.getUser(); // Starts checking the session now instead 
 export let PLAYER_ID;
 let CURRENT_GAME_ID = null; // The player's open AI game (one at a time)
 let confirmNewGame = false; // New game needs a second press while an AI game is open, it forfeits that one
-let confirmNewCards = false; // The same for Chess Cards' Start (a card game is the player's one open AI game too)
 export let FRIEND_GAME_ID = null; // The player's open friend game (one at a time)
 export let FRIEND_NAME = "Friend"; // Its opponent, for the forfeit warnings
 export let confirmAccept = null; // The invite whose Accept was pressed once while a friend game is open (same warning)
 let searchTimer = null; // The player search waiting for SEARCH_DELAY
 let searchTurn = 0; // A newer key press makes an older search's answer stale
 let homeDrawing = Promise.resolve(); // One redraw at a time (refreshHome)
+let recentExpanded = false; // All recent games was pressed, a redraw keeps it
 let SETTINGS = null; // The player's default start settings (the Settings page), the dropdowns start on them
 
 startLanguage(); // Before any text is set: the static HTML is translated once & the menu gets its language button
 startBoxNav();
+for (const [name, label] of THEMES) { puzzleThemeSelect.append(new Option(t(label), name)); } // Before its dropdown is built
 startDropdowns(); // Enter opens a dropdown, a script can't open a native <select> in Safari
 startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
-startGameLinks(); // Continue current game & Your games say Loading too
+startGameLinks(); // Continue current game & Open games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
-optNewCardsBtn.addEventListener("click", handleNewCardsGame);
-// A card game is 3D only
-if (cardsBlocked()) { optNewCardsBtn.disabled = true; cardsNote.innerText = t("Chess Cards needs 3D, which this device can't show."); }
 muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
 multiEmailInput.addEventListener("input", handlePlayerSearch);
 createChallengeBtn.addEventListener("click", handleCreateChallenge);
+friendTimeSelect.addEventListener("change", handleTimeChange); // A clock turns Takebacks & Time per move off
+handleTimeChange(); // A FORM THE BROWSER RESTORED WITH A CLOCK PICKED FIRES NO change
 copyChallengeBtn.addEventListener("click", handleCopyChallenge);
 cancelInviteBtn.addEventListener("click", handleCancelInvite);
 addFriendForm.addEventListener("submit", handleAddFriend);
+recentToggle.addEventListener("click", toggleRecentGames);
+puzzleStartForm.addEventListener("submit", handlePuzzleStart);
 
 startHome();
 
@@ -136,12 +146,12 @@ async function startHome() {
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
 	if (name) { welcome.innerText = t("Welcome back, {name}", { name }); }
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
-	if (sessionUser.username) { document.getElementById("menuProfile").href = `/u/${encodeURIComponent(sessionUser.username)}`; } // Until then the item goes to /settings, where a username is picked
-	// One GET /levels for both, Card Guy's by Elo only
-	const levelsLoaded = Promise.all([loadLevels(CHESS_URL, aiLevelSelect), loadLevels(CHESS_URL, cardsLevelSelect, false)]);
+	fillSiteBar(sessionUser); // Until a username is picked the item goes to /settings
+	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
 	const homeDrawn = refreshHome(true);
 	const settingsUsed = useSettings(levelsLoaded, homeDrawn);
 	watchGames(refreshHome); // Invites & friend games change without a reload
+	startOnline(); // Seeks on the socket watchGames just opened
 	startNotifyPrompt(document.getElementById("notifyPrompt")).catch(() => {}); // Not awaited: Home never waits on it, and without it Home is as before
 	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
 	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
@@ -169,8 +179,6 @@ async function useSettings(levelsLoaded, homeDrawn) {
 	if (!SETTINGS) { return; } // No row yet: the dropdowns keep their defaults
 	aiLevelSelect.value = `${SETTINGS.ai_level}`;
 	aiColorSelect.value = SETTINGS.ai_color;
-	cardsLevelSelect.value = `${SETTINGS.ai_level}`; // Card Guy starts on the AI's defaults, it has none of its own
-	cardsColorSelect.value = SETTINGS.ai_color;
 	friendColorSelect.value = SETTINGS.friend_color;
 }
 
@@ -195,10 +203,11 @@ async function drawHome(firstLoad) {
 		botLevels(CHESS_URL),
 	]);
 	if (firstLoad) { SETTINGS = gameData?.settings || null; } // Only on load, a redraw doesn't undo a pick
-	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); } // The account's language (emails & push) & this device's agree
+	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); syncTheme(gameData.settings.theme, saveTheme); } // The account's language (emails & push) & theme agree with this device's
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
+		showPuzzleRating(gameData?.puzzle_rating);
 		const friendGame = await openGame(gameData?.friend_game_id);
 		// Its board picture, drawn alongside the rest
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
@@ -206,6 +215,7 @@ async function drawHome(firstLoad) {
 		listFinishedGames(gameData, levels);
 		loadInvites(gameData);
 		loadFriends(friendData);
+		showOnlineBox(friendGame);
 		await loadFriendBox(gameData, friendGame);
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
@@ -218,6 +228,15 @@ async function drawHome(firstLoad) {
  */
 function saveLanguage(code) {
 	return request(`${USER_URL}/settings/language`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: code }) });
+}
+
+/**
+ * @description Saves the account's theme, so a new device opens in it (syncTheme calls it)
+ * @param  {[string]} id [a theme id listed in THEMES]
+ * @return {[object]} response [a promise of PUT /api/user/settings/theme's answer]
+ */
+function saveTheme(id) {
+	return request(`${USER_URL}/settings/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: id }) });
 }
 
 /**
@@ -242,6 +261,28 @@ function showRating(rating) {
 		? t("Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't", { games: rating.rated_games })
 		: t("Friend games change it, AI games don't");
 	playerRating.hidden = false;
+}
+
+/**
+ * @description Shows the player's puzzle rating under the rating, with a ? while it's provisional, once they've tried a puzzle
+ * @param  {[object]} rating [{ rating, provisional, attempts }, left out or no attempts = nothing shown]
+ */
+function showPuzzleRating(rating) {
+	if (!rating?.attempts) { return; }
+	playerPuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	puzzlesRating.textContent = playerPuzzleRating.textContent; // The Puzzles box says it too
+	playerPuzzleRating.hidden = false;
+	puzzlesRating.hidden = false;
+}
+
+/**
+ * @description Puzzles' Start: the puzzles page, on the picked theme
+ * @param  {[object]} e [the form's submit]
+ */
+function handlePuzzleStart(e) {
+	e.preventDefault();
+	if (e.submitter) { startLoading(e.submitter); } // Enter in the list has no button
+	goToPage(puzzlesHref(puzzleThemeSelect.value));
 }
 
 /**
@@ -292,7 +333,7 @@ function listGames(gameData, levels) {
 }
 
 /**
- * @description How a game's opponent reads in Your games & Finished games: "Chess Cards" (always vs Card Guy), the AI level's bot
+ * @description How a game's opponent reads in Open games & Recent games: "Chess Cards" (always vs Card Guy), the AI level's bot
  * or the friend
  * @param  {[object]} game [one of GET /api/chess/user/:userId's game lists]
  * @param  {[object]} levels [GET /levels, botLevels()]
@@ -324,15 +365,47 @@ function listFinishedGames(gameData, levels) {
 		// Step through it. A card game opens on its final board, the replay doesn't know the cards
 		gameLink.href = game.mode === "cards" ? `/play/${encodeURIComponent(game.game_id)}` : `/replay/${encodeURIComponent(game.game_id)}`;
 		gameLink.innerHTML = `<span class="label"></span><span class="spec gameInfo"></span>`;
-		gameLink.querySelector(".label").innerText = game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
+		gameLink.querySelector(".label").innerText = game.reason == "abort" ? t("Aborted") : game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
+		if (game.mode !== "cards" && game.reason != "abort") { // THE GAME'S REVIEW, ON ITS REPLAY (#91)
+			const reviewLink = document.createElement("a");
+			reviewLink.className = "reviewLink";
+			reviewLink.href = `${gameLink.href}?review=1`;
+			reviewLink.innerText = t("Review");
+			reviewLink.setAttribute("aria-label", t("Review the game against {opponent}", { opponent }));
+			listElement.append(reviewLink);
+		}
 		return listElement;
 	});
 	finishedList.replaceChildren(...rows); // Built first, then swapped in one step, as in listGames
+	showRecentRows(rows, recentExpanded);
 	noFinished.hidden = games.length > 0;
 	if (!games.length) { noFinished.innerText = t("No finished games yet. They show up here when a game ends."); }
+}
+
+/**
+ * @description Recent games shows RECENT_SHOWN rows, or all of them after All recent games. The foot ("5 of 20" & the button)
+ * shows only when there are more
+ * @param  {[array]} rows [the list's <li>s]
+ * @param  {[boolean]} expanded [true: all of them]
+ */
+function showRecentRows(rows, expanded) {
+	rows.forEach(function (row, i) { row.hidden = !expanded && i >= RECENT_SHOWN; });
+	recentFoot.hidden = rows.length <= RECENT_SHOWN;
+	recentToggle.setAttribute("aria-expanded", String(expanded)); // A SCREEN READER HEARS THE LIST OPEN
+	if (recentFoot.hidden) { return; }
+	recentCount.textContent = t("{shown} of {total}", { shown: expanded ? rows.length : RECENT_SHOWN, total: rows.length });
+	recentToggle.textContent = expanded ? t("Fewer recent games") : t("All recent games");
+}
+
+/**
+ * @description All recent games & Fewer recent games
+ */
+function toggleRecentGames() {
+	recentExpanded = !recentExpanded;
+	showRecentRows([...finishedList.children], recentExpanded);
 }
 
 /**
@@ -342,6 +415,7 @@ function listFinishedGames(gameData, levels) {
  * @return {[string]} text [" // ..." or ""]
  */
 function reasonText(reason) {
+	if (reason == "abort") { return ""; } // THE LABEL ALREADY SAYS ABORTED
 	const text = reasonLine(reason) || (reason && t(reason, {}, "reason")); // A raw word too ("forfeit|reason" in home.json)
 	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }
@@ -352,19 +426,17 @@ function reasonText(reason) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The player's open AI game: its board & Continue current game go in Play the AI, & Play AI becomes New game.
- * A Chess Cards game goes in its own box the same way (it's the player's one open AI game: starting either kind forfeits it,
- * both buttons ask first)
+ * A Chess Cards game is shown on /experimental, but it's the player's one open AI game too: New game still asks first, & says so
  * @param  {[string]} gameId [ai_game_id from the server]
  */
 async function loadCurrentGame(gameId) {
 	const game = await openGame(gameId);
 	if (!game) { return; } // Ended since, Play AI stays as it is
 	CURRENT_GAME_ID = gameId;
-	const cards = game.mode === "cards";
-	const button = cards ? optNewCardsBtn : optNewSoloBtn;
-	button.innerText = t("New game");
-	button.classList.replace("btnCream", "btnLine");
-	await showCurrentGame(cards ? cardsBox : soloBox, game, `/play/${encodeURIComponent(gameId)}`);
+	optNewSoloBtn.innerText = t("New game");
+	optNewSoloBtn.classList.replace("btnCream", "btnLine");
+	if (game.mode === "cards") { soloNote.innerText = t("Your Chess Cards game is open. A new game here forfeits it."); return; }
+	await showCurrentGame(soloBox, game, `/play/${encodeURIComponent(gameId)}`);
 }
 
 
@@ -392,7 +464,7 @@ async function handleNewSoloGame(e) {
 		stopLoading();
 		return soloNote.innerText = tm(response.message);
 	}
-	// The forfeit failed: nothing was created (as in handleNewCardsGame)
+	// The forfeit failed: nothing was created (as in Chess Cards' Start, /experimental)
 	if (response?.status == 503) { stopLoading(); return soloNote.innerText = confirmNewGame ? t("Your other game couldn't be closed. Try again.") : t("A new game couldn't be started. Try again."); }
 	if (response?.status == 409 && response.game_id) { // An AI game opened since (another tab): show it instead
 		stopLoading();
@@ -404,60 +476,6 @@ async function handleNewSoloGame(e) {
 		return console.log(response);
 	}
 	goToPage(`/play/${response.game_id}`); // Once the images are in
-}
-
-
-/* ---------------------------------------------------------------- */
-// Chess Cards
-/* ---------------------------------------------------------------- */
-/**
- * @description New Chess Cards game vs Card Guy at the picked level & color, then opens it (Restart keeps both). The same flow
- * as Play AI: while an AI or card game is open the first press says it'll be forfeited, the second starts the new game, & one
- * opened since (another tab) is shown instead. Off where 3D isn't available (cardsBlocked). A 503 (the open game couldn't be
- * forfeited) creates nothing & says so
- */
-async function handleNewCardsGame(e) {
-	e.preventDefault();
-	e.stopPropagation();
-	if (CURRENT_GAME_ID && !confirmNewCards) { // First press
-		confirmNewCards = true;
-		optNewCardsBtn.innerText = t("Forfeit & start");
-		return cardsNote.innerText = t("This forfeits your current game. Press again to start a new one.");
-	}
-	startLoading(optNewCardsBtn); // "Loading" & the fill, one game per press
-	cardsNote.innerText = "";
-	// The server makes the id & picks the sides
-	const response = await newCardsGame(CHESS_URL, cardsColorSelect.value, cardsLevelSelect.value, confirmNewCards);
-	if (response?.status === 400 || response?.status === 429) { // Too many new games: nothing was forfeited
-		stopLoading();
-		return cardsNote.innerText = tm(response.message);
-	}
-	// The forfeit failed: nothing was created, press again. With no replace asked it's the server's own 503 (the data service is down)
-	if (response?.status === 503) {
-		stopLoading();
-		return cardsNote.innerText = confirmNewCards
-			? t("Your other game couldn't be closed. Try again.")
-			: t("A new game couldn't be started. Try again.");
-	}
-	if (response?.status === 409 && response.game_id) { // An AI or card game opened since (another tab): show it instead
-		stopLoading();
-		cardsNote.innerText = t("You already have an AI or Chess Cards game open");
-		return loadCurrentGame(response.game_id);
-	}
-	if (response?.status !== 200) {
-		stopLoading();
-		return console.log(response);
-	}
-	goToPage(`/play/${response.game_id}`); // Once the images are in, the play page opens it by its mode
-}
-
-/**
- * @description Chess Cards is 3D only: off with no WebGL, & on a touch-first device, where the play page has no 3D (the renderer's
- * can3D() uses the same media query; the renderer stays out of Home's bundle)
- * @return {[boolean]} blocked
- */
-function cardsBlocked() {
-	return !hasWebGL() || window.matchMedia("(pointer: coarse)").matches;
 }
 
 
@@ -507,7 +525,7 @@ async function showPlayers(prefix, turn) {
 	const response = await searchPlayers(USER_URL, prefix);
 	if (turn != searchTurn) { return; }
 	if (response?.status == 429) { return playerSearchNote.innerText = tm(response.message); }
-	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players, try again"); }
+	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players. Try again"); }
 	if (!response.usernames.length) { return playerSearchNote.innerText = t("No players found"); }
 	playerResults.replaceChildren(...response.usernames.map(playerResult));
 	playerResults.hidden = false;
@@ -570,7 +588,7 @@ export async function handleAccept(e, gameId, acceptBtn) {
 		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = t("Accept")); // One warning at a time
 		confirmAccept = gameId;
 		acceptBtn.innerText = t("Forfeit & accept");
-		return inviteNote.innerText = t("This forfeits your game vs {name}, they win. Press again to accept.", { name: FRIEND_NAME });
+		return inviteNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to accept.", { name: FRIEND_NAME });
 	}
 	startLoading(acceptBtn); // "Loading" & the fill, one game per press
 	inviteNote.innerText = "";
@@ -580,8 +598,8 @@ export async function handleAccept(e, gameId, acceptBtn) {
 	await refreshHome(); // The invite or the open game changed since
 	if (response?.status == 409 && response.game_id) { inviteNote.innerText = t("You already have a friend game open"); }
 	else if (response?.message == "They're in another game now") { // The server's English, as it came
-		inviteNote.innerText = t("They're in another game now, the invite was removed");
+		inviteNote.innerText = t("They're in another game now, so the invite was removed");
 	}
 	else if (response?.message == "Invite not found") { inviteNote.innerText = t("That invite was cancelled"); }
-	else { inviteNote.innerText = t("Couldn't accept, try again"); }
+	else { inviteNote.innerText = t("Couldn't accept. Try again"); }
 }

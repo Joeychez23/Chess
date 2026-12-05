@@ -21,7 +21,8 @@ let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 const failingWrites = new Set(); // failTransactionWrite()
 const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
-const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id" }; // HASH KEYS, MATCH terraform/modules/dynamodb
+const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id", puzzle_db: "pk" }; // HASH KEYS, MATCH terraform/modules/dynamodb
+const RANGES = { puzzle_db: "sk" }; // RANGE KEYS (S), MATCH terraform/modules/dynamodb. SUCH A TABLE'S ITEMS ARE STORED (& peek'd) AS "<hash>/<range>"
 const INDEXES = { // MATCH terraform/modules/dynamodb
 	"username-search": { table: "user_db", hash: "search_group", range: "search_name" },
 	"rating-board": { table: "user_db", hash: "board", range: "rating", number: true }, // number: THE RANGE KEY IS N, SORTED AS A NUMBER
@@ -147,7 +148,7 @@ function table(name) {
 }
 
 function keyOf(tableName, key) {
-	return key[KEYS[tableName]].S;
+	return RANGES[tableName] ? `${key[KEYS[tableName]].S}/${key[RANGES[tableName]].S}` : key[KEYS[tableName]].S;
 }
 
 /**
@@ -175,7 +176,7 @@ async function getItem({ TableName, Key, ConsistentRead }) {
 }
 
 async function putItem({ TableName, Item, ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues }) {
-	const key = Item[KEYS[TableName]].S;
+	const key = keyOf(TableName, Item);
 	check(table(TableName).get(key), ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues);
 	writeItem(TableName, key, structuredClone(Item));
 	return {};
@@ -239,23 +240,22 @@ function project(item, { ProjectionExpression, ExpressionAttributeNames = {} }) 
 }
 
 /**
- * @description A query on an index, with a key condition of "hash = :value", optionally "AND begins_with(range, :prefix)" or "AND range <= :value"
- * (either key may be a #name). Items without both keys aren't in the index (sparse),
+ * @description A query on an index, or with no IndexName on a table with a range key, with a key condition of "hash = :value",
+ * optionally "AND begins_with(range, :prefix)", "AND range <= :value" or "AND range >= :value" (either key may be a #name). Items without both keys aren't in the index (sparse),
  * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false
  */
 async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
-	const index = INDEXES[IndexName];
-	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) <= (:\w+)))?$/);
-	const [hash, prefixRange, atMostRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
-	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (atMostRange && atMostRange != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
+	const index = IndexName ? INDEXES[IndexName] : RANGES[TableName] && { table: TableName, hash: KEYS[TableName], range: RANGES[TableName] };
+	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) (<=|>=) (:\w+)))?$/);
+	const [hash, prefixRange, comparedRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
+	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (comparedRange && comparedRange != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
 	const rangeOf = (item) => (index.number ? Number(item[index.range].N) : item[index.range].S);
 	const matches = [...table(TableName).values()]
 		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
-		.filter((item) => !atMostRange || rangeOf(item) <= Number(ExpressionAttributeValues[condition[6]].N))
+		.filter((item) => !comparedRange || compare(item[index.range], condition[6], ExpressionAttributeValues[condition[7]]))
 		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1))
 		.slice(0, Limit);
-	const fields = ProjectionExpression.split(",").map((part) => part.trim());
-	const Items = matches.map((item) => Object.fromEntries(fields.filter((field) => item[field]).map((field) => [field, structuredClone(item[field])])));
+	const Items = matches.map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
 	return { Items, Count: Items.length };
 }
 
@@ -274,7 +274,7 @@ async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames 
 async function transactWriteItems({ TransactItems }) {
 	const writes = TransactItems.map((transactItem) => {
 		const [type, params] = Object.entries(transactItem)[0]; // Put, Update OR Delete
-		const key = type == "Put" ? params.Item[KEYS[params.TableName]].S : keyOf(params.TableName, params.Key);
+		const key = keyOf(params.TableName, type == "Put" ? params.Item : params.Key);
 		return { type, params, key };
 	});
 	if (new Set(writes.map((write) => `${write.params.TableName}/${write.key}`)).size != writes.length) { // DYNAMODB REFUSES TWO WRITES TO ONE ITEM

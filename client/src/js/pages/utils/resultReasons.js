@@ -12,6 +12,7 @@ export const RESULT_REASONS = {
 	"threefold repetition": "by threefold repetition",
 	"agreement": "by agreement",
 	"timeout": "on time",
+	"abort": "Game aborted", // A MATCHED ONLINE GAME WITHOUT ITS FIRST MOVES: THE WHOLE RESULT, THE MENU SHOWS IT AS THE TITLE (endGame.js showResult)
 	"king": "by taking the King", // CHESS CARDS
 	"repetition": "by threefold repetition",
 	"fifty": "by the fifty-move rule",

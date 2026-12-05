@@ -26,7 +26,7 @@ function load(answer, search = `?t=${TOKEN}`) {
 	const window = { location: { search, href: `https://chess.example/unsubscribe${search}` } };
 	const utils = { startNav() {}, showPageWhenDrawn() {} };
 	const i18n = { t, startLanguage() {} }; // THE LANGUAGE NEEDS NO SIGN IN
-	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : assert.fail(`unexpected require ${name}`);
+	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : /themes\/index\.js$/.test(name) ? { applySiteTheme() {} } : assert.fail(`unexpected require ${name}`);
 	const code = source.replace(/^import .*$/gm, "");
 	new Function("require", "document", "window", "fetch", code)(fakeRequire, document, window, fetch);
 	const button = Object.values(elements).find((e) => e.listeners.click);
@@ -62,7 +62,7 @@ test("it shows no token and no name on the page", async () => {
 	const page = load(200);
 	await page.button.listeners.click({ preventDefault() {} });
 	assert.ok(page.written.every((text) => !String(text).includes(TOKEN) && !String(text).includes("cGxheWVyMQ")));
-	assert.doesNotMatch(html, /<%=(?! process\.env\.CHESS_ASSETS_URL %>)/); // NO TEMPLATE SLOT BUT THE ASSETS URL
+	assert.doesNotMatch(html, /<%=(?! process\.env\.CHESS_ASSETS_URL %>| siteBar\(\{ signedIn, current \}\) %>| siteMenuFoot\(\{ signedIn \}\) %>)/); // NO TEMPLATE SLOT BUT THE ASSETS URL & THE BUILD-TIME SITE BAR AND MENU FOOT
 	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
 });
 

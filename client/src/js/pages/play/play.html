@@ -12,7 +12,7 @@
 	<meta name="theme-color" content="#220B00" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap" crossorigin> <!-- CORS: A COEP require-corp PAGE (/analysis, #146) BLOCKS A no-cors CROSS-ORIGIN STYLESHEET -->
 	<title>Chess</title>
 	<style> /* IN THE PAGE, NOT style.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* FROM HOME: ONE FADE FROM HOME INTO THE GAME (home.html & guest.html OPT IN TOO) */
@@ -38,11 +38,16 @@
 		<div id="resultDisplay">Chess</div>
 		<p id="resultReason" hidden></p>
 		<p id="ratingDisplay" hidden></p>
+		<div id="menuTabs" role="tablist" aria-label="Menu" hidden> <!-- PHONES: SHOWN WHEN THE MOVE LIST PANEL HAS NO ROOM, THE FIRST TAB READS Moves, Analysis OR Puzzle (gameplay/menu/tabs.js) -->
+			<button id="menuPanelTab" type="button" role="tab" aria-selected="true" aria-controls="moveList">Moves</button>
+			<button id="menuListTab" type="button" role="tab" aria-selected="false" aria-controls="menuButtonList">Menu</button>
+		</div>
 		<div id="menuButtonList"> <!-- data-chess-only: HIDDEN IN A CHESS CARDS GAME (gameplay/cards/flow.js), THE MONITOR'S ACTIONS FOLLOW THE MENU -->
-			<ul role="group" aria-label="Current game">
+			<ul role="group" aria-label="Current game" class="menuGame"> <!-- EACH li.menuGroupName IS THE VISIBLE GROUP NAME, aria-hidden: THE ul'S aria-label ALREADY NAMES IT FOR SCREEN READERS -->
+				<li class="menuGroupName" aria-hidden="true">This game</li>
 				<li><button class="menuButton" id="optResume">Resume</button></li>
 			</ul>
-			<ul role="group" aria-label="Game actions">
+			<ul role="group" aria-label="Game actions" class="menuActions">
 				<li hidden data-chess-only><button class="menuButton" id="optHint">Hint</button></li> <!-- AI GAMES WHILE THEY'RE GOING -->
 				<li hidden data-chess-only><button class="menuButton" id="optTakeback">Takeback</button></li> <!-- WHILE THE GAME IS GOING, FRIEND GAMES WITH TAKEBACKS LEFT -->
 				<li hidden data-chess-only><button class="menuButton" id="optDraw">Offer Draw</button></li> <!-- WHILE THE GAME IS GOING -->
@@ -50,7 +55,8 @@
 				<li hidden data-chess-only><button class="menuButton" id="optChat">Chat<span id="optChatUnread"></span></button></li> <!-- FRIEND GAMES WITH CHAT, WHEN THE MOVE LIST PANEL HAS NO ROOM OR IS ON THE 3D MONITOR: OPENS THE CHAT AS A SHEET (gameplay/chat/index.js) -->
 				<li hidden><button class="menuButton" id="optMonitor">Monitor</button></li> <!-- 3D: ZOOMS IN TO THE ROOM'S MONITOR, SHOWN WHILE IT'S UP (gameplay/monitor/index.js) -->
 			</ul>
-			<ul role="group" aria-label="View">
+			<ul role="group" aria-label="View" class="menuView">
+				<li class="menuGroupName" aria-hidden="true">View</li>
 				<li><button class="menuButton" id="optSound">Turn Sound: Off</button></li>
 				<li><button class="menuButton" id="optFlip">Flip Board</button></li>
 				<li data-chess-only><button class="menuButton" id="optView">View: 3D</button></li>
@@ -61,28 +67,38 @@
 				<li data-chess-only><button class="menuButton" id="optPgn">Download PGN</button></li>
 				<li hidden data-chess-only><button class="menuButton" id="optWatchLink">Copy Watch Link</button></li> <!-- A PLAYER'S FRIEND GAME THAT CAN BE WATCHED: COPIES /watch/:gameId (gameplay/menu/index.js) -->
 			</ul>
-			<ul role="group" aria-label="End the game">
+			<ul role="group" aria-label="End the game" class="menuEnd">
+				<li class="menuGroupName" aria-hidden="true">End the game</li>
 				<li><button class="menuButton" id="optRestart">Restart</button></li>
 				<li hidden><button class="menuButton" id="optCancelRematch">Cancel</button></li>
+				<li hidden data-chess-only><a class="menuButton" id="optReview" href="/">Review</a></li> <!-- THE SAME PLAYERS: /replay/:gameId?review=1, THE GAME'S REVIEW (#91) -->
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
-			<ul role="group" aria-label="Navigation">
+			<ul role="group" aria-label="Navigation" class="menuNav">
+				<li class="menuGroupName" aria-hidden="true">Go to</li>
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
+				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
-			<ul role="group" aria-label="Account">
+			<ul role="group" aria-label="Account" class="menuAccount">
 				<li><button class="menuButton" id="optExit">Exit</button></li>
 			</ul>
-			<ul role="group" aria-label="Legal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
+			<ul role="group" aria-label="Legal" class="menuLegal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
 				<li><a class="menuButton" href="/privacy" target="_blank" rel="noopener">Privacy</a></li>
 				<li><a class="menuButton" href="/terms" target="_blank" rel="noopener">Terms</a></li>
+				<li><a class="menuButton" href="/licenses" target="_blank" rel="noopener">Licenses</a></li>
 			</ul>
+			<p id="menuKeys">Esc or the X closes it, the game goes on underneath</p>
 		</div>
 	</nav>
 
 	<p id="gameStatus" role="status"></p> <!-- REFUSED MOVES & CONNECTION PROBLEMS (gameplay/status/index.js) -->
 	<p id="moveDeadline"></p> <!-- FRIEND GAMES WITH A TIME LIMIT: THE TIME LEFT, NOT A LIVE REGION: IT CHANGES EVERY MINUTE (gameplay/menu/index.js) -->
+	<p id="clockTop" class="clock" role="timer" aria-label="Their clock" hidden></p> <!-- A FRIEND GAME WITH A TIME CONTROL: THE CLOCK AT THE TOP OF THE BOARD, NOT A LIVE REGION: IT TICKS EVERY TENTH (gameplay/clock/index.js) -->
+	<p id="clockBottom" class="clock" role="timer" aria-label="Your clock" hidden></p> <!-- THE BOTTOM SIDE'S CLOCK (game.viewColor) -->
+	<p id="clockTopName" class="clockName" translate="no" hidden></p> <!-- THE NAME & RATING BY THE TOP CLOCK, "Bob 1480?" (setClockNames) -->
+	<p id="clockBottomName" class="clockName" translate="no" hidden></p> <!-- BY THE BOTTOM CLOCK, "You 1520?" -->
 	<p id="resultAnnouncement" role="status"></p> <!-- SCREEN READERS ONLY: THE RESULT WHEN A GAME ENDS (gameplay/menu/index.js) -->
 	<p id="monitorAnnouncement" role="status"></p> <!-- SCREEN READERS ONLY: THE 3D ROOM'S MONITOR, ITS CHANNEL, WHAT IT SHOWS, ITS FOCUSED BUTTON & THE BANNER (gameplay/monitor/index.js) -->
 	<div id="monitorFocus" role="application" tabindex="-1" aria-label="Monitor" aria-describedby="monitorAnnouncement" hidden></div> <!-- THE FOCUS WHILE ZOOMED ON THE MONITOR, SO ITS KEYS REACH IT (gameplay/monitor/index.js) -->
@@ -112,6 +128,35 @@
 	<div id="evalBar" role="img" aria-label="Evaluation" hidden><div id="evalBarFill"></div></div> <!-- BESIDE THE BOARD, TURNED ON FROM THE MENU (gameplay/analysis/index.js) -->
 
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
+		<header id="panelHead"><h2 id="panelTitle" hidden></h2><p id="panelOpening" hidden></p></header> <!-- THE PANEL'S NAME & THE OPENING (gameplay/movelist/index.js setPanelTitle) -->
+		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
+			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
+				<p id="engineScore" aria-live="off"></p>
+				<button id="engineToggle" type="button">Stop</button>
+				<p id="engineDepth"></p>
+				<p id="engineLimitHead"><label id="engineLimitLabel" for="engineLimit">Max depth</label> <output id="engineLimitValue" for="engineLimit">20</output></p>
+				<div id="engineLimitRow"> <!-- THE SLIDER'S RAIL HOLDS THE METER: A WASH UP TO THE THUMB, THE GOLD FILL IS DEPTH / MAX DEPTH (enginePanel.js) -->
+					<span id="engineMeter" hidden><i></i></span>
+					<input id="engineLimit" type="range" min="10" max="30" step="1" value="20"> <!-- THE FIRST GO STARTS AT 20 (engine/uci.js DEFAULT_DEPTH); THE LAST PICK IS SAVED (enginePanel.js) -->
+					<p id="engineLimitStops" aria-hidden="true"><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span></p>
+				</div>
+				<ol id="engineLines" aria-label="Engine lines">
+					<li><button type="button" class="engineLine" hidden><span class="lineScore"></span> <span class="lineMoves"></span></button></li>
+					<li><button type="button" class="engineLine" hidden><span class="lineScore"></span> <span class="lineMoves"></span></button></li>
+					<li><button type="button" class="engineLine" hidden><span class="lineScore"></span> <span class="lineMoves"></span></button></li>
+				</ol>
+			</div>
+		</section>
+		<section id="puzzlePanel" hidden> <!-- /puzzles ONLY (gameplay/puzzle/index.js), ALL TEXT BY textContent -->
+			<p id="puzzleStatus" role="status" tabindex="-1"></p> <!-- TAKES FOCUS WHEN A FOCUSED BUTTON HIDES ITSELF -->
+			<p id="puzzleRating" aria-live="polite" aria-atomic="true"><span id="puzzleRatingLabel" hidden>Your puzzle rating</span> <b id="puzzleRatingValue"></b> <em id="puzzleRatingChange"></em></p> <!-- THE RATING CHANGE IS READ OUT -->
+			<p id="puzzleInfo"></p>
+			<button id="puzzleShow" type="button" hidden>See the move</button>
+			<button id="puzzleNext" type="button" hidden>Next puzzle</button>
+			<label for="puzzleTheme">Theme</label>
+			<select id="puzzleTheme"></select>
+			<a id="puzzleSource" rel="noopener noreferrer" target="_blank" hidden><span>The game on Lichess</span><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+		</section>
 		<div id="moveListTabs">
 			<div id="moveListTablist" role="tablist" aria-label="Moves and chat">
 				<button id="moveListToggle" type="button" role="tab" aria-selected="true" aria-controls="moveListRows" aria-expanded="true">Moves</button> <!-- THE MOVES TAB, IT KEEPS THE COLLAPSE -->
@@ -138,6 +183,25 @@
 				<button id="chatSend" type="submit">Send</button>
 			</form>
 		</div>
+		<details id="explorerBox" hidden> <!-- /analysis & /replay: THE OPENING EXPLORER (#93, gameplay/explorer/index.js), ALL TEXT BY textContent -->
+			<summary>Opening explorer</summary>
+			<div id="explorerDbs" role="group" aria-label="Database">
+				<button id="explorerLichess" type="button" aria-pressed="true" translate="no">Lichess</button>
+				<button id="explorerMasters" type="button" aria-pressed="false">Masters</button>
+			</div>
+			<p id="explorerOpening" hidden></p> <!-- "B90 Sicilian Defense: Najdorf Variation" -->
+			<p id="explorerStatus" aria-live="polite"></p> <!-- "Loading…", "No games", OR WHY IT COULDN'T BE ASKED -->
+			<ol id="explorerRows" aria-label="Moves played here"></ol> <!-- A MOVE, ITS GAMES & ITS WHITE / DRAW / BLACK BAR -->
+			<p id="explorerCredit">Opening data from <a href="https://lichess.org" rel="noopener noreferrer" target="_blank" translate="no">Lichess</a></p>
+		</details>
+		<details id="analysisLoadBox" hidden> <!-- /analysis ONLY: PASTE A POSITION OR A GAME (gameplay/freeboard/index.js), OPEN OR CLOSED IS KEPT (gameplay/movelist/folds.js) -->
+			<summary>Load FEN or PGN</summary>
+			<form id="analysisLoad">
+				<textarea id="analysisInput" aria-label="FEN or PGN" aria-describedby="analysisLoadMessage" rows="3" maxlength="20000" spellcheck="false"></textarea>
+				<button id="analysisLoadBtn" type="submit">Load</button>
+				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
+			</form>
+		</details>
 	</section>
 
 	<dialog id="chatReport" aria-labelledby="chatReportTitle"> <!-- REPORT A MESSAGE OR THE PLAYER (gameplay/chat/index.js) -->
@@ -174,6 +238,23 @@
 		<p id="replayMove" aria-live="polite" data-i18n-context="replay">Start</p> <!-- "12... Nxe4" -->
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
+		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
+	</div>
+
+	<div id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), ABOVE THE BAR (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
+		<button id="replayReview" type="button">Review</button>
+		<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
+		<div id="reviewPanel" role="region" aria-label="Review" tabindex="-1" hidden>
+			<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
+				<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
+				<polyline id="reviewGraphLine" fill="none"></polyline>
+				<line id="reviewGraphCursor"></line>
+			</svg>
+			<table>
+				<thead><tr><td></td><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+				<tbody id="reviewSummary"></tbody> <!-- ACCURACY, INACCURACIES, MISTAKES & BLUNDERS -->
+			</table>
+		</div>
 	</div>
 
 	<main id="main"></main>

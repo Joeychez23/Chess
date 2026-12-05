@@ -23,173 +23,224 @@
 		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
 			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
 		}
-		html { background-color: #0c2a1f; } /* THE PAGE'S GREEN FROM THE FIRST PAINT, NOT WHITE */
+		html { background-color: #0c2a1f; color: #ecd9b4; } /* THE PAGE'S GREEN & CREAM TEXT FROM THE FIRST PAINT, NOT BLACK ON WHITE */
 	</style>
 </head>
 
 <body id="body">
-	<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+	<%= siteBar({ signedIn, current }) %>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Home</div>
 		<div id="menuButtonList">
 			<ul role="group" aria-label="On this page">
 				<li><a class="menuButton" href="#invites">Invites</a></li>
-				<li><a class="menuButton" href="#games">Your games</a></li>
-				<li><a class="menuButton" href="#finished">Finished games</a></li>
+				<li><a class="menuButton" href="#games">Open games</a></li>
+				<li><a class="menuButton" href="#finished">Recent games</a></li>
 				<li><a class="menuButton" href="#friends">Friends</a></li>
-			</ul>
-			<ul role="group" aria-label="Navigation">
-				<li><a class="menuButton" id="menuProfile" href="/settings">Profile</a></li>
-				<li><a class="menuButton" href="/leaderboard">Leaderboard</a></li>
-				<li><a class="menuButton" href="/live">Live Games</a></li>
-				<li><a class="menuButton" href="/settings">Settings</a></li>
 			</ul>
 			<ul role="group" aria-label="Account">
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
-				<li><button class="menuButton logoutBtn" type="button">Logout</button></li>
+				<li><button class="menuButton logoutBtn" type="button">Sign out</button></li>
 			</ul>
-			<ul role="group" aria-label="Legal">
+			<ul role="group" aria-label="Legal" class="menuLegal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
+				<li><a class="menuButton" href="/licenses">Licenses</a></li>
 			</ul>
+			<%= siteMenuFoot({ signedIn }) %>
 		</div>
 	</nav>
 
-	<main class="page">
-		<section class="hero">
+	<main class="page" id="content">
+		<div class="homeHead">
 			<div class="heroText">
-				<p class="spec" id="signedInAs">Signed in</p>
 				<h1 class="title" id="welcome">Welcome back</h1>
 				<p class="lead">Start a new game, or pick up one you left.</p>
+			</div>
+			<div class="homeFacts">
 				<p class="spec" id="playerRating" hidden></p>
+				<p class="spec" id="playerPuzzleRating" hidden></p>
+				<p class="spec" id="signedInAs">Signed in</p>
 			</div>
-			<figure class="heroImage">
-				<img src="<%= process.env.CHESS_ASSETS_URL %>/images/home/board.webp" width="1300" height="1080" alt="The chess board at the start of a game: ivory and black pieces with gold trim on a walnut and maple board">
-			</figure>
-		</section>
+		</div>
 
-		<section class="boxes" aria-label="Games">
-			<div class="box boxBaize" id="soloBox">
-				<div class="boxHead"><h2 class="label">Play the AI</h2><span class="spec">No. 01</span></div>
-				<p class="boxText">Levels every 100 Elo, from about 600 up to full-strength Stockfish. Pick a level and a color, and paste a FEN to start from a set position. Restart keeps them all.</p>
-				<figure class="boardPicture" hidden>
-					<canvas role="img" aria-label="The board of your current AI game"></canvas>
-					<figcaption class="spec"></figcaption>
-				</figure>
-				<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
-				<div class="field fieldStack boxBottom">
-					<select id="aiLevel" aria-label="AI level"></select>
-					<select id="aiColor" aria-label="Your color">
-						<option value="alternate" selected>Alternate colors</option>
-						<option value="random">Random color</option>
-						<option value="w">Play white</option>
-						<option value="b">Play black</option>
-					</select>
-					<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="aiFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
-					<button class="btn btnCream" id="optNewSolo" type="button">Play AI</button>
+		<!-- DOM ORDER IS THE PHONE ORDER: WHAT'S WAITING ON YOU, THE WAYS TO PLAY, YOUR HISTORY, THEN FRIENDS & PUZZLES. FROM 1100px THE TWO RAIL BLOCKS SIT IN COLUMN 2 (homeLayout.css) -->
+		<div class="homeGrid">
+			<div class="homeRailTop">
+				<div class="box boxMaple" id="games">
+					<div class="boxHead"><h2 class="label">Open games</h2><span class="spec">No. 04</span></div>
+					<p id="loadingDiv">Loading...</p>
+					<ul id="gameList" class="gameRows"></ul>
+					<div id="notifyPrompt" class="boxBottom" hidden></div> <!-- "NOTIFY ME WHEN IT'S MY TURN" (notifyPrompt.js), ONLY WHILE PUSH IS OFF ON THIS DEVICE -->
 				</div>
-				<p class="spec note" id="soloNote" role="status"></p>
-			</div>
-			<div class="box boxWalnut" id="friendBox">
-				<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 02</span></div>
-				<p class="boxText">Search for their username, or make a challenge link to send them. Pick your color and, if you like, a position to start from. The invite shows them. Once they accept, each move shows up on both boards.</p>
-				<figure class="boardPicture" hidden>
-					<canvas role="img" aria-label="The board of your current friend game"></canvas>
-					<figcaption class="spec"></figcaption>
-				</figure>
-				<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
-				<form id="muliplayerForm" class="boxBottom">
-					<div class="field fieldStack">
-						<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="enterMultiEmail" name="enterMultiEmail" placeholder="Their username" aria-label="Friend's username">
-						<ul class="playerResults" id="playerResults" aria-label="Players found" hidden></ul>
-						<p class="spec note" id="playerSearchNote" role="status"></p>
-						<select id="friendColor" aria-label="Your color">
-							<option value="alternate" selected>Alternate colors</option>
-							<option value="random">Random color</option>
-							<option value="w">Play white</option>
-							<option value="b">Play black</option>
-						</select>
-						<select id="friendTakebacks" aria-label="Takebacks">
-							<option value="3" selected>Takebacks: up to 3</option>
-							<option value="0">Takebacks: off</option>
-						</select>
-						<select id="friendSpectators" aria-label="Spectators">
-							<option value="1" selected>Spectators: allowed</option>
-							<option value="0">Spectators: off</option>
-						</select>
-						<select id="friendDays" aria-label="Time per move">
-							<option value="" selected>Time per move: none</option>
-							<option value="1">Time per move: 1 day</option>
-							<option value="3">Time per move: 3 days</option>
-							<option value="7">Time per move: 7 days</option>
-						</select>
-						<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="friendFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
-						<button class="btn btnCream" id="enterMultiSubmit" type="submit">Invite</button>
-						<button class="btn btnLine" id="createChallenge" type="button">Create challenge link</button>
+				<div class="box boxWalnut" id="invites">
+					<div class="boxHead"><h2 class="label">Invites</h2><span class="spec">No. 06</span></div>
+					<p id="noInvites">No invites right now. When a friend invites you, or you create a challenge link, it shows up here.</p>
+					<ul class="inviteList" id="inviteList" aria-label="Invites you got" hidden></ul>
+					<div class="sentInvite" id="sentInvite" hidden>
+						<p class="spec" id="sentInviteText"></p>
+						<div class="field challengeLinkField" id="challengeLinkField" hidden>
+							<input type="text" readonly id="challengeLink" aria-label="Challenge link">
+							<button class="btn btnCream" id="copyChallenge" type="button">Copy link</button>
+						</div>
+						<button class="btn btnLine" id="cancelInvite" type="button">Cancel invite</button>
 					</div>
-					<p class="spec note" id="multiNote" role="status"></p>
-				</form>
-			</div>
-			<div class="box boxBaize" id="cardsBox">
-				<div class="boxHead"><h2 class="label">Chess Cards (Experimental)</h2><span class="spec">No. 07</span></div>
-				<p class="boxText">Chess where a hand of cards decides which pieces you can move, and other cards bend the rules. Against Card Guy, on the 3D board.</p>
-				<figure class="boardPicture" hidden>
-					<canvas role="img" aria-label="The board of your current Chess Cards game"></canvas>
-					<figcaption class="spec"></figcaption>
-				</figure>
-				<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
-				<div class="field fieldStack boxBottom">
-					<select id="cardsLevel" aria-label="Card Guy's level"></select>
-					<select id="cardsColor" aria-label="Your color">
-						<option value="alternate" selected>Alternate colors</option>
-						<option value="random">Random color</option>
-						<option value="w">Play white</option>
-						<option value="b">Play black</option>
-					</select>
-					<button class="btn btnCream" id="optNewCards" type="button">Start</button>
+					<p class="spec note" id="inviteNote" role="status"></p>
 				</div>
-				<p class="spec note" id="cardsNote" role="status"></p> <!-- NO WEBGL: "Chess Cards needs 3D, which this device can't show." -->
 			</div>
-			<div class="box boxWalnut" id="invites">
-				<div class="boxHead"><h2 class="label">Invites</h2><span class="spec">No. 03</span></div>
-				<p id="noInvites">No invites right now. When a friend invites you, or you create a challenge link, it shows up here.</p>
-				<ul class="inviteList" id="inviteList" aria-label="Invites you got" hidden></ul>
-				<div class="sentInvite" id="sentInvite" hidden>
-					<p class="spec" id="sentInviteText"></p>
-					<div class="field challengeLinkField" id="challengeLinkField" hidden>
-						<input type="text" readonly id="challengeLink" aria-label="Challenge link">
-						<button class="btn btnCream" id="copyChallenge" type="button">Copy link</button>
+
+			<div class="homeMain">
+				<section class="playRow" aria-label="New game">
+					<div class="box boxBaize" id="soloBox">
+						<div class="boxHead"><h2 class="label">Play the AI</h2><span class="spec">No. 01</span></div>
+						<p class="boxText">Levels every 100 Elo, from about 600 up to full-strength Stockfish. Pick a level and a color, and paste a FEN to start from a set position. Restart keeps them all.</p>
+						<div class="aiBody">
+							<figure class="boardPicture" hidden>
+								<canvas role="img" aria-label="The board of your current AI game"></canvas>
+								<figcaption class="spec"></figcaption>
+							</figure>
+							<div class="aiSettings">
+								<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
+								<div class="field fieldStack">
+									<select id="aiLevel" aria-label="AI level"></select>
+									<select id="aiColor" aria-label="Your color">
+										<option value="alternate" selected>Alternate colors</option>
+										<option value="random">Random color</option>
+										<option value="w">Play white</option>
+										<option value="b">Play black</option>
+									</select>
+									<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="aiFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
+									<button class="btn btnCream" id="optNewSolo" type="button">Play AI</button>
+								</div>
+							</div>
+						</div>
+						<p class="spec note" id="soloNote" role="status"></p>
 					</div>
-					<button class="btn btnLine" id="cancelInvite" type="button">Cancel invite</button>
+					<div class="box boxWalnut" id="onlineBox">
+						<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 02</span></div>
+						<p class="boxText">Paired with a player near your rating.</p>
+						<div class="clockGrid boxBottom">
+							<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0<small>Bullet</small></button>
+							<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2<small>Blitz</small></button>
+							<button class="btn btnCream onlineTime" type="button" data-time="300+0">5+0<small>Blitz</small></button>
+							<button class="btn btnCream onlineTime" type="button" data-time="600+0">10+0<small>Rapid</small></button>
+							<button class="btn btnCream onlineTime" type="button" data-time="900+10">15+10<small>Rapid</small></button>
+						</div>
+						<div id="onlineSearching" hidden>
+							<p class="spec" id="onlineStatus"></p>
+							<button class="btn btnLine" id="onlineCancel" type="button">Cancel</button>
+						</div>
+						<p class="spec note" id="onlineNote" role="status"></p>
+					</div>
+					<div class="box boxWalnut" id="friendBox">
+						<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 03</span></div>
+						<p class="boxText">Search for their username, or make a challenge link to send them. Once they accept, each move shows up on both boards.</p>
+						<figure class="boardPicture" hidden> <!-- showCurrentGame(friendBox) DRAWS THE OPEN FRIEND GAME HERE -->
+							<canvas role="img" aria-label="The board of your current friend game"></canvas>
+							<figcaption class="spec"></figcaption>
+						</figure>
+						<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
+						<form id="muliplayerForm" class="friendForm field">
+							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="enterMultiEmail" name="enterMultiEmail" placeholder="Their username" aria-label="Friend's username">
+							<select id="friendColor" aria-label="Your color">
+								<option value="alternate" selected>Alternate colors</option>
+								<option value="random">Random color</option>
+								<option value="w">Play white</option>
+								<option value="b">Play black</option>
+							</select>
+							<select id="friendTime" aria-label="Clock">
+								<option value="" selected>Clock: none</option>
+								<option value="60+0">Clock: 1+0 bullet</option>
+								<option value="180+2">Clock: 3+2 blitz</option>
+								<option value="300+0">Clock: 5+0 blitz</option>
+								<option value="600+0">Clock: 10+0 rapid</option>
+								<option value="900+10">Clock: 15+10 rapid</option>
+							</select>
+							<ul class="playerResults" id="playerResults" aria-label="Players found" hidden></ul>
+							<p class="spec note" id="playerSearchNote" role="status"></p>
+							<details class="moreSettings">
+								<summary>More settings</summary>
+								<div class="moreGrid field">
+									<select id="friendTakebacks" aria-label="Takebacks">
+										<option value="3" selected>Takebacks: up to 3</option>
+										<option value="0">Takebacks: off</option>
+									</select>
+									<select id="friendSpectators" aria-label="Spectators">
+										<option value="1" selected>Spectators: allowed</option>
+										<option value="0">Spectators: off</option>
+									</select>
+									<select id="friendDays" aria-label="Time per move">
+										<option value="" selected>Time per move: none</option>
+										<option value="1">Time per move: 1 day</option>
+										<option value="3">Time per move: 3 days</option>
+										<option value="7">Time per move: 7 days</option>
+									</select>
+									<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="friendFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
+								</div>
+							</details>
+							<div class="friendActions">
+								<button class="btn btnCream" id="enterMultiSubmit" type="submit">Invite</button>
+								<button class="btn btnLine" id="createChallenge" type="button">Create challenge link</button>
+							</div>
+							<p class="spec note" id="multiNote" role="status"></p>
+						</form>
+					</div>
+				</section>
+
+				<div class="box boxMaple" id="finished">
+					<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
+					<p id="noFinished">Loading...</p>
+					<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
+					<div class="boxFoot" id="recentFoot" hidden>
+						<span class="spec" id="recentCount"></span>
+						<button class="btn btnLine" id="recentToggle" type="button">All recent games</button>
+					</div>
 				</div>
-				<p class="spec note" id="inviteNote" role="status"></p>
 			</div>
-			<div class="box boxMaple" id="games">
-				<div class="boxHead"><h2 class="label">Your games</h2><span class="spec">No. 04</span></div>
-				<p id="loadingDiv">Loading...</p>
-				<ul id="gameList" class="gameRows"></ul>
-				<div id="notifyPrompt" class="boxBottom" hidden></div> <!-- "NOTIFY ME WHEN IT'S MY TURN" (notifyPrompt.js), ONLY WHILE PUSH IS OFF ON THIS DEVICE -->
-			</div>
-			<div class="box boxMaple" id="finished">
-				<div class="boxHead"><h2 class="label">Finished games</h2><span class="spec">No. 05</span></div>
-				<p id="noFinished">Loading...</p>
-				<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
-			</div>
-			<div class="box boxWalnut" id="friends">
-				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 06</span></div>
-				<p id="noFriends">No friends yet. Add one by their username, and challenge them from here once they accept.</p>
-				<ul class="inviteList" id="friendRequests" aria-label="Friend requests you got" hidden></ul>
-				<ul class="inviteList" id="sentRequests" aria-label="Friend requests you sent" hidden></ul>
-				<ul class="inviteList" id="friendList" aria-label="Your friends" hidden></ul>
-				<form id="addFriendForm" class="boxBottom">
-					<div class="field fieldStack">
-						<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="addFriendName" placeholder="Their username" aria-label="Username of the friend to add">
-						<button class="btn btnCream" id="addFriendBtn" type="submit">Add friend</button>
+
+			<div class="homeRailBottom">
+				<div class="box boxWalnut" id="friends">
+					<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 07</span></div>
+					<p id="noFriends">No friends yet. Add one by their username, and challenge them from here once they accept.</p>
+					<ul class="inviteList" id="friendRequests" aria-label="Friend requests you got" hidden></ul>
+					<ul class="inviteList" id="sentRequests" aria-label="Friend requests you sent" hidden></ul>
+					<ul class="railList" id="friendList" aria-label="Your friends" hidden></ul>
+					<form id="addFriendForm" class="boxBottom">
+						<div class="field fieldStack">
+							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="addFriendName" placeholder="Their username" aria-label="Username of the friend to add">
+							<button class="btn btnCream" id="addFriendBtn" type="submit">Add friend</button>
+						</div>
+						<p class="spec note" id="friendNote" role="status"></p>
+					</form>
+				</div>
+				<div class="box boxBaize" id="puzzlesBox">
+					<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 08</span></div>
+					<div class="puzzleIntro">
+						<svg class="puzzleMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SMALL BOARD WITH THE WINNING MOVE -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<rect x="8" y="8" width="12" height="12" class="pmDark"/><rect x="32" y="8" width="12" height="12" class="pmDark"/>
+							<rect x="20" y="20" width="12" height="12" class="pmDark"/><rect x="44" y="20" width="12" height="12" class="pmDark"/>
+							<rect x="8" y="32" width="12" height="12" class="pmDark"/><rect x="32" y="32" width="12" height="12" class="pmDark"/>
+							<rect x="20" y="44" width="12" height="12" class="pmDark"/><rect x="44" y="44" width="12" height="12" class="pmDark"/>
+							<rect x="8" y="8" width="48" height="48" class="pmEdge"/>
+							<path d="M14 50 L26 38 L38 38 L50 14" class="pmMove"/>
+							<path d="M44 15 L50 14 L49 20" class="pmMove"/>
+							<circle cx="14" cy="50" r="3.2" class="pmDot"/>
+						</svg>
+						<div class="puzzleCopy">
+							<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
+							<p class="spec" id="puzzlesRating" hidden></p>
+						</div>
 					</div>
-					<p class="spec note" id="friendNote" role="status"></p>
-				</form>
+					<form class="field boxBottom" id="puzzleStart" action="/puzzles">
+						<select id="puzzleTheme" name="theme" aria-label="Puzzle theme">
+							<option value="">Any theme</option>
+						</select>
+						<button class="btn btnCream" type="submit">Start</button>
+					</form>
+				</div>
 			</div>
-		</section>
+		</div>
 	</main>
 </body>
 

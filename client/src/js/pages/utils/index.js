@@ -15,6 +15,7 @@ const { drawBoardPicture } = require("./boardPicture.js");
 const { getLevels } = require("../../gameplay/validate/index.js");
 const { botFor } = require("../../gameplay/bots/index.js"); // The bot that plays at a level
 const { imageProgress } = require("../../gameplay/images/index.js");
+const { tableBackground } = require("../../gameplay/themes/index.js"); // THE THEME'S TABLE, OVER CLASSIC'S
 const { confirmPress } = require("./confirm.js"); // Logout in the menu needs a second press
 const { setFill } = require("./menuItem.js"); // Logout in the menu fills while it waits
 const { timeLeftText } = require("./timeLeft.js");
@@ -22,8 +23,12 @@ const { removeThisDevice } = require("../../notify/push.js"); // Sign-out unsubs
 const { t, tn } = require("../../i18n/index.js"); // The text the player reads, in the page's language
 
 export { startNav } from "./nav.js"; // The menu button
-export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Login, Signup & Settings)
+export { startBoxNav } from "./boxNav.js"; // The menu button & the boxes' keys (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings)
 export { startDropdowns } from "./dropdown.js"; // The <select>s as a button & list that Enter opens (Home, Settings & Guest)
+const { startSiteKeys } = require("./siteKeys.js"); // G then a letter goes to a site bar page (none on board pages)
+
+// Every page imports this file: its script is deferred, so the site bar is already on the page
+if (typeof document != "undefined") { startSiteKeys(); }
 
 let loadingBtn = null; // The button or link that says Loading (one at a time), stopLoading() puts it back
 let loadingText; // Its text before it said Loading
@@ -46,7 +51,7 @@ export function startLogoutButtons(auth) {
 }
 
 /**
- * @description A press on Logout or Sign out: the menu's Logout asks first, then says Logging Out & fills while the session ends
+ * @description A press on Logout or Sign out: the menu's Logout asks first, then says Signing out & fills while the session ends
  * @param  {[object]} e [the click]
  * @param  {[object]} button [the Logout or Sign out button]
  * @param  {[object]} auth [the page's InternalAuth]
@@ -57,7 +62,7 @@ async function handleLogout(e, button, auth) {
 	if (button.closest("#menuContainer") && !confirmPress(button)) { return; } // The first press asks
 	button.disabled = true;
 	if (button.closest("#menuContainer")) {
-		button.innerText = t("Logging Out");
+		button.innerText = t("Signing out");
 		setFill(button);
 	}
 	await removeThisDevice(); // Needs the session, 2 seconds at most
@@ -73,7 +78,7 @@ async function handleLogout(e, button, auth) {
 export function showTable() {
 	const main = document.querySelector("#main");
 	main.style.backgroundRepeat = "repeat-y";
-	main.style.backgroundImage = `url("${process.env.CHESS_ASSETS_URL}/images/board/table.webp")`;
+	main.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
 	main.style.backgroundSize = "cover";
 	main.style.backgroundPosition = "center";
 }
@@ -179,19 +184,20 @@ export async function loadLevels(gameUrl, select, named = true) {
 // Color Text
 /* ---------------------------------------------------------------- */
 /**
- * @description How a game's start settings read on Home: the picture's caption, Invites & Your games
+ * @description How a game's start settings read on Home: the picture's caption, Invites & Open games
  * @param  {[string]} playerColor ["w" or "b", the player's side in this game]
  * @param  {[object]} startParams [the game's start settings, { color: "alternate" | "random" | "w" | "b", fen (a set position) }]
  * @return {[string]} text ["You play white", "You play white (random)" when it was drawn, "You play white (alternating)",
- * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" & " // No spectators"]
+ * then " // Set position" for a game from a FEN, " // No takebacks", " // 3 days per move" or " // 3+2" (a clock) & " // No spectators"]
  */
 export function colorText(playerColor, startParams) {
 	const side = playerColor == "w" ? t("You play white") : t("You play black");
 	const picked = startParams?.color == "random" ? ` (${t("random")})` : startParams?.color == "alternate" ? ` (${t("alternating")})` : "";
 	const position = startParams?.fen ? ` // ${t("Set position")}` : ""; // Started from the start position box
-	const takebacks = startParams?.takebacks === 0 ? ` // ${t("No takebacks")}` : ""; // The invite's setting
+	const clock = startParams?.time_control; // { initial, increment } in seconds
+	const takebacks = startParams?.takebacks === 0 && !clock ? ` // ${t("No takebacks")}` : ""; // The invite's setting, a clock implies it
 	const days = startParams?.days_per_move;
-	const timeLimit = days ? ` // ${tn("{count} day per move", "{count} days per move", days)}` : ""; // The invite's setting
+	const timeLimit = clock ? ` // ${clock.initial / 60}+${clock.increment}` : days ? ` // ${tn("{count} day per move", "{count} days per move", days)}` : ""; // The invite's setting
 	const spectators = startParams?.spectators === 0 ? ` // ${t("No spectators")}` : ""; // The invite's setting, signed in players can watch otherwise
 	return `${side}${picked}${position}${takebacks}${timeLimit}${spectators}`;
 }
@@ -200,7 +206,7 @@ export function colorText(playerColor, startParams) {
 // Loading
 /* ---------------------------------------------------------------- */
 /**
- * @description Every way into a game (Play AI, Accept, Continue current game & Your games), Home on Game not found & the login
+ * @description Every way into a game (Play AI, Accept, Continue current game & Open games), Home on Game not found & the login
  * & signup buttons: it says Loading & fills up from the left (--load, .loading in nav.css) as the game's images load,
  * preloadImages() started them when the page opened. The last 10% is the server (new game, accept), goToPage() fills it & goes
  * to the page. stopLoading() puts it back if it didn't go through
@@ -208,7 +214,7 @@ export function colorText(playerColor, startParams) {
  */
 export function startLoading(btn) {
 	if (loadingBtn) { stopLoading(); } // One at a time
-	const label = btn.querySelector(".gameOpen") || btn; // Your games: only "Open" says Loading
+	const label = btn.querySelector(".gameOpen") || btn; // Open games: only "Open" says Loading
 	loadingBtn = btn;
 	loadingText = label.innerText;
 	label.innerText = t("Loading");
@@ -259,7 +265,7 @@ export function stopLoading() {
 }
 
 /**
- * @description Continue current game, the games in Your games (Home & guest) & the links between login & signup load like Play AI.
+ * @description Continue current game, the games in Open games (Home & guest) & the links between login & signup load like Play AI.
  * Clicks that open a new tab (cmd, ctrl, shift, middle) open as usual. Back from the game can show this page as it was left
  * (the browser keeps it), so the button is put back
  */

@@ -20,7 +20,8 @@ const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SE
 const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
-const { watchStep, refetchOutcome } = require("./rules.js"); // SLIDE, JUMP OR NOTHING & WHETHER A FAILED FETCH TRIES AGAIN
+const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
+const { watchStep, refetchOutcome, slideStarted, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN & WHETHER A SLIDE STARTED
 
 const RETRY_TIME = 5000; // A FAILED FETCH TRIES AGAIN AFTER THIS (ms)
 let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
@@ -28,6 +29,7 @@ let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING 
 let busy = false; // A FETCH OR A SLIDE IS GOING: ANOTHER EVENT ONLY MARKS again, SO THE BOARD ENDS ON THE NEWEST GAME & NEVER A HALF-APPLIED ONE
 let again = false;
 let retry = null;
+let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -39,6 +41,7 @@ let retry = null;
  */
 export function startWatch(response) {
 	shown = shownOf(response);
+	syncClocks(response);
 	if (response.state == "CLOSED") { showEnd(response); }
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
 	const nothing = function () { };
@@ -100,7 +103,15 @@ async function refresh() {
 	if (step.kind === "slide") { // SLIDES LIKE THE OPPONENT'S MOVE IN A GAME (KNIGHTS HOP), THE GAME IS SHOWN WHEN IT LANDS
 		sliding = fetched;
 		game.moveObj = { from: step.move.from, to: step.move.to, promotion: step.move.promotion };
-		return startSlide(step.move.from, step.move.to);
+		startSlide(step.move.from, step.move.to);
+		if (!slideStarted(game.tiles, step.move.from)) { // NOTHING SLIDES, SO NOTHING WILL LAND: SET THE GAME AT ONCE
+			sliding = null;
+			skipNextAnimation3D();
+			show(fetched);
+			return done();
+		}
+		slideTimer = setTimeout(slideStuck, SLIDE_LIMIT_MS);
+		return;
 	}
 	if (step.kind === "jump") {
 		skipNextAnimation3D();
@@ -114,6 +125,7 @@ async function refresh() {
  * (gameplay/draw), so the game is set a tick later, once that frame is done (like replay/index.js landStep)
  */
 function land() {
+	clearTimeout(slideTimer);
 	if (!sliding) { return; }
 	const to = sliding;
 	playMoveSound();
@@ -122,6 +134,19 @@ function land() {
 		show(to);
 		done();
 	});
+}
+
+/**
+ * @description The slide didn't land in SLIDE_LIMIT_MS: the fetched game is set at once so the board doesn't lock. A late landing finds
+ * sliding null & does nothing
+ */
+function slideStuck() {
+	if (!sliding) { return; }
+	const to = sliding;
+	sliding = null;
+	skipNextAnimation3D();
+	show(to);
+	done();
 }
 
 /**
@@ -149,6 +174,7 @@ function show(fetched) {
 	setMoves(fetched.moves, fetched.start_params?.fen);
 	showOpening(fetched.opening);
 	shown = shownOf(fetched);
+	syncClocks(fetched);
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
 }
 

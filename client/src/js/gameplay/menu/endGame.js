@@ -23,6 +23,7 @@ export const resultDisplay = document.getElementById("resultDisplay"); // MENU T
 export const resultReason = document.getElementById("resultReason"); // THE LINE UNDER THE RESULT, HOW THE GAME ENDED
 export const resultAnnouncement = document.getElementById("resultAnnouncement"); // SCREEN READERS ARE TOLD THE RESULT HERE
 const optCancelRematchBtn = document.getElementById("optCancelRematch"); // MENU: CANCEL, WHILE A REMATCH REQUEST WAITS
+export const optReviewBtn = document.getElementById("optReview"); // MENU: REVIEW, BESIDE REPLAY (#91)
 export const optReplayBtn = document.getElementById("optReplay"); // MENU: REPLAY, ONCE A SIGNED IN PLAYER'S GAME IS OVER
 let rematchWaiting = false; // TIMER WHILE THE REMATCH REQUEST WAITS ON THE OPPONENT'S PRESS
 let rematchOpponent = null; // THE NAME THE REQUEST IS WAITING FOR
@@ -118,6 +119,7 @@ export async function loadNewBoard(fromPieces, loaded) {
 	nav.toggleNav(false, true); // THE NEW BOARD IS IN
 	optResumeBtn.parentElement.hidden = false; // RESUME COMES BACK (IT'S HIDDEN WHEN A GAME IS OVER)
 	optReplayBtn.parentElement.hidden = true; // ONLY ONCE THE NEW GAME IS OVER
+	optReviewBtn.parentElement.hidden = true;
 	placeEndGroup(false);
 	resultDisplay.innerText = "Chess"
 	resultReason.hidden = true;
@@ -280,10 +282,11 @@ export function monitorHoldsMenu() {
  */
 export function showResult(result) {
 	if (result?.reason == "forfeit") { resultDisplay.innerText = result.winner == 'w' ? t("Black Forfeits") : t("White Forfeits") } // THE TITLE ONLY FITS ONE LINE
+	else if (result?.reason == "abort") { resultDisplay.innerText = t("Game aborted") } // NOT "Draw": NOBODY PLAYED
 	else if (result?.winner == 'w') { resultDisplay.innerText = t("White Wins!") }
 	else if (result?.winner == 'b') { resultDisplay.innerText = t("Black Wins!") }
 	else { resultDisplay.innerText = t("Draw", {}, "result") } // THE RESULT, NOT THE OFFER
-	resultReason.innerText = reasonLine(result?.reason);
+	resultReason.innerText = result?.reason == "abort" ? "" : reasonLine(result?.reason); // THE TITLE ALREADY SAYS IT
 	resultReason.hidden = !resultReason.innerText;
 }
 
@@ -297,7 +300,7 @@ export function showResult(result) {
  * @param  {[object]} response [game from the server]
  */
 export function showReadOnlyMenu(response) {
-	for (const btn of [optResumeBtn, optHintBtn, optTakebackBtn, optDrawBtn, optTypeMoveBtn, optEvalBarBtn, optRestartBtn, optCancelRematchBtn, optReplayBtn]) {
+	for (const btn of [optResumeBtn, optHintBtn, optTakebackBtn, optDrawBtn, optTypeMoveBtn, optEvalBarBtn, optRestartBtn, optCancelRematchBtn, optReplayBtn, optReviewBtn]) {
 		btn.parentElement.hidden = true;
 	}
 	if (response?.state == "CLOSED") { showResult(response); }

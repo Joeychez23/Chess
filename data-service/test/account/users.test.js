@@ -280,6 +280,35 @@ describe("POST /users/me/delete", () => {
 		assert.equal(peek("chess_db", "game1").white_player_id.S, "bob"); // BOB'S GAME STAYS
 	});
 
+	test("their puzzle attempts go with the row, nobody else's and no puzzle", async () => {
+		const connection = new DynamoDB({});
+		const put = (pk, sk) => connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: pk }, sk: { S: sk }, at: { N: "1" } } });
+		await put("u#alice", "abcd1"); await put("u#alice", "abcd2"); await put("u#bob", "abcd1"); await put("p#abcd1", "p");
+		await call("GET", "/users/me", { as: alice });
+		assert.equal((await call("POST", "/users/me/delete", { as: alice })).status, 200);
+		assert.equal(peek("puzzle_db", "u#alice/abcd1"), undefined);
+		assert.equal(peek("puzzle_db", "u#alice/abcd2"), undefined);
+		assert.ok(peek("puzzle_db", "u#bob/abcd1"));
+		assert.ok(peek("puzzle_db", "p#abcd1/p"));
+	});
+
+	test("a failed attempt delete is a 500 and keeps the row, so Delete my data can run again", async () => {
+		const connection = require("../../db/db.client.js").connection;
+		await connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: "u#alice" }, sk: { S: "abcd1" }, at: { N: "1" } } });
+		await call("POST", "/users/me/username", { as: alice, body: { username: "Alice_K" } });
+		connection.deleteItem = async (params) => {
+			if (params.TableName == "puzzle_db") { throw Object.assign(new Error("Throughput exceeds the current capacity of your table"), { name: "ProvisionedThroughputExceededException" }); }
+			return Object.getPrototypeOf(connection).deleteItem.call(connection, params);
+		};
+		try {
+			assert.equal((await call("POST", "/users/me/delete", { as: alice })).http, 500);
+		} finally { delete connection.deleteItem; }
+		assert.ok(peek("user_db", "alice"));
+		assert.ok(peek("user_db", "username#alice_k"));
+		assert.equal((await call("POST", "/users/me/delete", { as: alice })).status, 200);
+		assert.equal(peek("puzzle_db", "u#alice/abcd1"), undefined);
+	});
+
 	test("guests and extra fields are refused", async () => {
 		await refused(["guest1"], "POST", "/users/me/delete", { guest: "guest1" }, 403);
 		await call("POST", "/users/me/settings", { as: alice, body: SETTINGS });

@@ -1,4 +1,4 @@
-// Owns the friends list: requests, rows & their actions, add, remove & challenge a friend
+// Owns the friends list: requests, rows & their actions, add & challenge a friend
 const { friendAction } = require("../../gameplay/validate/index.js");
 import {
 	friendRequests, sentRequests, friendList, noFriends, friendNote, USER_URL, refreshHome,
@@ -7,15 +7,13 @@ import {
 import { resetInviteBtn } from "./invites.js";
 const { t, tm } = require("../../i18n/index.js");
 
-let confirmRemove = null; // The friend whose Remove was pressed once
-
 
 /* ---------------------------------------------------------------- */
 // Friends
 /* ---------------------------------------------------------------- */
 /**
  * @description Draws Friends: requests to the player (Accept & Decline), the ones they sent (Cancel), then their friends
- * (Challenge & Remove). A failed read keeps what's on screen
+ * (Watch & Challenge). A failed read keeps what's on screen
  * @param  {[object]} friendData [GET /api/user/friends response]
  */
 export function loadFriends(friendData) {
@@ -23,7 +21,7 @@ export function loadFriends(friendData) {
 	const { friends, sent, received } = friendData;
 	drawFriendRows(friendRequests, received.map(requestRow));
 	drawFriendRows(sentRequests, sent.map(sentRequestRow));
-	drawFriendRows(friendList, friends.map(friendListRow));
+	drawFriendRows(friendList, friends.map(friendLine));
 	noFriends.hidden = Boolean(friends.length || sent.length || received.length);
 }
 
@@ -51,18 +49,29 @@ function sentRequestRow({ username }) {
 }
 
 /**
- * @description A friend, online or not: Watch (/watch/:gameId, when their friend game can be watched), Challenge, Profile (/u/:username) & Remove.
- * A Remove pressed once still warns after a redraw
+ * @description A friend on one line: their name (a link to /u/:username), Online or Offline with a dot, Watch (/watch/:gameId, when their
+ * friend game can be watched) & Challenge. Remove is on their profile
  * @param  {[object]} friend [{ username, online, watch_game_id }]
- * @return {[element]} row
+ * @return {[element]} row [the list item]
  */
-function friendListRow({ username, online, watch_game_id }) {
-	return friendRow(username, online ? t("Online") : "", [
+export function friendLine({ username, online, watch_game_id }) {
+	const listElement = document.createElement("li");
+	const who = document.createElement("span");
+	who.className = "who";
+	const link = document.createElement("a");
+	link.href = `/u/${encodeURIComponent(username)}`;
+	link.innerText = username; // A name is never read as HTML
+	const status = document.createElement("span");
+	status.className = "spec";
+	const dot = document.createElement("span");
+	dot.className = online ? "dot" : "dot off";
+	status.append(dot, online ? t("Online") : t("Offline"));
+	who.append(link, status);
+	listElement.append(who, ...[
 		...(watch_game_id ? [{ text: t("Watch"), press: () => { window.location.href = `/watch/${encodeURIComponent(watch_game_id)}`; } }] : []),
-		{ text: t("Challenge", {}, "button"), cream: true, press: () => challengeFriend(username) },
-		{ text: t("Profile"), press: () => { window.location.href = `/u/${encodeURIComponent(username)}`; } },
-		{ text: confirmRemove == username ? t("Press again") : t("Remove"), press: (button) => handleRemoveFriend(username, button) },
-	]);
+		{ text: t("Challenge", {}, "button"), cream: online, press: () => challengeFriend(username) },
+	].map(rowButton));
+	return listElement;
 }
 
 /**
@@ -105,7 +114,7 @@ function rowButton({ text, cream, press }) {
 
 /**
  * @description Runs a friend action, then redraws Home. A refusal says why in the box
- * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove"]
+ * @param  {[string]} action ["request", "accept", "decline" or "cancel"]
  * @param  {[string]} username [their username]
  * @param  {[element]} button [off until the answer, one action per press]
  * @return {[boolean]} done [true when it saved]
@@ -114,11 +123,10 @@ async function runFriendAction(action, username, button) {
 	button.disabled = true;
 	friendNote.innerText = "";
 	const response = await friendAction(USER_URL, action, username);
-	confirmRemove = null;
 	await refreshHome();
 	button.disabled = false;
 	if (response?.status == 200) { return true; }
-	friendNote.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends, try again");
+	friendNote.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends. Try again");
 	return false;
 }
 
@@ -142,19 +150,4 @@ export function challengeFriend(username) {
 	clearPlayerSearch();
 	resetInviteBtn(); // A forfeit warning was about the last name, the next press warns again
 	multiEmailInput.focus();
-}
-
-/**
- * @description Remove: only they can put it back by accepting a new request, so the first press says so & the second removes them
- * @param  {[string]} username [the friend's username]
- * @param  {[element]} button [their Remove button]
- */
-function handleRemoveFriend(username, button) {
-	if (confirmRemove != username) {
-		friendList.querySelectorAll(".btnLine").forEach((other) => other.innerText = t("Remove")); // One warning at a time
-		confirmRemove = username;
-		button.innerText = t("Press again");
-		return friendNote.innerText = t("This removes {name} from your friends. Press again to remove them.", { name: username });
-	}
-	return runFriendAction("remove", username, button);
 }

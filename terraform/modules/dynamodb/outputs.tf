@@ -13,11 +13,15 @@ output "live_index_arn" {
 }
 
 output "table_arns" {
-  value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn] # THE SERVER MODULE'S IAM POLICY IS LIMITED TO THESE
+  value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn, aws_dynamodb_table.puzzle_table.arn] # THE DATA SERVICE'S POLICIES ARE LIMITED TO THESE
 }
 
 output "report_table_arn" {
   value = aws_dynamodb_table.report_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (THE ADMIN'S REPORT LIST)
+}
+
+output "puzzle_table_arn" {
+  value = aws_dynamodb_table.puzzle_table.arn # THE DATA SERVICE CAN ALSO Query THIS (A PLAYER'S ATTEMPTS, A BAND'S POINTERS)
 }
 
 output "due_index_arn" {

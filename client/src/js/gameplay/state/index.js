@@ -74,6 +74,9 @@ export const game = {
 	USERNAME: null, // THE SIGNED IN PLAYER'S USERNAME, null FOR A GUEST OR BEFORE ONE IS PICKED (THE 3D MONITOR'S TERMINAL SHOWS IT)
 	SIGNED_IN: undefined, // A SIGNED IN PLAYER (NOT A GUEST): RESTART CHANGES THE URL, EXIT LOGS OUT
 	readOnly: false, // A BOARD THAT ONLY SHOWS THE GAME (A REPLAY, #100): NO PIECE IS PICKED UP, NO MOVE, AI OR SOCKET (SET BY renderCanvas)
+	freeBoard: false, // THE ANALYSIS BOARD (/analysis, #145): BOTH SIDES MOVE WITH chess.js ON ITS LINE (gameplay/freeboard), NO MOVE, AI OR SOCKET REQUEST (SET BY renderCanvas)
+	puzzle: false, // THE PUZZLES PAGE (/puzzles, #135): A FREE BOARD WHOSE MOVES THE SERVER CHECKS (gameplay/puzzle) (SET BY renderCanvas)
+	stepSlide: false, // THE STEPPER'S SLIDE (replay/index.js go): IT LANDS ON THE STEPPER, NOT AS A MOVE
 	cardGame: null, // A CHESS CARDS GAME: { startColor } (Restart keeps it), cards/flow.js RUNS IT & NO CHESS ROUTE GETS ITS ID BUT FORFEIT. NULL IN A CHESS GAME (SET BY renderCanvas)
 	moveAudio: undefined, // MOVE SOUND (MADE IN renderCanvas)
 	soundOn: true, // THE PLAYER'S SOUND BUTTON, SAVED IN localStorage (SET BY loadSound, CHANGED BY handleSound IN gameplay/menu/index.js)
@@ -90,6 +93,7 @@ export const game = {
 	moveObj: [null, null], // MOVE BEING PLAYED { from, to, promotion }, THE AI'S ALSO HAS response
 	lastOpponentMove: null, // [from, to] OF THE OPPONENT'S LAST MOVE, HIGHLIGHTED BY drawLastMove(), null UNTIL THEY'VE MOVED
 	hint: null, // [from, to] OF THE HINT, HIGHLIGHTED BY drawHint() UNTIL THE NEXT MOVE, null WITHOUT ONE
+	engineArrow: null, // [from, to] OF THE ANALYSIS BOARD ENGINE'S BEST MOVE (freeboard/enginePanel.js), DRAWN BY drawAnnotations(), NOT ONE OF THE PLAYER'S annotations
 	keyboardTile: null, // { x, y } SCREEN COLUMN & ROW OF REMOTE-ONLY MODE'S SELECT BOX, null BEFORE A KEY IS PRESSED OR WHILE IT'S ON THE MENU BUTTON. THE 3D BOARD RINGS IT (#431)
 	traysOnly: false, // 3D IS ON: THE 2D CANVAS LIES OVER THE 3D BOARD & DRAWS ONLY THE TAKEN PIECE TRAYS (gameplay/renderer)
 	cards3D: false, // THE 3D ROOM HAS ITS DECK & CARDS: THEY ARE THE PROMOTION PICKER

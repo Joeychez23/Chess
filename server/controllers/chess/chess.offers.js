@@ -14,7 +14,7 @@ const { aiAcceptsDraw } = require("../../utils/ai.js");
 const { gameOpen, gamePending, isAiGame, playerName, startParams } = require("../../utils/plainItems.js");
 const { latestOpening } = require("../../utils/openings.js");
 const { ifSaved, takeback, declineTakeback, forfeit, offerDraw, declineDraw, answerAiDraw, rematch, cancelRematch } = require("../../dataClient.js");
-const { emitToGame, isInGameRoom } = require("../../socket.js");
+const { emitToGame, isInGameRoom, tellTimeout } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const chessPlay = require("./chess.play.js");
@@ -197,7 +197,8 @@ function tellGameOver(gameData, playerId, winner, reason = "forfeit") {
  * both sides have made their first move, then the engine decides & it accepts when it isn't ahead
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [gameResponse's closed game when it's a draw | { status, offered: true, opponent_name, message } friend games, waiting
- * | { status, declined: true, message } the AI said no | { status: 409, message } an offer already used this move or ended by a move]
+ * | { status, declined: true, message } the AI said no | { status: 409, message } an offer already used this move or ended by a move,
+ * or "Game is over" when the side to move's flag fell first (closed on time)]
  */
 async function drawGame(req, res) {
 	// Consistent: the AI judges the latest board
@@ -214,6 +215,11 @@ async function drawGame(req, res) {
 
 	const pressed = await ifSaved(() => offerDraw(gameId), () => savedDraw(gameId, playerId));
 	if (pressed.status != 200) { return chessGuards.reply(res, { status: pressed.status, message: pressed.message }); }
+	// The side to move's flag fell before the accept: the data service closed it on time, both boards & Homes hear game-over
+	if (pressed.timed_out) {
+		tellTimeout(pressed.game_data);
+		return res.status(409).json({ status: 409, message: "Game is over" });
+	}
 	// The opponent's offer was standing
 	if (pressed.game_data) {
 		tellGameOver(pressed.game_data, playerId, "draw", "agreement");

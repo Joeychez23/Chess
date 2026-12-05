@@ -22,11 +22,11 @@
   validated through a Route 53 DNS record, a CloudFront distribution in front
   of the `aws-prac-chess-s3` bucket's website endpoint (HTTP → HTTPS redirect,
   TLS 1.2+ only, `GET`/`HEAD`/`OPTIONS` only, the managed `CachingOptimized`
-  cache policy and `SecurityHeadersPolicy` response headers), and the Route 53
+  cache policy and the module's own `assets` response headers policy (security headers, CORS, and `Cross-Origin-Resource-Policy: cross-origin`, which the analysis page needs when `ANALYSIS_ISOLATED` is on), and the Route 53
   alias record. The pages aren't on CloudFront (the chess server sends them,
-  uncached). Assets are uploaded once per version folder with a one-year
-  `Cache-Control`, so a changed image goes up under a new version instead of
-  replacing a cached file (see `client/README.md`).
+  uncached). `deploy/upload-assets.sh` uploads `images/` and `audio/` to the
+  bucket's root with a one-day `Cache-Control` and then clears CloudFront's copies
+  (see `client/README.md`).
 - **DynamoDB** (`modules/dynamodb`, us-west-2, next to the instance; moved from
   us-east-1, see [Moving the tables](#moving-the-tables-to-us-west-2)): `chess_db` (key `game_id`,
   TTL on `expireAt`: open games and guests' finished games are deleted 25 days
@@ -183,15 +183,23 @@ already counted as they ended and would be counted twice.
 
 `chess_db`'s `live-games` index (#106, the Live Games page) only holds games with
 `live = "friend"`: a friend chess game that can be watched gets it, with
-`live_at`, on every saved move and loses both when it ends. It projects
-`white_name` and `black_name`, never a player id. To add it to the live table:
-`terraform apply`, then deploy. There is nothing to backfill, a game joins the
-list with its next move, and until the index is `ACTIVE` the page only says it
-couldn't load.
+`live_at`, on every saved move and loses both when it ends. It projects the two
+names, `game_board` and the clock and deadline fields the page uses to leave out a game
+that has run out of time (`move_deadline`, `turn_started_at`, `white_ms`, `black_ms`,
+`abort_at`), never a player id. The list must match `LIVE_FIELDS` in
+`data-service/db/db.watch.js`. To add it to the live table, or to change what it projects,
+run `terraform apply` and wait until it finishes with the index `ACTIVE` again, then
+deploy the data service. Deploying first makes the data service ask the index for
+fields it doesn't have yet. There is nothing to backfill, and a rebuilt index fills
+from the table. Until it is `ACTIVE` the Live Games page only says it couldn't load.
 
 ### Due games index
 
-`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. Apply it before deploying 1.23.0.
+`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. `terraform apply` and wait until the index is `ACTIVE`, then deploy the data service.
+
+### Puzzle table
+
+`puzzle_db` (#134, hash `pk`, range `sk`, both strings; on demand, point-in-time recovery, no index, no TTL) holds three kinds of item: a puzzle (`p#<id>` / `p`), a band pointer for picking a puzzle near a rating (`b#<band>` or `b#<band>#<theme>` / 8 hex characters), and a player's attempt (`u#<user_id>` / `<puzzle id>`). It has `prevent_destroy` because it holds players' attempts. The data service gets Get, Put, Update, BatchGet and Delete on it (through `table_arns`) and Query, through its role and its DynamoDB endpoint. `terraform plan` must show the table and its `chess-dynamodb-throttled-puzzle_db` alarm created, the endpoint policy (`aws_vpc_endpoint.dynamodb`) and the role policy (`aws_iam_role_policy.dynamodb`) changed in place, the two older throttle alarms changed in place (they now count `Query` too), and nothing replaced or destroyed. After the apply, with admin credentials and from your own machine (not the data service instance: its endpoint policy has no `BatchWriteItem`), run the import in `data-service/` (`node scripts/importPuzzles.js <path to lichess_db_puzzle.csv>`, its top comment says where to get the file), then deploy.
 
 ### Email
 
@@ -291,7 +299,7 @@ Every alarm emails when it fires and again when it clears:
 - `chess-site-down`: `GET /api/health` is failing, about 3 minutes after it starts.
 - `chess-stockfish-failed`: a `STOCKFISH FAILED` line in 5 minutes.
 - `chess-server-5xx`: 5 or more 5xx answers in 5 minutes. Not 1, because a deploy's restart can cause a few.
-- `chess-dynamodb-throttled-chess_db` and `-user_db`: any throttled request in 5 minutes.
+- `chess-dynamodb-throttled-chess_db`, `-user_db` and `-puzzle_db`: any throttled request in 5 minutes.
 
 The two log alarms stay quiet if the agent stops, because no lines looks the same as no errors.
 `chess-site-down` doesn't depend on the agent.
@@ -308,7 +316,7 @@ terraform/
   aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP
   modules/server/            IAM role + instance profile, chess + engine DNS records
   modules/cloudfront/        Assets: ACM cert, DNS validation, CloudFront, Route 53 alias
-  modules/dynamodb/          Chess (games) and user tables
+  modules/dynamodb/          Chess (games), user, report and puzzle tables
   modules/monitoring/        The uptime check, the chess server's log group, the alarms and their emails, the DynamoDB budget
   modules/data_service/      The data service's private subnet, DynamoDB endpoint, security group, role and instance, and the upkeep NAT
 ```

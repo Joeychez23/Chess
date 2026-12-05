@@ -5,6 +5,7 @@
  *
  */
 
+globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -20,7 +21,7 @@ const W = {
 	"{count} suggestions": { one: "{count} sugerencia", other: "{count} sugerencias" },
 	"Invalid game id": "Partida no válida",
 };
-const P = [["^Too many joins, try again in (\\d+) seconds$", "Demasiados intentos, vuelve a intentarlo en {1} segundos"]];
+const P = [["^Too many joins. Try again in (\\d+) seconds$", "Demasiados intentos. Vuelve a intentarlo en {1} segundos"]];
 const es = makeI18n({ lang: "es", words: W, patterns: P });
 const en = makeI18n({ lang: "en", words: W, patterns: P });
 
@@ -78,7 +79,7 @@ test("English returns the text it was given", () => {
 
 test("a server message is looked up, matched by pattern, or shown as it came", () => {
 	assert.equal(es.tm("Invalid game id"), "Partida no válida");
-	assert.equal(es.tm("Too many joins, try again in 12 seconds"), "Demasiados intentos, vuelve a intentarlo en 12 segundos");
+	assert.equal(es.tm("Too many joins. Try again in 12 seconds"), "Demasiados intentos. Vuelve a intentarlo en 12 segundos");
 	assert.equal(es.tm("Something new"), "Something new");
 	assert.equal(es.tm(undefined), undefined);
 	assert.equal(es.tm(42), 42);
@@ -247,4 +248,19 @@ test("a page starts in its language with a picker for the other one", async () =
 		assert.equal(kept.chess_lang, other);
 		assert.equal(reloads, 1);
 	}
+});
+
+test("with Spanish off, a page is English whatever is saved, its picker is hidden & the account goes back to English", async () => {
+	const storage = { getItem: () => "es", setItem() {} };
+	const li = { hidden: false };
+	const btn = Object.assign(el("BUTTON", {}, []), { textContent: "", closest: () => li, addEventListener() { throw new Error("no picker"); } });
+	const document = { nodeType: 9, childNodes: [], documentElement: el("HTML", {}, []), getElementById: () => btn, querySelectorAll: () => [] };
+	const saves = [];
+	await withBrowser({ CHESS_SPANISH: false, localStorage: storage, navigator: { languages: ["es-MX"] }, location: { reload() {} }, document }, (fresh) => {
+		assert.equal(fresh.lang(), "en");
+		fresh.startLanguage();
+		assert.equal(li.hidden, true);
+		return fresh.syncLanguage("es", async (code) => { saves.push(code); });
+	});
+	assert.deepEqual(saves, ["en"]);
 });
