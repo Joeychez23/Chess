@@ -3,8 +3,7 @@
  *	Board Picture
  *	A still picture of a game's board for Home & guest (Continue current game). It's drawn the way the play page draws a
  *	board at rest (renderBoard in gameplay/layout & renderPiecesToBoard in gameplay/draw): the same squares, sprites & the way each piece faces,
- *	so the picture matches the game when it opens. Taken pieces, highlights & props are left out. It draws the chosen theme's images,
- *	and drawStartPicture redraws the homepage's start position picture in a theme other than Classic
+ *	so the picture matches the game when it opens. Taken pieces, highlights & props are left out. It draws the chosen theme's images
  *
  */
 
@@ -15,7 +14,7 @@
 const { Chess } = require("chess.js");
 const { SPRITES } = require("../../gameplay/sprites/index.js"); // IMAGE URLS BY IMAGE NUMBER, THE PAGE'S preloadImages() ALREADY ASKED FOR THEM
 const { facesAway, knightFacesRight, startsRight } = require("../../gameplay/draw/facing.js");
-const { DEFAULT_THEME, knownTheme, readTheme, themedSprites } = require("../../gameplay/themes/index.js");
+const { readTheme, themedSprites } = require("../../gameplay/themes/index.js");
 
 const WIDTH = 880; // CANVAS SIZE (PIXELS), CSS SCALES IT TO THE BOX
 const HEIGHT = 720;
@@ -139,29 +138,6 @@ export async function drawBoardPicture(canvas, game, theme = readTheme()) {
 	ctx.globalAlpha = 0.05;
 	ctx.drawImage(images[tableShdw], 0, 0, WIDTH, HEIGHT); // THE GAME ENDS EACH FRAME WITH THIS TOO
 	ctx.globalAlpha = 1;
-}
-
-/* ---------------------------------------------------------------- */
-// Draw Start Picture
-/* ---------------------------------------------------------------- */
-/**
- * @description Swaps the homepage's start position <img> (Classic's art) for the start position drawn in the theme
- * @param  {[object]} img [the <img>, its class & alt text go to the canvas]
- * @param  {[string]} theme [a theme id, this device's by default]
- * @return {[object]} Promise [true once the canvas replaced img; false for Classic or if it couldn't be drawn (img stays)]
- */
-export async function drawStartPicture(img, theme = readTheme()) {
-	if (knownTheme(theme) == DEFAULT_THEME) { return false; } // AN UNLISTED ID WOULD ONLY REDRAW CLASSIC
-	const canvas = document.createElement("canvas");
-	try {
-		await drawBoardPicture(canvas, START_PICTURE_GAME, theme);
-	} catch (err) { console.log(err); return false; }
-	canvas.className = img.className;
-	canvas.id = img.id;
-	canvas.setAttribute("role", "img");
-	canvas.setAttribute("aria-label", img.alt.split(":")[0]); // THE ALT'S DETAILS DESCRIBE CLASSIC'S COLOURS
-	img.replaceWith(canvas);
-	return true;
 }
 
 /* ---------------------------------------------------------------- */

@@ -1,7 +1,7 @@
 /*
  *  boardPictureTheme.test.js  --  chess frontend
  *	Board pictures follow the theme
- *	Home's board pictures ask for the chosen theme's images, fall back to Classic's, & the homepage picture is redrawn for a theme, with no browser
+ *	Home's board pictures ask for the chosen theme's images & fall back to Classic's, with no browser
  *
  */
 
@@ -18,7 +18,7 @@ const SPRITES = Array.from({ length: 88 }, (_, n) => `https://cdn.test/images/wh
 /**
  * @description Runs boardPicture.js on stubs: a fake SPRITES, an Image that loads or fails by url, a canvas that records draws
  * @param  {[function]} fails [(url) -> true when that url should 404]
- * @return {[object]} picture [{ drawBoardPicture, START_PICTURE_GAME, drawStartPicture, requested, created }]
+ * @return {[object]} picture [{ drawBoardPicture, START_PICTURE_GAME, requested, created }]
  */
 function loadPicture(fails = () => false) {
 	const requested = [];
@@ -40,7 +40,7 @@ function loadPicture(fails = () => false) {
 		"../../gameplay/themes/index.js": themes,
 	};
 	const source = fs.readFileSync(path.join(SRC, "pages/utils/boardPicture.js"), "utf8").replace(/^export /gm, "");
-	const exported = new Function("require", "Image", "document", `${source}\nreturn { drawBoardPicture, START_PICTURE_GAME, drawStartPicture };`)((name) => modules[name], Image, document);
+	const exported = new Function("require", "Image", "document", `${source}\nreturn { drawBoardPicture, START_PICTURE_GAME };`)((name) => modules[name], Image, document);
 	return { ...exported, requested, created, canvas };
 }
 
@@ -75,38 +75,3 @@ test("the start picture is the start position, white at the bottom, every piece 
 	assert.deepEqual(JSON.parse(START_PICTURE_GAME.b_piece), unmoved(["a8", "c8", "d8", "e8", "f8", "h8"]));
 });
 
-/**
- * @description The homepage's <img>, recording what replaced it
- * @return {[object]} img
- */
-function heroImg() {
-	return { className: "heroBoard", alt: "A chess board", replacedWith: null, replaceWith(node) { this.replacedWith = node; } };
-}
-
-test("Classic keeps the homepage picture", async () => {
-	const picture = loadPicture();
-	const img = heroImg();
-	assert.equal(await picture.drawStartPicture(img, "classic"), false);
-	assert.equal(picture.requested.length, 0);
-	assert.equal(picture.created.length, 0);
-	assert.equal(img.replacedWith, null);
-});
-
-test("a themed homepage picture is a labelled canvas", async () => {
-	const picture = loadPicture();
-	const img = heroImg();
-	assert.equal(await picture.drawStartPicture(img, "test-set"), true);
-	const canvas = img.replacedWith;
-	assert.equal(canvas, picture.created[0]);
-	assert.equal(canvas.className, "heroBoard");
-	assert.equal(canvas.attrs.role, "img");
-	assert.equal(canvas.attrs["aria-label"], "A chess board");
-	assert.ok(canvas.draws > 0);
-});
-
-test("a homepage picture that can't be drawn keeps the image", async () => {
-	const picture = loadPicture((url) => url.endsWith("/0.png"));
-	const img = heroImg();
-	assert.equal(await picture.drawStartPicture(img, "test-set"), false);
-	assert.equal(img.replacedWith, null);
-});
