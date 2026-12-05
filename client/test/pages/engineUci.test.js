@@ -3,22 +3,22 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { DEPTH, LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore, winChance, scoreText, pvSan } = require("../../src/js/gameplay/engine/uci.js");
+const { DEFAULT_DEPTH, LINES, setupCommands, searchCommands, parseInfo, parseBestMove, whiteScore, winChance, scoreText, pvSan } = require("../../src/js/gameplay/engine/uci.js");
 
 const INFO = "info depth 18 seldepth 24 multipv 2 score cp 31 nodes 9 nps 9 time 9 pv e2e4 e7e5 g1f3";
 
-test("the engine is set up for three lines & searched to depth 22", () => {
-	assert.equal(DEPTH, 22);
+test("the engine is set up for three lines & searched to depth 20 by default", () => {
+	assert.equal(DEFAULT_DEPTH, 20);
 	assert.equal(LINES, 3);
 	assert.deepEqual(setupCommands(), ["uci", "setoption name MultiPV value 3", "isready"]);
-	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1"), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go depth 22"]);
+	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1"), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go depth 20"]);
 });
 
-test("the threaded engine is set up with its threads & searched until stopped", () => {
+test("the threaded engine is set up with its threads; a search goes to the depth given, or until stopped with none", () => {
 	assert.deepEqual(setupCommands(8), ["uci", "setoption name Threads value 8", "setoption name MultiPV value 3", "isready"]);
 	assert.deepEqual(setupCommands(1), ["uci", "setoption name MultiPV value 3", "isready"]); // ONE THREAD IS THE ENGINE'S DEFAULT
-	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1", { infinite: true }), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go infinite"]);
-	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1", { infinite: false }), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go depth 22"]);
+	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1", null), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go infinite"]);
+	assert.deepEqual(searchCommands("8/8/8/8/8/8/8/K6k w - - 0 1", 30), ["position fen 8/8/8/8/8/8/8/K6k w - - 0 1", "go depth 30"]);
 });
 
 test("an info line gives its line number, depth, score and moves", () => {

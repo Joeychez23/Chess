@@ -76,6 +76,7 @@ function loadPage({ storage = { getItem: () => null, setItem() { } }, answers = 
 	const asked = [];
 	const slides = [];
 	const landings = [];
+	const titles = [];
 	const stubs = {
 		"../state/index.js": { game },
 		"../utils/index.js": { countStartPieces: () => 32 },
@@ -83,7 +84,7 @@ function loadPage({ storage = { getItem: () => null, setItem() { } }, answers = 
 			showPosition() { }, playMoveSound() { }, refreshData() { },
 			startSlide: (from, to) => slides.push([from, to]), onReadOnlySlide: (fn) => landings.push(fn),
 		},
-		"../movelist/index.js": { setMoves() { } },
+		"../movelist/index.js": { setMoves() { }, setPanelTitle: (name) => titles.push(name) },
 		"../validate/index.js": {
 			getNextPuzzle: async (url, theme) => { asked.push(theme); return answers.shift(); },
 			sendPuzzleMove: async () => sends.shift(),
@@ -95,7 +96,7 @@ function loadPage({ storage = { getItem: () => null, setItem() { } }, answers = 
 		if (parent?.filename === FILE && stubs[req]) { return stubs[req]; }
 		return origLoad.call(this, req, parent, ...rest);
 	};
-	try { return { panel: require(FILE), elements: element, asked, slides, landings, game }; } finally { Module._load = origLoad; }
+	try { return { panel: require(FILE), elements: element, asked, slides, landings, titles, game }; } finally { Module._load = origLoad; }
 }
 
 /** The page with the opponent's first move landed: the player's turn */
@@ -112,12 +113,12 @@ test("a guest with storage blocked still gets the opponent's first move and play
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
 	assert.deepEqual(page.slides, [["e2", "e4"]]);
-	assert.equal(page.elements("puzzleRating").textContent, "Solved 0 · Failed 0");
+	assert.equal(page.elements("puzzleRatingValue").textContent, "Solved 0 · Failed 0");
 	page.game.moveObj = { from: "e7", to: "e5" };
 	page.panel.puzzleMove();
 	await flush();
 	assert.equal(page.elements("puzzleStatus").textContent, "Not the move. Try again, or see the move.");
-	assert.equal(page.elements("puzzleRating").textContent, "Solved 0 · Failed 0");
+	assert.equal(page.elements("puzzleRatingValue").textContent, "Solved 0 · Failed 0");
 });
 
 test("a guest is asked a new puzzle again, at most 3 more times, while it is one they have done; a signed in player never", async () => {
@@ -151,11 +152,13 @@ test("the rating change stays shown after a later wrong try of the same puzzle",
 	page.game.moveObj = { from: "e7", to: "e5" };
 	page.panel.puzzleMove();
 	await flush();
-	assert.equal(page.elements("puzzleRating").textContent, "Puzzle rating // 1492 -8");
+	assert.equal(page.elements("puzzleRatingValue").textContent, "1492");
+	assert.equal(page.elements("puzzleRatingChange").textContent, "-8");
 	page.game.moveObj = { from: "a7", to: "a6" };
 	page.panel.puzzleMove();
 	await flush();
-	assert.equal(page.elements("puzzleRating").textContent, "Puzzle rating // 1492 -8");
+	assert.equal(page.elements("puzzleRatingValue").textContent, "1492");
+	assert.equal(page.elements("puzzleRatingChange").textContent, "-8");
 });
 
 test("See the move hiding itself moves focus to the status", async () => {
@@ -202,5 +205,50 @@ test("Next puzzle loads the next one with focus on the status, and does nothing 
 test("the status can take focus and the rating line is a live region", () => {
 	const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
 	assert.match(html, /<p id="puzzleStatus" role="status" tabindex="-1"><\/p>/);
-	assert.match(html, /<p id="puzzleRating" aria-live="polite"><\/p>/);
+	assert.match(html, /<p id="puzzleRating" aria-live="polite" aria-atomic="true">/);
+});
+
+test("a wrong move tells the page the puzzle is over, after the panel shows it; nothing before", async () => {
+	const page = loadPage({ sends: [{ status: 200, correct: false, best: "d7d5" }] });
+	const seen = [];
+	page.panel.onPuzzleOver(() => seen.push(page.elements("puzzleStatus").textContent));
+	page.panel.preparePuzzle({ status: 200, rated: false, puzzle: PUZZLE });
+	page.panel.loadPuzzleBoard();
+	await atPlayersTurn(page);
+	assert.deepEqual(seen, []);
+	page.game.moveObj = { from: "e7", to: "e5" };
+	page.panel.puzzleMove();
+	await flush();
+	assert.deepEqual(seen, ["Not the move. Try again, or see the move."]);
+});
+
+test("the puzzles page opens the menu on its Puzzle tab only when the panel has no room", () => {
+	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/puzzles/index.js"), "utf8");
+	assert.match(source, /onPuzzleOver\(function \(\) \{ if \(panelOutOfRoom\(\)\) \{ openMenuOn\("panel"\); \} \}\);/);
+});
+
+test("the rating parts: the label only when rated, ? while provisional, a signed change, a guest's count", () => {
+	const { ratingParts } = loadPage().panel;
+	assert.deepEqual(ratingParts({ rated: true, rating: 1492, provisional: false, diff: -8 }), { label: true, value: "1492", change: "-8" });
+	assert.equal(ratingParts({ rated: true, rating: 1492, provisional: true, diff: null }).value, "1492?");
+	assert.equal(ratingParts({ rated: true, rating: 1492, provisional: false, diff: 12 }).change, "+12");
+	assert.equal(ratingParts({ rated: true, rating: 1492, provisional: false, diff: null }).change, "");
+	assert.deepEqual(ratingParts({ rated: false, solved: 12, failed: 3 }), { label: false, value: "Solved 12 · Failed 3", change: "" });
+});
+
+test("a guest sees no rating label and no change, only the count", async () => {
+	const page = loadPage();
+	page.panel.preparePuzzle({ status: 200, rated: false, puzzle: PUZZLE });
+	page.panel.loadPuzzleBoard();
+	await atPlayersTurn(page);
+	assert.equal(page.elements("puzzleRatingLabel").hidden, true);
+	assert.equal(page.elements("puzzleRatingValue").textContent, "Solved 0 · Failed 0");
+	assert.equal(page.elements("puzzleRatingChange").textContent, "");
+});
+
+test("starting the puzzle panel names the side panel Puzzle", () => {
+	const page = loadPage();
+	page.panel.preparePuzzle({ status: 200, rated: false, puzzle: PUZZLE });
+	page.panel.startPuzzle();
+	assert.deepEqual(page.titles, ["Puzzle"]);
 });

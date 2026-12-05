@@ -11,6 +11,12 @@ const path = require('path');
 const { DefinePlugin } = require('webpack');
 const Dotenv = require('dotenv-webpack');
 const fs = require('fs');
+const { siteBar, siteMenuFoot } = require('./src/js/pages/utils/siteBar.js');
+
+// A REGULAR PAGE: THE TEMPLATE PRINTS THE SITE BAR & THE MENU'S FOOT FOR THESE VALUES (AN OBJECT IS MERGED WITH htmlWebpackPlugin & THE OTHER DEFAULTS)
+const sitePage = (template, filename, chunk, signedIn, current = null) => new HtmlWebpackPlugin({
+	template, filename, chunks: [chunk], templateParameters: { siteBar, siteMenuFoot, signedIn, current },
+});
 
 // CHESS_ASSESTS_URL WAS RENAMED: AN OLD client/.env WOULD BUILD EVERY ASSET URL AS "undefined/images/..."
 const envFile = fs.existsSync('./.env') ? fs.readFileSync('./.env', 'utf8') : '';
@@ -34,6 +40,7 @@ module.exports = (env, argv) => {
 			profile: './src/js/pages/profile/index.js', // /u/:username SIGNED IN
 			leaderboard: './src/js/pages/leaderboard/index.js', // /leaderboard SIGNED IN
 			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
+			experimental: './src/js/pages/experimental/index.js', // /experimental SIGNED IN (CHESS CARDS)
 			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
 			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
 			analysis: './src/js/pages/analysis/index.js', // /analysis ANYONE, /analysis/:gameId SIGNED IN
@@ -50,23 +57,25 @@ module.exports = (env, argv) => {
 			publicPath: '/', // BUNDLES LOAD FROM THE ROOT, SO /play/:gameId DOESN'T ASK FOR /play/play.bundle.js
 		},
 		plugins: [
-			new HtmlWebpackPlugin({ template: './src/js/pages/home/home.html', filename: 'home.html', chunks: ['home'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/guest/guest.html', filename: 'guest.html', chunks: ['guest'] }),
+			sitePage('./src/js/pages/home/home.html', 'home.html', 'home', true, 'home'),
+			sitePage('./src/js/pages/guest/guest.html', 'guest.html', 'guest', false, 'home'),
 			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'play.html', chunks: ['play'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/join/join.html', filename: 'join.html', chunks: ['join'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/settings/settings.html', filename: 'settings.html', chunks: ['settings'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/profile/profile.html', filename: 'profile.html', chunks: ['profile'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/leaderboard/leaderboard.html', filename: 'leaderboard.html', chunks: ['leaderboard'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/live/live.html', filename: 'live.html', chunks: ['live'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/reports/reports.html', filename: 'reports.html', chunks: ['reports'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/login/login.html', filename: 'login.html', chunks: ['login'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/login/signup.html', filename: 'signup.html', chunks: ['login'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/legal/privacy.html', filename: 'privacy.html', chunks: ['legal'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/legal/terms.html', filename: 'terms.html', chunks: ['legal'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/legal/licenses.html', filename: 'licenses.html', chunks: ['legal'] }),
+			sitePage('./src/js/pages/join/join.html', 'join.html', 'join', true),
+			sitePage('./src/js/pages/settings/settings.html', 'settings.html', 'settings', true, 'settings'),
+			sitePage('./src/js/pages/profile/profile.html', 'profile.html', 'profile', true),
+			sitePage('./src/js/pages/leaderboard/leaderboard.html', 'leaderboard.html', 'leaderboard', true, 'leaderboard'),
+			sitePage('./src/js/pages/live/live.html', 'live.html', 'live', true, 'live'),
+			sitePage('./src/js/pages/experimental/experimental.html', 'experimental.html', 'experimental', true),
+			sitePage('./src/js/pages/reports/reports.html', 'reports.html', 'reports', true),
+			sitePage('./src/js/pages/login/login.html', 'login.html', 'login', false, 'login'),
+			sitePage('./src/js/pages/login/signup.html', 'signup.html', 'login', false),
+			...['privacy', 'terms', 'licenses'].flatMap((name) => [ // A SIGNED IN COPY OF EACH, THE SERVER SENDS THE ONE THAT MATCHES THE SESSION (pageController.js)
+				sitePage(`./src/js/pages/legal/${name}.html`, `${name}.html`, 'legal', false),
+				sitePage(`./src/js/pages/legal/${name}.html`, `${name}-signed-in.html`, 'legal', true),
+			]),
 			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'analysis.html', chunks: ['analysis'] }),
 			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'puzzles.html', chunks: ['puzzles'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/unsubscribe/unsubscribe.html', filename: 'unsubscribe.html', chunks: ['unsubscribe'] }),
+			sitePage('./src/js/pages/unsubscribe/unsubscribe.html', 'unsubscribe.html', 'unsubscribe', false), // SIGNED OUT ONLY: THE PAGE MAKES NO SIGNED IN CALLS
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
 				filename: 'manifest.json',
@@ -136,7 +145,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/experimental' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

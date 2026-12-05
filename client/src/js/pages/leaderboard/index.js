@@ -15,6 +15,7 @@ import "../../../css/profile.css"; // YOUR OWN ROW
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tn, startLanguage } = require("../../i18n/index.js");
 const { getLeaderboard } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
@@ -43,6 +44,7 @@ startLeaderboard();
 async function startLeaderboard() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/leaderboard"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLeaderboard(sessionUser.username)]);
 }

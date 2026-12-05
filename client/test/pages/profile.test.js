@@ -88,11 +88,59 @@ const friendButton = (friends, username) => new Function("friends", "username", 
 const friends = { friends: [{ username: "Bob" }], sent: [{ username: "Cara" }], received: [{ username: "Dan" }] };
 
 test("the friend button says what pressing it would do", () => {
-	assert.equal(friendButton(friends, "bob"), null);
+	assert.deepEqual(friendButton(friends, "bob"), { text: "Remove friend", action: "remove" });
+	assert.deepEqual(friendButton(friends, "BOB"), { text: "Remove friend", action: "remove" });
 	assert.deepEqual(friendButton(friends, "Cara"), { text: "Request sent", action: null });
 	assert.deepEqual(friendButton(friends, "DAN"), { text: "Accept request", action: "accept" });
 	assert.deepEqual(friendButton(friends, "Eve"), { text: "Add friend", action: "request" });
 	assert.deepEqual(friendButton(undefined, "Eve"), { text: "Add friend", action: "request" });
+});
+
+// THE FRIEND BUTTON'S OWN FUNCTIONS, RUN TOGETHER ON STUBS SO THEY SHARE THE PAGE'S STATE
+function friendButtonPage(friendsList) {
+	const friendBtn = { innerText: "", hidden: false, disabled: false, focused: 0, focus() { this.focused++; } };
+	const profileNote = { innerText: "" };
+	const sent = [];
+	const friendAction = async (url, action, username) => { sent.push([url, action, username]); return { status: 200 }; };
+	const getFriends = async () => ({ status: 200, ...friendsList() });
+	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", `
+		const USER_URL = "/api/user"; const USERNAME = "Bob"; const BLOCKED = false;
+		let FRIEND_ACTION = null; let confirmRemove = false;
+		function friendButton(friends, username) {${body("friendButton")}
+}
+		async function drawFriendButton() {${body("drawFriendButton")}
+}
+		async function handleFriendButton() {${body("handleFriendButton")}
+}
+		return { drawFriendButton, handleFriendButton };`)(t, (m) => m, friendAction, getFriends, friendBtn, profileNote);
+	return { ...page, friendBtn, profileNote, sent };
+}
+
+test("Remove friend asks for a second press before it sends", async () => {
+	let list = { friends: [{ username: "bob" }], sent: [], received: [] };
+	const page = friendButtonPage(() => list);
+	await page.drawFriendButton();
+	assert.equal(page.friendBtn.innerText, "Remove friend");
+	await page.handleFriendButton();
+	assert.equal(page.friendBtn.innerText, "Press again to remove");
+	assert.equal(page.profileNote.innerText, "This removes Bob from your friends. Press again to remove them."); // A SCREEN READER HEARS THE FIRST PRESS
+	assert.deepEqual(page.sent, []);
+	list = { friends: [], sent: [], received: [] };
+	await page.handleFriendButton();
+	assert.deepEqual(page.sent, [["/api/user", "remove", "Bob"]]);
+	assert.equal(page.profileNote.innerText, "You and Bob are no longer friends.");
+	assert.equal(page.friendBtn.innerText, "Add friend");
+	assert.ok(page.friendBtn.focused > 0); // THE KEYBOARD STAYS ON THE BUTTON
+});
+
+test("a redraw puts an unconfirmed Remove friend back", async () => {
+	const page = friendButtonPage(() => ({ friends: [{ username: "Bob" }], sent: [], received: [] }));
+	await page.drawFriendButton();
+	await page.handleFriendButton();
+	await page.drawFriendButton();
+	assert.equal(page.friendBtn.innerText, "Remove friend");
+	await page.handleFriendButton();
+	assert.deepEqual(page.sent, []); // THE FIRST PRESS AFTER A REDRAW ASKS AGAIN
 });
 
 test("a profile's watch link", () => {

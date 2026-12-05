@@ -17,6 +17,7 @@ import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
@@ -55,6 +56,7 @@ let USERNAME = null; // THE PROFILE'S USERNAME AS THE SERVER SPELLS IT
 let FRIEND_ACTION = null; // WHAT THE FRIEND BUTTON SENDS ("request" OR "accept"), null WHEN IT'S DISABLED
 let BLOCKED = false; // YOU HAVE BLOCKED THIS PLAYER (THE PROFILE'S blocked)
 let confirmBlock = false; // BLOCK NEEDS A SECOND PRESS
+let confirmRemove = false; // REMOVE FRIEND NEEDS A SECOND PRESS, A REDRAW PUTS IT BACK
 let confirmTimer = null; // PUTS THE BUTTON BACK WHEN THE SECOND PRESS NEVER COMES
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
@@ -74,6 +76,7 @@ startProfile();
 async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }
@@ -256,11 +259,11 @@ function reasonText(reason) {
  * @description What the friend button says & sends for a username. Names compare ignoring capitals
  * @param  {[object]} friends [GET /api/user/friends' body: { friends, sent, received }, each [{ username }], left out = none]
  * @param  {[string]} username [the profile's username]
- * @return {[object]} button [null when you're already friends, else { text, action }: action null = nothing to send]
+ * @return {[object]} button [{ text, action }: action null = nothing to send]
  */
 export function friendButton(friends, username) {
 	const listed = (list) => (list || []).some((friend) => String(friend.username).toLowerCase() == String(username).toLowerCase());
-	if (listed(friends?.friends)) { return null; }
+	if (listed(friends?.friends)) { return { text: t("Remove friend"), action: "remove" }; }
 	if (listed(friends?.sent)) { return { text: t("Request sent"), action: null }; }
 	if (listed(friends?.received)) { return { text: t("Accept request"), action: "accept" }; }
 	return { text: t("Add friend"), action: "request" };
@@ -272,21 +275,29 @@ export function friendButton(friends, username) {
 async function drawFriendButton() {
 	const friends = await getFriends(USER_URL);
 	const button = friendButton(friends?.status == 200 ? friends : undefined, USERNAME);
-	friendBtn.hidden = !button || BLOCKED; // NO FRIEND BUTTON WHILE YOU BLOCK THEM
-	if (!button) { return; }
+	friendBtn.hidden = BLOCKED; // NO FRIEND BUTTON WHILE YOU BLOCK THEM
+	confirmRemove = false;
 	friendBtn.innerText = button.text;
 	friendBtn.disabled = !button.action;
 	FRIEND_ACTION = button.action;
 }
 
 /**
- * @description Sends the friend button's action (a request, or accepting theirs), then redraws it
+ * @description Sends the friend button's action (a request, accepting theirs, or a remove on the second press), then redraws it
  */
 async function handleFriendButton() {
 	if (!FRIEND_ACTION) { return; }
+	if (FRIEND_ACTION == "remove" && !confirmRemove) { // ONLY THEY CAN PUT IT BACK, BY ACCEPTING A NEW REQUEST
+		confirmRemove = true;
+		profileNote.innerText = t("This removes {name} from your friends. Press again to remove them.", { name: USERNAME }); // role="status": IT'S READ OUT
+		return friendBtn.innerText = t("Press again to remove");
+	}
 	friendBtn.disabled = true;
 	const response = await friendAction(USER_URL, FRIEND_ACTION, USERNAME);
-	const done = FRIEND_ACTION == "accept" ? t("You and {name} are now friends.", { name: USERNAME }) : t("Friend request sent to {name}.", { name: USERNAME });
+	const done = {
+		accept: t("You and {name} are now friends.", { name: USERNAME }),
+		remove: t("You and {name} are no longer friends.", { name: USERNAME }),
+	}[FRIEND_ACTION] || t("Friend request sent to {name}.", { name: USERNAME });
 	profileNote.innerText = response?.status == 200 ? done : tm(response?.message) || t("Couldn't reach the server. Try again."); // role="status": IT'S READ OUT
 	await drawFriendButton();
 	if (!friendBtn.hidden && !friendBtn.disabled) { friendBtn.focus(); } // A DISABLED OR HIDDEN BUTTON DROPS THE KEYBOARD'S PLACE

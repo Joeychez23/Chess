@@ -19,6 +19,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THE SITE'S COLOURS BEFORE ANYTHING IS DRAWN (#153)
 const { InternalAuth } = require("../../auth/index.js");
+const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js");
 const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
@@ -97,6 +98,7 @@ startSettings();
 async function startSettings() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/settings"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	fillSiteBar(sessionUser);
 	const playerId = sessionUser.userId.split("auth0|")[1];
 	USERNAME = sessionUser.username;
 	showUsername(sessionUser.screenname);
@@ -185,6 +187,7 @@ async function handleSaveUsername(e) {
 	const firstName = !USERNAME;
 	USERNAME = response.username;
 	usernameInput.value = USERNAME;
+	fillSiteBar({ username: USERNAME }); // THE BAR'S PROFILE LINK FOLLOWS THE NEW NAME
 	if (firstName) { // HOME LETS THEM IN NOW
 		usernameNote.innerText = t("Saved. Going Home...");
 		return window.location.href = "/";

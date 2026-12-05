@@ -27,6 +27,8 @@ const { timeLeftText } = require("../../pages/utils/timeLeft.js"); // A TIME LIM
 const statusPref = require("../cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
 const { watcherText } = require("../watch/rules.js"); // "3 watching" (#104)
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
+const { setToggleLabel } = require("./toggleLabel.js"); // A STATE ITEM'S NAME & ITS STATE ON THE RIGHT
+const { createMenuTabs } = require("./tabs.js"); // A PHONE'S TABS: THE PANEL (MOVES, ANALYSIS OR PUZZLE) & THE MENU
 import { showGameOver, handleDrawEvent, handleTakebackEvent } from "./offers.js";
 import { setAutoLean } from "../three/camera/autoLean.js"; // NO three.js IN IT: STAYS IN THIS BUNDLE, THE 3D CHUNK USES THE SAME MODULE
 import { loadRematch, showOpponentLeft } from "./endGame.js";
@@ -50,7 +52,7 @@ export const optHintBtn = document.getElementById("optHint"); // MENU: HINT, AI 
 export const optEvalBarBtn = document.getElementById("optEvalBar"); // MENU: THE EVAL BAR ON / OFF (gameplay/analysis)
 export const optTypeMoveBtn = document.getElementById("optTypeMove"); // MENU: TYPE A MOVE (gameplay/movebox)
 
-const VIEW_KEY = "VIEW"; // localStorage: "2d" OR "3d", THE LAST ONE THE PLAYER PICKED. 3D IS THE DEFAULT, 2D ON A PHONE OR TABLET (can3D)
+const VIEW_KEY = "VIEW"; // localStorage: "2d" OR "3d", THE LAST ONE THE PLAYER PICKED. 2D IS THE DEFAULT, A SAVED "3d" ONLY WHERE 3D CAN RUN (can3D)
 const SOUND_KEY = "SOUND"; // localStorage: "off" WHEN THE PLAYER TURNED SOUND OFF, GUESTS TOO
 const AUTO_LEAN_KEY = "AUTO_LEAN"; // localStorage: "on" WHEN THE PLAYER TURNED AUTO LEAN ON, OFF OTHERWISE
 const DEADLINE_TICK = 30 * 1000; // HOW OFTEN THE TIME LEFT IS REDRAWN (ms)
@@ -105,6 +107,22 @@ function setOffline(lost) {
 /* ---------------------------------------------------------------- */
 // Open & Close
 /* ---------------------------------------------------------------- */
+let menuTabs = null; // MADE ON THE FIRST OPEN: movelist IS REQUIRED THEN, NOT WHILE THIS FILE LOADS
+
+function tabsFor() {
+	if (!menuTabs) {
+		const { panelOutOfRoom, setInMenu } = require("../movelist/index.js");
+		const el = (id) => document.getElementById(id);
+		menuTabs = createMenuTabs({
+			menu: el("menuContainer"), tabs: el("menuTabs"), panelTab: el("menuPanelTab"), listTab: el("menuListTab"), list: el("menuButtonList"),
+			panel: el("moveList"), panelOutOfRoom, setInMenu, t,
+		});
+	}
+	return menuTabs;
+}
+
+const onPanelTab = () => document.getElementById("menuContainer").dataset.tab == "panel"; // THE PANEL IS IN THE MENU, SHOWN
+
 export const nav = createNav({
 	/**
 	 * @description Every way the menu opens comes through here. A move that isn't finished goes back (revertUnfinishedMove) &
@@ -116,8 +134,11 @@ export const nav = createNav({
 		for (let i = 0; i < game.tiles.length; i++) { game.tiles[i].isHovering = false; }
 		game.menuToggled = true;
 		game.refresh = true;
+		tabsFor().onOpen(false); // A KEY'S OPEN FOCUSES menuItems()[0] (nav.js), WHICH IS THE SELECTED TAB IN TABS MODE
 	},
-	onClose() { game.menuToggled = false; clearRemoteSelection(); },
+	onClose() { game.menuToggled = false; clearRemoteSelection(); menuTabs?.onClose(); },
+	alsoInside() { return onPanelTab() ? [document.getElementById("moveList")] : []; }, // ITS CLICKS & KEYS ARE THE MENU'S WHILE IT'S IN IT
+	extraItems() { return menuTabs ? menuTabs.panelItems() : []; }, // TAB GOES ON INTO THE PANEL
 	canClose() { return !game.boardReset; }, // THE MENU STAYS OPEN WHILE A NEW BOARD LOADS, THE OLD BOARD UNDER IT IS LOCKED
 	arrowStops() { // LEFT & RIGHT GO THAT WAY ON SCREEN (THE BOX CAN BE DRAGGED), THE ONES NOT ON SCREEN ARE SKIPPED. THE 3D MONITOR'S STOP HAS NO PLACE ON SCREEN: ALWAYS THE LEFTMOST, SO LEFT FROM THE MENU BUTTON GOES THROUGH THE PAGE'S STOPS (THE TYPE-MOVE BOX) LIKE 2D, THEN THE SCREEN, THEN WRAPS BACK
 		const stops = ["optBtn", "moveBoxInput", "moveListToggle"].map((id) => document.getElementById(id));
@@ -132,6 +153,15 @@ export const nav = createNav({
 export const addMenuListeners = nav.addListeners;
 
 export function openMenu() { nav.toggleNav(true); }
+
+/**
+ * @description Opens the menu on a tab when the phone's tabs are showing (a finished puzzle opens on its panel); otherwise just opens it
+ * @param  {[string]} tab ["panel" | "list"]
+ */
+export function openMenuOn(tab) {
+	openMenu();
+	if (document.getElementById("menuContainer").classList.contains("tabs")) { tabsFor().showTab(tab); }
+}
 
 /**
  * @description Back to the game or, when it's over, a look at the final position (reopening the menu still shows the result)
@@ -158,7 +188,7 @@ export function handleResume(e) {
  */
 export function loadSound() {
 	try { game.soundOn = localStorage.getItem(SOUND_KEY) != "off"; } catch { game.soundOn = true; } // STORAGE BLOCKED (PRIVATE MODE)
-	optSoundBtn.innerText = game.soundOn ? t("Turn Sound: Off") : t("Turn Sound: On"); // THE WORDS SAY WHAT A PRESS WILL DO
+	setToggleLabel(optSoundBtn, t("Sound"), game.soundOn ? t("On") : t("Off"), game.soundOn); // THE STATE THAT'S ON, NOT WHAT A PRESS WILL DO
 }
 
 /**
@@ -169,7 +199,7 @@ export function handleSound(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	game.soundOn = !game.soundOn;
-	optSoundBtn.innerText = game.soundOn ? t("Turn Sound: Off") : t("Turn Sound: On"); // THE WORDS SAY WHAT A PRESS WILL DO
+	setToggleLabel(optSoundBtn, t("Sound"), game.soundOn ? t("On") : t("Off"), game.soundOn); // THE STATE THAT'S ON, NOT WHAT A PRESS WILL DO
 	try { localStorage.setItem(SOUND_KEY, game.soundOn ? "on" : "off"); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
 }
 
@@ -177,14 +207,16 @@ export function handleSound(e) {
 // View & Reset View Buttons (Menu)
 /* ---------------------------------------------------------------- */
 /**
- * @description The saved view when the game starts. With none saved or storage blocked (private mode): 3D, or 2D on a phone or tablet (can3D, TEMPORARY)
+ * @description The saved view when the game starts. With none saved or storage blocked (private mode): 2D. A saved 3D only where 3D can run
+ * (can3D: not on a phone or tablet, TEMPORARY)
  * @return {[string]} [VIEWS.TWO_D or VIEWS.THREE_D]
  */
 export function loadView() {
 	setViewWords(VIEWS.TWO_D); // UNTIL showView() SAYS WHICH IS ON
 	onViewChange(setViewWords); // 3D THAT FELL BACK TO 2D BY ITSELF (LOST ITS WEBGL CONTEXT)
-	const fallback = can3D() ? VIEWS.THREE_D : VIEWS.TWO_D;
-	try { return localStorage.getItem(VIEW_KEY) == VIEWS.TWO_D ? VIEWS.TWO_D : fallback; } catch { return fallback; } // ONLY A SAVED "2d" KEEPS 3D OFF
+	let saved = null;
+	try { saved = localStorage.getItem(VIEW_KEY); } catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
+	return saved == VIEWS.THREE_D && can3D() ? VIEWS.THREE_D : VIEWS.TWO_D; // ONLY A SAVED "3d" TURNS 3D ON
 }
 
 /**
@@ -196,11 +228,11 @@ export function showView(view) {
 	return setView(view).then(function (on) { setViewWords(on); return on; });
 }
 
-// THE WORDS SAY WHAT A PRESS WILL DO, RESET VIEW IS ONLY ON 3D. TEMPORARY (can3D): A PHONE, TABLET OR REMOTE-ONLY MODE CAN'T TURN 3D ON YET, THE BUTTON SAYS SO
+// THE WORDS SAY THE VIEW THAT'S ON, RESET VIEW IS ONLY ON 3D. TEMPORARY (can3D): A PHONE, TABLET OR REMOTE-ONLY MODE CAN'T TURN 3D ON YET, THE BUTTON SAYS SO
 function setViewWords(on) {
 	const no3D = !can3D();
 	const notYet = game.REMOTE_ONLY_CONDITIONAL ? t("3D remote in progress...") : t("3D touch in progress..."); // WHICH ONE ISN'T BUILT YET
-	optViewBtn.innerText = no3D ? notYet : on === VIEWS.THREE_D ? t("View: 2D") : t("View: 3D");
+	if (no3D) { optViewBtn.textContent = notYet; } else { setToggleLabel(optViewBtn, t("View"), on === VIEWS.THREE_D ? t("3D") : t("2D")); } // THE VIEW THAT'S ON
 	setUnavailable(optViewBtn, no3D);
 	optResetViewBtn.parentElement.hidden = on !== VIEWS.THREE_D;
 	optAutoLeanBtn.parentElement.hidden = on !== VIEWS.THREE_D;
@@ -218,12 +250,12 @@ export function handleView(e) {
 	});
 }
 
-// AUTO LEAN ON OR OFF (three/camera/autoLean.js), THE WORDS SAY WHAT A PRESS WILL DO
+// AUTO LEAN ON OR OFF (three/camera/autoLean.js), THE WORDS SAY WHETHER IT'S ON
 let autoLean = false; // KEPT HERE, NOT READ BACK FROM THE BUTTON: innerText COMES BACK IN CAPITALS (THE MENU'S text-transform), SO THE WORDS NEVER MATCHED & IT ONLY TURNED ON
 function showAutoLean(on) {
 	autoLean = on;
 	setAutoLean(on);
-	optAutoLeanBtn.innerText = on ? t("Turn Auto Lean: Off") : t("Turn Auto Lean: On");
+	setToggleLabel(optAutoLeanBtn, t("Auto lean"), on ? t("On") : t("Off"), on);
 }
 
 /**
@@ -246,7 +278,7 @@ optAutoLeanBtn.addEventListener("click", handleAutoLean);
  */
 export function showStatusDisplay() {
 	optStatusDisplayBtn.parentElement.hidden = false;
-	optStatusDisplayBtn.innerText = statusPref.current() === "badges" ? t("Status Display: Badges") : t("Status Display: Effects");
+	setToggleLabel(optStatusDisplayBtn, t("Status display"), statusPref.current() === "badges" ? t("Badges") : t("Effects"));
 }
 
 /**

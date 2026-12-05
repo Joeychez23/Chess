@@ -139,6 +139,14 @@ function livePage(req, res) {
 	return sendPage(res, "live.html");
 }
 
+/**
+ * @description /experimental -> experimental.html, the modes still being built (Chess Cards). Signed out players sign in first
+ */
+function experimentalPage(req, res) {
+	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/experimental")}`); }
+	return sendPage(res, "experimental.html");
+}
+
 /* ---------------------------------------------------------------- */
 // Settings Page
 /* ---------------------------------------------------------------- */
@@ -174,11 +182,13 @@ function signupPage(req, res) {
 // Privacy, Terms & Licenses Pages
 /* ---------------------------------------------------------------- */
 /**
- * @description /privacy, /terms & /licenses -> the policies & the open source licenses, for anyone: the App Store & players read them signed out
+ * @description /privacy, /terms & /licenses -> the policies & the open source licenses, for anyone: the App Store & players read them signed out.
+ * A signed in player gets the -signed-in.html copy, whose site bar & menu are the signed in ones
  */
-function privacyPage(req, res) { return sendPage(res, "privacy.html"); }
-function termsPage(req, res) { return sendPage(res, "terms.html"); }
-function licensesPage(req, res) { return sendPage(res, "licenses.html"); } // STOCKFISH'S GPL v3 & THE LIBRARIES' LICENSES
+function privacyPage(req, res) { return sendPage(res, legalPage(req, "privacy")); }
+function termsPage(req, res) { return sendPage(res, legalPage(req, "terms")); }
+function licensesPage(req, res) { return sendPage(res, legalPage(req, "licenses")); } // STOCKFISH'S GPL v3 & THE LIBRARIES' LICENSES
+const legalPage = (req, name) => (readSessionUser(req) ? `${name}-signed-in.html` : `${name}.html`); // THE COPY BUILT WITH THE SIGNED IN SITE BAR (webpack.config.js)
 function unsubscribePage(req, res) { return sendPage(res, "unsubscribe.html"); } // SIGNED OUT TOO: AN EMAIL'S LINK, ITS TOKEN IS IN ?t= (#123)
 
 /**
@@ -192,4 +202,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };

@@ -67,6 +67,7 @@ function startExplorer({ onPlay, canPlay }) {
 		clearTimer: function (id) { clearTimeout(id); },
 	});
 	box.hidden = false;
+	require("../movelist/folds.js").rememberOpen(box, "FOLD_EXPLORER"); // OPEN OR CLOSED AS THE PLAYER LEFT IT, AFTER THE PANEL'S toggle LISTENER SO AN OPEN BOX LOADS
 	window.addEventListener("pagehide", panel.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
 	return panel;
 }

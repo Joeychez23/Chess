@@ -1,6 +1,6 @@
 // HOME'S ANSWERS TO A 409: ONLY A 409 THAT CARRIES THE OPEN GAME'S game_id MEANS "ANOTHER GAME IS OPEN". A REFUSAL'S BODY
 // SAYS ITS REAL STATUS (409 "Invite was already answered", "They're in another game now", "They already invited you",
-// A SAVE CONFLICT), SO EACH OF THOSE KEEPS ITS OWN LINE. EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS homeCards.test.js DOES)
+// A SAVE CONFLICT), SO EACH OF THOSE KEEPS ITS OWN LINE. EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS experimentalCards.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,6 +9,7 @@ const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, E
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages/home", file), "utf8");
 const home = read("index.js"), invites = read("invites.js");
+const experimental = fs.readFileSync(path.join(__dirname, "../../src/js/pages/experimental/index.js"), "utf8");
 const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
 const EVENT = { preventDefault() {}, stopPropagation() {} };
 const OPEN = "Friend game already open";
@@ -28,10 +29,10 @@ test("Accept: only the 409 with the open game's id says a friend game is open", 
 	assert.equal(await accept({ status: 404, message: "Invite not found" }), "That invite was cancelled");
 });
 
-async function newGame(name, response) {
+async function newGame(name, response, source = home) {
 	const calls = [], note = { innerText: "" };
 	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewGame", "confirmNewCards", "optNewSoloBtn", "optNewCardsBtn", "soloNote", "cardsNote", "startLoading", "stopLoading", "newAiGame", "newCardsGame", "CHESS_URL", "aiColorSelect", "aiLevelSelect", "aiFenInput", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "console", "t", "tm",
-		`return (async () => {${body(home, name)}\n})();`);
+		`return (async () => {${body(source, name)}\n})();`);
 	const select = { value: "w" };
 	await run(EVENT, null, false, false, {}, {}, note, note, () => {}, () => {}, async () => response, async () => response, "/api/chess", select, select, select, select, select,
 		(id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), { log: () => calls.push("log") }, t, tm);
@@ -39,9 +40,9 @@ async function newGame(name, response) {
 }
 
 test("Play AI & Chess Cards: a 409 without the open game's id loads no game", async () => {
-	for (const name of ["handleNewSoloGame", "handleNewCardsGame"]) {
-		assert.deepEqual((await newGame(name, { status: 409, game_id: "a1", message: "AI game already open" })).calls, ["load:a1"], name);
-		assert.deepEqual((await newGame(name, { status: 409, message: "Game lists changed before the save: alice" })).calls, ["log"], name);
+	for (const [name, source] of [["handleNewSoloGame", home], ["handleNewCardsGame", experimental]]) {
+		assert.deepEqual((await newGame(name, { status: 409, game_id: "a1", message: "AI game already open" }, source)).calls, ["load:a1"], name);
+		assert.deepEqual((await newGame(name, { status: 409, message: "Game lists changed before the save: alice" }, source)).calls, ["log"], name);
 	}
 });
 

@@ -24,27 +24,28 @@
 		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
 			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
 		}
-		html { background-color: #0c2a1f; } /* THE PAGE'S GREEN FROM THE FIRST PAINT, NOT WHITE */
+		html { background-color: #0c2a1f; color: #ecd9b4; } /* THE PAGE'S GREEN & CREAM TEXT FROM THE FIRST PAINT, NOT BLACK ON WHITE */
 	</style>
 </head>
 
 <body id="body">
-	<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+	<%= siteBar({ signedIn, current }) %>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Licenses</div>
 		<div id="menuButtonList">
-			<ul role="group" aria-label="Navigation">
-				<li><a class="menuButton" href="/">Home</a></li>
+			<ul role="group" aria-label="Settings">
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
 			</ul>
-			<ul role="group" aria-label="Legal">
+			<% if (signedIn) { %><ul role="group" aria-label="Account"><li><button class="menuButton logoutBtn" type="button">Sign out</button></li></ul><% } %>
+			<ul role="group" aria-label="Legal" class="menuLegal">
 				<li><a class="menuButton" href="/privacy">Privacy</a></li>
 				<li><a class="menuButton" href="/terms">Terms</a></li>
 			</ul>
+			<%= siteMenuFoot({ signedIn }) %>
 		</div>
 	</nav>
 
-	<main class="page">
+	<main class="page" id="content">
 		<div data-lang="en" translate="no">
 			<section class="hero heroPlain">
 				<div class="heroText">

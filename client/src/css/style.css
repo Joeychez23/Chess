@@ -59,12 +59,12 @@ button {
 /* Message Area (gameplay/status/index.js) */
 /* ---------------------------------------------------------------- */
 
-#gameStatus { /* TOP LEFT, CLEAR OF THE MENU BUTTON. CLICKS GO THROUGH TO THE BOARD */
+#gameStatus { /* TOP LEFT, RIGHT OF THE MENU BUTTON. OVER THE OPEN MENU (22) SO IT STILL SAYS WHO OFFERS. CLICKS GO THROUGH TO THE BOARD */
 	position: fixed;
-	z-index: 21;
+	z-index: 25;
 	top: calc(env(safe-area-inset-top, 0px) + 14px);
-	left: calc(env(safe-area-inset-left, 0px) + 16px);
-	max-width: calc(100vw - 96px);
+	left: calc(env(safe-area-inset-left, 0px) + 64px);
+	max-width: calc(100vw - 80px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); /* A SIDE NOTCH DOESN'T PUSH IT PAST THE RIGHT EDGE */
 	padding: 10px 14px;
 	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 	border-radius: 14px;
@@ -77,19 +77,20 @@ button {
 }
 
 body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TOP RIGHT, THE MESSAGE STOPS SHORT OF IT */
-	max-width: calc(100vw - 390px);
+	max-width: calc(100vw - 438px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
 @media (max-width: 640px) {
 	body:has(#moveBox:not([hidden])) #gameStatus { /* NO ROOM NEXT TO IT, THE MESSAGE GOES UNDER IT */
 		top: calc(env(safe-area-inset-top, 0px) + 76px);
-		max-width: calc(100vw - 64px);
+		left: calc(env(safe-area-inset-left, 0px) + 16px); /* UNDER THE MENU BUTTON TOO */
+		max-width: calc(100vw - 64px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 	}
 }
 
-#drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO */
+#drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO. OVER THE OPEN MENU: STILL ANSWERABLE */
 	position: fixed;
-	z-index: 21;
+	z-index: 25;
 	top: calc(env(safe-area-inset-top, 0px) + 64px);
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	display: flex;
@@ -102,7 +103,7 @@ body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TO
 
 #cardPrompt { /* CHESS CARDS: A CARD'S CHOICE OR CONFIRM (gameplay/cards/flow.js), CENTRED UNDER THE MESSAGE AREA, ITS BORDER THE ASKING CARD'S RARITY COLOUR */
 	position: fixed;
-	z-index: 21;
+	z-index: 25; /* OVER THE OPEN MENU, LIKE THE OFFERS */
 	top: calc(env(safe-area-inset-top, 0px) + 64px);
 	left: 50%;
 	transform: translateX(-50%);
@@ -445,10 +446,6 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	color: var(--maple);
 }
 
-#moveList:not(.below) { /* LEFT OF THE BOARD: THE MOVE BOX & THE MENU'S WIDTH, NARROWER ONLY WHEN THE FREE SPACE IS. UNDER THE BOARD IT KEEPS THE FULL WIDTH */
-	max-width: var(--move-box-width);
-}
-
 #moveList[hidden],
 #moveListRows[hidden] {
 	display: none;
@@ -458,97 +455,9 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-#moveListTabs { /* THE TABS & THE SHEET'S CLOSE */
-	flex: none;
-	display: flex;
-}
-
-#moveListTablist { /* THE MOVES TAB (THE TOGGLE) & THE CHAT TAB. WITHOUT CHAT ONLY THE TOGGLE, AS WIDE AS THE PANEL */
-	flex: 1 1 auto;
-	display: flex;
-}
-
-#moveListToggle {
-	flex: 1 1 auto;
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 12px;
-	border: none;
-	background: none;
-	color: inherit;
-	font-family: var(--font-label);
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
-	cursor: pointer;
-}
-
-#moveListToggle::after { /* POINTS UP WHEN OPEN, DOWN WHEN COLLAPSED */
-	content: "";
-	width: 7px;
-	height: 7px;
-	border-right: 2px solid var(--gold);
-	border-bottom: 2px solid var(--gold);
-	transform: translateY(2px) rotate(-135deg);
-}
-
-#moveListToggle[aria-expanded="false"]::after {
-	transform: translateY(-2px) rotate(45deg);
-}
-
-#moveListToggle:focus-visible {
-	outline: 2px solid var(--gold);
-	outline-offset: -2px;
-}
-
-#moveListRows {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	touch-action: pan-y;
-	padding: 0 8px 4px;
-	list-style: none;
-}
-
-#moveListRows li:focus-visible {
-	outline: 2px solid var(--gold);
-	outline-offset: -2px;
-}
-
-#moveListRows li {
-	display: grid;
-	grid-template-columns: 2.5em 1fr 1fr;
-	gap: 4px;
-	padding: 2px 0;
-	font-size: 11.5px;
-	line-height: 18px;
-}
-
-#moveListRows span {
-	min-width: 0;
-	overflow-wrap: anywhere; /* A LONG MOVE WRAPS IN THE NARROWEST PANEL, NEVER CUT OFF */
-	font-family: var(--font-mono);
-}
-
-#moveListRows span:first-child {
-	color: var(--muted);
-}
-
 /* ---------------------------------------------------------------- */
 /* Chat (gameplay/chat/index.js), the move list panel's second tab */
 /* ---------------------------------------------------------------- */
-
-#moveListToggle[aria-selected="false"] { /* ON THE CHAT TAB: THE MOVES TAB IS QUIET & HAS NO ARROW */
-	color: var(--muted);
-}
-
-#moveListToggle[aria-selected="false"]::after {
-	content: none;
-}
 
 #chatTab,
 #chatClose {
@@ -724,7 +633,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 }
 
 #moveList.sheet { /* NO ROOM NEXT TO THE BOARD (OR THE PANEL IS ON THE 3D MONITOR): THE MENU'S CHAT ITEM OPENS IT ALONG THE PAGE'S BOTTOM, ON TOP OF A PHONE'S KEYBOARD (chat/index.js --chat-sheet-bottom) */
-	z-index: 18; /* ABOVE THE BOARD'S HTML, UNDER THE MENU (19) */
+	z-index: 18; /* ABOVE THE BOARD'S HTML, UNDER THE OPEN MENU (22) */
 	left: 0 !important; /* !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
 	right: 0;
 	top: auto !important;
@@ -739,6 +648,22 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 #moveList.sheet[data-on-monitor] { /* 3D: THE PANEL IS ON THE MONITOR, THE SHEET STILL SHOWS */
 	display: flex !important;
+}
+
+#moveList.inMenu { /* TABS MODE (gameplay/menu/tabs.js): THE PANEL FILLS THE OPEN MENU UNDER ITS TITLE ROW & TABS (nav.css --menu-head, --menu-tabs). !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
+	z-index: 23; /* OVER THE MENU'S VEIL (22), UNDER THE X (24) */
+	top: calc(env(safe-area-inset-top, 0px) + var(--menu-head) + var(--menu-tabs) + 16px) !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
+	left: calc(env(safe-area-inset-left, 0px) + 16px) !important;
+	right: calc(env(safe-area-inset-right, 0px) + 16px) !important;
+	width: auto !important;
+	max-width: none !important;
+	max-height: none !important;
+	padding-bottom: 0; /* bottom ALREADY CLEARS THE HOME BAR */
+}
+
+#moveList.inMenu #moveListTabs { /* THE MENU'S TABS STAND IN, CHAT IS THE MENU'S CHAT ITEM */
+	display: none;
 }
 
 #chatReport { /* REPORT A MESSAGE OR THE PLAYER */
@@ -807,20 +732,14 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 /* ---------------------------------------------------------------- */
 
 html {
-	--move-box-width: min(260px, calc(100vw - 16px)); /* THE MOVE BOX, THE GAME'S MENU & THE MOVE LIST */
+	--move-box-width: min(260px, calc(100vw - 16px)); /* THE MOVE BOX & THE MOVE LIST */
 }
 
-body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' MENUS KEEP nav.css'S WIDTH */
-	right: calc(env(safe-area-inset-right, 0px) + var(--menu-btn-right) - 8px); /* SAME WIDTH & right AS #moveBox, SO THEIR CENTERS LINE UP */
-	box-sizing: border-box;
-	width: var(--move-box-width);
-}
-
-#moveBox { /* TOP RIGHT AROUND THE MENU BUTTON, WHICH COVERS THE X. A PHONE'S KEYBOARD COMES UP FROM THE BOTTOM. UNDER THE MENU */
+#moveBox { /* TOP RIGHT. A PHONE'S KEYBOARD COMES UP FROM THE BOTTOM. UNDER THE MENU */
 	position: fixed;
 	z-index: 18;
-	top: calc(env(safe-area-inset-top, 0px) + var(--menu-btn-top) - 7px); /* THE INPUT'S MIDDLE LINES UP WITH THE BUTTON'S */
-	right: calc(env(safe-area-inset-right, 0px) + var(--menu-btn-right) - 8px);
+	top: calc(env(safe-area-inset-top, 0px) + 14px);
+	right: calc(env(safe-area-inset-right, 0px) + 16px);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -876,16 +795,23 @@ body #menuContainer { /* body: style.css LOADS BEFORE nav.css. THE OTHER PAGES' 
 }
 
 #moveBoxClose {
+	position: relative; /* FOR ITS ::before */
 	flex: none;
 	width: 28px;
 	height: 28px;
-	margin: 8px; /* THE INPUT STAYS THE SAME WIDTH, THIS SPACE AROUND THE X DRAGS THE BOX */
+	margin: 8px; /* THE INPUT STAYS THE SAME WIDTH. THE X'S 44PX HIT AREA (::before) FILLS THIS SPACE, THE REST OF THE BOX'S EDGE DRAGS IT */
 	border: none;
 	border-radius: 8px;
 	background: none;
 	color: inherit;
 	font-size: 22px;
 	cursor: pointer;
+}
+
+#moveBoxClose::before { /* A 44PX TOUCH TARGET (PHONES HAVE NO Esc), THE X STILL LOOKS 28PX. IT FILLS ONLY THE X'S OWN 8PX MARGIN, OFF THE INPUT */
+	content: "";
+	position: absolute;
+	inset: -8px;
 }
 
 #moveBoxInput:focus-visible,
@@ -988,11 +914,6 @@ body.replay { --replay-bar-height: 56px; }
 	font-size: 14px;
 	text-align: center;
 	white-space: nowrap;
-}
-
-#moveListRows .current { /* THE REPLAY'S MOVE ON THE BOARD (gameplay/movelist setCurrentPly) */
-	border-radius: 4px;
-	background-color: color-mix(in srgb, var(--gold) 35%, transparent);
 }
 
 body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
@@ -1125,171 +1046,10 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 /* Analysis Board (/analysis, gameplay/freeboard/index.js) */
 /* ---------------------------------------------------------------- */
 
-#analysisPanel,
-#puzzlePanel { /* IN THE MOVE LIST PANEL, ABOVE THE ROWS */
-	flex: none;
-	padding: 0 8px 8px;
-}
-
-#analysisPanel[hidden],
-#puzzlePanel[hidden] { display: none; }
-
-#enginePanel { /* THE ENGINE'S SCORE, DEPTH, STOP / GO & LINES, ABOVE THE LOAD FORM */
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 10px;
-	margin-bottom: 8px;
-}
-
-#engineScore {
-	margin: 0;
-	font-family: var(--font-mono, monospace);
-	font-weight: 700;
-}
-
-#engineDepth {
-	flex: 1 1 0;
-	margin: 0;
-	font-size: 12px;
-}
-
-#engineToggle,
-.engineLine {
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 10px;
-	background-color: var(--walnut);
-	color: var(--maple);
-	cursor: pointer;
-}
-
-#engineToggle {
-	padding: 0 14px;
-	font-family: var(--font-label);
-	font-weight: 700;
-}
-
-#engineToggle:disabled { opacity: 0.5; cursor: default; }
-
-#engineLines {
-	flex: 1 1 100%;
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.engineLine {
-	width: 100%;
-	padding: 4px 8px;
-	overflow: hidden;
-	text-align: left;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-family: var(--font-mono, monospace);
-	font-size: 13px;
-}
-
-#engineToggle[hidden],
-.engineLine[hidden] { display: none; }
-
-#explorerBox { /* THE OPENING EXPLORER (/analysis & /replay), UNDER THE ENGINE PANEL */
-	padding: 0 8px 8px;
-	font-size: 13px;
-}
-
-#explorerBox[hidden] { display: none; }
-
-#explorerBox summary {
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	line-height: 44px;
-	font-family: var(--font-label);
-	font-weight: 700;
-	cursor: pointer;
-}
-
-#explorerDbs {
-	display: flex;
-	gap: 6px;
-	margin-bottom: 6px;
-}
-
-#explorerDbs button,
-button.explorerMove {
-	min-height: 44px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 10px;
-	background-color: var(--walnut);
-	color: var(--maple);
-	cursor: pointer;
-}
-
-#explorerDbs button { padding: 0 14px; }
-#explorerDbs button[aria-pressed="true"] { border-color: var(--gold); }
-
-#explorerOpening,
-#explorerStatus,
-#explorerCredit { margin: 4px 0; }
-
-#explorerOpening[hidden] { display: none; }
-#explorerCredit { font-size: 12px; }
-#explorerCredit a { color: inherit; }
-
-#explorerRows {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	max-height: 40vh; /* A NARROW SCREEN: THE ROWS SCROLL, THE MOVE LIST STAYS REACHABLE */
-	margin: 0;
-	padding: 0;
-	overflow-y: auto;
-	list-style: none;
-}
-
-#explorerRows li {
-	display: grid;
-	grid-template-columns: 64px 52px 1fr; /* THE MOVE, ITS GAMES, THE BAR */
-	align-items: center;
-	gap: 8px;
-}
-
-.explorerMove {
-	padding: 0 8px;
-	font-family: var(--font-mono, monospace);
-	font-weight: 700;
-	text-align: left;
-}
-
-.explorerGames { text-align: right; position: relative; } /* .srOnly STAYS INSIDE ITS CELL */
-
-.explorerBar {
-	display: flex;
-	height: 14px;
-	overflow: hidden;
-	border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); /* THE WHITE PART SHOWS ON A LIGHT PANEL TOO */
-	border-radius: 4px;
-}
-
+/* THE PANEL'S LOOK (ENGINE, EXPLORER, PUZZLE TEXT, FOLDS) IS IN panel.css; THE EXPLORER BAR'S COLOURS STAY HERE */
 .explorerBar .white { background-color: #f2f2f2; }
 .explorerBar .draws { background-color: #8a8a8a; }
 .explorerBar .black { background-color: #1c1c1c; }
-
-#explorerBox summary:focus-visible,
-#explorerDbs button:focus-visible,
-button.explorerMove:focus-visible,
-#explorerCredit a:focus-visible {
-	outline: 2px solid var(--gold);
-	outline-offset: 2px;
-}
-
-#engineToggle:focus-visible,
-.engineLine:focus-visible {
-	outline: 2px solid var(--gold);
-	outline-offset: 2px;
-}
 
 #analysisLoad {
 	display: flex;
@@ -1314,6 +1074,7 @@ button.explorerMove:focus-visible,
 #analysisLoadBtn:focus-visible,
 #puzzlePanel button:focus-visible,
 #puzzleTheme:focus-visible,
+#engineLimit:focus-visible,
 #puzzleSource:focus-visible,
 #replayAnalyze:focus-visible {
 	outline: 2px solid var(--gold);
@@ -1352,6 +1113,33 @@ button.explorerMove:focus-visible,
 	background-color: rgba(0, 0, 0, 0.25);
 	color: var(--maple);
 	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
+}
+
+#puzzleSource { /* THE GAME ON LICHESS: SHAPED LIKE THE PANEL'S BUTTONS, AN OUTLINE ONE, WITH THE NEW TAB ARROW */
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 10px;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#puzzleSource[hidden] { display: none; }
+
+#puzzleSource svg {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	color: var(--gold);
+}
+
+@media (hover: hover) {
+	#puzzleSource:hover { border-color: var(--gold); background-color: color-mix(in srgb, var(--maple) 8%, transparent); }
 }
 
 #analysisLoadMessage {

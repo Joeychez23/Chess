@@ -7,18 +7,20 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { createEnginePanel, lineStep } = require("../../src/js/gameplay/freeboard/enginePanel.js");
+const { createEnginePanel, lineStep, panelView } = require("../../src/js/gameplay/freeboard/enginePanel.js");
 const { newLine, lineFromMoves, playMove } = require("../../src/js/gameplay/freeboard/line.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 const focused = { at: null }; // THE STUB DOCUMENT'S activeElement
 
-/** A stub element: text, hidden, disabled, attributes & click listeners */
-function element() {
+/** A stub element: text, hidden, disabled, attributes, click listeners & children by selector */
+function element(children = {}) {
 	const listeners = [];
 	return {
-		textContent: "", hidden: false, disabled: false,
+		textContent: "", hidden: false, disabled: false, style: {},
+		classList: { names: new Set(), toggle(name, on) { if (on) { this.names.add(name); } else { this.names.delete(name); } }, contains(name) { return this.names.has(name); } },
+		querySelector: (selector) => children[selector] || null,
 		addEventListener(type, fn) { listeners.push(fn); },
 		click() { listeners.forEach((fn) => fn({ preventDefault() { } })); },
 		focus() { focused.at = this; },
@@ -27,18 +29,22 @@ function element() {
 
 /** A panel on a fake engine that records analyze / stop & lets the test send its updates */
 function panel(line = newLine()) {
-	const calls = { analyze: [], stop: 0, played: [], eval: [], barHidden: 0 };
+	const calls = { analyze: [], limits: [], stop: 0, played: [], eval: [], barHidden: 0 };
 	let onUpdate = null;
 	const handlers = [];
 	const visibility = [];
 	const doc = { hidden: false, get activeElement() { return focused.at; }, addEventListener(type, fn) { if (type == "visibilitychange") { visibility.push(fn); } } };
 	const game = { engineArrow: ["a2", "a3"], refresh: false };
-	const els = { score: element(), depth: element(), toggle: element(), lines: [element(), element(), element()] };
+	const lineButton = () => element({ ".lineScore": element(), ".lineMoves": element() });
+	const els = {
+		score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(),
+		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()],
+	};
 	let current = line;
 	createEnginePanel({
 		makeEngine(options) {
 			onUpdate = options.onUpdate;
-			return { analyze(fen) { calls.analyze.push(fen); }, stop() { calls.stop++; } };
+			return { analyze(fen, max) { calls.analyze.push(fen); calls.limits.push(max); }, stop() { calls.stop++; } };
 		},
 		currentLine: () => current,
 		onLineChange(handler) { handlers.push(handler); },
@@ -48,7 +54,7 @@ function panel(line = newLine()) {
 		game, els, doc, t: (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]),
 	});
 	const change = (next) => { current = next; handlers.forEach((fn) => fn(next)); };
-	const send = (update) => onUpdate(update);
+	const send = (update) => onUpdate({ max: 20, ...update }); // THE ENGINE'S DEFAULT LIMIT UNLESS THE TEST GIVES ONE
 	const setHidden = (hidden) => { doc.hidden = hidden; visibility.forEach((fn) => fn()); };
 	return { calls, game, els, change, send, setHidden, fen: () => current.positions[current.index].fen };
 }
@@ -73,11 +79,12 @@ test("an answer for the board's position fills the score, depth, bar, arrow and 
 	const { calls, game, els, send } = panel();
 	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
 	assert.equal(els.score.textContent, "+0.34");
-	assert.equal(els.depth.textContent, "Depth 18/22");
+	assert.equal(els.depth.textContent, "Depth 18/20");
 	assert.deepEqual(calls.eval.at(-1), 53);
 	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
 	assert.equal(game.refresh, true);
-	assert.deepEqual(els.lines.map((b) => b.textContent), ["+0.34 e4 e5 Nf3", "+0.20 d4 d5", "0.00 Nf3"]);
+	assert.deepEqual(els.lines.map((b) => b.querySelector(".lineScore").textContent), ["+0.34", "+0.20", "0.00"]);
+	assert.deepEqual(els.lines.map((b) => b.querySelector(".lineMoves").textContent), ["e4 e5 Nf3", "d4 d5", "Nf3"]);
 	assert.deepEqual(els.lines.map((b) => b.hidden), [false, false, false]);
 	assert.equal(els.toggle.textContent, "Stop");
 });
@@ -87,7 +94,7 @@ test("an answer for another position changes nothing", () => {
 	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
 	send({ status: "thinking", fen: "8/8/8/8/8/8/4K3/k7 w - - 0 1", depth: 20, lines: [{ score: { cp: -900 }, pv: ["e2e3"] }] });
 	assert.equal(els.score.textContent, "+0.34");
-	assert.equal(els.depth.textContent, "Depth 18/22");
+	assert.equal(els.depth.textContent, "Depth 18/20");
 	assert.deepEqual(calls.eval, [null, 53]);
 	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
 });
@@ -258,10 +265,83 @@ test("Go after a Stop while the engine loads says it is loading again and offers
 
 test("an endless search shows its depth without a limit", () => {
 	const { els, send } = panel();
-	send({ status: "thinking", fen: START, depth: 31, lines: THREE, infinite: true });
+	send({ status: "thinking", fen: START, depth: 31, lines: THREE, max: null });
 	assert.equal(els.depth.textContent, "Depth 31");
 	assert.equal(els.toggle.textContent, "Stop");
-	send({ status: "stopped", fen: START, depth: 31, lines: THREE, infinite: true });
+	send({ status: "stopped", fen: START, depth: 31, lines: THREE, max: null });
 	assert.equal(els.depth.textContent, "Depth 31");
 	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("each position is searched to the Max depth picked, No limit sends none", () => {
+	const { calls, els, change } = panel();
+	assert.deepEqual(calls.limits, [20]);
+	els.limit.value = "0";
+	change(lineFromMoves(["e4"]));
+	assert.equal(calls.limits.at(-1), null);
+});
+
+test("a new Max depth searches the position again, but not while stopped", () => {
+	const { calls, els, send } = panel();
+	els.limit.value = "30";
+	els.limit.click(); // THE STUB'S click RUNS ITS change LISTENER
+	assert.deepEqual(calls.analyze, [START, START]);
+	assert.equal(calls.limits.at(-1), 30);
+	send({ status: "thinking", fen: START, depth: 5, lines: THREE, max: 30 });
+	els.toggle.click(); // STOP
+	assert.equal(calls.stop, 1);
+	els.limit.value = "10";
+	els.limit.click();
+	assert.equal(calls.analyze.length, 2, "stopped: nothing is asked");
+	els.toggle.click(); // GO USES THE NEW LIMIT
+	assert.equal(calls.limits.at(-1), 10);
+});
+
+/* ---------------------------------------------------------------- */
+// Line parts & the depth meter
+/* ---------------------------------------------------------------- */
+const tr = (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]);
+const D4 = [{ score: { cp: 34 }, pv: ["d2d4", "e7e5", "d4e5"] }];
+
+test("a sentence in the score place (loading, failed, game over) is a message, a score is not", () => {
+	assert.equal(panelView({ status: "loading", fen: START, depth: 0, lines: [] }, START, tr).message, true);
+	assert.equal(panelView({ status: "failed", fen: START, depth: 0, lines: [] }, START, tr).message, true);
+	assert.equal(panelView({ status: "thinking", fen: START, depth: 14, max: 20, lines: D4 }, START, tr).message, false);
+	const { els, send, change } = panel();
+	send({ status: "loading", fen: START, depth: 0, lines: [] });
+	assert.equal(els.score.classList.contains("message"), true, "Loading engine… is the small message type");
+	send({ status: "thinking", fen: START, depth: 14, lines: THREE });
+	assert.equal(els.score.classList.contains("message"), false, "a scored line is the big score again");
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(els.score.classList.contains("message"), true, "Game over is a message");
+});
+
+test("a line is its score and its moves apart, and the depth meter is depth over max", () => {
+	const view = panelView({ status: "thinking", fen: START, depth: 14, max: 20, lines: D4 }, START, tr);
+	assert.deepEqual(view.lines[0], { score: "+0.34", moves: "d4 e5 dxe5", first: view.lines[0].first });
+	assert.deepEqual(view.lines[0].first, { from: "d2", to: "d4", promotion: undefined });
+	assert.equal(view.progress, 0.7);
+});
+
+test("No limit or no line yet has no meter value", () => {
+	assert.equal(panelView({ status: "thinking", fen: START, depth: 14, max: null, lines: D4 }, START, tr).progress, null);
+	assert.equal(panelView({ status: "thinking", fen: START, depth: 14, max: 20, lines: [] }, START, tr).progress, null);
+});
+
+test("the meter fills to depth over max, and hides for No limit and a new position", () => {
+	const { els, send, change } = panel();
+	send({ status: "thinking", fen: START, depth: 14, lines: THREE });
+	assert.equal(els.meter.hidden, false);
+	assert.equal(els.meter.querySelector("i").style.width, "70%");
+	send({ status: "thinking", fen: START, depth: 31, lines: THREE, max: null });
+	assert.equal(els.meter.hidden, true, "No limit hides the meter, not stuck at 0 or 100%");
+	send({ status: "thinking", fen: START, depth: 14, lines: THREE });
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(els.meter.hidden, true);
+});
+
+test("a depth past the max fills the meter to 100% and no further", () => {
+	const { els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 25, max: 20, lines: THREE });
+	assert.equal(els.meter.querySelector("i").style.width, "100%");
 });

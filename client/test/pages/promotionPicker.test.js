@@ -100,3 +100,9 @@ test("at 1600x900 the picker moves down when its squares clear the menu button b
 		assert.ok(!(art.left < button.right && art.right > button.left && art.top < button.bottom && art.bottom > button.top), `piece ${i}`);
 	}
 });
+
+test("at 1600x900 the menu button in the top left leaves the picker where it is", () => {
+	const wide = layout(1600, 900, () => 0);
+	const button = { left: 8, top: 6, right: 52, bottom: 50 }; // #optBtn FROM v1.39.0: TOP LEFT, 44PX (nav.css)
+	assert.equal(pickerRowShift(8, -1, 4, wide, button), 0);
+});

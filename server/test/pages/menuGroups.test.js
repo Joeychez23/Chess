@@ -11,20 +11,34 @@ const path = require("node:path");
 
 const client = path.join(__dirname, "../../../client");
 // Each page's .html sits in its page folder (signup with login, privacy and terms with legal)
-const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal" };
+const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
+const template = require("lodash/template");
+const { siteBar, siteMenuFoot } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
+
+// Each page's build values, read from webpack.config.js's templateParameters so this table can't drift: [signedIn, current]
+const PAGE_PARAMS = Object.fromEntries(require(path.join(client, "webpack.config.js"))({}, { mode: "development" }).plugins
+	.filter((plugin) => plugin.userOptions?.templateParameters && !plugin.userOptions.filename.includes("-signed-in"))
+	.map((plugin) => [plugin.userOptions.filename.replace(/\.html$/, ""), [plugin.userOptions.templateParameters.signedIn, plugin.userOptions.templateParameters.current]]));
+/** The page's template rendered as webpack builds it (signedIn defaults to the page's own build) */
+function render(page, signedIn = (PAGE_PARAMS[page] || [false])[0]) {
+	const current = (PAGE_PARAMS[page] || [])[1] ?? null;
+	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, signedIn, current });
+}
 
 /** The menu's groups: [[label, [every item's words or id]]] */
-function menuGroups(page) {
-	const html = fs.readFileSync(pageFile(page), "utf8");
+function menuGroups(page, signedIn) {
+	const html = render(page, signedIn);
 	const list = html.match(/<div id="menuButtonList">([\s\S]*?)<\/div>/)[1];
-	return [...list.matchAll(/<ul role="group" aria-label="([^"]+)">([\s\S]*?)<\/ul>/g)].map(([, label, items]) => [
+	return [...list.matchAll(/<ul role="group" aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/ul>/g)].map(([, label, items]) => [
 		label,
 		[...items.matchAll(/<li[^>]*><(?:a|button)[^>]*>([^<]+)</g)].map((item) => item[1]),
 	]);
 }
 
 describe("the menus' groups", () => {
+	const HELP = ["Help", ["Rules of chess"]]; // siteMenuFoot ENDS EVERY REGULAR PAGE'S MENU
+	const MORE = ["More", ["Analysis", "Leaderboard", "Experimental"]]; // siteMenuFoot, SIGNED IN ONLY: CHESS CARDS NEEDS AN ACCOUNT
 	const expected = {
 		play: [
 			["Current game", ["Resume"]],
@@ -36,58 +50,131 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],
 		home: [
-			["On this page", ["Invites", "Your games", "Finished games", "Friends"]],
-			["Navigation", ["Profile", "Leaderboard", "Live Games", "Analysis", "Puzzles", "Settings"]],
-			["Account", ["Logout"]],
+			["On this page", ["Invites", "Open games", "Recent games", "Friends"]],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 		guest: [
 			["On this page", ["Play the AI"]],
-			["Navigation", ["Analysis", "Puzzles"]],
-			["Account", ["Login/Signup"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		settings: [
-			["Navigation", ["Home", "Leaderboard", "Live Games"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 		profile: [
-			["Navigation", ["Home", "Leaderboard", "Live Games", "Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 		leaderboard: [
-			["Navigation", ["Home", "Live Games", "Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 		live: [
-			["Navigation", ["Home", "Leaderboard", "Settings"]],
-			["Account", ["Logout"]],
+			["Settings", []],
+			["Account", ["Sign out"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 		login: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		signup: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
 		],
 		privacy: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Terms", "Licenses"]],
+			HELP,
 		],
 		terms: [
-			["Navigation", ["Home"]],
+			["Settings", []],
 			["Legal", ["Privacy", "Licenses"]],
+			HELP,
+		],
+		licenses: [
+			["Settings", []],
+			["Legal", ["Privacy", "Terms"]],
+			HELP,
+		],
+		join: [
+			["Settings", []],
+			["Account", ["Sign out"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
+		],
+		unsubscribe: [
+			["Settings", []],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+			HELP,
+		],
+		experimental: [
+			["Settings", []],
+			["Account", ["Sign out"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
+		],
+		reports: [
+			["Account", ["Sign out"]],
+			["Legal", ["Privacy", "Terms", "Licenses"]],
+			MORE,
+			HELP,
 		],
 	};
 
 	for (const [page, groups] of Object.entries(expected)) {
 		test(`${page} has its groups in order`, () => {
 			assert.deepEqual(menuGroups(page), groups);
+		});
+	}
+
+	// THE LEGAL PAGES ARE ALSO BUILT SIGNED IN (privacy-signed-in.html …): THEIR MENU GAINS Sign out BEFORE Legal
+	for (const page of ["privacy", "terms", "licenses"]) {
+		test(`${page} signed in adds the Account group`, () => {
+			const groups = menuGroups(page, true);
+			assert.deepEqual(groups.map(([label]) => label), ["Settings", "Account", "Legal", "More", "Help"]);
+			assert.deepEqual(groups[1], ["Account", ["Sign out"]]);
+		});
+	}
+
+	test("unsubscribe has no Account group even if rendered signed in", () => {
+		assert.ok(!menuGroups("unsubscribe", true).some(([label]) => label == "Account"));
+	});
+});
+
+describe("the regular pages' generated site bar", () => {
+	for (const page of Object.keys(PAGE_PARAMS)) {
+		test(`${page} opens its body with the generated bar, marks its main & its Legal group`, () => {
+			const raw = fs.readFileSync(pageFile(page), "utf8");
+			assert.match(raw, /<body id="body">\n\t<%= siteBar\(\{ signedIn, current \}\) %>\n\t<nav id="menuContainer"/);
+			assert.doesNotMatch(raw, /<header/);
+			assert.match(raw, /<main class="page" id="content">/);
+			assert.match(raw, /<ul role="group" aria-label="Legal" class="menuLegal">/);
+			assert.match(raw, /\t\t\t<%= siteMenuFoot\(\{ signedIn \}\) %>\n\t\t<\/div>\n\t<\/nav>/);
+			assert.doesNotMatch(raw, /href="\/settings">Settings</); // SETTINGS IS IN THE BAR NOW
+			assert.doesNotMatch(raw, />Logout</);
+			const html = render(page);
+			assert.equal((html.match(/<header class="siteBar">/g) || []).length, 1);
+			assert.match(html, /<body id="body">\n\t<a class="skipLink" href="#content">/);
 		});
 	}
 });
@@ -125,7 +212,7 @@ describe("the menus' labels & link types", () => {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);
 			assert.equal(html.match(/<div id="resultDisplay">([^<]*)</)[1], title);
-			assert.doesNotMatch(html, /aria-current/);
+			assert.doesNotMatch(html.match(/<nav id="menuContainer"[\s\S]*?<\/nav>/)[0], /aria-current/); // THE SITE BAR MARKS THE PAGE, THE MENU DOESN'T
 		});
 	}
 });
@@ -137,8 +224,10 @@ describe("the menu's styles", () => {
 		assert.doesNotMatch(css, /counter-(reset|increment)|counter\(|\.menuButton[^{]*::before/);
 	});
 
-	test("scrolling the menu doesn't scroll the page, & short screens get columns", () => {
+	test("scrolling the menu doesn't scroll the page, & a short screen tightens the sidebar, its buttons still 44px", () => {
 		assert.match(css, /overscroll-behavior: contain/);
-		assert.match(css, /@media \(max-height: 500px\)[\s\S]*column-count: 2/);
+		const short = css.match(/@media \(max-height: 500px\) \{[^\n]*\n([\s\S]*?)\n\}/)[1];
+		assert.match(short, /body:has\(\.siteBar\) #menuContainer #menuButtonList ul \{\s*gap: 4px;/);
+		assert.match(short, /body:has\(\.siteBar\) #menuContainer \.menuButton \{\s*min-height: 44px;/);
 	});
 });

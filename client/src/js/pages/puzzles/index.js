@@ -12,6 +12,7 @@
 /* ---------------------------------------------------------------- */
 
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
+import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
@@ -19,7 +20,9 @@ const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LAN
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
-const { askPuzzle, preparePuzzle, startPuzzle } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { askPuzzle, preparePuzzle, startPuzzle, onPuzzleOver } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { panelOutOfRoom } = require("../../gameplay/movelist/index.js"); // NO ROOM BESIDE THE BOARD: A PHONE
+const { openMenuOn } = require("../../gameplay/menu/index.js"); // THE MENU ON ITS PUZZLE TAB
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
@@ -64,7 +67,10 @@ window.addEventListener("load", async function () {
 		SIGNED_IN: !!sessionUser,
 		USERNAME: sessionUser?.username || null,
 	});
-	if (loaded) { startPuzzle(); }
+	if (loaded) {
+		onPuzzleOver(function () { if (panelOutOfRoom()) { openMenuOn("panel"); } }); // A PHONE: THE PANEL HAS NO ROOM, THE MENU SHOWS THE RESULT ON ITS PUZZLE TAB
+		startPuzzle();
+	}
 }, false);
 
 /* ---------------------------------------------------------------- */

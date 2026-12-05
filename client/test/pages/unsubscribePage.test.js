@@ -62,7 +62,7 @@ test("it shows no token and no name on the page", async () => {
 	const page = load(200);
 	await page.button.listeners.click({ preventDefault() {} });
 	assert.ok(page.written.every((text) => !String(text).includes(TOKEN) && !String(text).includes("cGxheWVyMQ")));
-	assert.doesNotMatch(html, /<%=(?! process\.env\.CHESS_ASSETS_URL %>)/); // NO TEMPLATE SLOT BUT THE ASSETS URL
+	assert.doesNotMatch(html, /<%=(?! process\.env\.CHESS_ASSETS_URL %>| siteBar\(\{ signedIn, current \}\) %>| siteMenuFoot\(\{ signedIn \}\) %>)/); // NO TEMPLATE SLOT BUT THE ASSETS URL & THE BUILD-TIME SITE BAR AND MENU FOOT
 	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
 });
 
