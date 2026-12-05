@@ -97,4 +97,32 @@ function opponentSliding(tiles, playerColor) {
 	return (tiles || []).some(function (tile) { return Boolean(tile.isSliding) && tile.color !== playerColor; });
 }
 
-module.exports = { premoveDrop, clickCancels, premoveMoves, premoveTiles, promotionPick, dropPremovePicker, opponentSliding };
+/**
+ * @description The piece the player held while their own move saved, found again on the new board so it stays picked up
+ * @param  {[object]} state [{ tiles: game.tiles after the replacement, square: the held piece's square (or none), playerColor,
+ * canPremove: canPremoveNow() }]
+ * @return {[object]} the tile, or null
+ */
+function carriedPick({ tiles, square, playerColor, canPremove }) {
+	if (!canPremove || !square) { return null; }
+	return (tiles || []).find((tile) => tile.square === square && tile.color === playerColor) || null;
+}
+
+/**
+ * @description Whether a click on another of the player's pieces queues a recapture instead of switching the selection: the held piece
+ * reaches that square & an opponent's piece attacks it now. It only plays if the opponent really captures there (premoveNow)
+ * @param  {[object]} click [{ held: { type, color, square } or none, clicked: { color, square }, playerColor,
+ * attacked: an opponent's piece attacks the clicked square }]
+ * @return {[boolean]} queues the recapture
+ */
+function clickRecaptures({ held, clicked, playerColor, attacked }) {
+	if (!held || !clicked || !attacked) { return false; }
+	if (clicked.color !== playerColor || clicked.square === held.square) { return false; }
+	const fileStep = Math.abs(clicked.square.charCodeAt(0) - held.square.charCodeAt(0));
+	// Only a capture can recapture: a pawn's push forward & the king's castling step never take, so that click switches the selection
+	if ((held.type === "p" && fileStep === 0) || (held.type === "k" && fileStep === 2)) { return false; }
+	return premoveTargets(held, held.square).includes(clicked.square);
+}
+
+module.exports = { premoveDrop, clickCancels, premoveMoves, premoveTiles, promotionPick, dropPremovePicker, opponentSliding, carriedPick,
+	clickRecaptures };

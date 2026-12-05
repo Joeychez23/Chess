@@ -181,7 +181,7 @@ async function joinGame(socket, gameId, ack) {
 
 	try {
 		const response = await withRequest(socket.request, () => retrieveGame(gameId)); // AS THE SOCKET'S PLAYER (ITS HANDSHAKE HAS THEIR COOKIES)
-		if (response.timed_out) { tellTimeout(response.game_data); }
+		tellReadTimeout(response);
 		if (response.game_data) { armClock(response.game_data); } // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), A DEPLOY LOST THE OLD ONE
 		if (response.status == 401 || response.status == 403) { return ack({ status: 403, message: "Player is not in this game" }); }
 		if (!response.game_data) { return ack({ status: response.status == 404 ? 500 : response.status, message: response.message }); } // GAME NOT FOUND: THE ACK KEEPS ITS 500, THE CLIENT ONLY CHECKS FOR 200
@@ -224,7 +224,7 @@ async function watchGame(socket, gameId, ack) {
 
 	try {
 		const response = await withRequest(socket.request, () => retrieveWatchGame(gameId));
-		if (response.timed_out) { tellTimeout(response.game_data); }
+		tellReadTimeout(response);
 		if (response.game_data) { armClock(response.game_data); } // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), A DEPLOY LOST THE OLD ONE
 		if (!response.game_data) { return ack({ status: response.status, message: response.message }); } // 403 "This game can't be watched", 404
 
@@ -439,6 +439,14 @@ function emitToPlayer(playerId, event, data) {
 // Tell Timeout
 /* ---------------------------------------------------------------- */
 /**
+ * @description A read closed a game on time: both players are told, whether the read was answered (game_data) or refused (closed_game)
+ * @param  {[object]} response [the data service's read]
+ */
+function tellReadTimeout(response) {
+	if (response.timed_out) { tellTimeout(response.game_data || response.closed_game); }
+}
+
+/**
  * @description A read closed a friend game on time: both boards open the menu & both Homes redraw
  * @param  {[object]} gameData [the closed game item]
  */
@@ -501,4 +509,4 @@ function disconnectPlayer(playerId) {
 }
 
 
-module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, resetChatLimits };
+module.exports = { initSocket, emitToGame, emitToPlayer, tellTimeout, tellReadTimeout, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, resetChatLimits };

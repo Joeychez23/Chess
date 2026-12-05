@@ -12,6 +12,9 @@ const service = require("../helpers/service.js");
 const { call, player, peek } = service;
 const fakeDynamo = require("../helpers/fakeDynamo.js");
 const db = require("../../db/index.js");
+const { LIVE_FIELDS } = require("../../db/db.watch.js");
+const fs = require("node:fs");
+const path = require("node:path");
 
 let server;
 before(async () => { server = await service.start(); });
@@ -142,5 +145,55 @@ describe("the live list", () => {
 		assert.equal(response.http, 200, response.message);
 		assert.deepEqual(response.games, [{ game_id: "game1", white_name: "alice", black_name: "bob" }]);
 		assert.equal((await call("GET", "/games/live")).http, 401);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Overdue Games
+/* ---------------------------------------------------------------- */
+
+describe("overdue games", () => {
+	const secondsAgo = (seconds) => `${Math.floor(Date.now() / 1000) - seconds}`;
+
+	test("a game whose move deadline passed is left off the list", async () => {
+		await friendGame("game1", "alice", "bob", { days_per_move: 1 });
+		await move("game1", alice, "e2", "e4");
+		fakeDynamo.poke("chess_db", "game1", { move_deadline: { N: secondsAgo(1) } });
+		assert.deepEqual(await live(), []);
+	});
+
+	test("a game past its abort time is left off the list", async () => {
+		await friendGame("game1", "alice", "bob");
+		await move("game1", alice, "e2", "e4");
+		fakeDynamo.poke("chess_db", "game1", { abort_at: { N: `${Date.now() - 1000}` } }); // abort_at IS EPOCH ms (abortAt in utils/games.js)
+		assert.deepEqual(await live(), []);
+	});
+
+	test("a timed game past its flag is left off the list", async () => {
+		await friendGame("game1", "alice", "bob", { time_control: { initial: 60, increment: 0 } });
+		await move("game1", alice, "e2", "e4");
+		assert.ok(peek("chess_db", "game1").turn_started_at, "the clock started");
+		fakeDynamo.poke("chess_db", "game1", { turn_started_at: { N: `${Date.now() - 60000}` }, white_ms: { N: "1000" }, black_ms: { N: "1000" } }); // LAG CAP IS 500 MS
+		assert.deepEqual(await live(), []);
+	});
+
+	test("an overdue game has no Watch button", async () => {
+		await friendGame("game1", "alice", "bob", { days_per_move: 1 });
+		await move("game1", alice, "e2", "e4");
+		const aliceRow = { user_id: { S: "alice" }, open_games: { S: JSON.stringify(["game1"]) } };
+		assert.equal((await db.watchGameIds([aliceRow], "carol")).alice, "game1"); // WATCHABLE BEFORE ITS DEADLINE
+		fakeDynamo.poke("chess_db", "game1", { move_deadline: { N: secondsAgo(1) } });
+		const ids = await db.watchGameIds([aliceRow], "carol");
+		assert.equal(ids.alice, null);
+	});
+
+	test("the live-games index projects every field the live list reads", () => {
+		const tf = fs.readFileSync(path.join(__dirname, "../../../terraform/modules/dynamodb/main.tf"), "utf8");
+		const block = tf.match(/name\s*=\s*"live-games"[^}]*?non_key_attributes\s*=\s*\[([^\]]*)\]/); // [^}]: STAYS INSIDE THE live-games BLOCK
+		assert.ok(block, "live-games index with non_key_attributes");
+		const projected = [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+		assert.ok(Array.isArray(LIVE_FIELDS), "LIVE_FIELDS");
+		// Both ways: a field the index stores but the list doesn't read (a player id) fails too
+		assert.deepEqual([...projected].sort(), LIVE_FIELDS.filter((f) => f !== "game_id").sort());
 	});
 });

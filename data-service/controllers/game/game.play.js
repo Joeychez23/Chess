@@ -37,18 +37,21 @@ const CARDS_REASONS = { checkmate: false, king: false, skips: false, stalemate: 
  * asks for its new id before it has a cookie, and makes the game when it's not found (as the server always answered)
  * @param  {[string]} req.params.gameId [game id]
  * @param  {[string]} req.query.consistent ["true" = a strongly consistent read, to see a save another request just made]
- * @return {[object]} response [retrieveGame's { status, game_data, message }, "Game data not found" is { status: 404, message }]
+ * @return {[object]} response [retrieveGame's { status, game_data, message }, "Game data not found" is { status: 404, message }, a refusal after a read
+ * that closed the game on time adds { timed_out: true, closed_game }]
  */
 async function getGame(req, res) {
 	let response = await retrieveGame(req.params.gameId, req.query.consistent == "true");
 	// Game not found
 	if (!response.game_data) { return res.json(response); }
-	if (!req.player) { return refuse(req, res, 401, "No player"); }
+	// A read that closed the game on time: the chess server tells both players, even when this requester is refused
+	const closed = response.timed_out ? { timed_out: true, closed_game: response.game_data } : {};
+	if (!req.player) { return refuse(req, res, 401, "No player", closed); }
 	// A challenge link: the read may be from before they took the seat
 	if (response.game_data.challenge && !playerInGame(req.player, response.game_data)) {
 		response = await retrieveGame(req.params.gameId, true);
 	}
-	if (!playerInGame(req.player, response.game_data)) { return refuse(req, res, 403, "Player is not in this game"); }
+	if (!playerInGame(req.player, response.game_data)) { return refuse(req, res, 403, "Player is not in this game", closed); }
 	return res.json(response);
 }
 

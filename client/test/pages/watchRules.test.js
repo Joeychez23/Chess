@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, DEFAULT_POSITION } = require("chess.js");
-const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome, catchesUpOnJoin } = require("../../src/js/gameplay/watch/rules.js");
+const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
 
 const START = DEFAULT_POSITION;
 
@@ -96,4 +96,16 @@ test("a refetch with no answer tries again, a refusal stops", () => {
 	assert.equal(refetchOutcome({ status: 502, serverError: true }), "retry");
 	assert.equal(refetchOutcome({ status: 403 }), "stop");
 	assert.equal(refetchOutcome({ status: 404 }), "stop");
+});
+
+test("a slide started when a tile on the from square is sliding", () => {
+	assert.equal(slideStarted([{ square: "e2", isSliding: true }, { square: "e4" }], "e2"), true);
+});
+test("no tile on the from square, or none sliding, means it never started", () => {
+	assert.equal(slideStarted([{ square: "e4", isSliding: true }], "e2"), false);
+	assert.equal(slideStarted([{ square: "e2", isSliding: false }], "e2"), false);
+	assert.equal(slideStarted([], "e2"), false);
+});
+test("the slide time limit is longer than the longest slide", () => {
+	assert.ok(SLIDE_LIMIT_MS > 7 * 263 + 100);
 });

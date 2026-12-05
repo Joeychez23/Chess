@@ -21,7 +21,8 @@ const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/i
 const { t } = require("../../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { showBot, sayLine } = require("../bots/say.js"); // The AI's bot beside the board
 const { setMoves, addMove, showOpening } = require("../movelist/index.js"); // The move list panel & the opening under it
-const { clearPremove } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
+const { clearPremove, canPremoveNow } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
+const { carriedPick } = require("../premove/clicks.js");
 import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
 
 /* ---------------------------------------------------------------- */
@@ -414,18 +415,24 @@ export async function validateMove() {
 			return;
 		}
 
+		const held = game.tiles.find((tile) => tile.isClicked)?.square; // A piece picked up during the save stays picked up (keepPick)
 		if (game.ai) {
 			game.tiles = await setTiles();
 			game.clickedTile = false; // A piece picked up or dragged during the save was on the old tiles
 			game.mousedownTile = false;
 			game.refresh = true;
+			keepPick(held);
 			game.aiTimer = setTimeout(function () { // The AI moves half a second later (renderLoop)
 				game.aiTurn = true;
 				game.refresh = true;
 			}, 500);
 			return;
 		}
-		else { return refreshData(game.response); } // A friend game: the socket says when they move
+		else { // A friend game: the socket says when they move
+			const response = refreshData(game.response);
+			keepPick(held);
+			return response;
+		}
 	} catch (err) {
 		console.log(err);
 		clearPremove(); // Queued on top of a move that never went through
@@ -434,6 +441,20 @@ export async function validateMove() {
 		game.clickedTile = false;
 		return refreshData(game.revert);
 	}
+}
+
+/**
+ * @description The piece the player picked up while their move saved is picked up again on the new tiles, when a premove can be queued
+ * @param  {[string]} held [the held piece's square on the old tiles, or none]
+ */
+function keepPick(held) {
+	// shortcut: only a clicked piece is carried, a drag in progress (mousedownTile) is still dropped; carry it too if players report it
+	fillTiles(); // The new tiles get their squares on a draw
+	const tile = carriedPick({ tiles: game.tiles, square: held, playerColor: game.playerColor, canPremove: canPremoveNow() }); // Asked after the replacement: the old slid tile still slides
+	if (!tile) { return; }
+	tile.isClicked = true;
+	game.clickedTile = tile;
+	game.refresh = true;
 }
 
 /**
