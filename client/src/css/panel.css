@@ -250,13 +250,14 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 /* The Engine (gameplay/freeboard/enginePanel.js) */
 /* ---------------------------------------------------------------- */
 
-#enginePanel { /* THE SCORE & STOP / GO, THEN THE DEPTH, ITS METER & MAX DEPTH, THEN THE LINES */
+#enginePanel { /* THE SCORE & STOP / GO, THEN THE DEPTH & MAX DEPTH, THE SLIDER WITH ITS METER, THEN THE LINES */
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) auto;
 	grid-template-areas:
-		"score score toggle"
-		"depth meter limit"
-		"lines lines lines";
+		"score toggle"
+		"depth head"
+		"limit limit"
+		"lines lines";
 	align-items: center;
 	gap: 12px;
 }
@@ -291,28 +292,6 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	font-variant-numeric: tabular-nums;
 }
 
-#engineMeter { /* HOW FAR THE SEARCH IS TO THE MAX DEPTH; THE SCRIPT SETS THE FILL'S WIDTH & HIDES IT AT NO LIMIT */
-	grid-area: meter;
-	display: block;
-	height: 3px;
-	overflow: hidden;
-	border-radius: 2px;
-	background-color: var(--line);
-}
-
-#engineMeter[hidden] { display: none; }
-
-#engineMeter i {
-	display: block;
-	width: 0;
-	height: 100%;
-	background-color: var(--gold);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-	#engineMeter i { transition: width 0.2s ease-out; }
-}
-
 #engineToggle {
 	grid-area: toggle;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
@@ -340,23 +319,160 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 #engineToggle:disabled { opacity: 0.5; cursor: default; }
 #engineToggle[hidden] { display: none; }
 
-#engineLimitRow { /* MAX DEPTH ON THE DEPTH LINE, ITS LABEL HEARD ONLY (.srOnly) */
-	grid-area: limit;
-	display: flex;
-	align-items: center;
+#engineLimitHead { /* "MAX DEPTH 20": THE LABEL ACTS, THE NUMBER INFORMS */
+	grid-area: head;
+	margin: 0;
+	white-space: nowrap;
 }
 
-#engineLimit {
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 10px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 8px;
-	background-color: color-mix(in srgb, var(--walnut) 60%, transparent);
-	color: var(--maple);
-	font-family: var(--font-mono);
-	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
-	accent-color: var(--gold);
+#engineLimitLabel {
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
 }
+
+#engineLimitValue {
+	display: inline-block;
+	min-width: 2ch;
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 16px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#engineLimitRow { /* THE SLIDER: A RAIL WITH A TICK AT EACH DEPTH & A TALLER ONE EVERY 5, THE METER IN IT, THE STOPS' NUMBERS BELOW. --pos: THE THUMB (enginePanel.js) */
+	--pos: 50%;
+	grid-area: limit;
+	position: relative;
+	height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	margin: -6px 9px 10px; /* 9PX: HALF THE THUMB, SO 10 & 30 SIT ON THE RAIL'S ENDS; 10PX BELOW FOR THE NUMBERS */
+}
+
+#engineLimitRow::before { /* THE RAIL & ITS TICKS: 20 STEPS, A TALLER TICK EVERY 5 */
+	content: "";
+	position: absolute;
+	inset: 13px -0.5px; /* 18PX TALL, CENTRED; THE HALF PIXEL PUTS THE LAST TICK ON 30 */
+	background:
+		linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat,
+		repeating-linear-gradient(90deg, color-mix(in srgb, var(--maple) 32%, transparent) 0 1px, transparent 1px calc(25% - 0.25px)) center / 100% 9px no-repeat,
+		repeating-linear-gradient(90deg, color-mix(in srgb, var(--maple) 18%, transparent) 0 1px, transparent 1px calc(5% - 0.05px)) center / 100% 5px no-repeat;
+	pointer-events: none;
+}
+
+#engineLimitRow::after { /* HOW DEEP THE ENGINE MAY GO: A SOFT WASH UP TO THE THUMB */
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: var(--pos);
+	height: 3px;
+	margin-top: -1.5px;
+	border-radius: 2px;
+	background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+	pointer-events: none;
+}
+
+#engineMeter { /* HOW FAR THE SEARCH HAS GOT TOWARD THE THUMB; THE SCRIPT SETS THE FILL'S WIDTH & HIDES IT WITH NO LINE YET */
+	position: absolute;
+	z-index: 1;
+	top: 50%;
+	left: 0;
+	display: block;
+	width: var(--pos);
+	height: 3px;
+	margin-top: -1.5px;
+	pointer-events: none;
+}
+
+#engineMeter[hidden] { display: none; }
+
+#engineMeter i {
+	display: block;
+	width: 0;
+	height: 100%;
+	border-radius: 2px;
+	background-color: var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#engineMeter i { transition: width 0.2s ease-out; }
+}
+
+#engineLimit { /* THE NATIVE RANGE, CLEARED: THE ROW DRAWS THE RAIL, ONLY THE THUMB IS ITS OWN */
+	-webkit-appearance: none;
+	appearance: none;
+	position: absolute;
+	z-index: 2;
+	inset: 0 -9px;
+	width: calc(100% + 18px);
+	height: 44px;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+#engineLimit::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+#engineLimit::-moz-range-track { height: 44px; background: transparent; }
+
+#engineLimit::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 18px;
+	height: 18px;
+	margin-top: 13px;
+	border: 2px solid var(--gold);
+	border-radius: 50%;
+	background-color: var(--walnut);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+#engineLimit::-moz-range-thumb {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--gold);
+	border-radius: 50%;
+	background-color: var(--walnut);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+#engineLimit:focus-visible { outline: none; } /* THE RING GOES ON THE THUMB */
+#engineLimit:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--gold); outline-offset: 2px; }
+#engineLimit:focus-visible::-moz-range-thumb { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@media (hover: hover) {
+	#engineLimit:hover::-webkit-slider-thumb { background-color: var(--walnut-3); }
+	#engineLimit:hover::-moz-range-thumb { background-color: var(--walnut-3); }
+}
+
+#engineLimitStops { /* 10 15 20 25 30 UNDER THEIR TICKS: EACH SPAN 0 WIDE, ITS NUMBER CENTRED ON IT */
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	display: flex;
+	justify-content: space-between;
+	margin: -8px 0 0;
+	pointer-events: none;
+}
+
+#engineLimitStops span {
+	display: flex;
+	justify-content: center;
+	width: 0;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#engineLimitStops span.on { color: var(--maple-2); font-weight: 600; }
 
 #engineLines {
 	grid-area: lines;
@@ -406,7 +522,6 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 }
 
 #engineToggle:focus-visible,
-#engineLimit:focus-visible,
 .engineLine:focus-visible {
 	outline: 2px solid var(--gold);
 	outline-offset: 2px;

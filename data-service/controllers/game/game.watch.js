@@ -22,13 +22,15 @@ const { refuse } = require("../../utils/refuse.js");
  * Always a consistent read: a spectator reads right after a room event & must see the save that sent it
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [retrieveGame's { status, game_data, message, timed_out? }, "Game data not found" is { status: 404, message } |
- * { status: 403, message: "This game can't be watched" }]
+ * { status: 403, message: "This game can't be watched", timed_out?, closed_game? }]
  */
 async function watchGame(req, res) {
 	const response = await retrieveGame(req.params.gameId, true);
 	// Game not found
 	if (!response.game_data) { return res.json(response); }
-	if (!watchable(response.game_data)) { return refuse(req, res, 403, "This game can't be watched"); }
+	// A read that closed the game on time: the chess server tells both players, even when this spectator is refused
+	const closed = response.timed_out ? { timed_out: true, closed_game: response.game_data } : {};
+	if (!watchable(response.game_data)) { return refuse(req, res, 403, "This game can't be watched", closed); }
 	return res.json(response);
 }
 

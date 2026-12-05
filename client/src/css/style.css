@@ -1074,7 +1074,6 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #analysisLoadBtn:focus-visible,
 #puzzlePanel button:focus-visible,
 #puzzleTheme:focus-visible,
-#engineLimit:focus-visible,
 #puzzleSource:focus-visible,
 #replayAnalyze:focus-visible {
 	outline: 2px solid var(--gold);

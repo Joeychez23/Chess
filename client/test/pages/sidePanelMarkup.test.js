@@ -41,10 +41,12 @@ test("each engine line has a score span, a space, then a moves span", () => {
 	for (const inner of lines) { assert.equal(inner, '<span class="lineScore"></span> <span class="lineMoves"></span>'); }
 });
 
-test("the depth meter follows the depth and the limit label is for screen readers", () => {
-	assert.ok(panel.indexOf('id="engineDepth"') < panel.indexOf('<span id="engineMeter" hidden><i></i></span>'));
-	assert.notEqual(panel.indexOf('<span id="engineMeter" hidden><i></i></span>'), -1);
-	assert.match(tagOf("engineLimitLabel"), /class="srOnly"/);
+test("Max depth is a 10 to 30 slider in steps of 1, its meter in the rail and its label shown", () => {
+	assert.match(tagOf("engineLimit"), /type="range" min="10" max="30" step="1" value="20"/);
+	assert.ok(block("div", "engineLimitRow").includes('<span id="engineMeter" hidden><i></i></span>'));
+	assert.doesNotMatch(tagOf("engineLimitLabel"), /srOnly/);
+	assert.ok(panel.includes('<output id="engineLimitValue" for="engineLimit">20</output>'));
+	assert.ok(!panel.includes("No limit"));
 });
 
 test("the puzzle rating has a hidden label, a value and a change, read out together", () => {

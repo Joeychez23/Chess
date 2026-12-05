@@ -57,10 +57,12 @@ then deploy.
 npm start       # builds client/dist and serves it + the auth routes on http://localhost:3001
 npm run dev     # webpack-dev-server on http://localhost:3002, /api, /socket.io and the pages (/, /play) are proxied to :3001 (run the server too)
 npm run build   # bundles into client/dist
+npm run lint    # ESLint over the whole repo
+npm run test:client   # the client's tests (node --test "client/test/**/*.test.js")
 cd data-service && npm run dev   # the data service on http://127.0.0.1:8090, the server calls it for every game and player
 ```
 
-Run the data service too, or every page that needs a game or a player answers
+All of these run from the repo root. Run the data service too, or every page that needs a game or a player answers
 503 "Try again in a moment".
 
 With `npm run dev`, set `CLIENT_URL=http://localhost:3002/` so login returns
@@ -75,11 +77,11 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 
 | Url | Page |
 | --- | --- |
-| `/` | Signed in: `home.html` in two columns (`css/homeLayout.css`). The main column holds Play the AI, Play online, Play a friend (its rarer settings under More settings) and Recent games (5 shown, All recent games shows the rest); the side column holds Open games, Invites, Friends (one line each with Challenge) and Puzzles (a theme and Start). Below 1100px it is one column in that page order. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with Sign in and Play the AI (level, color, Play AI / New game), and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
+| `/` | Signed in: `home.html` in two columns (`css/homeLayout.css`). The main column holds Play the AI, Play online, Play a friend (its rarer settings under More settings) and Recent games (5 shown, All recent games shows the rest); the side column holds Open games, Invites, Friends (one line each with Challenge) and Puzzles (a theme and Start). Below 1100px it is one column in that page order. Play the AI and Play a friend show their open game's board (`pages/utils/boardPicture.js`) and Continue current game, and Invites lists the invites. Signed out: `guest.html`, the homepage with the boxes Play the AI (level, color, Play AI / New game), Play a friend, Keep your games and Puzzles, and the guest's game board while it's open. The access cookie lives as long as the token (15 minutes), so the guest page re-ups the session first and goes Home if it can |
 | `/play/:gameId` | A signed-in player's game. Signed out, it goes through `/api/auth/resume` and comes back. A `PENDING` invite goes to `/` (it's answered on Home). A challenge link opened by anyone not in its game shows `join.html`, which joins it or says it's taken; its creator goes to `/`. Restart and Rematch swap the url to the new game's id |
 | `/replay/:gameId` | A signed-in player's finished game, step by step on a read-only board (play.html with `READ_ONLY`): the bar under the board (first, back, forward, last), Left / Right / Home / End, the move list's current move & click to jump. Signed out, it goes through `/api/auth/resume` and comes back. A game that's still going opens `/play/:gameId`, an invite goes to `/`. Home's Recent games and the game-over menu's Replay link here |
 | `/replay/:gameId?review=1` | The replay with the game review started at once. Review is also on Home's finished games and in the game-over menu |
-| `/analysis` | Anyone, guests too: `analysis.html`, a free board (play.html's board) where both sides move, the stepper steps the line, a form loads a FEN or PGN, and Stockfish runs in the browser (nothing is sent or saved). 2D only for now |
+| `/analysis` | Anyone, guests too: `analysis.html`, a free board (play.html's board) where both sides move, the stepper steps the line, a form loads a FEN or PGN, and Stockfish runs in the browser (nothing is sent or saved). The engine panel has a Max depth slider (10 to 30, 20 by default, kept in the browser). 2D only for now |
 | `/analysis/:gameId` | A signed-in player's finished game on the analysis board, from Replay's Analyze link, at the move Replay was on. A game that's still going opens `/play/:gameId`, an invite goes to `/`, signed out goes through `/api/auth/resume` and comes back |
 | Opening explorer | `/analysis` and `/replay/:gameId` have an Opening explorer box (a `details`) in the move list panel: the moves played from the position shown, Lichess or Masters. On the analysis board a clicked move is played; on a replay only the game's own next move is a button |
 | `/puzzles` | Anyone, guests too: `puzzles.html`, the 2D board (`gameplay/puzzle/`) with a puzzle panel in the move list: what to do now, the puzzle rating (a guest's solved and failed counts instead), See the move, Next puzzle and a theme list of 12 (`?theme=` in the address). The opponent's first move slides in, then each move is sent to the chess server, which checks it and answers with the reply, so the browser never holds the solution. A guest's counts and their last 200 puzzle ids are in `localStorage` (`PUZZLE_PROGRESS`). Home and the profile show the player's puzzle rating ("Puzzle rating // 1480?", with a ? while it is provisional) |
@@ -87,14 +89,17 @@ should be on. Each page is its own `.html` and bundle (`client/src/js/pages/`).
 | `/live` | Signed in: `live.html`, up to 50 friend games being played that can be watched, newest move first, each a link to `/watch/:gameId`. Signed out: sign in first, then back here |
 | `/reports` | An admin (a player id in the server's `ADMIN_PLAYER_IDS`): `reports.html`, the newest 100 reported messages and players with the messages around each. Anyone else is sent Home. No menu links to it. |
 | `/play` | The guest's game. Signed-in players are sent Home |
-| `/settings` | Signed in: `settings.html`, the Username, Account, Default start settings, Friends, Closed games and Delete my account boxes. A player without a username lands here from `/` and goes back Home once it's saved. Signed out, it goes through `/api/auth/resume` and comes back |
+| `/settings` | Signed in: `settings.html`, the Username, Account, Default start settings, User Experience, Theme, Notifications, Friends, Blocked players, Closed games and Delete my account boxes. A player without a username lands here from `/` and goes back Home once it's saved. Signed out, it goes through `/api/auth/resume` and comes back |
 | `/u/:username` | Signed in: `profile.html`, a player's rating, record (friend and AI games), rating history chart and last 20 finished games, with Challenge and Add friend on someone else's profile. Signed out: sign in first, then back here |
 | `/leaderboard` | Signed in: `leaderboard.html`, the 50 highest rated players with 10 or more rated games, each a link to their profile. Signed out: sign in first, then back here |
 | `/experimental` | Signed in: `experimental.html`, modes still being built. Today one box, Chess Cards (vs Card Guy, 3D only), with its open game. A card game is the one open AI game, so Home's Play the AI warns before it forfeits it. The sidebar of every signed in page links here (More). Signed out: sign in first, then back here |
 | `/login` | Signed out: `login.html`, email and password through `POST /api/auth/login`, with a Forgot password? form through `POST /api/auth/forgot` and a link to `/signup`. Signed in, it goes to `?returnTo=` or `/` |
 | `/licenses` | Anyone: `licenses.html` (signed in: `licenses-signed-in.html`, the same page with the signed-in site bar and Sign out), Stockfish's GPL v3, the engine files the analysis page serves, links to their sources and the libraries' licenses |
 | `/privacy`, `/terms` | Anyone: `privacy.html` and `terms.html` (signed in: the `-signed-in.html` builds with the full site bar), linked from every page's sidebar, the game menu and the login and signup pages |
+| `/unsubscribe` | Anyone: `unsubscribe.html`, the page an email's unsubscribe link opens, with one button that posts the choice. It makes no signed-in calls |
 | `/signup` | Signed out: `signup.html`, Create account through `POST /api/auth/signup`, with a link to `/login`. Signed in, it goes to `?returnTo=` or `/` |
+
+Every page except the board pages (play, replay, watch, analysis and puzzles, which are built from `play.html`) has the site bar, printed from `pages/utils/siteBar.js` through the webpack `sitePage()` helper. Signed in it holds Home, Games, Puzzles, Analysis, Friends, Leaderboard and Watch, with Profile and Settings on the right; signed out, Puzzles and Analysis with Sign in. The current page gets `aria-current`, and G then a letter jumps to a page (`pages/utils/siteKeys.js`: H, P, A, W, R, S). Below 800px wide the links become a tab bar at the bottom, and Analysis and Leaderboard move into the sidebar's More group, which also links Experimental.
 
 Anything else goes to `/`, and an unknown `/api` route gets a JSON `404`.
 The `.html` files are only sent through these routes, never as static files.
@@ -109,12 +114,13 @@ different ones per page load. 4xx answers are left out because they're normal, a
 
 ## Socket.IO
 
-The client side is `client/src/js/socket/index.js`. `renderCanvas()` calls
-`joinGame()` for friend games (also when a rematch loads), and the Home and Settings links call `leaveGame()`. Home opens its own socket
-with `watchGames()`. A spectator's board (`/watch/:gameId`) calls `watchGame()`, the same socket code sending `watch-game`: it only listens. Both get `watchers` (how many players are watching). If
+The client side is `client/src/js/socket/index.js`. `startGame()` calls
+`joinGame()` for friend games (also when a rematch loads), and leaving the page (Home, Settings and the other links, Exit) calls `leaveGame()`. The socket is only open while a friend game is on screen; guests and AI games never open one. A spectator's board (`/watch/:gameId`) calls `watchGame()`, the same socket code sending `watch-game`: it hears the same events and sends none. Both get `watchers` (how many players are watching). The chat tab sends a message with `sendChat()`, which waits 10 seconds for the server's answer and comes back to both players as a `chat` event. If
 the server turns the socket away because the access token expired, the client
 re-ups the session once and reconnects. While a friend game's socket is down, the play page's message area says so
 (`handlers.connectionLost`, `reconnected`, `connectionFailed`).
+
+Home opens its own socket with `watchGames()`. The server sends it `games` when an invite or a friend game changes and `friends` when a friend request or a friend does; Home redraws once for a burst of them, and again after a reconnect. Play online sends `seek` on that socket (`startSeek()`, `cancelSeek()` sends `cancel-seek`) and hears `matched` when an opponent is found or `seek-ended` (busy, replaced, error). A search is sent again after a reconnect, since the server drops it with the socket. Home's socket re-ups an expired token the same way.
 
 A friend game's board listens like this. The handshake uses the session
 cookie, so the page must be on the server's origin and signed in:
@@ -126,9 +132,13 @@ joinGame(gameId, playerId, {
 	move: () => refreshData(),                       // the friend moved: fetch the game, animate prev_move
 	gameOver: ({ winner, reason }) => showMenu(winner, reason), // the friend forfeited
 	drawOffer: ({ state, mine }) => showDraw(state, mine), // a draw was offered or declined
+	takeback: ({ state, mine, board }) => showTakeback(state, mine, board), // a takeback was asked for, declined or accepted
 	rematch: (newGameId) => loadGame(newGameId),     // both pressed Rematch
 	opponentLeft: () => showOpponentLeft(),          // opponent left the game page, the rematch request says so
 	opponentBack: () => clearStatus("rematch"),      // they came back
+	watchers: (count) => showWatchers(count),        // optional: how many are watching
+	chat: (message, gameId) => addMessage(message),  // optional: a chat message, the sender's own too
+	connectionLost: () => {}, reconnected: () => {}, connectionFailed: () => {}, // the socket dropped, came back, or won't without a reload
 });
 
 // Going Home or opening another game
@@ -137,27 +147,15 @@ leaveGame();
 
 ## The 3D room's monitor
 
-With 3D on, a CRT monitor across the board shows the opponent (`three/monitor/screen.js`, fed by `screen3D()` in `gameplay/renderer`). It is also the game's menu in 3D (channels, zoom, keys, what it hides, its `MONITOR` localStorage setting). On the desk it shows:
+With 3D on, a CRT monitor on the desk shows the game as a terminal called Meridian (`three/monitor/`). It is also the game's menu in 3D: the menu's Monitor item zooms in to it, and while the room is up (and reduced motion is off) the move list, the opening, the opponent's name, Hint, Takeback, Offer Draw and the eval bar leave the page and live on the monitor (`data-on-monitor`, set by `gameplay/monitor/index.js`; the menu's own hidden rules still decide what shows).
 
-- **Before a game has loaded:** colour bars.
-- **Friend games:** the opponent's username and `your move` / `their move`, or the result. Players have no pictures.
-- **AI games:** the colour bars, then a pixel face for the rest of the game, with the name and status on a strip along the bottom.
+The terminal draws on one 426 × 240 pixel grid, used as the glass's texture (`screen.js`). It has seven windows (`windows.js`, contents in `screens/`): Session (the console), Log (every event of the game, numbered), Mail (the game's events come in as mail, and requests go out), Systems (readings, the evaluation graph, Sound and Theme buttons), Diagnostics, Theme and Admin Control (a takeback request, and a resignation on its second press). Session, Log, Mail and Systems have footer tabs, keys 1 to 4 once zoomed. Windows can be moved, resized and minimized.
 
-The face is data in `three/monitor/faces.js`. `faceFor()` and `endFaceFor()` in `gameplay/bots/index.js` pick it, and the game calls `setFace()` (`gameplay/renderer`) where the bot speaks:
+The console takes `board`, `move` (by squares or by name), `moves`, `status`, `hint`, `takeback`, `draw`, `resign` (asks twice), `init`, `flip`, `clock`, `whoami`, `clear`, `log`, `mail`, `systems`, `exit` and `help`. `hint`, `takeback` and `draw` only list while the menu shows that action. A command calls the menu's own buttons and functions, so the menu's rules run (`gameplay/monitor/index.js`). `three/monitor/commands.js` turns a typed line into the lines it prints.
 
-| Event | Face |
-| --- | --- |
-| The bot captures or gives check | `happy` |
-| The player captures a pawn, knight or bishop | `sad` |
-| The player captures a rook or queen, or gives check | `angry` |
-| A quiet move | no change |
-| The bot wins | `won`: happy, held until the next game |
-| The bot loses | `lost`: angry for 1.5 seconds, then sad, held |
-| A draw, or a new game | `neutral` |
+Two things are kept in localStorage: `MONITOR` (the colour theme, one of five: Slate / Amber, Base, Black on white, Contrast yellow, Contrast green; `three/monitor/themes.js`) and `MERIDIAN` (the printed lines, the log and mail, and where each window sits; `store.js`). The monitor's rack also has lamps for power, the server's drives and the game's move, check and draw state, and a keyboard tray that slides out while the camera is at the monitor (`body.js`).
 
-Mate beats check, and check beats a capture. While it is the bot's turn the idle face is `thinking` (the eyes look left and right). A reaction lasts 2.5 seconds and a newer one replaces it at once. The idle face blinks every 3 to 7 seconds. With reduced motion on, each face shows its main frame and holds still.
-
-To add an expression: add its parts to `PARTS` if it needs new ones, add an entry to `FACES` (`colour`, `frames`, and `loop` or `then`), and return its name from `faceFor()` for the event it reacts to. The drawing code doesn't change. `client/test/monitor/faces.test.js` checks the table.
+The drawing, layout, command and state code takes the game data as plain objects and loads in Node; the tests are in `client/test/monitor/`. `gameplay/monitor/data.js` holds the pure part on the game's side.
 
 ## Themes
 
@@ -169,28 +167,37 @@ A player picks a theme on the settings page (Theme box). It sets the pieces, the
 - **Site colours.** `client/src/css/themes.css` sets the 11 colour variables of `nav.css` per theme on `html[data-theme="<id>"]`; every page calls `applySiteTheme()` right after `startErrorReports()`, which also sets the browser bar colour.
 - **Add a theme.** Upload its folder to S3 under `images/themes/<id>/`, add its palette block to `themes.css`, then add `{ id, label, frame3d }` to `THEMES` (and its label to `client/src/js/i18n/es/pages.json`).
 
+## Language
+
+English only for now. Spanish is off until it is finished: `SPANISH_ENABLED` in `client/src/js/i18n/index.js` is true only when `globalThis.CHESS_SPANISH === true`, which the tests set. While it is off the language item is hidden from every menu, and a Spanish choice saved in the browser or on the account goes back to English. The Spanish text stays in `client/src/js/i18n/es/*.json`, and `client/test/i18n/` keeps it working.
+
 ## Layout
 
 ```text
 client/
-  src/js/pages/home/home.html  Home markup: Play the AI (level), Play a friend (username or challenge link), Play online (five clocks, search timer, Cancel), Invites, Open games, Recent games, Friends, site bar (Puzzles, Analysis, Watch, Leaderboard, Profile), sidebar (Invites, Open games, Recent games, Friends / Settings / Language, Logout / Legal)
-  src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, Friends, Closed games, Delete my account, site bar (Puzzles, Analysis, Watch, Leaderboard, Profile), sidebar (Language / Logout / Legal)
+  src/js/pages/home/home.html  Home markup: Play the AI (level), Play online (five clocks, search timer, Cancel), Play a friend (username or challenge link, More settings), Open games, Invites, Recent games, Friends, Puzzles, site bar, sidebar (On this page: Invites, Open games, Recent games, Friends / Account: Language, Sign out / Legal)
+  src/js/pages/settings/settings.html  Settings markup: Username, Account, Default start settings, User Experience, Theme, Notifications, Friends, Blocked players, Closed games, Delete my account, site bar, sidebar (Language / Sign out / Legal)
   src/js/pages/profile/                Profile page (/u/:username): index.js, profile.html, chart.js (the rating line's points and label), text.js (record and result words)
   src/js/pages/leaderboard/            Leaderboard page (/leaderboard): index.js, leaderboard.html
   src/js/pages/experimental/           Experimental page (/experimental, Chess Cards): index.js, experimental.html
   src/js/pages/live/                   Live Games page (/live): index.js, live.html
-  src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, site bar (Puzzles, Analysis), sidebar (Language / Legal)
-  src/js/pages/login/signup.html  Signup markup: Create account, link to login, site bar (Puzzles, Analysis), sidebar (Language / Legal), shares the login bundle
-  src/js/pages/guest/guest.html  Guest homepage markup: board picture, Sign in, Play the AI (level, color), site bar (Puzzles, Analysis, Log in), sidebar (Play the AI, Language / Legal)
-  src/js/pages/play/play.html  Game menu markup, in groups (Resume / Hint, Takeback, Offer Draw, Type a Move, Monitor (3D, while the room's monitor is up) / Sound, Flip Board, Eval Bar, Download PGN / Forfeit or Restart or Rematch, Cancel / Home, Settings / Exit). At game over the Restart group moves under the result
+  src/js/pages/login/login.html  Login markup: sign in, Forgot password?, link to signup, site bar (Puzzles, Analysis, Sign in), sidebar (Language / Legal)
+  src/js/pages/login/signup.html  Signup markup: Create account, link to login, site bar (Puzzles, Analysis, Sign in), sidebar (Language / Legal), shares the login bundle
+  src/js/pages/guest/guest.html  Guest homepage markup: Play the AI (level, color), Play a friend, Keep your games, Puzzles, board picture, site bar (Puzzles, Analysis, Sign in), sidebar (Language / Legal)
+  src/js/pages/play/play.html  Game menu markup, in groups (Current game: Resume / Game actions: Hint, Takeback, Offer Draw, Type a Move, Chat, Monitor / View: Sound, Flip Board, View 2D or 3D, Reset View, Auto Lean, Eval Bar, Download PGN, Copy Watch Link / End the game: Forfeit or Restart or Rematch, Cancel, Review, Replay / Navigation: Home, Analysis, Settings, Language / Account: Exit / Legal). The side panel (#moveList) and the replay bar are in the same file. At game over the Restart group moves under the result
   webpack.config.js          One entry + HTML page each (home, guest, play, analysis, settings, login and the rest; signup shares login's entry, analysis.html is built from play.html's template, licenses.html uses the legal entry), PWA manifest, dotenv, dev proxy (/api, /socket.io, pages). The Stockfish files from the `stockfish` package (`stockfish-19(-single).js` / `.wasm`, `Copying.txt`) are emitted unchanged to `dist/engine/`, never minified (about 99 MB per `.wasm`)
-  src/css/nav.css            The site bar on every regular page (printed from pages/utils/siteBar.js through webpack's templateParameters; fixed at the top: skip link, menu button, Chess wordmark, Puzzles, Analysis, Live & Leaderboard, Profile & Settings or Sign in; below 800px wide the links become a tab bar at the bottom with Home and Ranks), the sidebar the bar's menu button opens from the left (each page's #menuContainer), the board pages' menu (3 line button, top left where Home's is, opening a full-screen see-through overlay; when fewer than 260px are free beside the board, on a phone or a desktop, the overlay's first tab is the side panel: Moves, Analysis or Puzzle, in two columns from 700px wide), plus the colors and fonts
+  src/css/nav.css            The site bar on every regular page (printed from pages/utils/siteBar.js through webpack's templateParameters; fixed at the top: skip link, menu button, Chess wordmark, the page links, Profile & Settings or Sign in; below 800px wide the links become a tab bar at the bottom), the sidebar the bar's menu button opens from the left (each page's #menuContainer), the board pages' menu (3 line button, top left where Home's is, opening a full-screen see-through overlay; when fewer than 260px are free beside the board, on a phone or a desktop, the overlay's first tab is the side panel: Moves, Analysis or Puzzle, in two columns from 700px wide), plus the colors and fonts
   src/css/home.css           Home + guest homepage styles
+  src/css/homeLayout.css     Home's two columns (the second column sits beside the first from 1100px) and its head
+  src/css/themes.css         The site colours of each theme
   src/css/style.css          Play page layout (canvas), imported by pages/play
   src/css/panel.css          The side panel's look (#moveList: Moves, Analysis, Puzzle): its head, sections, engine lines, folds, the whole panel scrolling when its content is taller than its room (beside the board and in the menu) and the two columns inside the menu from 700px (a wrapped column flex box, so each column stacks on its own); imported after style.css by pages/play, analysis and puzzles
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, invites (send, accept, decline, cancel), friends (requests, Challenge fills the invite, Remove), color dropdowns, the open AI & friend games (Continue / forfeit)
+    home/friends.js          The friends list: requests, rows and their actions, add and challenge a friend
+    home/invites.js          The invite form and challenge link, the invites list, decline and cancel
+    home/notifyPrompt.js     The "Notify me when it's my turn" prompt
     home/online.js           Play online (#86): the five clock buttons, the search timer & Cancel, goes to /play/:gameId on matched, a message for busy / replaced / error, seeks again when the socket reconnects. With a friend game open the first press warns and the second forfeits it and searches
     guest/index.js           Guest homepage menu, re-ups an expired session, the guest's game board, Play AI / New game
     settings/index.js        Username (first pick goes Home), account info, saves the Default start settings, Delete my account (two presses, then logout)
@@ -198,6 +205,13 @@ client/
     utils/boxNav.js          startBoxNav() (Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings: arrows between the boxes, Enter goes in, Escape comes out, fields move then use, the arrow keys still leave a text box in use, the site bar is the row above the boxes: Up from the top boxes goes to its nearest item, Left & Right move along it, Down goes back), boxKeys() (the hook it passes to createNav), watchMoving() (a click, losing focus & other ways of typing into a moving field), rowsOf(), rowStep(), sideStep(), menuRow()
     utils/dropdown.js        startDropdowns() (Home, Settings & Guest: each <select> drawn as a button & list that Enter, Space or a click opens; Up, Down, W & S move & loop, Enter picks, Escape, Backspace or Delete closes; the hidden <select> keeps the value), stepOption(), listAction()
     utils/nav.js             createNav() (opens & closes every page's menu, its keyboard focus, arrow keys, Tab around the page & Left and Right between the page's elements, the game passes hooks), arrowKey() (W, A, S & D are the arrows except where a letter is typed), isMoving() & typedIn() (a field the keys move past, not type in), scrollsPage() (the keys the browser scrolls with, stopped on pages that pass createNav a boxKeys hook: Guest, Home, Leaderboard, Live, Login, Profile, Reports, Signup & Settings), placeBefore() (the 3D monitor's stop, the leftmost), menuItems() (the visible items, remote-only mode uses them too), startNav() (pages without the game or boxes)
+    utils/siteBar.js         siteBar() and siteMenuFoot(): the site bar's and the sidebar's foot markup, run by webpack.config.js (Node), plus SITE_BAR_STRINGS for the Spanish tests
+    utils/siteBarSession.js  fillSiteBar(): points the bar's Profile link at /u/:username once the player is known
+    utils/siteKeys.js        G then a letter goes to a page of the site bar
+    utils/menuItem.js        The menu items' states: unavailable, busy (a fill) and hidden
+    utils/confirm.js         The two-press confirm for Forfeit and Sign out
+    utils/resultReasons.js   How a game ended, as the line under its result
+    utils/timeLeft.js        How long a player has for their move in a timed game
     utils/index.js           table background, showCurrentGame() / hideCurrentGame(), loadLevels(), colorText()
     utils/boardPicture.js    drawBoardPicture(): a still of a game's board, drawn like the play page
   src/js/auth/index.js       login() / logout() / getUser() / refresh() → server auth routes
@@ -210,15 +224,31 @@ client/
     sprites/index.js         Every sprite url in image number order + the image numbers (wFrontKingImg = 5, ...)
     layout/index.js          renderBoard(): sizes the canvas & board to the window, draws the table, board & coordinates; resize
     draw/index.js            drawScreen (handleInitialData): pieces, highlights, slides, taken piece trays & material count, right-click marks & arrows, which way pieces face
+    draw/draw.tile.js        One square's moves and piece
+    draw/draw.slide.js       A sliding or hopping piece
+    draw/facing.js           Facing rules shared by 2D, the slide home and the board picture
+    draw/pieceSprites.js     Which sprite each piece type is drawn with
+    draw/taken.js            The taken-piece trays
+    draw/overlay.js          What the 2D canvas draws over the 3D board (the promotion picker)
     animate/index.js         stepSlide(): where a sliding piece is from the time, knight hop height, the pieces sliding home after Restart & Rematch
-    input/index.js           Mouse, touch & remote-only mode handlers. On the opponent's turn a drop queues a premove instead of sending a move
+    animate/timing.js        The slide speed, hop arc and restart slide timing, shared by the 2D and 3D boards
+    input/index.js           Mouse, touch & remote-only mode handlers. On the opponent's turn a drop queues a premove instead of sending a move, or clicking one of your own attacked pieces the held piece reaches (a recapture)
+    input/keys.js            Keyboard: remote-only mode's select box, the game's keys, promotion, the 3D card keys
     input/modes.js           listenersFor(): which listeners go on for the mouse, remote-only mode & the read-only board (no page state, the server tests run it)
+    input/pickerHit.js       Where the 2D promotion picker's pieces are and which one a click is on
     premove/                 Premoves (#82): rules.js (when one can be queued, where a piece can be premoved, whether it plays), queue.js (the one queued move: queue, clear, fire), clicks.js (what a click does while one can be queued), marks.js (the 3D board's squares), index.js (queue.js on the page's state). No page state in the first four, the client tests run them
     moves/index.js           Loads the game, sends the player's moves, finishes the AI's & a friend's (socket move event), refreshData()
     menu/index.js            Menu buttons, draw offers, Forfeit / Restart / Rematch (loads the new board in place), game over, socketHandlers
+    menu/endGame.js          Restart, Forfeit, Rematch, the result title, leaving and Exit
+    menu/offers.js           Takeback and draw offers and their prompts, showGameOver
     menu/tabs.js             The overlay's tabs when the side panel has no room beside the board: the side panel (#moveList.inMenu) or the menu, opened on the tab used last
     menu/toggleLabel.js      A two-state or choice item's name with its current state on the right (Sound On, View 2D)
     status/index.js          The play page's message area (#gameStatus): refused moves, lost connection, server or AI not answering
+    captures/index.js        The pieces taken to reach the shown position, from the move history (the 3D room piles them on the desk)
+    chat/                    Friend games' chat: a tab in the side panel, or a sheet from the menu's Chat item; rules.js has muting, the unread count and the message list (no page state)
+    cards/                   Chess Cards on the client: api.js and store.js (the card routes, the game as last told), flow.js (starts a card game, sends actions), select.js, cards.fog.js and cards.labels.js (what the table lets the player pick, the fog's plays, prompt buttons), cards.drag.js (drags and drops), cards.prompts.js (the prompt box), cards.network.js and cards.state.js, boardShow.js and duelShow.js (what an answer plays on the board and in the duel), statusPref.js (effects or badges setting)
+    themes/index.js          THEMES and the theme's file, fallback and site colour rules
+    watch/                   The spectator board (/watch/:gameId): index.js follows the game, rules.js decides what a new fetch does
     movelist/folds.js        rememberOpen(): the panel's folds (Opening explorer, Load FEN or PGN) open or closed as the player left them (localStorage FOLD_EXPLORER, FOLD_LOAD)
     movelist/index.js        The side panel (#moveList): its head (setPanelTitle, the opening), numbered moves, where it fits next to the board (340px wide, into the menu under 260px wide or 140px tall; from 1000px wide boardBeside moves the board right, shrinking it if needed, so the panel keeps 260px), collapsing it, its keyboard focus & arrow keys. The opening's name (#openingDisplay). In a replay: the current move's highlight (setCurrentPly) & a click jumps there (onMoveSelect)
     movelist/rows.js         moveRows(): the numbered rows & each move's ply (no page state, the server tests run it)
@@ -226,19 +256,22 @@ client/
     movebox/suggestions.js   What the list shows & when the player can move (no page state, the server tests run it)
     validate/index.js        Backend calls: get game, move, reset, new AI game (newAiGame), AI move, levels, user games, invite, player search, friends, accept, decline, save settings, save username, delete my data
     ai/index.js              playAi(): asks the server for the AI's move (the server picks and saves it)
-    bots/index.js            The AI's bot: botFor(), when it speaks (momentFor, endMomentFor, pickLine) & the face the 3D room's monitor makes (faceFor, endFaceFor). No DOM, tested in client/test
+    bots/index.js            The AI's bot: botFor(), when it speaks (momentFor, endMomentFor, pickLine). No DOM, tested in client/test
     bots/say.js              Shows the bot beside the board (#botDisplay) & its lines
-    renderer/index.js        Picks the 2D canvas or the 3D board (not on a phone, tablet or in remote-only mode yet: can3D(), the menu's View button says "3D touch in progress..." or "3D remote in progress..."). On 3D it keeps the pieces, camera side, highlights & the room's monitor (screen3D, setFace, syncMonitor3D) in step with the game
+    renderer/index.js        Picks the 2D canvas or the 3D board (2D is the default; not on a touch-first screen or in remote-only mode yet: can3D(), the menu's View button says "3D touch in progress..." or "3D remote in progress..."). On 3D it keeps the pieces, camera side, highlights & the room's monitor in step with the game
+    renderer/renderer.draw.js       drawBoard() and the syncs that set the 3D board to the 2D one (position, highlights, monitor, taken pieces, facings)
+    renderer/renderer.lifecycle.js  setView() puts the 3D board up and takes it down, can3D(), a screen turning touch-first, a lost WebGL context
+    renderer/renderer.table.js      A Chess Cards game's table on the 3D board (hand, held piece, duel, piles, plaques) and the promotion card pick
+    renderer/renderer.state.js      What the renderer's files share
     monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
     freeboard/line.js        The analysis board's line: every position from a start, the one shown, and what a played move, a FEN or a PGN does to it (no page state, never changed in place)
     freeboard/board.js       The analysis board's moves: either side moves with chess.js on the line, the Analyze link's path (analysisLink), loading pasted text (no page state, the tests run it on stubs)
     freeboard/index.js       Runs board.js on the page's modules: the stepper, the Load FEN or PGN fold (remembered open, folds.js) and its message, the move sound
-    freeboard/enginePanel.js The engine's panel: score (or a sentence in its place while there's none, the .message state), depth with its meter (depth / Max depth, hidden with No limit), eval bar, the best-move arrow and the top 3 lines in SAN (a click plays one's first move), Stop / Go, stops on a hidden tab (panelView & lineStep decide, createEnginePanel puts it on the page)
+    freeboard/enginePanel.js The engine's panel: score (or a sentence in its place while there's none, the .message state), depth, the Max depth slider (10 to 30 in steps of 1, saved) with the meter in its rail (depth / Max depth), eval bar, the best-move arrow and the top 3 lines in SAN (a click plays one's first move), Stop / Go, stops on a hidden tab (panelView & lineStep decide, createEnginePanel puts it on the page)
     engine/uci.js            The UCI text sent to Stockfish and the info / bestmove lines read back, scores from White's side, a line's moves in SAN (no DOM, no worker)
     engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), each search to the max depth picked on the panel (20 by default) or until stopped
     pages/analysis/index.js  The analysis page's entry: requires the engine files so webpack emits them, starts freeboard
-    pages/analysis/index.js
-    pages/legal/licenses.html  The /licenses page (English and Spanish)
+    pages/legal/licenses.html  The /licenses page (its text has a Spanish copy, shown only once Spanish is switched on)
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
     review/index.js          The game review (/replay/:gameId, Review): asks the chess server every 2 seconds until the review is made, shows the progress, then labels the move list, fills the eval bar, draws the engine's best move and the accuracy
     review/view.js           The review's evaluation graph (click to jump to a move) and each side's accuracy with its inaccuracies, mistakes and blunders
@@ -247,21 +280,33 @@ client/
     explorer/page.js         Puts the panel on the analysis and replay pages
     puzzle/index.js          The puzzle panel (#puzzlePanel): status, the puzzle rating or a guest's counts, See the move, Next puzzle, the theme list; asks the chess server for the next puzzle and each move
     puzzle/board.js          The puzzle board's moves: the first move slides in, each move is played on the line and sent, the answer slides the reply, solves, fails or puts the move back (no page state, the tests run it on stubs)
+    puzzle/themes.js         Lichess's puzzle theme names and labels, shared by /puzzles and Home's Puzzles box
     puzzle/rules.js          Puzzle rules with no DOM: UCI to a move, the player's side, a guest's progress in localStorage
     pages/puzzles/index.js   The puzzles page's entry (/puzzles): asks for the first puzzle, then starts the board and the panel
     replay/positions.js      Every position of a game with its facing (the server's faceMove), move labels, facePair, stepPlan (no page state, the server tests run it)
     replay/keys.js           replayKeyAction(): what a key does in the replay (no page state, the server tests run it)
-    monitor/data.js          Its pure part: actionsFrom(), resultText(), trimScores(), plyOf(), startPlyFor(). No DOM, tested in client/test
+    monitor/data.js          Its pure part: actionsFrom(), resultText(), materialText(), plyOf(), startPlyFor(), trimScores(), whoFrom(), offerFrom(). No DOM, tested in client/test
     three/load.js            load3D(): downloads the lazy "three" chunk the first time 3D is turned on
-    three/index.js           The 3D board: mount / unmount, camera, picking, piece slides, highlights. Loads the library room & lights its fire after the board is up (addRoom)
+    three/index.js           The 3D board's entry: re-exports mount / unmount and the facing and card table calls, camera, picking and piece slides sit in the files below. Names no chess rules
+    three/three.mount.js     mount() / unmount(), the room, the frame loop and the card table it brings up
+    three/three.facing.js    Which way a 3D piece faces (as in 2D)
     three/board/board.js     The board's frame, gold inlay & labels, and the baize table (the fallback when the room doesn't load)
     three/board/pieces.js    Piece meshes from pieces.glb, blob shadows
+    three/board/motion.js    Lifting, dragging, hopping and sliding pieces, putting one on the board and taking it off
+    three/board/themeAssets.js  The urls the 3D view tries for the player's theme (the model and textures as one set, board.jpg on its own)
     three/materials.js       Piece & board materials
+    three/constants.js       Sizes, timings and the bloom layer shared by the 3D files
+    three/animations.js      The ease-in-out curve
+    three/bloom.js           Selective bloom: only the status effects glow
+    three/camera/            The camera: index.js (zoom, side, glides, the monitor and card views), openingCamera.js (the opening pose), autoLean.js (Auto Lean), camera.lean.js, camera.glide.js, wheelZoom.js
+    three/pointer/           Picking: index.js (the pointer on the board), tileHover.js and hoverRules.js (fading pieces that cover it), pointer.monitor.js (the monitor's hits), pointer.cards.js (the cards')
+    three/cardTable/         Chess Cards' table: index.js, cardFaces.js, promotionCards.js, tableLayout.js, takenPiles.js and cardTable.hand / duel / piles / buttons
+    three/cardLayout.js      Card sizes and spots on the table, and a card face's drawing
+    three/statusFx/          Card status effects on the pieces (warded, frozen, shaken, marked, hexed, trapdoor, sigils) or as badges: index.js, one file or folder each, statusFx.lists.js (hover text)
     three/room/room.js       The library room & CRT monitor from library.glb & library-room.glb: detail texture x baked light map, unlit
     three/room/fire.js       The library's fire: swaying flames, embers & the flicker of its light on the room, 30 frames a second
     three/room/clock.js      The library's longcase clock: its hands show the local time, stepping each second, & its pendulum swings
-    three/monitor/screen.js  What the monitor shows, on a canvas used as its glass's texture: test card, name & status, the face
-    three/monitor/faces.js   The monitor's pixel faces as data: PARTS (pixel grids) & FACES (frames, timings). No DOM, tested in client/test
+    three/monitor/             The Meridian terminal (see The 3D room's monitor): screen.js (draws it on a canvas for the glass), monitor.js (its state machine), kit.js, windows.js, controls.js, commands.js, events.js, boot.js, store.js, prefs.js, themes.js, body.js (lamps and keyboard tray), screens/ (each window's contents)
     three/pixelFont.js       The monitor's 5 x 7 font. No DOM, tested in client/test
     three/hint.js            The controls hint, the first time 3D opens
     three/perf.js            The ?perf=1 readout

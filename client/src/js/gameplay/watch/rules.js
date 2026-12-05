@@ -97,5 +97,18 @@ function refetchOutcome(fetched) {
 	return !fetched || fetched.serverError ? "retry" : "stop";
 }
 
+const SLIDE_LIMIT_MS = 3000; // A SLIDE THAT HASN'T LANDED BY THEN IS SET AT ONCE: THE LONGEST IS 7 SQUARES x 263 ms, ABOUT 1.8 s (animate/timing.js)
 
-module.exports = { watchStep, watcherText, watchTitle, othersEvent, catchesUpOnJoin, refetchOutcome };
+/**
+ * @description Whether startSlide (moves/index.js) really started the slide: a tile on the from square is sliding. When it isn't, nothing
+ * will ever land, so the spectator board sets the game at once instead of waiting
+ * @param  {[array]} tiles [game.tiles, right after startSlide]
+ * @param  {[string]} from [the move's from square, "e2"]
+ * @return {[boolean]}
+ */
+function slideStarted(tiles, from) {
+	return tiles.some(function (tile) { return tile.square === from && tile.isSliding; });
+}
+
+
+module.exports = { watchStep, watcherText, watchTitle, othersEvent, catchesUpOnJoin, refetchOutcome, slideStarted, SLIDE_LIMIT_MS };

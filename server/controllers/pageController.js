@@ -12,7 +12,9 @@
 
 const path = require("path");
 const { readSessionUser } = require("../middleware/auth.js");
-const { retrieveGame, retrieveChallenge, retrieveUser } = require("../dataClient.js");
+const { retrieveChallenge, retrieveUser } = require("../dataClient.js");
+// The guards' read: one that closes a game on time tells both players
+const { retrieveGame } = require("./chess/chess.guards.js");
 const { returnPath } = require("./authController.js");
 const { ISOLATED } = require("../middleware/securityHeaders.js");
 const config = require("../config");

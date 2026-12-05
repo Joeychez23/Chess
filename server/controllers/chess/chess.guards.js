@@ -14,7 +14,7 @@
 const { isAiGame } = require("../../utils/plainItems.js");
 const { readGuestGame } = require("../../middleware/auth.js");
 const { retrieveGame: readGame, myGames: readMyGames } = require("../../dataClient.js");
-const { emitToPlayer, tellTimeout } = require("../../socket.js");
+const { emitToPlayer, tellTimeout, tellReadTimeout } = require("../../socket.js");
 const { armClock } = require("../../utils/clockTimers.js");
 
 // A status: 500 in the body that isn't the server breaking (data-service/db/). Any other 500 is
@@ -55,7 +55,7 @@ async function loadMyGame(req, res, { consistentRead } = {}) {
  */
 async function retrieveGame(gameId, consistent) {
 	const response = await readGame(gameId, consistent);
-	if (response.timed_out) { tellTimeout(response.game_data); }
+	tellReadTimeout(response);
 	if (response.game_data) { armClock(response.game_data); } // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), A DEPLOY LOST THE OLD ONE
 	return response;
 }

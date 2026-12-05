@@ -47,7 +47,8 @@ resource "aws_dynamodb_table" "chess_table" {
     hash_key           = "live" # ALWAYS "friend"
     range_key          = "live_at"
     projection_type    = "INCLUDE"
-    non_key_attributes = ["white_name", "black_name"]
+    # MUST MATCH LIVE_FIELDS IN data-service/db/db.watch.js (LESS game_id, THE TABLE KEY IS ALWAYS PROJECTED): THE NAMES & WHAT overdue READS
+    non_key_attributes = ["white_name", "black_name", "game_board", "move_deadline", "turn_started_at", "white_ms", "black_ms", "abort_at"]
   }
 
   # DEADLINE WARNINGS (#121): ONLY GAMES WITH due = "friend" (updateGame IN data-service/db), THE DATA SERVICE TAKES THE ONES WHOSE warn_at HAS PASSED.

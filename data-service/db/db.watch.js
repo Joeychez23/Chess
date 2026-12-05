@@ -4,20 +4,23 @@
  *
  */
 
-const { isAiGame, gameOpen, watchable } = require("../utils/games.js");
+const { isAiGame, gameOpen, watchable, overdue } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 
 const LIVE_INDEX = "live-games"; // Games with live = "friend" by live_at, matches terraform/modules/dynamodb
 const LIVE_VALUE = "friend"; // What live holds on a watchable friend game that's going
 const LIVE_SIZE = 50; // Games the live list shows
 const BATCH_GET_KEYS = 100; // The most keys one DynamoDB batch get takes
+// What the live list reads: the names it shows & what overdue needs, must match the index's non_key_attributes in terraform/modules/dynamodb
+const LIVE_FIELDS = ["game_id", "white_name", "black_name", "game_board", "move_deadline", "turn_started_at", "white_ms", "black_ms", "abort_at"];
 
 /* ---------------------------------------------------------------- */
 // Live Games
 /* ---------------------------------------------------------------- */
 /**
  * @description The friend games being played that can be watched, the newest move first. updateGame puts a game on the index (live & live_at)
- * & every ending takes it off, an abandoned game drops off with the table's TTL. The index projects no player id
+ * & every ending takes it off, an abandoned game drops off with the table's TTL. The index projects no player id. An overdue game
+ * (its player to move out of time, not yet closed by a read of the game) is left out
  * @return {[object]} response [{ status: 200, games: [{ game_id, white_name, black_name }] (at most LIVE_SIZE, a missing name is null), message }]
  */
 async function retrieveLiveGames() {
@@ -26,11 +29,12 @@ async function retrieveLiveGames() {
 		IndexName: LIVE_INDEX,
 		KeyConditionExpression: "live = :live",
 		ExpressionAttributeValues: { ":live": { S: LIVE_VALUE } },
-		ProjectionExpression: "game_id, white_name, black_name",
+		ProjectionExpression: LIVE_FIELDS.join(", "),
 		ScanIndexForward: false,
 		Limit: LIVE_SIZE
 	});
-	const games = (response.Items || []).map((item) => ({
+	// Overdue games are dropped after the Limit, so fewer than LIVE_SIZE can come back while more are on the index
+	const games = (response.Items || []).filter((item) => !overdue(item)).map((item) => ({
 		game_id: item.game_id.S,
 		white_name: item.white_name?.S || null,
 		black_name: item.black_name?.S || null
@@ -71,11 +75,11 @@ async function watchGameIds(userRows, viewerId) {
 			.filter((game) => game && !isAiGame(game) && gameOpen(game) && (game.white_player_id.S == userId || game.black_player_id.S == userId))
 			.at(-1); // The newest is last in open_games
 		const playing = friendGame && (friendGame.white_player_id.S == viewerId || friendGame.black_player_id.S == viewerId);
-		ids[userId] = friendGame && watchable(friendGame) && !playing ? friendGame.game_id.S : null;
+		ids[userId] = friendGame && watchable(friendGame) && !overdue(friendGame) && !playing ? friendGame.game_id.S : null;
 	}
 	return ids;
 }
 
 
 
-module.exports = { retrieveLiveGames, watchGameIds, LIVE_INDEX, LIVE_VALUE, LIVE_SIZE };
+module.exports = { retrieveLiveGames, watchGameIds, LIVE_INDEX, LIVE_VALUE, LIVE_SIZE, LIVE_FIELDS };

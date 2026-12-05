@@ -3,7 +3,7 @@
  *	Engine Worker
  *	Owns the Stockfish Web Worker for the analysis board: starts it once, searches the last position asked about, stops an
  *	old search before the next & hands out its lines from White's side. A cross-origin isolated page runs the threaded build
- *	(#146), any other the single-threaded one. Both search to the max depth the player picked (20 by default) or, with No limit, until stopped
+ *	(#146), any other the single-threaded one. Both search to the max depth the player picked on the slider (10 to 30, 20 by default)
  *
  */
 
