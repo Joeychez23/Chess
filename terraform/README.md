@@ -24,9 +24,9 @@
   TLS 1.2+ only, `GET`/`HEAD`/`OPTIONS` only, the managed `CachingOptimized`
   cache policy and the module's own `assets` response headers policy (security headers, CORS, and `Cross-Origin-Resource-Policy: cross-origin`, which the analysis page needs when `ANALYSIS_ISOLATED` is on), and the Route 53
   alias record. The pages aren't on CloudFront (the chess server sends them,
-  uncached). Assets are uploaded once per version folder with a one-year
-  `Cache-Control`, so a changed image goes up under a new version instead of
-  replacing a cached file (see `client/README.md`).
+  uncached). `deploy/upload-assets.sh` uploads `images/` and `audio/` to the
+  bucket's root with a one-day `Cache-Control` and then clears CloudFront's copies
+  (see `client/README.md`).
 - **DynamoDB** (`modules/dynamodb`, us-west-2, next to the instance; moved from
   us-east-1, see [Moving the tables](#moving-the-tables-to-us-west-2)): `chess_db` (key `game_id`,
   TTL on `expireAt`: open games and guests' finished games are deleted 25 days
@@ -183,15 +183,19 @@ already counted as they ended and would be counted twice.
 
 `chess_db`'s `live-games` index (#106, the Live Games page) only holds games with
 `live = "friend"`: a friend chess game that can be watched gets it, with
-`live_at`, on every saved move and loses both when it ends. It projects
-`white_name` and `black_name`, never a player id. To add it to the live table:
-`terraform apply`, then deploy. There is nothing to backfill, a game joins the
-list with its next move, and until the index is `ACTIVE` the page only says it
-couldn't load.
+`live_at`, on every saved move and loses both when it ends. It projects the two
+names, `game_board` and the clock and deadline fields the page uses to leave out a game
+that has run out of time (`move_deadline`, `turn_started_at`, `white_ms`, `black_ms`,
+`abort_at`), never a player id. The list must match `LIVE_FIELDS` in
+`data-service/db/db.watch.js`. To add it to the live table, or to change what it projects,
+run `terraform apply` and wait until it finishes with the index `ACTIVE` again, then
+deploy the data service. Deploying first makes the data service ask the index for
+fields it doesn't have yet. There is nothing to backfill, and a rebuilt index fills
+from the table. Until it is `ACTIVE` the Live Games page only says it couldn't load.
 
 ### Due games index
 
-`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. Apply it before deploying 1.23.0.
+`due-games` on `chess_db` (hash `due`, always `"friend"`; range `warn_at`, epoch seconds; keys only) holds the open friend games with a move deadline whose warning hasn't gone out. The data service sets both attributes with every move and removes them when the game ends or the warning is claimed. `terraform apply` and wait until the index is `ACTIVE`, then deploy the data service.
 
 ### Puzzle table
 

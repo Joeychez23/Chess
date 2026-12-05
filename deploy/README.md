@@ -393,7 +393,7 @@ each error, with the machine each command runs on.
 ```text
 deploy/
   deploy.sh                  one command deploy and rollback of the live site
-  upload-assets.sh           uploads the images and audio to S3 under a new version
+  upload-assets.sh           uploads the images and audio to S3 and clears CloudFront
   chess.service              systemd unit for the server (its own user, read-only system)
   data-service.service       systemd unit for the data service (its own user, read-only system, on the private instance)
   chess-logs.service         systemd unit that copies the chess server's journal to /var/log/chess/server.log
