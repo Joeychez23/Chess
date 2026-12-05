@@ -121,6 +121,15 @@ test("a wrong move goes back and is failed; a second wrong move has no rating", 
 	assert.deepEqual(made.calls.states.at(-1), { kind: "failed" });
 });
 
+test("a wrong move with no best (a guest) is failed with noBest, and showBest does nothing", async () => {
+	const made = started([{ status: 200, correct: false }]);
+	await move(made, "a2", "b1");
+	assert.deepEqual(made.calls.states.at(-1), { kind: "failed", rating: undefined, noBest: true });
+	const sent = made.calls.sent.length;
+	made.puzzles.showBest();
+	assert.equal(made.calls.sent.length, sent);
+});
+
 test("showBest plays the listed move through send", async () => {
 	const made = started([{ status: 200, correct: false, best: "a2e6", rating: RATING }, { status: 200, correct: true, reply: "d7d8", done: false }]);
 	made.puzzles.showBest();

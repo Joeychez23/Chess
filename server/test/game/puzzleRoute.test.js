@@ -124,8 +124,8 @@ describe("POST /api/chess/puzzle/:puzzleId/move", () => {
 		assert.deepEqual(calls[1], ["savePuzzleResult", PUZZLE.id, false]);
 	});
 
-	test("a guest's moves are checked and never saved", async () => {
-		assert.deepEqual((await move({ ply: 1, from: "a3", to: "b4" }, null)).body, { status: 200, correct: false, best: "a2e6" });
+	test("a guest's moves are checked and never saved, and a wrong one isn't sent best", async () => {
+		assert.deepEqual((await move({ ply: 1, from: "a3", to: "b4" }, null)).body, { status: 200, correct: false });
 		assert.deepEqual((await move({ ply: 3, from: "f7", to: "f8" }, null)).body, { status: 200, correct: true, reply: null, done: true });
 		assert.deepEqual(calls.map(([name]) => name), ["loadPuzzle", "loadPuzzle"]);
 	});

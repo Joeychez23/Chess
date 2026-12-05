@@ -267,6 +267,7 @@
 	"Solved": "Resuelto",
 	"Puzzle finished": "Problema terminado",
 	"Not the move. Try again, or see the move.": "No es la jugada. Inténtalo de nuevo o mira la jugada.",
+	"Not the move. Try again.": "No es la jugada. Inténtalo de nuevo.",
 	"Too many requests. Wait a moment.": "Demasiadas peticiones. Espera un momento.",
 	"The move couldn't be checked. Try again.": "No se pudo comprobar la jugada. Inténtalo de nuevo.",
 	"Puzzle rating {rating}": "Puntuación del problema {rating}",

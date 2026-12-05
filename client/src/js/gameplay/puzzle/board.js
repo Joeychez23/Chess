@@ -150,9 +150,10 @@ function createPuzzleBoard({ game, playMoveSound, refreshData, setMoves, showPos
 			show(before);
 			game.opposingMove = false;
 			best = answer.best;
-			if (failed) { return onState({ kind: "failed" }); } // ONLY THE FIRST WRONG MOVE IS COUNTED
+			const noBest = best ? {} : { noBest: true }; // A GUEST ISN'T SENT THE MOVE
+			if (failed) { return onState({ kind: "failed", ...noBest }); } // ONLY THE FIRST WRONG MOVE IS COUNTED
 			failed = true;
-			return onState({ kind: "failed", rating: answer.rating });
+			return onState({ kind: "failed", rating: answer.rating, ...noBest });
 		}
 		best = null;
 		if (reply) { return opponentMove(answer.reply); }

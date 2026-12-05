@@ -116,14 +116,14 @@ function storage() {
 /* ---------------------------------------------------------------- */
 /**
  * @description What the panel says for the board's state
- * @param  {[object]} state [{ kind: "play" | "solved" | "failed" | "error", failed?, status? }: puzzle/board.js onState]
+ * @param  {[object]} state [{ kind: "play" | "solved" | "failed" | "error", failed?, noBest?, status? }: puzzle/board.js onState]
  * @param  {[function]} t [the language's t]
  * @return {[string]} text
  */
 function stateText(state, t) {
 	if (state.kind === "play") { return t("Your move"); }
 	if (state.kind === "solved") { return state.failed ? t("Puzzle finished") : t("Solved"); }
-	if (state.kind === "failed") { return t("Not the move. Try again, or see the move."); }
+	if (state.kind === "failed") { return state.noBest ? t("Not the move. Try again.") : t("Not the move. Try again, or see the move."); }
 	return state.status == 429 ? t("Too many requests. Wait a moment.") : t("The move couldn't be checked. Try again.");
 }
 
@@ -133,7 +133,7 @@ function stateText(state, t) {
  */
 function onState(state) {
 	statusText.textContent = stateText(state, t);
-	showBtn.hidden = state.kind !== "failed";
+	showBtn.hidden = state.kind !== "failed" || !!state.noBest;
 	if (state.kind !== "solved" && state.kind !== "failed") { return; }
 	nextBtn.hidden = false; // STAYS UNTIL THE NEXT PUZZLE: A FAILED ONE CAN BE LEFT
 	infoText.textContent = t("Puzzle rating {rating}", { rating: current.puzzle.rating });

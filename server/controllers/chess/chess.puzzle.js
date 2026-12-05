@@ -88,7 +88,7 @@ async function getNextPuzzle(req, res) {
  * @param  {[string]} req.params.puzzleId
  * @param  {[object]} req.body [{ ply (the odd index of moves it answers), from, to, promotion? }]
  * @return {[object]} response [{ status: 200, correct: true, reply (the opponent's answer | null), done, rating? }
- * | { status: 200, correct: false, best, rating? } (rating { before, after } only when the result counted)
+ * | { status: 200, correct: false, best?, rating? } (best only to a signed in player; rating { before, after } only when the result counted)
  * | { status: 400 "Invalid puzzle" | "Invalid move" | 404 "Puzzle not found" | 503 "Try again in a moment" (a wrong move whose result couldn't be saved), message }]
  */
 async function movePuzzle(req, res) {
@@ -108,7 +108,9 @@ async function movePuzzle(req, res) {
 
 	const answer = result.state == "right"
 		? { status: 200, correct: true, reply: result.reply, done: result.done }
-		: { status: 200, correct: false, best: result.best };
+		: { status: 200, correct: false };
+	// A GUEST'S FAIL ISN'T SAVED, SO best WOULD LET A PLAYER READ THE SOLUTION SIGNED OUT & SOLVE IT RATED
+	if (result.state == "wrong" && req.user) { answer.best = result.best; }
 	if (req.user && (result.state == "wrong" || result.done)) {
 		let saved;
 		try {

@@ -41,6 +41,7 @@ test("a solved puzzle says solved, and finished when it was failed first", () =>
 test("a wrong move says to try again or see the move", () => {
 	assert.equal(stateText({ kind: "failed" }, t), "Not the move. Try again, or see the move.");
 	assert.equal(stateText({ kind: "failed", rating: { before: 1500, after: 1492 } }, t), "Not the move. Try again, or see the move.");
+	assert.equal(stateText({ kind: "failed", noBest: true }, t), "Not the move. Try again.");
 });
 
 test("a move that couldn't be checked says why: too many requests, or try again", () => {
@@ -108,7 +109,7 @@ async function atPlayersTurn(page) {
 }
 
 test("a guest with storage blocked still gets the opponent's first move and plays the puzzle, with no saved counts", async () => {
-	const page = loadPage({ storage: "blocked", sends: [{ status: 200, correct: false, best: "d7d5" }] });
+	const page = loadPage({ storage: "blocked", sends: [{ status: 200, correct: false }] });
 	page.panel.preparePuzzle({ status: 200, rated: false, puzzle: PUZZLE });
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -117,7 +118,8 @@ test("a guest with storage blocked still gets the opponent's first move and play
 	page.game.moveObj = { from: "e7", to: "e5" };
 	page.panel.puzzleMove();
 	await flush();
-	assert.equal(page.elements("puzzleStatus").textContent, "Not the move. Try again, or see the move.");
+	assert.equal(page.elements("puzzleStatus").textContent, "Not the move. Try again.");
+	assert.equal(page.elements("puzzleShow").hidden, true, "a guest isn't sent the move to show");
 	assert.equal(page.elements("puzzleRatingValue").textContent, "Solved 0 · Failed 0");
 });
 
