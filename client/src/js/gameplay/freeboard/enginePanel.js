@@ -15,7 +15,7 @@ const { Chess } = require("chess.js");
 const { createEngine } = require("../engine/index.js");
 const { isOver } = require("./line.js");
 
-const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, "0" FOR NO LIMIT
+const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, 10 TO 30 ("0" WAS THE OLD NO LIMIT)
 const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
 
 /* ---------------------------------------------------------------- */
@@ -43,7 +43,7 @@ function panelView(update, fen, t) {
 	return {
 		score: best ? scoreText(best.score) : "",
 		message: false,
-		depth: !best ? "" : update.max == null ? t("Depth {depth}", { depth: update.depth }) : t("Depth {depth}/{max}", { depth: update.depth, max: update.max }), // NO LIMIT: NO /max
+		depth: best ? t("Depth {depth}", { depth: update.depth }) : "", // THE MAX SHOWS BESIDE IT, ON THE SLIDER (#engineLimitValue)
 		progress: best && update.max ? update.depth / update.max : null, // NO LIMIT: NO METER
 		chance: lines[0] ? winChance(best.score) : null, // NO PLAYABLE LINE 1, NO BAR VALUE
 		arrow: lines[0] ? [lines[0].first.from, lines[0].first.to] : null,
@@ -73,7 +73,7 @@ function lineStep(line, on) {
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
  * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines }, doc, t }:
- * limit is the Max depth select, its value a depth or "0" for no limit]
+ * limit is the Max depth slider, its value a depth]
  */
 function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t }) {
 	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
@@ -183,10 +183,21 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
 	useLocalEval();
 	const limit = document.getElementById("engineLimit");
+	const row = document.getElementById("engineLimitRow");
+	const value = document.getElementById("engineLimitValue");
+	const stops = Array.from(document.querySelectorAll("#engineLimitStops span"));
+	function paint() { // THE NUMBER BESIDE THE LABEL, WHERE THE RAIL'S WASH & METER END (--pos), THE STOP UNDER THE THUMB
+		value.textContent = limit.value;
+		row.style.setProperty("--pos", `${(limit.value - limit.min) / (limit.max - limit.min) * 100}%`);
+		stops.forEach((stop) => stop.classList.toggle("on", stop.textContent === limit.value));
+	}
 	try {
 		const saved = localStorage.getItem(LIMIT_KEY);
-		if (Array.from(limit.options).some((option) => option.value === saved)) { limit.value = saved; } // AN OLD OR EDITED VALUE KEEPS THE DEFAULT
+		if (saved === "0") { limit.value = limit.max; } // THE OLD NO LIMIT: THE DEEPEST THERE IS NOW
+		else if (/^\d+$/.test(saved)) { limit.value = saved; } // THE SLIDER CLAMPS AN EDITED VALUE TO 10–30
 	} catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
+	paint();
+	limit.addEventListener("input", paint); // WHILE DRAGGING; THE SEARCH RESTARTS ON change, AT THE RELEASE
 	limit.addEventListener("change", function () {
 		try { localStorage.setItem(LIMIT_KEY, limit.value); } catch { } // NOT SAVED: ONLY UNTIL THE PAGE RELOADS
 	});

@@ -79,7 +79,7 @@ test("an answer for the board's position fills the score, depth, bar, arrow and 
 	const { calls, game, els, send } = panel();
 	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
 	assert.equal(els.score.textContent, "+0.34");
-	assert.equal(els.depth.textContent, "Depth 18/20");
+	assert.equal(els.depth.textContent, "Depth 18");
 	assert.deepEqual(calls.eval.at(-1), 53);
 	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
 	assert.equal(game.refresh, true);
@@ -94,7 +94,7 @@ test("an answer for another position changes nothing", () => {
 	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
 	send({ status: "thinking", fen: "8/8/8/8/8/8/4K3/k7 w - - 0 1", depth: 20, lines: [{ score: { cp: -900 }, pv: ["e2e3"] }] });
 	assert.equal(els.score.textContent, "+0.34");
-	assert.equal(els.depth.textContent, "Depth 18/20");
+	assert.equal(els.depth.textContent, "Depth 18");
 	assert.deepEqual(calls.eval, [null, 53]);
 	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
 });
@@ -273,12 +273,16 @@ test("an endless search shows its depth without a limit", () => {
 	assert.equal(els.toggle.textContent, "Go");
 });
 
-test("each position is searched to the Max depth picked, No limit sends none", () => {
+test("each position is searched to the Max depth picked, one depth at a time", () => {
 	const { calls, els, change } = panel();
 	assert.deepEqual(calls.limits, [20]);
-	els.limit.value = "0";
+	els.limit.value = "23";
 	change(lineFromMoves(["e4"]));
-	assert.equal(calls.limits.at(-1), null);
+	assert.equal(calls.limits.at(-1), 23);
+});
+
+test("the depth shows alone, its max is on the slider", () => {
+	assert.equal(panelView({ status: "thinking", fen: START, depth: 14, max: 20, lines: D4 }, START, tr).depth, "Depth 14");
 });
 
 test("a new Max depth searches the position again, but not while stopped", () => {

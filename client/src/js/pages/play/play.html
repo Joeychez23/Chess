@@ -132,19 +132,13 @@
 		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
 			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
 				<p id="engineScore" aria-live="off"></p>
-				<p id="engineDepth"></p>
-				<span id="engineMeter" hidden><i></i></span> <!-- DEPTH / MAX DEPTH, HIDDEN WITH NO LIMIT (enginePanel.js) -->
 				<button id="engineToggle" type="button">Stop</button>
-				<div id="engineLimitRow"> <!-- ITS OWN ROW: THE SCORE, DEPTH & STOP / GO STAY ON ONE LINE IN THE NARROW PANEL -->
-					<label id="engineLimitLabel" class="srOnly" for="engineLimit">Max depth</label>
-					<select id="engineLimit"> <!-- THE FIRST GO STARTS AT 20 (engine/uci.js DEFAULT_DEPTH); THE LAST PICK IS SAVED (enginePanel.js) -->
-						<option value="10">10</option>
-						<option value="15">15</option>
-						<option value="20" selected>20</option>
-						<option value="25">25</option>
-						<option value="30">30</option>
-						<option value="0">No limit</option>
-					</select>
+				<p id="engineDepth"></p>
+				<p id="engineLimitHead"><label id="engineLimitLabel" for="engineLimit">Max depth</label> <output id="engineLimitValue" for="engineLimit">20</output></p>
+				<div id="engineLimitRow"> <!-- THE SLIDER'S RAIL HOLDS THE METER: A WASH UP TO THE THUMB, THE GOLD FILL IS DEPTH / MAX DEPTH (enginePanel.js) -->
+					<span id="engineMeter" hidden><i></i></span>
+					<input id="engineLimit" type="range" min="10" max="30" step="1" value="20"> <!-- THE FIRST GO STARTS AT 20 (engine/uci.js DEFAULT_DEPTH); THE LAST PICK IS SAVED (enginePanel.js) -->
+					<p id="engineLimitStops" aria-hidden="true"><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span></p>
 				</div>
 				<ol id="engineLines" aria-label="Engine lines">
 					<li><button type="button" class="engineLine" hidden><span class="lineScore"></span> <span class="lineMoves"></span></button></li>
