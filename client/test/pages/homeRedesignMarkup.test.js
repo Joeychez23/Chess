@@ -88,7 +88,7 @@ test("the head holds the welcome and the facts, with no picture", () => {
 	assert.ok(head && inside(head, main));
 	const facts = all(head).find((el) => classes(el).includes("homeFacts"));
 	assert.ok(inside(one("welcome"), head));
-	for (const id of ["playerRating", "playerPuzzleRating", "signedInAs"]) { assert.ok(inside(one(id), facts), id); }
+	for (const id of ["playerRating", "signedInAs"]) { assert.ok(inside(one(id), facts), id); }
 	assert.ok(!all(head).some((el) => el.tag === "img" || el.tag === "figure"));
 });
 
@@ -165,23 +165,36 @@ test("friends are a rail list, requests stay invite lists", () => {
 	for (const id of ["friendRequests", "sentRequests"]) { assert.ok(classes(one(id)).includes("inviteList"), id); }
 });
 
-test("Puzzles has its drawn mark, a hidden rating line and a theme select with Start", () => {
+test("Puzzles has its drawn mark, its line, and a stacked form: Difficulty and Length side by side, Theme, Start gauntlet, Unlimited", () => {
 	const box = one("puzzlesBox");
 	const svg = all(box).find((el) => el.tag === "svg");
 	assert.ok(classes(svg).includes("puzzleMark") && svg.attrs["aria-hidden"] === "true" && inside(svg, all(box).find((el) => classes(el).includes("puzzleIntro"))));
-	const rating = one("puzzlesRating");
-	assert.ok(rating.tag === "p" && classes(rating).includes("spec") && "hidden" in rating.attrs);
+	assert.match(textOf(box), /Run a gauntlet and keep the card, or play on with no record\./);
+	assert.doesNotMatch(textOf(box), /rating|rated/i);
+	for (const id of ["puzzlesRating", "playerPuzzleRating"]) { assert.equal(byId(id).length, 0, id); }
 	const form = one("puzzleStart");
-	assert.ok(form.tag === "form" && ["field", "boxBottom"].every((c) => classes(form).includes(c)));
-	const select = one("puzzleTheme");
-	assert.ok(inside(select, form) && select.attrs["aria-label"] === "Puzzle theme");
-	const options = select.children.filter((el) => el.tag === "option");
+	assert.ok(form.tag === "form" && ["field", "fieldStack", "boxBottom"].every((c) => classes(form).includes(c)));
+	const pair = all(form).find((el) => classes(el).includes("puzzlePair"));
+	for (const id of ["puzzleRange", "puzzleLength"]) { assert.ok(inside(one(id), pair) && one(id).tag === "select", id); }
+	const theme = one("puzzleTheme");
+	assert.ok(inside(theme, form) && !inside(theme, pair));
+	const label = (id) => one(id).attrs["aria-label"];
+	assert.deepEqual(["puzzleRange", "puzzleLength", "puzzleTheme"].map(label), ["Difficulty", "Length", "Theme"]);
+	assert.deepEqual(all(form).filter((el) => classes(el).includes("puzzlePickName")).map((el) => textOf(el).trim()), ["Difficulty", "Length", "Theme"]);
+	const options = theme.children.filter((el) => el.tag === "option");
 	assert.equal(options.length, 1);
 	assert.ok(options[0].attrs.value === "" && textOf(options[0]).trim() === "Any theme");
 	const start = all(form).find((el) => el.tag === "button");
-	assert.ok(start.attrs.type === "submit" && textOf(start).trim() === "Start");
+	assert.ok(start.attrs.type === "submit" && textOf(start).trim() === "Start gauntlet");
+	const unlimited = one("puzzleUnlimited");
+	assert.ok(unlimited.tag === "a" && inside(unlimited, form) && classes(unlimited).includes("btnLine") && textOf(unlimited).trim() === "Unlimited");
+	assert.ok(unlimited.attrs.href.startsWith("/puzzles?mode=unlimited"));
+	const order = all(form).map((el) => el.attrs.id).filter((id) => ["puzzleRange", "puzzleLength", "puzzleTheme", "puzzleUnlimited"].includes(id));
+	assert.deepEqual(order, ["puzzleRange", "puzzleLength", "puzzleTheme", "puzzleUnlimited"]);
+	assert.ok(all(form).indexOf(start) < all(form).indexOf(unlimited));
+	assert.ok(inside(one("puzzleNote"), box));
 });
 
 test("every status note is still a role=status", () => {
-	for (const id of ["soloNote", "onlineNote", "playerSearchNote", "multiNote", "inviteNote", "friendNote"]) { assert.equal(one(id).attrs.role, "status", id); }
+	for (const id of ["soloNote", "onlineNote", "playerSearchNote", "multiNote", "inviteNote", "friendNote", "puzzleNote"]) { assert.equal(one(id).attrs.role, "status", id); }
 });

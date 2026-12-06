@@ -21,6 +21,15 @@ const {
 	getExplorer,
 	getNextPuzzle,
 	movePuzzle,
+	startGauntlet,
+	getGauntlet,
+	moveGauntlet,
+	nextGauntlet,
+	showGauntlet,
+	forfeitGauntlet,
+	listGauntlets,
+	changeGauntlet,
+	unfeatureGauntlet,
 	takebackGame,
 	declineTakebackGame,
 	getLevels,
@@ -136,12 +145,27 @@ router.route('/live').get(requireAuth, getLiveGames);
 // the opening's name, signed out too. Cached by position; 503 while Lichess can't be asked, 429 past the explorer limits
 router.route('/explorer').get(optionalAuth, limitExplorer, getExplorer);
 
-// /api/chess/puzzle/next?theme=: the next puzzle near the player's puzzle rating, without its solution, signed out too
+// /api/chess/puzzle/next?theme=&range=1400-1600: a random puzzle in the range (unlimited), without its solution, signed out too
 router.route('/puzzle/next').get(optionalAuth, limitPuzzles, getNextPuzzle);
 
-// /api/chess/puzzle/:puzzleId/move: checks one move of a puzzle; a signed in player's wrong or last right move saves the result
-// and answers the rating change. 429 past the puzzle limits
+// /api/chess/puzzle/:puzzleId/move: checks one move of an unlimited puzzle; nothing is saved and a wrong move doesn't tell the answer.
+// The player's own open gauntlet puzzle is refused (409). 429 past the puzzle limits
 router.route('/puzzle/:puzzleId/move').post(optionalAuth, limitPuzzles, movePuzzle);
+
+// /api/chess/gauntlet: starts a gauntlet (POST, 409 while one is open) or answers the open one (GET, 404 when none); a box's
+// solution and Lichess link only once the box is decided. The data service decides every box
+router.route('/gauntlet').post(requireAuth, limitPuzzles, startGauntlet).get(requireAuth, limitPuzzles, getGauntlet);
+router.route('/gauntlet/move').post(requireAuth, limitPuzzles, moveGauntlet);
+router.route('/gauntlet/next').post(requireAuth, limitPuzzles, nextGauntlet);
+router.route('/gauntlet/show').post(requireAuth, limitPuzzles, showGauntlet);
+router.route('/gauntlet/forfeit').post(requireAuth, limitPuzzles, forfeitGauntlet);
+
+// /api/chess/gauntlets: the player's cards from the last 21 days and their saved ones; save, unsave, feature (saves it too), unfeature
+router.route('/gauntlets').get(requireAuth, limitPuzzles, listGauntlets);
+router.route('/gauntlets/unfeature').post(requireAuth, limitPuzzles, unfeatureGauntlet);
+router.route('/gauntlets/:id/save').post(requireAuth, limitPuzzles, changeGauntlet("save"));
+router.route('/gauntlets/:id/unsave').post(requireAuth, limitPuzzles, changeGauntlet("unsave"));
+router.route('/gauntlets/:id/feature').post(requireAuth, limitPuzzles, changeGauntlet("feature"));
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);

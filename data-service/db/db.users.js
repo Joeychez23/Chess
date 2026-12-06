@@ -403,7 +403,7 @@ function freeNameItem(userId, oldUsername) {
  * @return {[object]} response [{ status, message }]
  */
 async function deleteUser(userId) {
-	await deletePuzzleAttempts(userId); // BEFORE THE ROW: A FAILURE THROWS WITH THE ROW KEPT, SO DELETE MY DATA CAN RUN AGAIN
+	await deletePuzzleItems(userId); // BEFORE THE ROW: A FAILURE THROWS WITH THE ROW KEPT, SO DELETE MY DATA CAN RUN AGAIN
 	for (let i = 0; i < dbClient.LIST_SAVE_TRIES; i++) {
 		const user = await retrieveUser(userId, true);
 		const username = user.user_data?.username?.S;
@@ -447,10 +447,10 @@ async function deleteUser(userId) {
 }
 
 /**
- * @description Deletes a player's puzzle attempt items (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem)
+ * @description Deletes a player's puzzle items, attempts and gauntlet cards (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  */
-async function deletePuzzleAttempts(userId) {
+async function deletePuzzleItems(userId) {
 	let ExclusiveStartKey;
 	do {
 		const page = await dbClient.connection.query({ TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk", ...(ExclusiveStartKey ? { ExclusiveStartKey } : {}) });

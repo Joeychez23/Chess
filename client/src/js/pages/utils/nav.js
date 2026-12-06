@@ -69,7 +69,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		else {
 			if (!force && canClose && !canClose()) { return; }
 			onClose?.();
-			disarmConfirm();
+			disarmConfirm((btn) => menu.contains(btn) || isAlsoInside(btn)); // A CLICK OUTSIDE CLOSES THE MENU, IT MUST NOT UNASK A BUTTON OUTSIDE IT
 			if (menu.contains(document.activeElement) || isAlsoInside(document.activeElement)) { optBtn.focus(); } // Before it's hidden, that would drop focus to the page
 		}
 		menu.style.display = open ? "flex" : "none";

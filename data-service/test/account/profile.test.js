@@ -33,7 +33,7 @@ const closedGames = (userId, ids) => poke("user_db", userId, { closed_games: { S
 test("a player with no games: starting rating, zero record, no history", async () => {
 	signIn("alice");
 	assert.deepEqual(await retrieveProfile("alice", "Alice"), { status: 200, player_id: "alice", username: "Alice",
-		rating: { rating: 1500, rated_games: 0 }, puzzle_rating: { rating: 1500, rd: 350, vol: 0.06, attempts: 0 }, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, names: {}, message: "Profile: Alice" });
+		rating: { rating: 1500, rated_games: 0 }, gauntlet: null, record: readRecord(undefined), games: [], rating_history: [], watch_game_id: null, names: {}, message: "Profile: Alice" });
 });
 
 test("the record and rating come from the player's row", async () => {
@@ -42,8 +42,24 @@ test("the record and rating come from the player's row", async () => {
 	const profile = await retrieveProfile("alice", "Alice");
 	assert.deepEqual(profile.rating, { rating: 1612, rated_games: 14 });
 	poke("user_db", "alice", { puzzle_rating: { N: "1720" }, puzzle_rd: { N: "90" }, puzzle_vol: { N: "0.059" }, puzzle_attempts: { N: "31" } });
-	assert.deepEqual((await retrieveProfile("alice", "Alice")).puzzle_rating, { rating: 1720, rd: 90, vol: 0.059, attempts: 31 });
+	assert.ok(!("puzzle_rating" in await retrieveProfile("alice", "Alice"))); // AN OLD ROW'S RATING FIELDS ARE NO LONGER READ
 	assert.deepEqual(profile.record, { friend: { wins: 3, losses: 0, draws: 0 }, ai: { wins: 0, losses: 0, draws: 1 } });
+});
+
+test("the featured gauntlet card is on the profile, and a featured card that is gone is none", async () => {
+	signIn("alice");
+	const card = (sk, extra = {}) => connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: "u#alice" }, sk: { S: sk }, min: { N: "1400" }, max: { N: "1600" },
+		theme: { S: "fork" }, length: { N: "5" }, boxes: { S: JSON.stringify(["solved", "missed", "solved", "solved", "solved"].map((result, i) => ({ id: `p${i}xx`, result }))) },
+		accuracy: { N: "80" }, completedAt: { N: "1765000000000" }, ...extra } });
+	await card("g#1765000000000#0a1b2c3d", { saved: { BOOL: true } });
+	poke("user_db", "alice", { gauntlet_featured: { S: "g#1765000000000#0a1b2c3d" } });
+	assert.deepEqual((await retrieveProfile("alice", "Alice")).gauntlet, { id: "1765000000000-0a1b2c3d", min: 1400, max: 1600, theme: "fork", length: 5,
+		boxes: ["solved", "missed", "solved", "solved", "solved"], accuracy: 80, completedAt: 1765000000000, saved: true });
+	poke("user_db", "alice", { gauntlet_featured: { S: "g#1765000000000#ffffffff" } }); // UNSAVED & EXPIRED BY TTL, OR NEVER THERE
+	assert.equal((await retrieveProfile("alice", "Alice")).gauntlet, null);
+	await card("g#1765000000001#0a1b2c3e", { saved: { BOOL: false }, expires_at: { N: "1" } }); // EXPIRED, NOT YET DELETED BY DYNAMODB
+	poke("user_db", "alice", { gauntlet_featured: { S: "g#1765000000001#0a1b2c3e" } });
+	assert.equal((await retrieveProfile("alice", "Alice")).gauntlet, null);
 });
 
 test("games come newest first, at most 20, only finished ones the player is in", async () => {

@@ -23,6 +23,7 @@ const sessionRoutes = require("./routes/sessionRoutes.js");
 const reportRoutes = require("./routes/reportRoutes.js");
 const explorerRoutes = require("./routes/explorerRoutes.js");
 const puzzleRoutes = require("./routes/puzzleRoutes.js");
+const gauntletRoutes = require("./routes/gauntletRoutes.js");
 const notifyRoutes = require("./routes/notifyRoutes.js");
 
 const BODY_LIMIT = "16kb"; // THE BIGGEST REAL BODY IS A FEW HUNDRED BYTES
@@ -67,6 +68,7 @@ app.use("/users", userRoutes);
 app.use("/reports", reportRoutes); // CHAT REPORTS, ADMINS ONLY (#110)
 app.use("/explorer", explorerRoutes); // CACHED OPENING EXPLORER ANSWERS, THE CHESS SERVER ONLY (#156)
 app.use("/puzzles", puzzleRoutes); // PUZZLES & THE PUZZLE RATING (#136, #137)
+app.use("/gauntlets", gauntletRoutes); // PUZZLE GAUNTLETS & THEIR RESULT CARDS
 app.use("/session", sessionRoutes); // SIGNING IN, REFRESHING & SIGNING OUT: ONLY THIS SERVICE CAN MAKE A SESSION TOKEN (#252)
 app.use((req, res) => refuse(req, res, 404, "No such action"));
 

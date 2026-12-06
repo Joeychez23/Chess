@@ -150,7 +150,7 @@
 .clockGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 8px;
+	gap: 10px;
 }
 
 .clockGrid .btn {
@@ -205,7 +205,7 @@
 	text-transform: none; /* A USERNAME'S CAPITALS ARE THE PLAYER'S (home.css'S .fieldStack RULE NO LONGER MATCHES THIS FORM) */
 }
 
-#multiNote:empty {
+#multiNote:empty, #puzzleNote:empty {
 	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS, LIKE #playerSearchNote */
 }
 
@@ -358,7 +358,7 @@
 	border: 1px solid var(--muted);
 }
 
-/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, THE THEME LIST & START */
+/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, DIFFICULTY, LENGTH & THEME, START GAUNTLET & UNLIMITED */
 .puzzleIntro {
 	display: flex;
 	align-items: center;
@@ -406,17 +406,25 @@
 	fill: var(--maple);
 }
 
-#puzzlesBox .field select,
-#puzzlesBox .field .dropdown { /* BESIDE START IT TAKES ALL THE ROOM; puzzleStack.js STACKS THEM WHEN THE RAIL HAS SPACE */
-	flex: 999 1 160px;
+.puzzlePair { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME UNDER THEM */
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
 }
 
-#puzzlesBox .field .btn { /* WRAPPED ONTO ITS OWN ROW IT FILLS IT, LIKE OPEN THE BOARD */
-	flex: 1 0 auto;
+.puzzlePick {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
 }
 
-#puzzlesBox .fieldStack select,
-#puzzlesBox .fieldStack .dropdown,
-#puzzlesBox .fieldStack .btn { /* A COLUMN: THE 160PX BASIS WOULD BE A HEIGHT */
-	flex: none;
+.puzzlePickName {
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--maple); /* MUTED IS 4.3:1 ON THE BAIZE (home.css'S .boxBaize .spec) */
 }

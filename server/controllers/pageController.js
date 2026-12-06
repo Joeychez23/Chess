@@ -111,7 +111,7 @@ function analysisPage(req, res) {
 // Puzzles Page
 /* ---------------------------------------------------------------- */
 /**
- * @description /puzzles -> puzzles.html, for anyone: a guest's puzzles are checked but not rated
+ * @description /puzzles -> puzzles.html, for anyone: unlimited puzzles for all, gauntlets for a signed in player
  */
 function puzzlesPage(req, res) { return sendPage(res, "puzzles.html"); }
 

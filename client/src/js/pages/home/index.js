@@ -21,11 +21,13 @@ const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
 const { InternalAuth } = require("../../auth/index.js");
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
-const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request } = require("../../gameplay/validate/index.js");
+const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request, startGauntlet } = require("../../gameplay/validate/index.js");
 const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
-const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Start's page
+const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Unlimited's page
+const { readRangeParam } = require("../../gameplay/puzzle/gauntlet.js"); // Difficulty's "1400-1600" back to its min
+const { fillRangeSelect, fillLengthSelect } = require("../../gameplay/puzzle/card.js"); // Difficulty & Length's options
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
@@ -38,7 +40,6 @@ const {
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
 const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js"); // Play online (#86)
-const { startPuzzleStack } = require("./puzzleStack.js"); // Puzzles: Start the box's width when the rail has room
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -48,7 +49,6 @@ const SEARCH_DELAY = 250; // ms after the last key before a player search, so a 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
 const welcome = document.getElementById("welcome"); // "Welcome back, username"
 const playerRating = document.getElementById("playerRating"); // "Rating // 1520?", friend games change it
-const playerPuzzleRating = document.getElementById("playerPuzzleRating"); // "Puzzle rating // 1480?", puzzles change it
 const soloBox = document.getElementById("soloBox"); // Play the AI
 const optNewSoloBtn = document.getElementById("optNewSolo"); // Play the AI: Play AI, or New game while an AI game is open
 const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, filled from the server's levels
@@ -85,9 +85,12 @@ const finishedList = document.getElementById("finishedList");
 const recentFoot = document.getElementById("recentFoot"); // Under Recent games: "5 of 20" & All recent games, more than 5 only
 const recentCount = document.getElementById("recentCount");
 const recentToggle = document.getElementById("recentToggle");
-const puzzleStartForm = document.getElementById("puzzleStart"); // Puzzles: the theme & Start
+const puzzleStartForm = document.getElementById("puzzleStart"); // Puzzles: Difficulty, Length, Theme, Start gauntlet & Unlimited
+const puzzleRangeSelect = document.getElementById("puzzleRange");
+const puzzleLengthSelect = document.getElementById("puzzleLength");
 const puzzleThemeSelect = document.getElementById("puzzleTheme");
-const puzzlesRating = document.getElementById("puzzlesRating"); // Puzzles: the puzzle rating, as in the head
+const puzzleUnlimited = document.getElementById("puzzleUnlimited"); // Unlimited: /puzzles on the picked range & theme, nothing recorded
+const puzzleNote = document.getElementById("puzzleNote"); // Why a gauntlet didn't start
 export const noFriends = document.getElementById("noFriends"); // Friends: "No friends yet"
 export const friendRequests = document.getElementById("friendRequests"); // "Bob wants to be friends", Accept & Decline
 export const sentRequests = document.getElementById("sentRequests"); // "Request sent to Bob // Waiting" & Cancel
@@ -114,7 +117,10 @@ let SETTINGS = null; // The player's default start settings (the Settings page),
 
 startLanguage(); // Before any text is set: the static HTML is translated once & the menu gets its language button
 startBoxNav();
-for (const [name, label] of THEMES) { puzzleThemeSelect.append(new Option(t(label), name)); } // Before its dropdown is built
+fillRangeSelect(puzzleRangeSelect, t); // The selects are filled before their dropdowns are built
+fillLengthSelect(puzzleLengthSelect);
+for (const [name, label] of THEMES) { puzzleThemeSelect.append(new Option(t(label), name)); }
+showUnlimitedHref(); // A form the browser restored fires no change
 startDropdowns(); // Enter opens a dropdown, a script can't open a native <select> in Safari
 startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
@@ -130,7 +136,8 @@ cancelInviteBtn.addEventListener("click", handleCancelInvite);
 addFriendForm.addEventListener("submit", handleAddFriend);
 recentToggle.addEventListener("click", toggleRecentGames);
 puzzleStartForm.addEventListener("submit", handlePuzzleStart);
-startPuzzleStack();
+puzzleRangeSelect.addEventListener("change", showUnlimitedHref);
+puzzleThemeSelect.addEventListener("change", showUnlimitedHref);
 
 startHome();
 
@@ -210,7 +217,6 @@ async function drawHome(firstLoad) {
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
-		showPuzzleRating(gameData?.puzzle_rating);
 		const friendGame = await openGame(gameData?.friend_game_id);
 		// Its board picture, drawn alongside the rest
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
@@ -267,25 +273,25 @@ function showRating(rating) {
 }
 
 /**
- * @description Shows the player's puzzle rating under the rating, with a ? while it's provisional, once they've tried a puzzle
- * @param  {[object]} rating [{ rating, provisional, attempts }, left out or no attempts = nothing shown]
+ * @description Puzzles' Start gauntlet: starts one on the picks & opens /puzzles on it, or on the one already open (another tab)
+ * @param  {[object]} e [the form's submit]
  */
-function showPuzzleRating(rating) {
-	if (!rating?.attempts) { return; }
-	playerPuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
-	puzzlesRating.textContent = playerPuzzleRating.textContent; // The Puzzles box says it too
-	playerPuzzleRating.hidden = false;
-	puzzlesRating.hidden = false;
+async function handlePuzzleStart(e) {
+	e.preventDefault();
+	if (e.submitter) { startLoading(e.submitter); } // Enter in the list has no button
+	puzzleNote.textContent = "";
+	const min = readRangeParam(puzzleRangeSelect.value);
+	const response = await startGauntlet(CHESS_URL, { min, max: min + 200, theme: puzzleThemeSelect.value, length: Number(puzzleLengthSelect.value) });
+	if (response?.status == 200 || response?.status == 409) { return goToPage("/puzzles"); }
+	stopLoading();
+	puzzleNote.textContent = response?.message && !response.serverError ? tm(response.message) : t("The gauntlet couldn't be started. Try again."); // A 5xx'S OWN WORDS AREN'T FOR PLAYERS
 }
 
 /**
- * @description Puzzles' Start: the puzzles page, on the picked theme
- * @param  {[object]} e [the form's submit]
+ * @description Points Unlimited at /puzzles on the picked range & theme
  */
-function handlePuzzleStart(e) {
-	e.preventDefault();
-	if (e.submitter) { startLoading(e.submitter); } // Enter in the list has no button
-	goToPage(puzzlesHref(puzzleThemeSelect.value));
+function showUnlimitedHref() {
+	puzzleUnlimited.href = puzzlesHref({ mode: "unlimited", range: puzzleRangeSelect.value, theme: puzzleThemeSelect.value });
 }
 
 /**

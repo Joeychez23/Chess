@@ -1,8 +1,9 @@
 /*
  *  index.js  --  chess frontend
  *	Profile Page (/u/:username, signed in)
- *	A player's username & rating, Challenge & a friend button (not on your own profile), then three boxes: Record (friend & AI
- *	wins, losses & draws), Rating history (one SVG line, chart.js) & Recent games (their last 20 finished games, a replay link on
+ *	A player's username & rating, Challenge & a friend button (not on your own profile), then the boxes: Gauntlet (their featured
+ *	gauntlet card, when they have one), Record (friend & AI wins, losses & draws), Recent gauntlets (your own profile only: your cards,
+ *	to save or feature), Rating history (one SVG line, chart.js) & Recent games (their last 20 finished games, a replay link on
  *	the ones you played in). Watch shows beside Challenge while their friend game can be watched. Block / Unblock sits beside the friend button (a block asks first,
  *	then hides Challenge & the friend button). Everything from the server or the URL is written as text, never as HTML
  *
@@ -13,19 +14,24 @@
 /* ---------------------------------------------------------------- */
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
+import "../../../css/gauntlet.css"; // THE CARD & ITS BOXES
 import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage } = require("../../i18n/index.js");
-const { getProfile, getFriends, friendAction } = require("../../gameplay/validate/index.js");
+const { getProfile, getFriends, friendAction, getGauntlets, cardAction } = require("../../gameplay/validate/index.js");
+const { drawCard, drawBoxes } = require("../../gameplay/puzzle/card.js");
+const { cardLine } = require("../../gameplay/puzzle/gauntlet.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
 const { chartPoints, chartLabel } = require("./chart.js");
 const { recordLine, resultWord } = require("./text.js");
+const { cardButtons, cardFacts, gauntletSections } = require("./gauntlets.js");
 
 const USER_URL = "/api/user"; // USER ROUTES (server/routes/api/userRoutes.js): THE PROFILE & FRIENDS
+const CHESS_URL = "/api/chess"; // YOUR GAUNTLET CARDS
 const CHART_WIDTH = 600; // THE SVG'S viewBox (profile.html)
 const CHART_HEIGHT = 160;
 const NOT_FOUND = "No player has that username";
@@ -33,7 +39,6 @@ const NOT_FOUND = "No player has that username";
 const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL"
 const profileTitle = document.getElementById("profileTitle"); // THE USERNAME, OR WHY THERE'S NO PROFILE
 const profileRating = document.getElementById("profileRating"); // "RATING // 1520?"
-const profilePuzzleRating = document.getElementById("profilePuzzleRating"); // "PUZZLE RATING // 1480?"
 const profileActions = document.getElementById("profileActions"); // CHALLENGE & THE FRIEND BUTTON, HIDDEN ON YOUR OWN PROFILE
 const challengeLink = document.getElementById("challengeLink");
 const watchButton = document.getElementById("watchLink"); // THEIR FRIEND GAME'S BOARD, HIDDEN WHEN THEY HAVE NONE THAT CAN BE WATCHED
@@ -48,6 +53,11 @@ const ratingLine = document.getElementById("ratingLine");
 const chartText = document.getElementById("chartText"); // "NO RATED GAMES YET", SHOWN INSTEAD OF THE CHART
 const noRecent = document.getElementById("noRecent");
 const recentList = document.getElementById("recentList");
+const gauntletBox = document.getElementById("gauntletBox"); // THE FEATURED CARD, HIDDEN WHEN NONE IS
+const featuredCard = document.getElementById("featuredCard");
+const recentGauntletsBox = document.getElementById("recentGauntletsBox"); // YOUR OWN PROFILE ONLY
+const gauntletList = document.getElementById("gauntletList");
+const noGauntlets = document.getElementById("noGauntlets"); // LOADING, EMPTY OR WHY THE LIST DIDN'T LOAD
 
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
@@ -105,13 +115,14 @@ async function loadProfile(username) {
 	document.title = `${profile.username} // Chess`;
 	profileTitle.innerText = profile.username;
 	showRating(profile.rating);
-	showPuzzleRating(profile.puzzle_rating);
 	friendRecord.innerText = t("Friends // {record}", { record: recordLine(profile.record?.friend) });
 	aiRecord.innerText = t("AI // {record}", { record: recordLine(profile.record?.ai) });
 	drawChart(profile.rating_history || []);
 	listRecentGames(profile.recent_games || [], levels);
+	recentGauntletsBox.hidden = !gauntletSections(profile).recent;
+	showFeatured(profile.gauntlet);
 	profileBoxes.hidden = false;
-	if (profile.is_me) { return; } // NO CHALLENGE OR FRIEND BUTTON FOR YOURSELF
+	if (profile.is_me) { return listGauntlets(); } // NO CHALLENGE OR FRIEND BUTTON FOR YOURSELF
 	challengeLink.href = `/?challenge=${encodeURIComponent(profile.username)}`;
 	const watchHref = watchLink(profile.watch_game_id);
 	if (watchHref) { watchButton.href = watchHref; }
@@ -155,13 +166,104 @@ function showRating(rating) {
 }
 
 /**
- * @description Shows the player's puzzle rating under the rating, with a ? while it's provisional, once they've tried a puzzle
- * @param  {[object]} rating [{ rating, provisional, attempts }, left out or no attempts = nothing shown]
+ * @description Numbers the boxes on show in order, so a hidden box leaves no gap ("No. 01", "No. 02"...)
  */
-function showPuzzleRating(rating) {
-	if (!rating?.attempts) { return; }
-	profilePuzzleRating.textContent = t("Puzzle rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
-	profilePuzzleRating.hidden = false;
+function numberBoxes() {
+	const heads = profileBoxes.querySelectorAll(":scope > .box:not([hidden]) > .boxHead > .spec");
+	heads.forEach((head, i) => { head.textContent = t(`No. ${String(i + 1).padStart(2, "0")}`); }); // home.json HAS No. 01 TO No. 08
+}
+
+
+/* ---------------------------------------------------------------- */
+// Gauntlets
+/* ---------------------------------------------------------------- */
+/**
+ * @description The featured card in the Gauntlet box, or no box when none is featured
+ * @param  {[object]} card [the profile's gauntlet, or the featured card from your list; null = none]
+ */
+function showFeatured(card) {
+	gauntletBox.hidden = !card;
+	if (card) { drawCard(featuredCard, card, t); }
+	numberBoxes();
+}
+
+/**
+ * @description Your own profile: lists your cards in Recent gauntlets & redraws the featured one from the same answer
+ */
+async function listGauntlets() {
+	const answer = await getGauntlets(CHESS_URL);
+	if (answer?.status != 200) {
+		noGauntlets.textContent = tm(answer?.message) || t("Couldn't load your gauntlets. Try again.");
+		noGauntlets.hidden = false;
+		return false;
+	}
+	const cards = answer.cards || [];
+	const now = Date.now();
+	gauntletList.replaceChildren(...cards.map((card) => gauntletRow(card, answer.featured, now)));
+	noGauntlets.hidden = cards.length > 0;
+	if (!cards.length) { noGauntlets.textContent = t("No gauntlets in the last 21 days"); }
+	showFeatured(cards.find((card) => card.id === answer.featured) || null);
+	return true;
+}
+
+/**
+ * @description One Recent gauntlets row: small boxes, the card's name & facts, then Save / Unsave & Feature / Unfeature
+ * @param  {[object]} card [one of GET /gauntlets' cards]
+ * @param  {[string]} featuredId [the featured card's id, null when none is]
+ * @param  {[number]} now [ms, for the days left]
+ * @return {[object]} row [an <li>]
+ */
+function gauntletRow(card, featuredId, now) {
+	const row = document.createElement("li");
+	const boxes = document.createElement("ol");
+	const who = document.createElement("div");
+	const name = document.createElement("b");
+	const facts = document.createElement("span");
+	const acts = document.createElement("div");
+	row.className = "cardRow";
+	drawBoxes(boxes, { boxes: card.boxes, length: card.length }, { small: true });
+	who.className = "who";
+	name.id = `card-${card.id}`;
+	name.textContent = cardLine(card, t);
+	facts.className = "spec";
+	const featured = card.id === featuredId;
+	const line = cardFacts(card, featuredId, now, t);
+	if (featured) { // "Featured" ENDS THE LINE: IT GOES IN GOLD
+		const word = document.createElement("span");
+		word.className = "featuredWord";
+		word.textContent = t("Featured");
+		facts.append(line.slice(0, -word.textContent.length), word);
+	} else { facts.textContent = line; }
+	who.append(name, facts);
+	acts.className = "acts";
+	const labels = cardButtons(card, featuredId);
+	const buttons = [[labels.save, card.saved, card.saved ? "unsave" : "save"], [labels.feature, featured, featured ? "unfeature" : "feature"]].map(function ([label, on, action]) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = `btn btnLine btnSmall${on ? " btnOn" : ""}`;
+		button.textContent = t(label);
+		button.setAttribute("aria-describedby", name.id); // "Save" ALONE DOESN'T SAY WHICH CARD
+		button.addEventListener("click", () => pressCard(card.id, action, buttons));
+		return button;
+	});
+	acts.append(...buttons);
+	row.append(boxes, who, acts);
+	return row;
+}
+
+/**
+ * @description Saves, unsaves, features or unfeatures a card, then redraws the list & the featured card
+ * @param  {[string]} id [the card id]
+ * @param  {[string]} action ["save" | "unsave" | "feature" | "unfeature"]
+ * @param  {[array]} buttons [the row's two buttons, disabled while it's sent]
+ */
+async function pressCard(id, action, buttons) {
+	buttons.forEach((button) => { button.disabled = true; });
+	const answer = await cardAction(CHESS_URL, action == "unfeature" ? null : id, action);
+	profileNote.innerText = answer?.status == 200 ? "" : tm(answer?.message) || t("Couldn't reach the server. Try again."); // role="status": IT'S READ OUT
+	if (!await listGauntlets()) { buttons.forEach((button) => { button.disabled = false; }); } // NO REDRAW: THE OLD ROW STAYS, SO ITS BUTTONS COME BACK
+	const row = document.getElementById(`card-${id}`)?.closest(".cardRow");
+	row?.querySelectorAll(".acts button")[action.endsWith("save") ? 0 : 1]?.focus(); // THE REDRAW DROPS THE KEYBOARD'S PLACE: BACK ON THE SAME BUTTON
 }
 
 

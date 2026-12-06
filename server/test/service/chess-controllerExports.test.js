@@ -34,11 +34,11 @@ function fakeResponse() {
 }
 
 describe("controllers/chess", () => {
-	test("chess/index exports the pre-split set", () => { // & getWatchGame, getLiveGames (spectating)
-		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame",
-			"declineGame", "declineTakebackGame", "drawGame", "forfeitGame", "getChallenge", "getChat", "getExplorer", "getGame", "getLevels", "getLiveGames", "getNextPuzzle", "getPgn", "getRatings", "getUserGames", "getWatchGame",
-			"httpStatus", "inviteGame", "isStatusDisplay", "joinGame", "leaveAllGames", "moveGame", "movePuzzle", "newGame", "notInGame", "notYours", "playerInGame",
-			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "takebackGame", "userPlayerId"];
+	test("chess/index exports the pre-split set", () => { // & getWatchGame, getLiveGames (spectating), the gauntlet routes
+		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "cancelRematchGame", "challengeGame", "changeGauntlet", "currentGame", "declineDrawGame",
+			"declineGame", "declineTakebackGame", "drawGame", "forfeitGame", "forfeitGauntlet", "getChallenge", "getChat", "getExplorer", "getGame", "getGauntlet", "getLevels", "getLiveGames", "getNextPuzzle", "getPgn", "getRatings", "getUserGames", "getWatchGame",
+			"httpStatus", "inviteGame", "isStatusDisplay", "joinGame", "leaveAllGames", "listGauntlets", "moveGame", "moveGauntlet", "movePuzzle", "newGame", "nextGauntlet", "notInGame", "notYours", "playerInGame",
+			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "showGauntlet", "startGauntlet", "takebackGame", "unfeatureGauntlet", "userPlayerId"];
 		assert.deepStrictEqual(Object.keys(chess).sort(), expected);
 		for (const name of expected) { assert.equal(typeof chess[name], "function", name); }
 	});

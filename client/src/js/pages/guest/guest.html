@@ -54,7 +54,7 @@
 			</div>
 			<div class="homeFacts">
 				<p class="spec">Playing as a guest</p>
-				<p class="spec">Puzzles: checked, not rated</p>
+				<p class="spec">Puzzles: no account needed</p>
 			</div>
 		</div>
 
@@ -122,7 +122,7 @@
 						<li><div class="who"><span>Play online</span><span class="spec">Paired with a player near your rating</span></div></li>
 						<li><div class="who"><span>Play friends</span><span class="spec">By username or a challenge link</span></div></li>
 						<li><div class="who"><span>Keep your games</span><span class="spec">25 days after the last move, with review</span></div></li>
-						<li><div class="who"><span>A puzzle rating</span><span class="spec">Every solve counts</span></div></li>
+						<li><div class="who"><span>Puzzle gauntlets</span><span class="spec">Keep your best runs</span></div></li>
 					</ul>
 					<div class="field fieldStack boxBottom">
 						<a class="btn btnWalnut" href="/login">Sign in</a>
@@ -154,14 +154,20 @@
 							<circle cx="14" cy="50" r="3.2" class="pmDot"/>
 						</svg>
 						<div class="puzzleCopy">
-							<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
-							<p class="spec">Guest answers aren't rated</p>
+							<p class="boxText">Find the best move. Puzzles from Lichess.</p>
 						</div>
 					</div>
-					<form class="field boxBottom" id="puzzleStart" action="/puzzles"> <!-- A PLAIN GET: /puzzles?theme=fork, "" IS ANY THEME -->
-						<select id="puzzleTheme" name="theme" aria-label="Puzzle theme">
-							<option value="">Any theme</option>
-						</select>
+					<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- A PLAIN GET: /puzzles?range=1400-1600&theme=fork, "" IS ANY THEME -->
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
+							<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
+						</div>
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Theme</span>
+							<select id="puzzleTheme" name="theme" aria-label="Theme">
+								<option value="">Any theme</option>
+							</select>
+						</div>
 						<button class="btn btnCream" type="submit">Start</button>
 					</form>
 				</div>

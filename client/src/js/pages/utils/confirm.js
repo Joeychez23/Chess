@@ -33,9 +33,10 @@ export function confirmPress(btn) {
 
 /**
  * @description Puts the waiting button back, the next press only asks again. Call it when the menu closes or the game ends
+ * @param  {[function]} closing [optional: whether a button is in what's closing; a button outside it keeps asking (the /puzzles panel's Forfeit beside the menu)]
  */
-export function disarmConfirm() {
-	if (!armed) { return; }
+export function disarmConfirm(closing) {
+	if (!armed || (closing && !closing(armed))) { return; }
 	clearTimeout(armedTimer);
 	armed.textContent = armedLabel;
 	armed = null;

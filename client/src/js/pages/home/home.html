@@ -59,7 +59,6 @@
 			</div>
 			<div class="homeFacts">
 				<p class="spec" id="playerRating" hidden></p>
-				<p class="spec" id="playerPuzzleRating" hidden></p>
 				<p class="spec" id="signedInAs">Signed in</p>
 			</div>
 		</div>
@@ -228,16 +227,30 @@
 							<circle cx="14" cy="50" r="3.2" class="pmDot"/>
 						</svg>
 						<div class="puzzleCopy">
-							<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
-							<p class="spec" id="puzzlesRating" hidden></p>
+							<p class="boxText">Run a gauntlet and keep the card, or play on with no record.</p>
 						</div>
 					</div>
-					<form class="field boxBottom" id="puzzleStart" action="/puzzles">
-						<select id="puzzleTheme" name="theme" aria-label="Puzzle theme">
-							<option value="">Any theme</option>
-						</select>
-						<button class="btn btnCream" type="submit">Start</button>
+					<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- START GAUNTLET POSTS THE PICKS (index.js); UNLIMITED'S HREF FOLLOWS THEM -->
+						<div class="puzzlePair">
+							<div class="puzzlePick">
+								<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
+								<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
+							</div>
+							<div class="puzzlePick">
+								<span class="puzzlePickName" aria-hidden="true">Length</span>
+								<select id="puzzleLength" name="length" aria-label="Length"></select>
+							</div>
+						</div>
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Theme</span>
+							<select id="puzzleTheme" name="theme" aria-label="Theme">
+								<option value="">Any theme</option>
+							</select>
+						</div>
+						<button class="btn btnCream" type="submit">Start gauntlet</button>
+						<a class="btn btnLine" id="puzzleUnlimited" href="/puzzles?mode=unlimited">Unlimited</a>
 					</form>
+					<p class="spec note" id="puzzleNote" role="status"></p>
 				</div>
 			</div>
 		</div>

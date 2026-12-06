@@ -284,7 +284,7 @@ function handleQuick(e) {
  * @param  {[boolean]} open
  */
 function setOptions(open) {
-	if (!open) { disarmConfirm(); } // BLOCK'S "Are you sure?" GOES WITH THE LIST
+	if (!open) { disarmConfirm((btn) => chatMenuList.contains(btn)); } // BLOCK'S "Are you sure?" GOES WITH THE LIST, NOT FORFEIT'S
 	chatMenuList.hidden = !open;
 	chatMenu.setAttribute("aria-expanded", open ? "true" : "false");
 }

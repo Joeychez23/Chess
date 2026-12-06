@@ -106,16 +106,16 @@ test("the last right move is solved and the board stays locked", async () => {
 	assert.deepEqual(made.calls.sent.at(-1), [3, { from: "f7", to: "f8" }]);
 	assert.equal(made.state.response.moves.at(-1), "Qf8#");
 	assert.equal(made.state.opposingMove, true);
-	assert.deepEqual(made.calls.states.at(-1), { kind: "solved", rating: RATING });
+	assert.deepEqual(made.calls.states.at(-1), { kind: "solved" }, "no rating is passed on");
 });
 
-test("a wrong move goes back and is failed; a second wrong move has no rating", async () => {
+test("a wrong move goes back and is failed, with no rating passed on", async () => {
 	const made = started([{ status: 200, correct: false, best: "a2e6", rating: RATING }, { status: 200, correct: false, best: "a2e6" }]);
 	await move(made, "a2", "b1");
 	assert.deepEqual(made.state.response.moves, ["Kd7"], "the line went back");
 	assert.deepEqual(made.calls.shown.at(-1).lastMove, ["e8", "d7"]);
 	assert.equal(made.state.opposingMove, false);
-	assert.deepEqual(made.calls.states.at(-1), { kind: "failed", rating: RATING });
+	assert.deepEqual(made.calls.states.at(-1), { kind: "failed" });
 	await move(made, "h2", "h3");
 	assert.deepEqual(made.calls.sent.at(-1), [1, { from: "h2", to: "h3" }]);
 	assert.deepEqual(made.calls.states.at(-1), { kind: "failed" });
@@ -124,7 +124,7 @@ test("a wrong move goes back and is failed; a second wrong move has no rating", 
 test("a wrong move with no best (a guest) is failed with noBest, and showBest does nothing", async () => {
 	const made = started([{ status: 200, correct: false }]);
 	await move(made, "a2", "b1");
-	assert.deepEqual(made.calls.states.at(-1), { kind: "failed", rating: undefined, noBest: true });
+	assert.deepEqual(made.calls.states.at(-1), { kind: "failed", noBest: true });
 	const sent = made.calls.sent.length;
 	made.puzzles.showBest();
 	assert.equal(made.calls.sent.length, sent);
@@ -140,6 +140,16 @@ test("showBest plays the listed move through send", async () => {
 	assert.deepEqual(made.calls.sent.at(-1), [1, { from: "a2", to: "e6" }]);
 	assert.deepEqual(made.state.response.moves, ["Kd7", "Be6+", "Kd8"]);
 	assert.deepEqual(made.calls.states.at(-1), { kind: "play" });
+});
+
+test("showBest with a solution plays the move for the ply the player is on", async () => {
+	const SOLUTION = ["e8d7", "a2e6", "d7d8", "f7f8"];
+	const made = started([{ status: 200, correct: true, reply: "d7d8", done: false }, { status: 200, correct: true, reply: null, done: true }]);
+	await move(made, "a2", "e6");
+	made.puzzles.showBest(SOLUTION);
+	await flush();
+	assert.deepEqual(made.calls.sent.at(-1), [3, { from: "f7", to: "f8" }]);
+	assert.equal(made.state.response.moves.at(-1), "Qf8#");
 });
 
 test("solved after a fail says so", async () => {

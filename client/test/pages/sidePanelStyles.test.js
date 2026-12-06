@@ -227,16 +227,6 @@ test("a sentence in the engine's score place is 13px body text that wraps", () =
 	assert.match(message, /white-space:\s*normal/);
 });
 
-test("a guest's solved and failed counts are 13px body text, not the 28px rating", () => {
-	const counts = body(panelRules, "#puzzleRatingLabel[hidden] ~ #puzzleRatingValue");
-	assert.match(counts, /font-size:\s*13px/);
-	assert.match(counts, /font-weight:\s*400/);
-});
-
-test("the rating's top margin outranks #puzzlePanel p", () => {
-	assert.match(body(panelRules, "#puzzlePanel #puzzleRating"), /margin-top:\s*6px/);
-});
-
 test("an empty explorer status collapses but stays rendered, so its live region still speaks", () => {
 	const empty = body(panelRules, "#explorerStatus:empty");
 	assert.doesNotMatch(empty, /display:\s*none/);

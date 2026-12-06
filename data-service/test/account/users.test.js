@@ -280,14 +280,17 @@ describe("POST /users/me/delete", () => {
 		assert.equal(peek("chess_db", "game1").white_player_id.S, "bob"); // BOB'S GAME STAYS
 	});
 
-	test("their puzzle attempts go with the row, nobody else's and no puzzle", async () => {
+	test("their puzzle attempts and gauntlet cards go with the row, nobody else's and no puzzle", async () => {
 		const connection = new DynamoDB({});
 		const put = (pk, sk) => connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: pk }, sk: { S: sk }, at: { N: "1" } } });
 		await put("u#alice", "abcd1"); await put("u#alice", "abcd2"); await put("u#bob", "abcd1"); await put("p#abcd1", "p");
+		await put("u#alice", "a#abcd3"); await put("u#alice", "g#1765000000000#0a1b2c3d");
 		await call("GET", "/users/me", { as: alice });
 		assert.equal((await call("POST", "/users/me/delete", { as: alice })).status, 200);
 		assert.equal(peek("puzzle_db", "u#alice/abcd1"), undefined);
 		assert.equal(peek("puzzle_db", "u#alice/abcd2"), undefined);
+		assert.equal(peek("puzzle_db", "u#alice/a#abcd3"), undefined);
+		assert.equal(peek("puzzle_db", "u#alice/g#1765000000000#0a1b2c3d"), undefined);
 		assert.ok(peek("puzzle_db", "u#bob/abcd1"));
 		assert.ok(peek("puzzle_db", "p#abcd1/p"));
 	});

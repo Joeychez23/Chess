@@ -20,8 +20,8 @@ const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES } = require("../../gameplay/puzzle/themes.js"); // THE PUZZLES BOX'S THEME LIST
+const { fillRangeSelect } = require("../../gameplay/puzzle/card.js"); // THE PUZZLES BOX'S DIFFICULTY LIST
 const { validate, newAiGame } = require("../../gameplay/validate/index.js");
-const { startPuzzleStack } = require("../home/puzzleStack.js"); // PUZZLES: START THE BOX'S WIDTH WHEN THE RAIL HAS ROOM
 const { startBoxNav, startDropdowns, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js)
@@ -43,10 +43,10 @@ const auth = new InternalAuth;
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 showLoginFailure();
-for (const [name, label] of THEMES) { document.getElementById("puzzleTheme").append(new Option(t(label), name)); } // BEFORE ITS DROPDOWN IS BUILT (startDropdowns)
+fillRangeSelect(document.getElementById("puzzleRange"), t); // BEFORE THEIR DROPDOWNS ARE BUILT (startDropdowns)
+for (const [name, label] of THEMES) { document.getElementById("puzzleTheme").append(new Option(t(label), name)); }
 startBoxNav(); // THE ARROWS MOVE BETWEEN THE BOXES LIKE HOME
 startDropdowns(); // ENTER OPENS A DROPDOWN, A NATIVE <select> CAN'T BE OPENED BY A SCRIPT IN SAFARI
-startPuzzleStack();
 preloadImages(); // THE GAME'S IMAGES, AS SOON AS THE PAGE OPENS, SO THE GAME OPENS FROM THE BROWSER CACHE
 startGameLinks(); // CONTINUE CURRENT GAME SAYS LOADING TOO
 checkSession();

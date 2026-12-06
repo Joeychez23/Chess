@@ -149,15 +149,37 @@
 				</ol>
 			</div>
 		</section>
-		<section id="puzzlePanel" hidden> <!-- /puzzles ONLY (gameplay/puzzle/index.js), ALL TEXT BY textContent -->
+		<section id="puzzlePanel" hidden> <!-- /puzzles ONLY (gameplay/puzzle/index.js panelView SHOWS EACH MODE'S PARTS), ALL TEXT BY textContent -->
+			<header id="gauntletHead" hidden><h3>Gauntlet</h3> <span id="gauntletCount"></span><p id="gauntletLine"></p></header>
+			<ol id="gauntletBoxes" class="gauntletBoxes" aria-label="Boxes" hidden></ol> <!-- FIRST, SO IT GOES WHERE THE PANEL GOES (THE MENU'S PUZZLE TAB ON A PHONE) -->
 			<p id="puzzleStatus" role="status" tabindex="-1"></p> <!-- TAKES FOCUS WHEN A FOCUSED BUTTON HIDES ITSELF -->
-			<p id="puzzleRating" aria-live="polite" aria-atomic="true"><span id="puzzleRatingLabel" hidden>Your puzzle rating</span> <b id="puzzleRatingValue"></b> <em id="puzzleRatingChange"></em></p> <!-- THE RATING CHANGE IS READ OUT -->
 			<p id="puzzleInfo"></p>
 			<button id="puzzleShow" type="button" hidden>See the move</button>
+			<button id="puzzleRetry" type="button" hidden>Retry</button>
 			<button id="puzzleNext" type="button" hidden>Next puzzle</button>
-			<label for="puzzleTheme">Theme</label>
-			<select id="puzzleTheme"></select>
+			<button id="gauntletForfeit" type="button" hidden>Forfeit</button> <!-- BESIDE SEE THE MOVE WHILE THE BOX IS UNDECIDED, BESIDE THE LICHESS LINK ONCE IT IS -->
 			<a id="puzzleSource" rel="noopener noreferrer" target="_blank" hidden><span>The game on Lichess</span><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+			<p id="gauntletShowNote" hidden>Seeing the move marks the box missed.</p>
+			<div id="gauntletCard" hidden> <!-- THE FINISHED GAUNTLET -->
+				<header class="gauntletCardHead"><h3>Gauntlet</h3> <span>Finished</span></header>
+				<article id="gauntletResult" class="gauntletCard" aria-label="Result card" tabindex="-1"></article>
+				<p id="gauntletKeep">Kept for 21 days. Save it to keep it for good.</p>
+				<div class="gauntletCardActs"><button id="gauntletSave" type="button">Save</button><button id="gauntletFeature" type="button">Feature on profile</button></div>
+				<button id="gauntletNew" type="button">New gauntlet</button>
+			</div>
+			<div id="puzzleMode" role="tablist" aria-label="Mode" hidden>
+				<button id="modeGauntlet" type="button" role="tab" aria-selected="false" aria-controls="puzzleForm">Gauntlet</button>
+				<button id="modeUnlimited" type="button" role="tab" aria-selected="true" aria-controls="puzzleForm">Unlimited</button>
+			</div>
+			<form id="puzzleForm" role="tabpanel" aria-labelledby="modeUnlimited" hidden>
+				<label class="puzzleField"><span>Difficulty</span><select id="puzzleRange"></select></label>
+				<label class="puzzleField"><span>Length</span><select id="puzzleLength"></select></label>
+				<label class="puzzleField puzzleThemeField"><span>Theme</span><select id="puzzleTheme"></select></label>
+				<button id="puzzleStart" type="submit">Play</button>
+			</form>
+			<a id="gauntletSignIn" href="/login?returnTo=%2Fpuzzles" hidden>Sign in to run gauntlets</a>
+			<a id="gauntletResume" href="/puzzles" hidden>Resume gauntlet</a>
+			<p id="gauntletNote" role="status" tabindex="-1"></p> <!-- START, SAVE & FEATURE SAY HOW IT WENT -->
 		</section>
 		<section id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), THE PANEL'S FIRST SECTION SO IT GOES WHERE THE PANEL GOES, NEVER OVER THE BOARD (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
 			<button id="replayReview" type="button">Review</button>

@@ -26,7 +26,7 @@ router.route('/analysis').get(analysisPage);    // /analysis      -> ANYONE -> a
 
 router.route('/analysis/:gameId').get(analysisPage); // /analysis/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME ON THE ANALYSIS BOARD, STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
-router.route('/puzzles').get(puzzlesPage);     // /puzzles       -> ANYONE -> puzzles.html (A SIGNED IN PLAYER'S RESULTS ARE RATED)
+router.route('/puzzles').get(puzzlesPage);     // /puzzles       -> ANYONE -> puzzles.html (GAUNTLETS NEED A SIGNED IN PLAYER)
 
 router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 

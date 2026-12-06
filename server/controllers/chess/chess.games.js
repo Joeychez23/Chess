@@ -23,7 +23,6 @@ const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
 const chessInvites = require("./chess.invites.js");
-const { readPuzzleRating, puzzleSummary } = require("./chess.puzzle.js");
 
 /* ---------------------------------------------------------------- */
 // Get Game (GET)
@@ -227,7 +226,7 @@ async function getLevels(req, res) {
  * closed_game_list (the same & winner, reason, the last 20 finished games, newest first),
  * sent_invite ({ game_id, name, player_color, start_params, open_seat (a challenge link) } or null),
  * received_invites ([{ game_id, name, player_color, start_params }]),
- * rating ({ rating, provisional, rated_games }, Home's "Rating // 1520?"), puzzle_rating ({ rating, provisional, attempts }), message }]
+ * rating ({ rating, provisional, rated_games }, Home's "Rating // 1520?"), message }]
  */
 async function getUserGames(req, res) {
 	const userId = req.params.userId;
@@ -237,7 +236,7 @@ async function getUserGames(req, res) {
 	const response = await chessGuards.myGames();
 	// No games yet, the starting rating
 	if (!response.user_data) {
-		return chessGuards.reply(res, { status: response.status, rating: ratingSummary(readRating(null)), puzzle_rating: puzzleSummary(null), message: response.message });
+		return chessGuards.reply(res, { status: response.status, rating: ratingSummary(readRating(null)), message: response.message });
 	}
 	const userData = response.user_data;
 
@@ -267,8 +266,6 @@ async function getUserGames(req, res) {
 		games_finished: JSON.parse(userData.closed_games).length,
 		// Friend games change it (closeGame in data-service/db/)
 		rating: ratingSummary(readRating(userData)),
-		// Puzzle results change it (data-service/utils/glicko2.js)
-		puzzle_rating: puzzleSummary(readPuzzleRating(userData)),
 		message: response.message,
 	});
 }
