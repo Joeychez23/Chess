@@ -29,7 +29,7 @@ function setup(answers, { ply = 0 } = {}) {
 		append(...children) { this.children.push(...children); },
 		getBoundingClientRect: () => ({ left: 10, width: 600 }),
 	});
-	const elements = { button: el(), status: el(), panel: Object.assign(el(), { hidden: true }), graph: el(), graphLine: el(), graphCursor: el(), summary: el() };
+	const elements = { button: el(), status: el(), panel: Object.assign(el(), { hidden: true }), graph: el(), graphLine: el(), graphCursor: el(), graphDots: el(), note: el(), summary: el() };
 	const seen = { posts: 0, labels: [], evals: [], arrows: [], plies: [], timers: [], cleared: [], step: null };
 	const post = () => { seen.posts++; const next = answers.shift(); return typeof next === "function" ? next() : Promise.resolve(next); };
 	const review = createReview({
@@ -41,6 +41,8 @@ function setup(answers, { ply = 0 } = {}) {
 		onStep: (fn) => { seen.step = fn; },
 		currentPly: () => ply,
 		createElement: (tag) => el(),
+		createSvg: (tag) => Object.assign(el(), { tag }),
+		playedAt: (i) => (i === 2 ? { san: "Qh4", fenBefore: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" } : null),
 		setTimer: (fn, ms) => { seen.timers.push({ fn, ms }); return seen.timers.length; },
 		clearTimer: (id) => seen.cleared.push(id),
 	});
@@ -148,4 +150,31 @@ test("start twice posts once", async () => {
 	await flush();
 	review.start();
 	assert.equal(seen.posts, 1);
+});
+
+test("the graph gets a dot on each inaccuracy, mistake and blunder, at the position the move made", async () => {
+	const { review, elements } = setup([{ status: 200, review: REVIEW }]);
+	review.start();
+	await flush();
+	assert.equal(elements.graphDots.children.length, 1); // "best" GETS NO DOT
+	const dot = elements.graphDots.children[0];
+	assert.equal(dot.tag, "line");
+	assert.equal(dot.attrs["data-label"], "blunder");
+	assert.equal(dot.attrs.x1, String(GRAPH_WIDTH)); // PLY 2 OF 3 POSITIONS: THE RIGHT EDGE
+	assert.equal(dot.attrs.y1, "0"); // WHITE'S WIN CHANCE 100: THE TOP
+	assert.equal(dot.attrs.x1, dot.attrs.x2);
+});
+
+test("the line under the graph names the move shown, its label, the move that was best and the score", async () => {
+	const { review, elements, seen } = setup([{ status: 200, review: REVIEW }]);
+	review.start();
+	await flush();
+	assert.deepEqual(elements.note.children.map((c) => c.textContent), ["", "", "", "+20.00"]); // THE START: ONLY THE SCORE
+	seen.step(2);
+	const [move, name, best, score] = elements.note.children;
+	assert.equal(move.textContent, "Qh4??");
+	assert.equal(move.attrs["data-label"], "blunder");
+	assert.equal(name.textContent, "Blunder");
+	assert.equal(best.textContent, "Best was e5"); // POSITION 1'S e7e5, IN SAN FROM THE POSITION BEFORE THE MOVE
+	assert.equal(score.textContent, ""); // MATE 0: THE GAME IS OVER
 });

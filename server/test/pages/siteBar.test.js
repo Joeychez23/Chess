@@ -15,9 +15,9 @@ const marked = (html) => [...html.matchAll(/<a ([^>]*)aria-current="page"[^>]*>(
 describe("siteBar", () => {
 	test("signed in: links and their order", () => {
 		const html = siteBar({ signedIn: true, current: null });
-		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/#games", "/puzzles", "/analysis", "/#friends", "/leaderboard", "/live"]);
+		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis", "/#friends", "/leaderboard", "/live"]);
 		assert.deepEqual([...html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1].matchAll(/<a [^>]*>(.*?)<\/a>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/ +/g, " ").trim()),
-			["Home", "Games", "Puzzles", "Analysis", "Friends", "Leaderboard Ranks", "Watch"]);
+			["Home", "Puzzles", "Analysis", "Friends", "Leaderboard Ranks", "Watch"]);
 		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/settings", "/settings"]);
 		assert.match(html, /<a id="menuProfile" href="\/settings">Profile<\/a><a href="\/settings">Settings<\/a>/);
 		assert.match(html, /<a class="tabWide" href="\/analysis">Analysis<\/a>/);
@@ -61,7 +61,6 @@ describe("siteBar", () => {
 			'\t\t<a class="siteMark" href="/">Chess</a>',
 			'\t\t<nav class="siteLinks" aria-label="Site">',
 			'\t\t\t<a class="siteHome" href="/">Home</a>',
-			'\t\t\t<a href="/#games">Games</a>',
 			'\t\t\t<a href="/puzzles">Puzzles</a>',
 			'\t\t\t<a class="tabWide" href="/analysis">Analysis</a>',
 			'\t\t\t<a href="/#friends">Friends</a>',

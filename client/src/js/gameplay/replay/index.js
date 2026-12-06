@@ -99,6 +99,7 @@ function startReview(response) {
 		goToPly: go,
 		onStep,
 		currentPly: at,
+		playedAt: (i) => (i > 0 && positions[i] ? { san: positions[i].move.san, fenBefore: positions[i - 1].fen } : null), // THE LINE UNDER THE GRAPH
 		t,
 		elements: {
 			button,
@@ -107,6 +108,8 @@ function startReview(response) {
 			graph: document.getElementById("reviewGraph"),
 			graphLine: document.getElementById("reviewGraphLine"),
 			graphCursor: document.getElementById("reviewGraphCursor"),
+			graphDots: document.getElementById("reviewGraphDots"),
+			note: document.getElementById("reviewNote"),
 			summary: document.getElementById("reviewSummary"),
 		},
 	});

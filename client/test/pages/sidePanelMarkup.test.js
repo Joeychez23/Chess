@@ -1,7 +1,7 @@
 /*
  *  sidePanelMarkup.test.js  --  chess frontend tests
  *	The side panel's markup in play.html (#moveList): its children in order, the hidden title & opening head, the engine lines' score
- *	& moves spans, the depth meter, the puzzle rating's parts, the FEN or PGN fold out of the analysis panel & their Spanish
+ *	& moves spans, the game review inside it (not over the board), the depth meter, the puzzle rating's parts, the FEN or PGN fold out of the analysis panel & their Spanish
  *
  */
 
@@ -17,10 +17,17 @@ const tagOf = (id) => panel.match(new RegExp(`<\\w+[^>]*\\bid="${id}"[^>]*>`))?.
 const block = (tag, id) => panel.match(new RegExp(`<${tag} id="${id}"[\\s\\S]*?</${tag}>`))[0];
 
 test("the panel's children come in the pinned order", () => {
-	const ids = ["panelHead", "analysisPanel", "puzzlePanel", "moveListTabs", "moveListRows", "chatPane", "explorerBox", "analysisLoadBox"];
+	const ids = ["panelHead", "analysisPanel", "puzzlePanel", "reviewBox", "moveListTabs", "moveListRows", "chatPane", "explorerBox", "analysisLoadBox"];
 	const at = ids.map((id) => panel.indexOf(`id="${id}"`));
 	at.forEach((index, i) => assert.notEqual(index, -1, `#${ids[i]} is in #moveList`));
 	assert.deepEqual([...at].sort((a, b) => a - b), at);
+});
+
+test("the game review is a panel section with its button, status, title, graph and table, and nothing of it is outside the panel", () => {
+	const review = block("section", "reviewBox");
+	for (const id of ["replayReview", "reviewStatus", "reviewPanel", "reviewTitle", "reviewGraph", "reviewSummary"]) { assert.match(review, new RegExp(`id="${id}"`), id); }
+	assert.equal(play.split('id="reviewBox"').length, 2, "one review box");
+	assert.ok(Object.hasOwn(game, "Review"), "the title's Spanish");
 });
 
 test("the head holds a hidden title and a hidden opening", () => {

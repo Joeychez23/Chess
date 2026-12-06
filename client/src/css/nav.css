@@ -56,6 +56,12 @@
 	background-color: transparent; /* SHOWS THE PAGE OR PANEL BEHIND IT */
 }
 
+body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TAKES IT FROM body, NOT html): THE SITE BAR & ITS RULE CARRY ON UNDER IT TO THE EDGE */
+	--bar: calc(env(safe-area-inset-top, 0px) + 56px);
+	background: linear-gradient(transparent var(--bar), var(--line) var(--bar) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+		linear-gradient(var(--walnut) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px));
+}
+
 ::-webkit-scrollbar-thumb {
 	border: 2px solid transparent; /* SPACE AROUND THE THUMB */
 	border-radius: 5px;
@@ -745,7 +751,7 @@ body:has(.siteBar) .skipLink:focus {
 	}
 }
 
-@media (min-width: 800px) and (max-width: 1099px) { /* 7 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
+@media (min-width: 800px) and (max-width: 1099px) { /* 6 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
 	.siteLinks a,
 	.siteAccount a {
 		padding: 0 4px;
@@ -904,7 +910,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 
 	.siteBar .tabLong,
-	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 5 TABS STAY */
+	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 4 TABS STAY */
 		display: none;
 	}
 
@@ -916,7 +922,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 		display: block; /* text-overflow NEEDS A BLOCK, NOT A FLEX BOX */
 		flex: 1 1 0;
 		min-width: 0;
-		padding: 0 2px; /* 5 TABS AT 360PX: ABOUT 66PX OF WORDS EACH */
+		padding: 0 2px; /* UP TO 4 TABS AT 360PX: ABOUT 84PX OF WORDS EACH */
 		font-size: 11px;
 		font-stretch: 100%; /* NORMAL WIDTH & NO TRACKING: "ANALYSIS" FITS 66PX WITH ROOM TO SPARE */
 		letter-spacing: 0;
@@ -930,6 +936,14 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 		text-underline-offset: 4px;
 	}
 
+	body:has(.siteBar)::-webkit-scrollbar-track { /* THE TAB BAR TOO, AT THE FOOT (Colors & Fonts: THE SITE BAR'S TRACK) */
+		--tabs: calc(env(safe-area-inset-bottom, 0px) + 57px);
+		background: linear-gradient(transparent var(--bar), var(--line) var(--bar) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+			linear-gradient(var(--walnut) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+			linear-gradient(to top, transparent calc(var(--tabs) - 1px), var(--line) calc(var(--tabs) - 1px) var(--tabs), transparent var(--tabs)),
+			linear-gradient(to top, var(--walnut) var(--tabs), transparent var(--tabs));
+	}
+
 	html:has(.siteBar) { /* AND ABOVE THE TAB BAR (56PX + ITS 1PX BORDER) */
 		scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 57px);
 	}
@@ -941,6 +955,27 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	body:has(.siteBar) #menuContainer {
 		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px + 18px); /* THE LAST ITEM SCROLLS ABOVE THE TAB BAR */
 	}
+}
+
+/* THE BOARD PAGES' TAB BAR (siteBar.js boardTabs): NO SITE BAR THERE, SO BELOW 800PX THE OPEN MENU ENDS WITH THE PHONE TAB BAR ABOVE
+ * (.siteLinks). gameplay/index.js UNHIDES IT ONLY BELOW 800PX. STICKY, NOT FIXED: THE MENU'S backdrop-filter WOULD SCROLL A FIXED BAR AWAY */
+#boardTabs {
+	position: sticky;
+	flex: none;
+	margin: auto calc(-1 * env(safe-area-inset-right, 0px)) 0 calc(-1 * env(safe-area-inset-left, 0px)); /* AT THE FOOT EVEN WHEN THE GROUPS ARE SHORT, EDGE TO EDGE */
+}
+
+#boardTabs[hidden],
+#boardTabs a[hidden] { /* .siteLinks SETS display: THE BAR BELOW 800PX ONLY, A MEMBER'S OR A GUEST'S TABS (gameplay/index.js) */
+	display: none;
+}
+
+body:not(:has(.siteBar)) #menuContainer:has(> #boardTabs:not([hidden])) { /* THE BAR CLEARS THE HOME INDICATOR ITSELF */
+	padding-bottom: 0;
+}
+
+body:has(#boardTabs:not([hidden])) #moveList.inMenu { /* THE PANEL TAB: ABOVE THE BAR (56PX + ITS 1PX BORDER) */
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 57px + 16px) !important;
 }
 
 /* ---------------------------------------------------------------- */

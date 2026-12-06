@@ -406,10 +406,17 @@
 	fill: var(--maple);
 }
 
-#puzzlesBox .field select {
-	flex: 1 1 160px;
+#puzzlesBox .field select,
+#puzzlesBox .field .dropdown { /* BESIDE START IT TAKES ALL THE ROOM; puzzleStack.js STACKS THEM WHEN THE RAIL HAS SPACE */
+	flex: 999 1 160px;
 }
 
-#puzzlesBox .field .btn {
-	flex: 0 0 auto;
+#puzzlesBox .field .btn { /* WRAPPED ONTO ITS OWN ROW IT FILLS IT, LIKE OPEN THE BOARD */
+	flex: 1 0 auto;
+}
+
+#puzzlesBox .fieldStack select,
+#puzzlesBox .fieldStack .dropdown,
+#puzzlesBox .fieldStack .btn { /* A COLUMN: THE 160PX BASIS WOULD BE A HEIGHT */
+	flex: none;
 }

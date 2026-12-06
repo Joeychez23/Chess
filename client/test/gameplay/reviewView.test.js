@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor } = require("../../src/js/gameplay/review/view.js");
+const { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote } = require("../../src/js/gameplay/review/view.js");
 
 test("graphPoints spreads the positions and puts White winning at the top", () => {
 	assert.equal(graphPoints([{ winChance: 50 }, { winChance: 100 }, { winChance: 0 }], 200, 100), "0,50 100,0 200,100");
@@ -47,4 +47,20 @@ test("arrowFor reads the squares and ignores the promotion letter", () => {
 	assert.deepEqual(arrowFor({ best: "e7e8q" }), ["e7", "e8"]);
 	assert.deepEqual(arrowFor({ best: "g1f3" }), ["g1", "f3"]);
 	assert.equal(arrowFor({ best: null }), null);
+});
+
+test("graphMarks puts inaccuracies, mistakes and blunders at the position after the move", () => {
+	const review = { positions: [{ winChance: 50 }, { winChance: 40 }, { winChance: 70 }, { winChance: 20 }], labels: ["inaccuracy", "best", "blunder"] };
+	assert.deepEqual(graphMarks(review), [{ ply: 1, winChance: 40, label: "inaccuracy" }, { ply: 3, winChance: 20, label: "blunder" }]);
+});
+test("evalText writes White's score in pawns, a mate, and nothing for a finished game", () => {
+	assert.deepEqual([{ eval: 0.2 }, { eval: -1.5 }, { eval: 0 }, { eval: null, mate: 3 }, { eval: 100, mate: 0 }, { eval: null }, undefined].map(evalText),
+		["+0.20", "-1.50", "0.00", "#3", "", "", ""]);
+});
+test("moveNote gives the best move only for a labelled mistake, in SAN from the position before it", () => {
+	const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	const review = { positions: [{ eval: 0.2, best: "e2e4" }, { eval: -0.9, best: "d7d5" }, { eval: -0.8, best: null }], labels: ["mistake", "best"] };
+	assert.deepEqual(moveNote(review, 1, { san: "a3", fenBefore: start }), { san: "a3", label: "mistake", best: "e4", score: "-0.90" });
+	assert.equal(moveNote(review, 2, { san: "d5", fenBefore: start }).best, null); // A BEST MOVE NEEDS NO OTHER
+	assert.deepEqual(moveNote(review, 0, null), { san: "", label: "", best: null, score: "+0.20" });
 });

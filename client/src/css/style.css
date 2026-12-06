@@ -950,41 +950,42 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 
 #moveListRows [data-ply] { position: relative; } /* .srOnly STAYS INSIDE ITS MOVE */
 #moveListRows [data-mark]::after { content: attr(data-mark); margin-left: 2px; font-weight: 700; } /* "??" AFTER THE MOVE */
-#moveListRows [data-label="blunder"] { color: #ff8a80; } /* ON THE PANEL'S DARK WALNUT */
-#moveListRows [data-label="mistake"] { color: #ffb74d; }
-#moveListRows [data-label="inaccuracy"] { color: #ffe082; }
-#moveListRows [data-label="best"] { color: #a5d6a7; }
+#moveListRows [data-label="blunder"], #reviewNote [data-label="blunder"] { color: #ff8a80; } /* ON THE PANEL'S DARK WALNUT */
+#moveListRows [data-label="mistake"], #reviewNote [data-label="mistake"] { color: #ffb74d; }
+#moveListRows [data-label="inaccuracy"], #reviewNote [data-label="inaccuracy"] { color: #ffe082; }
+#moveListRows [data-label="best"], #reviewNote [data-label="best"] { color: #a5d6a7; }
 
-#reviewBox { /* BOTTOM RIGHT, ABOVE THE REPLAY BAR'S STRIP */
-	position: fixed;
-	z-index: 18;
-	right: 8px;
-	bottom: calc(var(--replay-bar-height) + env(safe-area-inset-bottom, 0px) + 8px);
+#reviewBox { /* THE MOVE PANEL'S FIRST SECTION (play.html), LIKE #analysisPanel: BESIDE, UNDER OR IN THE MENU WITH THE PANEL, NEVER OVER THE BOARD */
 	display: flex;
+	flex: none;
 	flex-direction: column;
-	align-items: flex-end;
-	gap: 6px;
-	width: min(300px, calc(100vw - 16px));
-	pointer-events: none; /* ONLY ITS OWN CONTROLS TAKE CLICKS, THE BOARD UNDER THE GAPS STILL DOES */
+	gap: 8px;
+	padding: 14px 18px 16px;
+	border-bottom: 1px solid var(--line);
 }
 
 #reviewBox[hidden],
 #replayReview[hidden],
 #reviewPanel[hidden] { display: none; }
 
-#reviewBox > * { pointer-events: auto; }
-
-#replayReview { /* LIKE THE BAR'S BUTTONS */
+#replayReview { /* THE PANEL'S WIDTH, LIKE ITS OTHER BUTTONS */
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 12px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border: 1px solid var(--line);
 	border-radius: 12px;
-	background-color: var(--walnut);
+	background-color: var(--walnut-2);
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 14px;
+	font-size: 12px;
+	font-stretch: 112%;
 	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
 	cursor: pointer;
+}
+
+@media (hover: hover) {
+	#replayReview:not(:disabled):hover { background-color: var(--walnut-3); }
 }
 
 #replayReview:disabled { opacity: 0.4; cursor: default; }
@@ -995,27 +996,33 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 	outline-offset: 2px;
 }
 
-#reviewStatus {
+#reviewStatus { /* "Reviewing… 12 / 81" UNDER THE BUTTON */
 	margin: 0;
-	padding: 4px 8px;
-	border-radius: 8px;
-	background-color: var(--walnut);
 	color: var(--maple);
-	font-family: var(--font-mono, monospace);
-	font-size: 13px;
+	font-family: var(--font-mono);
+	font-size: 12px;
 }
 
 #reviewStatus:empty { display: none; }
 
 #reviewPanel {
-	width: 100%;
-	padding: 8px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 12px;
-	background-color: var(--walnut);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
 	color: var(--maple);
-	font-family: var(--font-mono, monospace);
-	font-size: 13px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+}
+
+#reviewTitle { /* THE PANEL'S OWN SECTION NAMES (MOVES, OPENING EXPLORER) */
+	margin: 0;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
 }
 
 #reviewGraph { /* WHITE'S WIN CHANCE ACROSS THE GAME, WHITE WINNING IS THE TOP */
@@ -1027,18 +1034,49 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 	cursor: pointer;
 }
 
+#reviewGraphDots line { stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; } /* view.js graphMarks: 0 LONG LINES, ROUND DOTS */
+#reviewGraphDots [data-label="blunder"] { stroke: #ff8a80; } /* THE MOVE LIST'S COLOURS */
+#reviewGraphDots [data-label="mistake"] { stroke: #ffb74d; }
+#reviewGraphDots [data-label="inaccuracy"] { stroke: #ffe082; }
+
+#reviewNote { /* "Nxe4?? Blunder" LEFT, "Best was Nd5 +2.10" RIGHT, WRAPPING ON A NARROW PANEL */
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+	min-height: 1.5em;
+	padding: 6px 10px;
+	border-radius: 8px;
+	background-color: var(--walnut-2);
+}
+
+#reviewNote span { font-family: var(--font-mono); } /* THE * RULE'S TRIRONG OTHERWISE */
+#reviewNote span:empty { display: none; }
+#reviewNote span:nth-child(1) { font-weight: 600; }
+#reviewNote span:nth-child(3) { margin-left: auto; }
+
 #reviewGraphLine { stroke: var(--maple); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 #reviewGraphMiddle { stroke: color-mix(in srgb, var(--gold) 35%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; } /* EVEN */
 #reviewGraphCursor { stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; } /* THE MOVE ON THE BOARD */
 
-#reviewPanel table { width: 100%; margin-top: 6px; border-collapse: collapse; }
-#reviewPanel th { font-weight: 700; text-align: right; }
+#reviewPanel table { width: 100%; border-collapse: collapse; }
+#reviewPanel th { font-weight: 600; text-align: right; }
 #reviewPanel th[scope="row"] { font-weight: 400; text-align: left; }
-#reviewPanel td { padding: 2px 0; }
-#reviewPanel td + td { text-align: right; }
+#reviewPanel td, #reviewPanel th { padding: 3px 0; font-family: var(--font-mono); } /* THE * RULE GIVES EVERY ELEMENT TRIRONG, inherit WOULD TOO */
+#reviewPanel td { text-align: right; } /* WHITE'S & BLACK'S NUMBERS UNDER THEIR NAMES */
 
-@media (max-width: 700px) { /* A PHONE: THE PANEL IS AS WIDE AS THE SCREEN, THE GRAPH SHORTER */
-	#reviewBox { left: 8px; width: auto; }
+@media (min-width: 600px) { /* UNDER THE BOARD ON A WIDE SCREEN (A TABLET UPRIGHT): THE GRAPH LEFT, THE TABLE RIGHT, ONE ROW */
+	#moveList.below #reviewPanel:not([hidden]) {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+		gap: 10px 20px;
+		align-items: start;
+	}
+	#moveList.below #reviewTitle { grid-column: 1 / -1; }
+	#moveList.below #reviewPanel table { grid-column: 2; grid-row: 2 / span 2; } /* THE GRAPH & THE LINE UNDER IT STAY LEFT */
+}
+
+@media (max-width: 700px) { /* A PHONE: THE GRAPH SHORTER, SO THE PANEL UNDER THE BOARD STAYS SHORT */
 	#reviewGraph { height: 56px; }
 }
 

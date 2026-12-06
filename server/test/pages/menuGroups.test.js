@@ -14,16 +14,16 @@ const client = path.join(__dirname, "../../../client");
 const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 const template = require("lodash/template");
-const { siteBar, siteMenuFoot } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
+const { siteBar, siteMenuFoot, boardTabs } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
 
 // Each page's build values, read from webpack.config.js's templateParameters so this table can't drift: [signedIn, current]
 const PAGE_PARAMS = Object.fromEntries(require(path.join(client, "webpack.config.js"))({}, { mode: "development" }).plugins
-	.filter((plugin) => plugin.userOptions?.templateParameters && !plugin.userOptions.filename.includes("-signed-in"))
+	.filter((plugin) => plugin.userOptions?.templateParameters?.siteBar && !plugin.userOptions.filename.includes("-signed-in")) // THE BOARD PAGES GET boardTabs, NOT THE SITE BAR
 	.map((plugin) => [plugin.userOptions.filename.replace(/\.html$/, ""), [plugin.userOptions.templateParameters.signedIn, plugin.userOptions.templateParameters.current]]));
 /** The page's template rendered as webpack builds it (signedIn defaults to the page's own build) */
 function render(page, signedIn = (PAGE_PARAMS[page] || [false])[0]) {
 	const current = (PAGE_PARAMS[page] || [])[1] ?? null;
-	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, signedIn, current });
+	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, boardTabs, signedIn, current });
 }
 
 /** The menu's groups: [[label, [every item's words or id]]] */
@@ -45,7 +45,7 @@ describe("the menus' groups", () => {
 			["Game actions", ["Hint", "Takeback", "Offer Draw", "Type a Move", "Chat", "Monitor"]],
 			["View", ["Turn Sound: Off", "Flip Board", "View: 3D", "Reset View", "Turn Auto Lean: On", "Status Display: Effects", "Turn Eval Bar: On", "Download PGN", "Copy Watch Link"]],
 			["End the game", ["Restart", "Cancel", "Review", "Replay"]],
-			["Navigation", ["Home", "Analysis", "Settings"]],
+			["Navigation", ["Home", "Analysis", "Leaderboard", "Settings"]],
 			["Account", ["Exit"]],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 		],

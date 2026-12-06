@@ -78,6 +78,7 @@
 				<li class="menuGroupName" aria-hidden="true">Go to</li>
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
 				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
+				<li hidden><a class="menuButton" id="optLeaderboard" href="/leaderboard">Leaderboard</a></li> <!-- SIGNED IN PLAYERS -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
@@ -91,6 +92,7 @@
 			</ul>
 			<p id="menuKeys">Esc or the X closes it, the game goes on underneath</p>
 		</div>
+		<%= boardTabs(current) %>
 	</nav>
 
 	<p id="gameStatus" role="status"></p> <!-- REFUSED MOVES & CONNECTION PROBLEMS (gameplay/status/index.js) -->
@@ -156,6 +158,24 @@
 			<label for="puzzleTheme">Theme</label>
 			<select id="puzzleTheme"></select>
 			<a id="puzzleSource" rel="noopener noreferrer" target="_blank" hidden><span>The game on Lichess</span><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+		</section>
+		<section id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), THE PANEL'S FIRST SECTION SO IT GOES WHERE THE PANEL GOES, NEVER OVER THE BOARD (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
+			<button id="replayReview" type="button">Review</button>
+			<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
+			<div id="reviewPanel" role="region" aria-labelledby="reviewTitle" tabindex="-1" hidden>
+				<h3 id="reviewTitle">Review</h3>
+				<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
+					<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
+					<polyline id="reviewGraphLine" fill="none"></polyline>
+					<line id="reviewGraphCursor"></line>
+					<g id="reviewGraphDots"></g> <!-- A DOT ON EACH INACCURACY, MISTAKE & BLUNDER, IN THE MOVE LIST'S COLOURS -->
+				</svg>
+				<p id="reviewNote"></p> <!-- THE MOVE SHOWN & ITS LABEL, THE MOVE THAT WAS BEST INSTEAD & THE SCORE, ALL BY textContent -->
+				<table>
+					<thead><tr><td></td><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+					<tbody id="reviewSummary"></tbody> <!-- ACCURACY, INACCURACIES, MISTAKES & BLUNDERS -->
+				</table>
+			</div>
 		</section>
 		<div id="moveListTabs">
 			<div id="moveListTablist" role="tablist" aria-label="Moves and chat">
@@ -239,22 +259,6 @@
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
 		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
-	</div>
-
-	<div id="reviewBox" hidden> <!-- /replay ONLY: THE GAME REVIEW (#91), ABOVE THE BAR (gameplay/replay/index.js startReview, gameplay/review/index.js) -->
-		<button id="replayReview" type="button">Review</button>
-		<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
-		<div id="reviewPanel" role="region" aria-label="Review" tabindex="-1" hidden>
-			<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
-				<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
-				<polyline id="reviewGraphLine" fill="none"></polyline>
-				<line id="reviewGraphCursor"></line>
-			</svg>
-			<table>
-				<thead><tr><td></td><th scope="col">White</th><th scope="col">Black</th></tr></thead>
-				<tbody id="reviewSummary"></tbody> <!-- ACCURACY, INACCURACIES, MISTAKES & BLUNDERS -->
-			</table>
-		</div>
 	</div>
 
 	<main id="main"></main>
