@@ -38,6 +38,7 @@ const {
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
 const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js"); // Play online (#86)
+const { startPuzzleStack } = require("./puzzleStack.js"); // Puzzles: Start the box's width when the rail has room
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -129,6 +130,7 @@ cancelInviteBtn.addEventListener("click", handleCancelInvite);
 addFriendForm.addEventListener("submit", handleAddFriend);
 recentToggle.addEventListener("click", toggleRecentGames);
 puzzleStartForm.addEventListener("submit", handlePuzzleStart);
+startPuzzleStack();
 
 startHome();
 
