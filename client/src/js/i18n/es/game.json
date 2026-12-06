@@ -234,6 +234,7 @@
 	"Inaccuracy": "Imprecisión",
 	"Mistake": "Error",
 	"Blunder": "Error grave",
+	"Best was {move}": "Lo mejor era {move}",
 	"Best move": "Mejor jugada",
 	"Load": "Cargar",
 	"FEN or PGN": "FEN o PGN",

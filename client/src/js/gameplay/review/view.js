@@ -2,13 +2,14 @@
  *  view.js  --  chess frontend
  *	Review View
  *	What the game review screen draws from a review: the win chance graph & the position a click on it picks, each move's label,
- *	the summary table & the best move arrow. Pure, no page state. Names come back in English for the caller's t()
+ *	the summary table, the best move arrow, the graph's marks & the line under it. Pure, no page state. Names come back in English for the caller's t()
  *
  */
 
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
+const { pvSan } = require("../engine/uci.js"); // A UCI MOVE IN SAN, FROM ITS POSITION
 const MARKS = { blunder: "??", mistake: "?", inaccuracy: "?!" };
 const NAMES = { blunder: "Blunder", mistake: "Mistake", inaccuracy: "Inaccuracy", best: "Best move" };
 
@@ -89,4 +90,45 @@ function arrowFor(position) {
 	return [position.best.slice(0, 2), position.best.slice(2, 4)]; // A PROMOTION LETTER IS LEFT OFF
 }
 
-module.exports = { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor };
+/* ---------------------------------------------------------------- */
+// The graph's marks & the line under it
+/* ---------------------------------------------------------------- */
+/**
+ * @description A dot on the graph for each inaccuracy, mistake & blunder, at the position the move made
+ * @param  {[object]} review [{ positions, labels }]
+ * @return {[array]} marks [{ ply, winChance, label }]
+ */
+function graphMarks(review) {
+	return review.labels.flatMap((label, i) => (MARKS[label] && review.positions[i + 1]
+		? [{ ply: i + 1, winChance: review.positions[i + 1].winChance, label }] : []));
+}
+
+/**
+ * @description The engine's score of a position from White's side, in pawns
+ * @param  {[object]} position [{ eval, mate }: mate 0 is a finished game]
+ * @return {[string]} text ["+0.20", "-1.50", "#3", "" for none]
+ */
+function evalText(position) {
+	if (!position) { return ""; }
+	if (position.mate) { return `#${position.mate}`; }
+	if (position.mate === 0 || position.eval == null) { return ""; }
+	if (!position.eval) { return "0.00"; } // NEVER -0.00
+	return `${position.eval > 0 ? "+" : "-"}${Math.abs(position.eval).toFixed(2)}`;
+}
+
+/**
+ * @description The line under the graph for the position shown: the move that made it, its label, the move that was best instead
+ * (only for an inaccuracy, mistake or blunder) & the score
+ * @param  {[object]} review [{ positions, labels }]
+ * @param  {[number]} ply [the position shown, 0 = the start]
+ * @param  {[object]} played [{ san, fenBefore }: the move that made it & the position it was played from, null at the start]
+ * @return {[object]} note [{ san, label, best (SAN or null), score }]
+ */
+function moveNote(review, ply, played) {
+	const label = ply > 0 ? review.labels[ply - 1] || "" : "";
+	const uci = MARKS[label] ? review.positions[ply - 1]?.best : null;
+	const best = uci && played?.fenBefore ? pvSan(played.fenBefore, [uci], 1).sans[0] || null : null;
+	return { san: played?.san || "", label, best, score: evalText(review.positions[ply]) };
+}
+
+module.exports = { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote };

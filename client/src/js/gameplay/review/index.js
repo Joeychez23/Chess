@@ -2,10 +2,11 @@
  *  index.js  --  chess frontend
  *	Review
  *	The game review on the replay page: asks the server for it, polls while it is being made, then draws the move labels,
- *	the win chance graph & its cursor, the summary table, and each position's eval & best move arrow. Everything it touches is passed in
+ *	the win chance graph with its cursor & a dot on each inaccuracy, mistake & blunder, the line under it (the move shown, its label, the
+ *	move that was best instead & the score), the summary table, and each position's eval & best move arrow. Everything it touches is passed in
  *
  */
-const { graphPoints, plyAtX, summaryRows, arrowFor } = require("./view.js");
+const { graphPoints, plyAtX, summaryRows, arrowFor, graphMarks, moveNote, labelMark, labelName } = require("./view.js");
 
 /* ---------------------------------------------------------------- */
 // Global
@@ -20,12 +21,14 @@ const FALLBACK = "The review couldn't be made. Try again later.";
 /* ---------------------------------------------------------------- */
 /**
  * @description The review button's flow & the review it shows
- * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, elements, t, createElement, setTimer, clearTimer }]
+ * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt, elements, t, createElement,
+ * createSvg, setTimer, clearTimer }]: playedAt(ply) is { san, fenBefore } for the move that made that position, null at the start
  * @return {[object]} review [{ start, stop }]
  */
-function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, elements, t,
-	createElement = (tag) => document.createElement(tag), setTimer = setTimeout, clearTimer = clearTimeout }) {
-	const { button, status, panel, graph, graphLine, graphCursor, summary } = elements;
+function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt = () => null, elements, t,
+	createElement = (tag) => document.createElement(tag), createSvg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag),
+	setTimer = setTimeout, clearTimer = clearTimeout }) {
+	const { button, status, panel, graph, graphLine, graphCursor, graphDots, note, summary } = elements;
 	let running = false;
 	let shown = false; // THE REVIEW IS ON THE PAGE: start HAS NOTHING LEFT TO DO
 	let round = 0; // BUMPED BY stop, SO AN ANSWER FROM BEFORE IT IS IGNORED
@@ -72,6 +75,12 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 		panel.hidden = false;
 		graph.setAttribute("viewBox", `0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`);
 		graphLine.setAttribute("points", graphPoints(review.positions, GRAPH_WIDTH, GRAPH_HEIGHT));
+		graphDots.replaceChildren(...graphMarks(review).map((mark) => { // A 0 LONG LINE WITH ROUND CAPS & A FIXED STROKE: ROUND HOWEVER THE GRAPH STRETCHES
+			const dot = createSvg("line");
+			const y = Math.round(GRAPH_HEIGHT * (1 - mark.winChance / 100) * 10) / 10;
+			for (const [name, value] of [["x1", xAt(mark.ply)], ["x2", xAt(mark.ply)], ["y1", y], ["y2", y], ["data-label", mark.label]]) { dot.setAttribute(name, value); }
+			return dot;
+		}));
 		summary.replaceChildren(...summaryRows(review).map((row) => {
 			const tr = createElement("tr");
 			tr.append(...[t(row.name), row.white, row.black].map((text, column) => {
@@ -91,6 +100,19 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 			graphCursor.setAttribute("x2", xAt(i));
 			graphCursor.setAttribute("y1", 0);
 			graphCursor.setAttribute("y2", GRAPH_HEIGHT);
+			const line = moveNote(review, i, playedAt(i));
+			const part = (text, label) => {
+				const span = createElement("span");
+				span.textContent = text;
+				if (label) { span.setAttribute("data-label", label); }
+				return span;
+			};
+			note.replaceChildren(
+				part(line.san + labelMark(line.label), line.label),
+				part(line.label && line.label !== "best" ? t(labelName(line.label)) : ""),
+				part(line.best ? t("Best was {move}", { move: line.best }) : ""),
+				part(line.score),
+			);
 		}
 		onStep(step);
 		graph.addEventListener("click", (event) => {
