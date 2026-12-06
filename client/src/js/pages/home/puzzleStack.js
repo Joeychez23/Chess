@@ -33,6 +33,10 @@ export function startPuzzleStack(doc = document) {
 		const stacked = form.classList.contains("fieldStack");
 		if (stackFits(free, growth, stacked) !== stacked) { form.classList.toggle("fieldStack"); }
 	};
-	const watch = new ResizeObserver(fit);
+	let frame = 0;
+	const watch = new ResizeObserver(() => { // NEXT FRAME: STACKING INSIDE THE CALLBACK RESIZES WHAT IT WATCHES ("ResizeObserver loop completed")
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(fit);
+	});
 	for (const box of [main, rail, ...main.children]) { watch.observe(box); }
 }
