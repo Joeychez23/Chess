@@ -98,7 +98,7 @@ for (const id of ["optHome", "optAnalysis", "optLeaderboard"]) { // THEIR li IS 
 	byId[id] = element("a", { id }); byId[id].parentElement = element("li");
 }
 const tab = (href, data = {}) => Object.assign(link(href), { dataset: data });
-const tabs = [tab("/"), tab("/#games", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
+const tabs = [tab("/"), tab("/#friends", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
 byId.boardTabs = Object.assign(element("nav", { id: "boardTabs" }), { querySelectorAll: () => tabs });
 global.window = { innerWidth: 800, innerHeight: 600, addEventListener() { }, matchMedia: () => ({ matches: false, addEventListener() { } }) };
 global.Audio = class { };
@@ -140,5 +140,6 @@ test("the board tab bar marks the page it's printed for, hidden until the game s
 	assert.match(puzzles, /^<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>/);
 	assert.match(puzzles, /<a href="\/puzzles" aria-current="page">Puzzles<\/a>/);
 	assert.doesNotMatch(boardTabs(null), /aria-current/);
-	assert.equal((boardTabs(null).match(/data-member hidden/g) || []).length, 3);
+	assert.equal((boardTabs(null).match(/data-member hidden/g) || []).length, 2); // FRIENDS & WATCH
+	assert.doesNotMatch(boardTabs(null), /Games/);
 });

@@ -745,7 +745,7 @@ body:has(.siteBar) .skipLink:focus {
 	}
 }
 
-@media (min-width: 800px) and (max-width: 1099px) { /* 7 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
+@media (min-width: 800px) and (max-width: 1099px) { /* 6 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
 	.siteLinks a,
 	.siteAccount a {
 		padding: 0 4px;
@@ -904,7 +904,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 
 	.siteBar .tabLong,
-	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 5 TABS STAY */
+	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 4 TABS STAY */
 		display: none;
 	}
 
@@ -916,7 +916,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 		display: block; /* text-overflow NEEDS A BLOCK, NOT A FLEX BOX */
 		flex: 1 1 0;
 		min-width: 0;
-		padding: 0 2px; /* 5 TABS AT 360PX: ABOUT 66PX OF WORDS EACH */
+		padding: 0 2px; /* UP TO 4 TABS AT 360PX: ABOUT 84PX OF WORDS EACH */
 		font-size: 11px;
 		font-stretch: 100%; /* NORMAL WIDTH & NO TRACKING: "ANALYSIS" FITS 66PX WITH ROOM TO SPARE */
 		letter-spacing: 0;

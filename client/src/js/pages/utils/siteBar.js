@@ -22,7 +22,6 @@ function siteBar({ signedIn, current }) {
 	];
 	// tabWide: in the bar from 800px only, the sidebar's More group has them below (menuNarrow)
 	lines.push(...(signedIn ? [
-		'\t\t<a href="/#games">Games</a>',
 		'\t\t<a href="/puzzles">Puzzles</a>',
 		'\t\t<a class="tabWide" href="/analysis">Analysis</a>',
 		'\t\t<a href="/#friends">Friends</a>',
@@ -57,7 +56,6 @@ function boardTabs(current) {
 	return [
 		'<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>',
 		'\t<a href="/">Home</a>',
-		'\t<a href="/#games" data-member hidden>Games</a>',
 		`\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
 		`\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
 		'\t<a href="/#friends" data-member hidden>Friends</a>',
@@ -67,7 +65,7 @@ function boardTabs(current) {
 }
 
 const SITE_BAR_STRINGS = [
-	"Skip to content", "Menu", "Chess", "Site", "Home", "Games", "Puzzles", "Analysis", "Friends", "Leaderboard", "Ranks", "Watch", "Profile", "Settings", "Sign in",
+	"Skip to content", "Menu", "Chess", "Site", "Home", "Puzzles", "Analysis", "Friends", "Leaderboard", "Ranks", "Watch", "Profile", "Settings", "Sign in",
 	"More", "Experimental", "Help", "Rules of chess",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis, W Watch, R Leaderboard, S Settings",
