@@ -50,6 +50,22 @@ function siteMenuFoot({ signedIn }) {
 		+ `<p class="siteKeys">${keys}</p>`;
 }
 
+// The board pages' tab bar: no site bar there, so below 800px the open menu ends with the phone tab bar (nav.css). gameplay/index.js
+// shows it below 800px, picks the member or guest links (hidden) & sends each through handleLeave
+function boardTabs(current) {
+	const at = (page) => (current === page ? ' aria-current="page"' : "");
+	return [
+		'<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>',
+		'\t<a href="/">Home</a>',
+		'\t<a href="/#games" data-member hidden>Games</a>',
+		`\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
+		`\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
+		'\t<a href="/#friends" data-member hidden>Friends</a>',
+		'\t<a href="/live" data-member hidden>Watch</a>',
+		'</nav>',
+	].join("\n\t\t");
+}
+
 const SITE_BAR_STRINGS = [
 	"Skip to content", "Menu", "Chess", "Site", "Home", "Games", "Puzzles", "Analysis", "Friends", "Leaderboard", "Ranks", "Watch", "Profile", "Settings", "Sign in",
 	"More", "Experimental", "Help", "Rules of chess",
@@ -57,4 +73,4 @@ const SITE_BAR_STRINGS = [
 	"Shortcuts: G then H Home, P Puzzles, A Analysis, W Watch, R Leaderboard, S Settings",
 ];
 
-module.exports = { siteBar, siteMenuFoot, SITE_BAR_STRINGS };
+module.exports = { siteBar, siteMenuFoot, boardTabs, SITE_BAR_STRINGS };

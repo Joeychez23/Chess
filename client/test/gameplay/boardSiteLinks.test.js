@@ -94,6 +94,12 @@ for (const id of Object.keys(byId)) { delete byId[id]; }
 for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
 	byId[id] = element("li", { id }); byId[id].parentElement = element("li");
 }
+for (const id of ["optHome", "optAnalysis", "optLeaderboard"]) { // THEIR li IS HIDDEN OR SHOWN
+	byId[id] = element("a", { id }); byId[id].parentElement = element("li");
+}
+const tab = (href, data = {}) => Object.assign(link(href), { dataset: data });
+const tabs = [tab("/"), tab("/#games", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
+byId.boardTabs = Object.assign(element("nav", { id: "boardTabs" }), { querySelectorAll: () => tabs });
 global.window = { innerWidth: 800, innerHeight: 600, addEventListener() { }, matchMedia: () => ({ matches: false, addEventListener() { } }) };
 global.Audio = class { };
 
@@ -108,7 +114,31 @@ test("the menu's Home, Analysis and Settings and the game's Replay and Review le
 	assert.equal(privacy.listeners.click, undefined, "target _blank: the browser opens its new tab & the game keeps running");
 });
 
+test("the menu's tab bar leaves through handleLeave and shows a member's tabs, not a guest's", async () => {
+	await started; // SIGNED_IN: true
+	for (const t of tabs) { assert.deepEqual(t.listeners.click, [S.handleLeave], t.attributes.href); }
+	assert.deepEqual(tabs.map((t) => t.hidden), [false, false, false, true]);
+	assert.deepEqual(byId.optLeaderboard.listeners.click, [S.handleLeave]);
+	assert.equal(byId.optLeaderboard.parentElement.hidden, false);
+});
+
+test("at 800px and up the tab bar stays hidden and the menu keeps Home and Analysis", async () => {
+	await started; // matchMedia: no match, a wide screen
+	assert.equal(byId.boardTabs.hidden, true);
+	assert.equal(byId.optHome.parentElement.hidden, false);
+	assert.equal(byId.optAnalysis.parentElement.hidden, false);
+});
+
 test("Exit goes through handleExit, not handleLeave", async () => {
 	await started;
 	assert.deepEqual(byId.optExit.listeners.click, [S.handleExit]);
+});
+
+test("the board tab bar marks the page it's printed for, hidden until the game shows it", () => {
+	const { boardTabs } = require("../../src/js/pages/utils/siteBar.js");
+	const puzzles = boardTabs("puzzles");
+	assert.match(puzzles, /^<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>/);
+	assert.match(puzzles, /<a href="\/puzzles" aria-current="page">Puzzles<\/a>/);
+	assert.doesNotMatch(boardTabs(null), /aria-current/);
+	assert.equal((boardTabs(null).match(/data-member hidden/g) || []).length, 3);
 });

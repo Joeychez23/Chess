@@ -943,6 +943,27 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 }
 
+/* THE BOARD PAGES' TAB BAR (siteBar.js boardTabs): NO SITE BAR THERE, SO BELOW 800PX THE OPEN MENU ENDS WITH THE PHONE TAB BAR ABOVE
+ * (.siteLinks). gameplay/index.js UNHIDES IT ONLY BELOW 800PX. STICKY, NOT FIXED: THE MENU'S backdrop-filter WOULD SCROLL A FIXED BAR AWAY */
+#boardTabs {
+	position: sticky;
+	flex: none;
+	margin: auto calc(-1 * env(safe-area-inset-right, 0px)) 0 calc(-1 * env(safe-area-inset-left, 0px)); /* AT THE FOOT EVEN WHEN THE GROUPS ARE SHORT, EDGE TO EDGE */
+}
+
+#boardTabs[hidden],
+#boardTabs a[hidden] { /* .siteLinks SETS display: THE BAR BELOW 800PX ONLY, A MEMBER'S OR A GUEST'S TABS (gameplay/index.js) */
+	display: none;
+}
+
+body:not(:has(.siteBar)) #menuContainer:has(> #boardTabs:not([hidden])) { /* THE BAR CLEARS THE HOME INDICATOR ITSELF */
+	padding-bottom: 0;
+}
+
+body:has(#boardTabs:not([hidden])) #moveList.inMenu { /* THE PANEL TAB: ABOVE THE BAR (56PX + ITS 1PX BORDER) */
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 57px + 16px) !important;
+}
+
 /* ---------------------------------------------------------------- */
 /* Loading (Buttons Into A Game & Home) */
 /* ---------------------------------------------------------------- */

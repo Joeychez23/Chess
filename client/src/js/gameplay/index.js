@@ -246,6 +246,26 @@ async function startGame(view) {
 	optHomepageBtn.addEventListener("click", handleLeave);
 	document.getElementById("optAnalysis").addEventListener("click", handleLeave);
 	optSettingsBtn.addEventListener("click", handleLeave);
+	const leaderboard = document.getElementById("optLeaderboard");
+	leaderboard.parentElement.hidden = !game.SIGNED_IN;
+	leaderboard.addEventListener("click", handleLeave);
+	// The open menu's tab bar below 800px (siteBar.js boardTabs): the site's phone tabs for a member or a guest
+	const tabBar = document.getElementById("boardTabs");
+	for (const tab of tabBar.querySelectorAll("a")) {
+		if ("member" in tab.dataset) { tab.hidden = !game.SIGNED_IN; }
+		if ("guest" in tab.dataset) { tab.hidden = !!game.SIGNED_IN; }
+		tab.addEventListener("click", handleLeave);
+	}
+	// hidden attributes, not CSS: the menu's keys skip hidden items & its grid counts only what shows. Below 800px Home, & a
+	// guest's Analysis, are in the tab bar
+	const narrow = window.matchMedia("(max-width: 799px)");
+	const inTabs = () => {
+		tabBar.hidden = !narrow.matches;
+		optHomepageBtn.parentElement.hidden = narrow.matches;
+		document.getElementById("optAnalysis").parentElement.hidden = narrow.matches && !game.SIGNED_IN;
+	};
+	inTabs();
+	narrow.addEventListener("change", inTabs);
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
 	document.getElementById("optReview").addEventListener("click", handleLeave); // ITS OWN href, /replay/:gameId?review=1

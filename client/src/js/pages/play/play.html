@@ -78,6 +78,7 @@
 				<li class="menuGroupName" aria-hidden="true">Go to</li>
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
 				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
+				<li hidden><a class="menuButton" id="optLeaderboard" href="/leaderboard">Leaderboard</a></li> <!-- SIGNED IN PLAYERS -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
 				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
@@ -91,6 +92,7 @@
 			</ul>
 			<p id="menuKeys">Esc or the X closes it, the game goes on underneath</p>
 		</div>
+		<%= boardTabs(current) %>
 	</nav>
 
 	<p id="gameStatus" role="status"></p> <!-- REFUSED MOVES & CONNECTION PROBLEMS (gameplay/status/index.js) -->

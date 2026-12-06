@@ -11,11 +11,16 @@ const path = require('path');
 const { DefinePlugin } = require('webpack');
 const Dotenv = require('dotenv-webpack');
 const fs = require('fs');
-const { siteBar, siteMenuFoot } = require('./src/js/pages/utils/siteBar.js');
+const { siteBar, siteMenuFoot, boardTabs } = require('./src/js/pages/utils/siteBar.js');
 
 // A REGULAR PAGE: THE TEMPLATE PRINTS THE SITE BAR & THE MENU'S FOOT FOR THESE VALUES (AN OBJECT IS MERGED WITH htmlWebpackPlugin & THE OTHER DEFAULTS)
 const sitePage = (template, filename, chunk, signedIn, current = null) => new HtmlWebpackPlugin({
 	template, filename, chunks: [chunk], templateParameters: { siteBar, siteMenuFoot, signedIn, current },
+});
+
+// A BOARD PAGE (play.html): NO SITE BAR, THE OPEN MENU ENDS WITH THE TAB BAR, current MARKS ITS TAB
+const boardPage = (filename, chunk, current = null) => new HtmlWebpackPlugin({
+	template: './src/js/pages/play/play.html', filename, chunks: [chunk], templateParameters: { boardTabs, current },
 });
 
 // CHESS_ASSESTS_URL WAS RENAMED: AN OLD client/.env WOULD BUILD EVERY ASSET URL AS "undefined/images/..."
@@ -59,7 +64,7 @@ module.exports = (env, argv) => {
 		plugins: [
 			sitePage('./src/js/pages/home/home.html', 'home.html', 'home', true, 'home'),
 			sitePage('./src/js/pages/guest/guest.html', 'guest.html', 'guest', false, 'home'),
-			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'play.html', chunks: ['play'] }),
+			boardPage('play.html', 'play'),
 			sitePage('./src/js/pages/join/join.html', 'join.html', 'join', true),
 			sitePage('./src/js/pages/settings/settings.html', 'settings.html', 'settings', true, 'settings'),
 			sitePage('./src/js/pages/profile/profile.html', 'profile.html', 'profile', true),
@@ -73,8 +78,8 @@ module.exports = (env, argv) => {
 				sitePage(`./src/js/pages/legal/${name}.html`, `${name}.html`, 'legal', false),
 				sitePage(`./src/js/pages/legal/${name}.html`, `${name}-signed-in.html`, 'legal', true),
 			]),
-			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'analysis.html', chunks: ['analysis'] }),
-			new HtmlWebpackPlugin({ template: './src/js/pages/play/play.html', filename: 'puzzles.html', chunks: ['puzzles'] }),
+			boardPage('analysis.html', 'analysis', 'analysis'),
+			boardPage('puzzles.html', 'puzzles', 'puzzles'),
 			sitePage('./src/js/pages/unsubscribe/unsubscribe.html', 'unsubscribe.html', 'unsubscribe', false), // SIGNED OUT ONLY: THE PAGE MAKES NO SIGNED IN CALLS
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
