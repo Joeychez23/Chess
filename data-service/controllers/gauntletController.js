@@ -24,8 +24,10 @@ const RESULTS = ["solved", "missed"]; // "forfeited" ONLY COMES FROM A FORFEIT
  * @return {[object]} response [{ status: 200, gauntlet, puzzle } | 400 "Invalid gauntlet" | 404 | 409]
  */
 async function postStart(req, res) {
-	const { min, max, theme = null, length } = req.body || {};
-	if (typeof length !== "number" || (theme !== null && typeof theme !== "string")) { return refuse(req, res, 400, "Invalid gauntlet"); } // A JSON BODY CAN HOLD ARRAYS
+	const body = req.body || {};
+	if (Array.isArray(body)) { return refuse(req, res, 400, "Invalid gauntlet"); } // A JSON BODY CAN BE AN ARRAY, WHOSE .length IS NOT A SETTING
+	const { min, max, theme = null, length } = body;
+	if (typeof length !== "number" || (theme !== null && typeof theme !== "string")) { return refuse(req, res, 400, "Invalid gauntlet"); }
 	if (!validRange(min, max) || !LENGTHS.includes(length) || (theme !== null && !THEMES.includes(theme))) { return refuse(req, res, 400, "Invalid gauntlet"); }
 	return res.json(await gauntlets.startGauntlet(req.player, { min, max, theme, length }));
 }

@@ -181,6 +181,7 @@ test("invalid settings", async () => {
 		assert.equal(res.message, "Invalid gauntlet");
 	}
 	assert.equal((await start({ min: 1400, max: 1600, length: 5, ids: ["x"] })).http, 400);
+	assert.equal((await start([1, 2, 3, 4, 5])).http, 400);
 	assert.equal(stored(), undefined);
 	assert.equal((await service.call("POST", "/gauntlets/open", { guest: "guestgame1", body: { min: 1400, max: 1600, length: 5 } })).http, 403);
 	assert.equal((await service.call("GET", "/gauntlets", {})).http, 401);
