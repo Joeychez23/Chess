@@ -166,6 +166,7 @@ function createPuzzleBoard({ game, playMoveSound, refreshData, setMoves, showPos
 	function showBest(solution) {
 		const uci = solution ? solution[line.index] : best;
 		if (!uci || game.opposingMove) { return; }
+		failed = true; // A SHOWN MOVE ISN'T THE PLAYER'S SOLVE: THE END READS "Puzzle finished"
 		play(fromUci(uci));
 	}
 

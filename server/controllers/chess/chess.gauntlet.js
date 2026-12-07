@@ -42,7 +42,8 @@ function send(res, response) {
  * @return {[object]} answer [{ status: 200, gauntlet, puzzle (publicPuzzle), solution? }]
  */
 function view({ gauntlet, puzzle }) {
-	const answer = { status: 200, gauntlet, puzzle: { ...publicPuzzle(puzzle), url: gauntlet.decided ? puzzle.url : null } };
+	const { id, ...shown } = publicPuzzle(puzzle); // NO ID: IT IS THE LICHESS PUZZLE ID, A LINK TO THE SOLUTION, AND IT WOULD LET A SIGNED OUT /puzzle/:id/move PROBE THE BOX
+	const answer = { status: 200, gauntlet, puzzle: { ...shown, url: gauntlet.decided ? puzzle.url : null } };
 	if (gauntlet.decided) { answer.solution = puzzle.moves; }
 	return answer;
 }

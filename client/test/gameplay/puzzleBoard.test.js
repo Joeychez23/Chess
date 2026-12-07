@@ -150,6 +150,7 @@ test("showBest with a solution plays the move for the ply the player is on", asy
 	await flush();
 	assert.deepEqual(made.calls.sent.at(-1), [3, { from: "f7", to: "f8" }]);
 	assert.equal(made.state.response.moves.at(-1), "Qf8#");
+	assert.deepEqual(made.calls.states.at(-1), { kind: "solved", failed: true }, "a shown move is not the player's solve");
 });
 
 test("solved after a fail says so", async () => {

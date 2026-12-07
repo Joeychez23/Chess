@@ -18,7 +18,8 @@ const OPEN = { status: 200, gauntlet: { id: "0a1b2c3d", min: 1600, max: 1800, th
 const DECIDED = { ...OPEN, gauntlet: { ...OPEN.gauntlet, boxes: ["missed"], decided: true } };
 const SOLVED = { ...OPEN.gauntlet, boxes: ["solved"], decided: true };
 const CARD = { id: "1765000000000-0a1b2c3d", min: 1600, max: 1800, theme: null, length: 5, boxes: ["solved", "missed", "forfeited", "forfeited", "forfeited"], accuracy: 20, completedAt: 1765000000000, saved: false };
-const HIDDEN = { ...publicPuzzle(PUZZLE), url: null };
+const { id: _id, ...SHOWN } = publicPuzzle(PUZZLE); // THE GAUNTLET NEVER SENDS THE PUZZLE ID
+const HIDDEN = { ...SHOWN, url: null };
 
 const NAMES = ["startGauntlet", "openGauntlet", "decideGauntletBox", "nextGauntletBox", "forfeitGauntlet", "listGauntlets", "changeGauntlet", "unfeatureGauntlet"];
 const real = Object.fromEntries(NAMES.map((name) => [name, dataClient[name]]));
