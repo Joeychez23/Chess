@@ -67,9 +67,9 @@
 		<div class="homeGrid">
 			<div class="homeRailTop">
 				<div class="box boxMaple" id="games">
-					<div class="boxHead"><h2 class="label">Open games</h2><span class="spec">No. 04</span></div>
-					<p id="loadingDiv">Loading...</p>
-					<ul id="gameList" class="gameRows"></ul>
+					<div class="boxHead"><h2 class="label">Open games</h2><span class="spec gamesCount" id="gamesCount" hidden></span></div> <!-- "2 YOUR MOVE" OR "3 OPEN", openGames.js -->
+					<p id="loadingDiv" class="gamesEmpty">Loading...</p>
+					<ul id="gameList" class="gameCards"></ul> <!-- EACH OPEN GAME'S BOARD, WHO & WHOSE MOVE (openGames.js); EMPTY, THE BOX SHRINKS & MOVES (openGames.css) -->
 					<div id="notifyPrompt" class="boxBottom" hidden></div> <!-- "NOTIFY ME WHEN IT'S MY TURN" (notifyPrompt.js), ONLY WHILE PUSH IS OFF ON THIS DEVICE -->
 				</div>
 				<div class="box boxWalnut" id="invites">

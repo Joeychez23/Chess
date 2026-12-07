@@ -214,7 +214,7 @@ export function colorText(playerColor, startParams) {
  */
 export function startLoading(btn) {
 	if (loadingBtn) { stopLoading(); } // One at a time
-	const label = btn.querySelector(".gameOpen") || btn; // Open games: only "Open" says Loading
+	const label = btn.querySelector(".gameOpen, .gameTurn") || btn; // A game row: only its "Open" or "Your move" says Loading, its board stays
 	loadingBtn = btn;
 	loadingText = label.innerText;
 	label.innerText = t("Loading");
@@ -257,7 +257,7 @@ function openPage(href, replace) {
 export function stopLoading() {
 	if (!loadingBtn) { return; }
 	clearInterval(loadingCheck);
-	(loadingBtn.querySelector(".gameOpen") || loadingBtn).innerText = loadingText;
+	(loadingBtn.querySelector(".gameOpen, .gameTurn") || loadingBtn).innerText = loadingText;
 	loadingBtn.classList.remove("loading");
 	loadingBtn.style.removeProperty("--load");
 	loadingBtn.disabled = false;
@@ -271,7 +271,7 @@ export function stopLoading() {
  */
 export function startGameLinks() {
 	document.addEventListener("click", function (e) {
-		const link = e.target.closest("a.continueGame, .gameRows a, a.keepReturnTo");
+		const link = e.target.closest("a.continueGame, .gameRows a, a.gameCard, a.keepReturnTo"); // a.gameCard: Home's Open games (openGames.js)
 		if (!link || e.button != 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
 		e.preventDefault();
 		startLoading(link);

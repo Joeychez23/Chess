@@ -72,6 +72,16 @@ describe("GET /users/me", () => {
 		assert.deepEqual(JSON.parse(peek("user_db", "alice").open_games.S), ["game1", "game2"]); // THE PRUNED LIST IS SAVED
 	});
 
+	test("a user's open game list carries each game's board and piece facing", async () => {
+		await db.initializeGame("game1", "alice", "CHESS_AI", 3, { start_params: { color: "w" } });
+		const stored = peek("chess_db", "game1");
+		const [game] = (await call("GET", "/users/me?games=true", { as: alice })).user_data.open_game_list;
+		for (const field of ["game_board", "w_knight", "b_knight", "w_piece", "b_piece"]) {
+			assert.ok(stored[field]?.S, `${field} seeded`);
+			assert.equal(game[field], stored[field].S, field); // HOME DRAWS THE BOARD FROM THESE
+		}
+	});
+
 	test("guests have no row, and nobody is refused", async () => {
 		await refused([], "GET", "/users/me", { guest: "guest1" }, 403);
 		await refused([], "GET", "/users/me", {}, 401);

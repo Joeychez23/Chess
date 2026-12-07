@@ -128,9 +128,6 @@
 	"Rating // {rating}": "Puntuación // {rating}",
 	"Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't": "Provisional hasta 10 partidas puntuadas (llevas {games}). Las partidas con amigos la cambian, las de la IA no",
 	"Friend games change it, AI games don't": "Las partidas con amigos la cambian, las partidas contra la IA no",
-	"Game {number}": "Partida {number}",
-	"Open": "Abrir",
-	"No open games yet. Start one with the AI or a friend.": "Aún no tienes partidas abiertas. Empieza una contra la IA o con un amigo.",
 	"Draw|result": "Tablas",
 	"Won": "Ganada",
 	"Aborted": "Anulada",
@@ -223,5 +220,18 @@
 	"Offline": "Desconectado",
 	"{shown} of {total}": "{shown} de {total}",
 	"All recent games": "Todas las partidas recientes",
-	"Fewer recent games": "Menos partidas recientes"
+	"Fewer recent games": "Menos partidas recientes",
+	"None right now. A game you start shows up here with its board.": "Ninguna por ahora. Las partidas que empieces aparecen aquí con su tablero.",
+	"{count} your move": {
+		"one": "{count} te toca",
+		"other": "{count} te tocan"
+	},
+	"{count} open": {
+		"one": "{count} abierta",
+		"other": "{count} abiertas"
+	},
+	"AI": "IA",
+	"AI {level}": "IA {level}",
+	"Board of your game with {name}": "Tablero de tu partida con {name}",
+	"Continue game": "Continuar partida"
 }

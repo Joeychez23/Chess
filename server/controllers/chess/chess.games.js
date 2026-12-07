@@ -222,8 +222,8 @@ async function getLevels(req, res) {
  * @description Returns a user's game lists for Home, expired games & invites are pruned first
  * @param  {[string]} req.params.userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status, user_id, requested_games, open_games, closed_games, ai_game_id / friend_game_id (the open AI / friend game or null),
- * open_game_list ([{ game_id, ai, ai_level, opponent_name, player_color, start_params, opening }], newest last),
- * closed_game_list (the same & winner, reason, the last 20 finished games, newest first),
+ * open_game_list ([{ game_id, ai, ai_level, opponent_name, player_color, start_params, opening, move_deadline, game_board, w_knight, b_knight, w_piece, b_piece }], newest last),
+ * closed_game_list (the same summary without the board fields, & winner, reason, the last 20 finished games, newest first),
  * sent_invite ({ game_id, name, player_color, start_params, open_seat (a challenge link) } or null),
  * received_invites ([{ game_id, name, player_color, start_params }]),
  * rating ({ rating, provisional, rated_games }, Home's "Rating // 1520?"), message }]
@@ -250,8 +250,8 @@ async function getUserGames(req, res) {
 		ai_game_id: userData.ai_game_id,
 		// The same, in Play a friend
 		friend_game_id: userData.friend_game_id,
-		// Your games: "vs AI // LEVEL 3 // YOU PLAY WHITE (RANDOM)"
-		open_game_list: userData.open_game_list.map((game) => chessShapers.gameSummary(game, userId)),
+		// Open games: each game's board (Home draws it), who it's against & whose move it is
+		open_game_list: userData.open_game_list.map((game) => chessShapers.openGameSummary(game, userId)),
 		// Finished games: won, lost or draw & why
 		closed_game_list: (userData.closed_game_list || []).map((game) => (
 			{ ...chessShapers.gameSummary(game, userId), winner: game.winner || null, reason: game.reason || null }

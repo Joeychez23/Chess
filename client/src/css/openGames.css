@@ -1,0 +1,274 @@
+/* ---------------------------------------------------------------- */
+/* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
+   A narrow box (the rail, a phone) lists them as rows, board on the left; a wide box (one column, 560px+) sets tiles, board beside words;
+   odd count: first game takes the row.
+   No open games: the box shrinks to one line & moves under the ways to play, so it never sits over Play the AI & Play online */
+/* ---------------------------------------------------------------- */
+
+#games {
+	container: games / inline-size;
+}
+
+.gameCards {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	list-style: none;
+	overflow-anchor: none; /* REDRAWN BY THE SOCKET, SAME AS .inviteList (#240) */
+}
+
+.gameCards li + li {
+	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
+}
+
+.gameCard {
+	display: grid;
+	grid-template-columns: clamp(108px, 34cqi, 140px) minmax(0, 1fr);
+	align-items: center;
+	gap: 14px;
+	padding: 10px;
+	margin: 0 -10px;
+	border-radius: 12px;
+	color: var(--walnut);
+	text-decoration: none;
+	transition: background-color 125ms ease-out;
+}
+
+li:first-child > .gameCard { margin-top: -6px; }
+
+.gameCard.yourMove {
+	background-color: color-mix(in srgb, var(--gold) 16%, transparent); /* THE TRIM RULE: A SOFT WASH, UNDER 18% */
+}
+
+@media (hover: hover) {
+	.gameCard:hover { background-color: color-mix(in srgb, var(--walnut) 8%, transparent); }
+	.gameCard.yourMove:hover { background-color: color-mix(in srgb, var(--gold) 18%, transparent); } /* THE TRIM RULE CAPS IT AT 18% */
+}
+
+.gameCard:focus-visible {
+	outline: 2px solid var(--walnut);
+	outline-offset: 2px;
+}
+
+.gameThumb { /* A CANVAS DRAWN AT 880 x 720: IT SCALES TO THE COLUMN & KEEPS THE BOARD'S SHAPE */
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 880 / 720;
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+	border-radius: 10px;
+	background-color: var(--walnut);
+}
+
+.gameText {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0; /* LETS LONG NAMES WRAP INSTEAD OF WIDENING THE PAGE */
+}
+
+.gameTop {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap; /* WHEN THE NAME & THE TURN DON'T FIT ON ONE LINE, THE TURN DROPS UNDER THE NAME */
+	justify-content: space-between;
+	gap: 4px 10px;
+}
+
+.gameWho {
+	flex: 1 1 8ch; /* A FLOOR, SO A LONG NAME OR A SPANISH TURN LABEL NEVER SQUEEZES IT TO A FEW LETTERS A LINE */
+	min-width: 0;
+	font-family: var(--font-title);
+	font-size: 24px;
+	line-height: 1.05;
+	overflow-wrap: anywhere;
+}
+
+.gameTurn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
+}
+
+.yourMove .gameTurn {
+	color: var(--walnut);
+}
+
+.yourMove .gameTurn::before { /* A GOLD DOT WITH A WALNUT RIM: READS ON THE WASH IN EVERY THEME */
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background-color: var(--gold);
+	box-shadow: 0 0 0 1.5px var(--walnut);
+}
+
+.gameMeta {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 1.5;
+	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
+	overflow-wrap: anywhere;
+}
+
+.gameClock {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.gamesCount {
+	font-variant-numeric: tabular-nums;
+}
+
+/* A WIDE BOX: TILES, BOARD BESIDE WORDS, SHARING THE ROW. ONE GAME TAKES THE WHOLE BOX, TWO TAKE HALF EACH;
+   ODD COUNT: FIRST GAME TAKES THE ROW (THE MOST URGENT, IT SORTS FIRST) & THE REST PAIR UP UNDER IT */
+@container games (min-width: 560px) {
+	.gameCards { /* WRAPPING FLEX, NOT A GRID: NO HOLE AT THE END OF A ROW */
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.gameCards li { /* EACH TILE IS ITS OWN SIZE CONTAINER, SO THE BOARD, THE NAME & THE TYPE GROW WITH IT */
+		flex: 1 1 300px;
+		min-width: 0;
+		container: game / inline-size;
+	}
+	.gameCards li:first-child:nth-last-child(odd) { /* ODD COUNT: FIRST GAME TAKES THE ROW */
+		flex-basis: 100%;
+	}
+	.gameCards li + li { border-top: 0; }
+	.gameCard {
+		grid-template-columns: clamp(120px, 40cqi, 300px) minmax(0, 1fr);
+		align-items: center;
+		gap: clamp(14px, 3cqi, 28px);
+		padding: clamp(10px, 2cqi, 16px);
+		margin: 0;
+		height: 100%;
+		border: 1px solid color-mix(in srgb, var(--walnut) 14%, transparent);
+	}
+	li:first-child > .gameCard { margin-top: 0; }
+	.gameCard.yourMove { border-color: color-mix(in srgb, var(--gold) 55%, transparent); } /* THE TRIM RULE: GOLD MARKS EDGES */
+}
+
+@container game (min-width: 300px) {
+	.gameWho {
+		font-size: clamp(24px, 4.4cqi, 40px);
+	}
+	.gameText {
+		gap: 6px;
+	}
+	.gameMeta,
+	.gameClock {
+		font-size: clamp(12px, 1.6cqi, 13.5px);
+	}
+}
+
+/* "CONTINUE GAME": ONLY IN A WIDE TILE (A ROW IN THE RAIL OR ON A PHONE IS ALREADY OBVIOUSLY A LINK, & HAS NO ROOM) */
+.gameGo {
+	display: none;
+}
+
+@container game (min-width: 520px) {
+	.gameTop { /* THE TURN SITS BY THE NAME, NOT ACROSS THE TILE FROM IT */
+		justify-content: flex-start;
+		align-items: center;
+		gap: 6px 18px;
+	}
+	.gameWho {
+		flex: 0 1 auto;
+	}
+	.gameGo {
+		display: inline-flex;
+		transition: background-color 125ms ease-out; /* FADES WITH THE CARD BEHIND IT */
+		align-self: flex-start;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		margin-top: 10px;
+		padding: 0 18px;
+		border: 1px solid color-mix(in srgb, var(--walnut) 40%, transparent);
+		border-radius: 12px;
+		font-family: var(--font-label);
+		font-size: 12px;
+		font-stretch: 112%;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--walnut);
+	}
+	.gameGo::after { /* A CHEVRON, AS MORE SETTINGS DRAWS ITS OWN */
+		content: "";
+		width: 7px;
+		height: 7px;
+		border-right: 2px solid currentColor;
+		border-bottom: 2px solid currentColor;
+		transform: rotate(-45deg);
+	}
+	.yourMove .gameGo {
+		border-color: var(--walnut);
+		background-color: color-mix(in srgb, var(--walnut) 6%, transparent);
+	}
+}
+
+@media (hover: hover) {
+	.gameCard:hover .gameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
+}
+
+#games:not([data-state]) #gameList { /* WHILE LOADING THE EMPTY LIST WOULD ADD THE BOX'S GAP UNDER "LOADING..." */
+	display: none;
+}
+
+/* ---- NO OPEN GAMES ---- */
+/* KEYED ON THE RENDERER'S data-state, NOT AN EMPTY LIST, SO THE BOX DOESN'T JUMP WHILE THE LIST LOADS.
+   THE EMPTY LINE (#loadingDiv) IS SHOWN & HIDDEN BY THE RENDERER, SO "LOADING..." STILL SHOWS MEANWHILE */
+#games[data-state="empty"] {
+	min-height: 0;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 16px;
+	padding-block: 16px;
+}
+
+#games[data-state="empty"] .boxHead .spec,
+#games[data-state="empty"] #gameList,
+#games[data-state="empty"] #notifyPrompt { /* NO GAMES, NO TURN TO BE TOLD ABOUT: THE STRIP STAYS ONE LINE (SETTINGS STILL HAS NOTIFICATIONS) */
+	display: none;
+}
+
+#games[data-state="empty"] .gamesEmpty {
+	flex: 1 1 240px;
+	margin: 0;
+}
+
+/* ONE COLUMN (PHONES & TABLETS): THE RAIL & MAIN WRAPPERS STEP ASIDE SO EACH BOX TAKES ITS OWN PLACE.
+   WHAT'S WAITING ON YOU LEADS; AN EMPTY OPEN GAMES OR AN EMPTY INVITES FOLLOWS THE WAYS TO PLAY INSTEAD */
+@media (max-width: 1099px) {
+	.homeRailTop, .homeMain { display: contents; container-type: normal; } /* A display: contents BOX CAN'T BE A CONTAINER */
+	.homeGrid { container-type: inline-size; } /* THE PLAY ROW'S 720px SPLIT NOW MEASURES THE GRID, AS WIDE AS homeMain WAS */
+	#games { order: 1; }
+	#invites { order: 2; }
+	.playRow { order: 3; }
+	#games[data-state="empty"] { order: 4; }
+	#invites:has(#noInvites:not([hidden])) { order: 5; } /* NO INVITE GOT, NONE SENT */
+	#finished { order: 6; }
+	.homeRailBottom { order: 7; }
+}
+
+/* TWO COLUMNS: IT'S BESIDE THE WAYS TO PLAY ALREADY, IT DROPS UNDER INVITES */
+@media (min-width: 1100px) {
+	.homeRailTop:has(#games[data-state="empty"]) #games { order: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gameCard, .gameGo { transition: none; }
+}

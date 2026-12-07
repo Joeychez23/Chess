@@ -151,6 +151,24 @@ describe("a signed-in player's AI games", () => {
 		assert.ok(home.closed_games.includes(first.game_id));
 	});
 
+	test("Home's open games carry each game's board and piece facing, so Home can draw them", async () => {
+		const alice = player("alice");
+		const created = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
+		await call("PUT", `/api/chess/game/${created.game_id}`, { as: alice, body: { move: ["g1", "f3"] } });
+		engineWillPlay("e7", "e5");
+		await call("POST", `/api/chess/game/${created.game_id}/ai-move`, { as: alice });
+
+		const game = await call("GET", `/api/chess/game/${created.game_id}`, { as: alice });
+		const home = await call("GET", "/api/chess/user/alice", { as: alice });
+		const listed = home.open_game_list.find((item) => item.game_id == created.game_id);
+		assert.ok(listed.game_board.startsWith("rnbqkbnr/pppp1ppp/8/4p3/8/5N2/"), listed.game_board);
+		for (const field of ["game_board", "w_knight", "b_knight", "w_piece", "b_piece"]) {
+			assert.equal(listed[field], game[field], field);
+		}
+		assert.ok(JSON.parse(listed.w_knight).length > 0, "the moved knight's facing is listed");
+		assert.equal(home.closed_game_list.every((item) => !("game_board" in item)), true, "finished games stay summaries");
+	});
+
 	test("a finished game shows under Finished games with its result, and opens on its final board", async () => {
 		const alice = player("alice");
 		const first = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w", ai_level: 3 } });

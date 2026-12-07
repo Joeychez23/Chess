@@ -51,7 +51,7 @@ const one = (id) => { const found = byId(id); assert.equal(found.length, 1, id);
 const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if (p === ancestor) { return true; } } return false; };
 const main = els.find((el) => el.tag === "main");
 
-const BOXES = { games: "No. 04", invites: "No. 06", soloBox: "No. 01", onlineBox: "No. 02", friendBox: "No. 03", finished: "No. 05", friends: "No. 07", puzzlesBox: "No. 08" };
+const BOXES = { games: null, invites: "No. 06", soloBox: "No. 01", onlineBox: "No. 02", friendBox: "No. 03", finished: "No. 05", friends: "No. 07", puzzlesBox: "No. 08" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
@@ -64,7 +64,7 @@ test("the boxes come in the phone order: open games and invites, the ways to pla
 });
 
 test("each box carries its number", () => {
-	for (const [id, number] of Object.entries(BOXES)) {
+	for (const [id, number] of Object.entries(BOXES).filter(([, number]) => number)) { // OPEN GAMES' HEAD HOLDS A LIVE COUNT INSTEAD
 		const spec = all(one(id)).find((el) => el.tag === "span" && classes(el).includes("spec") && el.parent && classes(el.parent).includes("boxHead"));
 		assert.equal(textOf(spec).trim(), number, id);
 	}
@@ -152,6 +152,14 @@ test("Recent games ends with a hidden foot: the count and All recent games", () 
 	const toggle = one("recentToggle");
 	assert.ok(toggle.tag === "button" && toggle.attrs.type === "button" && classes(toggle).includes("btnLine"));
 	assert.equal(textOf(toggle).trim(), "All recent games");
+});
+
+test("Open games' head holds a hidden live count instead of a number", () => {
+	const count = one("gamesCount");
+	assert.ok(inside(count, one("games")) && classes(count.parent).includes("boxHead"));
+	assert.ok(classes(count).includes("spec") && classes(count).includes("gamesCount"));
+	assert.ok("hidden" in count.attrs);
+	assert.equal(textOf(count).trim(), "");
 });
 
 test("the headings read Open games and Recent games", () => {

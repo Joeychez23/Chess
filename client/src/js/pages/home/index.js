@@ -16,6 +16,7 @@
 import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
 import "../../../css/homeLayout.css"; // The redesign's grid, rail & boxes, after home.css so it wins
+import "../../../css/openGames.css"; // Open games' boards & its empty state, after homeLayout.css; Home only (guest shares homeLayout.css)
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
@@ -40,6 +41,8 @@ const {
 const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
 const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js"); // Play online (#86)
+const { renderOpenGames } = require("./openGames.js"); // Open games: each game's board, who & whose move
+const { drawBoardPicture } = require("../utils/boardPicture.js"); // The board picture Play the AI draws, for each open game
 
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
@@ -78,7 +81,9 @@ export const challengeLinkField = document.getElementById("challengeLinkField");
 export const challengeLinkInput = document.getElementById("challengeLink");
 const copyChallengeBtn = document.getElementById("copyChallenge");
 export const inviteNote = document.getElementById("inviteNote"); // Accept's forfeit warning, why an accept didn't go through
-const loadingDiv = document.getElementById("loadingDiv"); // "Loading...", then "No open games" if there are none
+const gamesBox = document.getElementById("games"); // data-state "list" | "empty" once loaded (openGames.css moves an empty one)
+const gamesCount = document.getElementById("gamesCount"); // "2 your move" or "3 open"
+const loadingDiv = document.getElementById("loadingDiv"); // "Loading...", then the empty line if there are none
 const gameList = document.getElementById("gameList");
 const noFinished = document.getElementById("noFinished"); // "Loading...", then "No finished games" if there are none
 const finishedList = document.getElementById("finishedList");
@@ -220,12 +225,13 @@ async function drawHome(firstLoad) {
 		const friendGame = await openGame(gameData?.friend_game_id);
 		// Its board picture, drawn alongside the rest
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
-		listGames(gameData, levels);
+		const gamesDrawn = listGames(gameData, levels); // Its boards, drawn alongside the rest
 		listFinishedGames(gameData, levels);
 		loadInvites(gameData);
 		loadFriends(friendData);
 		showOnlineBox(friendGame);
 		await loadFriendBox(gameData, friendGame);
+		await gamesDrawn;
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
 }
@@ -311,38 +317,22 @@ async function openGame(gameId) {
 // Your Games
 /* ---------------------------------------------------------------- */
 /**
- * @description Lists the player's open games, each one is a link to /play/:gameId with its opponent & start settings:
- * "vs Ada // You play white (random)", "vs Bob // You play black // C20 King's Pawn Game". They're also shown in their boxes
+ * @description Lists the player's open games (openGames.js): each one's board, who it's against & whose move it is, your move first,
+ * each a link to /play/:gameId. Every board is drawn before the rows go in, so a redraw never blanks them
  * @param  {[object]} gameData [GET /api/chess/user/:userId response]
  * @param  {[object]} levels [GET /levels, botLevels(): an AI game shows its bot's name]
+ * @return {[object]} Promise [resolves once the rows are in]
  */
 function listGames(gameData, levels) {
-	const openGames = gameData?.open_game_list || []; // New users have no games yet
-	const rows = [];
-	for (let i = 0; i < openGames.length; i++) {
-		const game = openGames[i];
-		const listElement = document.createElement("li");
-		const gameLink = document.createElement("a");
-		const opponent = opponentText(game, levels);
-		gameLink.href = `/play/${encodeURIComponent(game.game_id)}`; // A card game too: the play page opens it by its mode
-		gameLink.innerHTML = `<span class="label gameName"></span><span class="spec gameInfo"></span><span class="label gameOpen"></span>`;
-		gameLink.querySelector(".gameName").innerText = t("Game {number}", { number: i + 1 });
-		gameLink.querySelector(".gameOpen").innerText = t("Open");
-		const opening = game.opening ? ` // ${game.opening.eco} ${game.opening.name}` : "";
-		const timeLeft = game.move_deadline ? ` // ${timeLeftText(game.move_deadline)}` : "";
-		const settings = colorText(game.player_color, game.start_params);
-		// innerText: a name is never HTML
-		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${opening}${timeLeft}`;
-		listElement.append(gameLink);
-		rows.push(listElement);
-	}
-	gameList.replaceChildren(...rows); // Redrawn when the socket says a game changed: built first, then swapped in one step
-	loadingDiv.hidden = openGames.length > 0;
-	if (!openGames.length) { loadingDiv.innerText = t("No open games yet. Start one with the AI or a friend."); }
+	return renderOpenGames({
+		doc: document, box: gamesBox, list: gameList, empty: loadingDiv, count: gamesCount,
+		games: gameData?.open_game_list || [], // New users have no games yet
+		levels, text: { botName, colorText, timeLeftText }, draw: drawBoardPicture,
+	});
 }
 
 /**
- * @description How a game's opponent reads in Open games & Recent games: "Chess Cards" (always vs Card Guy), the AI level's bot
+ * @description How a game's opponent reads in Recent games: "Chess Cards" (always vs Card Guy), the AI level's bot
  * or the friend
  * @param  {[object]} game [one of GET /api/chess/user/:userId's game lists]
  * @param  {[object]} levels [GET /levels, botLevels()]
