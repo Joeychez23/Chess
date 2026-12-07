@@ -22,7 +22,7 @@ const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES } = require("../../gameplay/puzzle/themes.js"); // THE PUZZLES BOX'S THEME LIST
 const { fillRangeSelect } = require("../../gameplay/puzzle/card.js"); // THE PUZZLES BOX'S DIFFICULTY LIST
 const { validate, newAiGame } = require("../../gameplay/validate/index.js");
-const { startBoxNav, startDropdowns, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
+const { startBoxNav, startDropdowns, showCurrentGame, showNewGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js)
 
@@ -50,7 +50,9 @@ startDropdowns(); // ENTER OPENS A DROPDOWN, A NATIVE <select> CAN'T BE OPENED B
 preloadImages(); // THE GAME'S IMAGES, AS SOON AS THE PAGE OPENS, SO THE GAME OPENS FROM THE BROWSER CACHE
 startGameLinks(); // CONTINUE CURRENT GAME SAYS LOADING TOO
 checkSession();
-showPageWhenDrawn([loadLevels(CHESS_URL, aiLevelSelect), loadGuestGame()]); // FROM A GAME (ITS HOME BUTTON) THE GAME STAYS ON SCREEN UNTIL THESE ARE IN, THEN FADES INTO THIS PAGE
+const guestDrawn = [loadLevels(CHESS_URL, aiLevelSelect), loadGuestGame()];
+const newGameDrawn = Promise.allSettled(guestDrawn).then(() => showNewGame(soloBox, aiLevelSelect, aiColorSelect)); // NO OPEN GAME: THE START POSITION, ONCE THE LEVELS NAME ITS LINE
+showPageWhenDrawn([...guestDrawn, newGameDrawn]); // FROM A GAME (ITS HOME BUTTON) THE GAME STAYS ON SCREEN UNTIL THESE ARE IN, THEN FADES INTO THIS PAGE
 optNewSoloBtn.addEventListener("click", handleNewGuestGame);
 
 /* ---------------------------------------------------------------- */

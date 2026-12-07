@@ -33,7 +33,7 @@ const { fillRangeSelect, fillLengthSelect } = require("../../gameplay/puzzle/car
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
-	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, loadLevels, botLevels, botName, colorText,
+	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, showNewGame, loadLevels, botLevels, botName, colorText,
 	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn,
 } = require("../utils/index.js");
 const { waitingCounts, renderWaiting } = require("./waiting.js"); // "3 waiting on you", the link to /friends
@@ -129,15 +129,17 @@ async function startHome() {
 
 /**
  * @description Starts Play the AI's level & color dropdowns on the player's Default start settings, once the levels & the game lists
- * (which carry them) are in
+ * (which carry them) are in, then, with no open AI game, draws a new game's board
  * @param  {[object]} levelsLoaded [loadLevels() promise]
  * @param  {[object]} homeDrawn [the first refreshHome() promise, it sets SETTINGS]
  */
 async function useSettings(levelsLoaded, homeDrawn) {
 	await Promise.allSettled([levelsLoaded, homeDrawn]);
-	if (!SETTINGS) { return; } // No row yet: the dropdowns keep their defaults
-	aiLevelSelect.value = `${SETTINGS.ai_level}`;
-	aiColorSelect.value = SETTINGS.ai_color;
+	if (SETTINGS) { // No row yet: the dropdowns keep their defaults
+		aiLevelSelect.value = `${SETTINGS.ai_level}`;
+		aiColorSelect.value = SETTINGS.ai_color;
+	}
+	await showNewGame(soloBox, aiLevelSelect, aiColorSelect); // No open AI game: the start position, its line says the picks just set
 }
 
 /**

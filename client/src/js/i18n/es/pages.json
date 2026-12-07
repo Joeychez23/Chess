@@ -72,6 +72,7 @@
 	"What you can do": "Qué puedes hacer",
 	"Levels every 100 Elo, from about 600 up to full-strength Stockfish. Pick a level and a color, and paste a FEN to start from a set position. No account needed.": "Niveles cada 100 Elo, desde unos 600 hasta Stockfish a máxima potencia. Elige un nivel y un color, y pega un FEN para empezar desde una posición concreta. No necesitas cuenta.",
 	"The board of your current game": "El tablero de tu partida actual",
+	"A new game's board: the start position, white at the bottom": "El tablero de una partida nueva: la posición inicial, con las blancas abajo",
 	"Continue current game": "Continuar la partida actual",
 	"AI level": "Nivel de la IA",
 	"Your color": "Tu color",
