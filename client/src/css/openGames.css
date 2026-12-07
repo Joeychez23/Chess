@@ -287,7 +287,8 @@ li:first-child > .gameCard { margin-top: -6px; }
 .waitingLink .stripText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .waitingLink .label { font-size: 15px; }
 .waitingLink .spec { color: var(--maple); overflow-wrap: anywhere; }
-.waitingLink svg { flex: none; width: 18px; height: 18px; stroke: var(--gold); }
+.waitingLink > svg:last-child { flex: none; width: 18px; height: 18px; stroke: var(--gold); } /* THE ARROW */
+.waitingLink .boxMark { width: 48px; height: 48px; } /* PLAY A FRIEND'S PAWNS, SMALLER SO THE STRIP STAYS ONE ROW */
 
 @media (hover: hover) {
 	.waitingLink:hover { background-color: var(--walnut-2); }

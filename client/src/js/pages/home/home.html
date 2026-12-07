@@ -71,7 +71,7 @@
 					<ul id="gameList" class="gameCards"></ul> <!-- EACH OPEN GAME'S BOARD, WHO & WHOSE MOVE (openGames.js); EMPTY, THE BOX SHRINKS & MOVES (openGames.css) -->
 					<div id="notifyPrompt" class="boxBottom" hidden></div> <!-- "NOTIFY ME WHEN IT'S MY TURN" (notifyPrompt.js), ONLY WHILE PUSH IS OFF ON THIS DEVICE -->
 				</div>
-				<a class="box boxWalnut waitingLink" id="waitingLink" href="/friends" hidden><span class="stripText"><span class="label" id="waitingTitle"></span><span class="spec" id="waitingDetail"></span></span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a> <!-- "3 WAITING ON YOU // 2 GAME INVITES" (waiting.js), ONLY WHILE SOMETHING WAITS -->
+				<a class="box boxWalnut waitingLink" id="waitingLink" href="/friends" hidden><svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/><circle cx="19" cy="29" r="5" class="pmLight"/><path d="M15 35 H23 L25 45 H28 V51 H10 V45 H13 Z" class="pmLight"/><circle cx="45" cy="29" r="5" class="pmDark"/><path d="M41 35 H49 L51 45 H54 V51 H36 V45 H39 Z" class="pmDark"/><path d="M19 19 Q32 6 45 19" class="pmMove"/><path d="M40 17.6 L45 19 L45.6 13.9" class="pmMove"/><circle cx="19" cy="19" r="3.2" class="pmDot"/></svg><span class="stripText"><span class="label" id="waitingTitle"></span><span class="spec" id="waitingDetail"></span></span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a> <!-- "3 WAITING ON YOU // 2 GAME INVITES" (waiting.js), ONLY WHILE SOMETHING WAITS -->
 			</div>
 
 			<div class="homeMain">
@@ -103,7 +103,18 @@
 					</div>
 					<div class="box boxWalnut" id="onlineBox">
 						<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 02</span></div>
-						<p class="boxText">Paired with a player near your rating.</p>
+						<div class="markIntro">
+							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A CHESS CLOCK, THE LEFT SIDE RUNNING -->
+								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+								<rect x="14" y="17" width="12" height="7" rx="2" class="pmDark"/><rect x="38" y="21" width="12" height="3" rx="1.5" class="pmDark"/>
+								<rect x="8" y="24" width="48" height="29" rx="5" class="pmDark"/>
+								<circle cx="22" cy="38.5" r="9" class="pmFace"/><circle cx="42" cy="38.5" r="9" class="pmFace"/>
+								<path d="M42 38.5 L46.5 35" class="pmHand"/>
+								<path d="M22 38.5 L22 30.5" class="pmMove"/>
+								<circle cx="22" cy="38.5" r="2.4" class="pmDot"/>
+							</svg>
+							<p class="boxText">Paired with a player near your rating.</p>
+						</div>
 						<div class="clockGrid boxBottom">
 							<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0<small>Bullet</small></button>
 							<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2<small>Blitz</small></button>
@@ -121,6 +132,17 @@
 
 				<div class="box boxMaple" id="finished">
 					<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
+					<div class="markIntro">
+						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SCORE SHEET, THE LAST MOVE MARKED -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<rect x="14" y="8" width="36" height="48" rx="3" class="pmDark"/>
+							<path d="M25 14 V50" class="pmRule"/>
+							<path d="M19 18 H22 M29 18 H45 M19 26 H22 M29 26 H45 M19 34 H22 M29 34 H45" class="pmRule"/>
+							<path d="M29 42 H45" class="pmMove"/>
+							<circle cx="20.5" cy="42" r="2.4" class="pmDot"/>
+						</svg>
+						<p class="boxText">Your finished games, kept 25 days after the last move. Open one to review it.</p>
+					</div>
 					<p id="noFinished">Loading...</p>
 					<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
 					<div class="boxFoot" id="recentFoot" hidden>

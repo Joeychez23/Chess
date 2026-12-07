@@ -105,12 +105,14 @@ test("the notify buttons wrap their words inside a narrow rail", () => {
 	for (const re of [/max-width:\s*100%/, /white-space:\s*normal/]) { assert.ok(re.test(body), String(re)); }
 });
 
-test("the waiting line is one row: its text, then a gold arrow", () => {
+test("the waiting line is one row: Play a friend's mark, its text, then a gold arrow", () => {
 	const strip = find(".waitingLink", "").map(r => r.body).join("\n");
 	for (const re of [/flex-direction:\s*row/, /align-items:\s*center/, /text-decoration:\s*none/]) { assert.ok(re.test(strip), String(re)); }
 	assert.ok(find(".waitingLink .stripText", "").some(r => /flex:\s*1/.test(r.body) && /min-width:\s*0/.test(r.body)));
 	assert.ok(find(".waitingLink .spec", "").some(r => /overflow-wrap:\s*anywhere/.test(r.body)));
-	assert.ok(find(".waitingLink svg", "").some(r => /stroke:\s*var\(--gold\)/.test(r.body)));
+	assert.ok(find(".waitingLink > svg:last-child", "").some(r => /stroke:\s*var\(--gold\)/.test(r.body)));
+	assert.ok(find(".waitingLink .boxMark", "").some(r => /width:\s*48px/.test(r.body) && /height:\s*48px/.test(r.body)));
+	assert.ok(!all.some(r => r.selector == ".waitingLink svg"), "the arrow's gold stroke stays off the mark");
 	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
 });
 

@@ -359,10 +359,15 @@
 }
 
 /* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, DIFFICULTY, LENGTH & THEME, START GAUNTLET & UNLIMITED */
-.puzzleIntro {
+.puzzleIntro,
+.markIntro { /* A DRAWN MARK BESIDE A BOX'S FIRST LINE: PUZZLES' BOARD, PLAY ONLINE'S CLOCK, RECENT GAMES' SCORE SHEET... */
 	display: flex;
 	align-items: center;
 	gap: 16px;
+}
+
+.markIntro .boxText {
+	min-width: 0;
 }
 
 .puzzleCopy {
@@ -372,7 +377,10 @@
 	min-width: 0;
 }
 
-.puzzleMark {
+/* THE MARKS: A WALNUT TILE WITH A GOLD HAIRLINE, SHAPES IN MAPLE OVER WALNUT, ONE GOLD STROKE FOR WHAT MOVES & A MAPLE DOT WHERE IT
+   STARTS. THEME COLOURS ONLY, SO EVERY THEME RECOLOURS THEM. aria-hidden: THE HEADING & TEXT SAY WHAT EACH BOX IS */
+.puzzleMark,
+.boxMark {
 	flex: none;
 	width: 64px;
 	height: 64px;
@@ -404,6 +412,34 @@
 
 .pmDot {
 	fill: var(--maple);
+}
+
+.pmLight { /* A LIGHT PIECE, THE WHITE SIDE OF THE EVAL BAR */
+	fill: color-mix(in srgb, var(--maple) 78%, var(--walnut));
+}
+
+.pmFace { /* A CLOCK FACE */
+	fill: var(--walnut);
+	stroke: color-mix(in srgb, var(--maple) 30%, transparent);
+	stroke-width: 1.5;
+}
+
+.pmHand { /* THE STOPPED CLOCK'S HAND */
+	fill: none;
+	stroke: color-mix(in srgb, var(--maple) 60%, transparent);
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.pmRule { /* A SCORE SHEET'S LINES, THE EVAL GRAPH'S EVEN LINE */
+	fill: none;
+	stroke: color-mix(in srgb, var(--maple) 32%, transparent);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+}
+
+.pmHole { /* THE KEY'S RING */
+	fill: var(--walnut);
 }
 
 .puzzlePair { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME UNDER THEM; IN A TABLET'S 280px RAIL THEY STACK SO NEITHER CUTS ITS TEXT */
