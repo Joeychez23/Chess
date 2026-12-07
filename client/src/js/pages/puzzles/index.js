@@ -1,9 +1,10 @@
 /*
  *  index.js  --  chess frontend
  *	Puzzles Page (/puzzles, #135, #136, #137)
- *	Rated tactics puzzles from the Lichess puzzle database, for anyone. The server picks this page (server/controllers/pageController.js).
- *	Like the analysis page (pages/analysis/index.js): the board is gameplay/puzzle, the server checks every move & a signed in
- *	player's result changes their puzzle rating. ?theme= picks puzzles of one theme
+ *	Tactics puzzles from the Lichess puzzle database. The server picks this page (server/controllers/pageController.js). Like the
+ *	analysis page (pages/analysis/index.js): the board is gameplay/puzzle & the server checks every move. A signed in player's open
+ *	gauntlet opens first; otherwise unlimited, nothing recorded. ?mode=unlimited plays unlimited while a gauntlet waits, ?range=
+ *	& ?theme= pick its puzzles
  *
  */
 
@@ -14,13 +15,15 @@
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
+import "../../../css/gauntlet.css"; // THE GAUNTLET'S BOXES & RESULT CARD IN THE PANEL
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
-const { askPuzzle, preparePuzzle, startPuzzle, onPuzzleOver } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { preparePuzzle, startPuzzle, onPuzzleOver } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
+const { getGauntlet, getNextPuzzle } = require("../../gameplay/validate/index.js");
 const { panelOutOfRoom } = require("../../gameplay/movelist/index.js"); // NO ROOM BESIDE THE BOARD: A PHONE
 const { openMenuOn } = require("../../gameplay/menu/index.js"); // THE MENU ON ITS PUZZLE TAB
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -34,7 +37,10 @@ const optSettingsBtn = document.getElementById("optSettings");
 const optExitBtn = document.getElementById("optExit");
 
 const auth = new InternalAuth;
-const theme = new URLSearchParams(window.location.search).get("theme") || ""; // ONE OF LICHESS'S THEMES, THE SERVER CHECKS IT
+const params = new URLSearchParams(window.location.search);
+const theme = params.get("theme") || ""; // ONE OF LICHESS'S THEMES, THE SERVER CHECKS IT
+const range = params.get("range") || ""; // "1400-1600", THE SERVER CHECKS IT
+const unlimited = params.get("mode") === "unlimited"; // UNLIMITED EVEN WHILE A GAUNTLET WAITS
 const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 preloadImages();
@@ -45,7 +51,7 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
 // Window Load
 /* ---------------------------------------------------------------- */
 /**
- * @description Asks for a puzzle (a signed in player's open one first), then starts the board on it
+ * @description Asks for a signed in player's open gauntlet, else an unlimited puzzle, then starts the board on it
  */
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
@@ -53,10 +59,13 @@ window.addEventListener("load", async function () {
 	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup");
 	const playerId = sessionUser ? sessionUser.userId.split("auth0|")[1] : null;
 
-	const answer = await askPuzzle(CHESS_URL, theme); // AFTER THE SESSION CHECK: IT MAY HAVE REFRESHED THE SESSION
+	const open = sessionUser ? await getGauntlet(CHESS_URL) : null; // AFTER THE SESSION CHECK: IT MAY HAVE REFRESHED THE SESSION
+	const resume = open?.status == 200 && !open.serverError;
+	const answer = resume && !unlimited ? open : await getNextPuzzle(CHESS_URL, theme, range);
 	if (answer?.status != 200 || answer.serverError) { return refuse(t("No puzzle could be loaded. Try again later."), !!sessionUser); }
 
-	preparePuzzle(answer); // BEFORE startGame: IT DRAWS THE PUZZLE AT ONCE
+	if (answer === open) { preparePuzzle(answer, "gauntlet"); } // BEFORE startGame: IT DRAWS THE PUZZLE AT ONCE
+	else { preparePuzzle(answer, "unlimited", sessionUser ? open || {} : null); } // THE PANEL READS IT: A RESUME LINK, A LOST PUZZLE'S FORFEIT, OR WHY IT COULDN'T BE CHECKED
 	const loaded = await renderCanvas({
 		FREE_BOARD: true,
 		PUZZLE: true,

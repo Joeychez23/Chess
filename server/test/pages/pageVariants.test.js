@@ -19,7 +19,7 @@ describe("each page's site bar values in the webpack config", () => {
 		.filter((plugin) => plugin.constructor.name == "HtmlWebpackPlugin");
 	const options = (filename) => plugins.find((plugin) => plugin.userOptions.filename == filename).userOptions;
 	const expected = {
-		"home.html": [true, "home"], "guest.html": [false, "home"], "join.html": [true, null], "leaderboard.html": [true, "leaderboard"],
+		"home.html": [true, "home"], "guest.html": [false, "home"], "join.html": [true, null], "leaderboard.html": [true, "leaderboard"], "friends.html": [true, "friends"],
 		"live.html": [true, "live"], "experimental.html": [true, null], "profile.html": [true, null], "reports.html": [true, null], "settings.html": [true, "settings"],
 		"login.html": [false, "login"], "signup.html": [false, null], "privacy.html": [false, null], "terms.html": [false, null],
 		"licenses.html": [false, null], "unsubscribe.html": [false, null],

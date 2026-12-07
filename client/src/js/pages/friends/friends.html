@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" class="loadingPage"> <!-- loadingPage: THE LAST PAGE STAYS ON SCREEN UNTIL THIS PAGE IS DRAWN (showPage() REMOVES IT) -->
+
+<head>
+	<meta charset="UTF-8" />
+	<meta http-equiv="X-UA-Compatible" content=" IE=edge">
+	<link rel="icon" type="image/png" sizes="32x32" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-32.png" />
+	<link rel="icon" type="image/png" sizes="192x192" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-192.png" />
+	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
+	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
+	<meta name="theme-color" content="#0c2a1f" />
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
+	<title>Friends // Chess</title>
+	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
+		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
+		html.loadingPage::view-transition-group(*),
+		html.loadingPage::view-transition-old(*),
+		html.loadingPage::view-transition-new(*) { animation-play-state: paused; } /* THE LAST PAGE STAYS ON SCREEN UNTIL THIS PAGE IS DRAWN */
+		::view-transition-group(*) { animation-duration: 400ms; }
+		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
+			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
+		}
+		html { background-color: #0c2a1f; color: #ecd9b4; } /* THE PAGE'S GREEN & CREAM TEXT FROM THE FIRST PAINT, NOT BLACK ON WHITE */
+	</style>
+</head>
+
+<body id="body">
+	<%= siteBar({ signedIn, current }) %>
+	<nav id="menuContainer" aria-label="Menu">
+		<div id="resultDisplay">Friends</div>
+		<div id="menuButtonList">
+			<ul role="group" aria-label="On this page">
+				<li><a class="menuButton" href="#waiting">Waiting on you</a></li>
+				<li><a class="menuButton" href="#roster">Your friends</a></li>
+				<li><a class="menuButton" href="#challenge">Challenge</a></li>
+			</ul>
+			<ul role="group" aria-label="Account">
+				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
+				<li><button class="menuButton logoutBtn" type="button">Sign out</button></li>
+			</ul>
+			<ul role="group" aria-label="Legal" class="menuLegal">
+				<li><a class="menuButton" href="/privacy">Privacy</a></li>
+				<li><a class="menuButton" href="/terms">Terms</a></li>
+				<li><a class="menuButton" href="/licenses">Licenses</a></li>
+			</ul>
+			<%= siteMenuFoot({ signedIn }) %>
+		</div>
+	</nav>
+
+	<main class="page" id="content">
+		<div class="homeHead">
+			<div class="heroText">
+				<h1 class="title">Friends</h1>
+				<p class="lead">Who's around, and the games waiting on your answer.</p>
+			</div>
+			<div class="homeFacts">
+				<p class="spec" id="onlineFact" hidden></p> <!-- "3 OF 8 ONLINE" (friends.js), HIDDEN WITH NO FRIENDS -->
+				<p class="spec" id="waitingFact" hidden></p> <!-- "3 WAITING ON YOU" (index.js) -->
+			</div>
+		</div>
+
+		<!-- DOM ORDER IS THE PHONE ORDER: WAITING ON YOU, YOUR FRIENDS, CHALLENGE. FROM 1100px THE ROSTER TAKES THE MAIN COLUMN, THE OTHER TWO THE RAIL (friends.css) -->
+		<div class="friendsGrid">
+			<section class="box boxWalnut" id="waiting" aria-labelledby="waitingTitle" hidden> <!-- SHOWN WHILE AN INVITE, A REQUEST OR AN ACCEPT NOTE WAITS (syncWaiting, index.js) -->
+				<div class="boxHead"><h2 class="label" id="waitingTitle">Waiting on you</h2><span class="spec waitCount" id="waitCount"></span></div>
+				<div class="group" id="inviteGroup">
+					<div class="groupHead"><h3 class="spec">Game invites</h3><span class="spec" id="inviteCount"></span></div>
+					<ul class="inviteList" id="inviteList" aria-label="Invites you got" hidden></ul>
+				</div>
+				<div class="group" id="requestGroup">
+					<div class="groupHead"><h3 class="spec">Friend requests</h3><span class="spec" id="requestCount"></span></div>
+					<ul class="inviteList" id="friendRequests" aria-label="Friend requests you got" hidden></ul>
+				</div>
+				<p class="spec note" id="inviteNote" role="status"></p>
+			</section>
+
+			<section class="box boxBaize" id="roster" aria-labelledby="rosterTitle">
+				<div class="boxHead"><h2 class="label" id="rosterTitle">Your friends</h2><span class="spec" id="friendCount"></span></div>
+				<p id="noFriends">No friends yet. Add one by their username, and challenge them from here once they accept.</p>
+				<div class="group" id="onlineGroup">
+					<div class="groupHead"><h3 class="spec">Online</h3><span class="spec" id="onlineCount"></span></div>
+					<ul class="roster" id="onlineList" aria-label="Friends online" hidden></ul>
+				</div>
+				<div class="group" id="offlineGroup">
+					<div class="groupHead"><h3 class="spec">Offline</h3><span class="spec" id="offlineCount"></span></div>
+					<ul class="roster" id="offlineList" aria-label="Friends offline" hidden></ul>
+				</div>
+				<div class="rosterFoot boxBottom">
+					<div class="group" id="sentGroup">
+						<div class="groupHead"><h3 class="spec">Requests you sent</h3><span class="spec" id="sentCount"></span></div>
+						<ul class="inviteList" id="sentRequests" aria-label="Friend requests you sent" hidden></ul>
+					</div>
+					<form id="addFriendForm">
+						<div class="field">
+							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="addFriendName" placeholder="Their username" aria-label="Username of the friend to add">
+							<button class="btn btnCream" id="addFriendBtn" type="submit">Add friend</button>
+						</div>
+						<p class="spec note" id="friendNote" role="status"></p>
+					</form>
+				</div>
+			</section>
+
+			<section class="box boxWalnut" id="challenge" aria-labelledby="challengeTitle">
+				<div class="boxHead"><h2 class="label" id="challengeTitle">Challenge</h2></div>
+				<p class="boxText">Press Challenge beside a friend, or type any username. A challenge link works for anyone, friend or not.</p>
+				<figure class="boardPicture" hidden> <!-- showCurrentGame(challengeBox) DRAWS THE OPEN FRIEND GAME HERE -->
+					<canvas role="img" aria-label="The board of your current friend game"></canvas>
+					<figcaption class="spec"></figcaption>
+				</figure>
+				<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
+				<form id="muliplayerForm" class="friendForm field">
+					<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="enterMultiEmail" name="enterMultiEmail" placeholder="Their username" aria-label="Friend's username">
+					<select id="friendColor" aria-label="Your color">
+						<option value="alternate" selected>Alternate colors</option>
+						<option value="random">Random color</option>
+						<option value="w">Play white</option>
+						<option value="b">Play black</option>
+					</select>
+					<select id="friendTime" aria-label="Clock">
+						<option value="" selected>Clock: none</option>
+						<option value="60+0">Clock: 1+0 bullet</option>
+						<option value="180+2">Clock: 3+2 blitz</option>
+						<option value="300+0">Clock: 5+0 blitz</option>
+						<option value="600+0">Clock: 10+0 rapid</option>
+						<option value="900+10">Clock: 15+10 rapid</option>
+					</select>
+					<ul class="playerResults" id="playerResults" aria-label="Players found" hidden></ul>
+					<p class="spec note" id="playerSearchNote" role="status"></p>
+					<details class="moreSettings">
+						<summary>More settings</summary>
+						<div class="moreGrid field">
+							<select id="friendTakebacks" aria-label="Takebacks">
+								<option value="3" selected>Takebacks: up to 3</option>
+								<option value="0">Takebacks: off</option>
+							</select>
+							<select id="friendSpectators" aria-label="Spectators">
+								<option value="1" selected>Spectators: allowed</option>
+								<option value="0">Spectators: off</option>
+							</select>
+							<select id="friendDays" aria-label="Time per move">
+								<option value="" selected>Time per move: none</option>
+								<option value="1">Time per move: 1 day</option>
+								<option value="3">Time per move: 3 days</option>
+								<option value="7">Time per move: 7 days</option>
+							</select>
+							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="friendFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
+						</div>
+					</details>
+					<div class="friendActions">
+						<button class="btn btnCream" id="enterMultiSubmit" type="submit">Invite</button>
+						<button class="btn btnLine" id="createChallenge" type="button">Create challenge link</button>
+					</div>
+					<p class="spec note" id="multiNote" role="status"></p>
+				</form>
+				<div class="sentInvite" id="sentInvite" hidden>
+					<p class="spec" id="sentInviteText"></p>
+					<div class="field challengeLinkField" id="challengeLinkField" hidden>
+						<input type="text" readonly id="challengeLink" aria-label="Challenge link">
+						<button class="btn btnCream" id="copyChallenge" type="button">Copy link</button>
+					</div>
+					<button class="btn btnLine" id="cancelInvite" type="button">Cancel invite</button>
+				</div>
+			</section>
+		</div>
+	</main>
+</body>
+
+</html>

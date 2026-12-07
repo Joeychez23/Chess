@@ -709,8 +709,52 @@ button.explorerMove:focus-visible,
 }
 
 /* ---------------------------------------------------------------- */
-/* The Puzzle (gameplay/puzzle/index.js) */
+/* The Puzzle (gameplay/puzzle/index.js): a Gauntlet, its Card, or Unlimited & its Form. #puzzlePanel WRAPS ITS CHILDREN IN ROWS (style.css) */
 /* ---------------------------------------------------------------- */
+
+#gauntletHead,
+.gauntletCardHead { /* "Gauntlet", THE BOX COUNT OR Finished, THEN THE THEME & RANGE */
+	display: flex;
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 2px 12px;
+}
+
+#gauntletHead[hidden] { display: none; }
+
+#gauntletHead h3,
+.gauntletCardHead h3 {
+	margin: 0;
+	color: var(--maple-2);
+	font-family: var(--font-title);
+	font-size: 28px;
+	font-weight: 400;
+	letter-spacing: -0.01em;
+	line-height: 1;
+}
+
+#gauntletCount,
+#puzzlePanel #gauntletLine,
+.gauntletCardHead span { /* SMALL MONO CAPS. #gauntletLine: (2,0,0) OUTRANKS #puzzlePanel p (style.css) */
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+.gauntletCardHead span { color: var(--gold); }
+
+#gauntletBoxes { /* THE PANEL'S FIRST ROW, SO IT GOES WHERE THE PANEL GOES */
+	flex: 1 1 100%;
+	margin: 2px 0 8px;
+}
+
+#gauntletBoxes[hidden] { display: none; } /* gauntlet.css GIVES IT A display */
 
 #puzzleStatus { /* THE HEADLINE: YOUR MOVE, SOLVED, ... */
 	color: var(--maple-2);
@@ -720,24 +764,148 @@ button.explorerMove:focus-visible,
 	line-height: 1;
 }
 
-#puzzleInfo {
+#puzzleInfo,
+#gauntletShowNote,
+#gauntletKeep,
+#gauntletNote {
 	color: var(--muted);
 	font-family: var(--font-mono);
 	font-size: 12px;
 }
 
-#puzzleRating {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 4px 10px;
+#puzzleInfo:empty,
+#gauntletShowNote[hidden] { display: none; }
+
+#puzzleShow,
+#puzzleRetry,
+#puzzleNext,
+#puzzleStart,
+#gauntletSave,
+#gauntletFeature,
+#gauntletNew { /* SEE THE MOVE & RETRY SHARE A ROW; NEXT, START & NEW FILL ONE */
+	flex: 1 1 0;
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
 }
 
-#puzzlePanel #puzzleRating { margin-top: 6px; } /* OUTRANKS #puzzlePanel p (style.css) */
+#puzzleNext,
+#puzzleStart,
+#gauntletNew { flex-basis: 100%; }
 
-#puzzleRatingLabel,
-#puzzlePanel label { /* SECTION LABELS */
+#puzzlePanel #puzzleNext,
+#puzzlePanel #puzzleStart,
+#puzzlePanel #gauntletNew { /* THE MAIN ACTION: THE CREAM BUTTON. (2,0,0) OUTRANKS #puzzlePanel button (style.css) */
+	border-color: var(--maple);
+	background-color: var(--maple);
+	color: var(--walnut);
+}
+
+#puzzleShow[hidden],
+#puzzleRetry[hidden],
+#puzzleNext[hidden],
+#puzzleStart[hidden] { display: none; }
+
+#puzzlePanel #gauntletForfeit { /* QUIET: A TEXT BUTTON, BESIDE SEE THE MOVE OR THE LICHESS LINK */
+	padding: 0 4px;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	text-decoration: underline;
+	text-decoration-color: var(--line);
+	text-underline-offset: 5px;
+}
+
+#gauntletForfeit[hidden] { display: none; }
+
+#gauntletForfeit:not([hidden]) ~ #puzzleSource { margin-left: auto; } /* FORFEIT LEFT, THE LINK RIGHT */
+
+#puzzlePanel button:disabled { cursor: default; opacity: 0.6; }
+
+/* The result card */
+#gauntletCard {
+	display: flex;
 	flex: 1 1 100%;
+	flex-direction: column;
+	gap: 12px;
+}
+
+#gauntletCard[hidden] { display: none; }
+
+.gauntletCardActs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+#gauntletResult:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+/* The mode tabs & the form */
+#puzzleMode {
+	display: flex;
+	flex: 1 1 100%;
+	gap: 4px;
+	margin-top: 10px;
+	padding: 4px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+
+#puzzleMode[hidden] { display: none; }
+
+#puzzlePanel #puzzleMode button { /* (2,0,1) OUTRANKS #puzzlePanel button (style.css) */
+	flex: 1 1 0;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+#puzzlePanel #puzzleMode button[aria-selected="true"] {
+	background-color: var(--walnut-3);
+	color: var(--maple-2);
+	box-shadow: inset 0 -2px 0 var(--gold);
+}
+
+#puzzleMode button[hidden] { display: none; }
+
+#puzzleForm {
+	display: flex;
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+#puzzleForm[hidden] { display: none; }
+
+.puzzleField { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME BELOW */
+	display: flex;
+	flex: 1 1 120px;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.puzzleThemeField { flex-basis: 100%; }
+
+.puzzleField:has(select[hidden]) { display: none; } /* LENGTH: GAUNTLET ONLY */
+
+.puzzleField > span { /* SECTION LABELS */
 	color: var(--muted);
 	font-family: var(--font-label);
 	font-size: 11px;
@@ -747,60 +915,59 @@ button.explorerMove:focus-visible,
 	text-transform: uppercase;
 }
 
-#puzzlePanel label { margin-top: 8px; }
-
-#puzzleRatingValue {
+#puzzleForm select {
+	min-height: 48px;
+	padding: 0 10px;
+	border: 1px solid color-mix(in srgb, var(--maple) 28%, transparent);
+	border-radius: 12px;
+	background-color: var(--walnut-2);
 	color: var(--maple-2);
 	font-family: var(--font-mono);
-	font-size: 28px;
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-	letter-spacing: -0.02em;
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
 }
 
-#puzzleRatingLabel[hidden] ~ #puzzleRatingValue { /* A GUEST: SOLVED & FAILED COUNTS, NOT A RATING */
-	font-size: 13px;
-	font-weight: 400;
-	letter-spacing: normal;
-}
-
-#puzzleRatingChange { /* THE CHANGE BESIDE THE NUMBER, IN GOLD */
-	color: var(--gold);
-	font-family: var(--font-mono);
-	font-size: 13px;
-	font-style: normal;
-	font-weight: 600;
-}
-
-#puzzleShow,
-#puzzleNext { /* SIDE BY SIDE */
-	flex: 1 1 0;
-	font-size: 12px;
+#gauntletSignIn,
+#gauntletResume { /* TEXT LINKS UNDER THE FORM */
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 11px;
 	font-stretch: 112%;
-	letter-spacing: 0.03em;
+	font-weight: 700;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
+	text-decoration: underline;
+	text-decoration-color: var(--gold);
+	text-underline-offset: 5px;
 }
 
-#puzzlePanel #puzzleNext { /* THE MAIN ACTION: THE CREAM BUTTON. (2,0,0) OUTRANKS #puzzlePanel button (style.css) */
-	border-color: var(--maple);
-	background-color: var(--maple);
-	color: var(--walnut);
-}
+#gauntletSignIn[hidden],
+#gauntletResume[hidden] { display: none; }
 
-#puzzleShow[hidden],
-#puzzleNext[hidden] { display: none; }
-
-#puzzleTheme {
-	flex: 1 1 100%;
-	font-family: var(--font-mono);
+#puzzleForm select:focus-visible,
+#gauntletSignIn:focus-visible,
+#gauntletResume:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
 }
 
 @media (hover: hover) {
-	#puzzleShow:hover { border-color: var(--gold); }
-	#puzzlePanel #puzzleNext:hover {
+	#puzzleShow:hover,
+	#puzzleRetry:hover,
+	#gauntletSave:hover:enabled,
+	#gauntletFeature:hover:enabled { border-color: var(--gold); }
+	#puzzlePanel #puzzleNext:hover,
+	#puzzlePanel #puzzleStart:hover:enabled,
+	#puzzlePanel #gauntletNew:hover {
 		background-color: var(--maple-2);
 		color: var(--walnut); /* NEVER CREAM ON CREAM */
 	}
+	#puzzlePanel #gauntletForfeit:hover,
+	#puzzlePanel #puzzleMode button:hover,
+	#gauntletSignIn:hover,
+	#gauntletResume:hover { color: var(--maple-2); }
 }
 
 /* ---------------------------------------------------------------- */

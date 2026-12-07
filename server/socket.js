@@ -461,7 +461,7 @@ function tellTimeout(gameData) {
 // Is Online
 /* ---------------------------------------------------------------- */
 /**
- * @description Whether a player has a socket open: on Home or in a friend game. There's one server process, so its rooms are everyone's
+ * @description Whether a player has a socket open: on Home, Friends or in a friend game. There's one server process, so its rooms are everyone's
  * @param  {[string]} playerId [auth0 user id without "auth0|"]
  * @return {[boolean]} online
  */

@@ -1,5 +1,5 @@
-// PLAY A FRIEND'S CLOCK: THE TIME CONTROL PICKED ON HOME GOES OUT WITH THE INVITE & THE CHALLENGE LINK (TAKEBACKS OFF, NO TIME PER MOVE),
-// & A TIMED GAME'S START SETTINGS SAY IT. HOME NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (AS homeChallenge.test.js DOES)
+// THE CHALLENGE FORM'S CLOCK: THE TIME CONTROL PICKED ON /friends GOES OUT WITH THE INVITE & THE CHALLENGE LINK (TAKEBACKS OFF, NO TIME PER MOVE),
+// & A TIMED GAME'S START SETTINGS SAY IT. THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (friendsMarkup.test.js CHECKS THE SELECT'S OPTIONS)
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,8 +9,8 @@ const { initMultiplayerGame, createChallenge } = require("../../src/js/gameplay/
 
 const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
 const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
-const invites = src("home/invites.js");
-const readTimeSelect = (value) => new Function("value", body(invites, "readTimeSelect"))(value);
+const invites = src("friends/invites.js");
+const { readTimeSelect } = require("../../src/js/pages/utils/timeSelect.js"); // SHARED WITH HOME'S PLAY ONLINE
 const friendLimits = (time, takebacks, days) => new Function("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", "readTimeSelect", body(invites, "friendLimits"))({ value: time }, { value: takebacks }, { value: days }, readTimeSelect);
 const en = makeI18n({ lang: "en", words: {} });
 const colorText = (color, params) => new Function("playerColor", "startParams", "t", "tn", body(src("utils/index.js"), "colorText"))(color, params, en.t, en.tn);
@@ -59,12 +59,8 @@ test("picking a clock disables Time per move and Takebacks, none enables them", 
 	time.value = "";
 	change();
 	assert.deepEqual([takebacks.disabled, days.disabled], [false, false]);
-	assert.match(src("home/index.js"), /friendTimeSelect\.addEventListener\("change", handleTimeChange\)/);
-	const html = src("home/home.html");
-	assert.match(html, /<select id="friendTime" aria-label="Clock">[\s\S]*<select id="friendDays"/);
-	for (const [value, text] of [["", "Clock: none"], ["60+0", "Clock: 1+0 bullet"], ["180+2", "Clock: 3+2 blitz"], ["300+0", "Clock: 5+0 blitz"], ["600+0", "Clock: 10+0 rapid"], ["900+10", "Clock: 15+10 rapid"]]) {
-		assert.ok(html.includes(`<option value="${value}"${value ? "" : " selected"}>${text}</option>`), text);
-	}
+	assert.match(src("friends/index.js"), /friendTimeSelect\.addEventListener\("change", handleTimeChange\);[^\n]*\nhandleTimeChange\(\);/, "wired, & run once for a form the browser restored");
+	assert.doesNotMatch(invites, /function readTimeSelect/, "moved to utils/timeSelect.js");
 });
 
 test("colorText shows the time control", () => {

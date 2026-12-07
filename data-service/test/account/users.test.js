@@ -72,6 +72,16 @@ describe("GET /users/me", () => {
 		assert.deepEqual(JSON.parse(peek("user_db", "alice").open_games.S), ["game1", "game2"]); // THE PRUNED LIST IS SAVED
 	});
 
+	test("a user's open game list carries each game's board and piece facing", async () => {
+		await db.initializeGame("game1", "alice", "CHESS_AI", 3, { start_params: { color: "w" } });
+		const stored = peek("chess_db", "game1");
+		const [game] = (await call("GET", "/users/me?games=true", { as: alice })).user_data.open_game_list;
+		for (const field of ["game_board", "w_knight", "b_knight", "w_piece", "b_piece"]) {
+			assert.ok(stored[field]?.S, `${field} seeded`);
+			assert.equal(game[field], stored[field].S, field); // HOME DRAWS THE BOARD FROM THESE
+		}
+	});
+
 	test("guests have no row, and nobody is refused", async () => {
 		await refused([], "GET", "/users/me", { guest: "guest1" }, 403);
 		await refused([], "GET", "/users/me", {}, 401);
@@ -280,14 +290,17 @@ describe("POST /users/me/delete", () => {
 		assert.equal(peek("chess_db", "game1").white_player_id.S, "bob"); // BOB'S GAME STAYS
 	});
 
-	test("their puzzle attempts go with the row, nobody else's and no puzzle", async () => {
+	test("their puzzle attempts and gauntlet cards go with the row, nobody else's and no puzzle", async () => {
 		const connection = new DynamoDB({});
 		const put = (pk, sk) => connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: pk }, sk: { S: sk }, at: { N: "1" } } });
 		await put("u#alice", "abcd1"); await put("u#alice", "abcd2"); await put("u#bob", "abcd1"); await put("p#abcd1", "p");
+		await put("u#alice", "a#abcd3"); await put("u#alice", "g#1765000000000#0a1b2c3d");
 		await call("GET", "/users/me", { as: alice });
 		assert.equal((await call("POST", "/users/me/delete", { as: alice })).status, 200);
 		assert.equal(peek("puzzle_db", "u#alice/abcd1"), undefined);
 		assert.equal(peek("puzzle_db", "u#alice/abcd2"), undefined);
+		assert.equal(peek("puzzle_db", "u#alice/a#abcd3"), undefined);
+		assert.equal(peek("puzzle_db", "u#alice/g#1765000000000#0a1b2c3d"), undefined);
 		assert.ok(peek("puzzle_db", "u#bob/abcd1"));
 		assert.ok(peek("puzzle_db", "p#abcd1/p"));
 	});

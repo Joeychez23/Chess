@@ -26,6 +26,26 @@ test("the guest home uses Home's grid, with the ways to play before the sign in 
 	assert.ok(script.indexOf("of THEMES)") < script.indexOf("startDropdowns();"), "the theme list is filled before its dropdown is built");
 });
 
+test("the guest Puzzles box is a plain GET to /puzzles with a range, a theme and Start, and says nothing of a rating", () => {
+	const box = /<div class="box boxBaize" id="puzzlesBox">[\s\S]*?<\/form>/.exec(guest)[0];
+	const form = /<form [^>]*id="puzzleStart"[^>]*>/.exec(box)[0];
+	assert.match(form, /action="\/puzzles"/);
+	assert.doesNotMatch(form, /method="post"/i);
+	assert.match(form, /class="[^"]*\bfieldStack\b/);
+	assert.match(box, /<select id="puzzleRange" name="range"/);
+	assert.match(box, /<select id="puzzleTheme" name="theme"/);
+	assert.match(box, /<button class="btn btnCream" type="submit">Start<\/button>/);
+	assert.match(box, /Find the best move\. Puzzles from Lichess\./);
+	assert.doesNotMatch(box.replace(/<svg[\s\S]*?<\/svg>/, ""), /rating|rated/i);
+	const head = /<div class="homeFacts">[\s\S]*?<\/div>/.exec(guest)[0];
+	assert.match(head, />Puzzles: no account needed</);
+	assert.match(guest, /<span>Puzzle gauntlets<\/span><span class="spec">Keep your best runs<\/span>/);
+	assert.doesNotMatch(guest, /A puzzle rating|Every solve counts|not rated|aren't rated/);
+	const script = src("pages/guest/index.js");
+	assert.doesNotMatch(script, /puzzleStack/);
+	assert.ok(script.indexOf("fillRangeSelect(") > 0 && script.indexOf("fillRangeSelect(") < script.indexOf("startDropdowns();"), "the range list is filled before its dropdown is built");
+});
+
 test("each guest clock signs in and comes back to Home with one of Home's clocks", () => {
 	const homeTimes = [...home.matchAll(/class="btn btnCream onlineTime" type="button" data-time="([^"]+)"/g)].map((m) => m[1]);
 	const links = [...guest.matchAll(/<a class="btn btnCream onlineTime" href="([^"]+)">([^<]+)<small>/g)];

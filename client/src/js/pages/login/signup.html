@@ -9,6 +9,7 @@
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
 	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

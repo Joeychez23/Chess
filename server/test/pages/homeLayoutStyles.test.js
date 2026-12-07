@@ -1,6 +1,6 @@
 /*
  *  homeLayoutStyles.test.js  --  chess server tests
- *	Home's layout (client/src/css/homeLayout.css): one column on phones & tablets, from 1100px the main column & two rail blocks beside it
+ *	Home's layout (client/src/css/homeLayout.css): one column on phones, from 800px (tablets up) the main column & two rail blocks beside it
  *
  */
 
@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const css = fs.readFileSync(path.join(__dirname, "../../../client/src/css/homeLayout.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const WIDE = "@media (min-width: 1100px)";
+const WIDE = "@media (min-width: 800px)";
 
 /** Every rule's body for a selector list that contains `selector` exactly, in `text` */
 function rules(text, selector) {
@@ -47,20 +47,20 @@ function topLevel() {
 const has = (bodies, re) => bodies.some((body) => re.test(body));
 const wide = mediaBlocks(WIDE).join("\n");
 
-test("the grid is one column below 1100px", () => {
+test("the grid is one column below 800px", () => {
 	assert.ok(has(rules(topLevel(), ".homeGrid"), /grid-template-columns:\s*minmax\(0, 1fr\);/));
 	const queries = [...new Set([...css.matchAll(/@media[^{]*/g)].map((m) => m[0].trim()))];
 	const changing = queries.filter((q) => mediaBlocks(q).some((block) => has(rules(block, ".homeGrid"), /grid-template-columns/)));
-	assert.deepEqual(changing, [WIDE], "only 1100px changes the grid's columns");
+	assert.deepEqual(changing, [WIDE], "only 800px changes the grid's columns");
 });
 
-test("from 1100px the grid is the main column & a rail of 320 to 440px, in two rows", () => {
+test("from 800px the grid is the main column & a rail of 280 to 440px, in two rows", () => {
 	const grid = rules(wide, ".homeGrid");
-	assert.ok(has(grid, /grid-template-columns:\s*minmax\(0, 1fr\) clamp\(320px, 26vw, 440px\);/));
+	assert.ok(has(grid, /grid-template-columns:\s*minmax\(0, 1fr\) clamp\(280px, 28vw, 440px\);/));
 	assert.ok(has(grid, /grid-template-rows:\s*auto 1fr;/));
 });
 
-test("from 1100px the main column spans both rows & the rail blocks stack in column 2", () => {
+test("from 800px the main column spans both rows & the rail blocks stack in column 2", () => {
 	const main = rules(wide, ".homeMain");
 	assert.ok(has(main, /grid-column:\s*1;/) && has(main, /grid-row:\s*1 \/ span 2;/));
 	const top = rules(wide, ".homeRailTop");

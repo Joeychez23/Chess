@@ -151,21 +151,23 @@ function createPuzzleBoard({ game, playMoveSound, refreshData, setMoves, showPos
 			game.opposingMove = false;
 			best = answer.best;
 			const noBest = best ? {} : { noBest: true }; // A GUEST ISN'T SENT THE MOVE
-			if (failed) { return onState({ kind: "failed", ...noBest }); } // ONLY THE FIRST WRONG MOVE IS COUNTED
-			failed = true;
-			return onState({ kind: "failed", rating: answer.rating, ...noBest });
+			failed = true; // A LATER SOLVE SAYS "Puzzle finished"
+			return onState({ kind: "failed", ...noBest });
 		}
 		best = null;
 		if (reply) { return opponentMove(answer.reply); }
-		onState(failed ? { kind: "solved", failed: true } : { kind: "solved", rating: answer.rating });
+		onState(failed ? { kind: "solved", failed: true } : { kind: "solved" });
 	}
 
 	/**
-	 * @description Plays the listed move after a wrong one, as the player's move
+	 * @description Plays the right move as the player's: the solution's move for the position on the board, else the one listed after a wrong move
+	 * @param  {[array]} solution [optional, the puzzle's moves (UCI), the opponent's first move at 0]
 	 */
-	function showBest() {
-		if (!best || game.opposingMove) { return; }
-		play(fromUci(best));
+	function showBest(solution) {
+		const uci = solution ? solution[line.index] : best;
+		if (!uci || game.opposingMove) { return; }
+		failed = true; // A SHOWN MOVE ISN'T THE PLAYER'S SOLVE: THE END READS "Puzzle finished"
+		play(fromUci(uci));
 	}
 
 	return { preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, showBest };

@@ -9,6 +9,7 @@
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
 	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -148,8 +149,8 @@
 			</div>
 			<div class="box boxMaple" id="friendsBox">
 				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 07</span></div>
-				<p class="boxText">Add friends, answer their requests and challenge them from the Friends box on Home.</p>
-				<a class="btn btnLine boxBottom" href="/#friends">Go to Friends</a>
+				<p class="boxText">Add friends, answer their requests and challenge them on the Friends page.</p>
+				<a class="btn btnLine boxBottom" href="/friends">Go to Friends</a>
 			</div>
 			<div class="box boxBaize" id="blockedBox">
 				<div class="boxHead"><h2 class="label">Blocked players</h2><span class="spec">No. 08</span></div>

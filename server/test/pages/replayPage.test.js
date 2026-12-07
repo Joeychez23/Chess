@@ -1,7 +1,7 @@
 /*
  *  replayPage.test.js  --  chess server tests
  *	The replay page (/replay/:gameId, #100): real requests through the page routes & the data service. A finished game gets the play page
- *	(its board opens read-only), a game still going goes to its live board, an invite goes Home & signed out players sign in first
+ *	(its board opens read-only), a game still going goes to its live board, an invite goes to /friends & signed out players sign in first
  *
  */
 
@@ -29,7 +29,7 @@ describe("the replay page", () => {
 		assert.equal((await page(url)).location, `/api/auth/resume?returnTo=${encodeURIComponent(url)}`);
 	});
 
-	test("an open game goes to its live board, an invite Home, a finished game gets the play page", async () => {
+	test("an open game goes to its live board, an invite /friends, a finished game gets the play page", async () => {
 		const [alice, bob] = [player("alice"), player("bob")];
 		const open = await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w", ai_level: 3 } });
 		assert.equal((await page(`/replay/${open.game_id}`, { as: alice })).location, `/play/${open.game_id}`);
@@ -37,7 +37,7 @@ describe("the replay page", () => {
 		await page(`/replay/${open.game_id}`, { as: alice });
 		assert.equal(sentPage, "play.html");
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
-		assert.equal((await page(`/replay/${invite.game_id}`, { as: bob })).location, "/");
+		assert.equal((await page(`/replay/${invite.game_id}`, { as: bob })).location, "/friends");
 	});
 
 	test("a game that isn't found still gets the play page, it says so itself", async () => {

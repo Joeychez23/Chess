@@ -196,12 +196,12 @@ describe("the page a link opens", () => {
 		assert.equal((await page(url)).location, `/api/auth/resume?returnTo=${encodeURIComponent(url)}`);
 	});
 
-	test("the join screen for anyone else, Home for its creator, the board once it's theirs", async () => {
+	test("the join screen for anyone else, Friends for its creator, the board once it's theirs", async () => {
 		const [alice, bob, carol] = [player("alice"), player("bob"), player("carol")];
 		const link = await makeLink(alice);
 		const url = `/play/${link.game_id}`;
 
-		assert.equal((await page(url, { as: alice })).location, "/");
+		assert.equal((await page(url, { as: alice })).location, "/friends");
 		assert.equal(sentPage, null);
 		await page(url, { as: bob });
 		assert.equal(sentPage, "join.html");
@@ -217,10 +217,10 @@ describe("the page a link opens", () => {
 		assert.equal(sentPage, "join.html");
 	});
 
-	test("an ordinary invite still goes Home, and someone else's game is still the play page", async () => {
+	test("an ordinary invite goes to Friends, and someone else's game is still the play page", async () => {
 		const [alice, bob, carol] = [player("alice"), player("bob"), player("carol")];
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
-		assert.equal((await page(`/play/${invite.game_id}`, { as: bob })).location, "/");
+		assert.equal((await page(`/play/${invite.game_id}`, { as: bob })).location, "/friends");
 		await page(`/play/${invite.game_id}`, { as: carol });
 		assert.equal(sentPage, "play.html");
 	});

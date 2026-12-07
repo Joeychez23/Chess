@@ -1,0 +1,124 @@
+/* ---------------------------------------------------------------- */
+/* Friends (/friends), after home.css & homeLayout.css: what's waiting on you, the roster, and the challenge form.
+   PHONE ORDER IS THE DOM ORDER: WAITING ON YOU, FRIENDS, CHALLENGE. FROM 1100px THE ROSTER TAKES THE MAIN COLUMN, THE OTHER TWO THE RAIL */
+/* ---------------------------------------------------------------- */
+
+.friendsGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+.friendsGrid .box {
+	min-height: 0; /* home.css GIVES BOXES 190px FROM 900px */
+	scroll-margin-top: 16px;
+}
+
+@media (min-width: 1100px) {
+	.friendsGrid {
+		grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 460px);
+		grid-template-rows: auto 1fr;
+		gap: 16px;
+	}
+	#roster { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+	#challenge .friendForm { grid-template-columns: minmax(0, 1fr); } /* THE RAIL IS NARROW: ONE FIELD PER ROW (homeLayout.css PUTS THREE IN A ROW FROM 700px) */
+	#waiting { grid-column: 2; grid-row: 1; }
+	#challenge { grid-column: 2; grid-row: 2; align-self: start; }
+	.friendsGrid:not(:has(#waiting:not([hidden]))) #challenge { grid-row: 1 / span 2; } /* NOTHING WAITING: NO EMPTY ROW ABOVE IT */
+}
+
+/* A SMALL MONO HEADING OVER EACH GROUP OF ROWS: "GAMES 2", "ONLINE 3" */
+.groupHead {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
+
+.group + .group { margin-top: 14px; }
+
+.group:has(> ul[hidden]) { display: none; } /* AN EMPTY LIST TAKES ITS HEADING WITH IT (friends.js HIDES THE LIST) */
+
+.waitCount { color: var(--gold); } /* A STATE WORD: GOLD IS FOR STATE (DESIGN.md, THE TRIM RULE) */
+
+body:has(#waiting[hidden]) #menuButtonList li:has(> a[href="#waiting"]) { display: none; } /* THE MENU DOESN'T LINK TO A HIDDEN BOX */
+
+#challenge .boardPicture { max-width: 320px; } /* AS homeLayout.css CAPS #friendBox: THE CANVAS IS width: 100%, UNCAPPED IT FILLS THE BOX BELOW 1100px */
+
+#waiting .inviteList,
+.rosterFoot .inviteList { padding-top: 10px; }
+
+/* ---------------------------------------------------------------- */
+/* The roster: names in the serif, online first */
+/* ---------------------------------------------------------------- */
+
+#roster { container-type: inline-size; }
+
+.roster {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: 32px;
+	list-style: none;
+}
+
+@container (min-width: 680px) {
+	.roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.roster li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 72px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.roster .who {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.roster .who a {
+	display: flex;
+	align-self: flex-start;
+	align-items: center;
+	max-width: 100%;
+	min-height: 44px;
+	margin-block: -6px; /* A 44px TARGET THAT DOESN'T MAKE THE ROW TALLER */
+	color: var(--maple);
+	text-decoration: none;
+	font-family: var(--font-title);
+	font-size: 26px;
+	line-height: 1.05;
+	overflow-wrap: anywhere; /* A LONG USERNAME WRAPS INSTEAD OF WIDENING THE PAGE */
+	text-decoration-color: color-mix(in srgb, var(--gold) 70%, transparent);
+	text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+	.roster .who a:hover { text-decoration-line: underline; }
+}
+
+.roster .who .spec { color: var(--maple); pointer-events: none; }
+
+.offline .who a { color: color-mix(in srgb, var(--maple) 72%, var(--baize-2)); } /* QUIETER, ABOUT 5:1 ON baize-2 */
+.offline .who .spec { color: color-mix(in srgb, var(--maple) 80%, var(--baize-2)); }
+
+.roster .btn {
+	min-height: 44px; /* DESIGN.md: 44px TOUCH TARGETS */
+	padding: 0 14px;
+}
+
+.rosterFoot {
+	display: grid;
+	gap: 14px;
+	padding-top: 6px;
+}
+
+.rosterFoot .inviteList li { background-color: color-mix(in srgb, var(--baize) 50%, transparent); } /* home.css's DARK ROW, A SHADE LIGHTER ON THE GREEN BOX */

@@ -1,7 +1,7 @@
 /*
  *  sidePanelMarkup.test.js  --  chess frontend tests
  *	The side panel's markup in play.html (#moveList): its children in order, the hidden title & opening head, the engine lines' score
- *	& moves spans, the game review inside it (not over the board), the depth meter, the puzzle rating's parts, the FEN or PGN fold out of the analysis panel & their Spanish
+ *	& moves spans, the game review inside it (not over the board), the depth meter, the puzzle panel's gauntlet & unlimited controls, the FEN or PGN fold out of the analysis panel & their Spanish
  *
  */
 
@@ -56,12 +56,28 @@ test("Max depth is a 10 to 30 slider in steps of 1, its meter in the rail and it
 	assert.ok(!panel.includes("No limit"));
 });
 
-test("the puzzle rating has a hidden label, a value and a change, read out together", () => {
-	assert.ok(panel.includes('<p id="puzzleRating" aria-live="polite" aria-atomic="true"><span id="puzzleRatingLabel" hidden>Your puzzle rating</span> <b id="puzzleRatingValue"></b> <em id="puzzleRatingChange"></em></p>'));
+test("the puzzle panel holds the gauntlet and unlimited controls, and no rating", () => {
+	const puzzle = block("section", "puzzlePanel");
+	const ids = ["gauntletHead", "gauntletCount", "gauntletLine", "gauntletBoxes", "puzzleStatus", "puzzleInfo", "puzzleShow", "puzzleRetry", "puzzleNext",
+		"gauntletForfeit", "puzzleSource", "gauntletCard", "gauntletKeep", "gauntletSave", "gauntletFeature", "gauntletNew", "puzzleMode", "modeGauntlet",
+		"modeUnlimited", "puzzleForm", "puzzleRange", "puzzleLength", "puzzleTheme", "puzzleStart", "gauntletSignIn", "gauntletResume", "gauntletNote"];
+	for (const id of ids) { assert.match(puzzle, new RegExp(`id="${id}"`), id); }
+	assert.doesNotMatch(play, /id="puzzleRating/);
+	assert.ok(puzzle.indexOf('id="gauntletBoxes"') < puzzle.indexOf('id="puzzleStatus"'), "the boxes come first");
+	assert.match(tagOf("gauntletBoxes"), /^<ol /);
+	assert.match(tagOf("puzzleMode"), /role="tablist"/);
+	assert.match(tagOf("modeGauntlet"), /role="tab"/);
+	assert.match(tagOf("gauntletNote"), /role="status"/);
+	assert.match(tagOf("puzzleForm"), /^<form /);
+	assert.match(tagOf("puzzleForm"), /role="tabpanel"/);
+	assert.match(tagOf("puzzleForm"), /aria-labelledby="mode(Gauntlet|Unlimited)"/);
+	const forms = [...puzzle.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]);
+	assert.ok(!forms.some((form) => form.includes('id="gauntletForfeit"')), "Forfeit is not in a form");
 });
 
 test("the new words have Spanish", () => {
-	assert.equal(game["Your puzzle rating"], "Tu puntuación de problemas");
+	assert.equal(game["Your puzzle rating"], undefined, "the rating's label is gone");
 	assert.equal(game["Puzzle rating"], undefined, "the old label's key is gone");
+	assert.equal(game["Resume gauntlet"], "Seguir la serie");
 	assert.equal(game["Load FEN or PGN"], "Cargar FEN o PGN");
 });

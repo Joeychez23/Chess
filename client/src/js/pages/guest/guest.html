@@ -9,6 +9,7 @@
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
 	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<meta name="description" content="A 3D-rendered chess board in your browser. Play the AI as a guest, or sign in to play a friend." />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,11 +55,11 @@
 			</div>
 			<div class="homeFacts">
 				<p class="spec">Playing as a guest</p>
-				<p class="spec">Puzzles: checked, not rated</p>
+				<p class="spec">Puzzles: no account needed</p>
 			</div>
 		</div>
 
-		<!-- HOME'S GRID (homeLayout.css). THE SIGN IN RAIL COMES AFTER THE WAYS TO PLAY IN THE DOM, SO A PHONE SHOWS PLAY THE AI FIRST; FROM 1100px IT SITS IN COLUMN 2 LIKE HOME'S -->
+		<!-- HOME'S GRID (homeLayout.css). THE SIGN IN RAIL COMES AFTER THE WAYS TO PLAY IN THE DOM, SO A PHONE SHOWS PLAY THE AI FIRST; FROM 800px IT SITS IN COLUMN 2 LIKE HOME'S -->
 		<div class="homeGrid">
 			<div class="homeMain">
 				<section class="playRow" aria-label="New game">
@@ -89,7 +90,18 @@
 					</div>
 					<div class="box boxWalnut" id="onlineBox">
 						<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 02</span></div>
-						<p class="boxText">Paired with a player near your rating. Pick a clock and sign in: the search starts as soon as you're back.</p>
+						<div class="markIntro">
+							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A CHESS CLOCK, THE LEFT SIDE RUNNING -->
+								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+								<rect x="14" y="17" width="12" height="7" rx="2" class="pmDark"/><rect x="38" y="21" width="12" height="3" rx="1.5" class="pmDark"/>
+								<rect x="8" y="24" width="48" height="29" rx="5" class="pmDark"/>
+								<circle cx="22" cy="38.5" r="9" class="pmFace"/><circle cx="42" cy="38.5" r="9" class="pmFace"/>
+								<path d="M42 38.5 L46.5 35" class="pmHand"/>
+								<path d="M22 38.5 L22 30.5" class="pmMove"/>
+								<circle cx="22" cy="38.5" r="2.4" class="pmDot"/>
+							</svg>
+							<p class="boxText">Paired with a player near your rating. Pick a clock and sign in: the search starts as soon as you're back.</p>
+						</div>
 						<div class="clockGrid boxBottom"> <!-- returnTo=/?online=60%2B0: HOME SEARCHES THAT CLOCK ONCE SIGNED IN (home/online.js onlineTime) -->
 							<a class="btn btnCream onlineTime" href="/login?returnTo=%2F%3Fonline%3D60%252B0">1+0<small>Bullet</small></a>
 							<a class="btn btnCream onlineTime" href="/login?returnTo=%2F%3Fonline%3D180%252B2">3+2<small>Blitz</small></a>
@@ -100,7 +112,17 @@
 					</div>
 					<div class="box boxWalnut" id="friendBox">
 						<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 03</span></div>
-						<p class="boxText">Sign in, then search for their username or make a challenge link to send them. Once they accept, each move shows up on both boards.</p>
+						<div class="markIntro">
+							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- TWO PAWNS, A MOVE PASSING BETWEEN THEM -->
+								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+								<circle cx="19" cy="29" r="5" class="pmLight"/><path d="M15 35 H23 L25 45 H28 V51 H10 V45 H13 Z" class="pmLight"/>
+								<circle cx="45" cy="29" r="5" class="pmDark"/><path d="M41 35 H49 L51 45 H54 V51 H36 V45 H39 Z" class="pmDark"/>
+								<path d="M19 19 Q32 6 45 19" class="pmMove"/>
+								<path d="M40 17.6 L45 19 L45.6 13.9" class="pmMove"/>
+								<circle cx="19" cy="19" r="3.2" class="pmDot"/>
+							</svg>
+							<p class="boxText">Sign in, then search for their username or make a challenge link to send them. Once they accept, each move shows up on both boards.</p>
+						</div>
 						<div class="friendActions boxBottom">
 							<a class="btn btnLine" href="/login">Sign in to invite</a>
 						</div>
@@ -109,7 +131,17 @@
 
 				<div class="box boxMaple" id="finished">
 					<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
-					<p class="boxText">Finished games show up here once you sign in. They stay on your account for 25 days after the last move, and open on any device for review.</p>
+					<div class="markIntro">
+						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SCORE SHEET, THE LAST MOVE MARKED -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<rect x="14" y="8" width="36" height="48" rx="3" class="pmDark"/>
+							<path d="M25 14 V50" class="pmRule"/>
+							<path d="M19 18 H22 M29 18 H45 M19 26 H22 M29 26 H45 M19 34 H22 M29 34 H45" class="pmRule"/>
+							<path d="M29 42 H45" class="pmMove"/>
+							<circle cx="20.5" cy="42" r="2.4" class="pmDot"/>
+						</svg>
+						<p class="boxText">Finished games show up here once you sign in. They stay on your account for 25 days after the last move, and open on any device for review.</p>
+					</div>
 					<div class="boxBottom"><a class="btn btnLine" href="/login">Sign in to keep games</a></div>
 				</div>
 			</div>
@@ -117,12 +149,21 @@
 			<div class="homeRailTop">
 				<div class="box boxMaple" id="signInBox">
 					<div class="boxHead"><h2 class="label">Sign in</h2><span class="spec">No. 04</span></div>
-					<p class="boxText">An account adds what a guest can't do:</p>
+					<div class="markIntro">
+						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A KEY -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<circle cx="20" cy="32" r="12" class="pmDark"/><circle cx="20" cy="32" r="5" class="pmHole"/>
+							<rect x="29" y="28.5" width="27" height="7" rx="2.5" class="pmDark"/>
+							<path d="M44 36 V44 M51 36 V41.5" class="pmMove"/>
+							<circle cx="20" cy="32" r="2.2" class="pmDot"/>
+						</svg>
+						<p class="boxText">An account adds what a guest can't do:</p>
+					</div>
 					<ul class="railList" aria-label="What an account adds">
 						<li><div class="who"><span>Play online</span><span class="spec">Paired with a player near your rating</span></div></li>
 						<li><div class="who"><span>Play friends</span><span class="spec">By username or a challenge link</span></div></li>
 						<li><div class="who"><span>Keep your games</span><span class="spec">25 days after the last move, with review</span></div></li>
-						<li><div class="who"><span>A puzzle rating</span><span class="spec">Every solve counts</span></div></li>
+						<li><div class="who"><span>Puzzle gauntlets</span><span class="spec">Keep your best runs</span></div></li>
 					</ul>
 					<div class="field fieldStack boxBottom">
 						<a class="btn btnWalnut" href="/login">Sign in</a>
@@ -134,7 +175,16 @@
 			<div class="homeRailBottom">
 				<div class="box boxWalnut" id="analysisBox">
 					<div class="boxHead"><h2 class="label">Analysis</h2><span class="spec">No. 06</span></div>
-					<p class="boxText">A free board with Stockfish running in your browser. Move both sides, or start from a FEN.</p>
+					<div class="markIntro">
+						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- AN EVALUATION BAR & ITS GRAPH -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<rect x="8" y="8" width="8" height="48" rx="2" class="pmDark"/><rect x="8" y="27" width="8" height="29" rx="2" class="pmLight"/>
+							<path d="M22 32 H56" class="pmRule"/>
+							<path d="M22 38 L29 31 L35 34 L42 22 L48 27 L54 17" class="pmMove"/>
+							<circle cx="54" cy="17" r="3.2" class="pmDot"/>
+						</svg>
+						<p class="boxText">A free board with Stockfish running in your browser. Move both sides, or start from a FEN.</p>
+					</div>
 					<div class="field fieldStack boxBottom">
 						<a class="btn btnCream" href="/analysis">Open the board</a>
 					</div>
@@ -154,14 +204,20 @@
 							<circle cx="14" cy="50" r="3.2" class="pmDot"/>
 						</svg>
 						<div class="puzzleCopy">
-							<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
-							<p class="spec">Guest answers aren't rated</p>
+							<p class="boxText">Find the best move. Puzzles from Lichess.</p>
 						</div>
 					</div>
-					<form class="field boxBottom" id="puzzleStart" action="/puzzles"> <!-- A PLAIN GET: /puzzles?theme=fork, "" IS ANY THEME -->
-						<select id="puzzleTheme" name="theme" aria-label="Puzzle theme">
-							<option value="">Any theme</option>
-						</select>
+					<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- A PLAIN GET: /puzzles?range=1400-1600&theme=fork, "" IS ANY THEME -->
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
+							<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
+						</div>
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Theme</span>
+							<select id="puzzleTheme" name="theme" aria-label="Theme">
+								<option value="">Any theme</option>
+							</select>
+						</div>
 						<button class="btn btnCream" type="submit">Start</button>
 					</form>
 				</div>

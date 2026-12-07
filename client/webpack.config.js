@@ -44,6 +44,7 @@ module.exports = (env, argv) => {
 			settings: './src/js/pages/settings/index.js', // /settings  SIGNED IN
 			profile: './src/js/pages/profile/index.js', // /u/:username SIGNED IN
 			leaderboard: './src/js/pages/leaderboard/index.js', // /leaderboard SIGNED IN
+			friends: './src/js/pages/friends/index.js', // /friends SIGNED IN
 			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
 			experimental: './src/js/pages/experimental/index.js', // /experimental SIGNED IN (CHESS CARDS)
 			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
@@ -69,6 +70,7 @@ module.exports = (env, argv) => {
 			sitePage('./src/js/pages/settings/settings.html', 'settings.html', 'settings', true, 'settings'),
 			sitePage('./src/js/pages/profile/profile.html', 'profile.html', 'profile', true),
 			sitePage('./src/js/pages/leaderboard/leaderboard.html', 'leaderboard.html', 'leaderboard', true, 'leaderboard'),
+			sitePage('./src/js/pages/friends/friends.html', 'friends.html', 'friends', true, 'friends'),
 			sitePage('./src/js/pages/live/live.html', 'live.html', 'live', true, 'live'),
 			sitePage('./src/js/pages/experimental/experimental.html', 'experimental.html', 'experimental', true),
 			sitePage('./src/js/pages/reports/reports.html', 'reports.html', 'reports', true),
@@ -150,7 +152,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/live' || pathname == '/experimental' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/friends' || pathname == '/live' || pathname == '/experimental' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

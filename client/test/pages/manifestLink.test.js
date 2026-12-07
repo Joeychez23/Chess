@@ -24,3 +24,12 @@ test("the manifest opens the site as an app, in any orientation", () => {
 	assert.match(config, /display: 'standalone'/);
 	assert.match(config, /orientation: 'any'/);
 });
+
+test("every page draws under the iOS status bar when opened from the Home Screen", () => {
+	const files = fs.readdirSync(pages).flatMap((dir) => fs.readdirSync(path.join(pages, dir)).filter((name) => name.endsWith(".html")).map((name) => path.join(pages, dir, name)));
+	for (const file of files) {
+		const html = fs.readFileSync(file, "utf8");
+		assert.match(html, /<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" \/>/, file); // WITHOUT IT THE STATUS BAR IS AN OPAQUE STRIP OVER NO PAGE
+		assert.match(html, /viewport-fit=cover/, file); // SO env(safe-area-inset-top) IS THE STATUS BAR'S HEIGHT
+	}
+});

@@ -192,6 +192,17 @@ function gameSummary(gameData, playerId) {
 }
 
 /**
+ * @description One game for Open games on Home, which draws its board
+ * @param  {[object]} gameData [game item, batchReadGames' projection with the board & facing lists]
+ * @param  {[string]} playerId [the user the list is for]
+ * @return {[object]} summary [gameSummary's fields + { game_board, w_knight, b_knight, w_piece, b_piece } as stored, facing lists are JSON strings, undefined on older games]
+ */
+function openGameSummary(gameData, playerId) {
+	const { game_board, w_knight, b_knight, w_piece, b_piece } = gameData;
+	return { ...gameSummary(gameData, playerId), game_board, w_knight, b_knight, w_piece, b_piece };
+}
+
+/**
  * @description The requester's open AI game or friend game, they only have one of each at a time
  * @param  {[object]} mine [myGames(): their row with expired games & invites pruned]
  * @param  {[boolean]} ai [true = the AI game, false = the friend game]
@@ -294,6 +305,6 @@ function userSettings(userData) {
 
 module.exports = {
 	playerGame, gameResponse, gameState, clock, readOpening, aiLevel,
-	gameSummary, openGame, receivedInvites,
+	gameSummary, openGameSummary, openGame, receivedInvites,
 	readStartParams, readSettings, isStatusDisplay, isChatSetting, userSettings,
 };

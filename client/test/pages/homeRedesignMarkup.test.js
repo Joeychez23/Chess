@@ -1,4 +1,4 @@
-// HOME'S MARKUP AFTER THE REDESIGN: THE BOX ORDER (= THE PHONE ORDER), THE BOX NUMBERS, THE IDS THE SCRIPTS LOOK UP, PLAY A FRIEND'S "MORE SETTINGS"
+// HOME'S MARKUP AFTER THE REDESIGN: THE BOX ORDER (= THE PHONE ORDER), THE BOX NUMBERS, THE IDS THE SCRIPTS LOOK UP, THE WAITING LINE TO /friends
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -51,20 +51,20 @@ const one = (id) => { const found = byId(id); assert.equal(found.length, 1, id);
 const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if (p === ancestor) { return true; } } return false; };
 const main = els.find((el) => el.tag === "main");
 
-const BOXES = { games: "No. 04", invites: "No. 06", soloBox: "No. 01", onlineBox: "No. 02", friendBox: "No. 03", finished: "No. 05", friends: "No. 07", puzzlesBox: "No. 08" };
+const BOXES = { games: null, waitingLink: null, soloBox: "No. 01", onlineBox: "No. 02", finished: "No. 05", puzzlesBox: "No. 08" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
 	assert.ok(!els.some((el) => classes(el).includes("heroImage")));
 });
 
-test("the boxes come in the phone order: open games and invites, the ways to play, recent games, then friends and puzzles", () => {
+test("the boxes come in the wide order: open games and the waiting line at the top of the rail, the ways to play, recent games, then puzzles", () => {
 	const order = els.filter((el) => classes(el).includes("box")).map((el) => el.attrs.id);
 	assert.deepEqual(order, Object.keys(BOXES));
 });
 
 test("each box carries its number", () => {
-	for (const [id, number] of Object.entries(BOXES)) {
+	for (const [id, number] of Object.entries(BOXES).filter(([, number]) => number)) { // OPEN GAMES' HEAD HOLDS A LIVE COUNT INSTEAD
 		const spec = all(one(id)).find((el) => el.tag === "span" && classes(el).includes("spec") && el.parent && classes(el.parent).includes("boxHead"));
 		assert.equal(textOf(spec).trim(), number, id);
 	}
@@ -75,11 +75,27 @@ test("the grid holds the rail's top, the main column and the rail's bottom, in t
 	assert.ok(grid && inside(grid, main));
 	assert.deepEqual(grid.children.map((el) => classes(el)[0]), ["homeRailTop", "homeMain", "homeRailBottom"]);
 	const [top, middle, bottom] = grid.children;
-	for (const id of ["games", "invites"]) { assert.ok(inside(one(id), top), id); }
-	for (const id of ["soloBox", "onlineBox", "friendBox", "finished"]) { assert.ok(inside(one(id), middle), id); }
-	for (const id of ["friends", "puzzlesBox"]) { assert.ok(inside(one(id), bottom), id); }
+	for (const id of ["games", "waitingLink"]) { assert.ok(inside(one(id), top), id); }
+	for (const id of ["soloBox", "onlineBox", "finished"]) { assert.ok(inside(one(id), middle), id); }
+	assert.ok(inside(one("puzzlesBox"), bottom));
 	const playRow = els.find((el) => el.tag === "section" && classes(el).includes("playRow"));
-	for (const id of ["soloBox", "onlineBox", "friendBox"]) { assert.ok(inside(one(id), playRow), id); }
+	for (const id of ["soloBox", "onlineBox"]) { assert.ok(inside(one(id), playRow), id); }
+	assert.deepEqual(middle.children.map((el) => el.attrs.id || classes(el)[0]), ["playRow", "finished"]);
+	for (const id of ["invites", "friendBox", "friends"]) { assert.equal(byId(id).length, 0, id); } // ON /friends NOW
+});
+
+test("the rail's top is Open games then the waiting line, which links to /friends and starts hidden", () => {
+	const link = one("waitingLink");
+	const top = els.find((el) => classes(el).includes("homeRailTop"));
+	assert.deepEqual(top.children, [one("games"), link]);
+	assert.equal(link.tag, "a");
+	assert.equal(link.attrs.href, "/friends");
+	assert.ok("hidden" in link.attrs);
+	assert.ok(["box", "boxWalnut", "waitingLink"].every((c) => classes(link).includes(c)));
+	assert.ok(inside(one("waitingTitle"), link) && classes(one("waitingTitle")).includes("label"));
+	assert.ok(inside(one("waitingDetail"), link) && classes(one("waitingDetail")).includes("spec"));
+	const svg = all(link).find((el) => el.tag === "svg");
+	assert.equal(svg.attrs["aria-hidden"], "true");
 });
 
 test("the head holds the welcome and the facts, with no picture", () => {
@@ -88,15 +104,15 @@ test("the head holds the welcome and the facts, with no picture", () => {
 	assert.ok(head && inside(head, main));
 	const facts = all(head).find((el) => classes(el).includes("homeFacts"));
 	assert.ok(inside(one("welcome"), head));
-	for (const id of ["playerRating", "playerPuzzleRating", "signedInAs"]) { assert.ok(inside(one(id), facts), id); }
+	for (const id of ["playerRating", "signedInAs"]) { assert.ok(inside(one(id), facts), id); }
 	assert.ok(!all(head).some((el) => el.tag === "img" || el.tag === "figure"));
 });
 
 test("every id the Home scripts look up is on the page exactly once", () => {
-	const files = ["index.js", "invites.js", "friends.js", "online.js", "notifyPrompt.js"];
+	const files = ["index.js", "online.js", "notifyPrompt.js", "waiting.js"];
 	const ids = new Set(files.flatMap((file) => [...fs.readFileSync(path.join(SRC, file), "utf8").matchAll(/getElementById\("([^"]+)"\)/g)].map((m) => m[1])));
 	ids.delete("heroBoard"); // THE HERO PICTURE GOES; index.js STOPS LOOKING IT UP
-	assert.ok(ids.size > 30);
+	assert.ok(ids.size > 25);
 	for (const id of ids) { assert.equal(byId(id).length, 1, id); }
 	const pageIds = els.map((el) => el.attrs.id).filter(Boolean);
 	assert.deepEqual(pageIds.filter((id, i) => pageIds.indexOf(id) !== i), [], "no id twice");
@@ -123,26 +139,6 @@ test("Play online's five clocks keep their data-time in order, inside the clock 
 	assert.match(textOf(one("onlineBox")), /Paired with a player near your rating\./);
 });
 
-test("Play a friend keeps username, color and clock in view and the rest under a closed More settings", () => {
-	const form = one("muliplayerForm");
-	assert.ok(["friendForm", "field"].every((c) => classes(form).includes(c)));
-	const details = all(form).filter((el) => el.tag === "details");
-	assert.equal(details.length, 1);
-	assert.ok(classes(details[0]).includes("moreSettings"));
-	assert.ok(!("open" in details[0].attrs));
-	assert.equal(textOf(details[0].children.find((el) => el.tag === "summary")).trim(), "More settings");
-	for (const id of ["friendTakebacks", "friendSpectators", "friendDays", "friendFen"]) { assert.ok(inside(one(id), details[0]), id); }
-	for (const id of ["enterMultiEmail", "playerResults", "playerSearchNote", "friendColor", "friendTime", "multiNote"]) {
-		assert.ok(inside(one(id), form) && !inside(one(id), details[0]), id);
-	}
-	const actions = all(form).find((el) => classes(el).includes("friendActions"));
-	// ROW 1 IS USERNAME, COLOR & CLOCK; THE PLAYERS FOUND & THEIR NOTE SPAN THE ROW UNDER IT
-	const order = form.children.map((el) => el.attrs.id).filter((id) => ["enterMultiEmail", "friendColor", "friendTime", "playerResults", "playerSearchNote"].includes(id));
-	assert.deepEqual(order, ["enterMultiEmail", "friendColor", "friendTime", "playerResults", "playerSearchNote"]);
-	for (const id of ["enterMultiSubmit", "createChallenge"]) { assert.ok(inside(one(id), actions), id); }
-	assert.match(textOf(one("friendBox")), /Search for their username, or make a challenge link to send them\. Once they accept, each move shows up on both boards\./);
-});
-
 test("Recent games ends with a hidden foot: the count and All recent games", () => {
 	const foot = one("recentFoot");
 	assert.ok(classes(foot).includes("boxFoot") && "hidden" in foot.attrs && inside(foot, one("finished")));
@@ -154,34 +150,50 @@ test("Recent games ends with a hidden foot: the count and All recent games", () 
 	assert.equal(textOf(toggle).trim(), "All recent games");
 });
 
+test("Open games' head holds a hidden live count instead of a number", () => {
+	const count = one("gamesCount");
+	assert.ok(inside(count, one("games")) && classes(count.parent).includes("boxHead"));
+	assert.ok(classes(count).includes("spec") && classes(count).includes("gamesCount"));
+	assert.ok("hidden" in count.attrs);
+	assert.equal(textOf(count).trim(), "");
+});
+
 test("the headings read Open games and Recent games", () => {
 	const heading = (id) => textOf(all(one(id)).find((el) => el.tag === "h2")).trim();
 	assert.equal(heading("games"), "Open games");
 	assert.equal(heading("finished"), "Recent games");
 });
 
-test("friends are a rail list, requests stay invite lists", () => {
-	assert.ok(classes(one("friendList")).includes("railList"));
-	for (const id of ["friendRequests", "sentRequests"]) { assert.ok(classes(one(id)).includes("inviteList"), id); }
-});
-
-test("Puzzles has its drawn mark, a hidden rating line and a theme select with Start", () => {
+test("Puzzles has its drawn mark, its line, and a stacked form: Difficulty and Length side by side, Theme, Start gauntlet, Unlimited", () => {
 	const box = one("puzzlesBox");
 	const svg = all(box).find((el) => el.tag === "svg");
 	assert.ok(classes(svg).includes("puzzleMark") && svg.attrs["aria-hidden"] === "true" && inside(svg, all(box).find((el) => classes(el).includes("puzzleIntro"))));
-	const rating = one("puzzlesRating");
-	assert.ok(rating.tag === "p" && classes(rating).includes("spec") && "hidden" in rating.attrs);
+	assert.match(textOf(box), /Run a gauntlet and keep the card, or play on with no record\./);
+	assert.doesNotMatch(textOf(box), /rating|rated/i);
+	for (const id of ["puzzlesRating", "playerPuzzleRating"]) { assert.equal(byId(id).length, 0, id); }
 	const form = one("puzzleStart");
-	assert.ok(form.tag === "form" && ["field", "boxBottom"].every((c) => classes(form).includes(c)));
-	const select = one("puzzleTheme");
-	assert.ok(inside(select, form) && select.attrs["aria-label"] === "Puzzle theme");
-	const options = select.children.filter((el) => el.tag === "option");
+	assert.ok(form.tag === "form" && ["field", "fieldStack", "boxBottom"].every((c) => classes(form).includes(c)));
+	const pair = all(form).find((el) => classes(el).includes("puzzlePair"));
+	for (const id of ["puzzleRange", "puzzleLength"]) { assert.ok(inside(one(id), pair) && one(id).tag === "select", id); }
+	const theme = one("puzzleTheme");
+	assert.ok(inside(theme, form) && !inside(theme, pair));
+	const label = (id) => one(id).attrs["aria-label"];
+	assert.deepEqual(["puzzleRange", "puzzleLength", "puzzleTheme"].map(label), ["Difficulty", "Length", "Theme"]);
+	assert.deepEqual(all(form).filter((el) => classes(el).includes("puzzlePickName")).map((el) => textOf(el).trim()), ["Difficulty", "Length", "Theme"]);
+	const options = theme.children.filter((el) => el.tag === "option");
 	assert.equal(options.length, 1);
 	assert.ok(options[0].attrs.value === "" && textOf(options[0]).trim() === "Any theme");
 	const start = all(form).find((el) => el.tag === "button");
-	assert.ok(start.attrs.type === "submit" && textOf(start).trim() === "Start");
+	assert.ok(start.attrs.type === "submit" && textOf(start).trim() === "Start gauntlet");
+	const unlimited = one("puzzleUnlimited");
+	assert.ok(unlimited.tag === "a" && inside(unlimited, form) && classes(unlimited).includes("btnLine") && textOf(unlimited).trim() === "Unlimited");
+	assert.ok(unlimited.attrs.href.startsWith("/puzzles?mode=unlimited"));
+	const order = all(form).map((el) => el.attrs.id).filter((id) => ["puzzleRange", "puzzleLength", "puzzleTheme", "puzzleUnlimited"].includes(id));
+	assert.deepEqual(order, ["puzzleRange", "puzzleLength", "puzzleTheme", "puzzleUnlimited"]);
+	assert.ok(all(form).indexOf(start) < all(form).indexOf(unlimited));
+	assert.ok(inside(one("puzzleNote"), box));
 });
 
 test("every status note is still a role=status", () => {
-	for (const id of ["soloNote", "onlineNote", "playerSearchNote", "multiNote", "inviteNote", "friendNote"]) { assert.equal(one(id).attrs.role, "status", id); }
+	for (const id of ["soloNote", "onlineNote", "puzzleNote"]) { assert.equal(one(id).attrs.role, "status", id); }
 });

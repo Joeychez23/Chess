@@ -116,7 +116,6 @@ module.exports = {
 	claimDueWarnings: dbNotify.claimDueWarnings,
 
 	// Puzzles
-	nextPuzzle: dbPuzzles.nextPuzzle,
-	retrievePuzzle: dbPuzzles.retrievePuzzle,
-	savePuzzleResult: dbPuzzles.savePuzzleResult
+	randomPuzzle: dbPuzzles.randomPuzzle,
+	retrievePuzzle: dbPuzzles.retrievePuzzle
 };

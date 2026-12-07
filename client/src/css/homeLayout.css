@@ -36,8 +36,8 @@
 	}
 }
 
-/* THE GRID: ONE COLUMN IN DOM ORDER (OPEN GAMES & INVITES, THE WAYS TO PLAY, RECENT GAMES, FRIENDS & PUZZLES).
-   FROM 1100px THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
+/* THE GRID: ONE COLUMN (HOME'S ORDER IS SET IN openGames.css; GUEST'S IS DOM ORDER).
+   FROM 800px (TABLETS UP) THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
 .homeGrid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -63,9 +63,9 @@
 	scroll-margin-top: 16px; /* LIKE home.css'S #soloBox, #games...: /#friends LANDS A GAP BELOW THE SITE BAR */
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 800px) {
 	.homeGrid {
-		grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 440px);
+		grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 440px); /* 280px ON A TABLET, UP TO 440px ON A BIG SCREEN */
 		grid-template-rows: auto 1fr;
 		gap: 16px;
 	}
@@ -150,7 +150,7 @@
 .clockGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 8px;
+	gap: 10px;
 }
 
 .clockGrid .btn {
@@ -205,7 +205,7 @@
 	text-transform: none; /* A USERNAME'S CAPITALS ARE THE PLAYER'S (home.css'S .fieldStack RULE NO LONGER MATCHES THIS FORM) */
 }
 
-#multiNote:empty {
+#multiNote:empty, #puzzleNote:empty {
 	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS, LIKE #playerSearchNote */
 }
 
@@ -358,11 +358,16 @@
 	border: 1px solid var(--muted);
 }
 
-/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, THE THEME LIST & START */
-.puzzleIntro {
+/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, DIFFICULTY, LENGTH & THEME, START GAUNTLET & UNLIMITED */
+.puzzleIntro,
+.markIntro { /* A DRAWN MARK BESIDE A BOX'S FIRST LINE: PUZZLES' BOARD, PLAY ONLINE'S CLOCK, RECENT GAMES' SCORE SHEET... */
 	display: flex;
 	align-items: center;
 	gap: 16px;
+}
+
+.markIntro .boxText {
+	min-width: 0;
 }
 
 .puzzleCopy {
@@ -372,7 +377,10 @@
 	min-width: 0;
 }
 
-.puzzleMark {
+/* THE MARKS: A WALNUT TILE WITH A GOLD HAIRLINE, SHAPES IN MAPLE OVER WALNUT, ONE GOLD STROKE FOR WHAT MOVES & A MAPLE DOT WHERE IT
+   STARTS. THEME COLOURS ONLY, SO EVERY THEME RECOLOURS THEM. aria-hidden: THE HEADING & TEXT SAY WHAT EACH BOX IS */
+.puzzleMark,
+.boxMark {
 	flex: none;
 	width: 64px;
 	height: 64px;
@@ -406,17 +414,53 @@
 	fill: var(--maple);
 }
 
-#puzzlesBox .field select,
-#puzzlesBox .field .dropdown { /* BESIDE START IT TAKES ALL THE ROOM; puzzleStack.js STACKS THEM WHEN THE RAIL HAS SPACE */
-	flex: 999 1 160px;
+.pmLight { /* A LIGHT PIECE, THE WHITE SIDE OF THE EVAL BAR */
+	fill: color-mix(in srgb, var(--maple) 78%, var(--walnut));
 }
 
-#puzzlesBox .field .btn { /* WRAPPED ONTO ITS OWN ROW IT FILLS IT, LIKE OPEN THE BOARD */
-	flex: 1 0 auto;
+.pmFace { /* A CLOCK FACE */
+	fill: var(--walnut);
+	stroke: color-mix(in srgb, var(--maple) 30%, transparent);
+	stroke-width: 1.5;
 }
 
-#puzzlesBox .fieldStack select,
-#puzzlesBox .fieldStack .dropdown,
-#puzzlesBox .fieldStack .btn { /* A COLUMN: THE 160PX BASIS WOULD BE A HEIGHT */
-	flex: none;
+.pmHand { /* THE STOPPED CLOCK'S HAND */
+	fill: none;
+	stroke: color-mix(in srgb, var(--maple) 60%, transparent);
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.pmRule { /* A SCORE SHEET'S LINES, THE EVAL GRAPH'S EVEN LINE */
+	fill: none;
+	stroke: color-mix(in srgb, var(--maple) 32%, transparent);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+}
+
+.pmHole { /* THE KEY'S RING */
+	fill: var(--walnut);
+}
+
+.puzzlePair { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME UNDER THEM; IN A TABLET'S 280px RAIL THEY STACK SO NEITHER CUTS ITS TEXT */
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+	gap: 8px;
+}
+
+.puzzlePick {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.puzzlePickName {
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--maple); /* MUTED IS 4.3:1 ON THE BAIZE (home.css'S .boxBaize .spec) */
 }

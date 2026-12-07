@@ -8,7 +8,7 @@
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseRow, bandOf, pickKey, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
+const { parseRow, rangeBands, validRange, bandOf, pickKey, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
 
 const ROW = "00sHx,q3k1nr/1pp1nQpp/3p4/1P2p3/4P3/B1PP1b2/B5PP/5K2 b k - 0 17,e8d7 a2e6 d7d8 f7f8,1760,80,83,72,mate mateIn2 middlegame short,https://lichess.org/yyznGmXs/black#34,Italian_Game";
 test("a row becomes a puzzle with only the known themes", () => {
@@ -80,4 +80,11 @@ test("the first send after a stall goes at once", () => {
 	assert.equal(nextSendAt([{ at: 0, count: 25 }], 25, 500, 3000), 3000);
 	assert.equal(nextSendAt([], 25, 500, 7), 7);
 	assert.equal(nextSendAt([{ at: 100, count: 400 }, { at: 200, count: 100 }], 25, 500, 300), 1100);
+});
+
+test("a range reads its four 50 point bands, the top range only its own", () => {
+	assert.deepEqual(rangeBands(1400), [1400, 1450, 1500, 1550]);
+	assert.deepEqual(rangeBands(600), [600, 650, 700, 750]);
+	assert.deepEqual(rangeBands(2800), [2800]);
+	assert.equal(validRange(1400, 1500), false);
 });

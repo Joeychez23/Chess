@@ -17,7 +17,6 @@ const { userPlayerId, reply } = require("./chess/index.js");
 const { gameSummary } = require("./chess/chess.shapers.js");
 const { checkUsername } = require("../utils/username.js");
 const { ratingSummary } = require("../utils/rating.js");
-const { puzzleSummary } = require("./chess/chess.puzzle.js");
 
 const NO_PLAYER = "No player has that username";
 const DELETED_NAME = "Deleted player"; // The data service's name for a deleted account in their friend games (db.prune.js), their id stays
@@ -28,7 +27,7 @@ const DELETED_NAME = "Deleted player"; // The data service's name for a deleted 
 /**
  * @description A player's profile for /u/:username, found by their username in any capitals. The games are told from the profile owner's side
  * @param  {[string]} req.params.username [the name in the url, one no username could be finds nobody]
- * @return {[object]} response [{ status: 200, username, is_me, rating ({ rating, provisional, rated_games }), puzzle_rating ({ rating, provisional, attempts }),
+ * @return {[object]} response [{ status: 200, username, is_me, rating ({ rating, provisional, rated_games }), gauntlet (their featured gauntlet card | null),
  * record ({ friend: { wins, losses, draws }, ai: { wins, losses, draws } }),
  * recent_games ([{ game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay, can_open }], newest first, at most 20),
  * rating_history ([{ at, rating }], oldest first), watch_game_id (their friend game anyone can watch | null), blocked (the viewer blocked them) } | { status: 404, message }]
@@ -46,7 +45,7 @@ async function getProfile(req, res) {
 		username: response.username,
 		is_me: response.player_id == viewerId,
 		rating: ratingSummary(response.rating),
-		puzzle_rating: puzzleSummary(response.puzzle_rating), // { rating, rd, vol, attempts } FROM THE DATA SERVICE, THE START WHEN ABSENT
+		gauntlet: response.gauntlet || null,
 		record: response.record,
 		recent_games: response.games.map((game) => recentGame(game, response.player_id, viewerId, response.names)),
 		rating_history: response.rating_history.map(({ at, rating }) => ({ at, rating })),

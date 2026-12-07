@@ -9,6 +9,7 @@
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
 	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,7 +54,6 @@
 				<p class="spec" id="signedInAs">Signed in</p>
 				<h1 class="title profileTitle" id="profileTitle">Profile</h1>
 				<p class="spec" id="profileRating" hidden></p>
-				<p class="spec" id="profilePuzzleRating" hidden></p>
 				<div class="actions" id="profileActions" hidden>
 					<a class="btn btnCream" id="challengeLink" href="/" data-i18n-context="button">Challenge</a>
 					<a class="btn btnLine" id="watchLink" href="/" hidden>Watch</a>
@@ -65,20 +65,30 @@
 		</section>
 
 		<section class="boxes" id="profileBoxes" aria-label="Profile" hidden>
-			<div class="box boxWalnut" id="recordBox">
-				<div class="boxHead"><h2 class="label">Record</h2><span class="spec">No. 01</span></div>
+			<div class="box boxWalnut" id="gauntletBox" hidden> <!-- THE FEATURED CARD, HIDDEN WHEN NONE IS -->
+				<div class="boxHead"><h2 class="label">Gauntlet</h2><span class="spec">No. 01</span></div>
+				<article class="gauntletCard" id="featuredCard" aria-label="Featured gauntlet"></article>
+			</div>
+			<div class="box boxBaize" id="recordBox">
+				<div class="boxHead"><h2 class="label">Record</h2><span class="spec">No. 02</span></div>
 				<p class="spec" id="friendRecord">Friends // 0 W // 0 L // 0 D</p>
 				<p class="spec" id="aiRecord">AI // 0 W // 0 L // 0 D</p>
 			</div>
 			<div class="box boxBaize" id="historyBox">
-				<div class="boxHead"><h2 class="label">Rating history</h2><span class="spec">No. 02</span></div>
+				<div class="boxHead"><h2 class="label">Rating history</h2><span class="spec">No. 03</span></div>
 				<svg class="ratingChart" id="ratingChart" viewBox="0 0 600 160" role="img" aria-label="No rated games yet" hidden>
 					<polyline id="ratingLine" fill="none" points=""></polyline>
 				</svg>
 				<p id="chartText" hidden>No rated games yet</p>
 			</div>
+			<div class="box boxWalnut" id="recentGauntletsBox" hidden> <!-- YOUR OWN PROFILE ONLY. AFTER THE CHART: A FULL-WIDTH BOX BETWEEN RECORD & THE CHART WOULD LEAVE EACH ALONE ON ITS ROW -->
+				<div class="boxHead"><h2 class="label">Recent gauntlets</h2><span class="spec">No. 04</span></div>
+				<p class="gauntletNote">The last 21 days, and every card you saved. Only you see this list.</p>
+				<p class="gauntletNote" id="noGauntlets" role="status">Loading...</p>
+				<ul id="gauntletList" class="cardRows" aria-label="Recent gauntlets"></ul>
+			</div>
 			<div class="box boxMaple" id="recentBox">
-				<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 03</span></div>
+				<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
 				<p id="noRecent">Loading...</p>
 				<ul id="recentList" class="gameRows" aria-label="Last 20 finished games"></ul>
 			</div>

@@ -1,4 +1,4 @@
-// HOME'S ANSWERS TO A 409: ONLY A 409 THAT CARRIES THE OPEN GAME'S game_id MEANS "ANOTHER GAME IS OPEN". A REFUSAL'S BODY
+// THE FRIENDS PAGE'S & HOME'S ANSWERS TO A 409: ONLY A 409 THAT CARRIES THE OPEN GAME'S game_id MEANS "ANOTHER GAME IS OPEN". A REFUSAL'S BODY
 // SAYS ITS REAL STATUS (409 "Invite was already answered", "They're in another game now", "They already invited you",
 // A SAVE CONFLICT), SO EACH OF THOSE KEEPS ITS OWN LINE. EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS experimentalCards.test.js DOES)
 const { test } = require("node:test");
@@ -7,8 +7,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages/home", file), "utf8");
-const home = read("index.js"), invites = read("invites.js");
+const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
+const home = read("home/index.js"), friendsPage = read("friends/index.js"), invites = read("friends/invites.js");
 const experimental = fs.readFileSync(path.join(__dirname, "../../src/js/pages/experimental/index.js"), "utf8");
 const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
 const EVENT = { preventDefault() {}, stopPropagation() {} };
@@ -16,9 +16,10 @@ const OPEN = "Friend game already open";
 
 async function accept(response) {
 	const calls = [], inviteNote = { innerText: "" };
-	const run = new Function("e", "gameId", "acceptBtn", "FRIEND_GAME_ID", "confirmAccept", "inviteList", "inviteNote", "startLoading", "stopLoading", "acceptInvite", "CHESS_URL", "goToPage", "refreshHome", "t",
-		`return (async () => {${body(home, "handleAccept")}\n})();`);
-	await run(EVENT, "g1", {}, null, null, {}, inviteNote, () => {}, () => {}, async () => response, "/api/chess", (url) => calls.push(`go:${url}`), async () => calls.push("refresh"), t);
+	const run = new Function("e", "gameId", "acceptBtn", "FRIEND_GAME_ID", "confirmAccept", "inviteList", "inviteNote", "startLoading", "stopLoading", "acceptInvite", "CHESS_URL", "goToPage", "refreshFriends", "syncWaiting", "t",
+		`return (async () => {${body(friendsPage, "handleAccept")}\n})();`);
+	await run(EVENT, "g1", {}, null, null, {}, inviteNote, () => {}, () => {}, async () => response, "/api/chess", (url) => calls.push(`go:${url}`), async () => calls.push("refresh"), () => calls.push("sync"), t);
+	assert.deepEqual(calls, ["refresh", "sync"], "the note is set after the redraw, then Waiting on you is kept up for it");
 	return inviteNote.innerText;
 }
 
@@ -50,7 +51,7 @@ const NO_CLOCK = () => ({ takebacks: 0, daysPerMove: undefined, timeControl: und
 
 async function invite(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "inviteError", "friendSpectatorsSelect", "spectatorsSetting", "t", "friendLimits",
+	const run = new Function("e", "clearPlayerSearch", "multiEmailInput", "validateUsername", "FRIEND_GAME_ID", "confirmInvite", "multiNote", "multiEmailBtn", "initMultiplayerGame", "CHESS_URL", "PLAYER_ID", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshFriends", "inviteError", "friendSpectatorsSelect", "spectatorsSetting", "t", "friendLimits",
 		`return (async () => {${body(invites, "handleMultiSubmit")}\n})();`);
 	const inviteError = (response) => new Function("response", "t", "tm", body(invites, "inviteError"))(response, t, tm);
 	await run(EVENT, () => {}, { value: "bob" }, () => true, null, false, note, {}, async () => response, "/api/chess", "alice", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, inviteError, { value: "1" }, () => undefined, t, NO_CLOCK);
@@ -61,7 +62,7 @@ test("Invite: each refusal keeps its own line, only the open friend game's 409 s
 	assert.equal(await invite({ status: 409, game_id: "f1", open: true, message: OPEN }), "You already have a friend game open");
 	assert.equal(await invite({ status: 409, game_id: "f1", open: true, message: "A reworded message" }), "You already have a friend game open"); // THE FIELD SAYS IT, NOT THE TEXT
 	assert.equal(await invite({ status: 409, game_id: "f1", message: OPEN }), "Couldn't send the invite. Try again");
-	assert.equal(await invite({ status: 409, game_id: "i1", message: "They already invited you" }), "They already invited you. Accept it in Invites");
+	assert.equal(await invite({ status: 409, game_id: "i1", message: "They already invited you" }), "They already invited you. Accept it in Waiting on you");
 	assert.equal(await invite({ status: 400, message: "That's your username" }), "That's your username, invite a friend");
 	assert.equal(await invite({ status: 404, message: "Opponent not found" }), "No player has that username");
 	assert.equal(await invite({ status: 400, message: "start_fen can't be played" }), "start_fen can't be played");
@@ -71,7 +72,7 @@ test("Invite: each refusal keeps its own line, only the open friend game's 409 s
 
 async function challenge(response) {
 	const note = { innerText: "" };
-	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshHome", "friendSpectatorsSelect", "spectatorsSetting", "t", "tm", "friendLimits",
+	const run = new Function("e", "FRIEND_GAME_ID", "confirmChallenge", "createChallengeBtn", "multiNote", "createChallenge", "CHESS_URL", "friendColorSelect", "friendFenInput", "friendTakebacksSelect", "friendDaysSelect", "resetInviteBtn", "refreshFriends", "friendSpectatorsSelect", "spectatorsSetting", "t", "tm", "friendLimits",
 		`return (async () => {${body(invites, "handleCreateChallenge")}\n})();`);
 	await run(EVENT, null, false, {}, note, async () => response, "/api/chess", { value: "w" }, { value: "" }, { value: "0" }, { value: "" }, () => {}, async () => {}, { value: "1" }, () => undefined, t, tm, NO_CLOCK);
 	return note.innerText;

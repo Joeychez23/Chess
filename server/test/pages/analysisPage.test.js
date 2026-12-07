@@ -44,10 +44,10 @@ describe("the analysis page", () => {
 		assert.equal((await page(`/analysis/${open.game_id}`, { as: alice })).location, `/play/${open.game_id}`);
 	});
 
-	test("an invite goes Home", async () => {
+	test("an invite goes to /friends", async () => {
 		const [alice, bob] = [player("alice"), player("bob")];
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
-		assert.equal((await page(`/analysis/${invite.game_id}`, { as: bob })).location, "/");
+		assert.equal((await page(`/analysis/${invite.game_id}`, { as: bob })).location, "/friends");
 	});
 
 	test("a finished game opens the analysis board", async () => {

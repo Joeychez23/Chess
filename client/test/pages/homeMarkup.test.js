@@ -46,12 +46,15 @@ const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if
 const KEEP = ["optBtn", "menuContainer", "menuButtonList", "resultDisplay",
 	"aiLevel", "aiColor", "aiFen", "optNewSolo", "soloNote",
 	"onlineSearching", "onlineStatus", "onlineCancel", "onlineNote",
-	"muliplayerForm", "enterMultiEmail", "playerResults", "playerSearchNote", "friendColor", "friendTakebacks", "friendSpectators", "friendTime", "friendDays", "friendFen", "enterMultiSubmit", "createChallenge", "multiNote",
-	"inviteList", "sentInvite", "sentInviteText", "challengeLinkField", "challengeLink", "copyChallenge", "cancelInvite", "inviteNote",
-	"gameList", "finishedList", "friendRequests", "sentRequests", "friendList", "addFriendForm", "addFriendName", "addFriendBtn", "friendNote", "notifyPrompt"];
+	"waitingLink", "waitingTitle", "waitingDetail",
+	"gameList", "finishedList", "notifyPrompt"];
+// THE FRIEND BOXES MOVED TO /friends (friends.html)
+const GONE = ["invites", "friendBox", "friends", "muliplayerForm", "enterMultiEmail", "playerResults", "playerSearchNote", "friendColor", "friendTime", "multiNote",
+	"noInvites", "inviteList", "sentInvite", "challengeLink", "inviteNote", "friendRequests", "sentRequests", "friendList", "addFriendForm", "friendNote"];
 
 test("every id other code looks up is on the page exactly once", () => {
 	for (const id of KEEP) { assert.equal(byId(id).length, 1, id); }
+	for (const id of GONE) { assert.equal(byId(id).length, 0, id); }
 	const ids = els.map((el) => el.attrs.id).filter(Boolean);
 	assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "no id twice");
 });
@@ -74,4 +77,15 @@ test("every field has a name a screen reader can read", () => {
 test("the page has one h1, the welcome", () => {
 	assert.equal(els.filter((el) => el.tag === "h1").length, 1);
 	assert.equal(byId("welcome")[0].tag, "h1");
+});
+
+test("an old challenge link goes to /friends", () => {
+	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
+	const redirect = /^if \(new URLSearchParams\(location\.search\)\.has\("challenge"\)\).*$/m.exec(source);
+	assert.ok(redirect, "index.js has the redirect");
+	assert.ok(redirect.index < source.indexOf("startLanguage();"), "before anything draws");
+	const run = (search) => { const location = { search, replaced: null, replace(url) { this.replaced = url; } }; new Function("location", redirect[0])(location); return location.replaced; };
+	assert.equal(run("?challenge=bob"), "/friends?challenge=bob");
+	assert.equal(run("?online=180%2B2"), null); // PLAY ONLINE'S CLOCK STAYS ON HOME
+	assert.equal(run(""), null);
 });

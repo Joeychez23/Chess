@@ -9,6 +9,7 @@
 	<link rel="apple-touch-icon" href="<%= process.env.CHESS_ASSETS_URL %>/images/icon/bishop-180.png" /> <!-- iOS HOME SCREEN, ON THE BAIZE GREEN -->
 	<link rel="manifest" href="/manifest.json" /> <!-- display: standalone, SO THE HOME SCREEN ICON OPENS AN APP: iOS ONLY ALLOWS PUSH THERE (#123) -->
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,10 +34,8 @@
 		<div id="resultDisplay">Home</div>
 		<div id="menuButtonList">
 			<ul role="group" aria-label="On this page">
-				<li><a class="menuButton" href="#invites">Invites</a></li>
 				<li><a class="menuButton" href="#games">Open games</a></li>
 				<li><a class="menuButton" href="#finished">Recent games</a></li>
-				<li><a class="menuButton" href="#friends">Friends</a></li>
 			</ul>
 			<ul role="group" aria-label="Account">
 				<li><button class="menuButton" type="button" id="langBtn" translate="no"></button></li>
@@ -59,34 +58,20 @@
 			</div>
 			<div class="homeFacts">
 				<p class="spec" id="playerRating" hidden></p>
-				<p class="spec" id="playerPuzzleRating" hidden></p>
 				<p class="spec" id="signedInAs">Signed in</p>
 			</div>
 		</div>
 
-		<!-- DOM ORDER IS THE PHONE ORDER: WHAT'S WAITING ON YOU, THE WAYS TO PLAY, YOUR HISTORY, THEN FRIENDS & PUZZLES. FROM 1100px THE TWO RAIL BLOCKS SIT IN COLUMN 2 (homeLayout.css) -->
+		<!-- ONE COLUMN (PHONES): WHAT'S WAITING ON YOU, THE WAYS TO PLAY, PUZZLES, OPEN GAMES, RECENT GAMES (openGames.css SETS THE ORDER). FRIENDS & INVITES ARE ON /friends. FROM 800px THE TWO RAIL BLOCKS SIT IN COLUMN 2, OPEN GAMES AT THE TOP (homeLayout.css) -->
 		<div class="homeGrid">
 			<div class="homeRailTop">
 				<div class="box boxMaple" id="games">
-					<div class="boxHead"><h2 class="label">Open games</h2><span class="spec">No. 04</span></div>
-					<p id="loadingDiv">Loading...</p>
-					<ul id="gameList" class="gameRows"></ul>
+					<div class="boxHead"><h2 class="label">Open games</h2><span class="spec gamesCount" id="gamesCount" hidden></span></div> <!-- "2 YOUR MOVE" OR "3 OPEN", openGames.js -->
+					<p id="loadingDiv" class="gamesEmpty">Loading...</p>
+					<ul id="gameList" class="gameCards"></ul> <!-- EACH OPEN GAME'S BOARD, WHO & WHOSE MOVE (openGames.js); EMPTY, THE BOX SHRINKS & MOVES (openGames.css) -->
 					<div id="notifyPrompt" class="boxBottom" hidden></div> <!-- "NOTIFY ME WHEN IT'S MY TURN" (notifyPrompt.js), ONLY WHILE PUSH IS OFF ON THIS DEVICE -->
 				</div>
-				<div class="box boxWalnut" id="invites">
-					<div class="boxHead"><h2 class="label">Invites</h2><span class="spec">No. 06</span></div>
-					<p id="noInvites">No invites right now. When a friend invites you, or you create a challenge link, it shows up here.</p>
-					<ul class="inviteList" id="inviteList" aria-label="Invites you got" hidden></ul>
-					<div class="sentInvite" id="sentInvite" hidden>
-						<p class="spec" id="sentInviteText"></p>
-						<div class="field challengeLinkField" id="challengeLinkField" hidden>
-							<input type="text" readonly id="challengeLink" aria-label="Challenge link">
-							<button class="btn btnCream" id="copyChallenge" type="button">Copy link</button>
-						</div>
-						<button class="btn btnLine" id="cancelInvite" type="button">Cancel invite</button>
-					</div>
-					<p class="spec note" id="inviteNote" role="status"></p>
-				</div>
+				<a class="box boxWalnut waitingLink" id="waitingLink" href="/friends" hidden><svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/><circle cx="19" cy="29" r="5" class="pmLight"/><path d="M15 35 H23 L25 45 H28 V51 H10 V45 H13 Z" class="pmLight"/><circle cx="45" cy="29" r="5" class="pmDark"/><path d="M41 35 H49 L51 45 H54 V51 H36 V45 H39 Z" class="pmDark"/><path d="M19 19 Q32 6 45 19" class="pmMove"/><path d="M40 17.6 L45 19 L45.6 13.9" class="pmMove"/><circle cx="19" cy="19" r="3.2" class="pmDot"/></svg><span class="stripText"><span class="label" id="waitingTitle"></span><span class="spec" id="waitingDetail"></span></span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a> <!-- "3 WAITING ON YOU // 2 GAME INVITES" (waiting.js), ONLY WHILE SOMETHING WAITS -->
 			</div>
 
 			<div class="homeMain">
@@ -118,7 +103,18 @@
 					</div>
 					<div class="box boxWalnut" id="onlineBox">
 						<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 02</span></div>
-						<p class="boxText">Paired with a player near your rating.</p>
+						<div class="markIntro">
+							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A CHESS CLOCK, THE LEFT SIDE RUNNING -->
+								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+								<rect x="14" y="17" width="12" height="7" rx="2" class="pmDark"/><rect x="38" y="21" width="12" height="3" rx="1.5" class="pmDark"/>
+								<rect x="8" y="24" width="48" height="29" rx="5" class="pmDark"/>
+								<circle cx="22" cy="38.5" r="9" class="pmFace"/><circle cx="42" cy="38.5" r="9" class="pmFace"/>
+								<path d="M42 38.5 L46.5 35" class="pmHand"/>
+								<path d="M22 38.5 L22 30.5" class="pmMove"/>
+								<circle cx="22" cy="38.5" r="2.4" class="pmDot"/>
+							</svg>
+							<p class="boxText">Paired with a player near your rating.</p>
+						</div>
 						<div class="clockGrid boxBottom">
 							<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0<small>Bullet</small></button>
 							<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2<small>Blitz</small></button>
@@ -132,63 +128,21 @@
 						</div>
 						<p class="spec note" id="onlineNote" role="status"></p>
 					</div>
-					<div class="box boxWalnut" id="friendBox">
-						<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 03</span></div>
-						<p class="boxText">Search for their username, or make a challenge link to send them. Once they accept, each move shows up on both boards.</p>
-						<figure class="boardPicture" hidden> <!-- showCurrentGame(friendBox) DRAWS THE OPEN FRIEND GAME HERE -->
-							<canvas role="img" aria-label="The board of your current friend game"></canvas>
-							<figcaption class="spec"></figcaption>
-						</figure>
-						<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
-						<form id="muliplayerForm" class="friendForm field">
-							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="enterMultiEmail" name="enterMultiEmail" placeholder="Their username" aria-label="Friend's username">
-							<select id="friendColor" aria-label="Your color">
-								<option value="alternate" selected>Alternate colors</option>
-								<option value="random">Random color</option>
-								<option value="w">Play white</option>
-								<option value="b">Play black</option>
-							</select>
-							<select id="friendTime" aria-label="Clock">
-								<option value="" selected>Clock: none</option>
-								<option value="60+0">Clock: 1+0 bullet</option>
-								<option value="180+2">Clock: 3+2 blitz</option>
-								<option value="300+0">Clock: 5+0 blitz</option>
-								<option value="600+0">Clock: 10+0 rapid</option>
-								<option value="900+10">Clock: 15+10 rapid</option>
-							</select>
-							<ul class="playerResults" id="playerResults" aria-label="Players found" hidden></ul>
-							<p class="spec note" id="playerSearchNote" role="status"></p>
-							<details class="moreSettings">
-								<summary>More settings</summary>
-								<div class="moreGrid field">
-									<select id="friendTakebacks" aria-label="Takebacks">
-										<option value="3" selected>Takebacks: up to 3</option>
-										<option value="0">Takebacks: off</option>
-									</select>
-									<select id="friendSpectators" aria-label="Spectators">
-										<option value="1" selected>Spectators: allowed</option>
-										<option value="0">Spectators: off</option>
-									</select>
-									<select id="friendDays" aria-label="Time per move">
-										<option value="" selected>Time per move: none</option>
-										<option value="1">Time per move: 1 day</option>
-										<option value="3">Time per move: 3 days</option>
-										<option value="7">Time per move: 7 days</option>
-									</select>
-									<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="friendFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
-								</div>
-							</details>
-							<div class="friendActions">
-								<button class="btn btnCream" id="enterMultiSubmit" type="submit">Invite</button>
-								<button class="btn btnLine" id="createChallenge" type="button">Create challenge link</button>
-							</div>
-							<p class="spec note" id="multiNote" role="status"></p>
-						</form>
-					</div>
 				</section>
 
 				<div class="box boxMaple" id="finished">
 					<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
+					<div class="markIntro">
+						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SCORE SHEET, THE LAST MOVE MARKED -->
+							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
+							<rect x="14" y="8" width="36" height="48" rx="3" class="pmDark"/>
+							<path d="M25 14 V50" class="pmRule"/>
+							<path d="M19 18 H22 M29 18 H45 M19 26 H22 M29 26 H45 M19 34 H22 M29 34 H45" class="pmRule"/>
+							<path d="M29 42 H45" class="pmMove"/>
+							<circle cx="20.5" cy="42" r="2.4" class="pmDot"/>
+						</svg>
+						<p class="boxText">Your finished games, kept 25 days after the last move. Open one to review it.</p>
+					</div>
 					<p id="noFinished">Loading...</p>
 					<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
 					<div class="boxFoot" id="recentFoot" hidden>
@@ -199,20 +153,6 @@
 			</div>
 
 			<div class="homeRailBottom">
-				<div class="box boxWalnut" id="friends">
-					<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 07</span></div>
-					<p id="noFriends">No friends yet. Add one by their username, and challenge them from here once they accept.</p>
-					<ul class="inviteList" id="friendRequests" aria-label="Friend requests you got" hidden></ul>
-					<ul class="inviteList" id="sentRequests" aria-label="Friend requests you sent" hidden></ul>
-					<ul class="railList" id="friendList" aria-label="Your friends" hidden></ul>
-					<form id="addFriendForm" class="boxBottom">
-						<div class="field fieldStack">
-							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="addFriendName" placeholder="Their username" aria-label="Username of the friend to add">
-							<button class="btn btnCream" id="addFriendBtn" type="submit">Add friend</button>
-						</div>
-						<p class="spec note" id="friendNote" role="status"></p>
-					</form>
-				</div>
 				<div class="box boxBaize" id="puzzlesBox">
 					<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 08</span></div>
 					<div class="puzzleIntro">
@@ -228,16 +168,30 @@
 							<circle cx="14" cy="50" r="3.2" class="pmDot"/>
 						</svg>
 						<div class="puzzleCopy">
-							<p class="boxText">Find the best move. Rated puzzles from Lichess.</p>
-							<p class="spec" id="puzzlesRating" hidden></p>
+							<p class="boxText">Run a gauntlet and keep the card, or play on with no record.</p>
 						</div>
 					</div>
-					<form class="field boxBottom" id="puzzleStart" action="/puzzles">
-						<select id="puzzleTheme" name="theme" aria-label="Puzzle theme">
-							<option value="">Any theme</option>
-						</select>
-						<button class="btn btnCream" type="submit">Start</button>
+					<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- START GAUNTLET POSTS THE PICKS (index.js); UNLIMITED'S HREF FOLLOWS THEM -->
+						<div class="puzzlePair">
+							<div class="puzzlePick">
+								<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
+								<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
+							</div>
+							<div class="puzzlePick">
+								<span class="puzzlePickName" aria-hidden="true">Length</span>
+								<select id="puzzleLength" name="length" aria-label="Length"></select>
+							</div>
+						</div>
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Theme</span>
+							<select id="puzzleTheme" name="theme" aria-label="Theme">
+								<option value="">Any theme</option>
+							</select>
+						</div>
+						<button class="btn btnCream" type="submit">Start gauntlet</button>
+						<a class="btn btnLine" id="puzzleUnlimited" href="/puzzles?mode=unlimited">Unlimited</a>
 					</form>
+					<p class="spec note" id="puzzleNote" role="status"></p>
 				</div>
 			</div>
 		</div>

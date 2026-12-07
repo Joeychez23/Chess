@@ -14,7 +14,8 @@
  *  chess.chat.js     a game's chat, reporting & blocking the other player
  *  chess.review.js   a finished game's review & the one reviewQueue
  *  chess.explorer.js a position's games in Lichess's opening explorer & the one explorer
- *  chess.puzzle.js   the next puzzle & checking a puzzle's moves
+ *  chess.puzzle.js   the next puzzle & checking a puzzle's moves (unlimited)
+ *  chess.gauntlet.js a signed in player's gauntlet: its boxes, moves & result cards
  *  chess.shapers.js  the bodies sent back & the read* helpers
  *  chess.guards.js   reading a game, who the requester is, loadMyGame & answering with the real HTTP status
  *
@@ -29,6 +30,7 @@ const chessChat = require("./chess.chat.js");
 const chessReview = require("./chess.review.js");
 const chessExplorer = require("./chess.explorer.js");
 const chessPuzzle = require("./chess.puzzle.js");
+const chessGauntlet = require("./chess.gauntlet.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 
@@ -45,6 +47,15 @@ module.exports = {
 	getExplorer: chessExplorer.getExplorer,
 	getNextPuzzle: chessPuzzle.getNextPuzzle,
 	movePuzzle: chessPuzzle.movePuzzle,
+	startGauntlet: chessGauntlet.startGauntlet,
+	getGauntlet: chessGauntlet.getGauntlet,
+	moveGauntlet: chessGauntlet.moveGauntlet,
+	nextGauntlet: chessGauntlet.nextGauntlet,
+	showGauntlet: chessGauntlet.showGauntlet,
+	forfeitGauntlet: chessGauntlet.forfeitGauntlet,
+	listGauntlets: chessGauntlet.listGauntlets,
+	changeGauntlet: chessGauntlet.changeGauntlet,
+	unfeatureGauntlet: chessGauntlet.unfeatureGauntlet,
 	takebackGame: chessOffers.takebackGame,
 	declineTakebackGame: chessOffers.declineTakebackGame,
 	getLevels: chessGames.getLevels,

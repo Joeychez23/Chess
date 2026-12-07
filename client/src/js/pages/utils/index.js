@@ -11,7 +11,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { drawBoardPicture } = require("./boardPicture.js");
+const { drawBoardPicture, START_PICTURE_GAME } = require("./boardPicture.js");
 const { getLevels } = require("../../gameplay/validate/index.js");
 const { botFor } = require("../../gameplay/bots/index.js"); // The bot that plays at a level
 const { imageProgress } = require("../../gameplay/images/index.js");
@@ -96,6 +96,8 @@ export function showTable() {
 export async function showCurrentGame(box, game, href) {
 	const picture = box.querySelector(".boardPicture");
 	const continueLink = box.querySelector(".continueGame");
+	const canvas = picture.querySelector("canvas");
+	if (canvas.dataset.gameLabel) { canvas.setAttribute("aria-label", canvas.dataset.gameLabel); } // showNewGame said it was a new game's board
 	const turn = game.game_board.split(" ")[1]; // FEN: w or b to move
 	// A card game is always vs Card Guy
 	const opponent = game.mode === "cards" ? "Chess Cards"
@@ -107,11 +109,39 @@ export async function showCurrentGame(box, game, href) {
 	picture.querySelector("figcaption").innerText = `${opponent} // ${settings} // ${whoseMove}${timeLeft}`;
 	continueLink.href = href;
 	try {
-		await drawBoardPicture(picture.querySelector("canvas"), game);
+		await drawBoardPicture(canvas, game);
 		picture.hidden = false;
 	} catch (err) { console.log(err); } // An image didn't load, Continue still works
 	box.querySelector(".boxText").hidden = true;
 	continueLink.hidden = false;
+}
+
+/**
+ * @description Play the AI with no open game (Home & guest): a new game's board, the start position with white at the bottom, & under it
+ * the level & color picked, kept up to date as they change. The box's text stays. A game shown later draws over it (showCurrentGame)
+ * @param  {[object]} box [the .box, as showCurrentGame]
+ * @param  {[object]} levelSelect [the AI level <select>]
+ * @param  {[object]} colorSelect [the color <select>]
+ */
+export async function showNewGame(box, levelSelect, colorSelect) {
+	const gameShown = () => !box.querySelector(".continueGame").hidden;
+	if (gameShown()) { return; } // An open game's board is already up
+	const picture = box.querySelector(".boardPicture");
+	const canvas = picture.querySelector("canvas");
+	const caption = picture.querySelector("figcaption");
+	const picked = (select) => select.selectedOptions[0]?.text || "";
+	const showPicked = () => {
+		if (gameShown()) { return; } // A game opened since, its own line stays
+		caption.innerText = [picked(levelSelect).replace(" · ", " // "), picked(colorSelect)].filter(Boolean).join(" // "); // "Ada // ≈1300 Elo // Alternate colors"
+	};
+	showPicked();
+	for (const select of [levelSelect, colorSelect]) { select.addEventListener("change", showPicked); }
+	canvas.dataset.gameLabel ??= canvas.getAttribute("aria-label"); // showCurrentGame puts it back
+	canvas.setAttribute("aria-label", t("A new game's board: the start position, white at the bottom"));
+	try {
+		await drawBoardPicture(canvas, START_PICTURE_GAME);
+		if (!gameShown()) { picture.hidden = false; }
+	} catch (err) { console.log(err); } // An image didn't load: the box stays as it was
 }
 
 /**
@@ -214,7 +244,7 @@ export function colorText(playerColor, startParams) {
  */
 export function startLoading(btn) {
 	if (loadingBtn) { stopLoading(); } // One at a time
-	const label = btn.querySelector(".gameOpen") || btn; // Open games: only "Open" says Loading
+	const label = btn.querySelector(".gameOpen, .gameTurn") || btn; // A game row: only its "Open" or "Your move" says Loading, its board stays
 	loadingBtn = btn;
 	loadingText = label.innerText;
 	label.innerText = t("Loading");
@@ -257,7 +287,7 @@ function openPage(href, replace) {
 export function stopLoading() {
 	if (!loadingBtn) { return; }
 	clearInterval(loadingCheck);
-	(loadingBtn.querySelector(".gameOpen") || loadingBtn).innerText = loadingText;
+	(loadingBtn.querySelector(".gameOpen, .gameTurn") || loadingBtn).innerText = loadingText;
 	loadingBtn.classList.remove("loading");
 	loadingBtn.style.removeProperty("--load");
 	loadingBtn.disabled = false;
@@ -271,7 +301,7 @@ export function stopLoading() {
  */
 export function startGameLinks() {
 	document.addEventListener("click", function (e) {
-		const link = e.target.closest("a.continueGame, .gameRows a, a.keepReturnTo");
+		const link = e.target.closest("a.continueGame, .gameRows a, a.gameCard, a.keepReturnTo"); // a.gameCard: Home's Open games (openGames.js)
 		if (!link || e.button != 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
 		e.preventDefault();
 		startLoading(link);

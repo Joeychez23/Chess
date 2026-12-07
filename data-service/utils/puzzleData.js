@@ -21,6 +21,8 @@ const PUZZLE_ID = /^[A-Za-z0-9]{4,8}$/;
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const COLUMNS = 10; // AT LEAST: PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags. LICHESS ADDS COLUMNS AT THE END (DailyDate)
 const DIGITS = /^\d+$/; // Number() alone would take "1e3", "0x10" and "" (as 0)
+const RANGE_MINS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]; // A GAUNTLET'S OR UNLIMITED'S 200 POINT RANGES, max = min + 200
+const LENGTHS = [5, 10, 25, 50]; // A GAUNTLET'S BOXES
 
 /**
  * @description The 50 point band a rating falls in, 600 to 2800
@@ -48,6 +50,25 @@ function pickKey(id) {
  */
 function bandKey(band, theme) {
 	return theme ? `b#${band}#${theme}` : `b#${band}`;
+}
+
+/**
+ * @description The 50 point bands a 200 point range reads. 600 also holds every puzzle under 600 and 2800 every one above
+ * @param  {[number]} min [one of RANGE_MINS]
+ * @return {[array]} bands [[1400, 1450, 1500, 1550], [2800] for 2800]
+ */
+function rangeBands(min) {
+	return [min, min + 50, min + 100, min + 150].filter((band) => band <= MAX_BAND);
+}
+
+/**
+ * @description Whether a range from a request is one of the offered ones
+ * @param  {[number]} min
+ * @param  {[number]} max
+ * @return {[boolean]} valid [both integers, min in RANGE_MINS, max == min + 200]
+ */
+function validRange(min, max) {
+	return Number.isInteger(min) && Number.isInteger(max) && RANGE_MINS.includes(min) && max === min + 200;
 }
 
 /**
@@ -135,4 +156,4 @@ function nextSendAt(recent, count, rate, now) {
 	return at;
 }
 
-module.exports = { THEMES, MIN_BAND, MAX_BAND, PER_BAND, PUZZLE_ID, UCI, bandOf, pickKey, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };
+module.exports = { THEMES, RANGE_MINS, LENGTHS, rangeBands, validRange, MIN_BAND, MAX_BAND, PER_BAND, PUZZLE_ID, UCI, bandOf, pickKey, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };

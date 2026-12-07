@@ -78,7 +78,7 @@ const EXPLORER_LIMITS = {
 	explorerSite: { burst: 120, refillMs: 500 },
 };
 
-// /puzzle asks the data service for the next puzzle or the one being solved, each move is one request. Open to signed out visitors
+// /puzzle (unlimited, open to signed out visitors) and /gauntlet & /gauntlets (signed in) ask the data service; each move or button is one request
 const PUZZLE_LIMITS = {
 	// A signed in player or a guest: 30 at once, then 1 every 2 seconds
 	puzzleSession: { burst: 30, refillMs: 2000 },
@@ -317,7 +317,7 @@ const limitExplorer = limiter(EXPLORER_LIMITS, "Explorer", "explorer requests", 
 	explorerSite: "all",
 }));
 
-// GET /api/chess/puzzle/next & POST /api/chess/puzzle/:puzzleId/move. After optionalAuth and before the data service is asked
+// The /puzzle, /gauntlet & /gauntlets routes. After optionalAuth or requireAuth and before the data service is asked
 const limitPuzzles = limiter(PUZZLE_LIMITS, "Puzzle", "puzzle requests", (req) => ({
 	puzzleSession: sessionKey(req),
 	puzzleIp: ipKey(req.ip),

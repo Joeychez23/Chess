@@ -358,12 +358,17 @@ export async function getExplorer(gameUrl, fen, db) {
 }
 
 /**
- * @description A puzzle near the player's puzzle rating (GET /puzzle/next): a signed in player's open puzzle comes back until it's done
+ * @description A random puzzle in a range (GET /puzzle/next), unlimited: nothing is recorded
  * @param  {[string]} theme [one of Lichess's 12 theme names, "" or null for any]
- * @return {[object]} response [{ status: 200, puzzle: { id, fen, first, rating, themes, url }, rated, puzzle_rating: { rating, provisional, attempts } | null } | { status: 400 | 404 | 429 | 503, message }]
+ * @param  {[string]} range ["1400-1600", "" or null for the default]
+ * @return {[object]} response [{ status: 200, puzzle: { id, fen, first, rating, themes, url } } | { status: 400 | 404 | 429 | 503, message }]
  */
-export async function getNextPuzzle(gameUrl, theme) {
-	return request(`${gameUrl}/puzzle/next${theme ? `?theme=${encodeURIComponent(theme)}` : ""}`, { method: "GET" });
+export async function getNextPuzzle(gameUrl, theme, range) {
+	const params = new URLSearchParams();
+	if (theme) { params.set("theme", theme); }
+	if (range) { params.set("range", range); }
+	const query = params.toString();
+	return request(`${gameUrl}/puzzle/next${query ? `?${query}` : ""}`, { method: "GET" });
 }
 
 /**
@@ -379,6 +384,71 @@ export async function sendPuzzleMove(gameUrl, puzzleId, ply, move) {
 		body: JSON.stringify({ ply, from: move.from, to: move.to, promotion: move.promotion })
 	};
 	return request(`${gameUrl}/puzzle/${encodeURIComponent(puzzleId)}/move`, options);
+}
+
+/**
+ * @description Starts a gauntlet (POST /gauntlet), its puzzles reserved by the server
+ * @param  {[object]} settings [{ min, max, theme ("" for any), length }]
+ * @return {[object]} response [{ status: 200, gauntlet, puzzle } | { status: 400 | 404 | 409 | 429 | 503, message }]
+ */
+export async function startGauntlet(gameUrl, settings) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(settings)
+	};
+	return request(`${gameUrl}/gauntlet`, options);
+}
+
+/**
+ * @description The player's open gauntlet and its current puzzle (GET /gauntlet), the solution too once the box is decided
+ * @return {[object]} response [{ status: 200, gauntlet, puzzle, solution? } | { status: 404, message }]
+ */
+export async function getGauntlet(gameUrl) {
+	return request(`${gameUrl}/gauntlet`, { method: "GET" });
+}
+
+/**
+ * @description A move in the open gauntlet's current puzzle (POST /gauntlet/move), checked and recorded by the server
+ * @param  {[number]} ply [the index of the position the move is played from]
+ * @param  {[object]} move [{ from, to, promotion? }]
+ * @return {[object]} response [{ status: 200, correct, reply?, done?, box?, solution?, url?, gauntlet? } | { status: 400 | 404 | 409 | 503, message }]
+ */
+export async function sendGauntletMove(gameUrl, ply, move) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ply, from: move.from, to: move.to, promotion: move.promotion })
+	};
+	return request(`${gameUrl}/gauntlet/move`, options);
+}
+
+/**
+ * @description Next box, See the move or Forfeit on the open gauntlet (POST /gauntlet/<action>)
+ * @param  {[string]} action ["next" | "show" | "forfeit"]
+ * @return {[object]} response [next: { status: 200, gauntlet, puzzle } | { status: 200, card }; show: { status: 200, solution, url, box, gauntlet }; forfeit: { status: 200, card }]
+ */
+export async function gauntletAction(gameUrl, action) {
+	return request(`${gameUrl}/gauntlet/${action}`, { method: "POST" });
+}
+
+/**
+ * @description The player's cards from the last 21 days and their saved ones (GET /gauntlets)
+ * @return {[object]} response [{ status: 200, cards, featured (card id | null) }]
+ */
+export async function getGauntlets(gameUrl) {
+	return request(`${gameUrl}/gauntlets`, { method: "GET" });
+}
+
+/**
+ * @description Saves, unsaves or features a card (POST /gauntlets/:id/<action>), or takes the featured one off the profile (POST /gauntlets/unfeature)
+ * @param  {[string]} id [the card id, null with "unfeature"]
+ * @param  {[string]} action ["save" | "unsave" | "feature" | "unfeature"]
+ * @return {[object]} response [{ status: 200, card, featured } | { status: 200, featured: null } | { status: 400 | 404, message }]
+ */
+export async function cardAction(gameUrl, id, action) {
+	const path = action == "unfeature" ? "unfeature" : `${encodeURIComponent(id)}/${action}`;
+	return request(`${gameUrl}/gauntlets/${path}`, { method: "POST" });
 }
 
 /**
@@ -457,7 +527,7 @@ export async function searchPlayers(userUrl, prefix) {
 }
 
 /**
- * @description The player's friends & friend requests for Home (GET /api/user/friends), names only
+ * @description The player's friends & friend requests for the Friends page & Home's waiting line (GET /api/user/friends), names only
  * @param  {[string]} userUrl [user api, "/api/user"]
  * @return {[object]} response [{ status: 200, friends: [{ username, online }], sent: [{ username }], received: [{ username }] }]
  */
