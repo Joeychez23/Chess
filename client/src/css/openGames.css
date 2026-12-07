@@ -2,8 +2,8 @@
 /* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
    A narrow box (the rail, a phone) lists them as rows, board on the left; a wide box (one column, 560px+) sets tiles, board beside words;
    odd count: first game takes the row.
-   No open games: the box shrinks to one line & moves under the ways to play, so it never sits over Play the AI & Play online.
-   The waiting line ("3 waiting on you", a link to /friends) is here too, under Open games */
+   It sits under the ways to play (& on phones under Puzzles too). No open games: the box shrinks to one line, in the same place.
+   The waiting line ("3 waiting on you", a link to /friends) is here too, at the top of the rail */
 /* ---------------------------------------------------------------- */
 
 #games {
@@ -252,21 +252,22 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 /* ONE COLUMN (PHONES & TABLETS): THE RAIL & MAIN WRAPPERS STEP ASIDE SO EACH BOX TAKES ITS OWN PLACE.
-   WHAT'S WAITING ON YOU LEADS; AN EMPTY OPEN GAMES FOLLOWS THE WAYS TO PLAY INSTEAD */
+   WHAT'S WAITING ON YOU LEADS, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
+   FROM 1100px PUZZLES IS AT THE TOP OF THE RAIL, BESIDE THE WAYS TO PLAY, & OPEN GAMES IS IN THE MAIN COLUMN (DOM ORDER) */
 @media (max-width: 1099px) {
 	.homeRailTop, .homeMain { display: contents; container-type: normal; } /* A display: contents BOX CAN'T BE A CONTAINER */
 	.homeGrid { container-type: inline-size; } /* THE PLAY ROW'S 720px SPLIT NOW MEASURES THE GRID, AS WIDE AS homeMain WAS */
-	#games { order: 1; }
-	.waitingLink { order: 2; }
-	.playRow { order: 3; }
-	#games[data-state="empty"] { order: 4; }
+	.waitingLink { order: 1; }
+	.playRow { order: 2; }
+	.homeRailBottom { order: 3; }
+	#games { order: 4; }
 	#finished { order: 5; }
-	.homeRailBottom { order: 6; }
 }
 
-/* TWO COLUMNS: IT'S BESIDE THE WAYS TO PLAY ALREADY, IT DROPS UNDER THE WAITING LINE */
+/* TWO COLUMNS: WITH NOTHING WAITING THE RAIL'S TOP IS EMPTY; PUZZLES TAKES ITS PLACE SO IT LINES UP WITH PLAY THE AI, NOT A GAP BELOW IT */
 @media (min-width: 1100px) {
-	.homeRailTop:has(#games[data-state="empty"]) #games { order: 2; }
+	.homeRailTop:not(:has(> :not([hidden]))) { display: none; }
+	.homeGrid:not(:has(> .homeRailTop > :not([hidden]))) .homeRailBottom { grid-row: 1 / span 2; } /* :has() CAN'T NEST INSIDE :has() */
 }
 
 @media (prefers-reduced-motion: reduce) {

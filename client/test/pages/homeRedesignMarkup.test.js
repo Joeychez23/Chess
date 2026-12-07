@@ -51,14 +51,14 @@ const one = (id) => { const found = byId(id); assert.equal(found.length, 1, id);
 const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if (p === ancestor) { return true; } } return false; };
 const main = els.find((el) => el.tag === "main");
 
-const BOXES = { games: null, waitingLink: null, soloBox: "No. 01", onlineBox: "No. 02", finished: "No. 05", puzzlesBox: "No. 08" };
+const BOXES = { waitingLink: null, soloBox: "No. 01", onlineBox: "No. 02", games: null, finished: "No. 05", puzzlesBox: "No. 08" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
 	assert.ok(!els.some((el) => classes(el).includes("heroImage")));
 });
 
-test("the boxes come in the phone order: open games and the waiting line, the ways to play, recent games, then puzzles", () => {
+test("the boxes come in the wide order: the waiting line, the ways to play, open games, recent games, then puzzles in the rail", () => {
 	const order = els.filter((el) => classes(el).includes("box")).map((el) => el.attrs.id);
 	assert.deepEqual(order, Object.keys(BOXES));
 });
@@ -75,19 +75,19 @@ test("the grid holds the rail's top, the main column and the rail's bottom, in t
 	assert.ok(grid && inside(grid, main));
 	assert.deepEqual(grid.children.map((el) => classes(el)[0]), ["homeRailTop", "homeMain", "homeRailBottom"]);
 	const [top, middle, bottom] = grid.children;
-	for (const id of ["games", "waitingLink"]) { assert.ok(inside(one(id), top), id); }
-	for (const id of ["soloBox", "onlineBox", "finished"]) { assert.ok(inside(one(id), middle), id); }
+	assert.ok(inside(one("waitingLink"), top));
+	for (const id of ["soloBox", "onlineBox", "games", "finished"]) { assert.ok(inside(one(id), middle), id); }
 	assert.ok(inside(one("puzzlesBox"), bottom));
 	const playRow = els.find((el) => el.tag === "section" && classes(el).includes("playRow"));
 	for (const id of ["soloBox", "onlineBox"]) { assert.ok(inside(one(id), playRow), id); }
+	assert.deepEqual(middle.children.map((el) => el.attrs.id || classes(el)[0]), ["playRow", "games", "finished"]); // OPEN GAMES SITS UNDER THE WAYS TO PLAY
 	for (const id of ["invites", "friendBox", "friends"]) { assert.equal(byId(id).length, 0, id); } // ON /friends NOW
 });
 
-test("the waiting line follows Open games, links to /friends and starts hidden", () => {
+test("the waiting line is alone at the top of the rail, links to /friends and starts hidden", () => {
 	const link = one("waitingLink");
 	const top = els.find((el) => classes(el).includes("homeRailTop"));
-	assert.equal(link.parent, top);
-	assert.ok(top.children.indexOf(link) > top.children.indexOf(one("games")));
+	assert.deepEqual(top.children, [link]);
 	assert.equal(link.tag, "a");
 	assert.equal(link.attrs.href, "/friends");
 	assert.ok("hidden" in link.attrs);

@@ -1,7 +1,7 @@
 /*
  *  homeOpenGamesStyles.test.js  --  client tests
- *	openGames.css: Home's Open games rows/tiles, the one-line empty state, the one-column order that sends
- *	an empty Open games below the ways to play, and the waiting line to /friends
+ *	openGames.css: Home's Open games rows/tiles, the one-line empty state, the one-column order (the waiting line,
+ *	the ways to play, Puzzles, Open games, Recent games), the rail with nothing waiting, and the waiting line to /friends
  *
  */
 
@@ -84,19 +84,24 @@ test("Continue game shows only in a wide tile", () => {
 	assert.ok(find(".gameCard:hover .gameGo", "@media (hover: hover)").some(r => /background-color:\s*color-mix\(in srgb, var\(--walnut\) 10%, transparent\)/.test(r.body)));
 });
 
-test("only the empty state moves Open games", () => {
+test("the empty state shrinks Open games but never moves it", () => {
 	assert.ok(all.length > 0, "openGames.css has rules");
 	assert.ok(!all.some(r => r.selector.includes(":empty")), "no :empty selector");
-	assert.ok(find(EMPTY, ONE_COLUMN).some(r => /order:\s*4/.test(r.body)));
-	assert.ok(find(`.homeRailTop:has(${EMPTY}) #games`, TWO_COLUMNS).some(r => /order:\s*2/.test(r.body)));
+	assert.ok(!all.some(r => r.selector.includes(EMPTY) && /order:/.test(r.body)), "no order for an empty box");
 	assert.ok(find(EMPTY, "").some(r => /min-height:\s*0/.test(r.body)));
 });
 
-test("on phones and tablets the waiting line comes right after Open games, and Invites is gone", () => {
-	assert.ok(find("#games", ONE_COLUMN).some(r => /order:\s*1/.test(r.body)));
-	assert.ok(find(".waitingLink", ONE_COLUMN).some(r => /order:\s*2/.test(r.body)));
-	assert.ok(find(".playRow", ONE_COLUMN).some(r => /order:\s*3/.test(r.body)));
+test("on phones and tablets: the waiting line, the ways to play, Puzzles, Open games, Recent games, and Invites is gone", () => {
+	const order = (selector) => Number(find(selector, ONE_COLUMN).map(r => r.body.match(/order:\s*(\d+)/)).find(Boolean)?.[1]);
+	assert.deepEqual([".waitingLink", ".playRow", ".homeRailBottom", "#games", "#finished"].map(order), [1, 2, 3, 4, 5]);
 	assert.ok(!all.some(r => r.selector.includes("#invites") || r.selector.includes("#noInvites")));
+});
+
+test("beside the rail, with nothing waiting, Puzzles moves up to the top of the rail", () => {
+	const emptyTop = ".homeRailTop:not(:has(> :not([hidden])))";
+	assert.ok(find(emptyTop, TWO_COLUMNS).some(r => /display:\s*none/.test(r.body)));
+	assert.ok(!all.some(r => /:has\([^)]*:has\(/.test(r.selector)), "no :has() inside :has(), browsers drop the rule");
+	assert.ok(find(".homeGrid:not(:has(> .homeRailTop > :not([hidden]))) .homeRailBottom", TWO_COLUMNS).some(r => /grid-row:\s*1 \/ span 2/.test(r.body)));
 });
 
 test("the waiting line is one row: its text, then a gold arrow", () => {
