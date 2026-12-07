@@ -1,7 +1,8 @@
 /*
  *  homePlayRowStyles.test.js  --  client tests
  *	homeLayout.css: Play the AI & Play online resize by their own widths (container queries), so neither box
- *	stacks its board or stretches with a gap inside when the main column narrows beside the rail
+ *	stacks its board or stretches with a gap inside when the main column narrows beside the rail; the rail from 800px
+ *	(tablets up), and Puzzles' Difficulty & Length stacking in a tablet's narrow rail
  *
  */
 
@@ -65,4 +66,13 @@ test("a wide Play online puts the five clocks in one row", () => {
 	assert.ok(find(".clockGrid", "@container (min-width: 480px)").some(r => /repeat\(5, minmax\(0, 1fr\)\)/.test(r.body)));
 	assert.ok(find(".clockGrid .btn:last-child", "@container (min-width: 480px)").some(r => /grid-column:\s*auto/.test(r.body)));
 	assert.ok(find(".clockGrid .btn:last-child", "").some(r => /grid-column:\s*1 \/ -1/.test(r.body)), "narrow: 15+10 still spans the row");
+});
+
+test("the rail starts at 800px, so tablets get it too: 280px wide there, up to 440px", () => {
+	assert.ok(find(".homeGrid", "@media (min-width: 800px)").some(r => /grid-template-columns:\s*minmax\(0, 1fr\) clamp\(280px, 28vw, 440px\)/.test(r.body)));
+	assert.ok(!all.some(r => r.media.includes("1100px")), "no 1100px rail breakpoint left");
+});
+
+test("Puzzles' Difficulty & Length sit side by side, and stack when a 280px rail can't fit two 140px pickers", () => {
+	assert.ok(find(".puzzlePair", "").some(r => /grid-template-columns:\s*repeat\(auto-fit, minmax\(min\(100%, 140px\), 1fr\)\)/.test(r.body)));
 });

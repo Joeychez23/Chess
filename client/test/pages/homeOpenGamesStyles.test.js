@@ -1,7 +1,7 @@
 /*
  *  homeOpenGamesStyles.test.js  --  client tests
- *	openGames.css: Home's Open games rows/tiles, the one-line empty state, the one-column order (the waiting line,
- *	the ways to play, Puzzles, Open games, Recent games), the rail with nothing waiting, and the waiting line to /friends
+ *	openGames.css: Home's Open games rows with small boards & its tiles, the one-line empty state, the phone order (the waiting line,
+ *	the ways to play, Puzzles, Open games, Recent games), and the waiting line to /friends
  *
  */
 
@@ -41,8 +41,7 @@ function rules(source) {
 
 const all = rules(css);
 const find = (selector, media) => all.filter(r => r.selector == selector && r.media == media);
-const ONE_COLUMN = "@media (max-width: 1099px)";
-const TWO_COLUMNS = "@media (min-width: 1100px)";
+const ONE_COLUMN = "@media (max-width: 799px)";
 const EMPTY = '#games[data-state="empty"]';
 
 const WIDE = "@container games (min-width: 560px)";
@@ -56,7 +55,7 @@ test("rows by default, tiles with the board beside the words when the box is 560
 	assert.ok(find(".gameCards li", WIDE).some(r => /min-width:\s*0/.test(r.body) && /container:\s*game \/ inline-size/.test(r.body)));
 	assert.ok(find(".gameCards li + li", WIDE).some(r => /border-top:\s*0/.test(r.body)));
 	const card = find(".gameCard", WIDE).map(r => r.body).join("\n");
-	for (const re of [/grid-template-columns:\s*clamp\(120px, 40cqi, 300px\) minmax\(0, 1fr\)/, /align-items:\s*center/, /gap:\s*clamp\(14px, 3cqi, 28px\)/,
+	for (const re of [/grid-template-columns:\s*clamp\(88px, 30cqi, 150px\) minmax\(0, 1fr\)/, /align-items:\s*center/, /gap:\s*clamp\(14px, 3cqi, 28px\)/,
 		/padding:\s*clamp\(10px, 2cqi, 16px\)/, /margin:\s*0/, /height:\s*100%/, /border:\s*1px solid color-mix\(in srgb, var\(--walnut\) 14%, transparent\)/]) {
 		assert.ok(re.test(card), String(re));
 	}
@@ -91,17 +90,19 @@ test("the empty state shrinks Open games but never moves it", () => {
 	assert.ok(find(EMPTY, "").some(r => /min-height:\s*0/.test(r.body)));
 });
 
-test("on phones and tablets: the waiting line, the ways to play, Puzzles, Open games, Recent games, and Invites is gone", () => {
+test("on phones: the waiting line, the ways to play, Puzzles, Open games, Recent games, and Invites is gone", () => {
 	const order = (selector) => Number(find(selector, ONE_COLUMN).map(r => r.body.match(/order:\s*(\d+)/)).find(Boolean)?.[1]);
 	assert.deepEqual([".waitingLink", ".playRow", ".homeRailBottom", "#games", "#finished"].map(order), [1, 2, 3, 4, 5]);
 	assert.ok(!all.some(r => r.selector.includes("#invites") || r.selector.includes("#noInvites")));
 });
 
-test("beside the rail, with nothing waiting, Puzzles moves up to the top of the rail", () => {
-	const emptyTop = ".homeRailTop:not(:has(> :not([hidden])))";
-	assert.ok(find(emptyTop, TWO_COLUMNS).some(r => /display:\s*none/.test(r.body)));
-	assert.ok(!all.some(r => /:has\([^)]*:has\(/.test(r.selector)), "no :has() inside :has(), browsers drop the rule");
-	assert.ok(find(".homeGrid:not(:has(> .homeRailTop > :not([hidden]))) .homeRailBottom", TWO_COLUMNS).some(r => /grid-row:\s*1 \/ span 2/.test(r.body)));
+test("a game's board is small in a row: 76 to 96px", () => {
+	assert.ok(find(".gameCard", "").some(r => /grid-template-columns:\s*clamp\(76px, 24cqi, 96px\) minmax\(0, 1fr\)/.test(r.body)));
+});
+
+test("the notify buttons wrap their words inside a narrow rail", () => {
+	const body = find("#notifyPrompt .btn", "").map(r => r.body).join("\n");
+	for (const re of [/max-width:\s*100%/, /white-space:\s*normal/]) { assert.ok(re.test(body), String(re)); }
 });
 
 test("the waiting line is one row: its text, then a gold arrow", () => {

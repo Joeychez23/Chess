@@ -37,7 +37,7 @@
 }
 
 /* THE GRID: ONE COLUMN (HOME'S ORDER IS SET IN openGames.css; GUEST'S IS DOM ORDER).
-   FROM 1100px THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
+   FROM 800px (TABLETS UP) THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
 .homeGrid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -63,9 +63,9 @@
 	scroll-margin-top: 16px; /* LIKE home.css'S #soloBox, #games...: /#friends LANDS A GAP BELOW THE SITE BAR */
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 800px) {
 	.homeGrid {
-		grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 440px);
+		grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 440px); /* 280px ON A TABLET, UP TO 440px ON A BIG SCREEN */
 		grid-template-rows: auto 1fr;
 		gap: 16px;
 	}
@@ -406,9 +406,9 @@
 	fill: var(--maple);
 }
 
-.puzzlePair { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME UNDER THEM */
+.puzzlePair { /* DIFFICULTY & LENGTH SIDE BY SIDE, THEME UNDER THEM; IN A TABLET'S 280px RAIL THEY STACK SO NEITHER CUTS ITS TEXT */
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
 	gap: 8px;
 }
 
