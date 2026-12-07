@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { randomBytes } = require("node:crypto");
+const { randomBytes, randomInt } = require("node:crypto");
 const dbClient = require("./db.client.js");
 const { retrieveUser } = require("./db.users.js");
 const { candidates, retrievePuzzle } = require("./db.puzzles.js");
@@ -83,7 +83,7 @@ async function unseen(ids, userId) {
 function shuffle(list) {
 	const copy = [...list];
 	for (let i = copy.length - 1; i > 0; i--) {
-		const j = randomBytes(4).readUInt32BE() % (i + 1);
+		const j = randomInt(i + 1);
 		[copy[i], copy[j]] = [copy[j], copy[i]];
 	}
 	return copy;

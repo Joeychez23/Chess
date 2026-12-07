@@ -25,6 +25,7 @@ const RESULTS = ["solved", "missed"]; // "forfeited" ONLY COMES FROM A FORFEIT
  */
 async function postStart(req, res) {
 	const { min, max, theme = null, length } = req.body || {};
+	if (typeof length !== "number" || (theme !== null && typeof theme !== "string")) { return refuse(req, res, 400, "Invalid gauntlet"); } // A JSON BODY CAN HOLD ARRAYS
 	if (!validRange(min, max) || !LENGTHS.includes(length) || (theme !== null && !THEMES.includes(theme))) { return refuse(req, res, 400, "Invalid gauntlet"); }
 	return res.json(await gauntlets.startGauntlet(req.player, { min, max, theme, length }));
 }

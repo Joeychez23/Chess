@@ -70,7 +70,7 @@ test("Rating history comes before Recent gauntlets, so Record and the chart shar
 });
 
 const css = fs.readFileSync(path.join(__dirname, "../../src/css/profile.css"), "utf8");
-const rule = (selector) => new RegExp(`(?:^|\\n)${selector.replace(/[.#]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] || "";
+const rule = (selector) => new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] || "";
 
 test("the gauntlet notes set their own font and the mockup's size", () => {
 	assert.match(rule(".gauntletNote"), /font-family:\s*var\(--font-mono\)/);

@@ -174,7 +174,8 @@ test("a start cancelled for another reason than an open gauntlet is not a 409", 
 test("invalid settings", async () => {
 	await seedMany(12, 1400, ["fork"]);
 	for (const body of [{ min: 1400, max: 1600, length: 7 }, { min: 1400, max: 1500, length: 5 }, { min: 1400, max: 1600, theme: "nope", length: 5 },
-		{ min: "1400", max: 1600, length: 5 }, { max: 1600, length: 5 }, { min: 1400, max: 1600 }]) {
+		{ min: "1400", max: 1600, length: 5 }, { max: 1600, length: 5 }, { min: 1400, max: 1600 },
+		{ min: 1400, max: 1600, theme: ["fork"], length: 5 }, { min: 1400, max: 1600, length: [5] }]) {
 		const res = await start(body);
 		assert.equal(res.http, 400, JSON.stringify(body));
 		assert.equal(res.message, "Invalid gauntlet");
