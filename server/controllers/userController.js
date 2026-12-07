@@ -151,7 +151,7 @@ async function searchPlayers(req, res) {
 // Friends (#40)
 /* ---------------------------------------------------------------- */
 /**
- * @description Home's Friends box. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home or in a friend game
+ * @description The Friends page & Home's waiting line. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home, Friends or in a friend game
  * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }],
  * blocked: [{ username }] (the players they blocked) }]
  */

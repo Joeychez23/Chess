@@ -9,7 +9,7 @@
 
 const { t } = require("../../i18n/index.js");
 const { startSeek, cancelSeek } = require("../../socket/index.js");
-const { readTimeSelect } = require("./invites.js"); // The friend form's "180+2" -> { initial: 180, increment: 2 }
+const { readTimeSelect } = require("../utils/timeSelect.js"); // The friend form's "180+2" -> { initial: 180, increment: 2 }
 
 const SEARCH_TICK = 1000; // HOW OFTEN THE SEARCH TIMER REDRAWS (ms)
 const timeButtons = document.querySelectorAll(".onlineTime");

@@ -6,7 +6,7 @@
  */
 
 const router = require('express').Router()
-const { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
+const { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, friendsPage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage } = require('../controllers/pageController.js')
 const { unsubscribe } = require('../controllers/notifyController.js')
 const { limitUnsubscribe } = require('../middleware/rateLimit.js')
 const { profilePage, leaderboardPage } = require('../controllers/profileController.js')
@@ -14,21 +14,23 @@ const { reportsPage } = require('../controllers/adminController.js')
 
 // PAGES: THE SERVER PICKS THE .html FILE (client/dist) FOR THE URL, THE CLIENT MOVES BETWEEN THEM WITH window.location.href
 
-router.route('/').get(homePage);                // /              -> SIGNED IN -> home.html (GAME LIST, PLAY AI, PLAY FRIENDS), NO USERNAME YET -> /settings, GUEST -> guest.html (SIGN IN FOR NOW)
+router.route('/').get(homePage);                // /              -> SIGNED IN -> home.html (GAME LIST, PLAY THE AI, PLAY ONLINE, A LINE TO /friends WHEN SOMETHING WAITS), NO USERNAME YET -> /settings, GUEST -> guest.html (SIGN IN FOR NOW)
 
 router.route('/play').get(playPage);            // /play          -> GUEST GAME (ITS ID STAYS IN localStorage), SIGNED IN -> HOME
 
-router.route('/play/:gameId').get(gamePage);    // /play/:gameId  -> A SIGNED IN PLAYER'S GAME, A CHALLENGE LINK -> join.html, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+router.route('/play/:gameId').get(gamePage);    // /play/:gameId  -> A SIGNED IN PLAYER'S GAME, A CHALLENGE LINK -> join.html, A PENDING INVITE -> /friends, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
-router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME, STEP BY STEP (play.html, READ-ONLY), STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+router.route('/replay/:gameId').get(replayPage); // /replay/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME, STEP BY STEP (play.html, READ-ONLY), STILL GOING -> /play/:gameId, AN INVITE -> /friends, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/analysis').get(analysisPage);    // /analysis      -> ANYONE -> analysis.html (A FREE-MOVE BOARD, STOCKFISH RUNS IN THE BROWSER)
 
-router.route('/analysis/:gameId').get(analysisPage); // /analysis/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME ON THE ANALYSIS BOARD, STILL GOING -> /play/:gameId, AN INVITE -> HOME, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+router.route('/analysis/:gameId').get(analysisPage); // /analysis/:gameId -> A SIGNED IN PLAYER'S FINISHED GAME ON THE ANALYSIS BOARD, STILL GOING -> /play/:gameId, AN INVITE -> /friends, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/puzzles').get(puzzlesPage);     // /puzzles       -> ANYONE -> puzzles.html (GAUNTLETS NEED A SIGNED IN PLAYER)
 
 router.route('/watch/:gameId').get(watchPage); // /watch/:gameId -> ANY SIGNED IN PLAYER WATCHES A FRIEND GAME (play.html, READ-ONLY), A PLAYER OF THE GAME -> /play/:gameId, SIGNED OUT -> /api/auth/resume, THEN BACK HERE
+
+router.route('/friends').get(friendsPage);      // /friends       -> SIGNED IN -> friends.html (FRIENDS, THEIR REQUESTS, GAME INVITES & THE CHALLENGE FORM), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 
 router.route('/live').get(livePage);            // /live          -> SIGNED IN -> live.html (THE FRIEND GAMES BEING PLAYED), SIGNED OUT -> /api/auth/resume, THEN BACK HERE
 

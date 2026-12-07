@@ -1,12 +1,12 @@
 /*
  *  index.js  --  chess frontend
  *	Home Page (/, signed in)
- *	The boxes: Play the AI (at a level & color), Play online, Puzzles, Play a friend (by username, with your color), Invites (sent &
- *	received), the player's open games, their finished games & Friends. Chess Cards is on /experimental.
- *	A player has one AI game (a card game counts) & one friend game open at a time: each box shows its game's board & Continue
- *	current game, & starting another forfeits it (after a second press). Friend invites wait (PENDING) until the friend accepts
- *	them in Invites, a challenge link waits until someone opens it & joins, the socket redraws Play a friend & Invites when one
- *	changes. Every game opens on its own page, /play/:gameId. Logout is in the menu (3 lines, top right)
+ *	The boxes: Play the AI (at a level & color), Play online, Puzzles, the player's open games & their finished games, and a line
+ *	("3 waiting on you") to /friends while game invites or friend requests wait. Friends, invites & Play a friend are on /friends;
+ *	an old /?challenge=<username> link goes there. Chess Cards is on /experimental.
+ *	A player has one AI game (a card game counts) open at a time: Play the AI shows its board & Continue current game, & starting
+ *	another forfeits it (after a second press). Play online still warns about the open friend game. The socket redraws Home when
+ *	games, invites or friends change. Every game opens on its own page, /play/:gameId. Logout is in the menu (3 lines, top right)
  *
  */
 
@@ -17,13 +17,14 @@ import "../../../css/nav.css"; // Menu (3 lines, top right), colors & fonts
 import "../../../css/home.css";
 import "../../../css/homeLayout.css"; // The redesign's grid, rail & boxes, after home.css so it wins
 import "../../../css/openGames.css"; // Open games' boards & its empty state, after homeLayout.css; Home only (guest shares homeLayout.css)
+if (new URLSearchParams(location.search).has("challenge")) { location.replace(`/friends${location.search}`); } // A PROFILE'S OLD CHALLENGE LINK (/?challenge=<username>): PLAY A FRIEND IS ON /friends NOW
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
 const { InternalAuth } = require("../../auth/index.js");
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
-const { validate, newAiGame, getUserGameData, searchPlayers, acceptInvite, getFriends, request, startGauntlet } = require("../../gameplay/validate/index.js");
-const { t, tn, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
+const { validate, newAiGame, getUserGameData, getFriends, request, startGauntlet } = require("../../gameplay/validate/index.js");
+const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Unlimited's page
@@ -32,13 +33,10 @@ const { fillRangeSelect, fillLengthSelect } = require("../../gameplay/puzzle/car
 const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
-	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, hideCurrentGame, loadLevels, botLevels, botName, colorText,
+	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, loadLevels, botLevels, botName, colorText,
 	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn,
 } = require("../utils/index.js");
-const {
-	handleMultiSubmit, handleCreateChallenge, handleCopyChallenge, handleCancelInvite, loadInvites, resetInviteBtn, handleTimeChange,
-} = require("./invites.js");
-const { handleAddFriend, loadFriends, challengeFriend } = require("./friends.js");
+const { waitingCounts, renderWaiting } = require("./waiting.js"); // "3 waiting on you", the link to /friends
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
 const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js"); // Play online (#86)
 const { renderOpenGames } = require("./openGames.js"); // Open games: each game's board, who & whose move
@@ -47,7 +45,6 @@ const { drawBoardPicture } = require("../utils/boardPicture.js"); // The board p
 export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
 const RECENT_SHOWN = 5; // Recent games shown before "All recent games"
-const SEARCH_DELAY = 250; // ms after the last key before a player search, so a name typed quickly is one or two searches
 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
 const welcome = document.getElementById("welcome"); // "Welcome back, username"
@@ -58,29 +55,9 @@ const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, fill
 const aiColorSelect = document.getElementById("aiColor"); // Alternate, random, white or black, Restart keeps it
 const aiFenInput = document.getElementById("aiFen"); // Start position (FEN), blank is the standard position, Restart keeps it
 const soloNote = document.getElementById("soloNote"); // New game: "This forfeits your current game"
-const friendBox = document.getElementById("friendBox"); // Play a friend
-const muliplayerForm = document.getElementById("muliplayerForm"); // Play a friend: username & Invite
-export const multiEmailInput = document.getElementById("enterMultiEmail");
-const playerResults = document.getElementById("playerResults"); // Usernames starting with what was typed, pressing one fills the field
-const playerSearchNote = document.getElementById("playerSearchNote"); // Nobody found, or why the search failed
-export const multiEmailBtn = document.getElementById("enterMultiSubmit");
-export const friendColorSelect = document.getElementById("friendColor"); // The inviter's color, the invite shows it & rematches keep it
-export const friendTakebacksSelect = document.getElementById("friendTakebacks"); // The game's takeback setting, rematches keep it
-export const friendSpectatorsSelect = document.getElementById("friendSpectators"); // Whether signed-in players may watch the game, rematches keep it
-export const friendTimeSelect = document.getElementById("friendTime"); // The game's clock, it turns takebacks & time per move off
-export const friendDaysSelect = document.getElementById("friendDays"); // The game's time per move, rematches keep it
-export const friendFenInput = document.getElementById("friendFen"); // Start position (FEN) for the invite, blank is the standard position
-export const createChallengeBtn = document.getElementById("createChallenge"); // A link anyone signed in can open to play you, same settings
-export const multiNote = document.getElementById("multiNote"); // Why an invite didn't go through, Invite's forfeit warning
-export const noInvites = document.getElementById("noInvites"); // Invites: "No invites right now"
-export const inviteList = document.getElementById("inviteList"); // "Bob invited you", Accept & Decline
-export const sentInvite = document.getElementById("sentInvite"); // "Invite sent to Bob // Waiting" & Cancel invite
-export const sentInviteText = document.getElementById("sentInviteText");
-export const cancelInviteBtn = document.getElementById("cancelInvite");
-export const challengeLinkField = document.getElementById("challengeLinkField"); // A sent challenge link: the link & Copy link
-export const challengeLinkInput = document.getElementById("challengeLink");
-const copyChallengeBtn = document.getElementById("copyChallenge");
-export const inviteNote = document.getElementById("inviteNote"); // Accept's forfeit warning, why an accept didn't go through
+const waitingLink = document.getElementById("waitingLink"); // "3 waiting on you // 2 game invites", hidden while nothing waits
+const waitingTitle = document.getElementById("waitingTitle");
+const waitingDetail = document.getElementById("waitingDetail");
 const gamesBox = document.getElementById("games"); // data-state "list" | "empty" once loaded (openGames.css moves an empty one)
 const gamesCount = document.getElementById("gamesCount"); // "2 your move" or "3 open"
 const loadingDiv = document.getElementById("loadingDiv"); // "Loading...", then the empty line if there are none
@@ -96,14 +73,6 @@ const puzzleLengthSelect = document.getElementById("puzzleLength");
 const puzzleThemeSelect = document.getElementById("puzzleTheme");
 const puzzleUnlimited = document.getElementById("puzzleUnlimited"); // Unlimited: /puzzles on the picked range & theme, nothing recorded
 const puzzleNote = document.getElementById("puzzleNote"); // Why a gauntlet didn't start
-export const noFriends = document.getElementById("noFriends"); // Friends: "No friends yet"
-export const friendRequests = document.getElementById("friendRequests"); // "Bob wants to be friends", Accept & Decline
-export const sentRequests = document.getElementById("sentRequests"); // "Request sent to Bob // Waiting" & Cancel
-export const friendList = document.getElementById("friendList"); // Each friend, online or not, with Challenge & Remove
-const addFriendForm = document.getElementById("addFriendForm");
-export const addFriendInput = document.getElementById("addFriendName");
-export const addFriendBtn = document.getElementById("addFriendBtn");
-export const friendNote = document.getElementById("friendNote"); // Why a friend action didn't go through, Remove's warning
 
 const auth = new InternalAuth;
 const sessionCheck = auth.getUser(); // Starts checking the session now instead of after the page loads
@@ -111,11 +80,6 @@ const sessionCheck = auth.getUser(); // Starts checking the session now instead 
 export let PLAYER_ID;
 let CURRENT_GAME_ID = null; // The player's open AI game (one at a time)
 let confirmNewGame = false; // New game needs a second press while an AI game is open, it forfeits that one
-export let FRIEND_GAME_ID = null; // The player's open friend game (one at a time)
-export let FRIEND_NAME = "Friend"; // Its opponent, for the forfeit warnings
-export let confirmAccept = null; // The invite whose Accept was pressed once while a friend game is open (same warning)
-let searchTimer = null; // The player search waiting for SEARCH_DELAY
-let searchTurn = 0; // A newer key press makes an older search's answer stale
 let homeDrawing = Promise.resolve(); // One redraw at a time (refreshHome)
 let recentExpanded = false; // All recent games was pressed, a redraw keeps it
 let SETTINGS = null; // The player's default start settings (the Settings page), the dropdowns start on them
@@ -131,14 +95,6 @@ startLogoutButtons(auth); // Logout in the menu is a POST
 preloadImages(); // The game's images, as soon as the page opens, so the game opens from the browser cache
 startGameLinks(); // Continue current game & Open games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
-muliplayerForm.addEventListener("submit", handleMultiSubmit); // The Invite button & Enter in the username field
-multiEmailInput.addEventListener("input", handlePlayerSearch);
-createChallengeBtn.addEventListener("click", handleCreateChallenge);
-friendTimeSelect.addEventListener("change", handleTimeChange); // A clock turns Takebacks & Time per move off
-handleTimeChange(); // A FORM THE BROWSER RESTORED WITH A CLOCK PICKED FIRES NO change
-copyChallengeBtn.addEventListener("click", handleCopyChallenge);
-cancelInviteBtn.addEventListener("click", handleCancelInvite);
-addFriendForm.addEventListener("submit", handleAddFriend);
 recentToggle.addEventListener("click", toggleRecentGames);
 puzzleStartForm.addEventListener("submit", handlePuzzleStart);
 puzzleRangeSelect.addEventListener("change", showUnlimitedHref);
@@ -150,8 +106,8 @@ startHome();
 // Start Home
 /* ---------------------------------------------------------------- */
 /**
- * @description Gets the player, then fills the AI levels, the boxes & the open games. The socket keeps Play a friend & Invites
- * up to date. From a game (its Home button) the game stays on screen until all of it is drawn, then fades into it (showPageWhenDrawn)
+ * @description Gets the player, then fills the AI levels, the boxes & the open games. The socket keeps the open games & the
+ * waiting line up to date. From a game (its Home button) the game stays on screen until all of it is drawn, then fades into it (showPageWhenDrawn)
  */
 async function startHome() {
 	const sessionUser = await sessionCheck;
@@ -167,24 +123,12 @@ async function startHome() {
 	watchGames(refreshHome); // Invites & friend games change without a reload
 	startOnline(); // Seeks on the socket watchGames just opened
 	startNotifyPrompt(document.getElementById("notifyPrompt")).catch(() => {}); // Not awaited: Home never waits on it, and without it Home is as before
-	const challenged = challengeName(window.location.search); // A profile's Challenge button: /?challenge=<username>
-	if (challenged) { homeDrawn.then(() => challengeFriend(challenged)); }
 	homeDrawn.then(searchLinkedClock); // A guest's Play online clock, back from signing in: /?online=180%2B2
 	showPageWhenDrawn([levelsLoaded, homeDrawn, settingsUsed]);
 }
 
 /**
- * @description The username a profile's Challenge button asked Home to invite (/?challenge=<username>)
- * @param  {[string]} search [window.location.search]
- * @return {[string]} username [null when there's none, or it couldn't be a username]
- */
-function challengeName(search) {
-	const username = new URLSearchParams(search).get("challenge");
-	return username && validateUsername(username) ? username : null;
-}
-
-/**
- * @description Starts the level & color dropdowns on the player's Default start settings, once the levels & the game lists
+ * @description Starts Play the AI's level & color dropdowns on the player's Default start settings, once the levels & the game lists
  * (which carry them) are in
  * @param  {[object]} levelsLoaded [loadLevels() promise]
  * @param  {[object]} homeDrawn [the first refreshHome() promise, it sets SETTINGS]
@@ -194,7 +138,6 @@ async function useSettings(levelsLoaded, homeDrawn) {
 	if (!SETTINGS) { return; } // No row yet: the dropdowns keep their defaults
 	aiLevelSelect.value = `${SETTINGS.ai_level}`;
 	aiColorSelect.value = SETTINGS.ai_color;
-	friendColorSelect.value = SETTINGS.friend_color;
 }
 
 /**
@@ -207,8 +150,8 @@ export function refreshHome(firstLoad) {
 }
 
 /**
- * @description Loads the player's games & friends from the server & draws Home with them: the rating, the game list, the invites,
- * the friends, the friend box & (first load only) the AI game's board picture. Only call it through refreshHome()
+ * @description Loads the player's games & friends from the server & draws Home with them: the rating, the game list, the waiting
+ * line, Play online's friend game & (first load only) the AI game's board picture. Only call it through refreshHome()
  * @param  {[boolean]} firstLoad [true also reads the default start settings & loads the AI game]
  */
 async function drawHome(firstLoad) {
@@ -222,15 +165,12 @@ async function drawHome(firstLoad) {
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
-		const friendGame = await openGame(gameData?.friend_game_id);
-		// Its board picture, drawn alongside the rest
+		const friendGame = await openGame(gameData?.friend_game_id); // Play online's forfeit warning names it
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
 		const gamesDrawn = listGames(gameData, levels); // Its boards, drawn alongside the rest
 		listFinishedGames(gameData, levels);
-		loadInvites(gameData);
-		loadFriends(friendData);
+		renderWaiting({ link: waitingLink, title: waitingTitle, detail: waitingDetail }, waitingCounts(gameData, friendData));
 		showOnlineBox(friendGame);
-		await loadFriendBox(gameData, friendGame);
 		await gamesDrawn;
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
@@ -475,130 +415,4 @@ async function handleNewSoloGame(e) {
 		return console.log(response);
 	}
 	goToPage(`/play/${response.game_id}`); // Once the images are in
-}
-
-
-/* ---------------------------------------------------------------- */
-// Play a Friend
-/* ---------------------------------------------------------------- */
-/**
- * @description Draws Play a friend: the open friend game (board & Continue current game), then the invite form.
- * While a friend game is open Invite turns into a line button, it forfeits that game
- * @param  {[object]} gameData [GET /api/chess/user/:userId response]
- * @param  {[object]} friendGame [the open friend game or null]
- */
-async function loadFriendBox(gameData, friendGame) {
-	const friendGameId = friendGame ? gameData.friend_game_id : null;
-	if (friendGameId != FRIEND_GAME_ID) { // The game a warning was about is gone
-		resetInviteBtn();
-		if (confirmAccept) {
-			confirmAccept = null;
-			inviteNote.innerText = "";
-		}
-	}
-	FRIEND_GAME_ID = friendGameId;
-	FRIEND_NAME = friendGame?.opponent_name || t("Friend");
-	multiEmailBtn.classList.replace(FRIEND_GAME_ID ? "btnCream" : "btnLine", FRIEND_GAME_ID ? "btnLine" : "btnCream");
-
-	if (friendGame) { await showCurrentGame(friendBox, friendGame, `/play/${encodeURIComponent(friendGameId)}`); }
-	else { hideCurrentGame(friendBox); }
-}
-
-/**
- * @description Searches for players as a username is typed, once the keys stop for SEARCH_DELAY
- */
-function handlePlayerSearch() {
-	clearPlayerSearch();
-	const prefix = multiEmailInput.value.trim();
-	if (!/^[A-Za-z0-9_-]{2,20}$/.test(prefix)) { return; } // server/utils/username.js readSearchPrefix
-	const turn = searchTurn;
-	searchTimer = setTimeout(() => showPlayers(prefix, turn), SEARCH_DELAY);
-}
-
-/**
- * @description Asks for the usernames & lists them under the field, unless another key was pressed since
- * @param  {[string]} prefix [what was typed]
- * @param  {[number]} turn [searchTurn when it was typed]
- */
-async function showPlayers(prefix, turn) {
-	const response = await searchPlayers(USER_URL, prefix);
-	if (turn != searchTurn) { return; }
-	if (response?.status == 429) { return playerSearchNote.innerText = tm(response.message); }
-	if (response?.status != 200) { return playerSearchNote.innerText = t("Couldn't search for players. Try again"); }
-	if (!response.usernames.length) { return playerSearchNote.innerText = t("No players found"); }
-	playerResults.replaceChildren(...response.usernames.map(playerResult));
-	playerResults.hidden = false;
-	playerSearchNote.innerText = tn("{count} player found", "{count} players found", response.usernames.length);
-}
-
-/**
- * @description One found player: pressing it fills the field, ready for Invite
- * @param  {[string]} username [as they wrote it]
- * @return {[element]} item [the list item]
- */
-function playerResult(username) {
-	const item = document.createElement("li");
-	const button = document.createElement("button");
-	button.type = "button";
-	button.className = "btn btnLine";
-	button.textContent = username;
-	button.addEventListener("click", () => pickPlayer(username));
-	item.append(button);
-	return item;
-}
-
-/**
- * @description A found player was pressed: their username goes in the field & the list closes
- * @param  {[string]} username [as they wrote it]
- */
-function pickPlayer(username) {
-	multiEmailInput.value = username;
-	clearPlayerSearch();
-	multiEmailInput.focus();
-}
-
-/**
- * @description Clears the found players & cancels a search still waiting or on its way
- */
-export function clearPlayerSearch() {
-	clearTimeout(searchTimer);
-	searchTurn++;
-	playerResults.replaceChildren();
-	playerResults.hidden = true;
-	playerSearchNote.innerText = "";
-}
-
-/**
- * @description Checks what was typed could be a username (server/utils/username.js has the full rules) before the invite is sent
- * @param  {[string]} username [what was typed]
- * @return {[boolean]} valid
- */
-export function validateUsername(username) {
-	return /^[A-Za-z0-9_-]{3,20}$/.test(username);
-}
-
-/**
- * @description Starts an invited game & opens it. While a friend game is open the first press says it'll be forfeited
- */
-export async function handleAccept(e, gameId, acceptBtn) {
-	e.preventDefault();
-	e.stopPropagation();
-	if (FRIEND_GAME_ID && confirmAccept != gameId) { // First press
-		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = t("Accept")); // One warning at a time
-		confirmAccept = gameId;
-		acceptBtn.innerText = t("Forfeit & accept");
-		return inviteNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to accept.", { name: FRIEND_NAME });
-	}
-	startLoading(acceptBtn); // "Loading" & the fill, one game per press
-	inviteNote.innerText = "";
-	const response = await acceptInvite(CHESS_URL, gameId, confirmAccept == gameId);
-	if (response?.status == 200) { return goToPage(`/play/${encodeURIComponent(gameId)}`); } // Once the images are in
-	stopLoading();
-	await refreshHome(); // The invite or the open game changed since
-	if (response?.status == 409 && response.game_id) { inviteNote.innerText = t("You already have a friend game open"); }
-	else if (response?.message == "They're in another game now") { // The server's English, as it came
-		inviteNote.innerText = t("They're in another game now, so the invite was removed");
-	}
-	else if (response?.message == "Invite not found") { inviteNote.innerText = t("That invite was cancelled"); }
-	else { inviteNote.innerText = t("Couldn't accept. Try again"); }
 }

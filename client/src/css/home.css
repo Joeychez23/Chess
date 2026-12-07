@@ -20,12 +20,11 @@ html {
 
 @media (prefers-reduced-motion: no-preference) {
 	html {
-		scroll-behavior: smooth; /* THE MENU'S #invites, #games, #finished & #soloBox LINKS SCROLL TO THEIR BOX INSTEAD OF JUMPING (#240) */
+		scroll-behavior: smooth; /* THE MENU'S #games, #finished & #soloBox LINKS SCROLL TO THEIR BOX INSTEAD OF JUMPING (#240) */
 	}
 }
 
 #soloBox,
-#invites,
 #games,
 #finished {
 	scroll-margin-top: 16px; /* A GAP UNDER THE SITE BAR: EVERY PAGE WITH home.css HAS ONE, nav.css'S scroll-padding-top CLEARS IT & THIS ADDS TO IT */

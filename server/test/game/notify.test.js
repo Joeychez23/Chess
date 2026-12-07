@@ -79,11 +79,11 @@ describe("invites", () => {
 	test("an invite to a player who is away sends push to each device and an email", async () => {
 		await notify("invite", invite);
 		assert.deepEqual(world.pushes.map((push) => push.endpoint), [subA.endpoint, subB.endpoint]);
-		assert.deepEqual(world.pushes[0].payload, { title: "Chess", body: "invite:Alice:", url: "/", tag: "g1" });
+		assert.deepEqual(world.pushes[0].payload, { title: "Chess", body: "invite:Alice:", url: "/friends", tag: "g1" });
 		assert.equal(world.emails.length, 1);
 		assert.equal(world.emails[0].to, "bob@test");
 		assert.equal(world.emails[0].subject, "invite from Alice");
-		assert.equal(world.emails[0].text, new URL(config.clientUrl).href); // AN INVITE'S LINK IS HOME
+		assert.equal(world.emails[0].text, new URL("friends", config.clientUrl).href); // AN INVITE IS ANSWERED ON /friends
 		assert.equal(world.emails[0].unsubscribeUrl, new URL("unsubscribe?t=token-bob", config.clientUrl).href);
 		assert.deepEqual(world.targetCalls, [["bob", "alice", "g1"]]);
 	});

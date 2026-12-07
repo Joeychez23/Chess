@@ -8,14 +8,14 @@ const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const { siteBar, siteMenuFoot, SITE_BAR_STRINGS } = require("../../../client/src/js/pages/utils/siteBar.js");
 
-const CURRENTS = ["home", "live", "leaderboard", "profile", "settings", "login", null];
+const CURRENTS = ["home", "friends", "live", "leaderboard", "profile", "settings", "login", null];
 const hrefs = (html, block) => [...html.match(new RegExp(`<${block}[^>]*>([\\s\\S]*?)</${block.split(" ")[0]}>`))[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
 const marked = (html) => [...html.matchAll(/<a ([^>]*)aria-current="page"[^>]*>([^<]*)/g)].map((m) => m[2] || "Leaderboard");
 
 describe("siteBar", () => {
 	test("signed in: links and their order", () => {
 		const html = siteBar({ signedIn: true, current: null });
-		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis", "/#friends", "/leaderboard", "/live"]);
+		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis", "/friends", "/leaderboard", "/live"]);
 		assert.deepEqual([...html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1].matchAll(/<a [^>]*>(.*?)<\/a>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/ +/g, " ").trim()),
 			["Home", "Puzzles", "Analysis", "Friends", "Leaderboard Ranks", "Watch"]);
 		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/settings", "/settings"]);
@@ -29,11 +29,11 @@ describe("siteBar", () => {
 		const html = siteBar({ signedIn: false, current: null });
 		assert.deepEqual(hrefs(html, 'nav class="siteLinks"'), ["/", "/puzzles", "/analysis"]);
 		assert.deepEqual(hrefs(html, 'div class="siteAccount"'), ["/login"]);
-		assert.doesNotMatch(html, /menuProfile|\/live|\/leaderboard|#games|#friends|tabWide/);
+		assert.doesNotMatch(html, /menuProfile|\/live|\/leaderboard|#games|friends|tabWide/);
 	});
 
 	test("aria-current marks only the current page", () => {
-		const expect = { home: ["Home"], live: ["Watch"], leaderboard: ["Leaderboard"], profile: ["Profile"], settings: ["Settings"], login: [], null: [] };
+		const expect = { home: ["Home"], friends: ["Friends"], live: ["Watch"], leaderboard: ["Leaderboard"], profile: ["Profile"], settings: ["Settings"], login: [], null: [] };
 		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: true, current })), expect[current], `signed in, ${current}`);
 		const out = { home: ["Home"], login: ["Sign in"] };
 		for (const current of CURRENTS) assert.deepEqual(marked(siteBar({ signedIn: false, current })), out[current] || [], `signed out, ${current}`);
@@ -63,7 +63,7 @@ describe("siteBar", () => {
 			'\t\t\t<a class="siteHome" href="/">Home</a>',
 			'\t\t\t<a href="/puzzles">Puzzles</a>',
 			'\t\t\t<a class="tabWide" href="/analysis">Analysis</a>',
-			'\t\t\t<a href="/#friends">Friends</a>',
+			'\t\t\t<a href="/friends">Friends</a>',
 			'\t\t\t<a class="tabWide" href="/leaderboard" aria-current="page"><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
 			'\t\t\t<a href="/live">Watch</a>',
 			'\t\t</nav>',

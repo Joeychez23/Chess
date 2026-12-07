@@ -2,7 +2,8 @@
 /* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
    A narrow box (the rail, a phone) lists them as rows, board on the left; a wide box (one column, 560px+) sets tiles, board beside words;
    odd count: first game takes the row.
-   No open games: the box shrinks to one line & moves under the ways to play, so it never sits over Play the AI & Play online */
+   No open games: the box shrinks to one line & moves under the ways to play, so it never sits over Play the AI & Play online.
+   The waiting line ("3 waiting on you", a link to /friends) is here too, under Open games */
 /* ---------------------------------------------------------------- */
 
 #games {
@@ -251,24 +252,42 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 /* ONE COLUMN (PHONES & TABLETS): THE RAIL & MAIN WRAPPERS STEP ASIDE SO EACH BOX TAKES ITS OWN PLACE.
-   WHAT'S WAITING ON YOU LEADS; AN EMPTY OPEN GAMES OR AN EMPTY INVITES FOLLOWS THE WAYS TO PLAY INSTEAD */
+   WHAT'S WAITING ON YOU LEADS; AN EMPTY OPEN GAMES FOLLOWS THE WAYS TO PLAY INSTEAD */
 @media (max-width: 1099px) {
 	.homeRailTop, .homeMain { display: contents; container-type: normal; } /* A display: contents BOX CAN'T BE A CONTAINER */
 	.homeGrid { container-type: inline-size; } /* THE PLAY ROW'S 720px SPLIT NOW MEASURES THE GRID, AS WIDE AS homeMain WAS */
 	#games { order: 1; }
-	#invites { order: 2; }
+	.waitingLink { order: 2; }
 	.playRow { order: 3; }
 	#games[data-state="empty"] { order: 4; }
-	#invites:has(#noInvites:not([hidden])) { order: 5; } /* NO INVITE GOT, NONE SENT */
-	#finished { order: 6; }
-	.homeRailBottom { order: 7; }
+	#finished { order: 5; }
+	.homeRailBottom { order: 6; }
 }
 
-/* TWO COLUMNS: IT'S BESIDE THE WAYS TO PLAY ALREADY, IT DROPS UNDER INVITES */
+/* TWO COLUMNS: IT'S BESIDE THE WAYS TO PLAY ALREADY, IT DROPS UNDER THE WAITING LINE */
 @media (min-width: 1100px) {
 	.homeRailTop:has(#games[data-state="empty"]) #games { order: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.gameCard, .gameGo { transition: none; }
+}
+
+/* THE WAITING LINE: ONE ROW, ITS COUNT & WHAT WAITS, THEN A GOLD ARROW TO /friends (waiting.js FILLS IT) */
+.waitingLink {
+	flex-direction: row;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 18px;
+	color: var(--maple);
+	text-decoration: none;
+}
+
+.waitingLink .stripText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.waitingLink .label { font-size: 15px; }
+.waitingLink .spec { color: var(--maple); overflow-wrap: anywhere; }
+.waitingLink svg { flex: none; width: 18px; height: 18px; stroke: var(--gold); }
+
+@media (hover: hover) {
+	.waitingLink:hover { background-color: var(--walnut-2); }
 }

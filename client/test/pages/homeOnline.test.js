@@ -33,15 +33,13 @@ test("each way a search ends has its note, in English and Spanish", () => {
 	for (const reason of [503, 400, 401, 0]) { assert.equal(seekNote(en, reason), "Couldn't find a game. Try again."); } // 0: NO ANSWER IN 5 s
 });
 
-test("the box's clock buttons are exactly the friend form's clocks", () => {
+test("the box's five clock buttons keep their times, after Play the AI", () => {
 	const html = src("pages/home/home.html");
 	const box = /<div class="box boxWalnut" id="onlineBox">([\s\S]*?)\n\t\t\t\t\t<\/div>/.exec(html)[1];
-	assert.ok(html.indexOf('id="soloBox"') < html.indexOf('id="onlineBox"') && html.indexOf('id="onlineBox"') < html.indexOf('id="friendBox"'));
+	assert.ok(html.indexOf('id="soloBox"') < html.indexOf('id="onlineBox"'));
 	const times = [...box.matchAll(/<button class="btn btnCream onlineTime" type="button" data-time="([^"]+)">([^<]+)<small>([^<]+)<\/small><\/button>/g)];
 	assert.deepEqual(times.map((m) => m[1]), ["60+0", "180+2", "300+0", "600+0", "900+10"]);
 	assert.deepEqual(times.map((m) => `${m[2]} ${m[3]}`), ["1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid"]);
-	const friendTimes = [.../<select id="friendTime"[\s\S]*?<\/select>/.exec(html)[0].matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
-	assert.deepEqual(times.map((m) => m[1]), friendTimes);
 	assert.match(box, /<h2 class="label">Play online<\/h2>/);
 	assert.match(box, /<div id="onlineSearching" hidden>[\s\S]*id="onlineStatus"[\s\S]*<button class="btn btnLine" id="onlineCancel" type="button">Cancel<\/button>/);
 	assert.match(box, /<p class="spec note" id="onlineNote" role="status"><\/p>/);
@@ -227,7 +225,7 @@ function loadBox() {
 	const modules = {
 		"../../i18n/index.js": { t: en.t },
 		"../../socket/index.js": { startSeek: (timeControl, handlers, replace) => seeks.push(Object.assign(handlers, { replace })), cancelSeek: () => {} },
-		"./invites.js": { readTimeSelect: (value) => value },
+		"../utils/timeSelect.js": { readTimeSelect: (value) => value },
 	};
 	const document = { querySelectorAll: () => buttons, getElementById: (id) => ids[id] };
 	const code = online.replace(/^export /gm, "") + "\nreturn { startOnline, showOnlineBox };";

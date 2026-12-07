@@ -24,7 +24,7 @@ const notifications = require("../../utils/notify/index.js");
 /* ---------------------------------------------------------------- */
 /**
  * @description Invites a friend by username (never by email, so this can't tell anyone which emails have accounts) & creates a PENDING game,
- * they accept or decline it on Home. The challenger (signed in user) picks their color, the sides are drawn now so the invite shows them.
+ * they accept or decline it on the Friends page. The challenger (signed in user) picks their color, the sides are drawn now so the invite shows them.
  * One sent invite at a time: a new one deletes the last one.
  * Signed in players have one friend game open at a time: while one is open this answers 409, unless replace_current forfeits it first
  * @param  {[object]} req.body [{ opponent_username, start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random),

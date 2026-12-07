@@ -1,4 +1,4 @@
-// THE GUEST, JOIN, LEADERBOARD, LIVE, LOGIN, PROFILE, SETTINGS & UNSUBSCRIBE PAGES IN SPANISH: EACH STARTS ITS LANGUAGE FIRST & HAS THE MENU'S
+// THE FRIENDS, GUEST, JOIN, LEADERBOARD, LIVE, LOGIN, PROFILE, SETTINGS & UNSUBSCRIBE PAGES IN SPANISH: EACH STARTS ITS LANGUAGE FIRST & HAS THE MENU'S
 // LANGUAGE BUTTON, SETTINGS TELLS THE ACCOUNT ITS LANGUAGE, & THE TEXT THE SCRIPTS WRITE READS IN SPANISH WITH NAMES AS TYPED
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -11,8 +11,8 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages"
 const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
 const es = makeI18n({ lang: "es", words: pages, patterns: [] });
 
-const SCRIPTS = ["guest", "join", "leaderboard", "live", "login", "profile", "settings", "unsubscribe"];
-const HTML = ["guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "login/signup.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
+const SCRIPTS = ["friends", "guest", "join", "leaderboard", "live", "login", "profile", "settings", "unsubscribe"];
+const HTML = ["friends/friends.html", "guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "login/signup.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
 
 test("each page starts its language before it writes text", () => {
 	for (const page of SCRIPTS) {

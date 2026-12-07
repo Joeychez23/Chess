@@ -123,7 +123,7 @@ async function loadProfile(username) {
 	showFeatured(profile.gauntlet);
 	profileBoxes.hidden = false;
 	if (profile.is_me) { return listGauntlets(); } // NO CHALLENGE OR FRIEND BUTTON FOR YOURSELF
-	challengeLink.href = `/?challenge=${encodeURIComponent(profile.username)}`;
+	challengeLink.href = `/friends?challenge=${encodeURIComponent(profile.username)}`;
 	const watchHref = watchLink(profile.watch_game_id);
 	if (watchHref) { watchButton.href = watchHref; }
 	watchButton.hidden = !watchHref;

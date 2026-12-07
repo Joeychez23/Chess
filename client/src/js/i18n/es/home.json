@@ -72,7 +72,6 @@
 	"The board of your current Chess Cards game": "El tablero de tu partida actual de Chess Cards",
 	"Card Guy's level": "Nivel de Card Guy",
 	"Start": "Empezar",
-	"No invites right now. When a friend invites you, or you create a challenge link, it shows up here.": "No tienes invitaciones ahora. Cuando un amigo te invite o crees un enlace de desafío, aparecerá aquí.",
 	"Invites you got": "Invitaciones recibidas",
 	"Challenge link": "Enlace de desafío",
 	"Copy link": "Copiar enlace",
@@ -169,7 +168,7 @@
 	"Couldn't copy. The link is selected so you can copy it by hand": "No se pudo copiar. El enlace está seleccionado para que lo copies a mano",
 	"No player has that username": "Ningún jugador tiene ese nombre de usuario",
 	"That's your username, invite a friend": "Ese es tu nombre de usuario, invita a un amigo",
-	"They already invited you. Accept it in Invites": "Ya te invitó. Acepta la invitación en Invitaciones",
+	"They already invited you. Accept it in Waiting on you": "Ya te invitó. Acepta la invitación en Te esperan",
 	"Invite sent to {name}": "Invitación enviada a {name}",
 	"your friend": "tu amigo",
 	"Waiting": "Esperando",
@@ -212,7 +211,6 @@
 	"Keep your best runs": "Guarda tus mejores series",
 	"Solve puzzles": "Resolver problemas",
 	"Paired with a player near your rating.": "Te emparejamos con un jugador de puntuación parecida a la tuya.",
-	"Search for their username, or make a challenge link to send them. Once they accept, each move shows up on both boards.": "Busca su nombre de usuario o crea un enlace de desafío para enviárselo. Cuando acepte, cada jugada aparece en los dos tableros.",
 	"More settings": "Más ajustes",
 	"Bullet": "Bala",
 	"Blitz": "Blitz",
@@ -233,5 +231,17 @@
 	"AI": "IA",
 	"AI {level}": "IA {level}",
 	"Board of your game with {name}": "Tablero de tu partida con {name}",
-	"Continue game": "Continuar partida"
+	"Continue game": "Continuar partida",
+	"{count} waiting on you": {
+		"one": "{count} te espera",
+		"other": "{count} te esperan"
+	},
+	"{count} game invites": {
+		"one": "{count} invitación a partida",
+		"other": "{count} invitaciones a partidas"
+	},
+	"{count} friend requests": {
+		"one": "{count} solicitud de amistad",
+		"other": "{count} solicitudes de amistad"
+	}
 }

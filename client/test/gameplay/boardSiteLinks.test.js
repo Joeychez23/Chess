@@ -98,7 +98,7 @@ for (const id of ["optHome", "optAnalysis", "optLeaderboard"]) { // THEIR li IS 
 	byId[id] = element("a", { id }); byId[id].parentElement = element("li");
 }
 const tab = (href, data = {}) => Object.assign(link(href), { dataset: data });
-const tabs = [tab("/"), tab("/#friends", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
+const tabs = [tab("/"), tab("/friends", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
 byId.boardTabs = Object.assign(element("nav", { id: "boardTabs" }), { querySelectorAll: () => tabs });
 global.window = { innerWidth: 800, innerHeight: 600, addEventListener() { }, matchMedia: () => ({ matches: false, addEventListener() { } }) };
 global.Audio = class { };

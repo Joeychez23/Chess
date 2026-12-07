@@ -118,6 +118,7 @@
 		"other": "{count} partidas"
 	},
 	"Live Games // Chess": "Partidas en vivo // Chess",
+	"Friends // Chess": "Amigos // Chess",
 	"Friend games being played now, the latest move first. Open one to watch it.": "Partidas entre amigos que se están jugando ahora, la jugada más reciente primero. Abre una para verla.",
 	"Live games, latest move first": "Partidas en vivo, la jugada más reciente primero",
 	"Couldn't load the live games. Try again.": "No se pudieron cargar las partidas en vivo. Inténtalo de nuevo.",
@@ -242,7 +243,7 @@
 	"Email goes to {email}; it must be verified.": "El correo llega a {email}; esa dirección tiene que estar verificada.",
 	"Turn on notifications on this device": "Activar notificaciones en este dispositivo",
 	"Turn off on this device": "Desactivar en este dispositivo",
-	"Add friends, answer their requests and challenge them from the Friends box on Home.": "Añade amigos, responde a sus solicitudes y rétalos desde la sección Amigos de Inicio.",
+	"Add friends, answer their requests and challenge them on the Friends page.": "Añade amigos, responde a sus solicitudes y rétalos en la página Amigos.",
 	"Go to Friends": "Ir a Amigos",
 	"Blocked players": "Jugadores bloqueados",
 	"Players you blocked can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.": "Los jugadores que bloqueas no pueden chatear contigo, enviarte solicitudes, invitarte ni abrir tus enlaces de desafío. Bloquea a alguien desde su perfil.",
@@ -320,5 +321,16 @@
 	"missed": "fallada",
 	"forfeited": "abandonada",
 	"not played": "sin jugar",
-	"{solved} of {length} solved on the first try": "{solved} de {length} resueltos a la primera"
+	"{solved} of {length} solved on the first try": "{solved} de {length} resueltos a la primera",
+	"Who's around, and the games waiting on your answer.": "Quién está conectado y las partidas que esperan tu respuesta.",
+	"Waiting on you": "Te esperan",
+	"Game invites": "Invitaciones a partidas",
+	"Friend requests": "Solicitudes de amistad",
+	"Your friends": "Tus amigos",
+	"In a game": "En una partida",
+	"Requests you sent": "Solicitudes enviadas",
+	"Press Challenge beside a friend, or type any username. A challenge link works for anyone, friend or not.": "Pulsa Desafiar junto a un amigo o escribe cualquier nombre de usuario. Un enlace de desafío sirve para cualquiera, sea amigo o no.",
+	"Friends online": "Amigos en línea",
+	"Friends offline": "Amigos desconectados",
+	"{online} of {total} online": "{online} de {total} en línea"
 }

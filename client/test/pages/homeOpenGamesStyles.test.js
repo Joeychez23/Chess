@@ -1,7 +1,7 @@
 /*
  *  homeOpenGamesStyles.test.js  --  client tests
- *	openGames.css: Home's Open games rows/tiles, the one-line empty state, and the one-column order that sends
- *	an empty Open games or an empty Invites below the ways to play
+ *	openGames.css: Home's Open games rows/tiles, the one-line empty state, the one-column order that sends
+ *	an empty Open games below the ways to play, and the waiting line to /friends
  *
  */
 
@@ -44,7 +44,6 @@ const find = (selector, media) => all.filter(r => r.selector == selector && r.me
 const ONE_COLUMN = "@media (max-width: 1099px)";
 const TWO_COLUMNS = "@media (min-width: 1100px)";
 const EMPTY = '#games[data-state="empty"]';
-const EMPTY_INVITES = "#invites:has(#noInvites:not([hidden]))";
 
 const WIDE = "@container games (min-width: 560px)";
 const TILE = "@container game (min-width: 300px)";
@@ -93,11 +92,20 @@ test("only the empty state moves Open games", () => {
 	assert.ok(find(EMPTY, "").some(r => /min-height:\s*0/.test(r.body)));
 });
 
-test("an empty Invites follows the ways to play on phones and tablets only", () => {
-	const hits = all.filter(r => r.selector == EMPTY_INVITES);
-	assert.ok(hits.length > 0);
-	assert.ok(hits.every(r => r.media == ONE_COLUMN));
-	assert.ok(hits.some(r => /order:\s*5/.test(r.body)));
+test("on phones and tablets the waiting line comes right after Open games, and Invites is gone", () => {
+	assert.ok(find("#games", ONE_COLUMN).some(r => /order:\s*1/.test(r.body)));
+	assert.ok(find(".waitingLink", ONE_COLUMN).some(r => /order:\s*2/.test(r.body)));
+	assert.ok(find(".playRow", ONE_COLUMN).some(r => /order:\s*3/.test(r.body)));
+	assert.ok(!all.some(r => r.selector.includes("#invites") || r.selector.includes("#noInvites")));
+});
+
+test("the waiting line is one row: its text, then a gold arrow", () => {
+	const strip = find(".waitingLink", "").map(r => r.body).join("\n");
+	for (const re of [/flex-direction:\s*row/, /align-items:\s*center/, /text-decoration:\s*none/]) { assert.ok(re.test(strip), String(re)); }
+	assert.ok(find(".waitingLink .stripText", "").some(r => /flex:\s*1/.test(r.body) && /min-width:\s*0/.test(r.body)));
+	assert.ok(find(".waitingLink .spec", "").some(r => /overflow-wrap:\s*anywhere/.test(r.body)));
+	assert.ok(find(".waitingLink svg", "").some(r => /stroke:\s*var\(--gold\)/.test(r.body)));
+	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
 });
 
 test("the flattened wrappers stop being containers and the grid takes over", () => {

@@ -7,7 +7,7 @@
  *
  */
 
-const CURRENTS = ["home", "live", "leaderboard", "profile", "settings", "login"];
+const CURRENTS = ["home", "friends", "live", "leaderboard", "profile", "settings", "login"];
 
 function siteBar({ signedIn, current }) {
 	if (!CURRENTS.includes(current)) current = null;
@@ -24,7 +24,7 @@ function siteBar({ signedIn, current }) {
 	lines.push(...(signedIn ? [
 		'\t\t<a href="/puzzles">Puzzles</a>',
 		'\t\t<a class="tabWide" href="/analysis">Analysis</a>',
-		'\t\t<a href="/#friends">Friends</a>',
+		`\t\t<a href="/friends"${at("friends")}>Friends</a>`,
 		`\t\t<a class="tabWide" href="/leaderboard"${at("leaderboard")}><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>`,
 		`\t\t<a href="/live"${at("live")}>Watch</a>`,
 	] : [
@@ -58,7 +58,7 @@ function boardTabs(current) {
 		'\t<a href="/">Home</a>',
 		`\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
 		`\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
-		'\t<a href="/#friends" data-member hidden>Friends</a>',
+		`\t<a href="/friends" data-member hidden${at("friends")}>Friends</a>`,
 		'\t<a href="/live" data-member hidden>Watch</a>',
 		'</nav>',
 	].join("\n\t\t");

@@ -1,15 +1,16 @@
-// Owns the friend box's invites: the invite form & challenge link, the invites list, decline & cancel
+// Owns the Friends page's invites: the Challenge form & challenge link, the invites in Waiting on you, decline & cancel
 const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
 const { colorText } = require("../utils/index.js");
 const { t, tm } = require("../../i18n/index.js");
-import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshHome, createChallengeBtn, challengeLinkInput, inviteNote, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, noInvites, inviteList, confirmAccept, handleAccept } from "./index.js";
+const { readTimeSelect } = require("../utils/timeSelect.js"); // The clock select, shared with Home's Play online
+import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshFriends, createChallengeBtn, challengeLinkInput, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, inviteList, inviteCount, inviteNote, confirmAccept, handleAccept } from "./index.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
 let confirmInvite = false; // INVITE NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
 let confirmChallenge = false; // CREATE CHALLENGE LINK NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN (SAME WARNING)
 
 /**
- * @description Invites a friend by username with the picked color (Random is drawn now), they accept it on their Home. Stays here & the invite shows in Invites.
+ * @description Invites a friend by username with the picked color (Random is drawn now), they accept it on their Friends page. Stays here & the invite shows under the form.
  * While a friend game is open the first press says it'll be forfeited, the second sends the invite (the server forfeits the open one)
  */
 export async function handleMultiSubmit(e) {
@@ -32,9 +33,9 @@ export async function handleMultiSubmit(e) {
 			multiEmailInput.value = "";
 			friendFenInput.value = "";
 			resetInviteBtn();
-			await refreshHome(); // SHOWS THE SENT INVITE IN INVITES
+			await refreshFriends(); // SHOWS THE SENT INVITE UNDER THE FORM
 		} else if (response?.status == 409 && response.open) { // A FRIEND GAME OPENED SINCE (ANOTHER TAB): SHOW IT INSTEAD. "They already invited you" IS A 409 TOO, WITHOUT open
-			await refreshHome();
+			await refreshFriends();
 			multiNote.innerText = t("You already have a friend game open");
 		} else {
 			resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
@@ -45,7 +46,7 @@ export async function handleMultiSubmit(e) {
 }
 
 /**
- * @description Makes a challenge link with the picked start settings, it shows in Invites. While a friend game is open the first press says it'll be forfeited,
+ * @description Makes a challenge link with the picked start settings, it shows under the form. While a friend game is open the first press says it'll be forfeited,
  * the second makes the link (the server forfeits the open one)
  */
 export async function handleCreateChallenge(e) {
@@ -63,9 +64,9 @@ export async function handleCreateChallenge(e) {
 	if (response?.status == 200) {
 		friendFenInput.value = "";
 		resetInviteBtn();
-		await refreshHome(); // SHOWS THE LINK IN INVITES
+		await refreshFriends(); // SHOWS THE LINK UNDER THE FORM
 	} else if (response?.status == 409 && response.game_id) { // A FRIEND GAME OPENED SINCE (ANOTHER TAB): SHOW IT INSTEAD
-		await refreshHome();
+		await refreshFriends();
 		multiNote.innerText = t("You already have a friend game open");
 	} else {
 		resetInviteBtn(); // NOTHING WAS FORFEITED, THE NEXT TRY WARNS AGAIN
@@ -75,15 +76,15 @@ export async function handleCreateChallenge(e) {
 }
 
 /**
- * @description Copies the challenge link. Where the browser won't, the link is selected to copy by hand
+ * @description Copies the challenge link, the Challenge box says how it went. Where the browser won't, the link is selected to copy by hand
  */
 export async function handleCopyChallenge() {
 	try {
 		await navigator.clipboard.writeText(challengeLinkInput.value);
-		inviteNote.innerText = t("Link copied");
+		multiNote.innerText = t("Link copied");
 	} catch {
 		challengeLinkInput.select();
-		inviteNote.innerText = t("Couldn't copy. The link is selected so you can copy it by hand");
+		multiNote.innerText = t("Couldn't copy. The link is selected so you can copy it by hand");
 	}
 }
 
@@ -94,17 +95,6 @@ export async function handleCopyChallenge() {
  */
 export function spectatorsSetting(select) {
 	return select.value == "0" ? 0 : undefined;
-}
-
-/**
- * @description The clock select's value as the server takes it
- * @param  {[string]} value [#friendTime: "180+2" (seconds each + seconds added per move), "" = no clock]
- * @return {[object]} timeControl [{ initial: 180, increment: 2 }, undefined for no clock]
- */
-export function readTimeSelect(value) {
-	if (!value) { return undefined; }
-	const [initial, increment] = value.split("+").map(Number);
-	return { initial, increment };
 }
 
 /**
@@ -138,7 +128,7 @@ function inviteError(response) {
 	const message = response?.message; // THE SERVER'S ENGLISH, COMPARED AS IT CAME
 	if (message == "Opponent not found") { return t("No player has that username"); }
 	if (message == "That's your username") { return t("That's your username, invite a friend"); }
-	if (message == "They already invited you") { return t("They already invited you. Accept it in Invites"); }
+	if (message == "They already invited you") { return t("They already invited you. Accept it in Waiting on you"); }
 	if (response?.status == 400 || response?.status == 429) { return tm(message); } // 400: THE FEN CAN'T BE PLAYED, 429: TOO MANY NEW GAMES
 	return t("Couldn't send the invite. Try again");
 }
@@ -159,7 +149,8 @@ export function resetInviteBtn() {
 // Invites
 /* ---------------------------------------------------------------- */
 /**
- * @description Draws Invites: invites to the player (Accept & Decline), then their sent invite (Cancel invite) or challenge link (Copy link & Cancel). Each one says the player's color
+ * @description Draws the invites: invites to the player in Waiting on you (Accept & Decline, counted in Game invites), then under the Challenge form their sent
+ * invite (Cancel invite) or challenge link (Copy link & Cancel). Each one says the player's color. Whether Waiting on you shows is syncWaiting's call
  * @param  {[object]} gameData [GET /api/chess/user/:userId response]
  */
 export function loadInvites(gameData) {
@@ -173,7 +164,7 @@ export function loadInvites(gameData) {
 	challengeLinkInput.value = sent?.open_seat ? `${window.location.origin}/play/${encodeURIComponent(sent.game_id)}` : "";
 	cancelInviteBtn.innerText = sent?.open_seat ? t("Cancel") : t("Cancel invite");
 	sentInvite.hidden = !SENT_INVITE_ID;
-	noInvites.hidden = Boolean(received.length || SENT_INVITE_ID);
+	inviteCount.textContent = received.length;
 }
 
 /**
@@ -199,19 +190,20 @@ function listInvites(invites) {
 }
 
 /**
- * @description Declines an invite, the inviter's Home drops it too
+ * @description Declines an invite, the inviter's page drops it too
  */
 async function handleDecline(e, gameId, declineBtn) {
 	e.preventDefault();
 	e.stopPropagation();
 	declineBtn.disabled = true;
+	if (!confirmAccept) { inviteNote.innerText = ""; } // AN OLD ERROR GOES WITH THE NEXT PRESS; A FORFEIT WARNING GOES WITH ITS INVITE (drawFriends)
 	const response = await declineInvite(CHESS_URL, gameId);
 	if (response?.status != 200) { console.log(response); }
-	await refreshHome();
+	await refreshFriends();
 }
 
 /**
- * @description Cancels the sent invite, the friend's Home drops it too
+ * @description Cancels the sent invite, the friend's page drops it too
  */
 export async function handleCancelInvite(e) {
 	e.preventDefault();
@@ -220,6 +212,6 @@ export async function handleCancelInvite(e) {
 	cancelInviteBtn.disabled = true;
 	const response = await declineInvite(CHESS_URL, SENT_INVITE_ID);
 	if (response?.status != 200) { console.log(response); }
-	await refreshHome();
+	await refreshFriends();
 	cancelInviteBtn.disabled = false;
 }

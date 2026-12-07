@@ -56,13 +56,13 @@ function playPage(req, res) {
  * @description /play/:gameId -> a signed in player's game. Signed out (or the access token expired) -> /api/auth/resume,
  * which re-ups the session with the refresh token (only sent to /api/auth) or logs in, then comes back here.
  * Whose game it is gets checked by the chess routes, the page only needs a signed in player.
- * A PENDING friend invite goes Home, it's accepted or declined there & the board only opens once it's accepted (so does the creator of a challenge link).
+ * A PENDING friend invite goes to /friends, it's accepted or declined there & the board only opens once it's accepted (so does the creator of a challenge link).
  * A challenge link opened by anyone not in its game -> the join screen, which joins it or says it's taken
  */
 async function gamePage(req, res) {
 	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null); // A FAILED CHECK STILL SENDS THE PAGE
-	if (response?.game_data?.state == "PENDING") { return res.redirect("/"); }
+	if (response?.game_data?.state == "PENDING") { return res.redirect("/friends"); }
 	if (response && !response.game_data) {
 		const challenge = await retrieveChallenge(req.params.gameId).catch(() => null);
 		if (challenge?.status == 200) { return sendPage(res, "join.html"); }
@@ -76,19 +76,19 @@ async function gamePage(req, res) {
 /**
  * @description /replay/:gameId -> a signed in player's finished game, step by step on a read-only board (play.html opens it read-only).
  * Signed out (or the access token expired) -> /api/auth/resume, then back here. A game that's still going opens its live board
- * (/play/:gameId) & an invite goes Home. Whose game it is gets checked by the chess routes, a failed lookup still sends the page
+ * (/play/:gameId) & an invite goes to /friends. Whose game it is gets checked by the chess routes, a failed lookup still sends the page
  */
 function replayPage(req, res) { return finishedGamePage(req, res, "play.html"); }
 
 /**
- * @description The checks /replay/:gameId & /analysis/:gameId share: signed out -> /api/auth/resume, then back; an invite -> Home;
+ * @description The checks /replay/:gameId & /analysis/:gameId share: signed out -> /api/auth/resume, then back; an invite -> /friends;
  * a game still going -> its live board; otherwise the page
  */
 async function finishedGamePage(req, res, page) {
 	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null);
 	const gameData = response?.game_data;
-	if (gameData?.state == "PENDING") { return res.redirect("/"); }
+	if (gameData?.state == "PENDING") { return res.redirect("/friends"); }
 	if (gameData && (gameData.state || "OPEN") == "OPEN") { return res.redirect(`/play/${encodeURIComponent(req.params.gameId)}`); } // GAMES FROM BEFORE state ARE OPEN
 	return sendPage(res, page);
 }
@@ -128,6 +128,17 @@ async function watchPage(req, res) {
 	const response = await retrieveGame(req.params.gameId).catch(() => null); // THE PLAYERS' READ: ONLY A PLAYER OF THE GAME GETS IT, SPECTATORS OFF INCLUDED
 	if (response?.game_data) { return res.redirect(`/play/${encodeURIComponent(req.params.gameId)}`); }
 	return sendPage(res, "play.html");
+}
+
+/* ---------------------------------------------------------------- */
+// Friends Page
+/* ---------------------------------------------------------------- */
+/**
+ * @description /friends -> friends.html, friends, their requests, game invites & the Challenge form. Signed out players sign in first
+ */
+function friendsPage(req, res) {
+	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); } // ?challenge=<name> COMES BACK WITH THEM
+	return sendPage(res, "friends.html");
 }
 
 /* ---------------------------------------------------------------- */
@@ -204,4 +215,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, friendsPage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };

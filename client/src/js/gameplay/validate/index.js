@@ -527,7 +527,7 @@ export async function searchPlayers(userUrl, prefix) {
 }
 
 /**
- * @description The player's friends & friend requests for Home (GET /api/user/friends), names only
+ * @description The player's friends & friend requests for the Friends page & Home's waiting line (GET /api/user/friends), names only
  * @param  {[string]} userUrl [user api, "/api/user"]
  * @return {[object]} response [{ status: 200, friends: [{ username, online }], sent: [{ username }], received: [{ username }] }]
  */
