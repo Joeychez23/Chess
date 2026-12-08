@@ -441,7 +441,8 @@ function drawSquarePiece(piece, row, column, index, x, y, slideTurn, hopTurn) {
 	if (game.currPromotion) { return; }
 	if (game.mousedownTile.xAvailInt == tile.x && game.mousedownTile.yAvailInt == tile.y) { return; } // Drawn as the held piece's preview
 
-	const opacity = !(tile.isClicked && (tile.x == tile.originX && tile.y == tile.originY)); // Solid when it's back on its own square
+	// Solid on its own square, held there too: a finger's tap has no hover before it, so the piece blinked see through until it was let go
+	const opacity = !((tile.isClicked || tile.isMousedown) && (tile.x == tile.originX && tile.y == tile.originY));
 	if (piece.type.match(/[kqbrp]/) && piece.color) {
 		if (!(slideTurn && slideTurn.index == index)) { drawTile.boardPiece(piece.type, piece.color, x, y, opacity, index, drawState); }
 	} else if (piece.type.match(/[n]/) && piece.color) {
