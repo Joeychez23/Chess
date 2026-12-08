@@ -445,3 +445,21 @@ test("the opponent's slide lands and is drawn once a premove's picker is dropped
 		assert.ok(G.log.filter(([name]) => name === "ctx.drawImage").length > pickerImages + 16, "the board's pieces are drawn again");
 	}
 });
+
+test("while a landed knight's move saves, every piece is drawn once: nothing around it is drawn again on top", async () => {
+	for (const view of ["w", "b"]) {
+		reset(null, view);
+		slide("b1", "c3", 1);
+		await frame("knight lands " + view);
+		// WHAT validateMove DOES BEFORE THE SAVE: THE BOARD & THE KNIGHT LIST TAKE THE MOVE, THE TILES STAY UNTIL THE SERVER ANSWERS
+		chess.move({ from: "b1", to: "c3" });
+		const knights = JSON.parse(G.game.response.w_knight).map((knight) => knight.to == "b1" ? { from: "b1", to: "c3" } : knight);
+		G.game.response.w_knight = JSON.stringify(knights);
+		G.log.length = 0;
+		await frame("knight landed, move saving " + view);
+		const drawn = (image) => G.log.filter(([name, img]) => name === "ctx.drawImage" && img === "img:" + image).length;
+		assert.equal(drawn("wPawnImg"), 8, view + ": the pawns below it"); // 11 WHEN c2, b2 & d2 WERE DRAWN AGAIN
+		assert.equal(drawn("wRightKnightImg") + drawn("wLeftKnightImg"), 2, view + ": the knight itself"); // 3 WHEN IT WAS DRAWN AGAIN ON TOP
+		assert.equal(drawn("wFrontBishopB") + drawn("wFrontBishopW") + drawn("wBackBishopB") + drawn("wBackBishopW"), 2, view + ": the bishops");
+	}
+});

@@ -40,6 +40,8 @@ const drawState = { // Shared with draw.tile.js & draw.slide.js, which change it
 	knightPause: false,
 	// Only the sliding piece's own square is kept (draw.slide.js layer), for a hopping or landed knight (draw.slide.js redrawInFront)
 	overlapSlideObj: null,
+	// A knight landed on this frame, or the board still draws a landed one from its old square: its neighbours are drawn again over it (draw.slide.js findLandedKnight)
+	knightLanded: false,
 };
 
 /* ---------------------------------------------------------------- */
@@ -138,6 +140,7 @@ function renderPiecesToBoard(inst, clickX, clickY, lightObstruction) {
 	let x, y; // Where this square's piece is drawn (pixels)
 	let index = 0; // Tile being drawn, counts up with the loop
 	drawState.lightObstruction = lightObstruction;
+	drawState.knightLanded = false; // Set by the frame a knight lands on (draw.slide.js)
 
 	stepSlides();
 	const hopTurn = findHopTurn();
