@@ -13,6 +13,7 @@
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH
 const { showPosition, playMoveSound, refreshData, startSlide, onReadOnlySlide } = require("../moves/index.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
+const draw = require("../draw/index.js"); // NEW drawScreen FOR THE SIDE AT THE BOTTOM. NOT DESTRUCTURED: IT REACHES moves/index.js, WHICH REACHES THIS FILE
 const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS TITLE
 const { getNextPuzzle, sendPuzzleMove, startGauntlet, sendGauntletMove, gauntletAction, cardAction } = require("../validate/index.js");
 const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json), tm: A SERVER MESSAGE
@@ -100,6 +101,15 @@ function preparePuzzle(answer, mode = "unlimited", open = null) {
 	current = { mode, puzzle: answer.puzzle, gauntlet: answer.gauntlet || null, solution: answer.solution || null, open };
 	card = null;
 	board.preparePuzzle(answer.puzzle);
+}
+
+/**
+ * @description Loads the prepared puzzle on a board that's already up (Next & Retry): startGame isn't run again, so drawScreen is
+ * rebuilt here. Without it the board stayed drawn from the last puzzle's side while the slide used the new one
+ */
+function loadInPlace() {
+	loadPuzzleBoard();
+	draw.handleInitialData();
 }
 
 /**
@@ -372,7 +382,7 @@ async function seeTheMove() {
 function retry() {
 	if (sliding()) { return; }
 	board.preparePuzzle(current.puzzle);
-	loadPuzzleBoard();
+	loadInPlace();
 	setMoves([], current.puzzle.fen); // THE TRY'S MOVES GO
 	startPuzzle();
 	statusText.focus(); // THE STATUS SAYS WHAT'S NEXT
@@ -391,7 +401,7 @@ async function next() {
 	if (answer?.status != 200 || answer.serverError) { return refused(answer, "No puzzle could be loaded. Try again later."); }
 	if (answer.card) { return showCard(answer.card); }
 	preparePuzzle(answer, current.mode, current.open);
-	loadPuzzleBoard();
+	loadInPlace();
 	setMoves([], answer.puzzle.fen); // THE LAST PUZZLE'S MOVES GO
 	startPuzzle();
 	statusText.focus(); // NEXT PUZZLE IS HIDDEN NOW
