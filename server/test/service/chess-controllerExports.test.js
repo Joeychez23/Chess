@@ -34,8 +34,8 @@ function fakeResponse() {
 }
 
 describe("controllers/chess", () => {
-	test("chess/index exports the pre-split set", () => { // & getWatchGame, getLiveGames (spectating), the gauntlet routes
-		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "cancelRematchGame", "challengeGame", "changeGauntlet", "currentGame", "declineDrawGame",
+	test("chess/index exports the pre-split set", () => { // & getWatchGame, getLiveGames (spectating), the gauntlet routes, botMove (the analysis board's bot)
+		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "botMove", "cancelRematchGame", "challengeGame", "changeGauntlet", "currentGame", "declineDrawGame",
 			"declineGame", "declineTakebackGame", "drawGame", "forfeitGame", "forfeitGauntlet", "getChallenge", "getChat", "getExplorer", "getGame", "getGauntlet", "getLevels", "getLiveGames", "getNextPuzzle", "getPgn", "getRatings", "getUserGames", "getWatchGame",
 			"httpStatus", "inviteGame", "isStatusDisplay", "joinGame", "leaveAllGames", "listGauntlets", "moveGame", "moveGauntlet", "movePuzzle", "newGame", "nextGauntlet", "notInGame", "notYours", "playerInGame",
 			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "showGauntlet", "startGauntlet", "takebackGame", "unfeatureGauntlet", "userPlayerId"];

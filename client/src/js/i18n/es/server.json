@@ -276,6 +276,8 @@
 		["^Too many reset requests. Try again in (\\d+) seconds$", "Demasiadas peticiones de restablecimiento. Vuelve a intentarlo en {1} segundos"],
 		["^Too many AI move requests. Try again in 1 second$", "Demasiadas jugadas pedidas a la IA. Vuelve a intentarlo en 1 segundo"],
 		["^Too many AI move requests. Try again in (\\d+) seconds$", "Demasiadas jugadas pedidas a la IA. Vuelve a intentarlo en {1} segundos"],
+		["^Too many bot move requests. Try again in 1 second$", "Demasiadas jugadas pedidas al bot. Vuelve a intentarlo en 1 segundo"],
+		["^Too many bot move requests. Try again in (\\d+) seconds$", "Demasiadas jugadas pedidas al bot. Vuelve a intentarlo en {1} segundos"],
 		["^Too many card actions. Try again in 1 second$", "Demasiadas acciones de cartas. Vuelve a intentarlo en 1 segundo"],
 		["^Too many card actions. Try again in (\\d+) seconds$", "Demasiadas acciones de cartas. Vuelve a intentarlo en {1} segundos"],
 		["^Too many hint requests. Try again in 1 second$", "Demasiadas pistas pedidas. Vuelve a intentarlo en 1 segundo"],

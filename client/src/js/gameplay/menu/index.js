@@ -236,6 +236,7 @@ function setViewWords(on) {
 	setUnavailable(optViewBtn, no3D);
 	optResetViewBtn.parentElement.hidden = on !== VIEWS.THREE_D;
 	optAutoLeanBtn.parentElement.hidden = on !== VIEWS.THREE_D;
+	document.dispatchEvent(new CustomEvent("boardview", { detail: on })); // THE MENU'S "Go to" GROUP FOLLOWS THE VIEW: 3D HAS NO BAR (gameplay/index.js)
 }
 
 /**

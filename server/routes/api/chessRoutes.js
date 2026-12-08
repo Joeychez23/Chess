@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitAnalysis, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitBotMoves, limitAnalysis, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -16,6 +16,7 @@ const {
 	moveGame,
 	restartGame,
 	aiMoveGame,
+	botMove,
 	analysisGame,
 	reviewGame,
 	getExplorer,
@@ -169,6 +170,10 @@ router.route('/gauntlets/:id/feature').post(requireAuth, limitPuzzles, changeGau
 
 // /api/chess/levels: the AI levels and their approximate Elo for Home's dropdown
 router.route('/levels').get(getLevels);
+
+// /api/chess/bot-move: the analysis board's bot. { fen, level } in, the move that level's bot plays out. No game: nothing is
+// read or saved. 429 past the bot move limits
+router.route('/bot-move').post(optionalAuth, limitBotMoves, botMove);
 
 // /api/chess/invite: invites a friend by username, with your color (a pending game). One open game at a time: 409, or
 // replace_current forfeits it

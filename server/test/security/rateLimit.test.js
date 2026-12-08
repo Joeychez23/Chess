@@ -10,7 +10,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const { call, player, named, peek } = testServer;
-const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, SEARCH_LIMITS, ACCOUNT_DELETE_LIMITS } = require("../../middleware/rateLimit.js");
+const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, BOT_MOVE_LIMITS, SEARCH_LIMITS, ACCOUNT_DELETE_LIMITS } = require("../../middleware/rateLimit.js");
 const { guestToken } = require("../../../data-service/test/helpers/keys.js");
 
 let server;
@@ -221,6 +221,26 @@ describe("AI move limits", () => {
 		await call("PUT", "/api/chess/game/guest1", { body: { move: ["e2", "e4"] } });
 		for (let i = 0; i < AI_MOVE_LIMITS.aiMoveSession.burst; i++) { await call("POST", "/api/chess/game/guest1/ai-move"); }
 		assert.equal((await newGuestGame("guest1")).status, 200);
+	});
+});
+
+describe("bot move limits (the analysis board)", () => {
+	const body = { fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", level: 600 };
+
+	test("bot moves have their own buckets: a browser is cut off with a 429 and a game's AI still moves", async () => {
+		await newGuestGame("guest1"); // THE GUEST COOKIE IS THE SESSION'S KEY; A VISITOR WITH NONE HAS ONLY THE IP'S LIMIT
+		await call("PUT", "/api/chess/game/guest1", { body: { move: ["e2", "e4"] } });
+		for (let i = 0; i < BOT_MOVE_LIMITS.botMoveSession.burst; i++) { assert.equal((await call("POST", "/api/chess/bot-move", { body })).status, 200, `request ${i}`); }
+
+		const limited = await call("POST", "/api/chess/bot-move", { body });
+		assert.equal(limited.http, 429);
+		assert.match(limited.message, /^Too many bot move requests. Try again in \d+ seconds?$/);
+		assert.ok(Number(limited.retry_after) > 0);
+		assert.equal((await call("POST", "/api/chess/game/guest1/ai-move")).status, 200);
+	});
+
+	test("the numbers are the AI move's", () => {
+		assert.deepEqual(BOT_MOVE_LIMITS, { botMoveSession: { burst: 20, refillMs: 1000 }, botMoveIp: { burst: 60, refillMs: 250 } });
 	});
 });
 

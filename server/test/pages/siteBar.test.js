@@ -46,7 +46,7 @@ describe("siteBar", () => {
 	test("skip link first, then one bar with one optBtn", () => {
 		for (const signedIn of [true, false]) {
 			const html = siteBar({ signedIn, current: null });
-			assert.ok(html.startsWith('<a class="skipLink" href="#content">Skip to content</a>\n\t<header class="siteBar">\n\t\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>\n\t\t<a class="siteMark" href="/">Chess</a>'));
+			assert.ok(html.startsWith('<a class="skipLink" href="#content">Skip to content</a>\n\t<header class="siteBar">\n\t\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>\n\t\t<button id="siteBack" type="button" aria-label="Back" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>\n\t\t<a class="siteMark" href="/">Chess</a>'));
 			assert.equal(html.match(/id="optBtn"/g).length, 1);
 			assert.equal(html.match(/<header class="siteBar">/g).length, 1);
 			assert.ok(html.endsWith("\t</div>\n\t</header>"));
@@ -58,6 +58,7 @@ describe("siteBar", () => {
 			'<a class="skipLink" href="#content">Skip to content</a>',
 			'\t<header class="siteBar">',
 			'\t\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>',
+			'\t\t<button id="siteBack" type="button" aria-label="Back" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>', // HIDDEN UNTIL THE SITE RUNS INSTALLED (pages/utils/backButton.js)
 			'\t\t<a class="siteMark" href="/">Chess</a>',
 			'\t\t<nav class="siteLinks" aria-label="Site">',
 			'\t\t\t<a class="siteHome" href="/">Home</a>',

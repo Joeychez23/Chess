@@ -62,7 +62,7 @@ button {
 #gameStatus { /* TOP LEFT, RIGHT OF THE MENU BUTTON. OVER THE OPEN MENU (22) SO IT STILL SAYS WHO OFFERS. CLICKS GO THROUGH TO THE BOARD */
 	position: fixed;
 	z-index: 25;
-	top: calc(env(safe-area-inset-top, 0px) + 14px);
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 14px);
 	left: calc(env(safe-area-inset-left, 0px) + 64px);
 	max-width: calc(100vw - 80px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); /* A SIDE NOTCH DOESN'T PUSH IT PAST THE RIGHT EDGE */
 	padding: 10px 14px;
@@ -82,7 +82,7 @@ body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TO
 
 @media (max-width: 640px) {
 	body:has(#moveBox:not([hidden])) #gameStatus { /* NO ROOM NEXT TO IT, THE MESSAGE GOES UNDER IT */
-		top: calc(env(safe-area-inset-top, 0px) + 76px);
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 76px);
 		left: calc(env(safe-area-inset-left, 0px) + 16px); /* UNDER THE MENU BUTTON TOO */
 		max-width: calc(100vw - 64px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 	}
@@ -91,20 +91,20 @@ body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TO
 #drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO. OVER THE OPEN MENU: STILL ANSWERABLE */
 	position: fixed;
 	z-index: 25;
-	top: calc(env(safe-area-inset-top, 0px) + 64px);
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 64px);
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	display: flex;
 	gap: 8px;
 }
 
 #drawPrompt:not([hidden]) ~ #takebackPrompt { /* BOTH STANDING: ONE ROW EACH */
-	top: calc(env(safe-area-inset-top, 0px) + 116px);
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 116px);
 }
 
 #cardPrompt { /* CHESS CARDS: A CARD'S CHOICE OR CONFIRM (gameplay/cards/flow.js), CENTRED UNDER THE MESSAGE AREA, ITS BORDER THE ASKING CARD'S RARITY COLOUR */
 	position: fixed;
 	z-index: 25; /* OVER THE OPEN MENU, LIKE THE OFFERS */
-	top: calc(env(safe-area-inset-top, 0px) + 64px);
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 64px);
 	left: 50%;
 	transform: translateX(-50%);
 	display: flex;
@@ -166,18 +166,18 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 @media (max-width: 640px) {
 	body:has(#moveBox:not([hidden])) #drawPrompt, body:has(#moveBox:not([hidden])) #takebackPrompt { /* THE MESSAGE AREA MOVED UNDER THE OPEN MOVE BOX, THESE STAY UNDER IT */
-		top: calc(env(safe-area-inset-top, 0px) + 126px);
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 126px);
 	}
 
 	body:has(#moveBox:not([hidden])) #drawPrompt:not([hidden]) ~ #takebackPrompt {
-		top: calc(env(safe-area-inset-top, 0px) + 178px);
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 178px);
 	}
 }
 
 #gameInfo { /* THE OPENING & FRIEND GAMES' "vs Bob", BOTTOM LEFT, UNDER THE MENU. CLICKS GO THROUGH TO THE BOARD */
 	position: fixed;
 	z-index: 18;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--replay-bar-height) + 14px); /* ABOVE THE REPLAY BAR */
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + var(--replay-bar-height) + 14px); /* ABOVE THE REPLAY BAR & THE PHONE'S TAB BAR */
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	display: flex;
 	flex-direction: column;
@@ -299,7 +299,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 #moveDeadline { /* BOTTOM LEFT, CLICKS GO THROUGH TO THE BOARD */
 	position: fixed;
 	z-index: 21;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + 14px); /* ABOVE THE PHONE'S TAB BAR */
 	left: calc(env(safe-area-inset-left, 0px) + 16px);
 	margin: 0;
 	padding: 6px 12px;
@@ -637,7 +637,7 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	left: 0 !important; /* !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
 	right: 0;
 	top: auto !important;
-	bottom: var(--chat-sheet-bottom, 0px);
+	bottom: max(var(--chat-sheet-bottom, 0px), var(--bar-bottom, 0px)); /* ON THE KEYBOARD, OR ABOVE THE PHONE'S TAB BAR: THE KEYBOARD COVERS IT */
 	width: auto !important;
 	max-width: none;
 	max-height: 60vh !important;
@@ -652,8 +652,8 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 
 #moveList.inMenu { /* TABS MODE (gameplay/menu/tabs.js): THE PANEL FILLS THE OPEN MENU UNDER ITS TITLE ROW & TABS (nav.css --menu-head, --menu-tabs). !important: OVER THE INLINE PLACE placeMoveList GAVE IT */
 	z-index: 23; /* OVER THE MENU'S VEIL (22), UNDER THE X (24) */
-	top: calc(env(safe-area-inset-top, 0px) + var(--menu-head) + var(--menu-tabs) + 16px) !important;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + var(--menu-head) + var(--menu-tabs) + 16px) !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + 16px) !important;
 	left: calc(env(safe-area-inset-left, 0px) + 16px) !important;
 	right: calc(env(safe-area-inset-right, 0px) + 16px) !important;
 	width: auto !important;
@@ -738,7 +738,7 @@ html {
 #moveBox { /* TOP RIGHT. A PHONE'S KEYBOARD COMES UP FROM THE BOTTOM. UNDER THE MENU */
 	position: fixed;
 	z-index: 18;
-	top: calc(env(safe-area-inset-top, 0px) + 14px);
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 14px);
 	right: calc(env(safe-area-inset-right, 0px) + 16px);
 	display: flex;
 	flex-wrap: wrap;
@@ -879,7 +879,7 @@ body.replay { --replay-bar-height: 56px; }
 	position: fixed;
 	z-index: 18;
 	left: 50%;
-	bottom: env(safe-area-inset-bottom, 0px);
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px)); /* ABOVE THE PHONE'S TAB BAR */
 	transform: translateX(-50%);
 	display: flex;
 	align-items: center;

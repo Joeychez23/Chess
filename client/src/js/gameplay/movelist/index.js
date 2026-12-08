@@ -14,6 +14,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE EVALUATION BAR TAKES NEXT TO THE BOARD
+const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
@@ -439,13 +440,15 @@ export function boardBeside(left, width, boardWidth, evalBar) {
 function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const left = gameInfo.getBoundingClientRect().left;
 	const opponent = opponentDisplay.hidden ? null : gameInfo.getBoundingClientRect(); // NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
-	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight()) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR
+	const bars = barInsets();
+	const tabBar = bars.bottom + bars.safeBottom; // THE PHONE'S TAB BAR STANDS ON THE HOME INDICATOR'S INSET (0 WITHOUT A TAB BAR)
+	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight() - tabBar) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR & THE TAB BAR
 	const overhang = game.yPieceOffset / 2;
 	const topTrayEnd = game.yBoardOff - game.tileHeight + overhang; // ROW -2
 	const bottomTrayStart = game.yBoardOff + (9 + trayNudge(9)) * game.tileHeight - overhang; // ROW 9
 	const bottomTrayEnd = game.yBoardOff + (10 + trayNudge(9)) * game.tileHeight + GAP;
 
-	const sideTop = Math.max(game.widthGreater ? yBoardStart : topTrayEnd, STATUS_HEIGHT);
+	const sideTop = Math.max(game.widthGreater ? yBoardStart : topTrayEnd, STATUS_HEIGHT + bars.top); // THE MESSAGE AREA IS UNDER THE BAR
 	const sideBottom = Math.min(game.widthGreater ? yBoardStart + boardHeight : bottomTrayStart, pageBottom);
 	const side = { left, top: sideTop, width: xBoardStart - GAP - left - (game.evalBarShown ? EVAL_BAR_ROOM : 0), maxHeight: sideBottom - sideTop, below: false };
 	const below = { left, top: bottomTrayEnd, width: game.cw - left * 2, maxHeight: pageBottom - bottomTrayEnd, below: true };
@@ -453,10 +456,12 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const spots = game.portraitBoard ? [below, side] : [side, below];
 	if (opponent) {
 		const besideLeft = opponent.right + GAP;
-		spots.push({ left: besideLeft, top: bottomTrayEnd, width: game.cw - left - besideLeft, maxHeight: game.ch - replayBarHeight() - GAP - bottomTrayEnd, below: true }); // ABOVE THE REPLAY BAR TOO
+		spots.push({ left: besideLeft, top: bottomTrayEnd, width: game.cw - left - besideLeft, maxHeight: game.ch - replayBarHeight() - tabBar - GAP - bottomTrayEnd, below: true }); // ABOVE THE REPLAY BAR & THE TAB BAR TOO
 	}
 	return spots.find(function (spot) { return spot.width >= MIN_WIDTH && spot.maxHeight >= MIN_HEIGHT; }) || null;
 }
+
+document.addEventListener("boardview", function () { placedFor = null; }); // THE VIEW WAS SET (menu/index.js): THE BARS COME & GO BETWEEN 2D & 3D WITHOUT THE WINDOW CHANGING SIZE, THE PANEL IS PLACED AGAIN
 
 /**
  * @description Moves the panel to the free space for this board size, renderBoard() calls this every frame so it only does

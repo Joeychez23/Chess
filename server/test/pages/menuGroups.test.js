@@ -14,16 +14,16 @@ const client = path.join(__dirname, "../../../client");
 const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 const template = require("lodash/template");
-const { siteBar, siteMenuFoot, boardTabs } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
+const { siteBar, siteMenuFoot, boardBar } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
 
 // Each page's build values, read from webpack.config.js's templateParameters so this table can't drift: [signedIn, current]
 const PAGE_PARAMS = Object.fromEntries(require(path.join(client, "webpack.config.js"))({}, { mode: "development" }).plugins
-	.filter((plugin) => plugin.userOptions?.templateParameters?.siteBar && !plugin.userOptions.filename.includes("-signed-in")) // THE BOARD PAGES GET boardTabs, NOT THE SITE BAR
+	.filter((plugin) => plugin.userOptions?.templateParameters?.siteBar && !plugin.userOptions.filename.includes("-signed-in")) // THE BOARD PAGES GET boardBar, NOT THE SITE BAR
 	.map((plugin) => [plugin.userOptions.filename.replace(/\.html$/, ""), [plugin.userOptions.templateParameters.signedIn, plugin.userOptions.templateParameters.current]]));
 /** The page's template rendered as webpack builds it (signedIn defaults to the page's own build) */
 function render(page, signedIn = (PAGE_PARAMS[page] || [false])[0]) {
 	const current = (PAGE_PARAMS[page] || [])[1] ?? null;
-	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, boardTabs, signedIn, current });
+	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, boardBar, signedIn, current });
 }
 
 /** The menu's groups: [[label, [every item's words or id]]] */
@@ -199,6 +199,17 @@ describe("the menus' labels & link types", () => {
 		const page = read("src/js/pages/play/index.js");
 		assert.match(page, /optSettingsBtn\.parentElement\.hidden = !sessionUser/);
 		assert.match(page, /sessionUser \? t\("Logout"\) : t\("Login\/Signup"\)/); // THROUGH t(): THE SAME WORDS IN ENGLISH (i18n)
+	});
+
+	test("the built board page has one bar with one menu button and one set of site links, straight in the body before the menu", () => {
+		for (const page of ["play"]) {
+			const html = render(page);
+			assert.equal(html.match(/id="optBtn"/g).length, 1);
+			assert.equal(html.match(/id="boardTabs"/g).length, 1);
+			assert.equal(html.match(/<header class="boardBar">/g).length, 1);
+			assert.doesNotMatch(html, /class="siteBar"/, "never the site page's class: it tells a site page from a board page");
+			assert.match(html, /<button id="monitorStop"[^>]*><\/button>[\s\S]{0,400}?\n\t<header class="boardBar">[\s\S]*?\n\t<\/header>\s*<nav id="menuContainer"/, "one tab in: a direct child of body (the page's loading fade is on body's children)");
+		}
 	});
 
 	test("Home, Analysis & Settings leave the game the same way, a new tab leaves it running", () => {

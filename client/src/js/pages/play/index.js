@@ -25,12 +25,14 @@ const { watchTitle } = require("../../gameplay/watch/rules.js"); // "alice vs bo
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { validate, newAiGame, getRatings, getUserGameData, getWatchGame } = require("../../gameplay/validate/index.js");
 const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
+const { setGameTitle } = require("../../gameplay/menu/endGame.js"); // THE MENU'S TITLE WHILE A GAME IS GOING
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
 const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
 const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
 const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
+const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 const REMOTE_ONLY = false; // TRUE = REMOTE-ONLY MODE: ARROW KEYS & ENTER INSTEAD OF THE MOUSE
@@ -70,14 +72,15 @@ window.addEventListener("load", async function () {
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
 
 	let playerData;
+	let friendName = null; // A FRIEND GAME'S OPPONENT, FOR THE MENU'S TITLE ONCE THE GAME IS UP
 	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
 		const playerId = sessionUser.userId.split("auth0|")[1];
 		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
 			: await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
-		if (response?.status != 200) { return gameNotFound(watching ? t("This game can't be watched") : undefined); }
+		if (response?.status != 200) { return gameNotFound(sessionUser, watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
-		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; } // innerText, THE NAME IS NEVER READ AS HTML
+		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; friendName = response.opponent_name; } // innerText, THE NAME IS NEVER READ AS HTML
 		if (!response.ai && !watching) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
 		// ONLY THE SERVER'S chat: true (A FRIEND CHESS GAME, CHAT SWITCHED ON). NEVER A SPECTATOR OR A REPLAY
 		if (chatStarts(response, watching, replay)) { chatGame = { gameId, playerColor: response.player_color, opponentName: response.opponent_name }; }
@@ -90,7 +93,7 @@ window.addEventListener("load", async function () {
 		}
 	} else {
 		const guestId = await newGuestGame(guestGameId()); // A GUEST'S PLAYER ID IS THEIR GAME ID
-		if (!guestId) { return gameNotFound(); } // NO SAVED ID & THE SERVER COULDN'T MAKE A GAME
+		if (!guestId) { return gameNotFound(sessionUser); } // NO SAVED ID & THE SERVER COULDN'T MAKE A GAME
 		playerData = { GAME_URL: CHESS_URL, GAME_ID: guestId, PLAYER_ID: guestId }
 	}
 	playerData.REMOTE_ONLY_CONDITIONAL = REMOTE_ONLY; // REMOTE-ONLY MODE CONDITIONAL
@@ -103,6 +106,7 @@ window.addEventListener("load", async function () {
 	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup"); // HOME IS FOR EVERYONE, GUESTS HAVE A HOMEPAGE TOO
 
 	const loaded = await renderCanvas(playerData);
+	if (loaded && friendName) { setGameTitle(friendName); } // THE MENU'S TITLE: "You vs Bob" WHILE THE GAME IS GOING (A FINISHED ONE KEEPS ITS RESULT)
 	if (replay && loaded) { startReplay(loaded); }
 	if (watching && loaded) { startWatch(loaded); }
 	if (chatGame && loaded) { startChat(chatGame); }
@@ -167,10 +171,13 @@ async function newGuestGame(gameId) {
 /**
  * @description The game in the url doesn't exist (expired or a bad link) or isn't the player's: the menu with Home & Logout.
  * The game never starts, so startNav() runs the menu button
+ * @param  {[object]} sessionUser [the signed in player, null for a guest]
  * @param  {[string]} title [the menu's title, "Game not found" when left out]
  */
-function gameNotFound(title = t("Game not found")) {
+function gameNotFound(sessionUser, title = t("Game not found")) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
+	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
+	optSettingsBtn.parentElement.hidden = !sessionUser; // "Game not found" OFFERS IT TOO, OVER THE GO TO RULE
 	showTable();
 	resultDisplay.innerText = title;
 	optResumeBtn.parentElement.hidden = true;

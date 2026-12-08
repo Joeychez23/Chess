@@ -11,7 +11,7 @@
 /* ---------------------------------------------------------------- */
 
 const { Chess } = require("chess.js");
-const { aiMove, analyzePosition } = require("../../utils/ai.js");
+const { aiMove, analyzePosition, levelList } = require("../../utils/ai.js");
 const { gameOpen, gamePending, isAiGame, playerName } = require("../../utils/plainItems.js");
 const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
@@ -243,4 +243,48 @@ async function analysisGame(req, res) {
 }
 
 
-module.exports = { moveGame, aiMoveGame, analysisGame, savedBoardChange, recordOpening, aiTurns };
+/* ---------------------------------------------------------------- */
+// Bot Move (POST)
+/* ---------------------------------------------------------------- */
+const MAX_FEN_LENGTH = 100; // THE LONGEST LEGAL FEN IS UNDER 90 CHARACTERS
+
+/**
+ * @description Could a position come from a game? chess.js takes ones that can't, & the engines every game shares shouldn't be
+ * asked about them: a pawn on the first or last rank, the side that isn't moving in check (its king could be taken), a castling
+ * right without its king & rook at home, more than 16 pieces a side. The analysis board only sends positions that pass (client freeboard/line.js playableFen)
+ * @param  {[object]} chess [chess.js board]
+ * @return {[boolean]}
+ */
+function fromAGame(chess) {
+	const fields = chess.fen().split(" ");
+	const rows = fields[0].split("/");
+	if (/[pP]/.test(rows[0] + rows[7])) { return false; }
+	if ((fields[0].match(/[A-Z]/g) || []).length > 16 || (fields[0].match(/[a-z]/g) || []).length > 16) { return false; }
+	const at = (square, type, color) => { const piece = chess.get(square); return piece?.type == type && piece.color == color; };
+	const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
+	if (fields[2] != "-" && ![...fields[2]].every((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2]))) { return false; }
+	const otherSide = [fields[0], fields[1] == "w" ? "b" : "w", "-", "-", "0", "1"].join(" "); // THE SIDE THAT ISN'T MOVING
+	return !new Chess(otherSide).isCheck();
+}
+
+/**
+ * @description The analysis board's bot: the move a level's bot plays in a position, picked as in an AI game. No game: nothing
+ * is read or saved, & the bot knows only the position & its level
+ * @param  {[object]} req.body [{ fen, level (one of GET /levels's, no default) }]
+ * @return {[object]} response [{ status, move: { from, to, promotion } } | { status: 400, message }]
+ */
+async function botMove(req, res) {
+	const { fen, level } = req.body || {};
+	const refuse = (message) => res.status(400).json({ status: 400, message });
+	if (typeof fen != "string" || fen.length > MAX_FEN_LENGTH) { return refuse("Not a position"); }
+	let chess;
+	try { chess = new Chess(fen); } catch { return refuse("Not a position"); }
+	if (!fromAGame(chess)) { return refuse("Not a position"); }
+	// The board's own rule (client freeboard/line.js isOver): the fifty-move rule & a repetition are only claims, the bot plays on
+	if (chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial()) { return refuse("The game is over there"); }
+	const asked = typeof level == "number" || typeof level == "string" ? Number(level) : NaN; // AN ARRAY OR OBJECT ISN'T A LEVEL
+	if (!levelList().levels.some((bot) => bot.level === asked)) { return refuse("No bot plays at that level"); }
+	return res.status(200).json({ status: 200, move: await aiMove(chess.fen(), asked) }); // AS chess.js WRITES IT, NOT THE TEXT THAT CAME IN
+}
+
+module.exports = { moveGame, aiMoveGame, botMove, analysisGame, savedBoardChange, recordOpening, aiTurns };

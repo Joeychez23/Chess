@@ -1,8 +1,8 @@
 /*
  *  board.js  --  chess frontend
  *	Free Board
- *	The analysis board's moves (/analysis, #145): both sides are moved with chess.js on the line (freeboard/line.js), nothing is sent or
- *	saved. The replay's stepper (replay/index.js) shows the line's positions & steps through them. No page state: freeboard/index.js
+ *	The analysis board's moves (/analysis, #145): both sides are moved with chess.js on the line (freeboard/line.js), nothing is saved,
+ *	& only a picked bot's reply is asked for (botReply). The replay's stepper (replay/index.js) shows the line's positions & steps through them. No page state: freeboard/index.js
  *	runs it on the page's modules, the tests on stubs
  *
  */
@@ -11,7 +11,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE SERVER
-const { newLine, playMove, readInput, sans, startFen } = require("./line.js");
+const { newLine, playMove, readInput, sans, startFen, isOver } = require("./line.js");
 
 // WHY PASTED TEXT DIDN'T LOAD, BY readInput's error (EACH HAS ITS SPANISH IN i18n/es/game.json)
 const LOAD_MESSAGES = {
@@ -43,6 +43,22 @@ function analysisLink(gameId, ply) {
 	return `/analysis/${encodeURIComponent(gameId)}?ply=${ply}`;
 }
 
+/**
+ * @description The line under the "Play against" menu: what the picked bot is doing
+ * @param  {[object]} state [{ kind: "idle" | "thinking" | "played" | "over" | "failed" | "waiting" (its side is to move & it wasn't asked), name: the bot's, null when the menu is Off }]
+ * @param  {[function]} t [i18n]
+ * @return {[string]} text ["thinking" has no dots: the page draws them]
+ */
+function botNoteText({ kind, name }, t) {
+	if (!name) { return t("You move both sides."); }
+	if (kind == "thinking") { return t("{name} is thinking", { name }); }
+	if (kind == "played") { return t("Your move."); }
+	if (kind == "over") { return t("Game over"); }
+	if (kind == "failed") { return t("{name} couldn't move. Try again, or play its move yourself.", { name }); }
+	if (kind == "waiting") { return t("{name} to move.", { name }); }
+	return t("{name} replies to each move you make.", { name });
+}
+
 /* ---------------------------------------------------------------- */
 // Board
 /* ---------------------------------------------------------------- */
@@ -52,10 +68,15 @@ function analysisLink(gameId, ply) {
  * onStep(handler), showPosition, countStartPieces, say(text): the load form's message, "" clears it }]
  * @return {[object]} { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove, loadText }
  */
-function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startSteps, setLine, onStep, showPosition, countStartPieces, say }) {
+function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startSteps, setLine, onStep, showPosition, countStartPieces, say, botLevel = () => null, askBot, slide, dropSlide = () => { }, onBot = () => { } }) {
 	let line = newLine(); // { positions, index }, THE STANDARD START UNTIL prepareFreeBoard
 	let bottom = "w"; // THE SIDE AT THE BOTTOM WHEN THE BOARD LOADS (prepareFreeBoard)
 	const handlers = []; // onLineChange
+	let thinking = false; // THE BOT'S REPLY IS BEING ASKED FOR OR IS SLIDING: THE BOARD IS LOCKED
+	let botSide = null; // "w" | "b": THE SIDE THE BOT PLAYS, THE ONE THE PLAYER DIDN'T MOVE FIRST. KEPT UNTIL THE MENU CHANGES, SO A FAILED REPLY OR A STEP BACK NEVER SWAPS THE SIDES
+	let quiet = false; // A STEP THAT IS PART OF A MOVE ON THE BOARD OR THE BOT'S OWN: WHAT IT SAYS COMES FROM THERE
+	const turn = () => line.positions[line.index].fen.split(" ")[1];
+	const rest = () => ({ kind: botSide && turn() == botSide && !isOver(line) ? "waiting" : "idle" }); // WHAT THE NOTE SAYS WHEN NOTHING IS ASKED FOR
 
 	/**
 	 * @description The line's moves & start, as a game from the server has them
@@ -86,6 +107,13 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	function stepped(index, position) {
 		line = { positions: line.positions, index };
 		sideToMove(position.fen);
+		if (thinking) { // A STEP OR A LOAD MEANWHILE WINS: THE REPLY IS DROPPED (line IS A NEW OBJECT), sideToMove UNLOCKED THE BOARD
+			thinking = false;
+			dropSlide(); // ITS SLIDE, IF IT HAD STARTED, NO LONGER LANDS HERE
+			onBot(rest());
+		} else if (!quiet && botSide) { // A STEP OR A LOAD WITH A BOT PLAYING: ON ITS TURN IT WAITS TO BE ASKED (botMoveNow), IT NEVER MOVES ON ITS OWN
+			onBot(rest());
+		}
 		for (const handler of handlers) { handler(line); }
 	}
 
@@ -167,7 +195,74 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 			game.opposingMove = false;
 			return refreshData(game.response);
 		}
+		quiet = true;
 		useLine(next);
+		quiet = false;
+		if (botLevel() === null || isOver(line)) { return; }
+		botSide ??= turn(); // ITS FIRST REPLY: IT TAKES THE SIDE THE PLAYER DIDN'T MOVE
+		if (turn() != botSide) { return onBot({ kind: "played" }); } // THE BOT'S OWN MOVE, PLAYED BY HAND: IT DOESN'T ANSWER AS THE OTHER SIDE
+		botReply();
+	}
+
+	/**
+	 * @description The note's button (Try again after a reply that failed, Move when a step or a load left the bot's side to move):
+	 * the bot plays from the position shown. Nothing unless it's the bot's turn there
+	 */
+	function botMoveNow() {
+		if (thinking || botLevel() === null || !botSide || turn() != botSide) { return; }
+		botReply();
+	}
+
+	/**
+	 * @description The picked bot's reply to the move just made on the board ("Play against", the server picks it as in an AI game:
+	 * POST /bot-move). Only the position & the level are sent, nothing the engine panel shows. The board is locked until the reply has
+	 * slid in & is played; a step, a load or another pick meanwhile drops it. Off, or a position that's over: nothing is asked.
+	 * Called after a move on the board that leaves the bot's side to move, or by botMoveNow
+	 */
+	async function botReply() {
+		const level = botLevel();
+		if (level === null || isOver(line)) { return; }
+		const at = line;
+		const fen = at.positions[at.index].fen;
+		game.opposingMove = true; // NOTHING IS PICKED UP UNTIL THE BOT HAS MOVED
+		thinking = true;
+		onBot({ kind: "thinking" });
+		let answer;
+		try { answer = await askBot(fen, level); } catch { } // A REQUEST THAT FAILS IS NO ANSWER
+		if (line !== at) { return; } // ANOTHER POSITION MEANWHILE: stepped OR botChanged ALREADY UNLOCKED THE BOARD
+		if (game.stepSlide) { // A STEP IS SLIDING (BACK OR FORWARD WAS PRESSED): IT WINS, ITS LANDING UNLOCKS THE BOARD (stepped)
+			thinking = false;
+			return onBot({ kind: "idle" });
+		}
+		const move = answer?.status == 200 && answer.move && playMove(at, answer.move) ? answer.move : null;
+		if (!move) { // NO ANSWER, TOO MANY REQUESTS OR A MOVE THAT ISN'T LEGAL THERE. NEVER ASKED AGAIN ON ITS OWN
+			thinking = false;
+			sideToMove(fen);
+			return onBot({ kind: "failed" });
+		}
+		slide(move, function () {
+			if (line !== at) { return; }
+			thinking = false; // BEFORE useLine: ITS STEP IS THE BOT'S OWN
+			quiet = true;
+			useLine(playMove(at, move));
+			quiet = false;
+			onBot({ kind: isOver(line) ? "over" : "played" }); // MATE OR STALEMATE: IT ISN'T THE PLAYER'S MOVE
+		});
+	}
+
+	/**
+	 * @description The "Play against" menu changed: a reply on its way is dropped & the board unlocked
+	 */
+	function botChanged() {
+		botSide = null; // THE NEXT MOVE ON THE BOARD DECIDES IT AGAIN
+		if (thinking) {
+			thinking = false;
+			dropSlide();
+			quiet = true;
+			setLine(line.positions, line.index); // DRAWN AGAIN (A PIECE THAT WAS SLIDING GOES BACK) & UNLOCKED; stepped MAKES line A NEW OBJECT, SO THE LATE ANSWER OR SLIDE IS FOR THE OLD ONE
+			quiet = false;
+		}
+		onBot({ kind: "idle" });
 	}
 
 	/**
@@ -208,7 +303,9 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		freeMove,
 		playLineMove,
 		loadText,
+		botChanged,
+		botMoveNow,
 	};
 }
 
-module.exports = { LOAD_MESSAGES, openableGame, analysisLink, createFreeBoard };
+module.exports = { LOAD_MESSAGES, openableGame, analysisLink, botNoteText, createFreeBoard };

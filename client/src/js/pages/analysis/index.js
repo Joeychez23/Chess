@@ -37,6 +37,7 @@ const { preloadImages } = require("../../gameplay/images/index.js");
 const { validate } = require("../../gameplay/validate/index.js");
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
+const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 
@@ -72,12 +73,12 @@ window.addEventListener("load", async function () {
 	let viewColor = "w"; // A GUEST'S BOARD, A ?fen= & LOADED TEXT: WHITE AT THE BOTTOM
 	if (gameId) {
 		const response = await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
-		if (!openableGame(response)) { return refuse(response?.status == 200 ? t("Finish the game before analysing it.") : t("Game not found")); }
+		if (!openableGame(response)) { return refuse(response?.status == 200 ? t("Finish the game before analysing it.") : t("Game not found"), sessionUser); }
 		try {
 			line = lineFromMoves(response.moves || [], response.start_params?.fen, Number(query.get("ply") || undefined)); // NO ?ply= (OR AN EMPTY ONE): THE LAST POSITION
 		} catch (err) { // OLD OR DAMAGED MOVES
 			console.log(err);
-			return refuse(t("The game couldn't be loaded. Reload the page to try again."));
+			return refuse(t("The game couldn't be loaded. Reload the page to try again."), sessionUser);
 		}
 		viewColor = response.player_color == "b" ? "b" : "w"; // THEIR SIDE AT THE BOTTOM, LIKE /replay
 	} else if (query.has("fen")) {
@@ -118,9 +119,11 @@ window.addEventListener("load", async function () {
  * @description The game can't be analysed (still going, not the player's, gone): the menu with its reason, Home & Logout. The board
  * never starts, so startNav() runs the menu button (like the play page's gameNotFound)
  * @param  {[string]} title [the menu's title]
+ * @param  {[object]} sessionUser [the signed in player]
  */
-function refuse(title) {
+function refuse(title, sessionUser) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
+	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
 	showTable();
 	resultDisplay.innerText = title;
 	for (const id of ["optResume", "optSound", "optFlip", "optView", "optTypeMove", "optPgn", "optRestart"]) {

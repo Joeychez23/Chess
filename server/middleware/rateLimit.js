@@ -58,6 +58,15 @@ const AI_MOVE_LIMITS = {
 	aiMoveIp: { burst: 60, refillMs: 250 },
 };
 
+// /bot-move asks the engine for the analysis board's bot, one per move the visitor makes there. Its own counts, so
+// practice never stops a game's AI moving
+const BOT_MOVE_LIMITS = {
+	// A signed in player or a guest: 20 at once, then 1 a second
+	botMoveSession: { burst: 20, refillMs: 1000 },
+	// An IP: 60 at once, then 4 a second
+	botMoveIp: { burst: 60, refillMs: 250 },
+};
+
 // /analysis asks the engine: a hint per move plus the evaluation bar's two. It has its own counts, so hints never
 // stop the AI moving
 const ANALYSIS_LIMITS = {
@@ -178,6 +187,7 @@ const ALL_LIMITS = [
 	SIGNUP_LIMITS,
 	FORGOT_LIMITS,
 	AI_MOVE_LIMITS,
+	BOT_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
 	EXPLORER_LIMITS,
 	PUZZLE_LIMITS,
@@ -295,6 +305,12 @@ const limitForgot = limiter(FORGOT_LIMITS, "Password reset", "reset requests", (
 const limitAiMoves = limiter(AI_MOVE_LIMITS, "AI move", "AI move requests", (req) => ({
 	aiMoveSession: sessionKey(req),
 	aiMoveIp: ipKey(req.ip),
+}));
+
+// POST /api/chess/bot-move. After optionalAuth and before the engine is asked
+const limitBotMoves = limiter(BOT_MOVE_LIMITS, "Bot move", "bot move requests", (req) => ({
+	botMoveSession: sessionKey(req),
+	botMoveIp: ipKey(req.ip),
 }));
 
 // POST /api/chess/cards/:gameId/action. After optionalAuth. It uses the AI move buckets themselves: a card game's
@@ -521,6 +537,7 @@ module.exports = {
 	limitSignups,
 	limitForgot,
 	limitAiMoves,
+	limitBotMoves,
 	limitCardActions,
 	limitAnalysis,
 	limitExplorer,
@@ -544,6 +561,7 @@ module.exports = {
 	SIGNUP_LIMITS,
 	FORGOT_LIMITS,
 	AI_MOVE_LIMITS,
+	BOT_MOVE_LIMITS,
 	ANALYSIS_LIMITS,
 	EXPLORER_LIMITS,
 	PUZZLE_LIMITS,

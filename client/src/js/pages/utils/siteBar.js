@@ -1,11 +1,15 @@
 /*
  *  siteBar.js  --  chess frontend
  *	Site Bar
- *	The one source of the site bar & the menu's foot. webpack.config.js requires it (Node) & every regular page template prints
- *	the result raw with <%= %>. Inputs are fixed literals from the config, so nothing here is escaped.
- *	The first line has no indent & every later line starts with one tab, so a template line "\t<%= siteBar %>" lines up with <body>.
+ *	The one source of the site bar, the board pages' bar & the menu's foot. webpack.config.js requires it (Node) & every page
+ *	template prints the result raw with <%= %>. Inputs are fixed literals from the config, so nothing here is escaped.
+ *	The first line has no indent & every later line starts with one tab, so a template line "\t<%= siteBar %>" (or
+ *	"\t<%= boardBar(current) %>" in play.html) lines up with <body>.
  *
  */
+
+// The installed app's Back: hidden until backButton.js finds the site running standalone. A drawn arrow, no glyph to read out
+const BACK = '\t<button id="siteBack" type="button" aria-label="Back" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>';
 
 const CURRENTS = ["home", "friends", "live", "leaderboard", "profile", "settings", "login"];
 
@@ -16,6 +20,7 @@ function siteBar({ signedIn, current }) {
 		'<a class="skipLink" href="#content">Skip to content</a>',
 		'<header class="siteBar">',
 		'\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>',
+		BACK,
 		'\t<a class="siteMark" href="/">Chess</a>', // NEVER MARKED: THE HOME LINK CARRIES THE CURRENT PAGE
 		'\t<nav class="siteLinks" aria-label="Site">',
 		`\t\t<a class="siteHome" href="/"${at("home")}>Home</a>`,
@@ -49,26 +54,38 @@ function siteMenuFoot({ signedIn }) {
 		+ `<p class="siteKeys">${keys}</p>`;
 }
 
-// The board pages' tab bar: no site bar there, so below 800px the open menu ends with the phone tab bar (nav.css). gameplay/index.js
-// shows it below 800px, picks the member or guest links (hidden) & sends each through handleLeave
-function boardTabs(current) {
+// The board pages' bar (play.html): Home's bar with the class boardBar, never siteBar, since CSS & JS tell a site page by .siteBar.
+// Printed for member & guest alike: the game un-hides data-member items for a signed-in player & hides the data-guest ones.
+// In 3D only #optBtn shows (nav.css). current: "puzzles" marks Puzzles, "analysis" both Analysis links, anything else none
+function boardBar(current) {
 	const at = (page) => (current === page ? ' aria-current="page"' : "");
 	return [
-		'<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>',
-		'\t<a href="/">Home</a>',
-		`\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
-		`\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
-		`\t<a href="/friends" data-member hidden${at("friends")}>Friends</a>`,
-		'\t<a href="/live" data-member hidden>Watch</a>',
-		'</nav>',
-	].join("\n\t\t");
+		'<header class="boardBar">',
+		'\t<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>',
+		BACK,
+		'\t<a class="siteMark" href="/">Chess</a>',
+		'\t<nav id="boardTabs" class="siteLinks" aria-label="Site">',
+		'\t\t<a class="siteHome" href="/">Home</a>',
+		`\t\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
+		`\t\t<a class="tabWide" href="/analysis" data-member hidden${at("analysis")}>Analysis</a>`,
+		`\t\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
+		'\t\t<a href="/friends" data-member hidden>Friends</a>',
+		'\t\t<a class="tabWide" href="/leaderboard" data-member hidden><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
+		'\t\t<a href="/live" data-member hidden>Watch</a>',
+		'\t</nav>',
+		'\t<div class="siteAccount">',
+		'\t\t<a id="barProfile" href="/settings" data-member hidden>Profile</a><a href="/settings" data-member hidden>Settings</a>',
+		'\t\t<a href="/login" data-guest>Sign in</a>',
+		'\t</div>',
+		'</header>',
+	].join("\n\t");
 }
 
 const SITE_BAR_STRINGS = [
-	"Skip to content", "Menu", "Chess", "Site", "Home", "Puzzles", "Analysis", "Friends", "Leaderboard", "Ranks", "Watch", "Profile", "Settings", "Sign in",
+	"Skip to content", "Menu", "Back", "Chess", "Site", "Home", "Puzzles", "Analysis", "Friends", "Leaderboard", "Ranks", "Watch", "Profile", "Settings", "Sign in",
 	"More", "Experimental", "Help", "Rules of chess",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis",
 	"Shortcuts: G then H Home, P Puzzles, A Analysis, W Watch, R Leaderboard, S Settings",
 ];
 
-module.exports = { siteBar, siteMenuFoot, boardTabs, SITE_BAR_STRINGS };
+module.exports = { siteBar, siteMenuFoot, boardBar, SITE_BAR_STRINGS };

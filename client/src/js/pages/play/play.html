@@ -23,7 +23,9 @@
 		::view-transition-group(*) { animation-duration: 400ms; }
 		body { background: #0c2a1f url("<%= process.env.CHESS_ASSETS_URL %>/images/board/table.webp") center / cover no-repeat fixed; } /* THE TABLE FROM THE FIRST PAINT, NOT A SOLID COLOR (SAME SIZE & SPOT AS THE CANVAS'S TABLE) */
 		body > * { transition: opacity 400ms ease-out; }
-		html.loadingPage body > * { opacity: 0; } /* NO FADE FROM HOME (A RELOAD, FROM LOGIN, FIREFOX): THE TABLE, THEN THE GAME FADES IN */
+		html.loadingPage body > *,
+		html.loadingPage body > .boardBar > #optBtn { opacity: 0; } /* NO FADE FROM HOME (A RELOAD, FROM LOGIN, FIREFOX): THE TABLE, THEN THE GAME FADES IN */
+		/* THE MENU BUTTON TOO: IN 3D ITS BAR IS display: contents, NO BOX TO FADE. ITS OWN TRANSITION (nav.css #optBtn) FADES IT IN, AS BEFORE THE BAR */
 		:active-view-transition body > * { transition: none; } /* FROM HOME THE PAGE FADE DOES IT ALONE (A BROWSER WITHOUT THIS ONLY DROPS THIS LINE) */
 		@media (prefers-reduced-motion: reduce) { /* NO FADE: THE LAST PAGE STILL STAYS ON SCREEN WHILE loadingPage IS ON, THEN THIS PAGE IS JUST THERE (0s WHILE PAUSED WOULD SHOW THE UNFINISHED PAGE) */
 			html:not(.loadingPage)::view-transition-group(*) { animation-duration: 0s; }
@@ -34,7 +36,8 @@
 
 <body id="body">
 	<button id="monitorStop" type="button" aria-label="Monitor. Enter zooms in" hidden></button> <!-- 3D: THE KEYBOARD'S STOP FOR THE ROOM'S MONITOR, LEFT OF THE MENU BUTTON. ITS FOCUS IS DRAWN ON THE GLASS (gameplay/monitor/index.js) -->
-	<button id="optBtn" type="button" aria-label="Menu" aria-controls="menuContainer"><span></span><span></span><span></span></button>
+	<!-- THE BOARD PAGES' BAR, WITH THE MENU BUTTON & THE SITE'S LINKS (pages/utils/siteBar.js boardBar). 2D ONLY: IN 3D THE CSS HIDES ALL BUT THE MENU BUTTON -->
+	<%= boardBar(current) %>
 	<nav id="menuContainer" aria-label="Menu">
 		<div id="resultDisplay">Chess</div>
 		<p id="resultReason" hidden></p>
@@ -76,14 +79,15 @@
 				<li hidden data-chess-only><a class="menuButton" id="optReplay" href="/">Replay</a></li> <!-- SIGNED IN PLAYERS, ONCE THE GAME IS OVER: /replay/:gameId -->
 			</ul>
 			<ul role="group" aria-label="Navigation" class="menuNav">
-				<li class="menuGroupName" aria-hidden="true">Go to</li>
+				<li class="menuGroupName" id="menuNavName" aria-hidden="true">Go to</li> <!-- id: gameplay/menu/boardBar.js RENAMES IT "More" ON PHONES IN 2D & PICKS WHICH OF THESE SHOW: THE BAR HOLDS THE OTHER PAGES -->
 				<li><a class="menuButton" id="optHome" href="/">Home</a></li>
 				<li><a class="menuButton" id="optAnalysis" href="/analysis">Analysis</a></li> <!-- THE ANALYSIS BOARD, LEAVES LIKE HOME -->
 				<li hidden><a class="menuButton" id="optLeaderboard" href="/leaderboard">Leaderboard</a></li> <!-- SIGNED IN PLAYERS -->
 				<li hidden><a class="menuButton" id="optSettings" href="/settings">Settings</a></li> <!-- SIGNED IN PLAYERS -->
-				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 			</ul>
 			<ul role="group" aria-label="Account" class="menuAccount">
+				<li class="menuGroupName" aria-hidden="true">Account</li>
+				<li><button class="menuButton" id="langBtn" type="button" translate="no"></button></li> <!-- "Español" OR "English": SAVES THE OTHER LANGUAGE & RELOADS (i18n/index.js startLanguage) -->
 				<li><button class="menuButton" id="optExit">Exit</button></li>
 			</ul>
 			<ul role="group" aria-label="Legal" class="menuLegal"> <!-- A NEW TAB: THE GAME KEEPS RUNNING -->
@@ -93,7 +97,6 @@
 			</ul>
 			<p id="menuKeys">Esc or the X closes it, the game goes on underneath</p>
 		</div>
-		<%= boardTabs(current) %>
 	</nav>
 
 	<p id="gameStatus" role="status"></p> <!-- REFUSED MOVES & CONNECTION PROBLEMS (gameplay/status/index.js) -->
@@ -133,6 +136,12 @@
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
 		<header id="panelHead"><h2 id="panelTitle" hidden></h2><p id="panelOpening" hidden></p></header> <!-- THE PANEL'S NAME & THE OPENING (gameplay/movelist/index.js setPanelTitle) -->
 		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
+			<div id="analysisBot" hidden> <!-- THE BOT THAT REPLIES TO EACH MOVE MADE ON THE BOARD, Off EVERY VISIT; SHOWN ONCE THE BOTS HAVE LOADED (gameplay/freeboard/index.js) -->
+				<label id="analysisBotLabel" for="analysisBotSelect">Play against</label>
+				<select id="analysisBotSelect"><option value="">Off</option></select>
+				<p id="analysisBotNote" role="status"></p> <!-- WHAT THE BOT IS DOING (freeboard/board.js botNoteText), BY textContent -->
+				<button id="analysisBotMove" type="button" hidden></button> <!-- "Try again" AFTER A REPLY THAT FAILED, "Move now" WHEN A STEP LEFT THE BOT'S SIDE TO MOVE -->
+			</div>
 			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
 				<p id="engineScore" aria-live="off"></p>
 				<button id="engineToggle" type="button">Stop</button>

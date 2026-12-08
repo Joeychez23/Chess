@@ -14,7 +14,7 @@ const path = require("node:path");
 const { registerHooks } = require("node:module");
 
 const SOURCE = path.join(__dirname, "../../src/js/gameplay/index.js");
-const S = globalThis.__siteLinks = { game: {}, handleLeave() { }, handleExit() { } };
+const S = globalThis.__siteLinks = { game: {}, handleLeave() { }, handleExit() { }, boardBar: require("../../src/js/gameplay/menu/boardBar.js") }; // boardBar.js IS PURE: THE REAL RULES
 
 // Names each import must export (from the source), & the few stubs that must return something
 const names = {};
@@ -27,6 +27,7 @@ const OVERRIDES = {
 	"./input/modes.js": "export function listenersFor() { return {}; }",
 	"./renderer/index.js": "export const VIEWS = { THREE_D: '3d', TWO_D: '2d' }; export function setView() {} export function currentView() {}",
 	"./menu/index.js": "export const handleLeave = globalThis.__siteLinks.handleLeave, handleExit = globalThis.__siteLinks.handleExit, socketHandlers = {};",
+	"./menu/boardBar.js": "export const goToItems = globalThis.__siteLinks.boardBar.goToItems, showFor = globalThis.__siteLinks.boardBar.showFor, setUpBar = globalThis.__siteLinks.boardBar.setUpBar;",
 	"../i18n/index.js": "export function t(text) { return text; }",
 };
 function stubFor(specifier) {
@@ -83,23 +84,30 @@ const menu = element("ul", {}, [], [
 	element("ul", { role: "group", "data-site-nav": "" }, [], [element("li", {}, [], [privacy])]),
 ]);
 const byId = {};
+const docListeners = {}; // "boardview": THE VIEW WAS SET (menu/index.js)
 global.document = {
-	getElementById: (id) => (byId[id] ||= element("li", { id }, [], [])),
-	querySelector: (selector) => (selector == "#main" ? element("main") : select(menu, selector)[0] ?? null),
+	getElementById: (id) => (id == "board3D" ? null : (byId[id] ||= element("li", { id }, [], []))), // 2D: THE 3D BOARD ISN'T IN THE PAGE
+	querySelector: (selector) => (selector == "#main" ? element("main") : selector == ".boardBar" ? bar : select(menu, selector)[0] ?? null),
 	querySelectorAll: (selector) => select(menu, selector),
-	addEventListener() { },
+	addEventListener(type, listener) { (docListeners[type] ||= []).push(listener); },
+	body: { classList: { add: (name) => bodyClasses.add(name), remove: (name) => bodyClasses.delete(name), contains: (name) => bodyClasses.has(name) } },
 	documentElement: { classList: { add() { }, remove() { } } },
 };
 for (const id of Object.keys(byId)) { delete byId[id]; }
 for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
 	byId[id] = element("li", { id }); byId[id].parentElement = element("li");
 }
-for (const id of ["optHome", "optAnalysis", "optLeaderboard"]) { // THEIR li IS HIDDEN OR SHOWN
+for (const id of ["optHome", "optAnalysis", "optLeaderboard", "optSettings"]) { // THEIR li IS HIDDEN OR SHOWN
 	byId[id] = element("a", { id }); byId[id].parentElement = element("li");
 }
 const tab = (href, data = {}) => Object.assign(link(href), { dataset: data });
 const tabs = [tab("/"), tab("/friends", { member: "" }), tab("/puzzles"), tab("/analysis", { guest: "" })];
-byId.boardTabs = Object.assign(element("nav", { id: "boardTabs" }), { querySelectorAll: () => tabs });
+const account = [tab("/settings", { member: "" }), tab("/login", { guest: "" })]; // PROFILE & SIGN IN, BESIDE THE TABS IN THE BAR
+const mark = tab("/"); // THE WORDMARK
+byId.barProfile = account[0];
+// THE BOARD PAGES' BAR (siteBar.js boardBar): ITS LINKS, & THE ONES MARKED FOR A MEMBER OR A GUEST
+const bodyClasses = new Set();
+const bar = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; }, querySelectorAll: (selector) => (selector == "a" ? [mark, ...tabs, ...account] : [...tabs, ...account].filter((a) => "member" in a.dataset || "guest" in a.dataset)) };
 global.window = { innerWidth: 800, innerHeight: 600, addEventListener() { }, matchMedia: () => ({ matches: false, addEventListener() { } }) };
 global.Audio = class { };
 
@@ -114,19 +122,27 @@ test("the menu's Home, Analysis and Settings and the game's Replay and Review le
 	assert.equal(privacy.listeners.click, undefined, "target _blank: the browser opens its new tab & the game keeps running");
 });
 
-test("the menu's tab bar leaves through handleLeave and shows a member's tabs, not a guest's", async () => {
-	await started; // SIGNED_IN: true
-	for (const t of tabs) { assert.deepEqual(t.listeners.click, [S.handleLeave], t.attributes.href); }
-	assert.deepEqual(tabs.map((t) => t.hidden), [false, false, false, true]);
+test("every link in the board's bar leaves through handleLeave: the wordmark, the tabs and the account links", async () => {
+	await started;
+	for (const a of [mark, ...tabs, ...account]) { assert.deepEqual(a.listeners.click, [S.handleLeave], a.attributes.href); }
 	assert.deepEqual(byId.optLeaderboard.listeners.click, [S.handleLeave]);
-	assert.equal(byId.optLeaderboard.parentElement.hidden, false);
 });
 
-test("at 800px and up the tab bar stays hidden and the menu keeps Home and Analysis", async () => {
-	await started; // matchMedia: no match, a wide screen
-	assert.equal(byId.boardTabs.hidden, true);
-	assert.equal(byId.optHome.parentElement.hidden, false);
-	assert.equal(byId.optAnalysis.parentElement.hidden, false);
+test("a member sees the member's links in the bar, account links included, not a guest's", async () => {
+	await started; // SIGNED_IN: true
+	assert.deepEqual(tabs.map((t) => t.hidden), [false, false, false, true]);
+	assert.deepEqual(account.map((a) => a.hidden), [false, true]);
+});
+
+test("the bar is never hidden by the screen's width: css shows its links as a bar or as tabs", async () => {
+	await started;
+	assert.notEqual(byId.boardTabs?.hidden, true);
+});
+
+test("at 800px and up in 2D the bar holds every page, so the menu repeats none of them", async () => {
+	await started; // matchMedia: no match, a wide screen; no #board3D
+	for (const id of ["optHome", "optAnalysis", "optLeaderboard", "optSettings"]) { assert.equal(byId[id].parentElement.hidden, true, id); }
+	assert.equal(byId.menuNavName.textContent, "Go to");
 });
 
 test("Exit goes through handleExit, not handleLeave", async () => {
@@ -134,12 +150,40 @@ test("Exit goes through handleExit, not handleLeave", async () => {
 	assert.deepEqual(byId.optExit.listeners.click, [S.handleExit]);
 });
 
-test("the board tab bar marks the page it's printed for, hidden until the game shows it", () => {
-	const { boardTabs } = require("../../src/js/pages/utils/siteBar.js");
-	const puzzles = boardTabs("puzzles");
-	assert.match(puzzles, /^<nav id="boardTabs" class="siteLinks" aria-label="Site" hidden>/);
+test("the board bar's tabs mark the page they're printed for and hide a member's links until the game shows them", () => {
+	const { boardBar } = require("../../src/js/pages/utils/siteBar.js");
+	const puzzles = boardBar("puzzles");
+	assert.match(puzzles, /<nav id="boardTabs" class="siteLinks" aria-label="Site">/);
 	assert.match(puzzles, /<a href="\/puzzles" aria-current="page">Puzzles<\/a>/);
-	assert.doesNotMatch(boardTabs(null), /aria-current/);
-	assert.equal((boardTabs(null).match(/data-member hidden/g) || []).length, 2); // FRIENDS & WATCH
-	assert.doesNotMatch(boardTabs(null), /Games/);
+	assert.doesNotMatch(boardBar(null), /aria-current/);
+	assert.equal((boardBar(null).match(/data-member hidden/g) || []).length, 6); // ANALYSIS (WIDE), FRIENDS, LEADERBOARD, WATCH, PROFILE, SETTINGS
+	assert.doesNotMatch(boardBar(null), /Games/);
+});
+
+test("switching to 3D, where there is no bar, puts every page back in the menu, and 2D takes them out again", async () => {
+	await started;
+	const view = (detail) => { for (const listener of docListeners.boardview) { listener({ detail }); } };
+	view("3d");
+	for (const id of ["optHome", "optAnalysis", "optLeaderboard", "optSettings"]) { assert.equal(byId[id].parentElement.hidden, false, id); }
+	assert.equal(byId.menuNavName.textContent, "Go to");
+	view("2d");
+	for (const id of ["optHome", "optAnalysis", "optLeaderboard", "optSettings"]) { assert.equal(byId[id].parentElement.hidden, true, id); }
+});
+
+test("in 3D the bar holds only the menu button, so it stops being a landmark for screen readers; 2D gives it back", async () => {
+	await started;
+	const view = (detail) => { for (const listener of docListeners.boardview) { listener({ detail }); } };
+	view("3d");
+	assert.equal(bar.attributes.role, "none");
+	view("2d");
+	assert.equal("role" in bar.attributes, false);
+});
+
+test("a page that opens on 3D says so until its board is up or it falls back to 2D, which lays the board out again under the bar", () => {
+	const source = fs.readFileSync(SOURCE, "utf8");
+	assert.match(source, /if \(view === VIEWS\.THREE_D\) \{ document\.body\.classList\.add\("wants3D"\); \}/);
+	const listener = source.slice(source.indexOf('document.addEventListener("boardview"'), source.indexOf("\n\t});", source.indexOf('document.addEventListener("boardview"')));
+	assert.match(listener, /const waited = document\.body\.classList\.contains\("wants3D"\);\s+document\.body\.classList\.remove\("wants3D"\);/);
+	assert.match(listener, /if \(waited && !threeD\) \{ handleWindowResize\(\); \}/);
+	assert.ok(source.indexOf('classList.add("wants3D")') < source.indexOf("fadeInOn3D();"), "before the page can be shown");
 });
