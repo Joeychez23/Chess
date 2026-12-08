@@ -1,10 +1,10 @@
 /*
  *  index.js  --  chess frontend
  *	Profile Page (/u/:username, signed in)
- *	A player's username & rating, Challenge & a friend button (not on your own profile), then the boxes: Gauntlet (their featured
- *	gauntlet card, when they have one), Record (friend & AI wins, losses & draws), Recent gauntlets (your own profile only: your cards,
- *	to save or feature), Rating history (one SVG line, chart.js) & Recent games (their last 20 finished games, a replay link on
- *	the ones you played in). Watch shows beside Challenge while their friend game can be watched. Block / Unblock sits beside the friend button (a block asks first,
+ *	A player's username with the rating beside it (its trend & best), Challenge & a friend button (not on your own profile), then the boxes:
+ *	Record (a won / drawn / lost bar & a score for friend games & for bots), Rating history (an SVG line with its scale, chart.js), Recent games
+ *	(their last 20 finished games behind a W / L / D strip, eight until Show all, a replay link on the ones you played in) & Gauntlets (their
+ *	featured card, & on your own profile your cards to save or feature). Watch shows beside Challenge while their friend game can be watched. Block / Unblock sits beside the friend button (a block asks first,
  *	then hides Challenge & the friend button). Everything from the server or the URL is written as text, never as HTML
  *
  */
@@ -26,19 +26,24 @@ const { drawCard, drawBoxes } = require("../../gameplay/puzzle/card.js");
 const { cardLine } = require("../../gameplay/puzzle/gauntlet.js");
 const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
-const { chartPoints, chartLabel } = require("./chart.js");
-const { recordLine, resultWord } = require("./text.js");
+const { chartPoints, chartLabel, chartAt, chartTicks, chartWash, chartIndex, chartTip, chartRange, chartOffset } = require("./chart.js");
+const { resultWord, recordScore, recordCounts, ratingCaption, trendLine, resultMark, formLabel } = require("./text.js");
 const { cardButtons, cardFacts, gauntletSections } = require("./gauntlets.js");
 
 const USER_URL = "/api/user"; // USER ROUTES (server/routes/api/userRoutes.js): THE PROFILE & FRIENDS
 const CHESS_URL = "/api/chess"; // YOUR GAUNTLET CARDS
 const CHART_WIDTH = 600; // THE SVG'S viewBox (profile.html)
-const CHART_HEIGHT = 160;
+const CHART_HEIGHT = 180;
+const GAMES_SHOWN = 8; // RECENT GAMES BEFORE SHOW ALL
 const NOT_FOUND = "No player has that username";
 
 const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL"
 const profileTitle = document.getElementById("profileTitle"); // THE USERNAME, OR WHY THERE'S NO PROFILE
-const profileRating = document.getElementById("profileRating"); // "RATING // 1520?"
+const friendStatusLine = document.getElementById("friendStatus"); // "YOUR FRIEND · ONLINE", A FRIEND'S PROFILE ONLY
+const profileRating = document.getElementById("profileRating"); // THE NUMBER, ITS CAPTION & TREND
+const ratingNumber = document.getElementById("ratingNumber"); // "1520?"
+const ratingCaptionLine = document.getElementById("ratingCaption"); // "RATING · 34 RATED GAMES"
+const ratingTrendLine = document.getElementById("ratingTrend"); // "+16 in the last 10 games · best 1512"
 const profileActions = document.getElementById("profileActions"); // CHALLENGE & THE FRIEND BUTTON, HIDDEN ON YOUR OWN PROFILE
 const challengeLink = document.getElementById("challengeLink");
 const watchButton = document.getElementById("watchLink"); // THEIR FRIEND GAME'S BOARD, HIDDEN WHEN THEY HAVE NONE THAT CAN BE WATCHED
@@ -46,16 +51,24 @@ const friendBtn = document.getElementById("friendBtn");
 const blockBtn = document.getElementById("blockBtn"); // BLOCK OR UNBLOCK (blockLabel)
 const profileNote = document.getElementById("profileNote"); // WHY A FRIEND ACTION DIDN'T GO THROUGH
 const profileBoxes = document.getElementById("profileBoxes"); // HIDDEN UNTIL A PROFILE LOADS
-const friendRecord = document.getElementById("friendRecord"); // "FRIENDS // 3 W // 1 L // 2 D"
-const aiRecord = document.getElementById("aiRecord"); // "AI // 0 W // 2 L // 0 D"
-const ratingChart = document.getElementById("ratingChart"); // AN <svg>: hidden IS SET AS AN ATTRIBUTE (NO .hidden ON SVG ELEMENTS)
+const ratingChart = document.getElementById("ratingChart"); // THE LINE, ITS SCALE, DOT & TIP
 const ratingLine = document.getElementById("ratingLine");
+const ratingWash = document.getElementById("ratingWash"); // THE SHADE UNDER THE LINE
+const chartTicksBox = document.getElementById("chartTicks"); // THE HIGH, THE LOW & THE START
+const chartDot = document.getElementById("chartDot"); // THE RATING NOW
+const chartStart = document.getElementById("chartStart"); // "FIRST RATED GAME", OR "GAME 140" WHEN THE HISTORY STARTS PART WAY
+const chartEnd = document.getElementById("chartEnd"); // "GAME 34", UNDER THE LINE'S END
+const chartTipBox = document.getElementById("chartTip"); // "GAME 12 · 1480", UNDER THE POINTER
+const chartRangeText = document.getElementById("chartRange"); // "1438 – 1512", BESIDE THE HEADING
 const chartText = document.getElementById("chartText"); // "NO RATED GAMES YET", SHOWN INSTEAD OF THE CHART
 const noRecent = document.getElementById("noRecent");
 const recentList = document.getElementById("recentList");
-const gauntletBox = document.getElementById("gauntletBox"); // THE FEATURED CARD, HIDDEN WHEN NONE IS
+const formStrip = document.getElementById("formStrip"); // A W / L / D MARK PER GAME, NEWEST FIRST
+const moreGames = document.getElementById("moreGames"); // SHOW ALL / SHOW FEWER
+const gauntletsBox = document.getElementById("gauntletsBox"); // HIDDEN WHEN THERE'S NO FEATURED CARD & IT ISN'T YOUR PROFILE
+const featuredWrap = document.getElementById("featuredWrap"); // THE FEATURED CARD, HIDDEN WHEN NONE IS
 const featuredCard = document.getElementById("featuredCard");
-const recentGauntletsBox = document.getElementById("recentGauntletsBox"); // YOUR OWN PROFILE ONLY
+const recentGauntlets = document.getElementById("recentGauntlets"); // YOUR OWN PROFILE ONLY
 const gauntletList = document.getElementById("gauntletList");
 const noGauntlets = document.getElementById("noGauntlets"); // LOADING, EMPTY OR WHY THE LIST DIDN'T LOAD
 
@@ -68,12 +81,17 @@ let BLOCKED = false; // YOU HAVE BLOCKED THIS PLAYER (THE PROFILE'S blocked)
 let confirmBlock = false; // BLOCK NEEDS A SECOND PRESS
 let confirmRemove = false; // REMOVE FRIEND NEEDS A SECOND PRESS, A REDRAW PUTS IT BACK
 let confirmTimer = null; // PUTS THE BUTTON BACK WHEN THE SECOND PRESS NEVER COMES
+let HISTORY = []; // THE CHART'S rating_history, FOR THE HOVER TIP
+let OFFSET = 0; // RATED GAMES BEFORE THE HISTORY STARTS (chartOffset)
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
 friendBtn.addEventListener("click", handleFriendButton);
 blockBtn.addEventListener("click", handleBlockButton);
+moreGames.addEventListener("click", toggleGames);
+ratingChart.addEventListener("pointermove", showChartTip);
+ratingChart.addEventListener("pointerleave", () => { chartTipBox.hidden = true; });
 
 startProfile();
 
@@ -87,7 +105,7 @@ async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	fillSiteBar(sessionUser);
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); } // SHOWN ON YOUR OWN PROFILE ONLY (loadProfile)
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }
 
@@ -114,14 +132,16 @@ async function loadProfile(username) {
 	USERNAME = profile.username;
 	document.title = `${profile.username} // Chess`;
 	profileTitle.innerText = profile.username;
-	showRating(profile.rating);
-	friendRecord.innerText = t("Friends // {record}", { record: recordLine(profile.record?.friend) });
-	aiRecord.innerText = t("AI // {record}", { record: recordLine(profile.record?.ai) });
-	drawChart(profile.rating_history || []);
+	const offset = chartOffset(profile.rating_history, profile.rating?.rated_games);
+	showRating(profile.rating, profile.rating_history || [], offset == 0);
+	drawRecord("friend", profile.record?.friend);
+	drawRecord("ai", profile.record?.ai);
+	drawChart(profile.rating_history || [], offset);
 	listRecentGames(profile.recent_games || [], levels);
-	recentGauntletsBox.hidden = !gauntletSections(profile).recent;
+	recentGauntlets.hidden = !gauntletSections(profile).recent;
 	showFeatured(profile.gauntlet);
 	profileBoxes.hidden = false;
+	signedInAs.hidden = !profile.is_me;
 	if (profile.is_me) { return listGauntlets(); } // NO CHALLENGE OR FRIEND BUTTON FOR YOURSELF
 	challengeLink.href = `/friends?challenge=${encodeURIComponent(profile.username)}`;
 	const watchHref = watchLink(profile.watch_game_id);
@@ -153,24 +173,51 @@ function showMissing(text) {
 }
 
 /**
- * @description The rating under the name, with a ? while it's provisional (their first 10 rated games), as Home's showRating
+ * @description The rating beside the name, with a ? while it's provisional (their first 10 rated games), as Home's showRating; its caption & trend under it
  * @param  {[object]} rating [{ rating, provisional, rated_games }, left out = nothing shown]
+ * @param  {[array]} history [rating_history, oldest first, for the trend]
+ * @param  {[boolean]} whole [the history holds every rated game, so its highest is the best]
  */
-function showRating(rating) {
+function showRating(rating, history, whole) {
 	if (!rating) { return; }
-	profileRating.innerText = t("Rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	ratingNumber.textContent = `${rating.rating}${rating.provisional ? "?" : ""}`;
 	profileRating.title = rating.provisional
 		? t("Provisional until 10 rated games ({count} so far). Friend games change it, AI games don't", { count: rating.rated_games })
 		: t("Friend games change it, AI games don't");
+	ratingCaptionLine.textContent = ratingCaption(rating);
+	const trend = trendLine(history, whole);
+	const change = document.createElement("b"); // THE CHANGE, BEFORE THE FIRST SPACE, IN GOLD
+	change.textContent = trend.split(" ")[0];
+	ratingTrendLine.replaceChildren(...(trend ? [change, trend.slice(change.textContent.length)] : []));
+	ratingTrendLine.hidden = !trend;
 	profileRating.hidden = false;
 }
 
 /**
- * @description Numbers the boxes on show in order, so a hidden box leaves no gap ("No. 01", "No. 02"...)
+ * @description One kind of game's record: the score, a bar of wins (solid), draws (tinted) & losses (outlined), & the three counts
+ * @param  {[string]} prefix ["friend" | "ai": the ids' start, friendScore, aiBar...]
+ * @param  {[object]} totals [{ wins, losses, draws }, left out = all 0]
  */
-function numberBoxes() {
-	const heads = profileBoxes.querySelectorAll(":scope > .box:not([hidden]) > .boxHead > .spec");
-	heads.forEach((head, i) => { head.textContent = t(`No. ${String(i + 1).padStart(2, "0")}`); }); // home.json HAS No. 01 TO No. 08
+function drawRecord(prefix, totals) {
+	const score = recordScore(totals);
+	const scoreText = document.getElementById(`${prefix}Score`);
+	const bar = document.getElementById(`${prefix}Bar`);
+	const counts = recordCounts(totals);
+	const { wins = 0, losses = 0, draws = 0 } = totals || {};
+	const word = document.createElement("small");
+	word.textContent = t("score");
+	scoreText.replaceChildren(...(score === null ? ["—"] : [`${score}%`, word]));
+	bar.replaceChildren(...[["w", wins], ["d", draws], ["l", losses]].filter(([, count]) => count > 0).map(function ([kind, count]) {
+		const part = document.createElement("i");
+		part.className = kind;
+		part.style.flex = String(count);
+		return part;
+	}));
+	document.getElementById(`${prefix}Counts`).replaceChildren(...counts.map(function (text) {
+		const count = document.createElement("span");
+		count.textContent = text;
+		return count;
+	}));
 }
 
 
@@ -178,13 +225,13 @@ function numberBoxes() {
 // Gauntlets
 /* ---------------------------------------------------------------- */
 /**
- * @description The featured card in the Gauntlet box, or no box when none is featured
+ * @description The featured card in the Gauntlets box, & the box itself: hidden when there's no card & no list of yours (recentGauntlets) to show
  * @param  {[object]} card [the profile's gauntlet, or the featured card from your list; null = none]
  */
 function showFeatured(card) {
-	gauntletBox.hidden = !card;
+	featuredWrap.hidden = !card;
 	if (card) { drawCard(featuredCard, card, t); }
-	numberBoxes();
+	gauntletsBox.hidden = featuredWrap.hidden && recentGauntlets.hidden;
 }
 
 /**
@@ -271,19 +318,53 @@ async function pressCard(id, action, buttons) {
 // Rating History
 /* ---------------------------------------------------------------- */
 /**
- * @description Draws the rating line with the label's text under it, or only the text when there are fewer than 2 points to draw
+ * @description Draws the rating line, the shade under it, its scale (the high, the low & the start), the dot on the rating now & the range beside the heading,
+ * or only the label's text when there are fewer than 2 points to draw
  * @param  {[array]} history [rating_history: [{ at, rating }], oldest first]
+ * @param  {[number]} offset [rated games before the history starts, chartOffset]
  */
-function drawChart(history) {
+function drawChart(history, offset) {
+	HISTORY = history;
+	OFFSET = offset;
 	const points = chartPoints(history, CHART_WIDTH, CHART_HEIGHT);
 	const label = chartLabel(history);
 	ratingLine.setAttribute("points", points);
-	ratingChart.setAttribute("aria-label", label);
+	ratingWash.setAttribute("points", chartWash(points, CHART_WIDTH, CHART_HEIGHT));
+	ratingChart.setAttribute("aria-label", label); // THE NUMBERS FOR A SCREEN READER: THE LINE ITSELF IS aria-hidden
 	ratingChart.toggleAttribute("hidden", !points);
-	chartText.innerText = label; // THE NUMBERS FOR EVERYONE, THE LINE ALONE SHOWS NONE
-	chartText.hidden = false;
-	if (points) { chartText.setAttribute("aria-hidden", "true"); } // WITH A CHART THE SVG'S LABEL ALREADY SAYS IT TO A SCREEN READER
-	else { chartText.removeAttribute("aria-hidden"); }
+	chartRangeText.textContent = chartRange(history);
+	chartTicksBox.replaceChildren(...chartTicks(history, CHART_HEIGHT).map(function ({ rating, top }) {
+		const tick = document.createElement("span");
+		tick.textContent = rating;
+		tick.style.top = `${top}%`;
+		if (rating == history[0].rating) { tick.className = "start"; } // WHERE IT STARTED: A DASHED LINE
+		return tick;
+	}));
+	const now = chartAt(history, history.length - 1, CHART_WIDTH, CHART_HEIGHT);
+	if (now) {
+		chartDot.style.left = `${now.left}%`;
+		chartDot.style.top = `${now.top}%`;
+	}
+	chartStart.textContent = offset ? t("Game {count}", { count: offset }) : t("First rated game");
+	chartEnd.textContent = points ? t("Game {count}", { count: offset + history.length - 1 }) : "";
+	chartText.innerText = label;
+	chartText.hidden = !!points; // WITH A CHART, ITS TICKS & AXIS SHOW THE NUMBERS
+}
+
+/**
+ * @description The tip over the point nearest the pointer: which game & the rating after it
+ * @param  {[object]} event [a pointermove on the chart]
+ */
+function showChartTip(event) {
+	const box = ratingChart.getBoundingClientRect();
+	const i = chartIndex((event.clientX - box.left) / box.width, HISTORY.length);
+	const at = chartAt(HISTORY, i, CHART_WIDTH, CHART_HEIGHT);
+	if (!at) { return; }
+	chartTipBox.textContent = chartTip(HISTORY, i, OFFSET);
+	chartTipBox.style.left = `${at.left}%`;
+	chartTipBox.style.translate = at.left > 80 ? "-100% 0" : at.left < 20 ? "0 0" : "-50% 0"; // NEAR AN EDGE THE TIP OPENS INWARD, NEVER PAST THE BOX
+	chartTipBox.style.top = `${at.top}%`;
+	chartTipBox.hidden = false;
 }
 
 
@@ -291,43 +372,92 @@ function drawChart(history) {
 // Recent Games
 /* ---------------------------------------------------------------- */
 /**
- * @description Lists the profile's last 20 finished games, newest first, worded like Home's finished games: "Won" & "vs Bob // White // By Checkmate".
- * A game you played in links to its replay, a card game you played in to its final board; on the others a friend opponent's name links to their profile
+ * @description Lists the profile's last 20 finished games, newest first, behind a strip of W / L / D marks; eight show until Show all
  * @param  {[array]} games [recent_games: { game_id, mode, ai, ai_level, opponent_name, player_color, winner, reason, can_replay, can_open }]
  * @param  {[object]} levels [GET /levels, botLevels(): an AI game shows its bot's name]
  */
 function listRecentGames(games, levels) {
-	const rows = games.map(function (game) {
-		const listElement = document.createElement("li");
-		const linked = game.can_replay || game.can_open;
-		const row = document.createElement(linked ? "a" : "div");
-		const result = document.createElement("span");
-		const info = document.createElement("span");
-		result.className = "label";
-		info.className = "spec gameInfo";
-		result.innerText = resultWord(game);
-		const tail = ` // ${game.player_color == "w" ? t("White") : t("Black")}${reasonText(game.reason)}`;
-		const name = game.opponent_name;
-		if (linked) {
-			row.href = `/${game.can_replay ? "replay" : "play"}/${encodeURIComponent(game.game_id)}`;
-		} else {
-			row.className = "gameRow";
-		}
-		if (!linked && game.mode != "cards" && !game.ai && name && name != "Deleted player") {
-			const nameLink = document.createElement("a");
-			nameLink.href = `/u/${encodeURIComponent(name)}`;
-			nameLink.innerText = name;
-			info.append("vs ", nameLink, tail); // append() OF A STRING IS A TEXT NODE, NEVER HTML
-		} else {
-			info.innerText = `${opponentText(game, levels)}${tail}`;
-		}
-		row.append(result, info);
-		listElement.append(row);
-		return listElement;
-	});
-	recentList.replaceChildren(...rows);
+	recentList.replaceChildren(...games.map((game) => gameRow(game, levels)));
+	recentList.classList.remove("all");
+	formStrip.replaceChildren(...games.map(function (game) {
+		const { kind, letter } = resultMark(game);
+		const item = document.createElement("li");
+		item.className = `mark ${kind}`;
+		item.textContent = letter;
+		return item;
+	}));
+	formStrip.setAttribute("aria-label", formLabel(games)); // role="img": READ AS COUNTS, NOT 20 LETTERS
+	formStrip.hidden = !games.length;
+	moreGames.hidden = games.length <= GAMES_SHOWN;
+	moreGames.textContent = t("Show all {count}", { count: games.length });
+	moreGames.setAttribute("aria-expanded", "false");
 	noRecent.hidden = games.length > 0;
 	if (!games.length) { noRecent.innerText = t("No finished games yet."); }
+}
+
+/**
+ * @description One Recent games row: its mark, the opponent, the colour & how it ended, then Replay or Board when it links.
+ * A game you played in links to its replay, a card game you played in to its final board; on the others a friend opponent's name links to their profile
+ * @param  {[object]} game [one of recent_games]
+ * @param  {[object]} levels [GET /levels, botLevels()]
+ * @return {[object]} row [an <li>]
+ */
+function gameRow(game, levels) {
+	const listElement = document.createElement("li");
+	const linked = game.can_replay || game.can_open;
+	const row = document.createElement(linked ? "a" : "div");
+	const mark = document.createElement("span");
+	const word = document.createElement("span");
+	const who = document.createElement("span");
+	const opponent = document.createElement("span");
+	const how = document.createElement("span");
+	const side = document.createElement("span");
+	const { kind, letter } = resultMark(game);
+	mark.className = `mark ${kind}`;
+	mark.textContent = letter;
+	mark.setAttribute("aria-hidden", "true"); // THE WORD BESIDE IT IS WHAT'S READ
+	mark.title = resultWord(game); // & A POINTER SEES IT ("Aborted" FOR THE DASH)
+	word.className = "srOnly";
+	word.textContent = `${resultWord(game)}, `;
+	who.className = "gameWho";
+	opponent.className = "gameOpp";
+	how.className = "gameHow";
+	side.className = `side ${game.player_color == "w" ? "w" : "b"}`;
+	side.textContent = game.player_color == "w" ? t("White") : t("Black");
+	how.append(side, reasonText(game.reason)); // append() OF A STRING IS A TEXT NODE, NEVER HTML
+	const name = game.opponent_name;
+	if (linked) {
+		row.href = `/${game.can_replay ? "replay" : "play"}/${encodeURIComponent(game.game_id)}`;
+	} else {
+		row.className = "gameRow";
+	}
+	if (!linked && game.mode != "cards" && !game.ai && name && name != "Deleted player") {
+		const nameLink = document.createElement("a");
+		nameLink.href = `/u/${encodeURIComponent(name)}`;
+		nameLink.textContent = name;
+		opponent.append("vs ", nameLink);
+	} else {
+		opponent.textContent = opponentText(game, levels);
+	}
+	who.append(opponent, how);
+	row.append(mark, word, who);
+	if (linked) {
+		const go = document.createElement("span");
+		go.className = "gameGo";
+		go.textContent = game.can_replay ? t("Replay", {}, "button") : t("Board");
+		row.append(go);
+	}
+	listElement.append(row);
+	return listElement;
+}
+
+/**
+ * @description Shows every game or only the first eight, & says which the button does next
+ */
+function toggleGames() {
+	const all = recentList.classList.toggle("all");
+	moreGames.textContent = all ? t("Show fewer") : t("Show all {count}", { count: recentList.children.length });
+	moreGames.setAttribute("aria-expanded", String(all));
 }
 
 /**
@@ -345,12 +475,12 @@ function opponentText(game, levels) {
 /**
  * @description A finished game's reason after its color, as Home's reasonText: the result screen's line, or the raw word when there is none (a forfeit)
  * @param  {[string]} reason [the stored reason or null]
- * @return {[string]} text [" // By Checkmate", " // Forfeit" or ""]
+ * @return {[string]} text [" · By Checkmate", " · Forfeit" or ""]
  */
 function reasonText(reason) {
 	if (reason == "abort") { return ""; } // THE RESULT WORD ALREADY SAYS ABORTED
 	const text = reasonLine(reason) || t(reason || "", {}, "reason"); // NO LINE FOR A FORFEIT: ITS OWN WORD, IN THE PAGE'S LANGUAGE
-	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
+	return text ? ` · ${text[0].toUpperCase()}${text.slice(1)}` : "";
 }
 
 
@@ -372,11 +502,25 @@ export function friendButton(friends, username) {
 }
 
 /**
- * @description Draws the friend button from a fresh GET /api/user/friends
+ * @description The line under a friend's name. Names compare ignoring capitals, as friendButton
+ * @param  {[object]} friends [GET /api/user/friends' body: { friends: [{ username, online }] }, left out = none]
+ * @param  {[string]} username [the profile's username]
+ * @return {[string]} line ["Your friend · Online", "Your friend", "" when they aren't your friend]
+ */
+export function friendStatus(friends, username) {
+	const friend = (friends?.friends || []).find((each) => String(each.username).toLowerCase() == String(username).toLowerCase());
+	if (!friend) { return ""; }
+	return friend.online ? `${t("Your friend")} · ${t("Online")}` : t("Your friend");
+}
+
+/**
+ * @description Draws the friend button & the friend line under the name from a fresh GET /api/user/friends
  */
 async function drawFriendButton() {
 	const friends = await getFriends(USER_URL);
 	const button = friendButton(friends?.status == 200 ? friends : undefined, USERNAME);
+	friendStatusLine.textContent = friendStatus(friends?.status == 200 ? friends : undefined, USERNAME);
+	friendStatusLine.hidden = !friendStatusLine.textContent;
 	friendBtn.hidden = BLOCKED; // NO FRIEND BUTTON WHILE YOU BLOCK THEM
 	confirmRemove = false;
 	friendBtn.innerText = button.text;

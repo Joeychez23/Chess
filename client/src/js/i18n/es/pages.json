@@ -352,5 +352,47 @@
 	"{count} blocked": {
 		"one": "{count} bloqueado",
 		"other": "{count} bloqueados"
+	},
+	"Bots": "Bots",
+	"Gauntlets": "Series",
+	"Your friend": "En tu lista de amigos",
+	"Score counts a draw as half": "Las tablas cuentan como media",
+	"Only friend games move the rating.": "Solo las partidas con amigos cambian la puntuación.",
+	"score": "rendimiento",
+	"{count} won": {
+		"one": "{count} ganada",
+		"other": "{count} ganadas"
+	},
+	"{count} drawn": {
+		"one": "{count} tablas",
+		"other": "{count} tablas"
+	},
+	"{count} lost": {
+		"one": "{count} perdida",
+		"other": "{count} perdidas"
+	},
+	"Rating · {count} rated games": {
+		"one": "Puntuación · {count} partida puntuada",
+		"other": "Puntuación · {count} partidas puntuadas"
+	},
+	"Provisional · {count} of 10 rated games": "Provisional · {count} de 10 partidas puntuadas",
+	"{change} in the last {count} games": {
+		"one": "{change} en {count} partida",
+		"other": "{change} en las últimas {count} partidas"
+	},
+	"best {rating}": "mejor {rating}",
+	"First rated game": "Primera partida puntuada",
+	"Game {count}": "Partida {count}",
+	"Start · {rating}": "Inicio · {rating}",
+	"Game {count} · {rating}": "Partida {count} · {rating}",
+	"W|mark": "G",
+	"L|mark": "P",
+	"D|mark": "T",
+	"Replay|button": "Ver repetición",
+	"Show all {count}": "Ver las {count}",
+	"Show fewer": "Ver menos",
+	"Last {count} games: {won} won, {drawn} drawn, {lost} lost": {
+		"one": "Última {count} partida: ganadas {won}, tablas {drawn}, perdidas {lost}",
+		"other": "Últimas {count} partidas: ganadas {won}, tablas {drawn}, perdidas {lost}"
 	}
 }
