@@ -15,7 +15,11 @@ const { USERNAME_HINT, usernameProblem } = require("../../src/js/pages/login/use
 const LOGIN = path.join(__dirname, "../../src/js/pages/login");
 const source = fs.readFileSync(path.join(LOGIN, "index.js"), "utf8");
 const html = fs.readFileSync(path.join(LOGIN, "login.html"), "utf8");
-const main = /<main[\s\S]*<\/main>/.exec(html)[0].replace(/<!--[\s\S]*?-->/g, "");
+let main = /<main[\s\S]*<\/main>/.exec(html)[0];
+for (let previous; previous !== main;) { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!-- (CodeQL js/incomplete-multi-character-sanitization)
+	previous = main;
+	main = main.replace(/<!--[\s\S]*?-->/g, "");
+}
 
 test("the script loads the page's stylesheet after home.css", () => {
 	assert.ok(source.indexOf('import "../../../css/login.css"') > source.indexOf('import "../../../css/home.css"'));
@@ -47,7 +51,8 @@ test("every word the page shows has a Spanish entry", () => {
 	const labels = [...main.matchAll(/\b(?:aria-label|placeholder|title)="([^"]+)"/g)].map((m) => m[1]);
 	const script = [...Object.values(TITLES), ...Object.values(TITLES).map((title) => `${title} // Chess`), USERNAME_HINT,
 		usernameProblem("ab"), usernameProblem("a".repeat(21)), usernameProblem("joe smith"), "your name", "Hide", "Hide password"];
-	for (const text of [...texts, ...labels, ...script].map((s) => s.replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'"))) {
+	// ONE PASS, SO AN &amp; THAT DECODES TO & IS NEVER DECODED AGAIN (CodeQL js/double-escaping)
+	for (const text of [...texts, ...labels, ...script].map((s) => s.replace(/&(amp|#39|apos);/g, (_, name) => (name === "amp" ? "&" : "'")))) {
 		assert.ok(text in es, `no Spanish for "${text}"`);
 	}
 });
