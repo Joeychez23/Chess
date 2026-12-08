@@ -1,29 +1,28 @@
-// THE SETTINGS PAGE'S NOTIFICATIONS BOX (pages/settings/index.js & settings.html): THE SWITCHES, THEIR SAVE & THE DEVICE ROW.
-// THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH HELPER'S SOURCE IS RUN ON STUBS (AS blockedList.test.js DOES); notify/push.js IS PASSED IN AS A FAKE
+// THE SETTINGS PAGE'S NOTIFICATIONS GROUP (pages/settings/index.js & settings.html): THE SWITCHES, THEIR SAVE & THE DEVICE ROW.
+// THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH HELPER'S SOURCE IS RUN ON STUBS (test/helpers/settingsPage.js); notify/push.js IS PASSED IN AS A FAKE
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 
-const { t, tm } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const source = read("settings/index.js");
-const html = read("settings/settings.html");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const { source, html, body, savingRig, t } = require("../helpers/settingsPage.js");
 const FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"];
 const el = (extra = {}) => ({ hidden: false, textContent: "", disabled: false, checked: false, dataset: {}, ...extra });
 
-const notifyBoxHtml = /<div class="box [^"]*" id="notifyBox">([\s\S]*?)\n\t\t\t<\/div>/.exec(html)[1];
+const notifyBoxHtml = /<div class="groupRows" id="notifyBox">([\s\S]*?)\n\t\t\t\t<\/div>\n\t\t\t<\/details>/.exec(html)[1];
 
 function showNotify(boxes, settings) {
 	new Function("notifyBoxes", "settings", body("showNotify"))(boxes, settings);
 }
 
-async function saveNotify(box, response) {
-	const calls = [], notifySettingNote = el({ textContent: "x" });
-	const run = new Function("e", "request", "notifySettingNote", "NOTIFY_URL", "t", "tm", `return (async () => {${body("handleSaveNotify")}\n})();`);
-	await run({ target: box }, async (url, options) => { calls.push({ url, options }); return response; }, notifySettingNote, "/api/user/settings/notify", t, tm);
-	return { calls, note: notifySettingNote.textContent };
+/** a switch ticked or unticked, then the save autosave would send; note: what the note would say */
+async function saveNotify(field, checked, response) {
+	const rig = savingRig();
+	const box = rig.scope.notifyBoxes.find((b) => b.dataset.field === field);
+	box.checked = checked;
+	box.fire("change");
+	const options = rig.options[field];
+	const answer = await rig.send(field, response);
+	const note = answer?.status === 200 ? "Saved" : options.refused(answer);
+	return { rig, box, options, calls: rig.scope.calls.requests, changed: rig.changed, note };
 }
 
 function device() {
@@ -38,7 +37,7 @@ test("the box shows three events by two channels, checked from the player's sett
 	const rows = [...notifyBoxHtml.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map((m) => m[1]);
 	assert.deepEqual(rows, ["Your turn", "Invites", "Deadlines"]);
 	for (const m of notifyBoxHtml.matchAll(/<input type="checkbox"[^>]*>/g)) { assert.match(m[0], /aria-label="[^"]+"/); } // EACH ONE SAYS ITS EVENT & CHANNEL
-	assert.ok(html.indexOf('id="uxBox"') < html.indexOf('id="notifyBox"') && html.indexOf('id="notifyBox"') < html.indexOf('id="friendsBox"'));
+	assert.ok(html.indexOf('id="playGroup"') < html.indexOf('id="notifyBox"') && html.indexOf('id="notifyBox"') < html.indexOf('id="accountGroup"'));
 
 	const boxes = FIELDS.map((field) => el({ dataset: { field }, checked: !field.startsWith("email") }));
 	showNotify(boxes, { email_turn: true, email_invite: false, email_deadline: true, push_turn: false, push_invite: true, push_deadline: false });
@@ -47,38 +46,35 @@ test("the box shows three events by two channels, checked from the player's sett
 	assert.deepEqual(boxes.map((b) => b.checked), [false, false, false, true, true, true]);
 });
 
-test("the boxes are numbered in order, Notifications after Theme", () => {
-	const numbers = [...html.matchAll(/<span class="spec">No\. (\d\d)<\/span>/g)].map((m) => m[1]);
-	assert.deepEqual(numbers, ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]);
-	assert.match(/id="notifyBox">[\s\S]*?No\. (\d\d)/.exec(html)[1], /06/);
+test("the groups come in order, Notifications after Play", () => {
+	const ids = [...html.matchAll(/<details class="group" id="(\w+)"/g)].map((m) => m[1]);
+	assert.deepEqual(ids, ["boardGroup", "playGroup", "notifyGroup", "accountGroup", "peopleGroup"]);
+	assert.match(html, /<details class="group" id="notifyGroup" open>[\s\S]*?<div class="groupRows" id="notifyBox">/);
 });
 
 test("ticking a box saves only that field and says Saved", async () => {
-	const box = el({ dataset: { field: "email_turn" }, checked: true });
-	const { calls, note } = await saveNotify(box, { status: 200, settings: { email_turn: true, push_turn: true }, message: "Saved" });
-	assert.equal(calls.length, 1);
-	assert.equal(calls[0].url, "/api/user/settings/notify");
-	assert.equal(calls[0].options.method, "PUT");
-	assert.deepEqual(JSON.parse(calls[0].options.body), { email_turn: true });
-	assert.match(note, /^Saved/);
-	assert.equal(box.checked, true);
-	assert.equal(box.disabled, false);
+	const { calls, changed, options, note, rig } = await saveNotify("email_turn", true, { status: 200, settings: { email_turn: true, push_turn: true }, message: "Saved" });
+	assert.deepEqual(changed, [options]);
+	assert.deepEqual(calls, [{ url: "/api/user/settings/notify", method: "PUT", body: { email_turn: true } }]);
+	assert.equal(note, "Saved");
+	assert.equal(options.note(), rig.scope.notifySettingNote);
+	assert.equal(options.accept({ status: 200, settings: { email_turn: false } }, "true"), "false", "the server's answer wins");
+	assert.equal(options.accept({ status: 200 }, "true"), "true");
 });
 
 test("a failed save puts the box back and says why", async () => {
-	const box = el({ dataset: { field: "push_invite" }, checked: false });
-	let result = await saveNotify(box, { status: 400, message: "Invalid settings" });
-	assert.equal(box.checked, true);
+	let result = await saveNotify("push_invite", false, { status: 400, message: "Invalid settings" });
+	assert.equal(result.options.revert ?? true, true); // autosave.js PUTS THE SAVED VALUE BACK
+	result.options.write("true");
+	assert.equal(result.box.checked, true);
 	assert.equal(result.note, "Invalid settings");
-	box.checked = true;
-	result = await saveNotify(box, undefined); // NO ANSWER
-	assert.equal(box.checked, false);
+	result = await saveNotify("push_invite", true, null); // NO ANSWER
+	result.options.write("false");
+	assert.equal(result.box.checked, false);
 	assert.equal(result.note, "Couldn't save. Try again");
-	box.checked = true;
-	result = await saveNotify(box, { status: 429, message: "Too many" });
-	assert.equal(box.checked, false);
+	result = await saveNotify("push_invite", true, { status: 429, message: "Too many" });
 	assert.match(result.note, /Too many changes/);
-	assert.equal(box.disabled, false);
+	assert.deepEqual(Object.keys(result.rig.options).filter((name) => FIELDS.includes(name)).sort(), [...FIELDS].sort(), "one save per switch");
 });
 
 test("the device button reads Turn on notifications on this device when off and Turn off on this device when on", () => {
@@ -109,9 +105,8 @@ test("unsupported hides the device row and the push column still saves", async (
 	row.show("unsupported");
 	assert.equal(row.notifyDevice.hidden, true);
 	assert.doesNotMatch(body("showDevice"), /notifyBoxes|checkbox/); // THE SWITCHES ARE NEVER TOUCHED BY THE DEVICE'S STATE
-	const box = el({ dataset: { field: "push_turn" }, checked: false });
-	const { calls, note } = await saveNotify(box, { status: 200, settings: { push_turn: false } });
-	assert.deepEqual(JSON.parse(calls[0].options.body), { push_turn: false });
+	const { calls, note } = await saveNotify("push_turn", false, { status: 200, settings: { push_turn: false } });
+	assert.deepEqual(calls[0].body, { push_turn: false });
 	assert.match(note, /^Saved/);
 });
 

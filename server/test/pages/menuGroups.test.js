@@ -174,7 +174,7 @@ describe("the regular pages' generated site bar", () => {
 			const raw = fs.readFileSync(pageFile(page), "utf8");
 			assert.match(raw, /<body id="body">\n\t<%= siteBar\(\{ signedIn, current \}\) %>\n\t<nav id="menuContainer"/);
 			assert.doesNotMatch(raw, /<header/);
-			assert.match(raw, /<main class="page" id="content">/);
+			assert.match(raw, /<main class="page( \w+)*" id="content">/); // A PAGE MAY ADD ITS OWN CLASS (SETTINGS: settingsPage)
 			assert.match(raw, /<ul role="group" aria-label="Legal" class="menuLegal">/);
 			assert.match(raw, /\t\t\t<%= siteMenuFoot\(\{ signedIn \}\) %>\n\t\t<\/div>\n\t<\/nav>/);
 			assert.doesNotMatch(raw, /href="\/settings">Settings</); // SETTINGS IS IN THE BAR NOW

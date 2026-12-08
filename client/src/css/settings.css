@@ -1,0 +1,647 @@
+/*
+ *  settings.css  --  chess frontend
+ *	Settings Page (/settings)
+ *	Groups that fold (details) beside "Your table", a sticky preview of what the settings do (1024px & up), or a small board
+ *	beside the title on smaller screens. Loaded after home.css: .page, .title & .lead stay, its box & field rules are reset here.
+ *	Colors are nav.css's variables (they follow the theme), only the theme tiles' swatches hold their own
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+/* Layout */
+/* ---------------------------------------------------------------- */
+
+.settingsPage {
+	max-width: 1280px;
+	margin: 0 auto;
+}
+
+.settingsPage .settingsMain {
+	min-width: 0; /* LONG TEXT WRAPS INSTEAD OF WIDENING THE GRID'S COLUMN */
+}
+
+.settingsPage .settingsTop {
+	display: grid;
+	gap: 14px;
+	margin-bottom: 32px;
+}
+
+@media (min-width: 1024px) {
+	.settingsPage {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 400px;
+		gap: 56px;
+		align-items: start; /* THE ASIDE KEEPS ITS OWN HEIGHT SO IT CAN STICK */
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Groups */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .group {
+	border-top: 1px solid var(--line);
+}
+
+.settingsPage .group:last-of-type {
+	border-bottom: 1px solid var(--line);
+}
+
+.settingsPage .group > summary {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-height: 76px;
+	list-style: none;
+	cursor: pointer;
+}
+
+.settingsPage .group > summary::-webkit-details-marker {
+	display: none; /* SAFARI'S TRIANGLE: THE GOLD CHEVRON BELOW REPLACES IT */
+}
+
+.settingsPage .group > summary::after { /* THE CHEVRON: DOWN WHILE CLOSED, UP WHILE OPEN */
+	content: "";
+	flex: none;
+	width: 9px;
+	height: 9px;
+	margin-right: 6px;
+	border-right: 2px solid var(--gold);
+	border-bottom: 2px solid var(--gold);
+	transform: rotate(45deg) translateY(-3px);
+}
+
+.settingsPage .group[open] > summary::after {
+	transform: rotate(-135deg);
+}
+
+.settingsPage summary:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+.settingsPage .groupTitle {
+	flex: none;
+	font-family: var(--font-title);
+	font-size: 32px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+.settingsPage .groupSum { /* THE GROUP'S VALUES IN ONE LINE, ONLY WHILE IT'S CLOSED */
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.settingsPage .group[open] .groupSum {
+	visibility: hidden; /* KEEPS THE ROW'S HEIGHT, THE ROWS BELOW SAY THE SAME */
+}
+
+.settingsPage .groupRows {
+	display: grid;
+	gap: 28px;
+	padding: 4px 0 36px;
+}
+
+/* ---------------------------------------------------------------- */
+/* Fields */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .field { /* LABEL, NOTE, CONTROL, SAVED MARK: A COLUMN, NOT home.css'S WRAPPING ROW */
+	display: grid;
+	gap: 10px;
+	justify-items: start;
+	min-width: 0;
+}
+
+.settingsPage fieldset.field {
+	min-inline-size: 0; /* A FIELDSET'S min-content WOULD WIDEN THE PAGE ON A PHONE */
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.settingsPage legend.label {
+	margin-bottom: 10px; /* A FIELDSET'S LEGEND ISN'T A GRID ITEM, SO THE GAP DOESN'T REACH IT */
+	padding: 0;
+}
+
+.settingsPage .label {
+	font-family: var(--font-label);
+	font-size: 12px;
+	letter-spacing: 0.03em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.settingsPage .note {
+	min-height: 0;
+	max-width: 52ch;
+	color: var(--muted); /* NOT home.css'S GOLD: GOLD IS STATE HERE */
+	font-family: var(--font-mono);
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.settingsPage .saveNote { /* "Saved" OR WHY IT DIDN'T STAY (autosave.js) */
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.settingsPage .saveNote.isSaved {
+	color: var(--gold);
+}
+
+.settingsPage .saveNote.isError {
+	color: var(--maple);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.settingsPage .saveNote.isSaved {
+		animation: settingsSaved 160ms ease-out;
+	}
+}
+
+@keyframes settingsSaved {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.settingsPage .field input[type="text"] {
+	width: 100%;
+	max-width: 440px;
+	min-height: 48px;
+	font-size: 16px; /* >= 16PX STOPS IOS FROM ZOOMING IN ON FOCUS */
+}
+
+.settingsPage .field select,
+.settingsPage .field .dropdown { /* THE BOT'S <select>, THEN THE BUTTON & LIST dropdown.js DRAWS IN ITS PLACE (home.css STYLES THEM) */
+	width: 100%;
+	max-width: 440px;
+}
+
+.settingsPage .inline { /* THE USERNAME & ITS SAVE BUTTON */
+	display: flex;
+	gap: 10px;
+	width: 100%;
+	max-width: 520px;
+}
+
+.settingsPage .inline input[type="text"] {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.settingsPage .inline .btn {
+	flex: none; /* home.css'S .field .btn WOULD GROW */
+}
+
+/* ---------------------------------------------------------------- */
+/* Segmented Choices & Theme Tiles */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .seg input,
+.settingsPage .themeTile input { /* THE RADIO STAYS FOR THE KEYBOARD & SCREEN READERS, ITS LABEL IS WHAT SHOWS */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.settingsPage .seg {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 4px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background-color: color-mix(in srgb, var(--walnut) 55%, transparent);
+}
+
+.settingsPage .seg label {
+	position: relative;
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border-radius: 10px;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.settingsPage .seg label:has(input:checked) {
+	background-color: var(--maple);
+	color: var(--walnut);
+}
+
+.settingsPage .seg label:has(input:focus-visible),
+.settingsPage .themeTile:has(input:focus-visible) {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+.settingsPage .themeTiles {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 10px;
+	width: min(100%, 520px);
+}
+
+.settingsPage .themeTile {
+	position: relative;
+	display: grid;
+	gap: 8px;
+	min-height: 44px;
+	padding: 8px 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--walnut) 45%, transparent);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.settingsPage .themeTile:has(input:checked) {
+	border-color: var(--gold);
+	box-shadow: inset 0 0 0 1px var(--gold); /* A 2PX GOLD RING WITHOUT MOVING THE TILE'S INSIDE */
+}
+
+.settingsPage .swatch { /* THE THEME'S GREEN, WOOD & CREAM */
+	display: grid;
+	grid-template-columns: 2fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	height: 44px;
+	overflow: hidden;
+	border-radius: 7px;
+}
+
+.settingsPage .swatch i:nth-child(1) {
+	grid-row: span 2;
+	background-color: var(--tile-green);
+}
+
+.settingsPage .swatch i:nth-child(2) {
+	background-color: var(--tile-wood);
+}
+
+.settingsPage .swatch i:nth-child(3) {
+	background-color: var(--tile-cream);
+}
+
+/* EACH TILE SHOWS ITS OWN THEME WHATEVER THE SITE'S THEME IS, SO THESE CAN'T BE THE SITE'S VARIABLES: baize-2, walnut & maple FROM nav.css & themes.css */
+.settingsPage .themeTile[data-theme-id="classic"] { --tile-green: #143f2f; --tile-wood: #23160e; --tile-cream: #ecd9b4; }
+.settingsPage .themeTile[data-theme-id="olympus"] { --tile-green: #173a30; --tile-wood: #1c140c; --tile-cream: #ece7dc; }
+.settingsPage .themeTile[data-theme-id="armory"] { --tile-green: #1f2226; --tile-wood: #0d0e10; --tile-cream: #ddd6c8; }
+.settingsPage .themeTile[data-theme-id="club"] { --tile-green: #3d120d; --tile-wood: #1c0705; --tile-cream: #ecd2a8; }
+
+@media (hover: hover) {
+	.settingsPage .seg label:not(:has(input:checked)):hover,
+	.settingsPage .themeTile:not(:has(input:checked)):hover {
+		background-color: color-mix(in srgb, var(--maple) 8%, transparent);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.settingsPage .group > summary::after {
+		transition: transform 200ms ease-out;
+	}
+
+	.settingsPage .seg label,
+	.settingsPage .themeTile {
+		transition: background-color 150ms ease-out, border-color 150ms ease-out;
+	}
+}
+
+@media (forced-colors: active) { /* HIGH CONTRAST DROPS THE FILLS, BORDER COLOURS & SHADOWS THAT MARK THE CHOICE: SYSTEM COLOURS MARK IT INSTEAD */
+	.settingsPage .seg label:has(input:checked),
+	.settingsPage .themeTile:has(input:checked) {
+		forced-color-adjust: none;
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+
+	.settingsPage .seg label:has(input:checked) { /* THE FILL STAYS WHEN THE FOCUS RING TAKES THE OUTLINE (THE FOCUSED RADIO IS THE CHECKED ONE) */
+		background-color: Highlight;
+		color: HighlightText;
+	}
+
+	.settingsPage .themeTile:has(input:checked) {
+		border-color: Highlight;
+		box-shadow: inset 0 0 0 1px Highlight;
+		background-color: Canvas;
+		color: CanvasText;
+	}
+
+	.settingsPage .seg label:has(input:focus-visible),
+	.settingsPage .themeTile:has(input:focus-visible) { /* AFTER THE CHECKED MARK SO IT WINS: GOLD ISN'T FORCED ONCE forced-color-adjust IS none */
+		outline: 2px solid CanvasText;
+		outline-offset: 2px;
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Notifications */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .notifyTable {
+	max-width: 520px;
+	font-family: var(--font-label);
+}
+
+.settingsPage .notifyTable thead th {
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+}
+
+.settingsPage .notifyTable td {
+	padding: 2px 0;
+}
+
+.settingsPage .notifyTable input[type="checkbox"] { /* A 44PX TARGET AROUND A 22PX BOX: THE MARKUP HAS NO LABEL TO WIDEN IT */
+	appearance: none;
+	display: inline-grid;
+	place-content: center;
+	width: 44px;
+	height: 44px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.settingsPage .notifyTable input[type="checkbox"]::before { /* THE BOX */
+	content: "";
+	grid-area: 1 / 1;
+	width: 22px;
+	height: 22px;
+	box-sizing: border-box;
+	border: 2px solid color-mix(in srgb, var(--maple) 55%, transparent);
+	border-radius: 6px;
+}
+
+.settingsPage .notifyTable input[type="checkbox"]::after { /* THE TICK, SHOWN WHEN ON */
+	content: "";
+	grid-area: 1 / 1;
+	place-self: center;
+	width: 6px;
+	height: 11px;
+	margin-top: -3px;
+	border-right: 2px solid var(--walnut);
+	border-bottom: 2px solid var(--walnut);
+	transform: rotate(45deg);
+	visibility: hidden;
+}
+
+.settingsPage .notifyTable input[type="checkbox"]:checked::before {
+	border-color: var(--gold);
+	background-color: var(--gold);
+}
+
+.settingsPage .notifyTable input[type="checkbox"]:checked::after {
+	visibility: visible;
+}
+
+/* ---------------------------------------------------------------- */
+/* People & Data */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .linkRows {
+	gap: 0;
+}
+
+.settingsPage .linkRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 20px;
+	padding: 14px 0;
+	border-top: 1px solid var(--line);
+}
+
+.settingsPage .linkRow:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.settingsPage .linkRow > div {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+
+.settingsPage .blockedList li + li {
+	border-top-color: var(--line); /* home.css'S WAS FOR A MAPLE BOX */
+}
+
+/* ---------------------------------------------------------------- */
+/* Your Table (the aside) */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .tablePreview { /* IN THE FLOW: A HAIRLINE, NO SHADOW */
+	display: grid;
+	gap: 18px;
+	padding: 22px;
+	border: 1px solid var(--line);
+	border-radius: 20px;
+	background-color: color-mix(in srgb, var(--walnut) 82%, transparent);
+}
+
+@media (min-width: 1024px) and (min-height: 720px) { /* STICKS ONLY WHEN ALL ~585PX OF IT FITS UNDER THE BAR, ELSE ITS END WOULD STAY CUT OFF: IT SCROLLS WITH THE PAGE */
+	.settingsPage .tablePreview {
+		position: sticky;
+		top: calc(env(safe-area-inset-top, 0px) + 57px + 32px); /* UNDER THE SITE BAR (56PX & ITS 1PX BORDER, nav.css) */
+	}
+}
+
+.settingsPage .tableBoard {
+	position: relative;
+	margin: 0;
+}
+
+.settingsPage #themePreview canvas {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 10px;
+}
+
+.settingsPage #previewTheme { /* THE THEME'S NAME ON THE BOARD'S CORNER */
+	position: absolute;
+	left: 10px;
+	bottom: 10px;
+	padding: 3px 10px;
+	border-radius: 999px;
+	background-color: var(--walnut);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.settingsPage .tableFacts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 10px 18px;
+	margin: 0;
+	font-family: var(--font-mono);
+	font-size: 13px;
+}
+
+.settingsPage .tableFacts dt {
+	color: var(--muted);
+}
+
+.settingsPage .tableFacts dd {
+	margin: 0;
+	color: var(--maple);
+	text-align: right;
+}
+
+.settingsPage .botChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.settingsPage #previewBotAvatar,
+.settingsPage #previewBotInitial {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+}
+
+.settingsPage #previewBotAvatar {
+	object-fit: cover;
+}
+
+.settingsPage #previewBotInitial {
+	display: grid;
+	place-items: center;
+	background-color: var(--maple);
+	color: var(--walnut);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.settingsPage #previewBotInitial:empty {
+	display: none;
+}
+
+.settingsPage .tablePreview > .note {
+	font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- */
+/* The Small Board Beside the Title (under 1024px) */
+/* ---------------------------------------------------------------- */
+
+.settingsPage .titleRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.settingsPage .titlePreview {
+	display: none; /* 1024PX & UP THE ASIDE SHOWS THE TABLE */
+}
+
+@media (max-width: 1023px) {
+	html:has(.settingsPage) {
+		scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 57px); /* A FOCUSED FIELD STOPS BELOW THE SITE BAR (56PX + ITS BORDER) */
+	}
+
+	.settingsPage .tablePreview {
+		display: none;
+	}
+
+	.settingsPage .titleRow .title {
+		min-width: 0;
+		font-size: min(clamp(56px, 9vw, 104px), 15vw); /* home.css'S SIZE, BUT 48PX AT 320PX WIDE SO "SETTINGS" & THE 84PX BOARD SHARE THE ROW */
+	}
+
+	.settingsPage .titlePreview {
+		display: grid; /* ON THE BAIZE, SCROLLING AWAY WITH THE TITLE */
+		justify-items: end;
+		gap: 4px;
+		flex: none;
+	}
+
+	.settingsPage #titleBoard {
+		width: 84px;
+		height: auto;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+	}
+
+	.settingsPage #titleTheme {
+		font-family: var(--font-label);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Phones */
+/* ---------------------------------------------------------------- */
+
+@media (max-width: 799px) {
+	.settingsPage .settingsTop {
+		margin-bottom: 16px;
+	}
+
+	.settingsPage .group > summary {
+		min-height: 68px;
+	}
+
+	.settingsPage .group > summary .groupTitle {
+		font-size: 28px;
+	}
+
+	.settingsPage .themeTiles {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.settingsPage .field .seg {
+		width: 100%;
+	}
+
+	.settingsPage .seg label {
+		flex: 1 1 auto; /* THE CHOICES SHARE THE ROW */
+	}
+
+	.settingsPage .linkRow {
+		flex-wrap: wrap;
+	}
+}

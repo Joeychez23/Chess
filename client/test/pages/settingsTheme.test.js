@@ -1,128 +1,107 @@
-// THE SETTINGS PAGE'S THEME BOX (pages/settings/index.js & settings.html): THE PICKER, ITS PREVIEW & ITS SAVE ON THIS DEVICE & THE ACCOUNT.
-// THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS
+// THE SETTINGS PAGE'S THEME (pages/settings/index.js & settings.html): THE TILES, "YOUR TABLE" IN THE THEME & ITS SAVE ON THIS DEVICE & THE ACCOUNT.
+// THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (test/helpers/settingsPage.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { source, html, run, pageScope, savingRig, el } = require("../helpers/settingsPage.js");
 
-const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const source = read("settings/index.js");
-const html = read("settings/settings.html");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
-const async = (args, name) => new Function(...args, `return (async () => {${body(name)}\n})();`);
-
-const THEMES = [{ id: "classic", label: "Classic" }, { id: "test-set", label: "Test set" }];
-const GAME = { game_board: "start" }; // STANDS IN FOR START_PICTURE_GAME
-
-function el(extra = {}) {
-	return { value: "", textContent: "", innerText: "", dataset: {}, children: [], append(child) { this.children.push(child); }, replaceChildren(...kids) { this.children = kids; }, ...extra };
-}
-const doc = { createElement: (tag) => ({ tag, value: "", textContent: "" }) };
-
-// handleSaveTheme ON STUBS: storage, the account save & the preview are recorded
+/** a theme picked on the tiles, then the account save autosave would send */
 async function change(theme, { response = { status: 200 }, kept = true } = {}) {
-	const calls = { stored: [], applied: [], previews: [], requests: [] };
-	let stored = "classic";
-	const themeSelect = el({ value: theme }), themeNote = el();
-	const storeTheme = (id) => { calls.stored.push(id); if (kept) { stored = id; } return kept; };
-	const applySiteTheme = () => calls.applied.push(stored);
-	const showThemePreview = (id) => calls.previews.push(id);
-	const request = async (url, options) => { calls.requests.push({ url, options }); return response; };
-	const saveTheme = (id) => new Function("theme", "request", "USER_URL", body("saveTheme"))(id, request, "/api/user");
-	await async(["themeSelect", "themeNote", "storeTheme", "applySiteTheme", "showThemePreview", "saveTheme", "t"], "handleSaveTheme")(themeSelect, themeNote, storeTheme, applySiteTheme, showThemePreview, saveTheme, t);
-	return { ...calls, note: themeNote.textContent };
+	const rig = savingRig({ kept });
+	rig.scope.setRadio("theme", theme);
+	rig.scope.themeTiles.fire("change");
+	const answer = await rig.send("theme", response);
+	const refused = answer?.status === 200 ? null : rig.options.theme.refused(answer);
+	return { ...rig.scope.calls, rig, refused };
 }
 
-test("the picker lists every theme", () => {
-	assert.match(html, /<div class="box [^"]+" id="themeBox">[\s\S]*?<select id="themeSelect"[^>]*>\s*<\/select>[\s\S]*?<figure class="themePreview" id="themePreview"[^>]*>\s*<canvas><\/canvas>\s*<\/figure>[\s\S]*?id="themeNote"/);
-	assert.ok(html.indexOf('id="themeBox"') > html.indexOf('id="uxBox"') && html.indexOf('id="themeBox"') < html.indexOf('id="notifyBox"'), "the box comes after User Experience");
-	const themeSelect = el({ value: "" });
-	const previews = [];
-	const label = (text) => `T:${text}`;
-	new Function("THEMES", "themeSelect", "document", "t", "readTheme", "showThemePreview", body("showThemes"))(THEMES, themeSelect, doc, label, () => "test-set", (id) => previews.push(id));
-	assert.deepEqual(themeSelect.children.map((o) => [o.value, o.textContent]), [["classic", "T:Classic"], ["test-set", "T:Test set"]]);
-	assert.equal(themeSelect.value, "test-set");
-	assert.deepEqual(previews, ["test-set"]);
+test("the tiles list every theme", () => {
+	assert.match(html, /<details class="group" id="boardGroup"[^>]*>[\s\S]*?<div class="themeTiles" id="themeTiles"><\/div>[\s\S]*?id="themeNote"/);
+	assert.match(html, /<div id="themePreview" aria-hidden="true"><canvas><\/canvas><\/div>/);
+	const scope = pageScope({ readTheme: () => "test-set", t: (text) => `T:${text}` });
+	scope.groups.theme = []; // THE TILES' RADIOS, ONCE MADE
+	scope.document.createElement = (tag) => { const made = el({ tag }); if (tag === "input") { scope.groups.theme.push(made); } return made; };
+	run("showThemes", scope);
+	const tiles = scope.themeTiles.children;
+	assert.deepEqual(tiles.map((tile) => [tile.tag, tile.className, tile.dataset.themeId]), [["label", "themeTile", "classic"], ["label", "themeTile", "test-set"]]);
+	const [radio, swatch, name] = tiles[1].children;
+	assert.deepEqual([radio.tag, radio.type, radio.name, radio.value], ["input", "radio", "theme", "test-set"]);
+	assert.deepEqual([swatch.tag, swatch.className, swatch["@aria-hidden"], swatch.children.map((i) => i.tag)], ["span", "swatch", "true", ["i", "i", "i"]]);
+	assert.deepEqual([name.tag, name.textContent], ["span", "T:Test set"]);
+	assert.equal(scope.checkedValue("theme"), "test-set");
+	assert.deepEqual(scope.calls.drawn, ["test-set"]);
 });
 
-test("a change saves on this device, redraws the preview and saves to the account", async () => {
+test("a change saves on this device, redraws the table and saves to the account", async () => {
 	const result = await change("test-set");
 	assert.deepEqual(result.stored, ["test-set"]);
-	assert.deepEqual(result.previews, ["test-set"]);
-	assert.equal(result.requests.length, 1);
-	assert.equal(result.requests[0].url, "/api/user/settings/theme");
-	assert.equal(result.requests[0].options.method, "PUT");
-	assert.deepEqual(JSON.parse(result.requests[0].options.body), { theme: "test-set" });
-	assert.equal(result.note, "Saved. Your next game uses it.");
+	assert.deepEqual(result.drawn, ["test-set"]);
+	assert.deepEqual(result.rig.changed, [result.rig.options.theme]);
+	assert.deepEqual(result.requests, [{ url: "/api/user/settings/theme", method: "PUT", body: { theme: "test-set" } }]);
+	assert.equal(result.refused, null);
+	assert.equal(result.rig.options.theme.note(), result.rig.scope.themeNote);
 });
 
 test("a change recolours the page at once", async () => {
 	const result = await change("test-set");
-	assert.deepEqual(result.applied, ["test-set"]); // RAN AFTER THE THEME WAS STORED
+	assert.deepEqual(result.applied, ["test-set"]); // RAN AFTER THE THEME WAS PICKED, BEFORE THE ACCOUNT ANSWERED
+});
+
+test("the account save waits 600ms, so arrow keys across the tiles send once; the page recolours at once", () => {
+	const rig = savingRig();
+	assert.equal(rig.options.theme.wait, 600);
+	rig.scope.setRadio("theme", "test-set");
+	rig.scope.themeTiles.fire("change");
+	assert.deepEqual([rig.scope.calls.stored, rig.scope.calls.applied, rig.scope.calls.drawn], [["test-set"], ["test-set"], ["test-set"]]);
+});
+
+test("the storage-blocked reason belongs to the pick that was sent, not a later one", async () => {
+	let answer;
+	const rig = savingRig({ kept: true, request: () => new Promise((done) => answer = done) });
+	rig.scope.setRadio("theme", "test-set");
+	rig.scope.themeTiles.fire("change");
+	const sent = rig.options.theme.send("test-set");
+	rig.scope.themeKept = false; // A LATER PICK THIS DEVICE COULDN'T KEEP
+	answer({ status: 200 });
+	assert.deepEqual(await sent, { status: 200 });
 });
 
 test("a refused account save keeps the device's choice", async () => {
 	let result = await change("test-set", { response: { status: 500 } });
 	assert.deepEqual(result.stored, ["test-set"]);
-	assert.equal(result.note, "Saved on this device. Couldn't save it to your account. Try again.");
+	assert.equal(result.rig.options.theme.revert, false, "the tile stays on the device's choice");
+	assert.equal(result.refused, "Saved on this device. Couldn't save it to your account. Try again.");
 	result = await change("test-set", { response: null });
-	assert.equal(result.note, "Saved on this device. Couldn't save it to your account. Try again.");
+	assert.equal(result.refused, "Saved on this device. Couldn't save it to your account. Try again.");
 	result = await change("test-set", { response: { status: 429 } });
-	assert.equal(result.note, "Too many changes. Try again in a few minutes.");
+	assert.equal(result.refused, "Too many changes. Try again in a few minutes.");
 	result = await change("test-set", { kept: false });
-	assert.equal(result.note, "This browser can't keep it (storage is blocked).");
+	assert.equal(result.refused, "This browser can't keep it (storage is blocked).");
 	assert.equal(result.requests.length, 1); // THE ACCOUNT SAVE STILL GOES
-});
-
-test("only the latest preview stays on screen", async () => {
-	const themePreview = el({ children: ["old canvas"] });
-	const draws = [];
-	const drawBoardPicture = (canvas, game, theme) => new Promise((resolve) => { canvas.theme = theme; draws.push({ canvas, game, theme, resolve }); });
-	const scope = { previewToken: 0 }; // THE PAGE'S let previewToken, KEPT ACROSS CALLS THROUGH with
-	const preview = new Function("scope", "themePreview", "document", "drawBoardPicture", "START_PICTURE_GAME", "theme",
-		`with (scope) { return (async () => {${body("showThemePreview")}\n})(); }`);
-	const a = preview(scope, themePreview, doc, drawBoardPicture, GAME, "classic");
-	const b = preview(scope, themePreview, doc, drawBoardPicture, GAME, "test-set");
-	assert.equal(draws.length, 2);
-	assert.notEqual(draws[0].canvas, draws[1].canvas, "each preview draws into a fresh canvas");
-	assert.equal(draws[1].game, GAME);
-	draws[1].resolve();
-	await b;
-	draws[0].resolve(); // THE FIRST DRAW ENDS LAST
-	await a;
-	assert.equal(themePreview.children.length, 1);
-	assert.equal(themePreview.children[0].theme, "test-set");
 });
 
 test("the saved settings line up the device and the account first", async () => {
 	const order = [];
 	let device = "classic";
-	const themeSelect = el({ value: "classic" });
-	const requests = [];
-	const request = async (url, options) => { requests.push({ url, options }); return { status: 200 }; };
-	const saveTheme = (id) => new Function("theme", "request", "USER_URL", body("saveTheme"))(id, request, "/api/user");
-	const syncTheme = async (account, save) => { order.push(["sync", account]); device = account; await save("classic"); };
-	const readTheme = () => { order.push(["read", device]); return device; };
-	const run = async(["playerId", "levelsLoaded", "getUserGameData", "CHESS_URL", "USER_URL", "request", "syncLanguage", "showNotify", "notifyBoxes", "chatValue", "t",
-		"gamesFinished", "aiLevelSelect", "aiColorSelect", "friendColorSelect", "statusDisplaySelect", "chatSelect",
-		"syncTheme", "saveTheme", "readTheme", "applySiteTheme", "themeSelect", "showThemePreview"], "loadSettings");
-	const previews = [], applied = [];
-	await run("p1", Promise.resolve(), async () => ({ status: 200, games_finished: 0, settings: { ai_level: 1300, ai_color: "alternate", friend_color: "random", theme: "test-set" } }),
-		"/api/chess", "/api/user", request, () => {}, () => {}, [], (chat) => chat || "on", t, el(), el(), el(), el(), el(), el(),
-		syncTheme, saveTheme, readTheme, () => applied.push(device), themeSelect, (id) => previews.push(id));
+	const scope = pageScope({
+		syncTheme: async (account, save) => { order.push(["sync", account]); device = account; await save("classic"); },
+		readTheme: () => { order.push(["read", device]); return device; },
+		applySiteTheme: () => scope.calls.applied.push(device),
+		getUserGameData: async () => ({ status: 200, games_finished: 0, settings: { ai_level: 1300, ai_color: "alternate", friend_color: "random", theme: "test-set" } }),
+		syncLanguage: () => {}, showNotify: () => {}, gamesFinished: el()
+	});
+	await run("loadSettings", scope, { playerId: "p1", levelsLoaded: Promise.resolve() });
 	assert.deepEqual(order, [["sync", "test-set"], ["read", "test-set"]]);
-	assert.equal(themeSelect.value, "test-set");
-	assert.deepEqual(previews, ["test-set"]);
-	assert.deepEqual(applied, ["test-set"]);
-	assert.equal(requests[0].url, "/api/user/settings/theme");
-	assert.deepEqual(JSON.parse(requests[0].options.body), { theme: "classic" });
+	assert.equal(scope.checkedValue("theme"), "test-set");
+	assert.deepEqual(scope.calls.drawn, ["test-set"]);
+	assert.deepEqual(scope.calls.applied, ["test-set"]);
+	assert.deepEqual(scope.calls.requests[0], { url: "/api/user/settings/theme", method: "PUT", body: { theme: "classic" } });
 });
 
-test("the page takes the site theme before its language and reads the picture from the board picture module", () => {
+test("the page takes the site theme before its language and draws the table through preview.js", () => {
 	const lines = source.split("\n");
 	const errors = lines.findIndex((line) => line.startsWith('require("../utils/reportErrors.js").startErrorReports()'));
 	assert.match(lines[errors + 1], /^require\("\.\.\/\.\.\/gameplay\/themes\/index\.js"\)\.applySiteTheme\(\);/);
-	assert.match(source, /const \{[^}]*\bdrawBoardPicture\b[^}]*\bSTART_PICTURE_GAME\b[^}]*\} = require\("\.\.\/utils\/boardPicture\.js"\)/);
-	assert.match(source, /themeSelect\.addEventListener\("change", handleSaveTheme\)/);
+	assert.match(source, /const \{[^}]*\bshowTable\b[^}]*\bdrawTable\b[^}]*\} = require\("\.\/preview\.js"\)/);
+	assert.match(source, /const \{ saveOnChange \} = require\("\.\/autosave\.js"\)/);
+	assert.match(source, /themeTiles\.addEventListener\("change", /);
 });
