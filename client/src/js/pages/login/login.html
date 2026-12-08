@@ -45,51 +45,95 @@
 		</div>
 	</nav>
 
-	<main class="page" id="content">
-		<section class="hero heroPlain">
-			<div class="heroText">
-				<p class="spec">Your account</p>
-				<h1 class="title">Sign in</h1>
-				<p class="lead">Play a friend and keep your games, on any device.</p>
+	<main class="page authPage" id="content">
+		<section class="hero heroPlain authHead">
+			<h1 class="title" id="authTitle">Sign in</h1>
+			<p class="lead" id="authLead">Play a friend and keep your games, on any device.</p>
+			<!-- IN THE HERO: boxNav.js'S ARROWS ONLY STOP ON .hero & .box, ENTER ON THE HERO GOES TO THE TABS -->
+			<div class="authSwitch" id="authSwitch" role="tablist" aria-label="Account">
+				<button type="button" role="tab" id="tabSignin" data-mode="signin" aria-controls="loginForm" aria-selected="true">Sign in</button>
+				<button type="button" role="tab" id="tabSignup" data-mode="signup" aria-controls="signupForm" aria-selected="false">Create account</button>
 			</div>
 		</section>
 
-		<section class="boxes" aria-label="Sign in">
-			<form class="box boxBaize" id="loginForm">
-				<div class="boxHead"><h2 class="label">Email &amp; password</h2><span class="spec">No. 01</span></div>
-				<div class="loginField">
-					<label class="spec" for="loginEmail">Email</label>
-					<div class="field">
-						<input type="email" name="email" id="loginEmail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-					</div>
-				</div>
-				<div class="loginField">
-					<label class="spec" for="loginPassword">Password</label>
-					<div class="field">
-						<input type="password" name="password" id="loginPassword" autocomplete="current-password" required>
-						<button class="btn btnLine showPassword" type="button" aria-controls="loginPassword" aria-label="Show password">Show</button>
-					</div>
-				</div>
-				<button class="btn btnCream" id="loginBtn" type="submit">Sign in</button>
-				<p class="spec note" id="loginNote" role="status" aria-live="polite"></p>
+		<!-- box ON EACH FORM: ONLY FOR ARROW-KEY NAVIGATION (boxNav.js), login.css TAKES THE BOX LOOK OFF -->
+		<form class="box authForm" id="loginForm" role="tabpanel" aria-labelledby="tabSignin">
+			<div class="authField">
+				<label class="spec" for="loginEmail">Email</label>
 				<div class="field">
-					<a class="btn btnLine keepReturnTo" href="/signup">Create account</a>
+					<input type="email" name="email" id="loginEmail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
 				</div>
-				<p class="spec legalLinks"><a href="/terms">Terms</a> // <a href="/privacy">Privacy</a></p>
-			</form>
-			<form class="box boxWalnut" id="forgotForm">
-				<div class="boxHead"><h2 class="label">Forgot password?</h2><span class="spec">No. 02</span></div>
-				<p class="boxText">Enter your email and we'll send a link to set a new password.</p>
-				<div class="loginField boxBottom">
-					<label class="spec" for="forgotEmail">Email</label>
+			</div>
+			<div class="authField">
+				<div class="fieldHead"><label class="spec" for="loginPassword">Password</label><a href="#" id="forgotLink">Forgot password?</a></div>
+				<div class="field inField">
+					<input type="password" name="password" id="loginPassword" autocomplete="current-password" required>
+					<button class="btn btnLine showPassword" type="button" aria-controls="loginPassword" aria-label="Show password">Show</button>
+				</div>
+			</div>
+			<button class="btn btnCream" id="loginBtn" type="submit">Sign in</button>
+			<p class="spec note authNote" id="loginNote" role="status" aria-live="polite"></p>
+		</form>
+
+		<!-- RESET IN THE SAME SPOT AS SIGN IN: THE SCRIPT CARRIES THE EMAIL OVER -->
+		<form class="box authForm" id="forgotForm" hidden>
+			<p class="boxText">Enter your email and we'll send a link to set a new password.</p>
+			<div class="authField">
+				<label class="spec" for="forgotEmail">Email</label>
+				<div class="field">
+					<input type="email" name="email" id="forgotEmail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+				</div>
+			</div>
+			<button class="btn btnCream" id="forgotBtn" type="submit">Send reset link</button>
+			<p class="spec note authNote" id="forgotNote" role="status" aria-live="polite"></p>
+			<button class="textBtn" type="button" id="forgotBack">Back to sign in</button>
+		</form>
+
+		<form class="box authForm" id="signupForm" role="tabpanel" aria-labelledby="tabSignup" hidden>
+			<div class="authField">
+				<label class="spec" for="signupEmail">Email</label>
+				<div class="field">
+					<input type="email" name="email" id="signupEmail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+				</div>
+			</div>
+			<div class="authField">
+				<label class="spec" for="signupPassword">Password</label>
+				<div class="field inField">
+					<input type="password" name="password" id="signupPassword" autocomplete="new-password" aria-describedby="passwordHint" required>
+					<button class="btn btnLine showPassword" type="button" aria-controls="signupPassword" aria-label="Show password">Show</button>
+				</div>
+				<span class="spec fieldMsg" id="passwordHint">Pick something long that you don't use anywhere else.</span> <!-- shortcut: THE CONNECTION SETS NO MINIMUM, WRITTEN OUT BY HAND; READ THE POLICY IF IT STARTS CHANGING -->
+			</div>
+			<div class="authField">
+				<label class="spec" for="signupScreenname">Username</label>
+				<div class="field">
+					<input type="text" name="screenname" id="signupScreenname" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="3" maxlength="20" pattern="[A-Za-z0-9_\-]+" aria-describedby="usernameMsg" required>
+				</div>
+				<span class="spec fieldMsg" id="usernameMsg" aria-live="polite">3 to 20 letters, numbers, _ or -. Friends see it on invites and games.</span> <!-- USERNAME_HINT IN username.js: THE SCRIPT PUTS IT BACK WHEN THE NAME IS FIXED -->
+			</div>
+			<div class="nameTagRow" aria-hidden="true"> <!-- A PREVIEW ONLY: THE USERNAME'S LABEL & MESSAGE ALREADY SAY IT TO A SCREEN READER -->
+				<span class="spec">How friends see you</span>
+				<span class="nameTag"><i id="nameTagInitial">?</i><b id="nameTagName" class="empty">your name</b><span>invited you</span></span>
+			</div>
+			<div class="namePair">
+				<div class="authField">
+					<label class="spec" for="signupFirstName">First name</label>
 					<div class="field">
-						<input type="email" name="email" id="forgotEmail" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+						<input type="text" name="first_name" id="signupFirstName" autocomplete="given-name" maxlength="499" required>
 					</div>
 				</div>
-				<button class="btn btnLine" id="forgotBtn" type="submit">Send reset link</button>
-				<p class="spec note" id="forgotNote" role="status" aria-live="polite"></p>
-			</form>
-		</section>
+				<div class="authField">
+					<label class="spec" for="signupLastName">Last name</label>
+					<div class="field">
+						<input type="text" name="last_name" id="signupLastName" autocomplete="family-name" maxlength="499" required>
+					</div>
+				</div>
+			</div>
+			<button class="btn btnCream" id="signupBtn" type="submit">Create account</button>
+			<p class="spec note authNote" id="signupNote" role="status" aria-live="polite"></p>
+		</form>
+
+		<p class="spec legalLinks authLegal"><a href="/terms">Terms</a> // <a href="/privacy">Privacy</a></p>
 	</main>
 </body>
 

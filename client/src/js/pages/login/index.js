@@ -1,6 +1,6 @@
 /*
  *  index.js  --  chess frontend
- *	Login & Signup Pages (/login & /signup, signed out)
+ *	Login & Signup Page (/login & /signup, signed out: one page, login.html, its form picked from the path & flipped in place by the switch)
  *	Email & password through POST /api/auth/login, or a new account through POST /api/auth/signup, then on to the returnTo the server answers. Forgot password? posts an email to POST /api/auth/forgot & Auth0 emails the link
  *
  */
@@ -11,12 +11,15 @@
 
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME & SETTINGS
+import "../../../css/login.css"; // THE ONE COLUMN, THE SWITCH & THE FIELDS (AFTER home.css, SO IT WINS)
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
 const { InternalAuth } = require("../../auth/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
-const { startBoxNav, showPageWhenDrawn, startLoading, goToPage, stopLoading, startGameLinks } = require("../utils/index.js");
+const { startBoxNav, showPageWhenDrawn, startLoading, goToPage, stopLoading } = require("../utils/index.js");
+const { TITLES, modeFromPath, pathFor, showMode } = require("./mode.js");
+const { USERNAME_HINT, usernameProblem } = require("./username.js");
 
 const loginForm = document.getElementById("loginForm");
 const emailInput = document.getElementById("loginEmail");
@@ -32,18 +35,35 @@ const forgotEmail = document.getElementById("forgotEmail");
 const forgotBtn = document.getElementById("forgotBtn");
 const forgotNote = document.getElementById("forgotNote"); // THE SAME ANSWER WITH OR WITHOUT AN ACCOUNT, OR WHY IT DIDN'T GO THROUGH
 
+const signupEmail = document.getElementById("signupEmail");
+const screennameInput = document.getElementById("signupScreenname");
+const usernameMsg = document.getElementById("usernameMsg"); // THE RULE, OR WHAT'S WRONG WITH THE NAME TYPED
+const nameTagInitial = document.getElementById("nameTagInitial");
+const nameTagName = document.getElementById("nameTagName");
+const modeEls = {
+	forms: { signin: loginForm, signup: signupForm, forgot: forgotForm },
+	title: document.getElementById("authTitle"),
+	lead: document.getElementById("authLead"),
+	switcher: document.getElementById("authSwitch"),
+	tabs: { signin: document.getElementById("tabSignin"), signup: document.getElementById("tabSignup") },
+};
+
 const auth = new InternalAuth;
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
+setMode(modeFromPath(window.location.pathname)); // /signup OPENS ON CREATE ACCOUNT, BEFORE THE PAGE SHOWS
 startBoxNav();
 preloadImages(); // THE LOADING FILL & goToPage() WAIT ON THESE (THEY'RE ALSO HOME'S & THE GAME'S, SO THE NEXT PAGE OPENS FROM THE BROWSER CACHE)
-startGameLinks(); // CREATE ACCOUNT & SIGN IN LINKS SAY LOADING TOO
 showPageWhenDrawn([checkSession()]);
-loginForm?.addEventListener("submit", handleLogin); // SIGN IN & ENTER IN A FIELD (EACH PAGE HAS ONE OF THE TWO FORMS)
-signupForm?.addEventListener("submit", handleSignup);
-forgotForm?.addEventListener("submit", handleForgot);
+loginForm.addEventListener("submit", handleLogin); // SIGN IN & ENTER IN A FIELD
+signupForm.addEventListener("submit", handleSignup);
+forgotForm.addEventListener("submit", handleForgot);
 document.querySelectorAll(".showPassword").forEach(function (button) { button.addEventListener("click", handleShowPassword); });
-document.querySelectorAll(".keepReturnTo").forEach(function (link) { link.search = window.location.search; }); // THE SAME returnTo, THE SERVER CHECKS IT
+modeEls.switcher.addEventListener("click", handleSwitch);
+document.getElementById("forgotLink").addEventListener("click", openForgot);
+document.getElementById("forgotBack").addEventListener("click", closeForgot);
+screennameInput.addEventListener("input", checkScreenname);
+if (screennameInput.value) { checkScreenname(); } // A RELOAD CAN PUT THE TYPED NAME BACK: ITS MESSAGE & PREVIEW FOLLOW
 window.addEventListener("pageshow", function (e) { if (e.persisted) { window.location.reload(); } }); // BACK SHOWS THE PAGE AS IT WAS LEFT: THE BUTTON OFF & THE PASSWORD IN IT
 
 /* ---------------------------------------------------------------- */
@@ -55,6 +75,68 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
  */
 async function checkSession() {
 	if (await auth.getUser()) { window.location.replace(window.location.href); }
+}
+
+/* ---------------------------------------------------------------- */
+// Switch
+/* ---------------------------------------------------------------- */
+/**
+ * @description Shows one form & names the page after it
+ * @param  {[string]} mode ["signin" | "signup" | "forgot"]
+ */
+function setMode(mode) {
+	showMode(mode, modeEls, t);
+	document.title = t(`${TITLES[mode]} // Chess`);
+}
+
+/**
+ * @description Sign in <-> Create account in place. The URL follows (replaced, so Back leaves the page) & keeps returnTo, the email typed comes along
+ */
+function handleSwitch(e) {
+	const tab = e.target.closest("[data-mode]");
+	if (!tab || tab.getAttribute("aria-selected") == "true") { return; }
+	const mode = tab.dataset.mode;
+	const [from, to] = mode == "signup" ? [emailInput, signupEmail] : [signupEmail, emailInput];
+	if (from.value && !to.value) { to.value = from.value; }
+	setMode(mode);
+	window.history.replaceState(null, "", pathFor(mode, window.location.search));
+	if (e.detail == 0) { modeEls.forms[mode].querySelector("input").focus(); } // KEYS (Enter / Space) GO STRAIGHT TO THE FORM; A TAP DOESN'T POP THE PHONE'S KEYBOARD OVER IT
+}
+
+/**
+ * @description Forgot password? opens the reset form with the email already typed
+ */
+function openForgot(e) {
+	e.preventDefault();
+	forgotEmail.value = emailInput.value;
+	forgotNote.innerText = "";
+	setMode("forgot");
+	forgotEmail.focus();
+}
+
+/**
+ * @description Back to sign in, with the email typed in the reset form
+ */
+function closeForgot() {
+	if (forgotEmail.value) { emailInput.value = forgotEmail.value; }
+	setMode("signin");
+	emailInput.focus();
+}
+
+/* ---------------------------------------------------------------- */
+// Username
+/* ---------------------------------------------------------------- */
+/**
+ * @description Says what's wrong with the username while it's typed (the server still checks it's free), & shows it as friends will see it
+ */
+function checkScreenname() {
+	const name = screennameInput.value;
+	const problem = usernameProblem(name);
+	usernameMsg.innerText = t(problem || USERNAME_HINT);
+	if (problem) { usernameMsg.dataset.state = "bad"; } else { delete usernameMsg.dataset.state; }
+	nameTagName.innerText = name || t("your name");
+	nameTagName.classList.toggle("empty", !name);
+	nameTagInitial.innerText = name ? name[0].toUpperCase() : "?";
 }
 
 /* ---------------------------------------------------------------- */

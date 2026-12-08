@@ -10,8 +10,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const client = path.join(__dirname, "../../../client");
-// Each page's .html sits in its page folder (signup with login, privacy and terms with legal)
-const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
+// Each page's .html sits in its page folder (privacy and terms with legal; /signup is login.html)
+const PAGE_FOLDERS = { privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 const template = require("lodash/template");
 const { siteBar, siteMenuFoot, boardBar } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
@@ -97,11 +97,6 @@ describe("the menus' groups", () => {
 			HELP,
 		],
 		login: [
-			["Settings", []],
-			["Legal", ["Privacy", "Terms", "Licenses"]],
-			HELP,
-		],
-		signup: [
 			["Settings", []],
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 			HELP,
@@ -225,7 +220,7 @@ describe("the menus' labels & link types", () => {
 		for (const id of ["optReplay", "optReview"]) { assert.match(wiring, new RegExp(`getElementById\\("${id}"\\)\\.addEventListener\\("click", handleLeave\\)`), id); }
 	});
 
-	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
+	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", privacy: "Privacy", terms: "Terms" };
 	for (const [page, title] of Object.entries(titles)) {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);

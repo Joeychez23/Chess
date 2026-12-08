@@ -301,7 +301,7 @@ export function stopLoading() {
  */
 export function startGameLinks() {
 	document.addEventListener("click", function (e) {
-		const link = e.target.closest("a.continueGame, .gameRows a, a.gameCard, a.keepReturnTo"); // a.gameCard: Home's Open games (openGames.js)
+		const link = e.target.closest("a.continueGame, .gameRows a, a.gameCard"); // a.gameCard: Home's Open games (openGames.js)
 		if (!link || e.button != 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
 		e.preventDefault();
 		startLoading(link);

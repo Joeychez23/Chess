@@ -432,24 +432,6 @@ body {
 	outline-offset: -2px;
 }
 
-#signupForm {
-	grid-column: 1 / -1; /* THE ONLY BOX ON ITS PAGE */
-}
-
-.loginField { /* LOGIN PAGE: A LABEL OVER ITS INPUT */
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.loginField .field {
-	flex-wrap: nowrap; /* SHOW STAYS NEXT TO THE PASSWORD AT PHONE WIDTH */
-}
-
-.loginField .btn {
-	flex: none;
-}
-
 .playerResults { /* PLAY A FRIEND: THE USERNAMES FOUND AS YOU TYPE */
 	display: flex;
 	flex-wrap: wrap;

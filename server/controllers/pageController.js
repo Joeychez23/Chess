@@ -184,11 +184,11 @@ function loginPage(req, res) {
 }
 
 /**
- * @description /signup -> the create account page. A player who is already signed in goes to ?returnTo= (only paths on this site) or Home
+ * @description /signup -> the same page as /login, which opens on Create account from the path. A player who is already signed in goes to ?returnTo= (only paths on this site) or Home
  */
 function signupPage(req, res) {
 	if (readSessionUser(req)) { return res.redirect(returnPath(req.query.returnTo) || "/"); }
-	return sendPage(res, "signup.html");
+	return sendPage(res, "login.html"); // ONE PAGE HOLDS SIGN IN & CREATE ACCOUNT
 }
 
 /* ---------------------------------------------------------------- */

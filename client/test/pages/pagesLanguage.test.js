@@ -12,7 +12,7 @@ const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\
 const es = makeI18n({ lang: "es", words: pages, patterns: [] });
 
 const SCRIPTS = ["friends", "guest", "join", "leaderboard", "live", "login", "profile", "settings", "unsubscribe"];
-const HTML = ["friends/friends.html", "guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "login/signup.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
+const HTML = ["friends/friends.html", "guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
 
 test("each page starts its language before it writes text", () => {
 	for (const page of SCRIPTS) {
