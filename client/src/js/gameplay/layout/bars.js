@@ -10,12 +10,28 @@
  * @description The bars' heights in CSS pixels
  * @param  {[object]} doc [document]
  * @param  {[function]} read [getComputedStyle]
- * @return {[object]} { top, bottom } [0 without a bar]
+ * @return {[object]} { top, bottom, safeBottom } [0 without a bar. safeBottom: the screen's bottom inset (a phone's home indicator), which
+ * the tab bar stands on: whoever takes bottom off the page takes it off too, as css/nav.css & css/style.css do]
  */
 function barInsets(doc = document, read = getComputedStyle) {
 	const style = read(doc.body);
 	const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
-	return { top: px("--bar-top"), bottom: px("--bar-bottom") };
+	const bottom = px("--bar-bottom");
+	return { top: px("--bar-top"), bottom, safeBottom: bottom ? safeBottom(doc, read) : 0 };
+}
+
+let probe = null; // ITS PADDING IS THE BOTTOM INSET, MADE THE FIRST TIME IT'S ASKED FOR
+
+/**
+ * @description env(safe-area-inset-bottom) in CSS pixels, 0 on a screen without one
+ */
+function safeBottom(doc, read) {
+	if (!probe) {
+		probe = doc.createElement("div");
+		probe.style.cssText = "position: fixed; visibility: hidden; pointer-events: none; padding-bottom: env(safe-area-inset-bottom, 0px)";
+		doc.body.appendChild(probe);
+	}
+	return parseFloat(read(probe).paddingBottom) || 0;
 }
 
 module.exports = { barInsets };

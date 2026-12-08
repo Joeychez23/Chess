@@ -47,7 +47,7 @@ test("group names are hidden from screen readers and come first in their group",
 	for (const name of names) { assert.match(name[1], /aria-hidden="true"/); }
 	for (const [group, text] of [["menuGame", "This game"], ["menuView", "View"], ["menuEnd", "End the game"], ["menuNav", "Go to"], ["menuAccount", "Account"]]) {
 		const body = list.match(new RegExp(`class="${group}">([\\s\\S]*?)</ul>`))[1];
-		assert.match(body.match(/<li[^>]*>([^<]*)/)[0], new RegExp(`^<li class="menuGroupName"( id="\\w+")? aria-hidden="true">${text}$`), group);
+		assert.match(body.match(/<li[^>]*>([^<]*)/)[0], new RegExp(`^<li class="menuGroupName"${group == "menuNav" ? ' id="menuNavName"' : ""} aria-hidden="true">${text}$`), group); // ONLY "Go to" HAS AN id: IT IS RENAMED
 	}
 	assert.match(list, /aria-hidden="true">This game<\/li>\s*<li><button class="menuButton" id="optResume">/); // RESUME FOLLOWS ITS NAME
 });
@@ -118,4 +118,8 @@ test("the menu button fades in with the page in 3D too, where its bar is not a b
 	const selectors = hide[1].split(",").map((selector) => selector.trim());
 	assert.ok(selectors.includes("html.loadingPage body > *"));
 	assert.ok(selectors.includes("html.loadingPage body > .boardBar > #optBtn"), selectors.join(" | "));
+});
+
+test("the bar is printed in the page's body between the monitor's stop and the menu, so the stop still comes before the menu button", () => {
+	assert.match(play, /<button id="monitorStop"[^>]*><\/button>[^\n]*\n\s*(?:<!--[^\n]*-->\s*)?<%= boardBar\(current\) %>(?:\s*<!--[^\n]*-->)?\s*<nav id="menuContainer"/);
 });

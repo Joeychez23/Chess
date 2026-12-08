@@ -201,6 +201,17 @@ describe("the menus' labels & link types", () => {
 		assert.match(page, /sessionUser \? t\("Logout"\) : t\("Login\/Signup"\)/); // THROUGH t(): THE SAME WORDS IN ENGLISH (i18n)
 	});
 
+	test("the built board page has one bar with one menu button and one set of site links, straight in the body before the menu", () => {
+		for (const page of ["play"]) {
+			const html = render(page);
+			assert.equal(html.match(/id="optBtn"/g).length, 1);
+			assert.equal(html.match(/id="boardTabs"/g).length, 1);
+			assert.equal(html.match(/<header class="boardBar">/g).length, 1);
+			assert.doesNotMatch(html, /class="siteBar"/, "never the site page's class: it tells a site page from a board page");
+			assert.match(html, /<button id="monitorStop"[^>]*><\/button>[\s\S]{0,400}?\n\t<header class="boardBar">[\s\S]*?\n\t<\/header>\s*<nav id="menuContainer"/, "one tab in: a direct child of body (the page's loading fade is on body's children)");
+		}
+	});
+
 	test("Home, Analysis & Settings leave the game the same way, a new tab leaves it running", () => {
 		assert.match(read("src/js/gameplay/index.js"), /optHomepageBtn\.addEventListener\("click", handleLeave\);\s+document\.getElementById\("optAnalysis"\)\.addEventListener\("click", handleLeave\);\s+optSettingsBtn\.addEventListener\("click", handleLeave\);/);
 		const handler = read("src/js/gameplay/menu/endGame.js").match(/export function handleLeave[\s\S]*?\n}/)[0];

@@ -32,11 +32,10 @@ test("boardBar lines up under play.html's template line: no indent on the first 
 
 test("a member's links are hidden until the page knows who is signed in", () => {
 	const html = boardBar(null);
-	for (const pattern of [/href="\/friends"/, /href="\/leaderboard"/, /href="\/live"/, /class="tabWide" href="\/analysis"/, /id="barProfile"/, />Settings</]) {
-		const [line] = tag(html, pattern);
-		const anchor = pattern.source === ">Settings<" ? line.match(/<a [^>]*>Settings/)[0] : line;
-		assert.match(anchor, /data-member hidden/, pattern.source);
+	for (const pattern of [/href="\/friends"/, /href="\/leaderboard"/, /href="\/live"/, /class="tabWide" href="\/analysis"/, /id="barProfile"/]) {
+		assert.match(tag(html, pattern)[0], /data-member hidden/, pattern.source);
 	}
+	assert.match(html, /<a href="\/settings" data-member hidden>Settings<\/a>/);
 	const guestAnalysis = tag(html, /<a href="\/analysis" data-guest>/);
 	assert.equal(guestAnalysis.length, 1);
 	assert.doesNotMatch(guestAnalysis[0], /hidden/);

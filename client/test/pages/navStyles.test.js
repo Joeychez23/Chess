@@ -65,7 +65,7 @@ function rules(source) {
 const beats = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 test("the site bar is fixed across the top, 56px tall under the notch, over a 1px line", () => {
-	const siteBar = block(css, ".siteBar,\nbody:has(.boardBar):not(:has(#board3D)) .boardBar {"); // THE BOARD BAR SHARES IT IN 2D
+	const siteBar = block(css, ".siteBar,\nbody:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar {"); // THE BOARD BAR SHARES IT IN 2D
 	assert.match(siteBar, /position:\s*fixed/);
 	assert.match(siteBar, /box-sizing:\s*content-box/);
 	assert.match(siteBar, /height:\s*56px/);

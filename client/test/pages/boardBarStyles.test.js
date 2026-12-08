@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, "../../..");
 const nav = fs.readFileSync(path.join(ROOT, "client/src/css/nav.css"), "utf8");
 
 const BOARD = "body:not(:has(.siteBar))"; // THE BOARD PAGES: play.html HAS NO SITE BAR
-const FLAT = "body:has(.boardBar):not(:has(#board3D))"; // A BOARD PAGE IN 2D
+const FLAT = "body:has(.boardBar):not(:has(#board3D), .wants3D)"; // A BOARD PAGE IN 2D
 
 /** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
 function rules(source) {
@@ -43,7 +43,18 @@ function rules(source) {
 }
 
 const navRules = rules(nav);
-const selectors = (r) => r.selector.split(",").map((s) => s.trim());
+/** A rule's selectors, split on the commas between them (not the ones inside :not(...) or :has(...)) */
+function selectors(r) {
+	const out = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i <= r.selector.length; i++) {
+		const c = r.selector[i];
+		if (c == "(") { depth++; } else if (c == ")") { depth--; }
+		if (c === undefined || (c == "," && depth == 0)) { out.push(r.selector.slice(start, i).trim()); start = i + 1; }
+	}
+	return out;
+}
 
 /** The rules whose selector list holds exactly `selector` */
 const find = (all, selector, media = "") => all.filter((r) => r.media == media && selectors(r).includes(selector));
@@ -56,7 +67,7 @@ function body(all, selector, media = "") {
 }
 
 const VARS = [
-	["body:has(.boardBar)", "", /^\s*--bar-top:\s*56px;\s*--bar-bottom:\s*0px;\s*$/],
+	["body:has(.boardBar)", "", /^\s*--bar-top:\s*57px;\s*--bar-bottom:\s*0px;\s*$/], // 56PX & ITS 1PX BORDER
 	["body:has(.boardBar)", "@media (max-width: 799px)", /^\s*--bar-bottom:\s*57px;\s*$/],
 	["body:has(.boardBar):has(#board3D)", "", /^\s*--bar-top:\s*0px;\s*--bar-bottom:\s*0px;\s*$/],
 ];
@@ -102,7 +113,7 @@ test("the Account group tops its column only when the Go to group has nothing to
 
 test("the board pages publish the bars' heights", () => {
 	const found = VARS.map(([selector, media, value]) => {
-		const rule = find(navRules, selector, media).filter((r) => selectors(r).length == 1);
+		const rule = find(navRules, selector, media); // THE 3D RULE ALSO LISTS body.wants3D (A PAGE THAT OPENED ON 3D, ITS BOARD NOT UP YET)
 		assert.equal(rule.length, 1, `${selector} ${media}`);
 		assert.match(rule[0].body, value);
 		return navRules.indexOf(rule[0]);
@@ -113,12 +124,12 @@ test("the board pages publish the bars' heights", () => {
 test("the 3D view has no bar", () => {
 	assert.match(body(navRules, HIDE_3D), /^\s*display:\s*contents;\s*$/);
 	assert.match(body(navRules, HIDE_3D_ITEMS), /^\s*display:\s*none;\s*$/);
-	const others = navRules.filter((r) => r.selector.includes(".boardBar"))
-		.filter((r) => ![HIDE_3D, HIDE_3D_ITEMS, HIDDEN, ...VARS.map((v) => v[0])].includes(r.selector));
+	const threeD = [HIDE_3D, HIDE_3D_ITEMS, HIDDEN, ...VARS.map((v) => v[0]), "body.wants3D:has(.boardBar)", "body.wants3D .boardBar", "body.wants3D .boardBar > :not(#optBtn)"];
+	const others = navRules.filter((r) => r.selector.includes(".boardBar")).filter((r) => !selectors(r).every((s) => threeD.includes(s)));
 	assert.ok(others.length > 0);
 	for (const r of others) {
 		for (const s of selectors(r)) {
-			assert.ok(!s.includes(".boardBar") || s.includes(":not(:has(#board3D))"), `${s} is 2D only`);
+			assert.ok(!s.includes(".boardBar") || s.includes(":not(:has(#board3D), .wants3D)"), `${s} is 2D only`);
 		}
 	}
 });
@@ -174,7 +185,23 @@ test("no hex colours in the new rules", () => {
 });
 
 test("a link's inner words keep the link's font on the board pages, where every element is given the serif", () => {
-	const found = find(navRules, "body:has(.boardBar):not(:has(#board3D)) .boardBar a span");
+	const found = find(navRules, "body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span");
 	assert.equal(found.length, 1);
 	assert.match(found[0].body, /font-family:\s*inherit/);
+});
+
+test("a page that opens on 3D is laid out as 3D before its board is up, so a slow load never shows the 2D bar first", () => {
+	assert.match(body(navRules, "body.wants3D:has(.boardBar)"), /--bar-top:\s*0px;\s*--bar-bottom:\s*0px;/);
+	assert.match(body(navRules, "body.wants3D .boardBar"), /display:\s*contents/);
+	assert.match(body(navRules, "body.wants3D .boardBar > :not(#optBtn)"), /display:\s*none/);
+	assert.equal(find(navRules, "body.wants3D:has(.boardBar)")[0], find(navRules, "body:has(.boardBar):has(#board3D)")[0], "the same rule as the mounted 3D board's");
+});
+
+test("the wide menu starts 48px under the bar in 2D, and keeps its 72px where the X floats", () => {
+	assert.match(body(navRules, `${FLAT} #menuContainer:not(.tabs)`, "@media (min-width: 700px)"), /padding-top:\s*calc\(env\(safe-area-inset-top, 0px\) \+ 48px\)/);
+	assert.match(body(navRules, "body:not(:has(.siteBar)) #menuContainer:not(.tabs)", "@media (min-width: 700px)"), /\+ 72px\)/);
+});
+
+test("where the links are tight the wordmark gives its room to a shown Back button", () => {
+	assert.match(body(navRules, "#siteBack:not([hidden]) + .siteMark", "@media (min-width: 800px) and (max-width: 1099px)"), /display:\s*none/);
 });

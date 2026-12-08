@@ -45,7 +45,7 @@ function load(over = {}) {
 		replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {}, scrollToNewest() { },
 		gameInfo: { getBoundingClientRect: () => ({ left: LEFT, right: LEFT, top: 600 }) },
 		opponentDisplay: { hidden: true }, openingDisplay: { hidden: true },
-		barInsets: () => ({ top: 0, bottom: 0 }), // NO BAR (3D, OR A PAGE WITHOUT ONE)
+		barInsets: () => ({ top: 0, bottom: 0, safeBottom: 0 }), // NO BAR (3D, OR A PAGE WITHOUT ONE)
 		trayNudge: () => 0, EVAL_BAR_ROOM: 0, GAP, STATUS_HEIGHT: constant("STATUS_HEIGHT"), MIN_WIDTH: constant("MIN_WIDTH"), MIN_HEIGHT: constant("MIN_HEIGHT"),
 		...over,
 	};
@@ -71,11 +71,14 @@ test("findSpot finds no spot for a 139px tall side and the side spot for 140px",
 
 test("with the board pages' bars the side panel starts under the message area below the top bar and stops above the tab bar", () => {
 	const top = constant("STATUS_HEIGHT");
-	const bars = { top: 56, bottom: 57 };
+	const bars = { top: 56, bottom: 57, safeBottom: 34 }; // AN iPHONE'S HOME INDICATOR UNDER THE TAB BAR
 	const { findSpot } = load({ barInsets: () => bars });
 	const side = findSpot(boardStartFor(300), 0, 600); // THE BOARD FILLS THE WINDOW'S HEIGHT
 	assert.equal(side.top, top + 56);
-	assert.equal(side.top + side.maxHeight, 600 - 57 - GAP);
+	assert.equal(side.top + side.maxHeight, 600 - 57 - 34 - GAP, "the tab bar stands on the home indicator's inset");
+	const noTabs = load({ barInsets: () => ({ top: 56, bottom: 0, safeBottom: 0 }) }); // 800PX & UP: NO TAB BAR (barInsets GIVES NO INSET THEN), THE PANEL'S FOOT IS AS BEFORE
+	const wide = noTabs.findSpot(boardStartFor(300), 0, 600);
+	assert.equal(wide.top + wide.maxHeight, 600 - GAP);
 	const none = load();
 	assert.equal(none.findSpot(boardStartFor(300), 0, 600).top, top, "no bar: as before");
 });
@@ -200,4 +203,8 @@ test("the eval bar and a notch push the board's start right by their width", () 
 	assert.equal(boardBeside(0, 1000, 707, true).x, 16 + 260 + 8 + 20);
 	const notch = boardBeside(47, 1100, 707, false);
 	assert.equal(notch.x, 47 + 284 + (1100 - 16 - 284 - 707) / 2);
+});
+
+test("a switch between 2D and 3D places the panel again: the bars come and go without the window changing size", () => {
+	assert.match(SOURCE, /document\.addEventListener\("boardview", function \(\) \{ placedFor = null; \}\);/);
 });

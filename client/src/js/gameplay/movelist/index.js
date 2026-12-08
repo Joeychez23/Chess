@@ -441,7 +441,8 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const left = gameInfo.getBoundingClientRect().left;
 	const opponent = opponentDisplay.hidden ? null : gameInfo.getBoundingClientRect(); // NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
 	const bars = barInsets();
-	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight() - bars.bottom) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR & THE TAB BAR
+	const tabBar = bars.bottom + bars.safeBottom; // THE PHONE'S TAB BAR STANDS ON THE HOME INDICATOR'S INSET (0 WITHOUT A TAB BAR)
+	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight() - tabBar) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR & THE TAB BAR
 	const overhang = game.yPieceOffset / 2;
 	const topTrayEnd = game.yBoardOff - game.tileHeight + overhang; // ROW -2
 	const bottomTrayStart = game.yBoardOff + (9 + trayNudge(9)) * game.tileHeight - overhang; // ROW 9
@@ -455,10 +456,12 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const spots = game.portraitBoard ? [below, side] : [side, below];
 	if (opponent) {
 		const besideLeft = opponent.right + GAP;
-		spots.push({ left: besideLeft, top: bottomTrayEnd, width: game.cw - left - besideLeft, maxHeight: game.ch - replayBarHeight() - bars.bottom - GAP - bottomTrayEnd, below: true }); // ABOVE THE REPLAY BAR & THE TAB BAR TOO
+		spots.push({ left: besideLeft, top: bottomTrayEnd, width: game.cw - left - besideLeft, maxHeight: game.ch - replayBarHeight() - tabBar - GAP - bottomTrayEnd, below: true }); // ABOVE THE REPLAY BAR & THE TAB BAR TOO
 	}
 	return spots.find(function (spot) { return spot.width >= MIN_WIDTH && spot.maxHeight >= MIN_HEIGHT; }) || null;
 }
+
+document.addEventListener("boardview", function () { placedFor = null; }); // THE VIEW WAS SET (menu/index.js): THE BARS COME & GO BETWEEN 2D & 3D WITHOUT THE WINDOW CHANGING SIZE, THE PANEL IS PLACED AGAIN
 
 /**
  * @description Moves the panel to the free space for this board size, renderBoard() calls this every frame so it only does

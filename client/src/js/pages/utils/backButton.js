@@ -27,17 +27,20 @@ export function startBackButton({ doc = globalThis.document, win = globalThis.wi
 	started.add(btn);
 	const mode = win.matchMedia?.("(display-mode: standalone)");
 	const canGoBack = () => (typeof win.navigation?.canGoBack == "boolean" ? win.navigation.canGoBack : win.history.length > 1);
+	let leaving = false; // A PRESS IS TAKING THE PAGE BACK: A SECOND TAP MUST NOT GO BACK TWICE
 	const update = () => {
+		leaving = false; // SHOWN AGAIN (pageshow): THE BUTTON WORKS AGAIN
 		const state = backState({ standalone: win.navigator?.standalone === true || Boolean(mode?.matches), canGoBack: canGoBack() });
 		btn.hidden = state.hidden;
 		if (state.disabled) { btn.setAttribute("aria-disabled", "true"); } else { btn.removeAttribute("aria-disabled"); }
 	};
 	update();
 	btn.addEventListener("click", () => {
-		if (btn.getAttribute("aria-disabled") == "true") { return; }
-		beforeLeave?.();
-		win.history.back();
+		if (leaving || btn.getAttribute("aria-disabled") == "true") { return; }
+		leaving = true;
+		try { beforeLeave?.(); } finally { win.history.back(); } // LEAVE STEPS THAT THROW DON'T KEEP THE PAGE HERE
 	});
 	win.addEventListener?.("pageshow", update); // A PAGE RESTORED FROM THE BACK/FORWARD CACHE KEEPS ITS OLD STATE
+	win.navigation?.addEventListener?.("currententrychange", update); // HISTORY CHANGED UNDER THE PAGE (WHERE THE BROWSER SAYS SO)
 	mode?.addEventListener?.("change", update); // INSTALLED OR OPENED IN A TAB WHILE OPEN
 }

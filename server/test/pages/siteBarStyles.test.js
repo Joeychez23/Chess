@@ -148,10 +148,10 @@ describe("the site bar styles", () => {
 	test("rules for the menu button & the menu only reach pages with the site bar, or a board page's own bar in 2D", () => {
 		const selectors = [...siteBarSection().matchAll(/([^{}]+)\{/g)]
 			.filter(([, sel]) => !sel.trim().startsWith("@"))
-			.flatMap(([, sel]) => sel.split(",").map((s) => s.trim()));
+			.flatMap(([, sel]) => sel.split(/,(?![^()]*\))/).map((s) => s.trim())); // NOT THE COMMA INSIDE :not(:has(#board3D), .wants3D)
 		const board = selectors.filter((s) => /#optBtn|#menuContainer/.test(s));
 		assert.ok(board.length > 0);
-		for (const s of board) assert.match(s, /\.siteBar\b|^body:has\(\.boardBar\):not\(:has\(#board3D\)\) \.boardBar /, s); // THE BOARD'S BAR SHARES THE LOOK, NEVER IN 3D
+		for (const s of board) assert.match(s, /\.siteBar\b|^body:has\(\.boardBar\):not\(:has\(#board3D\), \.wants3D\) \.boardBar /, s); // THE BOARD'S BAR SHARES THE LOOK, NEVER IN 3D
 	});
 
 	test("the skip link hides until focused, then shows above the bar with a gold ring", () => {

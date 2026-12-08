@@ -622,7 +622,7 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important:
  * THE PAGE-KIND RULES (body:has(.siteBar)) STAY THE SITE PAGES' (Board Bar, BELOW) */
 
 .siteBar,
-body:has(.boardBar):not(:has(#board3D)) .boardBar {
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar {
 	position: fixed;
 	z-index: 20; /* OVER THE SIDEBAR (19). THE BOARD BAR'S 23 IS BELOW */
 	top: 0;
@@ -676,7 +676,7 @@ body:has(.siteBar) .skipLink:focus {
 }
 
 .siteBar #optBtn,
-body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP LEFT. KEEPS THE 3 LINES TO X */
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP LEFT. KEEPS THE 3 LINES TO X */
 	position: static;
 	flex: none;
 	width: 44px;
@@ -689,7 +689,7 @@ body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn { /* IN THE BAR, NOT F
 
 @media (hover: hover) {
 	.siteBar #optBtn:hover,
-	body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn:hover {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn:hover {
 		background-color: var(--walnut-3);
 	}
 }
@@ -796,13 +796,13 @@ body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn { /* IN THE BAR, NOT F
 	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
 }
 
-body:has(.boardBar):not(:has(#board3D)) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE SERIF, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE SERIF, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
 	font-family: inherit;
 }
 
 @media (min-width: 800px) { /* LEADERBOARD HAS ROOM FOR ITS LONG NAME */
 	.siteBar .tabShort,
-	body:has(.boardBar):not(:has(#board3D)) .boardBar .tabShort {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar .tabShort {
 		display: none;
 	}
 }
@@ -966,7 +966,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 
 	.siteBar .tabLong,
-	body:has(.boardBar):not(:has(#board3D)) .boardBar .tabLong,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar .tabLong,
 	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow) OR THE BOARD MENU'S "More", 4 TABS STAY */
 		display: none;
 	}
@@ -1022,7 +1022,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
  * NOT .siteBar: THAT CLASS TELLS A SITE PAGE FROM A BOARD PAGE. IN 3D (#board3D) ONLY THE MENU BUTTON SHOWS, AS IT ALWAYS HAS */
 
 body:has(.boardBar) { /* THE BARS' HEIGHTS UNDER THE NOTCH & ABOVE THE HOME INDICATOR, FOR THE MENU (ABOVE), style.css & THE LAYOUT */
-	--bar-top: 56px;
+	--bar-top: 57px; /* THE BAR & ITS 1PX BORDER, AS THE TAB BAR'S BELOW */
 	--bar-bottom: 0px;
 }
 
@@ -1032,21 +1032,24 @@ body:has(.boardBar) { /* THE BARS' HEIGHTS UNDER THE NOTCH & ABOVE THE HOME INDI
 	}
 }
 
-body:has(.boardBar):has(#board3D) { /* 3D: NO BAR. AFTER THE TWO ABOVE */
+body:has(.boardBar):has(#board3D),
+body.wants3D:has(.boardBar) { /* 3D: NO BAR. AFTER THE TWO ABOVE. .wants3D: THE PAGE OPENED ON 3D & ITS BOARD ISN'T UP YET (gameplay/index.js), SO A SLOW LOAD NEVER SHOWS THE 2D BAR FIRST */
 	--bar-top: 0px;
 	--bar-bottom: 0px;
 }
 
-body:has(#board3D) .boardBar { /* THE MENU BUTTON KEEPS ITS FIXED PLACE TOP LEFT */
+body:has(#board3D) .boardBar,
+body.wants3D .boardBar { /* THE MENU BUTTON KEEPS ITS FIXED PLACE TOP LEFT */
 	display: contents;
 }
 
-body:has(#board3D) .boardBar > :not(#optBtn) {
+body:has(#board3D) .boardBar > :not(#optBtn),
+body.wants3D .boardBar > :not(#optBtn) {
 	display: none;
 }
 
-body:has(.boardBar):not(:has(#board3D)) .boardBar,
-body:has(.boardBar):not(:has(#board3D)) #boardTabs { /* OVER THE OPEN MENU (22), UNDER THE OFFERS (25) */
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar,
+body:has(.boardBar):not(:has(#board3D), .wants3D) #boardTabs { /* OVER THE OPEN MENU (22), UNDER THE OFFERS (25) */
 	z-index: 23;
 }
 
@@ -1054,16 +1057,28 @@ body:has(.boardBar):not(:has(#board3D)) #boardTabs { /* OVER THE OPEN MENU (22),
 	display: none;
 }
 
+@media (min-width: 700px) {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) { /* THE WIDE MENU'S 72PX CLEARED THE FLOATING X; UNDER THE BAR 48PX IS ENOUGH */
+		padding-top: calc(env(safe-area-inset-top, 0px) + 48px);
+	}
+}
+
 /* THE X IS UP IN THE BAR, SO THE MENU'S TITLE STARTS AT THE EDGE (FROM 700PX WITHOUT TABS IT ALREADY SITS ON THE COLUMNS' EDGE) */
-body:has(.boardBar):not(:has(#board3D)) #menuContainer.tabs #resultDisplay {
+body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer.tabs #resultDisplay {
 	padding-left: 20px;
 }
 
 @media (max-width: 699px) {
-	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #resultDisplay,
-	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #resultReason,
-	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #ratingDisplay {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #resultDisplay,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #resultReason,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #ratingDisplay {
 		padding-left: 20px;
+	}
+}
+
+@media (min-width: 800px) and (max-width: 1099px) {
+	#siteBack:not([hidden]) + .siteMark { /* THE INSTALLED APP'S BACK BUTTON TAKES THE WORDMARK'S ROOM WHERE THE LINKS ARE TIGHT (ABOUT 745PX IN SPANISH); HOME IS THE FIRST LINK */
+		display: none;
 	}
 }
 

@@ -90,6 +90,7 @@ global.document = {
 	querySelector: (selector) => (selector == "#main" ? element("main") : selector == ".boardBar" ? bar : select(menu, selector)[0] ?? null),
 	querySelectorAll: (selector) => select(menu, selector),
 	addEventListener(type, listener) { (docListeners[type] ||= []).push(listener); },
+	body: { classList: { add: (name) => bodyClasses.add(name), remove: (name) => bodyClasses.delete(name), contains: (name) => bodyClasses.has(name) } },
 	documentElement: { classList: { add() { }, remove() { } } },
 };
 for (const id of Object.keys(byId)) { delete byId[id]; }
@@ -105,7 +106,8 @@ const account = [tab("/settings", { member: "" }), tab("/login", { guest: "" })]
 const mark = tab("/"); // THE WORDMARK
 byId.barProfile = account[0];
 // THE BOARD PAGES' BAR (siteBar.js boardBar): ITS LINKS, & THE ONES MARKED FOR A MEMBER OR A GUEST
-const bar = { querySelectorAll: (selector) => (selector == "a" ? [mark, ...tabs, ...account] : [...tabs, ...account].filter((a) => "member" in a.dataset || "guest" in a.dataset)) };
+const bodyClasses = new Set();
+const bar = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; }, querySelectorAll: (selector) => (selector == "a" ? [mark, ...tabs, ...account] : [...tabs, ...account].filter((a) => "member" in a.dataset || "guest" in a.dataset)) };
 global.window = { innerWidth: 800, innerHeight: 600, addEventListener() { }, matchMedia: () => ({ matches: false, addEventListener() { } }) };
 global.Audio = class { };
 
@@ -166,4 +168,22 @@ test("switching to 3D, where there is no bar, puts every page back in the menu, 
 	assert.equal(byId.menuNavName.textContent, "Go to");
 	view("2d");
 	for (const id of ["optHome", "optAnalysis", "optLeaderboard", "optSettings"]) { assert.equal(byId[id].parentElement.hidden, true, id); }
+});
+
+test("in 3D the bar holds only the menu button, so it stops being a landmark for screen readers; 2D gives it back", async () => {
+	await started;
+	const view = (detail) => { for (const listener of docListeners.boardview) { listener({ detail }); } };
+	view("3d");
+	assert.equal(bar.attributes.role, "none");
+	view("2d");
+	assert.equal("role" in bar.attributes, false);
+});
+
+test("a page that opens on 3D says so until its board is up or it falls back to 2D, which lays the board out again under the bar", () => {
+	const source = fs.readFileSync(SOURCE, "utf8");
+	assert.match(source, /if \(view === VIEWS\.THREE_D\) \{ document\.body\.classList\.add\("wants3D"\); \}/);
+	const listener = source.slice(source.indexOf('document.addEventListener("boardview"'), source.indexOf("\n\t});", source.indexOf('document.addEventListener("boardview"')));
+	assert.match(listener, /const waited = document\.body\.classList\.contains\("wants3D"\);\s+document\.body\.classList\.remove\("wants3D"\);/);
+	assert.match(listener, /if \(waited && !threeD\) \{ handleWindowResize\(\); \}/);
+	assert.ok(source.indexOf('classList.add("wants3D")') < source.indexOf("fadeInOn3D();"), "before the page can be shown");
 });

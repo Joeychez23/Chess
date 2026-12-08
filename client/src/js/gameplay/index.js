@@ -157,6 +157,7 @@ async function startGame(view) {
 	let threeD = false; // The 3D board is on: no bar there, the menu keeps every page
 	const showGoTo = () => setUpBar({ signedIn: !!game.SIGNED_IN, username: game.USERNAME, threeD, narrow: narrow.matches }, document, t);
 	showGoTo(); // A game that couldn't load gets the visitor's bar too
+	if (view === VIEWS.THREE_D) { document.body.classList.add("wants3D"); } // Laid out as 3D (no bar, css/nav.css) until its board is up: a slow load never shows the 2D bar first
 	if (!loaded) { // Couldn't load: no game to draw or play, only its message (setInitialData) on the table
 		optBtn.style.display = "none"; // Its listener is added below, a reload starts again
 		document.documentElement.classList.remove("loadingPage"); // loadingPage hides the message (play.html)
@@ -257,7 +258,15 @@ async function startGame(view) {
 	// The board pages' bar (siteBar.js boardBar; css/nav.css hides it in 3D): a member's or a guest's links, each leaving like the menu's
 	for (const link of document.querySelector(".boardBar").querySelectorAll("a")) { link.addEventListener("click", handleLeave); } // Its links are shown for the visitor above (setUpBar)
 	narrow.addEventListener("change", showGoTo);
-	document.addEventListener("boardview", function (e) { threeD = e.detail === VIEWS.THREE_D; showGoTo(); }); // Each time the view is set (menu/index.js setViewWords)
+	const bar = document.querySelector(".boardBar");
+	document.addEventListener("boardview", function (e) { // Each time the view is set (menu/index.js setViewWords)
+		threeD = e.detail === VIEWS.THREE_D;
+		const waited = document.body.classList.contains("wants3D");
+		document.body.classList.remove("wants3D"); // The 3D board is up (#board3D keeps the bar away now), or it fell back to 2D
+		if (threeD) { bar.setAttribute("role", "none"); } else { bar.removeAttribute("role"); } // In 3D it holds only the menu button: not a banner landmark
+		showGoTo();
+		if (waited && !threeD) { handleWindowResize(); } // 3D couldn't load: the bar is here after all, the board is laid out again under it
+	});
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
 	document.getElementById("optReview").addEventListener("click", handleLeave); // ITS OWN href, /replay/:gameId?review=1

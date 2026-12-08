@@ -107,3 +107,20 @@ test("style.css sets neither variable and styles none of the bar's own parts", (
 	assert.doesNotMatch(style, /--bar-(top|bottom)\s*:/);
 	assert.deepEqual(styleRules.filter((r) => /\.boardBar|#siteBack|#boardTabs/.test(r.selector)).map((r) => r.selector), []);
 });
+
+test("every rule that sits a set distance from the screen's top or bottom counts the bars, so a new one can't be forgotten", () => {
+	// PLACED FROM THE NOTCH OR THE HOME INDICATOR: EACH MUST ADD THE BAR ON THAT SIDE, OR BE NAMED HERE WITH ITS REASON
+	const LEFT_ALONE = {
+		"#moveList.sheet": "its own padding carries the inset, the keyboard covers the tab bar: max() with the chat sheet's bottom",
+	};
+	const missed = [];
+	for (const r of styleRules) {
+		for (const [side, env, bar] of [["top", "env(safe-area-inset-top", "var(--bar-top, 0px)"], ["bottom", "env(safe-area-inset-bottom", "var(--bar-bottom, 0px)"]]) {
+			const text = value(r.body, side);
+			if (!text.includes(env) || text.includes(bar)) { continue; }
+			if (r.selector.split(",").some((s) => s.trim() in LEFT_ALONE)) { continue; }
+			missed.push(`${r.media} ${r.selector} { ${side}: ${text} }`.trim());
+		}
+	}
+	assert.deepEqual(missed, []);
+});

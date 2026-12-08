@@ -181,3 +181,41 @@ test("a page whose document or window is only half there is left alone", () => {
 	assert.equal(btn.hidden, true);
 	assert.doesNotThrow(() => startBackButton({ doc: stubDoc(stubButton()), win: undefined })); // NO window AT ALL
 });
+
+test("a second tap while the page is leaving doesn't go back twice", () => {
+	const calls = [];
+	const btn = stubButton();
+	const win = stubWin({ standalone: "ios", calls });
+	startBackButton({ doc: stubDoc(btn), win });
+	btn.click();
+	btn.click();
+	assert.deepEqual(calls, ["back"]);
+	win.handlers.pageshow(); // BACK ON THIS PAGE (THE BACK/FORWARD CACHE): THE BUTTON WORKS AGAIN
+	btn.click();
+	assert.deepEqual(calls, ["back", "back"]);
+});
+
+test("leave steps that throw don't keep the page from going back", () => {
+	const calls = [];
+	const btn = stubButton();
+	startBackButton({ doc: stubDoc(btn), win: stubWin({ standalone: "ios", calls }), beforeLeave() { throw new Error("socket gone"); } });
+	assert.throws(() => btn.click(), /socket gone/);
+	assert.deepEqual(calls, ["back"]);
+});
+
+test("the button notices history changing under it, where the browser says so", () => {
+	const btn = stubButton();
+	const navigation = { canGoBack: false, addEventListener(type, fn) { this[type] = fn; } };
+	startBackButton({ doc: stubDoc(btn), win: stubWin({ standalone: "ios", navigation }) });
+	assert.equal(btn.getAttribute("aria-disabled"), "true");
+	navigation.canGoBack = true;
+	navigation.currententrychange();
+	assert.equal(btn.getAttribute("aria-disabled"), null);
+});
+
+test("a button the page shows by mistake is hidden again in a browser tab", () => {
+	const btn = stubButton();
+	btn.hidden = false;
+	startBackButton({ doc: stubDoc(btn), win: stubWin() });
+	assert.equal(btn.hidden, true);
+});

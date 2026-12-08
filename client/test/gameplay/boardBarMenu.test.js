@@ -7,6 +7,8 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { goToItems, gameTitle, showFor, setUpBar } = require("../../src/js/gameplay/menu/boardBar.js");
 
 test("in 3D there is no bar, so the menu keeps every page, as before", () => {
@@ -86,4 +88,15 @@ test("a page without the bar is left alone", () => {
 	assert.doesNotThrow(() => setUpBar({ signedIn: true, username: "ada", narrow: false }, doc, words));
 	assert.deepEqual(marked.map((item) => item.hidden), [true, false, true]);
 	assert.deepEqual(goTo(), before);
+});
+
+test("the title is only set while a game is going: a finished game keeps its result and a board that only shows a game its own title", () => {
+	const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+	const endGame = read("gameplay/menu/endGame.js");
+	const setTitle = endGame.slice(endGame.indexOf("export function setGameTitle(name)"), endGame.indexOf("\n}", endGame.indexOf("export function setGameTitle(name)")));
+	assert.match(setTitle, /titleName = name \|\| "";/);
+	assert.match(setTitle, /if \(!game\.gameOver && !game\.readOnly\) \{ resultDisplay\.innerText = gameTitle\(titleName, t\); \}/);
+	assert.match(endGame, /resultDisplay\.innerText = gameTitle\(titleName, t\); \/\/ WHO IS PLAYING/, "a restart or a rematch keeps the name");
+	assert.match(read("gameplay/bots/say.js"), /setGameTitle\(bot\.name\)/, "the bot's name");
+	assert.match(read("pages/play/index.js"), /if \(loaded && friendName\) \{ setGameTitle\(friendName\); \}/, "the friend's name, once the game is up");
 });
