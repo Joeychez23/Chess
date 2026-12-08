@@ -42,6 +42,7 @@ module.exports = {
 	moveGame: chessPlay.moveGame,
 	restartGame: chessGames.restartGame,
 	aiMoveGame: chessPlay.aiMoveGame,
+	botMove: chessPlay.botMove,
 	analysisGame: chessPlay.analysisGame,
 	reviewGame: chessReview.reviewGame,
 	getExplorer: chessExplorer.getExplorer,

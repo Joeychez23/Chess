@@ -325,6 +325,22 @@ export async function aiMove(gameUrl, gameId) {
 }
 
 /**
+ * @description The analysis board's bot: the move a level's bot plays in a position (POST /bot-move). No game, nothing is saved
+ * @param  {[string]} gameUrl [chess api, "/api/chess"]
+ * @param  {[string]} fen [the position, the bot is the side to move]
+ * @param  {[number]} level [one of GET /levels's]
+ * @return {[object]} response [{ status, move: { from, to, promotion } } | { status: 400 | 429, message }]
+ */
+export async function botMove(gameUrl, fen, level) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ fen, level })
+	};
+	return request(`${gameUrl}/bot-move`, options);
+}
+
+/**
  * @description AI games & finished games: the engine's best move & evaluation of the saved board (POST /game/:gameId/analysis)
  * @return {[object]} response [{ status, game_board, from, to, eval, mate, winChance } | { status: 403, message } a friend
  * game | { status: 409, message } | { status: 503, message } the engine didn't answer]

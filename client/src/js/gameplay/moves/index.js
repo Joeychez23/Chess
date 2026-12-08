@@ -220,9 +220,12 @@ let readOnlyLanded = null; // The replay's landing (onReadOnlySlide)
 /**
  * @description What finishes a slide on a read-only board or the analysis board's step (the replay's stepper), instead of sending or saving a move
  * @param  {[function]} handler [handler(index), index = the tile that slid]
+ * @return {[function]} before [the handler it replaces, null when there was none]
  */
 export function onReadOnlySlide(handler) {
+	const before = readOnlyLanded;
 	readOnlyLanded = handler;
+	return before; // THE ANALYSIS BOARD'S BOT BORROWS THE LANDING FOR ONE SLIDE & GIVES IT BACK (freeboard/index.js slide)
 }
 
 /**

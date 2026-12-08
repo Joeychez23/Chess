@@ -133,6 +133,12 @@
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
 		<header id="panelHead"><h2 id="panelTitle" hidden></h2><p id="panelOpening" hidden></p></header> <!-- THE PANEL'S NAME & THE OPENING (gameplay/movelist/index.js setPanelTitle) -->
 		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
+			<div id="analysisBot" hidden> <!-- THE BOT THAT REPLIES TO EACH MOVE MADE ON THE BOARD, Off EVERY VISIT; SHOWN ONCE THE BOTS HAVE LOADED (gameplay/freeboard/index.js) -->
+				<label id="analysisBotLabel" for="analysisBotSelect">Play against</label>
+				<select id="analysisBotSelect"><option value="">Off</option></select>
+				<p id="analysisBotNote" role="status"></p> <!-- WHAT THE BOT IS DOING (freeboard/board.js botNoteText), BY textContent -->
+				<button id="analysisBotMove" type="button" hidden></button> <!-- "Try again" AFTER A REPLY THAT FAILED, "Move now" WHEN A STEP LEFT THE BOT'S SIDE TO MOVE -->
+			</div>
 			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
 				<p id="engineScore" aria-live="off"></p>
 				<button id="engineToggle" type="button">Stop</button>

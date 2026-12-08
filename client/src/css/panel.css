@@ -247,6 +247,112 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 #puzzlePanel[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- */
+/* Play Against (gameplay/freeboard/index.js): the bot that replies on the analysis board */
+/* ---------------------------------------------------------------- */
+
+#analysisBot { /* THE LABEL, THE MENU & WHAT THE BOT IS DOING, SPLIT FROM THE ENGINE BY A HAIRLINE */
+	display: grid;
+	gap: 6px;
+	margin-bottom: 14px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--line);
+}
+
+#analysisBot[hidden] { display: none; }
+
+#analysisBotLabel { /* A SECTION LABEL, AS THE PUZZLE FORM'S */
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+#analysisBotSelect {
+	width: 100%;
+	min-height: 48px;
+	padding: 0 10px;
+	border: 1px solid color-mix(in srgb, var(--maple) 28%, transparent);
+	border-radius: 12px;
+	background-color: var(--walnut-2);
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
+}
+
+#analysisBotSelect:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+#analysisBotNote { /* TWO LINES HELD: THE ENGINE BELOW DOESN'T JUMP WHEN THE LONGEST LINE WRAPS */
+	min-height: 36px;
+	margin: 0;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+#analysisBotNote.busy { color: var(--gold); } /* THINKING, A STATE: GOLD IS FOR STATE (DESIGN.md) */
+#analysisBotNote.failed { color: var(--maple-2); }
+
+#analysisBotMove { /* "TRY AGAIN" / "MOVE": THE BOT PLAYS FROM THE POSITION SHOWN. READS LIKE THE ENGINE'S STOP / GO */
+	justify-self: start;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 16px;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 10px;
+	background: transparent;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+#analysisBotMove[hidden] { display: none; }
+
+#analysisBotMove:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#analysisBotMove:hover { border-color: var(--gold); }
+}
+
+#analysisBotNote .dots { /* AFTER "Pip is thinking", ONLY WHILE ITS MOVE IS ASKED FOR */
+	display: inline-flex;
+	gap: 3px;
+	margin-left: 4px;
+}
+
+#analysisBotNote .dots i {
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	background-color: currentColor;
+	opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#analysisBotNote .dots i { animation: botThinking 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+	#analysisBotNote .dots i:nth-child(2) { animation-delay: 0.15s; }
+	#analysisBotNote .dots i:nth-child(3) { animation-delay: 0.3s; }
+}
+
+@keyframes botThinking {
+	0%, 60%, 100% { opacity: 0.35; }
+	30% { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- */
 /* The Engine (gameplay/freeboard/enginePanel.js) */
 /* ---------------------------------------------------------------- */
 
