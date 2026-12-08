@@ -25,6 +25,7 @@ const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
+const botDisplay = document.getElementById("botDisplay"); // AI GAMES: THE BOT'S ROW, SHOWN ONCE GET /levels ANSWERS (bots/say.js)
 const openingDisplay = document.getElementById("openingDisplay"); // THE GAME'S OPENING
 const panelTitle = document.getElementById("panelTitle"); // THE PANEL'S NAME AT ITS TOP (setPanelTitle), NOT ON EVERY PAGE
 const panelOpening = document.getElementById("panelOpening"); // THE OPENING AGAIN, IN THE PANEL'S HEAD, NOT ON EVERY PAGE
@@ -439,7 +440,7 @@ export function boardBeside(left, width, boardWidth, evalBar) {
  */
 function findSpot(xBoardStart, yBoardStart, boardHeight) {
 	const left = gameInfo.getBoundingClientRect().left;
-	const opponent = opponentDisplay.hidden ? null : gameInfo.getBoundingClientRect(); // NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
+	const opponent = (opponentDisplay.hidden && botDisplay.hidden) ? null : gameInfo.getBoundingClientRect(); // "vs Bob" OR THE BOT'S ROW. NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
 	const bars = barInsets();
 	const tabBar = bars.bottom + bars.safeBottom; // THE PHONE'S TAB BAR STANDS ON THE HOME INDICATOR'S INSET (0 WITHOUT A TAB BAR)
 	const pageBottom = (opponent ? opponent.top : game.ch - replayBarHeight() - tabBar) - GAP; // #gameInfo ALREADY SITS ABOVE THE REPLAY BAR & THE TAB BAR
@@ -462,6 +463,7 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
 }
 
 document.addEventListener("boardview", function () { placedFor = null; }); // THE VIEW WAS SET (menu/index.js): THE BARS COME & GO BETWEEN 2D & 3D WITHOUT THE WINDOW CHANGING SIZE, THE PANEL IS PLACED AGAIN
+new ResizeObserver(function () { placedFor = null; game.refresh = true; }).observe(gameInfo); // THE BOT'S ROW SHOWS AFTER ITS FETCH, OFTEN AFTER THE FIRST PLACING: THE PANEL MAKES ROOM ON THE NEXT FRAME
 
 /**
  * @description Moves the panel to the free space for this board size, renderBoard() calls this every frame so it only does

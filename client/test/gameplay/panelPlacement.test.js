@@ -44,7 +44,7 @@ function load(over = {}) {
 		placedFor: null, placedWidth: null, sheet: false, inMenu: false, hiddenBeforeMenu: true, outOfRoom: false,
 		replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {}, scrollToNewest() { },
 		gameInfo: { getBoundingClientRect: () => ({ left: LEFT, right: LEFT, top: 600 }) },
-		opponentDisplay: { hidden: true }, openingDisplay: { hidden: true },
+		opponentDisplay: { hidden: true }, botDisplay: { hidden: true }, openingDisplay: { hidden: true },
 		barInsets: () => ({ top: 0, bottom: 0, safeBottom: 0 }), // NO BAR (3D, OR A PAGE WITHOUT ONE)
 		trayNudge: () => 0, EVAL_BAR_ROOM: 0, GAP, STATUS_HEIGHT: constant("STATUS_HEIGHT"), MIN_WIDTH: constant("MIN_WIDTH"), MIN_HEIGHT: constant("MIN_HEIGHT"),
 		...over,
@@ -87,6 +87,35 @@ test("findSpot doesn't stop above the opening line, which hides while the panel 
 	const gameInfo = { getBoundingClientRect: () => ({ left: LEFT, right: LEFT + 200, top: 500 }) }; // THE OPENING LINE'S TOP
 	const { findSpot } = load({ gameInfo, openingDisplay: { hidden: false } });
 	assert.equal(findSpot(boardStartFor(300), 0, 590).maxHeight, 590 - constant("STATUS_HEIGHT")); // TO THE BOARD'S FOOT, NOT 500 - GAP
+});
+
+test("a shown bot keeps the panel GAP above #gameInfo, like \"vs Bob\"", () => {
+	const gameInfo = { getBoundingClientRect: () => ({ left: LEFT, right: LEFT + 320, top: 500 }) }; // THE BOT'S ROW'S TOP
+	const bot = load({ gameInfo, botDisplay: { hidden: false } }).findSpot(boardStartFor(300), 0, 590);
+	const vsBob = load({ gameInfo, opponentDisplay: { hidden: false } }).findSpot(boardStartFor(300), 0, 590);
+	assert.equal(bot.top + bot.maxHeight, 500 - GAP);
+	assert.deepEqual(bot, vsBob);
+});
+
+test("on a phone a shown bot keeps the panel under the board GAP above #gameInfo, like \"vs Bob\"", () => {
+	const phone = () => ({ cw: 390, ch: 900, evalBarShown: false, refresh: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 40, widthGreater: false, portraitBoard: true });
+	const gameInfo = { getBoundingClientRect: () => ({ left: LEFT, right: LEFT + 320, top: 800 }) };
+	const bot = load({ game: phone(), gameInfo, botDisplay: { hidden: false } }).findSpot(boardStartFor(0), 40, 320);
+	const vsBob = load({ game: phone(), gameInfo, opponentDisplay: { hidden: false } }).findSpot(boardStartFor(0), 40, 320);
+	assert.equal(bot.below, true);
+	assert.equal(bot.top + bot.maxHeight, 800 - GAP);
+	assert.deepEqual(bot, vsBob);
+});
+
+test("a hidden bot leaves the panel its whole side", () => {
+	const gameInfo = { getBoundingClientRect: () => ({ left: LEFT, right: LEFT + 320, top: 500 }) };
+	const { findSpot } = load({ gameInfo, botDisplay: { hidden: true } });
+	assert.equal(findSpot(boardStartFor(300), 0, 590).maxHeight, 590 - constant("STATUS_HEIGHT")); // TO THE BOARD'S FOOT, NOT 500 - GAP
+});
+
+test("#botDisplay is looked up at load and #gameInfo's size changes place the panel again: the bot shows after its fetch", () => {
+	assert.match(SOURCE, /^const botDisplay = document\.getElementById\("botDisplay"\);/m);
+	assert.match(SOURCE, /new ResizeObserver\(function \(\) \{ placedFor = null; game\.refresh = true; \}\)\.observe\(gameInfo\);/);
 });
 
 test("findSpot finds no spot for a 259px side and the side spot for 260px", () => {
