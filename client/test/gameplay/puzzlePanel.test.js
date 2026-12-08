@@ -158,6 +158,7 @@ function loadPage({ answers = [], sends = [], gauntletSends = [], actions = [], 
 	const slides = [];
 	const landings = [];
 	const titles = [];
+	const drawn = []; // THE SIDE AT THE BOTTOM EACH TIME drawScreen IS REBUILT
 	const sent = { puzzle: 0, gauntlet: [], actions: [], starts: 0 };
 	let armed = null; // confirmPress's BUTTON ASKING "Are you sure?"
 	const stubs = {
@@ -167,6 +168,7 @@ function loadPage({ answers = [], sends = [], gauntletSends = [], actions = [], 
 			showPosition() { }, playMoveSound() { }, refreshData() { },
 			startSlide: (from, to) => slides.push([from, to]), onReadOnlySlide: (fn) => landings.push(fn),
 		},
+		"../draw/index.js": { handleInitialData: () => drawn.push(game.viewColor) },
 		"../movelist/index.js": { setMoves() { }, setPanelTitle: (name) => titles.push(name) },
 		"../validate/index.js": {
 			getNextPuzzle: async (url, theme) => { asked.push(theme); return answers.shift(); },
@@ -191,7 +193,7 @@ function loadPage({ answers = [], sends = [], gauntletSends = [], actions = [], 
 		if (parent?.filename === FILE && stubs[req]) { return stubs[req]; }
 		return origLoad.call(this, req, parent, ...rest);
 	};
-	try { return { panel: require(FILE), elements: element, asked, slides, landings, titles, game, sent, location }; } finally { Module._load = origLoad; }
+	try { return { panel: require(FILE), elements: element, asked, slides, landings, titles, drawn, game, sent, location }; } finally { Module._load = origLoad; }
 }
 
 /** The page with the opponent's first move landed: the player's turn */
@@ -248,6 +250,21 @@ test("Next puzzle in unlimited loads the next one with focus on the status, and 
 	assert.equal(page.asked.length, 1);
 	assert.equal(nextBtn.hidden, true);
 	assert.equal(global.document.activeElement, page.elements("puzzleStatus"));
+});
+
+test("the next puzzle and a retry draw the board from the side being played, when it changed too", async () => {
+	const white = { status: 200, puzzle: { ...PUZZLE, id: "bbbb", fen: START.replace(" w ", " b "), first: "e7e5" } }; // BLACK MOVES FIRST: THE PLAYER IS WHITE
+	const page = loadPage({ answers: [white], sends: [{ status: 200, correct: true, done: true }] });
+	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
+	page.panel.loadPuzzleBoard();
+	await atPlayersTurn(page);
+	await play(page, "e7", "e5");
+	page.elements("puzzleNext").on.click();
+	await flush();
+	assert.deepEqual(page.drawn, ["w"], "drawScreen is rebuilt for white, the board was drawn for black");
+	page.game.viewColor = "b"; // FLIP BOARD
+	page.elements("puzzleRetry").on.click();
+	assert.deepEqual(page.drawn, ["w", "w"]);
 });
 
 test("the status can take focus", () => {
