@@ -25,6 +25,7 @@ const { imageProgress } = require("./images/index.js"); // How many of the game'
 const { tableBackground } = require("./themes/index.js"); // The theme's table behind the board, over Classic's
 const { handleWindowResize } = require("./layout/index.js");
 const { handleInitialData } = require("./draw/index.js");
+const { setUpBar } = require("./menu/boardBar.js"); // The board pages' bar, a member's or a guest's links, & what the menu keeps beside it
 const { setTakenPieceArr } = require("./draw/taken.js"); // The taken piece trays
 const { drawRestartSlide } = require("./animate/index.js"); // One frame of the pieces sliding home after restart & rematch
 const {
@@ -151,6 +152,11 @@ async function startGame(view) {
 		: game.readOnly ? await loadReadOnly()
 		: game.cardGame ? startCards(await getCardsGame(game.GAME_URL, game.GAME_ID))
 		: await setInitialData() !== false;
+	// In 2D the bar (& under 800px its 4 tabs) holds the pages, the menu keeps only what the tabs have no room for; in 3D there is no bar & the menu keeps them all
+	const narrow = window.matchMedia("(max-width: 799px)");
+	let threeD = false; // The 3D board is on: no bar there, the menu keeps every page
+	const showGoTo = () => setUpBar({ signedIn: !!game.SIGNED_IN, username: game.USERNAME, threeD, narrow: narrow.matches }, document, t);
+	showGoTo(); // A game that couldn't load gets the visitor's bar too
 	if (!loaded) { // Couldn't load: no game to draw or play, only its message (setInitialData) on the table
 		optBtn.style.display = "none"; // Its listener is added below, a reload starts again
 		document.documentElement.classList.remove("loadingPage"); // loadingPage hides the message (play.html)
@@ -247,25 +253,11 @@ async function startGame(view) {
 	document.getElementById("optAnalysis").addEventListener("click", handleLeave);
 	optSettingsBtn.addEventListener("click", handleLeave);
 	const leaderboard = document.getElementById("optLeaderboard");
-	leaderboard.parentElement.hidden = !game.SIGNED_IN;
 	leaderboard.addEventListener("click", handleLeave);
-	// The open menu's tab bar below 800px (siteBar.js boardTabs): the site's phone tabs for a member or a guest
-	const tabBar = document.getElementById("boardTabs");
-	for (const tab of tabBar.querySelectorAll("a")) {
-		if ("member" in tab.dataset) { tab.hidden = !game.SIGNED_IN; }
-		if ("guest" in tab.dataset) { tab.hidden = !!game.SIGNED_IN; }
-		tab.addEventListener("click", handleLeave);
-	}
-	// hidden attributes, not CSS: the menu's keys skip hidden items & its grid counts only what shows. Below 800px Home, & a
-	// guest's Analysis, are in the tab bar
-	const narrow = window.matchMedia("(max-width: 799px)");
-	const inTabs = () => {
-		tabBar.hidden = !narrow.matches;
-		optHomepageBtn.parentElement.hidden = narrow.matches;
-		document.getElementById("optAnalysis").parentElement.hidden = narrow.matches && !game.SIGNED_IN;
-	};
-	inTabs();
-	narrow.addEventListener("change", inTabs);
+	// The board pages' bar (siteBar.js boardBar; css/nav.css hides it in 3D): a member's or a guest's links, each leaving like the menu's
+	for (const link of document.querySelector(".boardBar").querySelectorAll("a")) { link.addEventListener("click", handleLeave); } // Its links are shown for the visitor above (setUpBar)
+	narrow.addEventListener("change", showGoTo);
+	document.addEventListener("boardview", function (e) { threeD = e.detail === VIEWS.THREE_D; showGoTo(); }); // Each time the view is set (menu/index.js setViewWords)
 	// Leaves like Home: a rematch request is cancelled, the socket closed
 	document.getElementById("optReplay").addEventListener("click", handleLeave);
 	document.getElementById("optReview").addEventListener("click", handleLeave); // ITS OWN href, /replay/:gameId?review=1

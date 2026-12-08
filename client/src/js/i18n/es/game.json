@@ -247,6 +247,7 @@
 	"Go": "Analizar",
 	"Depth {depth}": "Profundidad {depth}",
 	"Max depth": "Profundidad máx.",
+	"You vs {name}": "Tú contra {name}",
 	"Play against": "Jugar contra",
 	"You move both sides.": "Mueves los dos bandos.",
 	"{name} replies to each move you make.": "{name} responde a cada jugada que haces.",

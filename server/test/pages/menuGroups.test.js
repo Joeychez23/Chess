@@ -14,16 +14,16 @@ const client = path.join(__dirname, "../../../client");
 const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 const template = require("lodash/template");
-const { siteBar, siteMenuFoot, boardTabs } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
+const { siteBar, siteMenuFoot, boardBar } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
 
 // Each page's build values, read from webpack.config.js's templateParameters so this table can't drift: [signedIn, current]
 const PAGE_PARAMS = Object.fromEntries(require(path.join(client, "webpack.config.js"))({}, { mode: "development" }).plugins
-	.filter((plugin) => plugin.userOptions?.templateParameters?.siteBar && !plugin.userOptions.filename.includes("-signed-in")) // THE BOARD PAGES GET boardTabs, NOT THE SITE BAR
+	.filter((plugin) => plugin.userOptions?.templateParameters?.siteBar && !plugin.userOptions.filename.includes("-signed-in")) // THE BOARD PAGES GET boardBar, NOT THE SITE BAR
 	.map((plugin) => [plugin.userOptions.filename.replace(/\.html$/, ""), [plugin.userOptions.templateParameters.signedIn, plugin.userOptions.templateParameters.current]]));
 /** The page's template rendered as webpack builds it (signedIn defaults to the page's own build) */
 function render(page, signedIn = (PAGE_PARAMS[page] || [false])[0]) {
 	const current = (PAGE_PARAMS[page] || [])[1] ?? null;
-	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, boardTabs, signedIn, current });
+	return template(fs.readFileSync(pageFile(page), "utf8"))({ process, htmlWebpackPlugin: {}, siteBar, siteMenuFoot, boardBar, signedIn, current });
 }
 
 /** The menu's groups: [[label, [every item's words or id]]] */

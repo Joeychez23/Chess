@@ -29,6 +29,7 @@ const { openMenuOn } = require("../../gameplay/menu/index.js"); // THE MENU ON I
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
+const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 
@@ -62,7 +63,7 @@ window.addEventListener("load", async function () {
 	const open = sessionUser ? await getGauntlet(CHESS_URL) : null; // AFTER THE SESSION CHECK: IT MAY HAVE REFRESHED THE SESSION
 	const resume = open?.status == 200 && !open.serverError;
 	const answer = resume && !unlimited ? open : await getNextPuzzle(CHESS_URL, theme, range);
-	if (answer?.status != 200 || answer.serverError) { return refuse(t("No puzzle could be loaded. Try again later."), !!sessionUser); }
+	if (answer?.status != 200 || answer.serverError) { return refuse(t("No puzzle could be loaded. Try again later."), sessionUser); }
 
 	if (answer === open) { preparePuzzle(answer, "gauntlet"); } // BEFORE startGame: IT DRAWS THE PUZZLE AT ONCE
 	else { preparePuzzle(answer, "unlimited", sessionUser ? open || {} : null); } // THE PANEL READS IT: A RESUME LINK, A LOST PUZZLE'S FORFEIT, OR WHY IT COULDN'T BE CHECKED
@@ -89,16 +90,17 @@ window.addEventListener("load", async function () {
  * @description No puzzle (none found, the server down, no answer): the menu with its reason, Home & Logout (Login/Signup for a guest).
  * The board never starts, so startNav() runs the menu button (like the analysis page's refuse)
  * @param  {[string]} title [the menu's title]
- * @param  {[boolean]} signedIn
+ * @param  {[object]} sessionUser [the signed in player, null for a guest]
  */
-function refuse(title, signedIn) {
+function refuse(title, sessionUser) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
+	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
 	showTable();
 	resultDisplay.innerText = title;
 	for (const id of ["optResume", "optSound", "optFlip", "optView", "optTypeMove", "optPgn", "optRestart"]) {
 		document.getElementById(id).parentElement.hidden = true;
 	}
-	if (signedIn) {
+	if (sessionUser) {
 		optExitBtn.textContent = t("Logout");
 		optExitBtn.classList.add("logoutBtn");
 		startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS

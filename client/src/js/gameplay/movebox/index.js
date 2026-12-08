@@ -14,6 +14,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { game, chessInst, validateState, fillTiles } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN, THE SCRATCH BOARD
+const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR: THE BOX NEVER GOES UNDER IT
 const { refreshData } = require("../moves/index.js"); // RESETS THE BOARD TO A SERVER GAME
 const { closeMenu } = require("../menu/index.js"); // A KEY ON TYPE A MOVE CLOSES THE MENU, THE CURSOR GOES IN THE BOX
 const { canLeave, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // LEFT & RIGHT LET GO WITH THE CURSOR AT THAT END
@@ -152,8 +153,8 @@ function fitBox() {
 	if (list.hidden) { return; }
 	const view = window.visualViewport || { offsetTop: 0, height: window.innerHeight };
 	const bottom = view.offsetTop + view.height - VIEW_GAP;
-	if (bottom - list.getBoundingClientRect().top < MIN_LIST_ROOM || box.getBoundingClientRect().top < view.offsetTop) {
-		box.style.top = `${view.offsetTop + BOX_TOP}px`;
+	if (bottom - list.getBoundingClientRect().top < MIN_LIST_ROOM || box.getBoundingClientRect().top < view.offsetTop + barInsets().top) {
+		box.style.top = `${view.offsetTop + barInsets().top + BOX_TOP}px`;
 	}
 	list.style.maxHeight = `${Math.max(bottom - list.getBoundingClientRect().top, 44)}px`; // ONE ROW AT LEAST, IT SCROLLS
 }
@@ -169,7 +170,7 @@ function placeDraggedBox() {
 	const maxLeft = view.offsetLeft + view.width - box.offsetWidth;
 	const maxTop = view.offsetTop + view.height - box.offsetHeight;
 	box.style.left = `${Math.max(view.offsetLeft, Math.min(dragPos.left, maxLeft))}px`;
-	box.style.top = `${Math.max(view.offsetTop, Math.min(dragPos.top, maxTop))}px`;
+	box.style.top = `${Math.max(view.offsetTop + barInsets().top, Math.min(dragPos.top, maxTop))}px`;
 }
 
 /* ---------------------------------------------------------------- */

@@ -45,6 +45,7 @@ export async function showBot(gameUrl, response, named) {
 		if (bot.avatar) { botAvatar.src = `${process.env.CHESS_ASSETS_URL}/${bot.avatar}`; } else { botAvatar.removeAttribute("src"); }
 	}
 	game.bot = bot;
+	require("../menu/endGame.js").setGameTitle(bot.name); // THE MENU'S TITLE: "You vs Ada". REQUIRED HERE: menu REACHES moves, WHICH REACHES THIS FILE
 	botDisplay.hidden = false;
 	return bot;
 }

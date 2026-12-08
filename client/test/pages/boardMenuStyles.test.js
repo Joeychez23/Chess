@@ -72,9 +72,9 @@ test("the menu button sits top left, 44px, under the notch", () => {
 	assert.doesNotMatch(nav + style, /--menu-btn-right/);
 });
 
-test("the open menu covers the screen in a see-through walnut veil", () => {
+test("the open menu covers the screen between the bars in a see-through walnut veil", () => {
 	const veil = body(navRules, `${BOARD} #menuContainer`);
-	assert.match(veil, /inset:\s*0;/);
+	assert.match(veil, /inset:\s*var\(--bar-top, 0px\) 0 var\(--bar-bottom, 0px\);/); // BOTH 0 IN 3D: THE WHOLE SCREEN
 	assert.equal(zIndex(veil), 22);
 	assert.match(veil, /background-color:\s*color-mix\(in srgb, var\(--walnut\) 72%, transparent\)/);
 	assert.match(veil, /(^|\s)backdrop-filter:\s*blur\(3px\) saturate\(0\.85\)/);
@@ -106,8 +106,8 @@ test("offers and the status message stay above the open menu, the clocks below",
 
 test("the panel in the menu is pinned under the tabs, above the home bar", () => {
 	const panel = body(styleRules, "#moveList.inMenu");
-	assert.match(panel, /top:\s*calc\(env\(safe-area-inset-top, 0px\) \+ var\(--menu-head\) \+ var\(--menu-tabs\) \+ 16px\) !important/);
-	assert.match(panel, /bottom:\s*calc\(env\(safe-area-inset-bottom, 0px\) \+ 16px\) !important/);
+	assert.match(panel, /top:\s*calc\(env\(safe-area-inset-top, 0px\) \+ var\(--bar-top, 0px\) \+ var\(--menu-head\) \+ var\(--menu-tabs\) \+ 16px\) !important/); // UNDER THE BOARD PAGES' BAR TOO (0 IN 3D)
+	assert.match(panel, /bottom:\s*calc\(env\(safe-area-inset-bottom, 0px\) \+ var\(--bar-bottom, 0px\) \+ 16px\) !important/); // & ABOVE THE PHONE'S TAB BAR
 	assert.match(panel, /left:\s*calc\(env\(safe-area-inset-left, 0px\) \+ 16px\) !important/);
 	assert.match(panel, /right:\s*calc\(env\(safe-area-inset-right, 0px\) \+ 16px\) !important/);
 	assert.match(panel, /width:\s*auto !important/); // OVER THE INLINE width & max-height movelist SETS BESIDE THE BOARD
@@ -130,7 +130,7 @@ test("the move box no longer follows the button's variables", () => {
 	assert.ok(box.length > 0);
 	assert.deepEqual(box.filter((r) => /var\(--menu-btn-/.test(r.body)).map((r) => r.selector), []);
 	const main = body(styleRules, "#moveBox");
-	assert.match(main, /top:\s*calc\(env\(safe-area-inset-top, ?0px\) \+ 14px\)/);
+	assert.match(main, /top:\s*calc\(env\(safe-area-inset-top, ?0px\) \+ var\(--bar-top, 0px\) \+ 14px\)/); // UNDER THE BOARD PAGES' BAR
 	assert.match(main, /right:\s*calc\(env\(safe-area-inset-right, ?0px\) \+ 16px\)/);
 });
 
@@ -233,7 +233,7 @@ test("only the width picks two to a row or four columns, tabs mode included", ()
 	const fourUp = navRules.filter((r) => /#menuButtonList$/.test(r.selector) && /repeat\(4, minmax\(0, 1fr\)\)/.test(r.body));
 	assert.ok(fourUp.length > 0 && fourUp.every((r) => !/\.tabs/.test(r.selector)), "the four columns don't skip tabs mode");
 	const placed = navRules.filter((r) => /\.menu(Game|Actions|View|End|Nav|Account)$/.test(r.selector) && /grid-area/.test(r.body));
-	assert.equal(placed.length, 6);
+	assert.equal(placed.length, 7);
 	assert.ok(placed.every((r) => !/\.tabs/.test(r.selector)), "each group keeps its column in tabs mode");
 });
 

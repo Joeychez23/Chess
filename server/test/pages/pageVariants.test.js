@@ -12,7 +12,7 @@ const path = require("node:path");
 const express = require("express");
 const testServer = require("../helpers/server.js");
 const { page, player } = testServer;
-const { siteBar, siteMenuFoot, boardTabs } = require("../../../client/src/js/pages/utils/siteBar.js");
+const { siteBar, siteMenuFoot, boardBar } = require("../../../client/src/js/pages/utils/siteBar.js");
 
 describe("each page's site bar values in the webpack config", () => {
 	const plugins = require("../../../client/webpack.config.js")({}, { mode: "development" }).plugins
@@ -45,9 +45,9 @@ describe("each page's site bar values in the webpack config", () => {
 		assert.equal(plugins.some((plugin) => plugin.userOptions.filename == "unsubscribe-signed-in.html"), false);
 	});
 
-	test("the board pages get the board tabs & their current page, no site bar", () => {
+	test("the board pages get their own bar & their current page, not the site bar", () => {
 		const current = { "play.html": null, "analysis.html": "analysis", "puzzles.html": "puzzles" };
-		for (const [filename, page] of Object.entries(current)) { assert.deepEqual(options(filename).templateParameters, { boardTabs, current: page }); }
+		for (const [filename, page] of Object.entries(current)) { assert.deepEqual(options(filename).templateParameters, { boardBar, current: page }); }
 	});
 });
 

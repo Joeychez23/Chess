@@ -11,16 +11,16 @@ const path = require('path');
 const { DefinePlugin } = require('webpack');
 const Dotenv = require('dotenv-webpack');
 const fs = require('fs');
-const { siteBar, siteMenuFoot, boardTabs } = require('./src/js/pages/utils/siteBar.js');
+const { siteBar, siteMenuFoot, boardBar } = require('./src/js/pages/utils/siteBar.js');
 
 // A REGULAR PAGE: THE TEMPLATE PRINTS THE SITE BAR & THE MENU'S FOOT FOR THESE VALUES (AN OBJECT IS MERGED WITH htmlWebpackPlugin & THE OTHER DEFAULTS)
 const sitePage = (template, filename, chunk, signedIn, current = null) => new HtmlWebpackPlugin({
 	template, filename, chunks: [chunk], templateParameters: { siteBar, siteMenuFoot, signedIn, current },
 });
 
-// A BOARD PAGE (play.html): NO SITE BAR, THE OPEN MENU ENDS WITH THE TAB BAR, current MARKS ITS TAB
+// A BOARD PAGE (play.html): ITS OWN BAR (boardBar: HOME'S LOOK, NEVER THE CLASS siteBar; HIDDEN IN 3D), current MARKS ITS LINK
 const boardPage = (filename, chunk, current = null) => new HtmlWebpackPlugin({
-	template: './src/js/pages/play/play.html', filename, chunks: [chunk], templateParameters: { boardTabs, current },
+	template: './src/js/pages/play/play.html', filename, chunks: [chunk], templateParameters: { boardBar, current },
 });
 
 // CHESS_ASSESTS_URL WAS RENAMED: AN OLD client/.env WOULD BUILD EVERY ASSET URL AS "undefined/images/..."

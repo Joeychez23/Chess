@@ -310,12 +310,12 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 /* Board Menu (play.html: Play, Analysis, Puzzles, Replay & Watch) */
 /* ---------------------------------------------------------------- */
 
-/* THE WHOLE SCREEN UNDER A SEE-THROUGH WALNUT VEIL, THE BOARD STAYS READABLE BEHIND IT. play.html HAS NO .siteBar.
- * PHONES & TABS MODE: A TITLE ROW BESIDE THE X, THEN THE TABS (gameplay/menu/tabs.js). UNDER 700PX THE GROUPS ARE TWO TO A ROW.
+/* THE SCREEN BETWEEN THE BOARD BAR & ITS TAB BAR (ALL OF IT IN 3D) UNDER A SEE-THROUGH WALNUT VEIL, THE BOARD STAYS READABLE BEHIND IT.
+ * play.html HAS NO .siteBar. PHONES & TABS MODE: A TITLE ROW (BESIDE THE X IN 3D, AT THE EDGE IN 2D: Board Bar), THEN THE TABS (gameplay/menu/tabs.js). UNDER 700PX THE GROUPS ARE TWO TO A ROW.
  * FROM 700PX, TABS OR NOT: THE GROUPS AS 4 COLUMNS (UNDER A BIG TITLE WITHOUT TABS), THE LEGAL LINKS AT THE FOOT */
 
 body:not(:has(.siteBar)) #menuContainer {
-	inset: 0;
+	inset: var(--bar-top, 0px) 0 var(--bar-bottom, 0px); /* BETWEEN THE BOARD BAR & ITS TAB BAR, THE WHOLE SCREEN IN 3D. THE PADDING CLEARS THE NOTCH & HOME INDICATOR */
 	z-index: 22; /* OVER THE CLOCKS & THE BOARD'S HTML (21 & LOWER), UNDER ITS PANEL (23), THE X (24) & THE OFFERS (25) */
 	gap: 0;
 	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(env(safe-area-inset-bottom, 0px) + 16px) env(safe-area-inset-left, 0px);
@@ -595,6 +595,7 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important:
 	body:not(:has(.siteBar)) #menuContainer .menuEnd { grid-area: 1 / 3 / 4; }
 	body:not(:has(.siteBar)) #menuContainer .menuNav { grid-area: 1 / 4 / 3; }
 	body:not(:has(.siteBar)) #menuContainer .menuAccount { grid-area: 3 / 4; }
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList:not(:has(.menuNav li:not([hidden]):not(.menuGroupName))) .menuAccount { grid-area: 1 / 4 / 4; } /* GO TO EMPTY (2D, 800PX UP, OR A GUEST): ACCOUNT TAKES THE COLUMN'S TOP */
 
 	body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal { /* THE FOOT, UNDER A RULE ACROSS ALL 4 COLUMNS */
 		grid-area: 4 / 1 / 5 / -1;
@@ -617,11 +618,13 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important:
 /* ---------------------------------------------------------------- */
 
 /* EVERY PAGE BUT THE BOARD: A BAR ACROSS THE TOP (MENU BUTTON, WORDMARK, SITE LINKS, ACCOUNT), THE MENU OPENS AS A SIDEBAR FROM THE LEFT
- * & ON A PHONE THE SITE LINKS MOVE TO A TAB BAR AT THE BOTTOM. play.html HAS NO .siteBar, SO EVERYTHING HERE IS SCOPED TO IT */
+ * & ON A PHONE THE SITE LINKS MOVE TO A TAB BAR AT THE BOTTOM. play.html HAS NO .siteBar: ITS .boardBar IN 2D SHARES THE BAR'S LOOK HERE,
+ * THE PAGE-KIND RULES (body:has(.siteBar)) STAY THE SITE PAGES' (Board Bar, BELOW) */
 
-.siteBar {
+.siteBar,
+body:has(.boardBar):not(:has(#board3D)) .boardBar {
 	position: fixed;
-	z-index: 20; /* OVER THE SIDEBAR (19) */
+	z-index: 20; /* OVER THE SIDEBAR (19). THE BOARD BAR'S 23 IS BELOW */
 	top: 0;
 	left: 0;
 	right: 0;
@@ -672,7 +675,8 @@ body:has(.siteBar) .skipLink:focus {
 	outline-offset: 2px;
 }
 
-.siteBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP RIGHT. KEEPS THE 3 LINES TO X */
+.siteBar #optBtn,
+body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP LEFT. KEEPS THE 3 LINES TO X */
 	position: static;
 	flex: none;
 	width: 44px;
@@ -684,7 +688,54 @@ body:has(.siteBar) .skipLink:focus {
 }
 
 @media (hover: hover) {
-	.siteBar #optBtn:hover {
+	.siteBar #optBtn:hover,
+	body:has(.boardBar):not(:has(#board3D)) .boardBar #optBtn:hover {
+		background-color: var(--walnut-3);
+	}
+}
+
+#siteBack { /* BACK, ONLY IN THE INSTALLED APP (backButton.js), BESIDE THE MENU BUTTON */
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: none;
+	border-radius: 12px;
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#siteBack svg {
+	width: 16px;
+	height: 16px;
+	stroke: currentColor;
+	fill: none;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+#siteBack[hidden] {
+	display: none;
+}
+
+#siteBack[aria-disabled="true"] { /* NOWHERE TO GO BACK TO: DIMMED, STILL FOCUSABLE */
+	opacity: 0.35;
+	cursor: default;
+}
+
+#siteBack:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#siteBack:not([aria-disabled="true"]):hover {
 		background-color: var(--walnut-3);
 	}
 }
@@ -745,8 +796,13 @@ body:has(.siteBar) .skipLink:focus {
 	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
 }
 
+body:has(.boardBar):not(:has(#board3D)) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE SERIF, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
+	font-family: inherit;
+}
+
 @media (min-width: 800px) { /* LEADERBOARD HAS ROOM FOR ITS LONG NAME */
-	.siteBar .tabShort {
+	.siteBar .tabShort,
+	body:has(.boardBar):not(:has(#board3D)) .boardBar .tabShort {
 		display: none;
 	}
 }
@@ -892,7 +948,7 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 }
 
-/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM (THE WIDE BAR NEEDS ABOUT 715PX, 745PX IN SPANISH) */
+/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM, THE BOARD BAR'S TOO (THE WIDE BAR NEEDS ABOUT 715PX, 745PX IN SPANISH) */
 @media (max-width: 799px) {
 	.siteLinks {
 		position: fixed;
@@ -910,7 +966,8 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 
 	.siteBar .tabLong,
-	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow), 4 TABS STAY */
+	body:has(.boardBar):not(:has(#board3D)) .boardBar .tabLong,
+	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow) OR THE BOARD MENU'S "More", 4 TABS STAY */
 		display: none;
 	}
 
@@ -957,25 +1014,57 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	}
 }
 
-/* THE BOARD PAGES' TAB BAR (siteBar.js boardTabs): NO SITE BAR THERE, SO BELOW 800PX THE OPEN MENU ENDS WITH THE PHONE TAB BAR ABOVE
- * (.siteLinks). gameplay/index.js UNHIDES IT ONLY BELOW 800PX. STICKY, NOT FIXED: THE MENU'S backdrop-filter WOULD SCROLL A FIXED BAR AWAY */
-#boardTabs {
-	position: sticky;
-	flex: none;
-	margin: auto calc(-1 * env(safe-area-inset-right, 0px)) 0 calc(-1 * env(safe-area-inset-left, 0px)); /* AT THE FOOT EVEN WHEN THE GROUPS ARE SHORT, EDGE TO EDGE */
+/* ---------------------------------------------------------------- */
+/* Board Bar (play.html) */
+/* ---------------------------------------------------------------- */
+
+/* THE BOARD PAGES' BAR (siteBar.js boardBar): THE SITE BAR'S LOOK IN 2D (ITS RULES ABOVE LIST IT), BELOW 800PX ITS LINKS ARE THE TAB BAR.
+ * NOT .siteBar: THAT CLASS TELLS A SITE PAGE FROM A BOARD PAGE. IN 3D (#board3D) ONLY THE MENU BUTTON SHOWS, AS IT ALWAYS HAS */
+
+body:has(.boardBar) { /* THE BARS' HEIGHTS UNDER THE NOTCH & ABOVE THE HOME INDICATOR, FOR THE MENU (ABOVE), style.css & THE LAYOUT */
+	--bar-top: 56px;
+	--bar-bottom: 0px;
 }
 
-#boardTabs[hidden],
-#boardTabs a[hidden] { /* .siteLinks SETS display: THE BAR BELOW 800PX ONLY, A MEMBER'S OR A GUEST'S TABS (gameplay/index.js) */
+@media (max-width: 799px) {
+	body:has(.boardBar) { /* THE TAB BAR & ITS 1PX BORDER */
+		--bar-bottom: 57px;
+	}
+}
+
+body:has(.boardBar):has(#board3D) { /* 3D: NO BAR. AFTER THE TWO ABOVE */
+	--bar-top: 0px;
+	--bar-bottom: 0px;
+}
+
+body:has(#board3D) .boardBar { /* THE MENU BUTTON KEEPS ITS FIXED PLACE TOP LEFT */
+	display: contents;
+}
+
+body:has(#board3D) .boardBar > :not(#optBtn) {
 	display: none;
 }
 
-body:not(:has(.siteBar)) #menuContainer:has(> #boardTabs:not([hidden])) { /* THE BAR CLEARS THE HOME INDICATOR ITSELF */
-	padding-bottom: 0;
+body:has(.boardBar):not(:has(#board3D)) .boardBar,
+body:has(.boardBar):not(:has(#board3D)) #boardTabs { /* OVER THE OPEN MENU (22), UNDER THE OFFERS (25) */
+	z-index: 23;
 }
 
-body:has(#boardTabs:not([hidden])) #moveList.inMenu { /* THE PANEL TAB: ABOVE THE BAR (56PX + ITS 1PX BORDER) */
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 57px + 16px) !important;
+.boardBar [hidden] { /* A MEMBER'S OR A GUEST'S LINKS (gameplay/index.js): OUT-RANKS .siteLinks a & .siteAccount a, WHICH SET display */
+	display: none;
+}
+
+/* THE X IS UP IN THE BAR, SO THE MENU'S TITLE STARTS AT THE EDGE (FROM 700PX WITHOUT TABS IT ALREADY SITS ON THE COLUMNS' EDGE) */
+body:has(.boardBar):not(:has(#board3D)) #menuContainer.tabs #resultDisplay {
+	padding-left: 20px;
+}
+
+@media (max-width: 699px) {
+	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #resultDisplay,
+	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #resultReason,
+	body:has(.boardBar):not(:has(#board3D)) #menuContainer:not(.tabs) #ratingDisplay {
+		padding-left: 20px;
+	}
 }
 
 /* ---------------------------------------------------------------- */

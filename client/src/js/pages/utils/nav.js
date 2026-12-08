@@ -18,6 +18,7 @@
 
 import { disarmConfirm } from "./confirm.js"; // The question goes away when the menu closes
 import { fillThenGo, isBusy } from "./menuItem.js"; // The fill on links that leave the page
+import { startBackButton } from "./backButton.js"; // The installed app's Back button in the bar: no browser back button there
 
 const MOVE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"]; // The keys that move between the items
 const SIDE_KEYS = ["ArrowLeft", "ArrowRight"]; // The keys that move between the page's elements
@@ -124,6 +125,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	}
 
 	function addListeners() {
+		startBackButton(); // THE INSTALLED APP'S BACK BUTTON IN THE BAR, ON EVERY PAGE WITH A MENU (backButton.js). NOTHING WITHOUT THE BUTTON
 		// Capture on the window: before the game's & the 3D monitor's own keys
 		if (!deleteKeyOn && typeof window != "undefined" && window.addEventListener) {
 			window.addEventListener("keydown", deleteAsEscape, true);

@@ -14,12 +14,24 @@ const { setUnavailable, setFill, stopFill, isBusy, fillThenGo } = require("../..
 const { monitorState3D } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE GAME ENDED, SHARED WITH HOME'S FINISHED GAMES
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { gameTitle } = require("./boardBar.js"); // THE MENU'S TITLE WHILE A GAME IS GOING
 const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 const { startChat, stopChat } = require("../chat/index.js"); // A REMATCH'S CHAT IS THE NEW GAME'S (chat/index.js IMPORTS menu/index.js, NOT require: THIS LOADS IT MID-CYCLE)
 import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
 import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
 
-export const resultDisplay = document.getElementById("resultDisplay"); // MENU TITLE ("Chess" OR THE RESULT)
+export const resultDisplay = document.getElementById("resultDisplay"); // MENU TITLE (WHO IS PLAYING, "Chess" OR THE RESULT)
+let titleName = ""; // THE OPPONENT'S NAME FOR THE MENU'S TITLE WHILE A GAME IS GOING
+
+/**
+ * @description The menu's title while a game is going: "You vs Ada" (the bot's name, bots/say.js) or "You vs Bob" (a friend,
+ * pages/play). A finished game keeps its result, a board that only shows a game its own title
+ * @param  {[string]} name [the opponent's name]
+ */
+export function setGameTitle(name) {
+	titleName = name || "";
+	if (!game.gameOver && !game.readOnly) { resultDisplay.innerText = gameTitle(titleName, t); } // innerText, THE NAME IS NEVER READ AS HTML
+}
 export const resultReason = document.getElementById("resultReason"); // THE LINE UNDER THE RESULT, HOW THE GAME ENDED
 export const resultAnnouncement = document.getElementById("resultAnnouncement"); // SCREEN READERS ARE TOLD THE RESULT HERE
 const optCancelRematchBtn = document.getElementById("optCancelRematch"); // MENU: CANCEL, WHILE A REMATCH REQUEST WAITS
@@ -121,7 +133,7 @@ export async function loadNewBoard(fromPieces, loaded) {
 	optReplayBtn.parentElement.hidden = true; // ONLY ONCE THE NEW GAME IS OVER
 	optReviewBtn.parentElement.hidden = true;
 	placeEndGroup(false);
-	resultDisplay.innerText = "Chess"
+	resultDisplay.innerText = gameTitle(titleName, t); // WHO IS PLAYING, "Chess" WITHOUT A NAME (THE BAR'S WORDMARK ALREADY SAYS IT)
 	resultReason.hidden = true;
 	resultAnnouncement.textContent = "";
 	await refreshData(game.response);
