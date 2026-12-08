@@ -50,12 +50,10 @@ test("anyone's profile shows the featured card, only your own lists recent gaunt
 const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/profile.html"), "utf8");
 const tag = (id) => new RegExp(`<[^>]*\\bid="${id}"[^>]*>`).exec(html)?.[0];
 
-test("the featured gauntlet and recent gauntlets boxes start hidden", () => {
-	assert.match(tag("gauntletBox") || "", /\bhidden\b/);
-	assert.match(tag("recentGauntletsBox") || "", /\bhidden\b/);
-	const recent = html.slice(html.indexOf('id="recentGauntletsBox"'));
-	const next = recent.search(/class="box[ "]/); // THE NEXT BOX STARTS HERE
-	const inside = next === -1 ? recent : recent.slice(0, next);
+test("the gauntlets box, the featured card and your list start hidden", () => {
+	for (const id of ["gauntletsBox", "featuredWrap", "recentGauntlets"]) { assert.match(tag(id) || "", /\bhidden\b/, id); }
+	const recent = html.slice(html.indexOf('id="recentGauntlets"'));
+	const inside = recent.slice(0, recent.indexOf("</div>"));
 	assert.match(inside, /id="gauntletList"/);
 	assert.match(inside, /id="noGauntlets"/);
 });
@@ -64,9 +62,9 @@ test("the puzzle rating line is gone", () => {
 	assert.ok(!html.includes("profilePuzzleRating"));
 });
 
-test("Rating history comes before Recent gauntlets, so Record and the chart share a row while Recent gauntlets takes the full width", () => {
-	assert.ok(html.indexOf('id="historyBox"') < html.indexOf('id="recentGauntletsBox"'));
+test("Record and the chart come before the gauntlets box", () => {
 	assert.ok(html.indexOf('id="recordBox"') < html.indexOf('id="historyBox"'));
+	assert.ok(html.indexOf('id="historyBox"') < html.indexOf('id="gauntletsBox"'));
 });
 
 const css = fs.readFileSync(path.join(__dirname, "../../src/css/profile.css"), "utf8");

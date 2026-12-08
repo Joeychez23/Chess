@@ -10,8 +10,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const client = path.join(__dirname, "../../../client");
-// Each page's .html sits in its page folder (signup with login, privacy and terms with legal)
-const PAGE_FOLDERS = { signup: "login", privacy: "legal", terms: "legal", licenses: "legal" };
+// Each page's .html sits in its page folder (privacy and terms with legal; /signup is login.html)
+const PAGE_FOLDERS = { privacy: "legal", terms: "legal", licenses: "legal" };
 const pageFile = (page) => path.join(client, "src/js/pages", PAGE_FOLDERS[page] || page, `${page}.html`);
 const template = require("lodash/template");
 const { siteBar, siteMenuFoot, boardBar } = require(path.join(client, "src/js/pages/utils/siteBar.js"));
@@ -101,11 +101,6 @@ describe("the menus' groups", () => {
 			["Legal", ["Privacy", "Terms", "Licenses"]],
 			HELP,
 		],
-		signup: [
-			["Settings", []],
-			["Legal", ["Privacy", "Terms", "Licenses"]],
-			HELP,
-		],
 		privacy: [
 			["Settings", []],
 			["Legal", ["Terms", "Licenses"]],
@@ -174,7 +169,7 @@ describe("the regular pages' generated site bar", () => {
 			const raw = fs.readFileSync(pageFile(page), "utf8");
 			assert.match(raw, /<body id="body">\n\t<%= siteBar\(\{ signedIn, current \}\) %>\n\t<nav id="menuContainer"/);
 			assert.doesNotMatch(raw, /<header/);
-			assert.match(raw, /<main class="page" id="content">/);
+			assert.match(raw, /<main class="page( \w+)*" id="content">/); // A PAGE MAY ADD ITS OWN CLASS (SETTINGS: settingsPage)
 			assert.match(raw, /<ul role="group" aria-label="Legal" class="menuLegal">/);
 			assert.match(raw, /\t\t\t<%= siteMenuFoot\(\{ signedIn \}\) %>\n\t\t<\/div>\n\t<\/nav>/);
 			assert.doesNotMatch(raw, /href="\/settings">Settings</); // SETTINGS IS IN THE BAR NOW
@@ -225,7 +220,7 @@ describe("the menus' labels & link types", () => {
 		for (const id of ["optReplay", "optReview"]) { assert.match(wiring, new RegExp(`getElementById\\("${id}"\\)\\.addEventListener\\("click", handleLeave\\)`), id); }
 	});
 
-	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", signup: "Login/Signup", privacy: "Privacy", terms: "Terms" };
+	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", privacy: "Privacy", terms: "Terms" };
 	for (const [page, title] of Object.entries(titles)) {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);

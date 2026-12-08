@@ -125,9 +125,8 @@
 		<p id="openingDisplay" hidden></p> <!-- "B90 Sicilian Defense: Najdorf Variation" (gameplay/movelist/index.js) -->
 		<p id="opponentDisplay" hidden></p> <!-- FRIEND GAMES: "vs Bob" (pages/play/index.js) -->
 		<p id="watcherDisplay" hidden></p> <!-- FRIEND GAMES: "3 watching", HIDDEN AT NONE (gameplay/menu/index.js) -->
-		<div id="botDisplay" hidden> <!-- AI GAMES: THE BOT'S AVATAR, NAME & LINES (gameplay/bots/say.js, #76) -->
-			<p id="botLine" aria-live="polite"></p>
-			<div id="botTag"><img id="botAvatar" alt="" width="40" height="40"><span id="botInitial" aria-hidden="true" hidden></span><span id="botName"></span></div>
+		<div id="botDisplay" hidden> <!-- AI GAMES: THE BOT'S AVATAR, NAME & LINES (gameplay/bots/say.js, #76). ITS LINE SHOWS INSIDE THE TAG, THE ROW NEVER GROWS INTO THE PANEL ABOVE -->
+			<div id="botTag"><img id="botAvatar" alt="" width="40" height="40"><span id="botInitial" aria-hidden="true" hidden></span><span id="botWords"><span id="botName"></span><span id="botLine" aria-live="polite"></span></span></div>
 		</div>
 	</div>
 

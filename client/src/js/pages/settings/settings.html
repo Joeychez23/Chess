@@ -48,130 +48,173 @@
 		</div>
 	</nav>
 
-	<main class="page" id="content">
-		<section class="hero heroPlain">
-			<div class="heroText">
-				<p class="spec" id="signedInAs">Signed in</p>
-				<h1 class="title" id="settingsTitle">Settings</h1>
-				<p class="lead" id="settingsLead">Your username, your account, the start settings Home begins with, your notifications, and your data.</p>
+	<main class="page settingsPage" id="content"> <!-- SETTINGS: GROUPS THAT FOLD (details) BESIDE "YOUR TABLE", A PREVIEW OF WHAT THEY DO. EVERYTHING SAVES ON CHANGE BUT THE USERNAME (pages/settings/index.js) -->
+		<div class="settingsMain">
+			<div class="settingsTop"> <!-- A div, NOT A header ELEMENT: THE SITE BAR IS THE PAGE'S ONLY ONE (menuGroups.test.js) -->
+				<div class="titleRow">
+					<h1 class="title" id="settingsTitle">Settings</h1>
+					<figure class="titlePreview" aria-hidden="true"> <!-- UNDER 1024PX: A SMALL "YOUR TABLE" BESIDE THE TITLE, ON THE BAIZE, SCROLLING AWAY WITH IT (preview.js). THE GROUPS SAY THE SAME, SO SCREEN READERS SKIP IT -->
+						<canvas id="titleBoard" width="168" height="138"></canvas> <!-- 84PX SHOWN, SHARP AT 2X -->
+						<figcaption id="titleTheme">Classic</figcaption>
+					</figure>
+				</div>
+				<p class="lead" id="settingsLead">Changes save as you make them; the table shows what they do.</p> <!-- index.js PUTS THE EMAIL IN: "Signed in as {email}. ..." -->
 			</div>
-		</section>
 
-		<section class="boxes" aria-label="Settings">
-			<div class="box boxBaize" id="usernameBox">
-				<div class="boxHead"><h2 class="label">Username</h2><span class="spec">No. 01</span></div>
-				<p class="boxText">The name friends see on your invites and games. 3 to 20 letters, numbers, _ or -, and nobody else can have it.</p>
-				<form id="usernameForm" class="boxBottom">
-					<div class="field fieldStack">
-						<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" id="usernameInput" placeholder="Username" aria-label="Username">
-						<button class="btn btnCream" id="saveUsername" type="submit">Save</button>
+			<details class="group" id="boardGroup" open>
+				<summary><h2 class="groupTitle">Board</h2><span class="groupSum" id="boardSum"></span></summary>
+				<div class="groupRows">
+					<fieldset class="field" id="themeField">
+						<legend class="label">Theme</legend>
+						<p class="note">Every board on the site, in 2D and 3D. It recolours the whole site too.</p>
+						<div class="themeTiles" id="themeTiles"></div> <!-- ONE RADIO TILE PER THEME, name="theme", FROM THEMES (index.js) -->
+						<p class="saveNote" id="themeNote" role="status"></p>
+					</fieldset>
+					<fieldset class="field" id="statusField">
+						<legend class="label">Piece statuses</legend>
+						<p class="note">Chess Cards: effects on the piece, or badges beside it. You can also switch it from the game's menu.</p>
+						<div class="seg">
+							<label><input type="radio" name="status_display" value="effects" checked><span>Effects</span></label>
+							<label><input type="radio" name="status_display" value="badges"><span>Badges</span></label>
+						</div>
+						<p class="saveNote" id="uxNote" role="status"></p>
+					</fieldset>
+				</div>
+			</details>
+
+			<details class="group" id="playGroup" open>
+				<summary><h2 class="groupTitle">Play</h2><span class="groupSum" id="playSum"></span></summary>
+				<div class="groupRows">
+					<div class="field" id="aiLevelField">
+						<label class="label" for="aiLevel">Default bot</label>
+						<p class="note">Where Home's Play the AI starts. You can still change it for each game.</p>
+						<select id="aiLevel"></select>
+						<p class="saveNote" id="aiLevelNote" role="status"></p>
 					</div>
-					<p class="spec note" id="usernameNote" role="status"></p>
-				</form>
-			</div>
-			<div class="box boxWalnut" id="accountBox">
-				<div class="boxHead"><h2 class="label">Account</h2><span class="spec">No. 02</span></div>
-				<p class="boxText">You sign in with <span id="accountEmail">your email</span>. Signed in games are kept on your account.</p>
-				<p class="spec" id="gamesFinished">Games finished // 0</p>
-				<div class="actions boxBottom">
-					<button class="btn btnLine logoutBtn" type="button">Sign out</button>
+					<fieldset class="field" id="aiColorField">
+						<legend class="label">Your colour vs the AI</legend>
+						<div class="seg">
+							<label><input type="radio" name="ai_color" value="alternate" checked><span>Alternate</span></label>
+							<label><input type="radio" name="ai_color" value="random"><span>Random</span></label>
+							<label><input type="radio" name="ai_color" value="w"><span>White</span></label>
+							<label><input type="radio" name="ai_color" value="b"><span>Black</span></label>
+						</div>
+						<p class="saveNote" id="aiColorNote" role="status"></p>
+					</fieldset>
+					<fieldset class="field" id="friendColorField">
+						<legend class="label">Your colour vs a friend</legend>
+						<div class="seg">
+							<label><input type="radio" name="friend_color" value="alternate" checked><span>Alternate</span></label>
+							<label><input type="radio" name="friend_color" value="random"><span>Random</span></label>
+							<label><input type="radio" name="friend_color" value="w"><span>White</span></label>
+							<label><input type="radio" name="friend_color" value="b"><span>Black</span></label>
+						</div>
+						<p class="saveNote" id="friendColorNote" role="status"></p>
+					</fieldset>
+					<fieldset class="field" id="chatField">
+						<legend class="label">Chat in friend games</legend>
+						<p class="note">Quick messages: Good luck, Good game and a few more.</p>
+						<div class="seg">
+							<label><input type="radio" name="chat" value="on" checked><span>On</span></label>
+							<label><input type="radio" name="chat" value="quick"><span>Quick messages</span></label>
+							<label><input type="radio" name="chat" value="off"><span>Off</span></label>
+						</div>
+						<p class="saveNote" id="chatSettingNote" role="status"></p>
+					</fieldset>
 				</div>
-			</div>
-			<div class="box boxWalnut" id="startBox">
-				<div class="boxHead"><h2 class="label">Default start settings</h2><span class="spec">No. 03</span></div>
-				<p class="boxText">What Home's Play the AI and Play a friend start on. You can still change them for each game.</p>
-				<div class="field fieldStack boxBottom">
-					<select id="aiLevel" aria-label="AI level"></select>
-					<select id="aiColor" aria-label="Your color against the AI">
-						<option value="alternate" selected>Vs the AI: Alternate colors</option>
-						<option value="random">Vs the AI: Random color</option>
-						<option value="w">Vs the AI: Play white</option>
-						<option value="b">Vs the AI: Play black</option>
-					</select>
-					<select id="friendColor" aria-label="Your color against a friend">
-						<option value="alternate" selected>Vs a friend: Alternate colors</option>
-						<option value="random">Vs a friend: Random color</option>
-						<option value="w">Vs a friend: Play white</option>
-						<option value="b">Vs a friend: Play black</option>
-					</select>
-					<button class="btn btnCream" id="saveSettings" type="button">Save</button>
+			</details>
+
+			<details class="group" id="notifyGroup" open>
+				<summary><h2 class="groupTitle">Notifications</h2><span class="groupSum" id="notifySum"></span></summary>
+				<div class="groupRows" id="notifyBox">
+					<div class="field">
+						<p class="note">Friend games only: when it's your move, when a friend invites you, and when your move's deadline is close.</p>
+						<table class="notifyTable">
+							<thead><tr><th scope="col">Event</th><th scope="col">Email</th><th scope="col">Push</th></tr></thead>
+							<tbody>
+								<tr><th scope="row">Your turn</th><td><input type="checkbox" data-field="email_turn" aria-label="Email when it's your turn"></td><td><input type="checkbox" data-field="push_turn" aria-label="Push when it's your turn" checked></td></tr>
+								<tr><th scope="row">Invites</th><td><input type="checkbox" data-field="email_invite" aria-label="Email when a friend invites you"></td><td><input type="checkbox" data-field="push_invite" aria-label="Push when a friend invites you" checked></td></tr>
+								<tr><th scope="row">Deadlines</th><td><input type="checkbox" data-field="email_deadline" aria-label="Email when your move's deadline is close"></td><td><input type="checkbox" data-field="push_deadline" aria-label="Push when your move's deadline is close" checked></td></tr>
+							</tbody>
+						</table>
+						<p class="saveNote" id="notifySettingNote" role="status"></p>
+						<p class="note" id="notifyEmail">Email goes to the address you sign in with; it must be verified.</p>
+					</div>
+					<div class="field" id="notifyDevice" hidden>
+						<p class="note" id="notifyDeviceText" hidden></p>
+						<button class="btn btnLine" id="notifyDeviceBtn" type="button" hidden>Turn on notifications on this device</button>
+						<p class="saveNote" id="notifyDeviceNote" role="status"></p>
+					</div>
 				</div>
-				<p class="spec note" id="settingsNote" role="status"></p>
-			</div>
-			<div class="box boxBaize" id="uxBox">
-				<div class="boxHead"><h2 class="label">User Experience</h2><span class="spec">No. 04</span></div>
-				<p class="boxText">How Chess Cards shows a piece's statuses: as effects on the piece, or as badges beside it. You can also switch it from the game's menu.</p>
-				<p class="boxText">Chat in friend games: on, quick messages only (Good luck, Good game...), or off. It saves as soon as you pick.</p>
-				<div class="field fieldStack boxBottom">
-					<select id="statusDisplay" aria-label="Status display">
-						<option value="effects" selected>Status display: Effects</option>
-						<option value="badges">Status display: Badges</option>
-					</select>
-					<button class="btn btnCream" id="saveUx" type="button">Save</button>
+			</details>
+
+			<details class="group" id="accountGroup" open>
+				<summary><h2 class="groupTitle">Account</h2><span class="groupSum" id="accountSum"></span></summary>
+				<div class="groupRows">
+					<form class="field" id="usernameForm">
+						<label class="label" for="usernameInput">Username</label>
+						<p class="note">The name friends see on your invites and games. 3 to 20 letters, numbers, _ or -, and nobody else can have it.</p>
+						<div class="inline">
+							<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" id="usernameInput" placeholder="Username">
+							<button class="btn btnCream" id="saveUsername" type="submit">Save</button>
+						</div>
+						<p class="saveNote" id="usernameNote" role="status"></p>
+					</form>
+					<div class="field" id="accountField">
+						<h3 class="label">Signed in</h3>
+						<p class="note"><span id="accountEmail">your email</span> · <span id="gamesFinished">Games finished // 0</span></p>
+						<button class="btn btnLine logoutBtn" type="button">Sign out</button>
+					</div>
 				</div>
-				<p class="spec note" id="uxNote" role="status"></p>
-				<div class="field fieldStack">
-					<select id="chatSetting" aria-label="Chat">
-						<option value="on" selected>Chat: On</option>
-						<option value="quick">Chat: Quick messages only</option>
-						<option value="off">Chat: Off</option>
-					</select>
+			</details>
+
+			<details class="group" id="peopleGroup" open>
+				<summary><h2 class="groupTitle">People &amp; data</h2><span class="groupSum" id="peopleSum"></span></summary>
+				<div class="groupRows linkRows">
+					<div class="linkRow">
+						<div><h3 class="label">Friends</h3><p class="note">Add friends, answer their requests and challenge them.</p></div>
+						<a class="btn btnLine" href="/friends">Open Friends</a>
+					</div>
+					<div class="linkRow" id="blockedBox">
+						<div>
+							<h3 class="label">Blocked players</h3>
+							<p class="note">They can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.</p>
+							<p class="note" id="noBlocked">Loading...</p>
+							<ul id="blockedList" class="blockedList" aria-label="Blocked players"></ul>
+							<p class="saveNote" id="blockedNote" role="status"></p>
+						</div>
+					</div>
+					<div class="linkRow">
+						<div><h3 class="label">Closed games</h3><p class="note">Your finished games are listed on Home. Open one there to replay it move by move.</p></div>
+						<a class="btn btnLine" href="/">Open Home</a>
+					</div>
+					<div class="linkRow" id="deleteBox">
+						<div>
+							<h3 class="label">Delete my account</h3>
+							<p class="note">Deletes your sign in, forfeits your open games, cancels and declines your invites, removes you from your friends' lists, deletes your game lists, settings and rating, frees your username, and signs you out. Finished friend games stay for your opponents, with your name replaced by "Deleted player". This can't be undone.</p>
+							<p class="saveNote" id="deleteNote" role="status"></p>
+						</div>
+						<button class="btn btnLine" id="deleteData" type="button">Delete my account</button>
+					</div>
 				</div>
-				<p class="spec note" id="chatSettingNote" role="status"></p>
-			</div>
-			<div class="box boxMaple" id="themeBox">
-				<div class="boxHead"><h2 class="label">Theme</h2><span class="spec">No. 05</span></div>
-				<p class="boxText">Board and pieces: how every board on the site looks, in 2D and 3D. It saves as soon as you pick.</p>
-				<div class="field fieldStack">
-					<select id="themeSelect" aria-label="Board and pieces"></select>
-				</div>
-				<figure class="themePreview" id="themePreview" aria-hidden="true"><canvas></canvas></figure>
-				<p class="spec note" id="themeNote" role="status"></p>
-			</div>
-			<div class="box boxWalnut" id="notifyBox">
-				<div class="boxHead"><h2 class="label">Notifications</h2><span class="spec">No. 06</span></div>
-				<p class="boxText">Friend games only: when it's your move, when a friend invites you, and when your move's deadline is close. Each one saves as soon as you tick it.</p>
-				<table class="notifyTable">
-					<thead><tr><th scope="col">Event</th><th scope="col">Email</th><th scope="col">Push</th></tr></thead>
-					<tbody>
-						<tr><th scope="row">Your turn</th><td><input type="checkbox" data-field="email_turn" aria-label="Email when it's your turn"></td><td><input type="checkbox" data-field="push_turn" aria-label="Push when it's your turn" checked></td></tr>
-						<tr><th scope="row">Invites</th><td><input type="checkbox" data-field="email_invite" aria-label="Email when a friend invites you"></td><td><input type="checkbox" data-field="push_invite" aria-label="Push when a friend invites you" checked></td></tr>
-						<tr><th scope="row">Deadlines</th><td><input type="checkbox" data-field="email_deadline" aria-label="Email when your move's deadline is close"></td><td><input type="checkbox" data-field="push_deadline" aria-label="Push when your move's deadline is close" checked></td></tr>
-					</tbody>
-				</table>
-				<p class="spec note" id="notifySettingNote" role="status"></p>
-				<p class="boxText" id="notifyEmail">Email goes to the address you sign in with; it must be verified.</p>
-				<div class="actions boxBottom" id="notifyDevice" hidden>
-					<p class="boxText" id="notifyDeviceText" hidden></p>
-					<button class="btn btnLine" id="notifyDeviceBtn" type="button" hidden>Turn on notifications on this device</button>
-				</div>
-				<p class="spec note" id="notifyDeviceNote" role="status"></p>
-			</div>
-			<div class="box boxMaple" id="friendsBox">
-				<div class="boxHead"><h2 class="label">Friends</h2><span class="spec">No. 07</span></div>
-				<p class="boxText">Add friends, answer their requests and challenge them on the Friends page.</p>
-				<a class="btn btnLine boxBottom" href="/friends">Go to Friends</a>
-			</div>
-			<div class="box boxBaize" id="blockedBox">
-				<div class="boxHead"><h2 class="label">Blocked players</h2><span class="spec">No. 08</span></div>
-				<p class="boxText">Players you blocked can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.</p>
-				<p id="noBlocked">Loading...</p>
-				<ul id="blockedList" class="blockedList" aria-label="Blocked players"></ul>
-				<p class="spec note" id="blockedNote" role="status"></p>
-			</div>
-			<div class="box boxMaple" id="closedBox">
-				<div class="boxHead"><h2 class="label">Closed games</h2><span class="spec">No. 09</span></div>
-				<p class="boxText">Your finished games are listed on Home. Open one there to replay it move by move.</p>
-			</div>
-			<div class="box boxWalnut" id="deleteBox">
-				<div class="boxHead"><h2 class="label">Delete my account</h2><span class="spec">No. 10</span></div>
-				<p class="boxText">Deletes your sign in, forfeits your open games, cancels and declines your invites, removes you from your friends' lists, deletes your game lists, settings and rating, frees your username, and signs you out. Finished friend games stay for your opponents, with your name replaced by "Deleted player". This can't be undone.</p>
-				<div class="actions boxBottom">
-					<button class="btn btnLine" id="deleteData" type="button">Delete my account</button>
-				</div>
-				<p class="spec note" id="deleteNote" role="status"></p>
-			</div>
-		</section>
+			</details>
+		</div>
+
+		<aside class="tablePreview" id="tablePreview" aria-labelledby="tableTitle"> <!-- 1024PX & UP: STICKY BESIDE THE GROUPS (preview.js) -->
+			<h2 class="groupTitle" id="tableTitle">Your table</h2>
+			<figure class="tableBoard">
+				<div id="themePreview" aria-hidden="true"><canvas></canvas></div> <!-- THE START POSITION IN THE THEME (preview.js drawTable) -->
+				<figcaption id="previewTheme">Classic</figcaption>
+			</figure>
+			<dl class="tableFacts">
+				<dt>Home's bot</dt><dd><span class="botChip"><img id="previewBotAvatar" alt="" width="24" height="24" hidden><span id="previewBotInitial" aria-hidden="true"></span><span id="previewBot"></span></span></dd>
+				<dt>You vs the AI</dt><dd id="previewAiColor">Alternate</dd>
+				<dt>You vs a friend</dt><dd id="previewFriendColor">Alternate</dd>
+				<dt>Chat</dt><dd id="previewChat">On</dd>
+				<dt>Piece statuses</dt><dd id="previewStatus">Effects</dd>
+			</dl>
+			<p class="note">Every game can still change these at its start.</p>
+		</aside>
 	</main>
 </body>
 

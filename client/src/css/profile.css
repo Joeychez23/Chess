@@ -1,15 +1,424 @@
 /*
  *  profile.css  --  chess frontend
  *	Profile & Leaderboard Pages (/u/:username, /leaderboard)
- *	Only what home.css can't do: a finished game that isn't a link (its opponent's name can be), the rating chart & a long name in the title.
+ *	Only what home.css can't do: the name beside the rating, the record's bars, the chart's scale, dot & tip, the result marks & walnut game rows,
+ *	the gauntlets box, a finished game that isn't a link (its opponent's name can be) & a long name in the title.
  *	Colors are nav.css's variables, no new ones
  *
  */
+
+/* ---------------------------------------------------------------- */
+/* The Head: the name & what you can do, the rating beside them */
+/* ---------------------------------------------------------------- */
+
+.profileHead {
+	display: grid;
+	gap: 22px;
+	padding-bottom: 28px;
+	margin-bottom: 28px;
+	border-bottom: 1px solid var(--line);
+}
+
+.profileWho {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 14px;
+	min-width: 0; /* A LONG NAME WRAPS INSIDE ITS COLUMN */
+}
 
 .profileTitle {
 	max-width: 100%;
 	overflow-wrap: anywhere; /* A 20 LETTER NAME NEVER WIDENS THE PAGE ON A PHONE */
 }
+
+.profileRating {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr); /* A PHONE: THE NUMBER, CAPTION & TREND BESIDE IT */
+	align-items: baseline;
+	column-gap: 14px;
+	row-gap: 6px;
+}
+
+.profileRating[hidden] { display: none; }
+
+.ratingNumber {
+	grid-row: span 2;
+	font-family: var(--font-mono);
+	font-size: clamp(56px, 7vw, 84px);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.04em;
+	line-height: 0.9;
+	color: var(--maple-2);
+}
+
+.profileRating .spec { color: var(--maple); }
+
+.ratingTrend {
+	font-family: var(--font-mono);
+	font-size: 13px;
+	color: var(--maple);
+}
+
+.ratingTrend b { /* THE CHANGE: GOLD MARKS IT, THE SIGN SAYS WHICH WAY */
+	font-weight: 600;
+	color: var(--gold);
+}
+
+@media (max-width: 899px) {
+	.profileWho .actions { width: 100%; }
+	.profileWho .actions .btn { flex: 1 1 calc(50% - 5px); } /* TWO TO A ROW, CHALLENGE ON ITS OWN */
+	.profileWho .actions .btnCream { flex-basis: 100%; }
+}
+
+@media (min-width: 900px) {
+	.profileHead {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		column-gap: 56px;
+		padding: 24px 0 36px;
+	}
+	.profileRating {
+		grid-template-columns: auto;
+		justify-items: end;
+		text-align: right;
+	}
+	.ratingNumber { grid-row: auto; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Boxes */
+/* ---------------------------------------------------------------- */
+
+.boxAside {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--maple);
+}
+
+@media (min-width: 900px) {
+	#profileBoxes { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } /* RECORD BESIDE THE WIDER CHART */
+}
+
+#recentBox, #gauntletsBox, #topBox { /* LISTS OF ROWS: THE FULL WIDTH, NOT ONE OF TWO COLUMNS */
+	grid-column: 1 / -1;
+}
+
+/* ---------------------------------------------------------------- */
+/* Record: a bar per kind of game, wins solid, draws tinted, losses outlined */
+/* ---------------------------------------------------------------- */
+
+.recordRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: 10px;
+	margin-bottom: 8px;
+}
+
+.recordName {
+	margin: 0;
+	font-family: var(--font-title);
+	font-size: 28px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+.recordScore {
+	font-family: var(--font-mono);
+	font-size: 22px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.recordScore small {
+	margin-left: 6px;
+	font-size: 11px;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--maple);
+}
+
+.recBar {
+	grid-column: 1 / -1;
+	display: flex;
+	gap: 2px;
+	height: 12px;
+	border-radius: 4px;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 1px var(--line); /* NO GAMES: AN EMPTY TRACK */
+}
+
+.recBar i { min-width: 3px; }
+.recBar .w { background-color: var(--maple); }
+.recBar .d { background-color: color-mix(in srgb, var(--maple) 30%, transparent); }
+.recBar .l {
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--maple) 34%, transparent); /* AN OUTLINE, NOT A SHADE */
+	border-radius: 0 4px 4px 0;
+}
+
+.box p.recordCounts {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: var(--maple);
+}
+
+.box p.recordFoot {
+	margin-top: auto;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--maple);
+}
+
+/* ---------------------------------------------------------------- */
+/* Rating Chart: an svg line under html words, so the words never stretch with the box */
+/* ---------------------------------------------------------------- */
+
+.ratingChart {
+	position: relative;
+	height: 180px;
+	margin: 8px 0 26px 46px; /* LEFT: ROOM FOR THE TICKS, BOTTOM: THE AXIS */
+}
+
+.ratingChart svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+#ratingLine {
+	fill: none;
+	stroke: var(--gold);
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke; /* THE SAME WIDTH AT EVERY SCREEN SIZE */
+}
+
+#ratingWash { fill: color-mix(in srgb, var(--gold) 9%, transparent); }
+
+.chartTicks span { /* THE RATING, THEN A HAIRLINE ACROSS THE CHART AT ITS HEIGHT */
+	position: absolute;
+	left: -46px;
+	right: 0;
+	display: grid;
+	grid-template-columns: 38px minmax(0, 1fr);
+	align-items: center;
+	column-gap: 8px;
+	transform: translateY(-50%);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--maple);
+	pointer-events: none;
+}
+
+.chartTicks span::after {
+	content: "";
+	height: 1px;
+	background-color: var(--line);
+}
+
+.chartTicks .start::after { /* WHERE THE RATING STARTED */
+	background: repeating-linear-gradient(to right, var(--line) 0 3px, transparent 3px 7px);
+}
+
+.chartDot { /* THE RATING NOW */
+	position: absolute;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background-color: var(--gold);
+	outline: 3px solid var(--baize-2);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+
+.chartAxis {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -24px;
+	display: flex;
+	justify-content: space-between;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	color: var(--maple);
+}
+
+.chartTip {
+	position: absolute;
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background-color: var(--walnut);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	white-space: nowrap;
+	transform: translateY(calc(-100% - 10px)); /* ACROSS: index.js'S translate, INWARD NEAR AN EDGE */
+	pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- */
+/* Result Marks: a letter & a fill, so colour is never alone */
+/* ---------------------------------------------------------------- */
+
+.mark {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.mark.w { background-color: var(--maple); color: var(--walnut); }
+.mark.d { background-color: color-mix(in srgb, var(--maple) 20%, transparent); color: var(--maple-2); }
+.mark.l { border: 1px solid color-mix(in srgb, var(--maple) 34%, transparent); color: color-mix(in srgb, var(--maple) 78%, transparent); }
+.mark.a { border: 1px dashed color-mix(in srgb, var(--maple) 34%, transparent); color: color-mix(in srgb, var(--maple) 78%, transparent); }
+
+.formStrip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.formStrip[hidden] { display: none; }
+
+.formStrip .mark {
+	width: 22px;
+	height: 22px;
+	border-radius: 5px;
+	font-size: 11px;
+}
+
+#recentBox .boxHead {
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+/* ---------------------------------------------------------------- */
+/* Recent Games: maple rows on walnut (home.css draws them walnut on the cream box) */
+/* ---------------------------------------------------------------- */
+
+#recentBox .gameRows {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+#recentBox .gameRows li { border-top: 1px solid var(--line); }
+#recentBox .gameRows li:first-child { border-top: 0; }
+
+#recentBox .gameRows li > a, #recentBox .gameRows .gameRow { /* THE ROW, NOT A FRIEND'S NAME INSIDE ONE */
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 14px;
+	min-height: 52px;
+	padding: 6px 10px;
+	margin: 0 -10px;
+	border-radius: 10px;
+	color: var(--maple);
+	position: relative; /* .srOnly STAYS INSIDE ITS ROW */
+}
+
+.gameRows .srOnly { /* THE RESULT WORD: HEARD BY A SCREEN READER, THE MARK SHOWS IT (style.css'S .srOnly ISN'T LOADED HERE) */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#recentList:not(.all) > li:nth-child(n+9) { display: none; } /* EIGHT UNTIL SHOW ALL */
+
+.gameWho {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+	min-width: 0;
+}
+
+.gameOpp {
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+#recentBox .gameOpp a { /* A FRIEND'S NAME INSIDE A ROW THAT ISN'T A LINK */
+	display: inline;
+	min-height: 0;
+	padding: 0;
+	margin: 0;
+	color: inherit;
+	text-decoration: underline;
+}
+
+.gameHow {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--maple);
+}
+
+.side {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.side::before { /* THE COLOUR PLAYED: A FILLED OR AN EMPTY DISC, THE WORD BESIDE IT */
+	content: "";
+	width: 9px;
+	height: 9px;
+	border: 1px solid var(--maple);
+	border-radius: 50%;
+}
+
+.side.w::before { background-color: var(--maple-2); }
+
+.gameGo {
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-stretch: 112%;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+#moreGames { align-self: flex-start; }
+
+@media (min-width: 900px) {
+	#recentBox .gameRows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+	#recentBox .gameRows li:nth-child(2) { border-top: 0; }
+}
+
+@media (hover: hover) {
+	#recentBox .gameRows li > a:hover { background-color: color-mix(in srgb, var(--maple) 6%, transparent); }
+}
+
+/* ---------------------------------------------------------------- */
+/* Rows elsewhere (the leaderboard): a row that isn't a link & your own row */
+/* ---------------------------------------------------------------- */
 
 .gameRows .gameRow { /* A ROW THAT ISN'T A LINK: LAID OUT LIKE .gameRows a */
 	display: flex;
@@ -36,27 +445,27 @@
 	font-weight: 700; /* NOT BY COLOR ALONE, HOVER USES THE SAME TINT */
 }
 
-.ratingChart {
-	display: block;
-	width: 100%;
-	height: auto;
-}
-
-.ratingChart polyline {
-	stroke: var(--gold);
-	stroke-width: 2;
-	stroke-linejoin: round;
-	stroke-linecap: round;
-	vector-effect: non-scaling-stroke; /* THE SAME WIDTH AT EVERY SCREEN SIZE */
-}
-
-#recentBox, #topBox { /* A LIST OF ROWS: THE FULL WIDTH, NOT ONE OF TWO COLUMNS */
-	grid-column: 1 / -1;
-}
-
 /* ---------------------------------------------------------------- */
 /* Gauntlets (gauntlet.css draws the card, its boxes & a .cardRow) */
 /* ---------------------------------------------------------------- */
+
+.gauntletsGrid {
+	display: grid;
+	gap: 32px;
+	align-items: start;
+}
+
+@media (min-width: 900px) {
+	.gauntletsGrid:has(> :not([hidden]) + :not([hidden])) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } /* THE CARD BESIDE YOUR LIST */
+}
+
+.featuredWrap {
+	display: grid;
+	gap: 10px;
+	max-width: 420px;
+}
+
+.featuredWrap[hidden] { display: none; }
 
 .gauntletNote {
 	font-family: var(--font-mono);
@@ -83,25 +492,4 @@
 .cardRow .btnOn { /* A CARD THAT IS SAVED / FEATURED: ITS BUTTON UNDOES IT */
 	border-color: var(--gold);
 	box-shadow: inset 0 -2px 0 var(--gold);
-}
-
-#gauntletBox:not([hidden]) ~ #historyBox { /* THE CARD TAKES THE RECORD'S PARTNER: THE CHART GETS A ROW OF ITS OWN */
-	grid-column: 1 / -1;
-}
-
-#recentGauntletsBox { /* ROWS OF BOXES, NAME & TWO BUTTONS: THE FULL WIDTH UNTIL THERE'S ROOM BESIDE THE CARD */
-	grid-column: 1 / -1;
-}
-
-@media (min-width: 1280px) {
-	.boxes:has(> #recentGauntletsBox:not([hidden])) { /* YOUR OWN PROFILE: THE CARD & RECORD STACKED, RECENT GAUNTLETS BESIDE THEM */
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-	}
-	#gauntletBox, #recordBox:has(~ #recentGauntletsBox:not([hidden])) {
-		grid-column: 1;
-	}
-	#recentGauntletsBox {
-		grid-column: 2;
-		grid-row: 1 / span 2;
-	}
 }

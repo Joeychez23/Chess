@@ -46,7 +46,7 @@ router.route('/reports').get(reportsPage);      // /reports       -> AN ADMIN (A
 
 router.route('/login').get(loginPage);          // /login         -> SIGNED OUT -> login.html, SIGNED IN -> ?returnTo= OR HOME
 
-router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT -> signup.html, SIGNED IN -> ?returnTo= OR HOME
+router.route('/signup').get(signupPage);        // /signup        -> SIGNED OUT -> login.html (OPENS ON CREATE ACCOUNT), SIGNED IN -> ?returnTo= OR HOME
 
 router.route('/privacy').get(privacyPage);      // /privacy       -> ANYONE -> privacy.html, SIGNED IN -> privacy-signed-in.html (THE FULL SITE BAR)
 

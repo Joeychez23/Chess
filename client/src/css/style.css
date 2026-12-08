@@ -205,24 +205,40 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	display: none;
 }
 
-#botDisplay { /* AI GAMES: THE BOT'S LINE ABOVE ITS AVATAR & NAME (gameplay/bots/say.js) */
+#botDisplay { /* AI GAMES: THE BOT'S AVATAR & NAME, ITS LINE SHOWS INSIDE THE TAG (gameplay/bots/say.js). ONE FIXED SIZE, TALKING OR NOT, SO THE MOVE PANEL CAN STOP ABOVE IT */
+	--bot-row: 80px; /* THE TALKING TAG: 11px LABEL + 3 LINES OF 14px/1.3 + 8px PADDING */
 	display: flex;
 	flex-direction: column;
+	justify-content: flex-end;
 	align-items: flex-start;
-	gap: 6px;
-	max-width: min(320px, calc(100vw - 32px));
+	height: var(--bot-row);
+	width: min(320px, calc(100vw - 32px));
 }
 
 #botTag {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	max-width: 100%;
 	padding: 4px 10px 4px 4px;
 	border-radius: 24px;
 	background-color: var(--walnut);
 	color: var(--maple);
 	font-family: var(--font-label);
 	font-size: 14px;
+}
+
+#botTag:has(#botLine:not(:empty)) { /* THE BOT TALKS: THE TAG TURNS MAPLE, GOLD ONLY AS ITS EDGE */
+	padding-right: 14px;
+	background-color: var(--maple);
+	color: var(--walnut);
+	box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#botTag {
+		transition: background-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out; /* THE GOLD RING FADES WITH THE COLOURS */
+	}
 }
 
 #botAvatar,
@@ -242,27 +258,45 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	font-weight: bold;
 }
 
-#botLine { /* A SPEECH BUBBLE POINTING DOWN AT THE AVATAR */
-	position: relative;
-	margin: 0;
-	padding: 8px 12px;
-	border-radius: 12px;
-	background-color: var(--maple);
-	color: var(--walnut);
+#botTag:has(#botLine:not(:empty)) #botInitial { /* INVERTED, OR IT VANISHES INTO THE MAPLE TAG */
+	background-color: var(--walnut);
+	color: var(--maple);
+}
+
+#botTag * { /* style.css's * SETS THE SERIF ON EVERY ELEMENT, THE TAG'S SPANS DON'T INHERIT ITS ARCHIVO WITHOUT THIS */
 	font-family: var(--font-label);
+}
+
+#botWords {
+	display: flex;
+	flex-direction: column;
+	min-width: 0; /* LETS THE LINE WRAP INSIDE THE ROW'S WIDTH */
+	line-height: 1.3;
+}
+
+#botTag:has(#botLine:not(:empty)) #botName { /* THE NAME SHRINKS TO A LABEL ABOVE THE LINE */
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--walnut-3);
+}
+
+#botName { /* ONE LINE, TALKING OR NOT: A LONG NAME CAN'T PUSH THE TAG PAST THE ROW */
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#botLine { /* 3 LINES AT MOST, SO THE TAG FITS THE ROW'S FIXED HEIGHT */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+	color: var(--walnut);
 	font-size: 14px;
 	line-height: 1.3;
 	overflow-wrap: anywhere;
-}
-
-#botLine::after {
-	content: "";
-	position: absolute;
-	left: 18px;
-	bottom: -6px;
-	border-width: 6px 6px 0;
-	border-style: solid;
-	border-color: var(--maple) transparent transparent;
 }
 
 #botDisplay[hidden],

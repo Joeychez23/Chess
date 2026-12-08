@@ -12,7 +12,7 @@ const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\
 const es = makeI18n({ lang: "es", words: pages, patterns: [] });
 
 const SCRIPTS = ["friends", "guest", "join", "leaderboard", "live", "login", "profile", "settings", "unsubscribe"];
-const HTML = ["friends/friends.html", "guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "login/signup.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
+const HTML = ["friends/friends.html", "guest/guest.html", "join/join.html", "leaderboard/leaderboard.html", "live/live.html", "login/login.html", "profile/profile.html", "settings/settings.html", "unsubscribe/unsubscribe.html"];
 
 test("each page starts its language before it writes text", () => {
 	for (const page of SCRIPTS) {
@@ -33,12 +33,12 @@ test("the settings page tells the account its language once the settings load", 
 	const source = read("settings/index.js");
 	assert.match(source, /const \{[^}]*\bsyncLanguage\b[^}]*\} = require\("\.\.\/\.\.\/i18n\/index\.js"\)/);
 	const synced = [], requests = [];
-	const el = () => ({ value: "", innerText: "", dataset: {} });
-	const run = new Function("playerId", "levelsLoaded", "getUserGameData", "CHESS_URL", "USER_URL", "request", "syncLanguage", "showNotify", "notifyBoxes", "chatValue", "t",
-		"gamesFinished", "aiLevelSelect", "aiColorSelect", "friendColorSelect", "statusDisplaySelect", "chatSelect", "syncTheme", "saveTheme", "readTheme", "applySiteTheme", "themeSelect", "showThemePreview", `return (async () => {${body(source, "loadSettings")}\n})();`);
-	const load = (gameData) => run("p1", Promise.resolve(), async () => gameData, "/api/chess", "/api/user", async (url, options) => { requests.push({ url, options }); return { status: 200 }; },
-		(account, save) => synced.push({ account, save }), () => {}, [], (chat) => chat || "on", (text, vars = {}) => text.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m),
-		el(), el(), el(), el(), el(), el(), async () => {}, async () => {}, () => "classic", () => {}, { value: "classic" }, () => {});
+	const { pageScope, run, el } = require("../helpers/settingsPage.js"); // THE PAGE'S REAL RADIO HELPERS ON STUB CONTROLS
+	const load = (gameData) => run("loadSettings", pageScope({
+		getUserGameData: async () => gameData, gamesFinished: el(), showNotify: () => {}, syncTheme: () => {},
+		syncLanguage: (account, save) => synced.push({ account, save }),
+		request: async (url, options) => { requests.push({ url, options }); return { status: 200 }; },
+	}), { playerId: "p1", levelsLoaded: Promise.resolve() });
 	await load({ status: 200, games_finished: 3, settings: { ai_level: 1300, ai_color: "alternate", friend_color: "random", language: "es" } });
 	assert.equal(synced.length, 1);
 	assert.equal(synced[0].account, "es");

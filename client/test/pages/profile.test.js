@@ -99,21 +99,24 @@ test("the friend button says what pressing it would do", () => {
 // THE FRIEND BUTTON'S OWN FUNCTIONS, RUN TOGETHER ON STUBS SO THEY SHARE THE PAGE'S STATE
 function friendButtonPage(friendsList) {
 	const friendBtn = { innerText: "", hidden: false, disabled: false, focused: 0, focus() { this.focused++; } };
+	const friendStatusLine = { textContent: "", hidden: true };
 	const profileNote = { innerText: "" };
 	const sent = [];
 	const friendAction = async (url, action, username) => { sent.push([url, action, username]); return { status: 200 }; };
 	const getFriends = async () => ({ status: 200, ...friendsList() });
-	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", `
+	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", "friendStatusLine", `
 		const USER_URL = "/api/user"; const USERNAME = "Bob"; const BLOCKED = false;
 		let FRIEND_ACTION = null; let confirmRemove = false;
 		function friendButton(friends, username) {${body("friendButton")}
+}
+		function friendStatus(friends, username) {${body("friendStatus")}
 }
 		async function drawFriendButton() {${body("drawFriendButton")}
 }
 		async function handleFriendButton() {${body("handleFriendButton")}
 }
-		return { drawFriendButton, handleFriendButton };`)(t, (m) => m, friendAction, getFriends, friendBtn, profileNote);
-	return { ...page, friendBtn, profileNote, sent };
+		return { drawFriendButton, handleFriendButton };`)(t, (m) => m, friendAction, getFriends, friendBtn, profileNote, friendStatusLine);
+	return { ...page, friendBtn, profileNote, friendStatusLine, sent };
 }
 
 test("Remove friend asks for a second press before it sends", async () => {
@@ -121,6 +124,8 @@ test("Remove friend asks for a second press before it sends", async () => {
 	const page = friendButtonPage(() => list);
 	await page.drawFriendButton();
 	assert.equal(page.friendBtn.innerText, "Remove friend");
+	assert.equal(page.friendStatusLine.textContent, "Your friend");
+	assert.equal(page.friendStatusLine.hidden, false);
 	await page.handleFriendButton();
 	assert.equal(page.friendBtn.innerText, "Press again to remove");
 	assert.equal(page.profileNote.innerText, "This removes Bob from your friends. Press again to remove them."); // A SCREEN READER HEARS THE FIRST PRESS
@@ -150,12 +155,11 @@ test("a profile's watch link", () => {
 });
 
 test("a card game you played in links to its final board", () => {
-	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); } });
-	const recentList = { replaceChildren(...rows) { this.rows = rows; } };
-	const listRecentGames = new Function("document", "recentList", "noRecent", "t", "resultWord", "reasonText", "opponentText", "games", "levels", body("listRecentGames"));
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
+	const { resultMark } = require("../../src/js/pages/profile/text.js");
+	const gameRow = new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
 	const row = (game) => {
-		listRecentGames({ createElement: element }, recentList, {}, t, () => "Won", () => "", () => "Chess Cards", [game], {});
-		return recentList.rows[0].children[0];
+		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "Chess Cards", game, {}).children[0];
 	};
 	const game = { game_id: "g 1", mode: "cards", opponent_name: "Bob", can_open: true, can_replay: false };
 	const link = row(game);
@@ -172,7 +176,7 @@ test("an aborted game's row says so only in its result word, the reason tail is 
 	const reasonLine = (r) => ({ abort: "Game aborted", checkmate: "by Checkmate" })[r] || "";
 	const reasonText = (r) => new Function("reasonLine", "t", "reason", body("reasonText"))(reasonLine, t, r);
 	assert.equal(reasonText("abort"), "");
-	assert.equal(reasonText("checkmate"), " // By Checkmate");
+	assert.equal(reasonText("checkmate"), " · By Checkmate");
 });
 
 test("the page never writes server text as HTML", () => {
@@ -180,12 +184,11 @@ test("the page never writes server text as HTML", () => {
 });
 
 test("an opponent who was deleted or has no name left is not linked", () => {
-	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); } });
-	const recentList = { replaceChildren(...rows) { this.rows = rows; } };
-	const listRecentGames = new Function("document", "recentList", "noRecent", "t", "resultWord", "reasonText", "opponentText", "games", "levels", body("listRecentGames"));
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
+	const { resultMark } = require("../../src/js/pages/profile/text.js");
+	const gameRow = new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
 	const row = (game) => {
-		listRecentGames({ createElement: element }, recentList, {}, t, () => "Won", () => "", () => "vs Friend", [game], {});
-		return recentList.rows[0].children[0];
+		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "vs Friend", game, {}).children[0];
 	};
 	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
 	const game = { game_id: "g1", mode: "chess", ai: false, can_open: false, can_replay: false };

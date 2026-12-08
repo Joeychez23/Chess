@@ -27,9 +27,9 @@ test("the saved chat setting is selected, and anything else reads as on", () => 
 	assert.equal(chatValue("loud"), "on");
 });
 
-test("the settings page offers On, Quick messages only and Off", () => {
-	const options = [...read("settings/settings.html").matchAll(/<option value="(on|quick|off)"[^>]*>([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
-	assert.deepEqual(options, [["on", "Chat: On"], ["quick", "Chat: Quick messages only"], ["off", "Chat: Off"]]);
+test("the settings page offers On, Quick messages and Off", () => {
+	const options = [...read("settings/settings.html").matchAll(/<input type="radio" name="chat" value="(on|quick|off)"[^>]*><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
+	assert.deepEqual(options, [["on", "On"], ["quick", "Quick messages"], ["off", "Off"]]);
 });
 
 test("no blocked players reads You haven't blocked anyone", () => {

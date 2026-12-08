@@ -75,7 +75,6 @@ module.exports = (env, argv) => {
 			sitePage('./src/js/pages/experimental/experimental.html', 'experimental.html', 'experimental', true),
 			sitePage('./src/js/pages/reports/reports.html', 'reports.html', 'reports', true),
 			sitePage('./src/js/pages/login/login.html', 'login.html', 'login', false, 'login'),
-			sitePage('./src/js/pages/login/signup.html', 'signup.html', 'login', false),
 			...['privacy', 'terms', 'licenses'].flatMap((name) => [ // A SIGNED IN COPY OF EACH, THE SERVER SENDS THE ONE THAT MATCHES THE SESSION (pageController.js)
 				sitePage(`./src/js/pages/legal/${name}.html`, `${name}.html`, 'legal', false),
 				sitePage(`./src/js/pages/legal/${name}.html`, `${name}-signed-in.html`, 'legal', true),

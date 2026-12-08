@@ -1,0 +1,354 @@
+/*
+ *  login.css  --  chess frontend
+ *	Sign in, Create account & Reset password (/login, /signup): one page, one column, a switch between the forms.
+ *	Loaded after home.css: .page keeps its top padding, its .hero, .title, .lead, .box, .field, .note & .spec rules are reset here.
+ *	Colors are nav.css's variables (they follow the theme)
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+/* Layout */
+/* ---------------------------------------------------------------- */
+
+.authPage {
+	display: grid;
+	gap: 28px;
+	width: min(100% - 32px, 432px);
+	margin: 0 auto;
+	padding-right: 0; /* THE WIDTH ABOVE KEEPS THE 16PX SIDES, home.css'S WOULD NARROW IT AGAIN */
+	padding-bottom: 64px;
+	padding-left: 0;
+}
+
+.authPage .authHead {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+	padding: 0;
+}
+
+.authPage .title {
+	font-size: clamp(52px, 6vw, 76px); /* SMALLER THAN HOME'S: THE FORM IS THE POINT */
+	text-wrap: balance;
+}
+
+.authPage .lead {
+	font-size: 17px;
+	font-stretch: 100%;
+	line-height: 1.4;
+	color: color-mix(in srgb, var(--maple) 82%, var(--baize));
+	text-wrap: pretty;
+}
+
+/* ---------------------------------------------------------------- */
+/* The Switch */
+/* ---------------------------------------------------------------- */
+
+.authPage .authSwitch { /* ONE PAGE FOR BOTH, SO A WRONG GUESS COSTS ONE TAP, NOT A PAGE LOAD */
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 4px;
+	padding: 4px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	margin-top: 14px; /* IN THE HERO FOR boxNav.js: ITS 14PX GAP + THIS = THE PAGE'S 28PX */
+	background-color: color-mix(in srgb, var(--walnut) 45%, transparent);
+}
+
+.authPage .authSwitch [role="tab"] {
+	min-height: 44px;
+	border: 0;
+	border-radius: 10px;
+	background-color: transparent;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.authPage .authSwitch [aria-selected="true"] {
+	background-color: var(--maple);
+	color: var(--walnut);
+}
+
+/* ---------------------------------------------------------------- */
+/* Forms */
+/* ---------------------------------------------------------------- */
+
+.authPage .box { /* .box ONLY FOR boxNav.js'S ARROW KEYS: NO CARD */
+	display: grid;
+	gap: 22px;
+	min-height: 0; /* home.css SETS 190PX FROM 900PX */
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.authPage .boxText { /* THE RESET FORM'S LINE; THE NOTES KEEP THEIR OWN SIZE */
+	font-size: 14px;
+}
+
+.authPage .authField {
+	display: grid;
+	gap: 7px;
+}
+
+.authPage .authField label { /* MONO LABELS, A LITTLE BRIGHTER THAN .spec'S MUTED */
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 400;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: color-mix(in srgb, var(--maple) 78%, var(--muted));
+}
+
+.authPage .fieldHead {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 12px;
+}
+
+.authPage #forgotLink,
+.authPage .textBtn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--maple);
+	font-family: var(--font-mono);
+	font-size: 12.5px;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, var(--gold) 60%, transparent);
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.authPage #forgotLink {
+	margin-block: -10px; /* A 44PX TARGET THAT DOESN'T PUSH THE LABEL ROW APART */
+}
+
+.authPage .textBtn {
+	justify-self: start;
+}
+
+.authPage .field {
+	position: relative;
+	flex-wrap: nowrap;
+	gap: 0;
+}
+
+.authPage .field input {
+	flex: 1 1 auto;
+	width: 100%;
+	min-height: 50px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--walnut) 55%, transparent);
+	color: var(--maple-2);
+	caret-color: var(--gold);
+	font-family: var(--font-mono);
+	font-size: 16px; /* >= 16PX STOPS IOS FROM ZOOMING IN ON FOCUS */
+}
+
+.authPage .field input::placeholder {
+	color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+
+.authPage .field input:focus-visible { /* THE GOLD EDGE, 2PX, IS THE FOCUS RING */
+	outline: none;
+	border-color: var(--gold);
+	background-color: color-mix(in srgb, var(--walnut) 75%, transparent);
+	box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.authPage .field input:-webkit-autofill { /* NO BROWSER YELLOW */
+	-webkit-text-fill-color: var(--maple-2);
+	box-shadow: inset 0 0 0 40px var(--walnut-2);
+}
+
+.authPage .field input:-webkit-autofill:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--gold), inset 0 0 0 40px var(--walnut-2);
+}
+
+.authPage .inField input {
+	padding-right: 76px; /* CLEARS THE SHOW BUTTON */
+}
+
+.authPage .showPassword { /* INSIDE THE INPUT'S RIGHT EDGE, 44PX OF THE INPUT'S 50 */
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	bottom: 3px;
+	min-width: 62px;
+	min-height: 44px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 9px;
+	background-color: transparent;
+	font-size: 11px;
+	letter-spacing: 0.05em;
+}
+
+.authPage .fieldMsg {
+	font-size: 12.5px;
+	font-weight: 400;
+	letter-spacing: 0;
+	line-height: 1.45;
+	text-transform: none;
+	color: var(--muted);
+}
+
+.authPage .fieldMsg[data-state="bad"] {
+	color: var(--gold);
+}
+
+.authPage .authField:has(.fieldMsg[data-state="bad"]) input {
+	border-color: var(--gold);
+}
+
+.authPage .namePair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+@media (max-width: 359px) {
+	.authPage .namePair {
+		grid-template-columns: 1fr;
+	}
+}
+
+.authPage .authForm .btnCream { /* THE SUBMIT: FULL WIDTH */
+	width: 100%;
+	min-height: 50px;
+	font-size: 12.5px;
+}
+
+/* ---------------------------------------------------------------- */
+/* The Name Tag (how a username shows beside the board) */
+/* ---------------------------------------------------------------- */
+
+.authPage .nameTagRow {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	padding: 12px 14px 14px;
+	border: 1px dashed var(--line);
+	border-radius: 12px;
+}
+
+.authPage .nameTagRow > .spec {
+	font-size: 12.5px;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.authPage .nameTag {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	max-width: 100%;
+	padding: 6px 12px 6px 6px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background-color: var(--walnut);
+}
+
+.authPage .nameTag i {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	background-color: var(--maple);
+	color: var(--walnut);
+	font-family: var(--font-title);
+	font-size: 18px;
+	font-style: normal;
+	line-height: 1;
+}
+
+.authPage .nameTag b {
+	overflow: hidden;
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.authPage .nameTag b.empty {
+	color: var(--muted);
+	font-weight: 500;
+}
+
+.authPage .nameTag span {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- */
+/* Notes & Legal */
+/* ---------------------------------------------------------------- */
+
+.authPage .authNote { /* THE ANSWER UNDER A SUBMIT: WHY IT DIDN'T WORK, OR WHAT HAPPENS NEXT */
+	min-height: 0;
+	font-size: 13px;
+	font-weight: 400;
+	letter-spacing: 0;
+	line-height: 1.5;
+	text-transform: none;
+	color: var(--maple);
+}
+
+.authPage .authNote:not(:empty) { /* GOLD MARKS STATE AS A SOFT WASH, NEVER A FILL */
+	padding: 10px 12px;
+	border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+	border-radius: 10px;
+	background-color: color-mix(in srgb, var(--gold) 9%, transparent);
+	color: var(--maple-2);
+}
+
+.authPage .authLegal {
+	font-size: 12px;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-align: center;
+	text-transform: none;
+}
+
+.authPage .authLegal a {
+	color: var(--maple);
+}
+
+/* ---------------------------------------------------------------- */
+/* Hover & Motion */
+/* ---------------------------------------------------------------- */
+
+@media (hover: hover) {
+	.authPage .authSwitch [role="tab"]:hover:not([aria-selected="true"]) { background-color: color-mix(in srgb, var(--maple) 7%, transparent); }
+	.authPage .showPassword:hover { background-color: color-mix(in srgb, var(--maple) 8%, transparent); }
+	.authPage #forgotLink:hover, .authPage .textBtn:hover { text-decoration-color: var(--gold); }
+}
+
+@keyframes authRise {
+	from { opacity: 0; transform: translateY(6px); }
+	to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.authPage .authSwitch [role="tab"] { transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1), color 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+	.authPage .field input { transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+	.authPage .authForm { animation: authRise 320ms cubic-bezier(0.16, 1, 0.3, 1) both; } /* A FORM SHOWN BY THE SWITCH RISES IN */
+}
