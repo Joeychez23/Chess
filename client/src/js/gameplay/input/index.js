@@ -31,10 +31,9 @@ const { trayNudge } = require("../animate/index.js"); // How far a tray row is d
 export const optBtn = document.getElementById("optBtn"); // Menu button (3 lines, top right), opens the menu
 
 let offBoardRefresh = true; // Redraw when the mouse leaves the board (clears the hover effects)
-let touchState = null; // The active touch (mobile): { id, startX, startY, dragging, point }
+let touchState = null; // The active touch (mobile): { id, tileX, tileY, dragging, point }
 // Off the 3D board: a column no tile or tray is in, and a row inside so handleMouseMove still clears the hover
 const OFF_3D_BOARD = { x: -100, y: 0 };
-const TOUCH_DRAG_THRESHOLD = 10; // Pixels a finger must move before a tap becomes a drag
 let audioUnlocked = false; // A tap unlocked the move sound (iOS)
 let annotationStart = null; // The square the right button went down on, null when it's up or went down off the board
 
@@ -492,12 +491,12 @@ export function handleTouchStart(e) {
 	if (touchState) { return; } // Ignore extra fingers
 	const touch = e.changedTouches[0];
 	const point = touchToMouseEvent(touch);
-	touchState = { id: touch.identifier, startX: touch.clientX, startY: touch.clientY, dragging: false, point };
 	handleMouseMove(point); // Touch has no hover, so it's set before the mouse down
+	touchState = { id: touch.identifier, tileX: game.tileX, tileY: game.tileY, dragging: false, point }; // The square it started on
 	handleMouseDown(point);
 }
 
-// Finger moves = mouse move, once it's moved far enough to be a drag
+// Finger moves = mouse move, once it's left the square it started on
 export function handleTouchMove(e) {
 	e.preventDefault();
 	if (!touchState) { return; }
@@ -508,8 +507,9 @@ export function handleTouchMove(e) {
 	const touch = findActiveTouch(e.changedTouches);
 	if (!touch) { return; }
 	touchState.point = touchToMouseEvent(touch);
-	const moved = Math.hypot(touch.clientX - touchState.startX, touch.clientY - touchState.startY);
-	if (!touchState.dragging && moved < TOUCH_DRAG_THRESHOLD) { return; } // Small finger jitter is still a tap
+	// Still a tap until the finger leaves its square: a thumb that rolled 10px inside it was a drag put back down, so the piece lifted & fell
+	const tile = pointerTile(touchState.point);
+	if (!touchState.dragging && tile.x == touchState.tileX && tile.y == touchState.tileY) { return; }
 	touchState.dragging = true;
 	handleMouseMove(touchState.point);
 }

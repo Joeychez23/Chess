@@ -345,6 +345,9 @@ function drawCheckHighlight(tile) {
  */
 export function knight(pieceColor, x, y, opacity, index, hopTurn, drawState) {
 	const tile = game.tiles[index];
+	// Landed but still drawn from its old square (the board takes the move a tick later on a replay, a watched game or a puzzle):
+	// the end of the frame still puts it on its new square (draw.slide.js findLandedKnight)
+	if (!tile.isSliding && (tile.xDiff || tile.yDiff)) { drawState.knightLanded = true; }
 	if (pieceColor == "w") {
 		const right = knightFacesRight(parseList("w_knight", game.response.w_knight), tile.square, "w", {
 			viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,

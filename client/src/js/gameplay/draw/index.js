@@ -40,6 +40,8 @@ const drawState = { // Shared with draw.tile.js & draw.slide.js, which change it
 	knightPause: false,
 	// Only the sliding piece's own square is kept (draw.slide.js layer), for a hopping or landed knight (draw.slide.js redrawInFront)
 	overlapSlideObj: null,
+	// A knight landed on this frame, or the board still draws a landed one from its old square: its neighbours are drawn again over it (draw.slide.js findLandedKnight)
+	knightLanded: false,
 };
 
 /* ---------------------------------------------------------------- */
@@ -138,6 +140,7 @@ function renderPiecesToBoard(inst, clickX, clickY, lightObstruction) {
 	let x, y; // Where this square's piece is drawn (pixels)
 	let index = 0; // Tile being drawn, counts up with the loop
 	drawState.lightObstruction = lightObstruction;
+	drawState.knightLanded = false; // Set by the frame a knight lands on (draw.slide.js)
 
 	stepSlides();
 	const hopTurn = findHopTurn();
@@ -441,7 +444,8 @@ function drawSquarePiece(piece, row, column, index, x, y, slideTurn, hopTurn) {
 	if (game.currPromotion) { return; }
 	if (game.mousedownTile.xAvailInt == tile.x && game.mousedownTile.yAvailInt == tile.y) { return; } // Drawn as the held piece's preview
 
-	const opacity = !(tile.isClicked && (tile.x == tile.originX && tile.y == tile.originY)); // Solid when it's back on its own square
+	// Solid on its own square, held there too: a finger's tap has no hover before it, so the piece blinked see through until it was let go
+	const opacity = !((tile.isClicked || tile.isMousedown) && (tile.x == tile.originX && tile.y == tile.originY));
 	if (piece.type.match(/[kqbrp]/) && piece.color) {
 		if (!(slideTurn && slideTurn.index == index)) { drawTile.boardPiece(piece.type, piece.color, x, y, opacity, index, drawState); }
 	} else if (piece.type.match(/[n]/) && piece.color) {

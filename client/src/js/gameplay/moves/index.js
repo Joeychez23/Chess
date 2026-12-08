@@ -296,6 +296,8 @@ export async function validateMove() {
 		for (let i = 0; i < game.tiles.length; i++) { // Every piece down: a dropped promotion's pawn stays picked up until here
 			game.tiles[i].isClicked = false;
 			game.tiles[i].isMousedown = false;
+			// The landing square keeps the tap's hover (touch never clears it), which drew the landed piece see through until the save came back
+			game.tiles[i].isHovering = false;
 		}
 		game.clickedTile = false;
 		game.mousedownTile = false;

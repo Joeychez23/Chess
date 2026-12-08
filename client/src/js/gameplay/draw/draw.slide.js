@@ -125,6 +125,7 @@ function drawKnightLayer(tile, index, img, layer, arrived, drawState) {
 	}
 	if (arrived) { // Landed: draw it on the square, the caller finishes the move
 		tile.isSliding = null;
+		drawState.knightLanded = true; // Only this frame draws the pieces around it again (findLandedKnight)
 		// So the end of the frame uses the landed redraw (in front of & behind the right pieces), not the hop's (on top of everything)
 		drawState.overlapSlideObj = null;
 		drawSprite(img, slideX(tile), slideY(tile));
@@ -219,13 +220,15 @@ export function redrawInFront(drawState) {
  * @description A landed knight: until the move comes back & the board is rebuilt, the knight is still on its old tile (moved by
  * xDiff / yDiff), so the board draws it in its old square's turn & no overlap is kept for it. Its overlap is just itself (from the
  * frame it's back on the board), drawPieceBelow needs it. validateMove turns currSlide off before setTiles() is done, so this is
- * looked for even when nothing is sliding
+ * looked for even when nothing is sliding. Only on the frame it lands, or while the board still draws it from its old square
+ * (knightLanded): once the board has the move it draws the knight in its new square's turn, so drawing its neighbours again on every
+ * frame of the save showed them twice, then once (a blink)
  * @return {[object]} the knight's tile, or null
  */
 function findLandedKnight(drawState) {
 	for (let q = 0; q < game.tiles.length; q++) {
 		const tile = game.tiles[q];
-		if (tile.square == game.moveObj.from && tile.type == 'n' && (!tile.isSliding || game.knightHop == 0) && (tile.xDiff || tile.yDiff)) {
+		if (tile.square == game.moveObj.from && tile.type == 'n' && ((tile.isSliding && game.knightHop == 0) || drawState.knightLanded) && (tile.xDiff || tile.yDiff)) {
 			drawState.overlapSlideObj = { y2x2: tile };
 			return tile;
 		}

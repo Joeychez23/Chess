@@ -164,6 +164,7 @@ test("the player's move puts every piece down before it's saved, and an AI game'
 	const validate = body("moves/index.js", "validateMove");
 	const beforeSave = between(validate, "chessInst.move(moveObj)", "await validate(");
 	assert.match(beforeSave, /isClicked = false/);
+	assert.match(beforeSave, /isHovering = false/); // THE SQUARE IT LANDED ON KEEPS THE TAP'S HOVER, WHICH DIMMED THE PIECE UNTIL THE SAVE CAME BACK
 	assert.match(beforeSave, /game\.clickedTile = false/);
 	assert.match(beforeSave, /game\.mousedownTile = false/);
 	const ai = between(validate, "game.tiles = await setTiles();", "game.aiTimer");
