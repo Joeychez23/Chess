@@ -11,7 +11,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
-const html = read("js/pages/home/home.html").replace(/<!--[\s\S]*?-->/g, ""); // COMMENTS OUT
+let html = read("js/pages/home/home.html");
+for (let previous; previous !== html; ) { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!-- (CodeQL js/incomplete-multi-character-sanitization)
+	previous = html;
+	html = html.replace(/<!--[\s\S]*?-->/g, "");
+}
 const script = read("js/pages/home/index.js");
 const layout = read("css/homeLayout.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const es = JSON.parse(read("js/i18n/es/home.json"));
