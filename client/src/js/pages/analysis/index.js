@@ -14,11 +14,14 @@
 
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
+import "../../../css/peekSheet.css"; // A PHONE'S PANEL AS A SHEET THAT PEEKS ABOVE THE TAB BAR, AFTER panel.css SO IT WINS
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
+document.body.classList.add("panelPeek"); // A PHONE'S PANEL IS THE PEEK SHEET (css/peekSheet.css): SET BEFORE THE FIRST LAYOUT, SO THE BOARD CENTRES ABOVE IT
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
+require("../../gameplay/movelist/peekSheet.js").addPeekListeners(); // THE PEEK'S TOGGLE, ITS BUTTON & ESCAPE (play.html #panelPeek)
 
 // THE ENGINE FILES ARE EMITTED UNCHANGED TO /engine/ (THE ASSET RULE IN webpack.config.js), THESE ONLY MAKE WEBPACK EMIT THEM: THE WORKER LOADS THEM BY URL (gameplay/engine/index.js ENGINE_URL)
 require("stockfish/bin/stockfish-19-single.js");

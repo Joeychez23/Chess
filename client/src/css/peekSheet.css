@@ -1,0 +1,174 @@
+/*
+ *  peekSheet.css  --  chess frontend
+ *	The Side Panel as a Peek Sheet (phones, /puzzles & /analysis): docked above the tab bar, one line & the main button showing,
+ *	a tap opens it over the board (gameplay/movelist/peekSheet.js). Loaded after style.css & panel.css
+ *
+ */
+
+/* ---------------------------------------------------------------- */
+/* When It Applies (--panel-peek) */
+/* ---------------------------------------------------------------- */
+
+/* --panel-peek IS THE SHEET'S PEEK, HANDLE INCLUDED. 96PX ONLY WHILE THE TAB BAR SHOWS (nav.css --bar-bottom: 2D, BELOW 800PX).
+ * placeMoveList READS IT TO TURN THE PANEL INTO THE SHEET; THE LAYOUT'S INSET PROBE LEAVES IT FREE UNDER THE BOARD */
+
+body:has(.boardBar) {
+	--panel-peek: 0px;
+}
+
+@media (max-width: 799px) and (orientation: portrait) { /* LANDSCAPE PHONES UNDER 800PX KEEP THE PANEL: THE PEEK WOULD HALVE THE BOARD */
+	body.panelPeek:has(.boardBar) { /* body.panelPeek: /puzzles & /analysis */
+		--panel-peek: 96px;
+	}
+}
+
+body:has(.boardBar):has(#board3D),
+body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTORS, AFTER THE RULE ABOVE */
+	--panel-peek: 0px;
+}
+
+/* ---------------------------------------------------------------- */
+/* The Sheet */
+/* ---------------------------------------------------------------- */
+
+#moveList.peek { /* !important: OVER THE INLINE PLACE placeMoveList GAVE IT BEFORE THE SHEET TOOK OVER */
+	position: fixed;
+	z-index: 19; /* OVER #replayBar (18) & THE EVAL BAR (17), UNDER THE OPEN MENU (22) & ITS PANEL (23) */
+	left: 0 !important;
+	right: 0;
+	top: auto !important;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px)); /* ON THE TAB BAR'S TOP EDGE, AS #replayBar & THE LAYOUT'S INSET PROBE */
+	width: auto !important;
+	max-width: none !important; /* OVER panel.css'S 340PX BESIDE THE BOARD */
+	max-height: none !important;
+	height: var(--panel-peek);
+	padding-bottom: 0; /* A LEFTOVER .below: THE SHEET ALREADY CLEARS THE HOME BAR */
+	background-color: var(--walnut);
+	border: 1px solid var(--line);
+	border-bottom: 0;
+	border-radius: 20px 20px 0 0;
+	box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.45); /* IT FLOATS OVER THE TABLE (DESIGN.md: FLOATING ONLY) */
+}
+
+#moveList.peek.open { /* 96PX OF THE BOARD STAYS IN VIEW ABOVE IT */
+	height: calc(100dvh - var(--bar-top) - var(--bar-bottom) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 96px);
+}
+
+#moveList.peek:not(.open) {
+	overflow: hidden; /* NOTHING TO SCROLL TO WHILE CLOSED */
+}
+
+#moveList.peek:not(.open) > :not(#panelPeek) { /* OUT OF THE TAB ORDER & THE ACCESSIBILITY TREE TOO */
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#moveList.peek {
+		transition: height 320ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+}
+
+body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + var(--panel-peek, 0px));
+}
+
+/* ---------------------------------------------------------------- */
+/* The Peek Row */
+/* ---------------------------------------------------------------- */
+
+#panelPeek { /* THE HANDLE, THEN THE TOGGLE & THE MAIN BUTTON. STICKY: THE OPEN SHEET SCROLLS UNDER IT */
+	position: sticky;
+	z-index: 3; /* OVER THE DEPTH SLIDER (#engineLimit, z-index 2, panel.css) AS THE OPEN SHEET SCROLLS UNDER IT */
+	top: 0;
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 12px;
+	min-height: 56px;
+	padding: 0 16px 12px;
+	background-color: var(--walnut);
+}
+
+#panelPeek[hidden] {
+	display: none;
+}
+
+#panelPeek::before { /* THE HANDLE, ON ITS OWN LINE: THE SIDE MARGINS FILL THE ROW */
+	content: "";
+	width: 36px;
+	height: 4px;
+	margin: 8px calc(50% - 18px) 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--maple) 35%, transparent);
+}
+
+#panelPeekToggle { /* THE WHOLE LINE OPENS & CLOSES THE SHEET; ITS TEXT IS ITS NAME */
+	display: grid;
+	flex: 1;
+	gap: 2px;
+	min-width: 0;
+	min-height: 48px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--maple);
+	text-align: left;
+	cursor: pointer;
+}
+
+#panelPeekTitle { /* SERIF NAMES: "Puzzle", "Black to move", THE ENGINE'S SCORE */
+	overflow: hidden;
+	font-family: var(--font-title);
+	font-size: 24px;
+	line-height: 1;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#panelPeekDetail { /* MONO INFORMS: THE LINE, THE DEPTH, THE PUZZLE'S RATING */
+	overflow: hidden;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	line-height: 1.4;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#panelPeekDetail:empty {
+	display: none;
+}
+
+#panelPeekAct { /* #puzzlePanel #puzzleShow'S LOOK (style.css #puzzlePanel button, panel.css) */
+	flex: none;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 10px;
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+	font-stretch: 112%;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+#panelPeekAct[hidden] {
+	display: none;
+}
+
+#panelPeekToggle:focus-visible,
+#panelPeekAct:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#panelPeekAct:hover {
+		border-color: var(--gold);
+	}
+}

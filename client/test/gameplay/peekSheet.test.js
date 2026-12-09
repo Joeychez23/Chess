@@ -1,0 +1,342 @@
+/*
+ *  peekSheet.test.js  --  chess frontend tests
+ *	The phone's peek sheet controller (gameplay/movelist/peekSheet.js createPeekSheet), run on stand-in elements
+ *
+ */
+
+const { describe, test } = require("node:test");
+
+describe("peek sheet controller", () => {
+	const assert = require("node:assert/strict");
+	const { createPeekSheet, addPeekListeners, peekSheet } = require("../../src/js/gameplay/movelist/peekSheet.js");
+
+	/** A stand-in element: hidden, text, dataset, attributes & a Set-backed classList */
+	function el() {
+		const classes = new Set();
+		const attrs = {};
+		return {
+			hidden: false, textContent: "", dataset: {}, focused: 0, listeners: {},
+			focus() { this.focused++; },
+			addEventListener(type, fn) { this.listeners[type] = fn; },
+			setAttribute: (name, value) => { attrs[name] = String(value); },
+			getAttribute: (name) => (name in attrs ? attrs[name] : null),
+			classList: {
+				add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
+				toggle: (c, on) => { const want = on === undefined ? !classes.has(c) : on; want ? classes.add(c) : classes.delete(c); return want; },
+			},
+		};
+	}
+
+	function make() {
+		const els = { panel: el(), row: el(), toggle: el(), title: el(), detail: el(), act: el(), live: el() };
+		els.row.hidden = true;
+		els.toggle.setAttribute("aria-expanded", "false");
+		return { sheet: createPeekSheet(els), ...els };
+	}
+
+	test("setActive turns sheet mode on and off, and off also closes it", () => {
+		const { sheet, panel, row } = make();
+		sheet.setActive(true);
+		assert.ok(panel.classList.contains("peek"));
+		assert.equal(row.hidden, false);
+		assert.equal(sheet.isActive(), true);
+		sheet.setOpen(true);
+		sheet.setActive(false);
+		assert.ok(!panel.classList.contains("peek"));
+		assert.ok(!panel.classList.contains("open"));
+		assert.equal(row.hidden, true);
+		assert.equal(sheet.isActive(), false);
+		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("setOpen does nothing while inactive", () => {
+		const { sheet, panel, toggle } = make();
+		sheet.setOpen(true);
+		assert.ok(!panel.classList.contains("open"));
+		assert.equal(toggle.getAttribute("aria-expanded"), "false");
+		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("setOpen opens and closes an active sheet with aria-expanded", () => {
+		const { sheet, panel, toggle } = make();
+		sheet.setActive(true);
+		sheet.setOpen(true);
+		assert.ok(panel.classList.contains("open"));
+		assert.equal(toggle.getAttribute("aria-expanded"), "true");
+		assert.equal(sheet.isOpen(), true);
+		sheet.setOpen(false);
+		assert.ok(!panel.classList.contains("open"));
+		assert.equal(toggle.getAttribute("aria-expanded"), "false");
+	});
+
+	test("setText writes the title and the detail", () => {
+		const { sheet, title, detail } = make();
+		sheet.setText({ title: "Your move", detail: "1512 · Fork" });
+		assert.equal(title.textContent, "Your move");
+		assert.equal(detail.textContent, "1512 · Fork");
+	});
+
+	test("setAct shows the button with its label and target, null hides it", () => {
+		const { sheet, act } = make();
+		sheet.setAct({ label: "See the move", target: "puzzleShow" });
+		assert.equal(act.hidden, false);
+		assert.equal(act.textContent, "See the move");
+		assert.equal(act.dataset.target, "puzzleShow");
+		sheet.setAct(null);
+		assert.equal(act.hidden, true);
+	});
+
+	test("Escape closes an open sheet and stops there, does nothing when closed, other keys leave it open", () => {
+		const { sheet, toggle } = make();
+		sheet.setActive(true);
+		let stops = 0;
+		const stopPropagation = () => { stops++; };
+		sheet.handleKey({ key: "Escape", stopPropagation });
+		assert.equal(stops, 0);
+		sheet.setOpen(true);
+		sheet.handleKey({ key: "Enter", stopPropagation });
+		assert.equal(sheet.isOpen(), true);
+		assert.equal(stops, 0);
+		sheet.handleKey({ key: "Escape", stopPropagation });
+		assert.equal(sheet.isOpen(), false);
+		assert.equal(stops, 1);
+		assert.equal(toggle.focused, 1); // THE ROWS & BUTTONS JUST WENT HIDDEN: FOCUS GOES BACK TO THE TOGGLE, NOT THE PAGE
+	});
+
+	test("the sheet's button with no target or a stale one does nothing rather than throw", () => {
+		const els = { moveList: el(), panelPeek: el(), panelPeekToggle: el(), panelPeekTitle: el(), panelPeekDetail: el(), panelPeekAct: el(), panelPeekLive: el() };
+		global.document = { getElementById: (id) => els[id] || null };
+		try {
+			addPeekListeners();
+			assert.doesNotThrow(() => els.panelPeekAct.listeners.click());
+			els.panelPeekAct.dataset.target = "gone";
+			assert.doesNotThrow(() => els.panelPeekAct.listeners.click());
+			let clicked = 0;
+			els.puzzleShow = { click: () => clicked++ };
+			els.panelPeekAct.dataset.target = "puzzleShow";
+			els.panelPeekAct.listeners.click();
+			assert.equal(clicked, 1);
+			peekSheet().setActive(true);
+			peekSheet().say("Solved");
+			assert.equal(els.panelPeekLive.textContent, "Solved", "the page's sheet says it in #panelPeekLive");
+		} finally {
+			delete global.document;
+		}
+	});
+
+	test("say writes the live line only while the sheet is active, and only when the text changed", () => {
+		const { sheet, live } = make();
+		let writes = 0;
+		let text = "";
+		Object.defineProperty(live, "textContent", { get: () => text, set: (v) => { writes++; text = v; } });
+		sheet.say("Solved");
+		assert.equal(writes, 0, "inactive: nothing to announce");
+		sheet.setActive(true);
+		sheet.say("Solved");
+		assert.equal(text, "Solved");
+		sheet.say("Solved");
+		assert.equal(writes, 1, "the same text is not said twice");
+		sheet.say("Wrong move");
+		assert.equal(text, "Wrong move");
+		assert.equal(writes, 2);
+		sheet.setOpen(true);
+		sheet.say("Not the move");
+		assert.equal(writes, 2, "open: the panel's own status line is read, so the mirror stays quiet");
+	});
+
+	test("a sheet built without a live line still works and say does nothing", () => {
+		const { live, ...els } = make();
+		const sheet = createPeekSheet(els);
+		sheet.setActive(true);
+		assert.doesNotThrow(() => sheet.say("Solved"));
+	});
+
+	test("hiding the main button while it has focus hands focus to the toggle first", () => {
+		const { sheet, act, toggle } = make();
+		sheet.setActive(true);
+		sheet.setAct({ label: "Try again", target: "analysisBotMove" });
+		global.document = { activeElement: act };
+		try {
+			sheet.setAct(null);
+			assert.equal(act.hidden, true);
+			assert.equal(toggle.focused, 1);
+			sheet.setAct({ label: "Next", target: "puzzleNext" });
+			global.document.activeElement = null;
+			sheet.setAct(null);
+			assert.equal(toggle.focused, 1, "focus elsewhere stays where it is");
+		} finally {
+			delete global.document;
+		}
+	});
+});
+
+/*
+ *	Placing the side panel as the phone's peek sheet (gameplay/movelist/index.js placeMoveList & panelOutOfRoom): cut from the
+ *	file & run with stand-ins, the way movelistInMenu.test.js does
+ *
+ */
+
+describe("panel as the peek sheet", () => {
+	const assert = require("node:assert/strict");
+	const fs = require("node:fs");
+	const path = require("node:path");
+
+	const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
+
+	/** One function's text, from the file */
+	function cut(name) {
+		const start = SOURCE.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
+		assert.notEqual(start, -1, `${name} is in movelist/index.js`);
+		return SOURCE.slice(start, SOURCE.indexOf("\n}", start) + 2).replace(/^export /, "");
+	}
+
+	/** placeMoveList & panelOutOfRoom sharing the file's state. state.peek: what peekWanted says, state.spot: what findSpot finds */
+	function load({ sheet = false, inMenu = false } = {}) {
+		const classes = new Set();
+		const panel = { hidden: true, style: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) } };
+		const state = { peek: true, spot: { left: 16, top: 72, width: 200, maxHeight: 300, below: true }, finds: 0, active: [] };
+		const scope = {
+			panel, game: { cw: 390, ch: 844, evalBarShown: false },
+			placedFor: null, placedWidth: null, sheet, inMenu, outOfRoom: false,
+			replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {},
+			findSpot: () => { state.finds++; return state.spot; }, scrollToNewest() { },
+			peekWanted: () => state.peek, peekSheet: () => ({ setActive: (on) => state.active.push(on) }),
+		};
+		const fns = new Function(...Object.keys(scope), `${cut("placeMoveList")} ${cut("panelOutOfRoom")}
+			return { placeMoveList, panelOutOfRoom };`)(...Object.values(scope));
+		return { ...fns, panel, state };
+	}
+
+	test("peek wanted: the panel becomes the sheet, shown, with no inline geometry, even with no room beside the board", () => {
+		const { placeMoveList, panelOutOfRoom, panel, state } = load();
+		panel.style = { left: "16px", top: "72px", width: "200px", maxHeight: "300px" };
+		panel.classList.toggle("below", true);
+		state.spot = null;
+		state.peek = false;
+		placeMoveList(0, 0, 300); // BESIDE THE BOARD WITH NO ROOM: OUT OF ROOM, THEN THE PAGE BECOMES PEEK
+		assert.equal(panelOutOfRoom(), true);
+		state.peek = true;
+		state.finds = 0;
+		placeMoveList(0, 0, 300);
+		assert.deepEqual(state.active, [false, true]);
+		assert.equal(panel.hidden, false);
+		assert.ok(!panel.classList.contains("below"));
+		assert.deepEqual(panel.style, { left: "", top: "", width: "", maxHeight: "" });
+		assert.equal(panelOutOfRoom(), false);
+		assert.equal(state.finds, 0);
+	});
+
+	test("peek no longer wanted at the same board size: the sheet turns off & the panel is placed the normal way", () => {
+		const { placeMoveList, panel, state } = load();
+		placeMoveList(0, 0, 300);
+		state.peek = false;
+		placeMoveList(0, 0, 300);
+		assert.deepEqual(state.active, [true, false]);
+		assert.equal(state.finds, 1);
+		assert.equal(panel.style.left, "16px");
+		assert.ok(panel.classList.contains("below"));
+	});
+
+	test("the chat's sheet & the menu's tab still keep the panel where it is", () => {
+		for (const opts of [{ sheet: true }, { inMenu: true }]) {
+			const { placeMoveList, state } = load(opts);
+			placeMoveList(0, 0, 300);
+			assert.deepEqual(state.active, []);
+			assert.equal(state.finds, 0);
+		}
+	});
+});
+
+/*
+ *	The move list panel's keys while it is the phone's peek sheet (gameplay/movelist/index.js handlePanelKey): the sheet's own
+ *	handleKey owns Escape, so the panel's Escape must leave the rows & the event alone. Cut from the file & run with stand-ins
+ *
+ */
+
+describe("panel keys with the peek sheet", () => {
+	const assert = require("node:assert/strict");
+	const fs = require("node:fs");
+	const path = require("node:path");
+
+	const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
+
+	/** One function's text, from the file */
+	function cut(name) {
+		const start = SOURCE.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
+		assert.notEqual(start, -1, `${name} is in movelist/index.js`);
+		return SOURCE.slice(start, SOURCE.indexOf("\n}", start) + 2).replace(/^export /, "");
+	}
+
+	/** handlePanelKey beside the board (not in the menu) with the rows open; peek: is the sheet active. Records what it did */
+	function panelEscape(peek) {
+		const acted = [];
+		const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
+			`return ${cut("handlePanelKey")}`)(
+			{ hidden: false, children: [], contains: () => true }, { focus: () => acted.push("toggle focus") }, () => false, false,
+			["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => null, (collapsed) => acted.push(`collapsed ${collapsed}`), { activeElement: null },
+			() => ({ isActive: () => peek, isOpen: () => false }));
+		const e = { key: "Escape", target: {}, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, stopped: false };
+		e.stopPropagation = () => { e.stopped = true; };
+		e.preventDefault = () => { };
+		handle(e);
+		return { e, acted };
+	}
+
+	test("Escape on the peek sheet leaves the rows saved as they are and the event free for the sheet or the menu", () => {
+		const { e, acted } = panelEscape(true);
+		assert.equal(e.stopped, false);
+		assert.deepEqual(acted, []);
+	});
+
+	test("Escape with no peek sheet still collapses the rows beside the board", () => {
+		const { e, acted } = panelEscape(false);
+		assert.equal(e.stopped, true);
+		assert.deepEqual(acted, ["toggle focus", "collapsed true"]);
+	});
+
+	test("the arrow keys, Home and End on the closed sheet are left alone: the rows are hidden", () => {
+		for (const key of ["ArrowUp", "ArrowDown", "Home", "End"]) {
+			const acted = [];
+			let prevented = false;
+			const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
+				`return ${cut("handlePanelKey")}`)(
+				{ hidden: false, children: [], contains: () => false }, { focus: () => acted.push("toggle focus") }, () => false, false,
+				["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => ({ focus: () => acted.push("row focus") }), () => acted.push("collapsed"), { activeElement: null },
+				() => ({ isActive: () => true, isOpen: () => false }));
+			handle({ key, target: {}, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, stopPropagation() { }, preventDefault() { prevented = true; } });
+			assert.equal(prevented, false, key);
+			assert.deepEqual(acted, [], key);
+		}
+	});
+
+	test("the arrow keys still move between the rows on the open sheet", () => {
+		const acted = [];
+		const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
+			`return ${cut("handlePanelKey")}`)(
+			{ hidden: false, children: [], contains: () => false }, { focus: () => acted.push("toggle focus") }, () => false, false,
+			["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => ({ focus: () => acted.push("row focus") }), () => acted.push("collapsed"), { activeElement: null },
+			() => ({ isActive: () => true, isOpen: () => true }));
+		handle({ key: "ArrowDown", target: {}, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, stopPropagation() { }, preventDefault() { } });
+		assert.deepEqual(acted, ["row focus"]);
+	});
+});
+
+/*
+ *	The board centres above the phone's peek sheet: layout/index.js's inset probe leaves --panel-peek at the bottom
+ *
+ */
+
+describe("layout peek inset", () => {
+	const assert = require("node:assert/strict");
+	const fs = require("node:fs");
+	const path = require("node:path");
+
+	const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/layout/index.js"), "utf8");
+
+	test("the inset probe's bottom padding leaves the peek sheet with the tab bar & the replay bar", () => {
+		const probe = SOURCE.split("\n").find((line) => line.startsWith("insetProbe.style.cssText"));
+		assert.ok(probe, "the probe's style is in layout/index.js");
+		const bottom = probe.match(/env\(safe-area-inset-right, 0px\) (calc\([^;]*?\)) env\(safe-area-inset-left/)[1];
+		for (const part of ["var(--panel-peek, 0px)", "var(--bar-bottom", "var(--replay-bar-height"]) { assert.ok(bottom.includes(part), `${part} in ${bottom}`); }
+	});
+});

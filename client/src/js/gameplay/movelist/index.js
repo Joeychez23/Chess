@@ -17,6 +17,7 @@ const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHAR
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
+const { peekSheet, peekWanted } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
 const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIEW'S MARK ("??") & NAME FOR A MOVE'S LABEL
@@ -223,10 +224,11 @@ function handleMoveListToggle(e) {
  */
 function handlePanelKey(e) {
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
+	if (peekSheet().isActive() && !peekSheet().isOpen()) { return; } // THE CLOSED SHEET'S ROWS ARE HIDDEN: THE KEYS ARE THE PAGE'S, ESCAPE THE MENU'S
 	const key = arrowKey(e); // W, A, S & D ARE THE ARROWS
 	if ((key == "ArrowLeft" || key == "ArrowRight") && rowList.contains(document.activeElement)) { toggleBtn.focus(); } // THE PANEL'S STOP IS ITS TOGGLE, THE PAGE'S KEYS MOVE ON FROM THERE
 	if (e.key == "Escape") {
-		if (inMenu) { return; } // IN THE BOARD MENU: ESCAPE CLOSES THE MENU (pages/utils/nav.js), THE ROWS STAY AS THEY ARE
+		if (inMenu || peekSheet().isActive()) { return; } // IN THE BOARD MENU: ESCAPE CLOSES THE MENU (pages/utils/nav.js), ON THE PEEK SHEET: ITS handleKey CLOSES IT (peekSheet.js). THE ROWS STAY AS THEY ARE
 		e.stopPropagation();
 		toggleBtn.focus(); // BEFORE THE ROWS ARE HIDDEN, THAT WOULD DROP FOCUS TO THE PAGE
 		saveCollapsed(true);
@@ -473,11 +475,20 @@ new ResizeObserver(function () { placedFor = null; game.refresh = true; }).obser
  * @param  {[number]} boardHeight [height of the board image]
  */
 export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
-	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()}`;
+	const peek = peekWanted(); // A PHONE'S /puzzles OR /analysis WITH THE TAB BAR: THE PANEL IS THE PEEK SHEET (css/peekSheet.css)
+	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()},${peek}`;
 	if (size == placedFor || sheet || inMenu) { return; } // THE SHEET & THE MENU'S TAB STAY UNTIL THEY'RE CLOSED
 	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
 	placedFor = size;
 	placedWidth = game.cw;
+	peekSheet().setActive(peek); // LEAVING PEEK (ROTATED, WIDER, 3D) ALSO CLOSES IT
+	if (peek) { // THE CSS DOCKS IT ABOVE THE TAB BAR
+		panel.classList.toggle("below", false);
+		Object.assign(panel.style, { left: "", top: "", width: "", maxHeight: "" });
+		panel.hidden = false;
+		outOfRoom = false;
+		return;
+	}
 	const spot = findSpot(xBoardStart, yBoardStart, boardHeight);
 	outOfRoom = !spot;
 	panel.hidden = !spot;
