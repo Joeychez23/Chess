@@ -17,7 +17,7 @@ const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHAR
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
-const { peekSheet, peekWanted } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
+const { peekSheet, peekWanted, relayout } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
 const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIEW'S MARK ("??") & NAME FOR A MOVE'S LABEL
@@ -56,6 +56,7 @@ let hiddenBeforeSheet = true; // THE PANEL'S hidden BEFORE THE SHEET OPENED, PUT
 let inMenu = false; // THE PANEL IS THE BOARD MENU'S FIRST TAB (setInMenu, gameplay/menu/tabs.js)
 let hiddenBeforeMenu = true; // THE PANEL'S hidden BEFORE IT WENT INTO THE MENU, PUT BACK WHEN IT LEAVES
 let outOfRoom = false; // THE LAST PLACING FOUND NO ROOM & HID THE PANEL (panelOutOfRoom)
+let standInFor = null; // THE WINDOW SIZE ("w,h") WHERE /puzzles OR /analysis FOUND NO ROOM & THE PEEK SHEET STANDS IN (body.peekFallback)
 let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
 let labels = []; // THE GAME REVIEW'S LABEL FOR EACH MOVE (setMoveLabels), labels[ply - 1], [] = NO REVIEW
 
@@ -475,6 +476,12 @@ new ResizeObserver(function () { placedFor = null; game.refresh = true; }).obser
  * @param  {[number]} boardHeight [height of the board image]
  */
 export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
+	const view = `${innerWidth},${innerHeight}`;
+	if (standInFor && standInFor != view) { // A NEW WINDOW SIZE: TRY THE SPACE BESIDE THE BOARD AGAIN. ONLY THEN: THE SHEET'S ROOM SHRANK THE BOARD, WHICH CAN MAKE ROOM BESIDE IT
+		standInFor = null;
+		document.body.classList.remove("peekFallback");
+		relayout(); // THE BOARD WAS SIZED WITH THE SHEET'S ROOM: SIZE IT AGAIN WITHOUT
+	}
 	const peek = peekWanted(); // A PHONE'S /puzzles OR /analysis WITH THE TAB BAR: THE PANEL IS THE PEEK SHEET (css/peekSheet.css)
 	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()},${peek}`;
 	if (size == placedFor || sheet || inMenu) { return; } // THE SHEET & THE MENU'S TAB STAY UNTIL THEY'RE CLOSED
@@ -490,6 +497,11 @@ export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
 		return;
 	}
 	const spot = findSpot(xBoardStart, yBoardStart, boardHeight);
+	if (!spot && document.body.classList.contains("panelPeek")) { // NO ROOM ON /puzzles OR /analysis: THE SHEET STANDS IN, NOT THE MENU'S TAB. ITS --panel-peek (css/peekSheet.css) MAKES THE NEXT FRAME peek
+		standInFor = view;
+		document.body.classList.add("peekFallback");
+		relayout(); // THE BOARD ONLY DRAWS ON DEMAND: DRAW IT AGAIN WITH THE SHEET'S ROOM
+	}
 	outOfRoom = !spot;
 	panel.hidden = !spot;
 	if (!spot) { return; }

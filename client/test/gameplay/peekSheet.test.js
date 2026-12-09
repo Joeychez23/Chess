@@ -106,6 +106,7 @@ describe("peek sheet controller", () => {
 	test("the sheet's button with no target or a stale one does nothing rather than throw", () => {
 		const els = { moveList: el(), panelPeek: el(), panelPeekToggle: el(), panelPeekTitle: el(), panelPeekDetail: el(), panelPeekAct: el(), panelPeekLive: el() };
 		global.document = { getElementById: (id) => els[id] || null };
+		global.window = { addEventListener() { } }; // THE TAP-OUTSIDE CLOSE (addOutsideClose)
 		try {
 			addPeekListeners();
 			assert.doesNotThrow(() => els.panelPeekAct.listeners.click());
@@ -191,20 +192,35 @@ describe("panel as the peek sheet", () => {
 	}
 
 	/** placeMoveList & panelOutOfRoom sharing the file's state. state.peek: what peekWanted says, state.spot: what findSpot finds */
-	function load({ sheet = false, inMenu = false } = {}) {
+	function load({ sheet = false, inMenu = false, page = [] } = {}) {
+		const body = new Set(page);
 		const classes = new Set();
 		const panel = { hidden: true, style: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) } };
-		const state = { peek: true, spot: { left: 16, top: 72, width: 200, maxHeight: 300, below: true }, finds: 0, active: [] };
+		const state = { peek: true, spot: { left: 16, top: 72, width: 200, maxHeight: 300, below: true }, finds: 0, active: [], relayouts: 0 };
 		const scope = {
 			panel, game: { cw: 390, ch: 844, evalBarShown: false },
 			placedFor: null, placedWidth: null, sheet, inMenu, outOfRoom: false,
-			replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {},
+			replayBarHeight: () => 0, document: { activeElement: null, body: { classList: { add: (c) => body.add(c), remove: (c) => body.delete(c), contains: (c) => body.has(c) } } }, chatInput: {},
+			standInFor: null, innerWidth: 667, innerHeight: 375, relayout: () => { state.relayouts++; },
 			findSpot: () => { state.finds++; return state.spot; }, scrollToNewest() { },
 			peekWanted: () => state.peek, peekSheet: () => ({ setActive: (on) => state.active.push(on) }),
 		};
 		const fns = new Function(...Object.keys(scope), `${cut("placeMoveList")} ${cut("panelOutOfRoom")}
 			return { placeMoveList, panelOutOfRoom };`)(...Object.values(scope));
-		return { ...fns, panel, state };
+		return { ...fns, panel, state, body, scope };
+	}
+
+	/** placeMoveList with the window size passed in, the way the browser's innerWidth & innerHeight change */
+	function loadSized(opts) {
+		const size = { w: 667, h: 375 };
+		const loaded = load(opts);
+		const scope = { ...loaded.scope };
+		delete scope.innerWidth;
+		delete scope.innerHeight;
+		const fns = new Function(...Object.keys(scope), "size", `${cut("placeMoveList")} ${cut("panelOutOfRoom")}
+			return { placeMoveList: (...a) => { innerWidth = size.w; innerHeight = size.h; return placeMoveList(...a); }, panelOutOfRoom };
+			var innerWidth, innerHeight;`)(...Object.values(scope), size);
+		return { ...loaded, ...fns, size };
 	}
 
 	test("peek wanted: the panel becomes the sheet, shown, with no inline geometry, even with no room beside the board", () => {
@@ -235,6 +251,57 @@ describe("panel as the peek sheet", () => {
 		assert.equal(state.finds, 1);
 		assert.equal(panel.style.left, "16px");
 		assert.ok(panel.classList.contains("below"));
+	});
+
+	test("no room on /puzzles or /analysis: the sheet stands in for the panel, not the menu's tab", () => {
+		const { placeMoveList, state, body } = loadSized({ page: ["panelPeek"] });
+		state.peek = false;
+		state.spot = null;
+		placeMoveList(0, 0, 300);
+		assert.ok(body.has("peekFallback"), "the CSS gives --panel-peek, so the next frame is peek");
+		assert.equal(state.relayouts, 1, "the board only draws on demand: it's asked to draw again");
+		state.peek = true; // WHAT THE CSS NOW SAYS
+		placeMoveList(0, 0, 250); // THE BOARD SHRANK TO MAKE THE SHEET'S ROOM
+		assert.deepEqual(state.active, [false, true]);
+	});
+
+	test("the stand-in stays at that window size, even when the smaller board leaves room beside it", () => {
+		const { placeMoveList, state, body } = loadSized({ page: ["panelPeek"] });
+		state.peek = false;
+		state.spot = null;
+		placeMoveList(0, 0, 300);
+		state.peek = true;
+		state.spot = { left: 16, top: 72, width: 300, maxHeight: 300, below: false };
+		placeMoveList(0, 0, 250);
+		placeMoveList(0, 0, 251);
+		assert.ok(body.has("peekFallback"), "no flicker between the sheet & the side");
+	});
+
+	test("a new window size tries the side again, and keeps the panel there when it fits", () => {
+		const { placeMoveList, state, body, size, panel } = loadSized({ page: ["panelPeek"] });
+		state.peek = false;
+		state.spot = null;
+		placeMoveList(0, 0, 300);
+		state.peek = true;
+		placeMoveList(0, 0, 250);
+		size.w = 1200;
+		size.h = 800;
+		state.peek = false; // THE CLASS IS GONE, SO THE CSS SAYS 0
+		state.spot = { left: 16, top: 72, width: 300, maxHeight: 400, below: false };
+		placeMoveList(100, 50, 600);
+		assert.ok(!body.has("peekFallback"));
+		assert.equal(state.relayouts, 2, "drawn again without the sheet's room");
+		assert.equal(panel.hidden, false);
+		assert.equal(panel.style.left, "16px");
+	});
+
+	test("other board pages keep the menu's tab when there's no room", () => {
+		const { placeMoveList, panelOutOfRoom, state, body } = loadSized();
+		state.peek = false;
+		state.spot = null;
+		placeMoveList(0, 0, 300);
+		assert.ok(!body.has("peekFallback"));
+		assert.equal(panelOutOfRoom(), true);
 	});
 
 	test("the chat's sheet & the menu's tab still keep the panel where it is", () => {
@@ -458,5 +525,68 @@ describe("dragging the peek sheet", () => {
 		other.ev("pointerdown", 700, 0);
 		other.ev("pointermove", 300, 400);
 		assert.equal(other.panel.style.height, "");
+	});
+});
+
+// ---------------------------------------------------------------- //
+// A tap outside the open sheet closes it (addOutsideClose)
+// ---------------------------------------------------------------- //
+
+describe("closing the peek sheet from outside", () => {
+	const assert = require("node:assert/strict");
+	const { addOutsideClose } = require("../../src/js/gameplay/movelist/peekSheet.js");
+
+	function make({ open = true } = {}) {
+		const handlers = {};
+		const win = { addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); } };
+		const inside = { closest: () => null };
+		const panel = { contains: (el) => el === inside };
+		let isOpen = open;
+		const sheet = { isOpen: () => isOpen, setOpen: (on) => { isOpen = on; } };
+		addOutsideClose({ sheet, panel, win });
+		const fire = (type, target) => {
+			const e = { type, target, cancelable: true, stopped: false, prevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+			for (const fn of handlers[type] || []) { fn(e); }
+			return e;
+		};
+		return { fire, inside, isOpen: () => isOpen };
+	}
+	const board = { closest: () => null }; // THE CANVAS: NOT A CONTROL
+	const tab = { closest: (s) => (s.includes("a") ? tab : null) }; // A TAB BAR LINK
+
+	test("a tap on the board closes the open sheet and stops the tap before the board gets it", () => {
+		const { fire, isOpen } = make();
+		fire("pointerdown", board);
+		assert.equal(isOpen(), false);
+		const start = fire("touchstart", board);
+		assert.ok(start.stopped && start.prevented, "no piece picked up, no mouse events after it");
+		const end = fire("touchend", board);
+		assert.ok(end.stopped);
+		assert.equal(fire("click", board).stopped, false, "the tap is over: the next one goes through");
+	});
+
+	test("a mouse click on the board closes it the same way", () => {
+		const { fire, isOpen } = make();
+		fire("pointerdown", board);
+		assert.equal(isOpen(), false);
+		for (const type of ["mousedown", "mouseup", "click"]) { assert.ok(fire(type, board).stopped, type); }
+		assert.equal(fire("mousedown", board).stopped, false);
+	});
+
+	test("a link or button outside closes the sheet and still works", () => {
+		const { fire, isOpen } = make();
+		fire("pointerdown", tab);
+		assert.equal(isOpen(), false);
+		assert.equal(fire("click", tab).stopped, false);
+	});
+
+	test("taps inside the sheet, and taps while it's closed, are left alone", () => {
+		const open = make();
+		open.fire("pointerdown", open.inside);
+		assert.equal(open.isOpen(), true);
+		assert.equal(open.fire("click", open.inside).stopped, false);
+		const closed = make({ open: false });
+		closed.fire("pointerdown", board);
+		assert.equal(closed.fire("mousedown", board).stopped, false);
 	});
 });

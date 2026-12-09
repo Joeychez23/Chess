@@ -9,7 +9,7 @@
 /* When It Applies (--panel-peek) */
 /* ---------------------------------------------------------------- */
 
-/* --panel-peek IS THE SHEET'S PEEK, HANDLE INCLUDED. 96PX ONLY WHILE THE TAB BAR SHOWS (nav.css --bar-bottom: 2D, BELOW 800PX).
+/* --panel-peek IS THE SHEET'S PEEK, HANDLE INCLUDED. 96PX ON AN UPRIGHT PHONE (THE TAB BAR SHOWING) OR WHERE THE PANEL HAS NO ROOM (.peekFallback), 2D ONLY.
  * placeMoveList READS IT TO TURN THE PANEL INTO THE SHEET; THE LAYOUT'S INSET PROBE LEAVES IT FREE UNDER THE BOARD */
 
 body:has(.boardBar) {
@@ -20,6 +20,10 @@ body:has(.boardBar) {
 	body.panelPeek:has(.boardBar) { /* body.panelPeek: /puzzles & /analysis */
 		--panel-peek: 96px;
 	}
+}
+
+body.panelPeek.peekFallback:has(.boardBar) { /* ANY OTHER 2D WINDOW WITH NO ROOM FOR THE PANEL BESIDE OR BELOW THE BOARD (movelist/index.js placeMoveList) */
+	--panel-peek: 96px;
 }
 
 body:has(.boardBar):has(#board3D),

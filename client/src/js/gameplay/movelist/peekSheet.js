@@ -133,15 +133,45 @@ function addDrag({ sheet, panel, row }) {
 	return () => dragged;
 }
 
-/** @description The toggle opens & closes (a tap or a click), the peek row drags it, the button clicks its target, Escape closes */
+const STILL_WORKS = "a, button, input, select, textarea, label, summary, [role=tab], [role=button]"; // A CONTROL OUTSIDE THE SHEET: THE TAP CLOSES IT & STILL DOES ITS JOB
+
+/**
+ * @description A tap or a click outside the open sheet closes it. On the board the tap only closes: it doesn't pick up a piece
+ * (the board listens to mouse & touch events, gameplay/renderer addBoardListener: they're stopped before they reach it)
+ * @param  {[Object]} els [sheet: createPeekSheet's, panel (#moveList), win: where the events are caught first (window)]
+ */
+function addOutsideClose({ sheet, panel, win }) {
+	let swallow = false;
+	win.addEventListener("pointerdown", (e) => {
+		swallow = false;
+		if (!sheet.isOpen() || panel.contains(e.target)) { return; }
+		sheet.setOpen(false);
+		swallow = !e.target.closest?.(STILL_WORKS);
+	}, true);
+	const eat = (e) => {
+		if (!swallow) { return; }
+		e.stopPropagation();
+		if (e.cancelable) { e.preventDefault(); } // A STOPPED touchstart SENDS NO MOUSE EVENTS OR CLICK AFTER IT
+		if (e.type == "click" || e.type == "touchend") { swallow = false; } // THE TAP'S LAST EVENT
+	};
+	for (const type of ["mousedown", "mouseup", "touchstart", "touchend", "click"]) { win.addEventListener(type, eat, { capture: true, passive: false }); }
+}
+
+/** @description Lays the board out again next frame (gameplay/layout handleWindowResize, on the window's resize): the sheet's room changed */
+function relayout() {
+	requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+}
+
+/** @description The toggle opens & closes (a tap or a click), the peek row drags it, a tap outside closes, the button clicks its target, Escape closes */
 function addPeekListeners() {
 	const sheet = peekSheet();
 	const panel = document.getElementById("moveList");
 	const wasDrag = addDrag({ sheet, panel, row: document.getElementById("panelPeek") });
+	addOutsideClose({ sheet, panel, win: window });
 	document.getElementById("panelPeekToggle").addEventListener("click", () => { if (!wasDrag()) { sheet.setOpen(!sheet.isOpen()); } });
 	const act = document.getElementById("panelPeekAct");
 	act.addEventListener("click", () => document.getElementById(act.dataset.target)?.click()); // NO TARGET (UNSET OR GONE): NOTHING
 	panel.addEventListener("keydown", sheet.handleKey);
 }
 
-module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners, addDrag, dragOpens };
+module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners, addDrag, dragOpens, addOutsideClose, relayout };

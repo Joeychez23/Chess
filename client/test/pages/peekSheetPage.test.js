@@ -119,7 +119,7 @@ describe("peek sheet styles", () => {
 	const squash = (v) => v.replace(/\s+/g, " ").trim();
 
 	test("--panel-peek is 96px only on a peek page with the 2D board bar, below 800px and upright (landscape phones keep the panel)", () => {
-		const set = sheet.filter((r) => /--panel-peek\s*:\s*96px/.test(r.body));
+		const set = sheet.filter((r) => /--panel-peek\s*:\s*96px/.test(r.body) && !/\.peekFallback/.test(r.selector));
 		assert.ok(set.length > 0);
 		for (const r of set) {
 			assert.match(r.media, /^@media\b/);
@@ -130,6 +130,16 @@ describe("peek sheet styles", () => {
 				assert.match(s, /:has\(\.boardBar\)/);
 			}
 		}
+	});
+
+	test("anywhere else in 2D with no room for the panel (body.peekFallback), the sheet stands in at 96px", () => {
+		const fallback = sheet.filter((r) => /\.peekFallback/.test(r.selector));
+		assert.equal(fallback.length, 1);
+		assert.equal(fallback[0].media, "");
+		assert.match(fallback[0].body, /--panel-peek\s*:\s*96px/);
+		assert.match(fallback[0].selector, /body\.panelPeek\.peekFallback:has\(\.boardBar\)/);
+		const zero3D = sheet.findIndex((r) => /#board3D/.test(r.selector));
+		assert.ok(sheet.indexOf(fallback[0]) < zero3D, "3D still zeroes it, after this rule");
 	});
 
 	test("every selector nav.css zeroes --bar-bottom with also zeroes --panel-peek, after the 96px rule", () => {

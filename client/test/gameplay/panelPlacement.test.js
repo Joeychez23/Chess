@@ -42,8 +42,9 @@ function load(over = {}) {
 	const scope = {
 		panel, game: { cw: 1000, ch: 600, evalBarShown: false, refresh: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false },
 		placedFor: null, placedWidth: null, sheet: false, inMenu: false, hiddenBeforeMenu: true, outOfRoom: false,
-		replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {}, scrollToNewest() { },
-		peekWanted: () => false, peekSheet: () => ({ setActive() { } }), // NO PEEK SHEET (panelPeekPlacement.test.js)
+		replayBarHeight: () => 0, document: { activeElement: null, body: { classList: { contains: () => false, add() { }, remove() { } } } }, chatInput: {}, scrollToNewest() { },
+		peekWanted: () => false, peekSheet: () => ({ setActive() { } }), // NO PEEK SHEET (peekSheet.test.js)
+		standInFor: null, relayout() { }, innerWidth: 1280, innerHeight: 800, // A PAGE THAT ISN'T /puzzles OR /analysis: NO STAND-IN SHEET
 		gameInfo: { getBoundingClientRect: () => ({ left: LEFT, right: LEFT, top: 600 }) },
 		opponentDisplay: { hidden: true }, botDisplay: { hidden: true }, openingDisplay: { hidden: true },
 		barInsets: () => ({ top: 0, bottom: 0, safeBottom: 0 }), // NO BAR (3D, OR A PAGE WITHOUT ONE)
