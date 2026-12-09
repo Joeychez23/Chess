@@ -220,7 +220,7 @@ describe("the menus' labels & link types", () => {
 		for (const id of ["optReplay", "optReview"]) { assert.match(wiring, new RegExp(`getElementById\\("${id}"\\)\\.addEventListener\\("click", handleLeave\\)`), id); }
 	});
 
-	const titles = { play: "Chess", join: "Join game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", privacy: "Privacy", terms: "Terms" };
+	const titles = { play: "Chess", join: "Join Game", home: "Home", guest: "Home", settings: "Settings", profile: "Profile", leaderboard: "Leaderboard", friends: "Friends", login: "Login/Signup", privacy: "Privacy", terms: "Terms" };
 	for (const [page, title] of Object.entries(titles)) {
 		test(`${page}'s menu is titled ${title} & has no item for the page it's on`, () => {
 			const html = read(`${page}.html`);

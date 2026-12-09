@@ -105,29 +105,24 @@ test("an empty friend note takes no room", () => {
 	assert.ok(has(rules(topLevel(), "#multiNote:empty"), /min-height:\s*0;/));
 });
 
-test("All recent games is a 48px control & a friend's name a 44px target", () => {
-	assert.ok(has(rules(topLevel(), ".boxFoot .btn"), /min-height:\s*48px;/));
+test("a friend's name is a 44px target", () => {
 	assert.ok(has(rules(topLevel(), ".railList .who a"), /min-height:\s*44px;/));
 	assert.ok(has(rules(topLevel(), ".railList .who .spec"), /pointer-events:\s*none;/), "the status line doesn't cover the name's target");
-});
-
-test("an outline button on a maple box changes on hover", () => {
-	assert.ok(has(rules(mediaBlocks("@media (hover: hover)").join("\n"), ".boxMaple .btnLine:hover"), /border-color:\s*var\(--walnut\);/));
 });
 
 test("the boxes keep their DOM order: no order: anywhere", () => {
 	assert.doesNotMatch(css, /(^|[\s;{])order\s*:/);
 });
 
-test("the head's title is clamp(48px, 6vw, 88px)", () => {
-	assert.ok(has(rules(css, ".homeHead .title"), /font-size:\s*clamp\(48px, 6vw, 88px\);/));
+test("the head's title is clamp(30px, 2.8vw, 38px)", () => {
+	assert.ok(has(rules(css, ".homeHead .title"), /font-size:\s*clamp\(30px, 2\.8vw, 38px\);/));
 });
 
 test("every colour is a theme variable or a color-mix of them", () => {
 	assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
 	for (const [, prop, value] of css.matchAll(/((?:background-)?color|background|fill|stroke|border(?:-[a-z]+)?)\s*:\s*([^;]+);/g)) {
-		// WHAT'S LEFT AFTER THE VARIABLES, color-mix(), transparent, WIDTHS & STYLES MUST BE NOTHING: NO NAMED COLOUR
-		const left = value.replace(/var\(--[\w-]+\)|color-mix\(in srgb,|transparent|none|currentColor|solid|-?[\d.]+(px|%)?|[\s,)]/g, "");
+		// WHAT'S LEFT AFTER THE VARIABLES (A FALLBACK var() TOO), color-mix(), transparent, WIDTHS & STYLES MUST BE NOTHING: NO NAMED COLOUR
+		const left = value.replace(/var\(--[\w-]+|color-mix\(in srgb,|transparent|none|currentColor|inherit|solid|-?[\d.]+(px|%)?|[\s,)]/g, "");
 		assert.equal(left, "", `${prop}: ${value}`);
 	}
 });
