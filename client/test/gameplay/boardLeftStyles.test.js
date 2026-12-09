@@ -61,10 +61,10 @@ test("every rule starts with body.boardLeft", () => {
 	}
 });
 
-test("no hex colour, and rgb() only inside color-mix()", () => {
+test("no hex colour, and rgb() only inside color-mix() or as black at an alpha (a well)", () => {
 	for (const rule of RULES) {
 		assert.doesNotMatch(rule.body, /#[0-9a-fA-F]{3,8}\b/, `${rule.selector} has a hex colour`);
-		const outside = rule.body.replace(/color-mix\([^;]*\)/g, "");
+		const outside = rule.body.replace(/color-mix\([^;]*\)/g, "").replace(/rgba\(0, 0, 0, [\d.]+\)/g, "");
 		assert.doesNotMatch(outside, /\brgba?\(/, `${rule.selector} has rgb()`);
 	}
 });
@@ -112,13 +112,14 @@ test("two columns: the chat only with its tab, the moves even while hidden", () 
 	assert.match(bodiesFor(".twoColumns", "#moveListRows"), /display:\s*block/);
 });
 
-test("the clock: a hairline border, maple while it runs, Plex Mono 20px with tabular numbers", () => {
+test("the clock: a well with a hairline ring, gold while it runs, the site face at 20px", () => {
 	const clock = RULES.filter((rule) => selectors(rule.selector).some((part) => /\.clock$/.test(part))).map((rule) => rule.body).join("\n"); // .clock ITSELF, NOT .clockRunning OR .clockLow
 	assert.match(clock, /border:\s*1px solid var\(--line\)/);
 	assert.match(clock, /font-family:\s*var\(--font-mono\)/);
 	assert.match(clock, /font-size:\s*20px/);
 	assert.match(clock, /font-variant-numeric:\s*tabular-nums/);
-	assert.match(bodiesFor(".clockRunning"), /border-color:\s*var\(--maple\)/);
+	assert.match(clock, /background-color:\s*rgba\(0, 0, 0, 0\.28\)/);
+	assert.match(bodiesFor(".clockRunning"), /(^|[^-])color:\s*var\(--gold\)/);
 });
 
 /** The declarations of every rule with a selector that ends with this */
@@ -162,7 +163,7 @@ test("two columns: the moves and the chat are titled from their tab's words (doc
 	for (const id of ["#moveListRows", "#chatPane"]) {
 		const title = bodiesEnding(`${id}[data-title]::before`);
 		assert.match(title, /content:\s*attr\(data-title\)/, `${id} has no title`);
-		assert.match(title, /text-transform:\s*uppercase/);
+		assert.doesNotMatch(title, /text-transform:\s*uppercase/);
 		assert.match(title, /font-family:\s*var\(--font-label\)/);
 	}
 });

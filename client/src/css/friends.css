@@ -27,14 +27,14 @@
 	.friendsGrid:not(:has(#waiting:not([hidden]))) #challenge { grid-row: 1 / span 2; } /* NOTHING WAITING: NO EMPTY ROW ABOVE IT */
 }
 
-/* A SMALL MONO HEADING OVER EACH GROUP OF ROWS: "GAMES 2", "ONLINE 3" */
+/* A SMALL HEADING OVER EACH GROUP OF ROWS: "Games 2", "Online 3" */
 .groupHead {
 	display: flex;
 	justify-content: space-between;
 	align-items: baseline;
 	gap: 12px;
 	padding-bottom: 8px;
-	border-bottom: 1px solid var(--line);
+	border-bottom: 1px solid var(--rule);
 }
 
 .group + .group { margin-top: 14px; }
@@ -51,7 +51,7 @@ body:has(#waiting[hidden]) #menuButtonList li:has(> a[href="#waiting"]) { displa
 .rosterFoot .inviteList { padding-top: 10px; }
 
 /* ---------------------------------------------------------------- */
-/* The roster: names in the serif, online first */
+/* The roster: names in the title face, online first */
 /* ---------------------------------------------------------------- */
 
 #roster { container-type: inline-size; }
@@ -73,7 +73,7 @@ body:has(#waiting[hidden]) #menuButtonList li:has(> a[href="#waiting"]) { displa
 	gap: 10px;
 	min-height: 72px;
 	padding: 10px 0;
-	border-bottom: 1px solid var(--line);
+	border-bottom: 1px solid var(--rule);
 }
 
 .roster .who {

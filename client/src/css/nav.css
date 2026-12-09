@@ -12,6 +12,26 @@
 /* Colors & Fonts */
 /* ---------------------------------------------------------------- */
 
+/* ORTICA LINEAR (COLLLETTTIVO, SIL OPEN FONT LICENSE 1.1, fonts/ortica/OFL.txt): THE SITE'S ONE FACE, ONE REGULAR FILE FOR EVERY WEIGHT */
+@font-face {
+	font-family: "Ortica Linear";
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fonts/ortica/OrticaLinear-Regular.woff2") format("woff2");
+}
+
+@font-face { /* THE SAME FILE FOR NAMES & TITLES, SCALED DOWN SO THEIR WIDTH STAYS IN CHECK */
+	font-family: "Ortica Title";
+	font-weight: 100 900;
+	font-display: swap;
+	size-adjust: 85.7%;
+	src: url("../fonts/ortica/OrticaLinear-Regular.woff2") format("woff2");
+}
+
+html { /* NOTHING FAKED BOLD OR SLANTED: EVERY WEIGHT IS THE REGULAR */
+	font-synthesis: none;
+}
+
 :root {
 	--baize: #0c2a1f;        /* PAGE, THE TABLE'S GREEN */
 	--baize-2: #143f2f;      /* GREEN BOX */
@@ -25,9 +45,12 @@
 	--gold: #c9a35a;         /* TRIM, LIKE THE PIECES' GOLD */
 	--line: rgba(236, 217, 180, 0.16); /* RULES & BORDERS */
 
-	--font-title: "Instrument Serif", Georgia, serif;
-	--font-label: "Archivo", "Helvetica Neue", Arial, sans-serif;
-	--font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+	--font-title: "Ortica Title", Georgia, serif; /* NAMES & TITLES: THE SAME FACE A LITTLE SMALLER, IT RUNS WIDE */
+	--font-label: "Ortica Linear", Georgia, serif;
+	--font-mono: "Ortica Linear", Georgia, serif; /* NUMBERS & MOVES: THE ONE FACE TOO */
+
+	--r: 3px;                /* THE ONE CORNER: SLABS, KEYS, WELLS */
+	--r-pic: 2px;            /* PICTURES: BOARD PICTURES & THUMBNAILS */
 
 	--menu-btn-top: 6px;     /* BOARD PAGES: WHERE THE MENU BUTTON SITS, TOP LEFT LIKE THE SITE BAR'S */
 	--menu-btn-left: 8px;
@@ -64,7 +87,7 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 
 ::-webkit-scrollbar-thumb {
 	border: 2px solid transparent; /* SPACE AROUND THE THUMB */
-	border-radius: 5px;
+	border-radius: var(--r);
 	background-color: var(--gold);
 	background-clip: padding-box;
 }
@@ -93,7 +116,7 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	height: 44px;
 	padding: 0;
 	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-	border-radius: 12px;
+	border-radius: var(--r);
 	background-color: var(--walnut);
 	color: var(--maple);
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
@@ -106,7 +129,7 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	display: block;
 	width: 20px;
 	height: 2px;
-	border-radius: 2px;
+	border-radius: var(--r-pic);
 	background-color: currentColor; /* THE TV REMOTE COLORS THE BUTTON, THE LINES FOLLOW */
 }
 
@@ -165,7 +188,7 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	gap: 14px;
 	padding: 18px;
 	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 20px;
+	border-radius: var(--r);
 	background-color: var(--walnut);
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
@@ -182,21 +205,19 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 #menuContainer #resultReason { /* HOW THE GAME ENDED, "by Checkmate" UNDER THE RESULT (gameplay/menu/index.js) */
 	margin-top: -8px;
 	padding: 0 4px;
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	line-height: 1.4;
 	color: var(--maple);
 }
 
-#menuContainer #ratingDisplay { /* FRIEND GAMES: "YOU 1520 // BOB 1480?" UNDER THE TITLE (pages/play/index.js) */
+#menuContainer #ratingDisplay { /* FRIEND GAMES: "You 1520 // Bob 1480?" UNDER THE TITLE (pages/play/index.js). WORDS & NUMBERS: THE LABEL FACE, THE SPEC LINE */
 	margin-top: -4px;
 	padding: 0 4px;
-	font-family: var(--font-mono);
-	font-size: 11px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
 	line-height: 1.4;
-	text-transform: uppercase;
 	color: var(--muted);
 }
 
@@ -235,17 +256,15 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	min-height: 46px;
 	padding: 0 14px;
 	border: none;
-	border-radius: 12px;
+	border-radius: var(--r);
 	background-color: var(--walnut-2);
 	color: var(--maple);
 	font-family: var(--font-label);
 	font-size: 12px;
 	font-stretch: 112%;
 	font-weight: 700;
-	letter-spacing: 0.03em;
 	line-height: 1.1;
 	text-align: left;
-	text-transform: uppercase;
 	text-decoration: none;
 	cursor: pointer;
 	touch-action: manipulation;
@@ -297,11 +316,10 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	flex: none;
 	margin-left: auto;
 	padding-left: 10px;
-	font-family: var(--font-mono);
-	font-size: 11px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	font-stretch: normal;
 	font-weight: 600;
-	letter-spacing: 0.02em;
 	text-transform: none;
 	color: var(--gold);
 }
@@ -394,17 +412,14 @@ body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"] {
 	background-color: transparent;
 	color: var(--maple); /* NOT --muted: IT FALLS UNDER 4.5:1 ON THE VEIL OVER A LIGHT SQUARE. THE SELECTED TAB HAS THE GOLD LINE & MORE WEIGHT */
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
+	font-size: 14.5px;
 	font-weight: 500;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 	cursor: pointer;
 	touch-action: manipulation;
 }
 
 body:not(:has(.siteBar)) #menuContainer #menuTabs [role="tab"][aria-selected="true"] { /* THE GOLD LINE IS STATE */
-	font-weight: 700;
+	font-weight: 600;
 	box-shadow: inset 0 -2px 0 var(--gold);
 }
 
@@ -436,34 +451,52 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList ul {
 
 body:not(:has(.siteBar)) #menuContainer #menuButtonList li.menuGroupName { /* THE GROUP'S NAME OVER A RULE, aria-hidden: THE ul'S aria-label NAMES IT */
 	margin-bottom: 4px;
-	padding: 0 2px 10px;
-	border-bottom: 1px solid var(--line);
-	color: var(--maple); /* SMALL TEXT ON THE VEIL IS MAPLE (4.5:1 OVER A LIGHT SQUARE), THE NAME STANDS APART BY SIZE, CASE & TRACKING */
-	font-family: var(--font-label);
-	font-size: 11px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.08em;
-	line-height: 1.2;
-	text-transform: uppercase;
+	padding: 0 2px 8px;
+	border-bottom: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+	color: var(--maple); /* TEXT ON THE VEIL IS MAPLE (4.5:1 OVER A LIGHT SQUARE) */
+	font-family: var(--font-title);
+	font-size: 24px;
+	font-weight: 400;
+	line-height: 1;
 }
 
-body:not(:has(.siteBar)) #menuContainer .menuButton { /* LONG WORDS WRAP (SPANISH), relative: THE STATE WORD'S .srOnly COPY STAYS IN ITS BUTTON */
+body:not(:has(.siteBar)) #menuContainer .menuButton { /* A KEY. LONG WORDS WRAP (SPANISH), relative: THE STATE WORD'S .srOnly COPY STAYS IN ITS BUTTON */
 	position: relative;
 	min-width: 0;
-	padding: 6px 14px;
+	min-height: 48px;
+	padding: 6px 16px 9px; /* THE 3PX EDGE IS UNDER THE WORDS */
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 600;
+	box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line);
 	overflow-wrap: anywhere;
+	transition: transform 90ms ease-out, background-color 125ms ease-out, box-shadow 90ms ease-out;
 }
 
-body:not(:has(.siteBar)) #menuContainer #optResume { /* THE ONE CREAM BUTTON: BACK TO THE GAME */
+body:not(:has(.siteBar)) #menuContainer .menuButton:active:not([aria-disabled="true"]) { /* PRESSED: THE EDGE DROPS TO 1PX */
+	box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	body:not(:has(.siteBar)) #menuContainer .menuButton:active:not([aria-disabled="true"]) {
+		transform: translateY(2px);
+	}
+}
+
+body:not(:has(.siteBar)) #menuContainer #optResume { /* THE ONE CREAM KEY: BACK TO THE GAME */
 	background-color: var(--maple);
 	color: var(--walnut);
+	box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple)), 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+body:not(:has(.siteBar)) #menuContainer #optResume:active {
+	box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple));
 }
 
 body:not(:has(.siteBar)) #menuContainer #optReview,
-body:not(:has(.siteBar)) #menuContainer #optReplay { /* OUTLINED: THEY LEAVE THE GAME */
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+body:not(:has(.siteBar)) #menuContainer #optReplay { /* QUIET KEYS: THEY LEAVE THE GAME. THE FILL STAYS SO THE WORDS HOLD ON THE VEIL */
 	background-color: color-mix(in srgb, var(--walnut) 70%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--maple) 42%, transparent);
 }
 
 @media (hover: hover) {
@@ -494,12 +527,13 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList .menuLegal .menuButton {
 	padding: 0 2px;
 	background-color: transparent;
 	color: var(--maple); /* NOT --muted, SEE li.menuGroupName */
-	font-family: var(--font-mono);
-	font-size: 12px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	font-stretch: normal;
 	font-weight: 400;
-	letter-spacing: 0;
 	text-transform: none;
+	box-shadow: none; /* LINKS, NOT KEYS */
+	transform: none;
 	text-decoration: underline;
 	text-decoration-color: var(--line);
 	text-underline-offset: 3px;
@@ -515,8 +549,8 @@ body:not(:has(.siteBar)) #menuContainer #menuKeys { /* "Esc OR THE X CLOSES IT":
 	display: none;
 	margin: 0;
 	color: var(--maple); /* NOT --muted, SEE li.menuGroupName */
-	font-family: var(--font-mono);
-	font-size: 12px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	line-height: 1.5;
 }
 
@@ -613,6 +647,16 @@ body:not(:has(.siteBar)) #menuContainer #menuButtonList[hidden] { /* !important:
 	}
 }
 
+@media (min-width: 700px) and (max-width: 799px) { /* THE 4 COLUMNS ARE NARROWEST HERE & "Go to" SHOWS: "Leaderboard" (ABOUT 96PX AT 15PX) FITS A KEY WHOLE */
+	body:not(:has(.siteBar)) #menuContainer #menuButtonList {
+		column-gap: 20px;
+	}
+
+	body:not(:has(.siteBar)) #menuContainer .menuButton {
+		font-size: 14px;
+	}
+}
+
 /* ---------------------------------------------------------------- */
 /* Site Bar */
 /* ---------------------------------------------------------------- */
@@ -648,15 +692,13 @@ body:has(.siteBar) .skipLink { /* THE PAGE'S FIRST TAB STOP, A WALNUT CHIP OVER 
 	align-items: center;
 	min-height: 44px;
 	padding: 0 14px;
-	border-radius: 12px;
+	border-radius: var(--r);
 	background-color: var(--walnut);
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
 }
@@ -682,9 +724,14 @@ body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE 
 	width: 44px;
 	height: 44px;
 	border: none;
-	border-radius: 12px;
+	border-radius: var(--r);
 	background-color: var(--walnut-2);
 	box-shadow: none;
+}
+
+.siteBar #optBtn,
+.siteBar #siteBack { /* THE BOARD BAR'S GET THE SAME CORNER FROM THEIR OWN RULES */
+	border-radius: var(--r);
 }
 
 @media (hover: hover) {
@@ -703,7 +750,7 @@ body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE 
 	height: 44px;
 	padding: 0;
 	border: none;
-	border-radius: 12px;
+	border-radius: var(--r);
 	background-color: var(--walnut-2);
 	color: var(--maple);
 	cursor: pointer;
@@ -767,15 +814,13 @@ body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE 
 	align-items: center;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 clamp(8px, 1vw, 12px); /* FULL SIZE FROM 1100PX; 800-1099PX TIGHTENS BELOW */
-	border-radius: 12px;
+	border-radius: var(--r);
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.03em;
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
 	line-height: 1.1;
-	text-transform: uppercase;
 	text-decoration: none;
 	white-space: nowrap;
 	touch-action: manipulation;
@@ -796,7 +841,7 @@ body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE 
 	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
 }
 
-body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE SERIF, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE LABEL FACE, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
 	font-family: inherit;
 }
 
@@ -811,9 +856,8 @@ body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span { /* "LEADERB
 	.siteLinks a,
 	.siteAccount a {
 		padding: 0 4px;
-		font-size: 11px;
+		font-size: 13px;
 		font-stretch: 100%;
-		letter-spacing: 0;
 	}
 }
 
@@ -829,7 +873,7 @@ body:has(.siteBar) #menuContainer #menuButtonList li.menuNarrow { /* THE SIDEBAR
 	}
 
 	.siteMark:hover {
-		border-radius: 12px;
+		border-radius: var(--r);
 	}
 }
 
@@ -880,17 +924,23 @@ body:has(.siteBar) #menuContainer #menuButtonList { /* ONE COLUMN IN THE SIDEBAR
 	column-count: 1;
 }
 
+body:has(.siteBar) #menuContainer .menuButton { /* SENTENCE CASE LIKE THE SITE LINKS */
+	border-radius: var(--r);
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
+	text-transform: none;
+}
+
 body:has(.siteBar) #menuContainer #menuButtonList ul[role="group"][aria-label]::before { /* EACH GROUP'S NAME OVER IT, SPEC STYLE. THE ALT TEXT KEEPS SCREEN READERS FROM READING IT TWICE */
 	content: attr(aria-label);
 	content: attr(aria-label) / "";
 	flex-basis: 100%; /* ITS OWN LINE OVER THE ROW OF LEGAL & HELP LINKS TOO */
 	padding: 0 4px;
-	font-family: var(--font-mono);
-	font-size: 11px;
+	font-family: var(--font-label);
+	font-size: 13px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
 	line-height: 1.4;
-	text-transform: uppercase;
 	color: var(--muted);
 }
 
@@ -909,11 +959,10 @@ body:has(.siteBar) #menuContainer .menuHelp .menuButton {
 	padding: 0 4px;
 	background-color: transparent;
 	color: var(--muted);
-	font-family: var(--font-mono);
-	font-size: 12px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	font-stretch: normal;
 	font-weight: 400;
-	letter-spacing: 0;
 	text-transform: none;
 	text-decoration: underline;
 	text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
@@ -930,8 +979,8 @@ body:has(.siteBar) #menuContainer .menuHelp .menuButton {
 body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 	margin: 0;
 	padding: 0 4px;
-	font-family: var(--font-mono);
-	font-size: 11px;
+	font-family: var(--font-label);
+	font-size: 13px;
 	line-height: 1.5;
 	color: var(--muted);
 }
@@ -980,9 +1029,8 @@ body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
 		flex: 1 1 0;
 		min-width: 0;
 		padding: 0 2px; /* UP TO 4 TABS AT 360PX: ABOUT 84PX OF WORDS EACH */
-		font-size: 11px;
-		font-stretch: 100%; /* NORMAL WIDTH & NO TRACKING: "ANALYSIS" FITS 66PX WITH ROOM TO SPARE */
-		letter-spacing: 0;
+		font-size: 13px;
+		font-stretch: 100%; /* NORMAL WIDTH: "Analysis" FITS 66PX WITH ROOM TO SPARE */
 		line-height: 44px;
 		text-align: center;
 		overflow: hidden;

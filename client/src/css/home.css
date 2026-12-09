@@ -1,8 +1,8 @@
 /*
  *  home.css  --  chess frontend
  *	Home Page (/, guest & signed in)
- *	Text & boxes only: a serif title, wide uppercase labels & mono spec text on the table's green, with rounded walnut,
- *	green & cream boxes. The colors & fonts are in nav.css
+ *	Text & boxes only, in the Wood language: slabs of walnut, green & cream with an inlaid line & corner keys, slab
+ *	headings in the title face, Ortica text, keys that go down when pressed & wells cut into the slab. The colors, fonts & corners are in nav.css
  *
  */
 
@@ -35,9 +35,10 @@ body {
 	min-height: 100dvh;
 	background-color: var(--baize);
 	color: var(--maple);
-	font-family: var(--font-mono);
-	font-size: 14px;
-	line-height: 1.6;
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-weight: 400;
+	line-height: 1.45;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	-webkit-tap-highlight-color: transparent;
@@ -59,30 +60,38 @@ body {
 /* Text */
 /* ---------------------------------------------------------------- */
 
-.spec { /* TINY MONO LABELS: No. 01, SIGNED IN AS ... */
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.04em;
+.spec { /* THE QUIET LINE: SIGNED IN AS ..., A BOX'S ASIDE. --ink2 INSIDE A BOX (.box .spec) */
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 400;
 	line-height: 1.4;
-	text-transform: uppercase;
 	color: var(--muted);
 }
 
-.label { /* WIDE UPPERCASE HEADINGS */
+.label { /* SMALL LABELS, SENTENCE CASE; A BOX'S HEADING IS THE TITLE FACE (.boxHead .label) */
 	font-family: var(--font-label);
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.01em;
+	font-weight: 650;
 	line-height: 1.05;
-	text-transform: uppercase;
+}
+
+.num { /* A NUMBER OR A NOTATION ON ITS OWN: RATINGS, CLOCKS, SCORES */
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.dia { /* "THIS ONE": AN 8px DIAMOND IN THE TEXT'S COLOUR */
+	display: inline-block;
+	flex: none;
+	width: 8px;
+	height: 8px;
+	background-color: currentColor;
+	transform: rotate(45deg);
 }
 
 .title {
 	font-family: var(--font-title);
-	font-size: clamp(56px, 9vw, 104px);
+	font-size: min(clamp(56px, 9vw, 104px), 15.6vw); /* 15.6vw: ONLY UNDER 360PX WIDE, SO "Experimental" STILL FITS A 320PX PHONE */
 	font-weight: 400;
-	letter-spacing: -0.01em;
 	line-height: 0.92;
 }
 
@@ -120,7 +129,7 @@ body {
 .heroImage {
 	overflow: hidden;
 	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 22px;
+	border-radius: var(--r-pic);
 	background-color: var(--walnut);
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
@@ -179,51 +188,86 @@ body {
 /* Boxes */
 /* ---------------------------------------------------------------- */
 
+/* A SLAB: THE FILL, A STRINGING LINE INLAID 7px IN (::before) & A SQUARE KEY AT EACH CORNER OF IT (::after). FLAT, NO SHADOW.
+   EACH MATERIAL SETS --inlay (THE LINE), --key, --ink2 (QUIET TEXT) & --rule (ROW RULES); OTHER SHEETS USE --ink2 & --rule, NOT THEIR OWN MIXES.
+   A BOX WITHOUT A MATERIAL (THE LOGIN FORMS) DRAWS NO LINE & NO KEYS */
 .box {
+	--ink2: var(--muted);
+	--rule: var(--line);
+	position: relative;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: 22px;
-	border-radius: 20px;
+	gap: 18px;
+	padding: 28px;
+	border-radius: var(--r);
+}
+
+.box:is(.boxBaize, .boxWalnut, .boxMaple)::before {
+	content: "";
+	position: absolute;
+	inset: 7px;
+	border: 1px solid var(--inlay);
+	pointer-events: none;
+}
+
+.box:is(.boxBaize, .boxWalnut, .boxMaple)::after {
+	content: "";
+	position: absolute;
+	inset: 5px;
+	pointer-events: none;
+	background:
+		linear-gradient(var(--key), var(--key)) 0 0 / 5px 5px no-repeat,
+		linear-gradient(var(--key), var(--key)) 100% 0 / 5px 5px no-repeat,
+		linear-gradient(var(--key), var(--key)) 0 100% / 5px 5px no-repeat,
+		linear-gradient(var(--key), var(--key)) 100% 100% / 5px 5px no-repeat;
 }
 
 .boxHead {
 	display: flex;
+	flex-wrap: wrap; /* A LONG ASIDE DROPS UNDER THE HEADING ON A PHONE */
 	justify-content: space-between;
 	align-items: baseline;
 	gap: 12px;
 }
 
 .boxHead .label {
-	font-size: 18px;
+	font-family: var(--font-title);
+	font-size: 27px;
+	font-weight: 400;
+	line-height: 1;
 }
 
-.box p {
-	font-size: 13.5px;
-	line-height: 1.6;
+.boxHead .spec { /* THE ASIDE BESIDE A HEADING */
+	text-align: right;
 }
 
 .boxBaize {
+	--inlay: color-mix(in srgb, var(--maple) 26%, transparent);
+	--key: var(--maple);
+	--ink2: color-mix(in srgb, var(--maple) 78%, var(--baize-2)); /* MUTED IS 4.3:1 ON baize-2; THIS PASSES 4.5:1 IN EVERY THEME */
+	--rule: var(--line);
 	background-color: var(--baize-2);
-	border: 1px solid color-mix(in srgb, var(--maple) 10%, transparent);
 }
 
 .boxWalnut {
+	--inlay: color-mix(in srgb, var(--gold) 42%, transparent);
+	--key: var(--gold);
+	--ink2: var(--muted);
+	--rule: var(--line);
 	background-color: var(--walnut);
-	border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
 }
 
 .boxMaple {
+	--inlay: color-mix(in srgb, var(--walnut) 38%, transparent);
+	--key: var(--walnut);
+	--ink2: color-mix(in srgb, var(--walnut) 72%, var(--maple)); /* 5.9:1 OR MORE ON MAPLE IN EVERY THEME */
+	--rule: color-mix(in srgb, var(--walnut) 18%, transparent);
 	background-color: var(--maple);
 	color: var(--walnut);
 }
 
-.boxMaple .spec {
-	color: color-mix(in srgb, var(--walnut) 72%, var(--maple)); /* 5.9:1 OR MORE ON MAPLE IN EVERY THEME */
-}
-
-.boxBaize .spec:not(.note) { /* MUTED IS 4.3:1 ON baize-2, MAPLE PASSES (THE BOARD'S CAPTION, No. 01); GOLD NOTES KEEP THEIR COLOUR */
-	color: var(--maple);
+.box :where(.spec) { /* :where KEEPS IT AS WEAK AS .spec, SO A PAGE'S OWN .x .spec COLOUR & .note STILL WIN */
+	color: var(--ink2);
 }
 
 .boxBottom { /* PUSHES THE BOX'S CONTROLS TO THE BOTTOM */
@@ -234,53 +278,72 @@ body {
 /* Buttons & Inputs */
 /* ---------------------------------------------------------------- */
 
+/* A KEY: A 3px BOTTOM EDGE & A 2px DROP; PRESSED, IT GOES DOWN 2px & THE EDGE THINS. REDUCED MOTION: ONLY THE EDGE CHANGES */
 .btn {
 	display: inline-flex;
 	justify-content: center;
 	align-items: center;
 	gap: 10px;
-	min-height: 48px;
-	padding: 0 22px;
-	border: 1px solid transparent;
-	border-radius: 12px;
+	min-height: 50px;
+	padding: 0 22px 3px;
+	border: 0;
+	border-radius: var(--r);
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 650;
+	line-height: 1.1;
 	text-decoration: none;
 	white-space: nowrap;
 	cursor: pointer;
 	touch-action: manipulation;
-	transition: ease-out 125ms;
+	transition: transform 90ms ease-out, box-shadow 90ms ease-out, background-color 125ms ease-out;
 }
 
 .btn:disabled {
-	opacity: 0.6;
+	opacity: 0.55;
 	cursor: default;
+	transform: none;
 }
 
 .btnCream {
 	background-color: var(--maple);
 	color: var(--walnut);
+	box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple)), 0 2px 0 rgba(0, 0, 0, 0.4);
 }
 
-.btnLine {
+.btnCream:active:not(:disabled) {
+	box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple)), 0 0 0 rgba(0, 0, 0, 0.4);
+}
+
+.btnLine { /* THE QUIET KEY: A HAIRLINE IN THE TEXT'S COLOUR, NO EDGE */
+	padding-bottom: 0;
 	background-color: transparent;
-	border-color: color-mix(in srgb, var(--maple) 40%, transparent);
-	color: var(--maple);
+	color: inherit;
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 42%, transparent);
 }
 
-.btnWalnut {
+.btnWalnut { /* ON MAPLE */
 	background-color: var(--walnut);
 	color: var(--maple);
+	box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.55), 0 2px 0 color-mix(in srgb, var(--walnut) 35%, transparent);
+}
+
+.btnWalnut:active:not(:disabled) {
+	box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.55), 0 0 0 transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.btnCream:active:not(:disabled),
+	.btnWalnut:active:not(:disabled) {
+		transform: translateY(2px);
+	}
 }
 
 @media (hover: hover) {
-	.btnCream:hover:enabled, a.btnCream:hover { background-color: var(--maple-2); transition: ease-in 125ms; }
-	.btnLine:hover { background-color: color-mix(in srgb, var(--maple) 8%, transparent); border-color: var(--maple); transition: ease-in 125ms; }
-	.btnWalnut:hover:enabled { background-color: var(--walnut-3); transition: ease-in 125ms; }
+	.btnCream:hover:enabled, a.btnCream:hover { background-color: var(--maple-2); }
+	.btnLine:hover { background-color: color-mix(in srgb, currentColor 8%, transparent); }
+	.btnWalnut:hover:enabled, a.btnWalnut:hover { background-color: var(--walnut-3); }
 }
 
 .field {
@@ -297,18 +360,35 @@ body {
 .field input {
 	flex: 1 1 190px; /* FITS "Level 8 (≈3300)" */
 	min-width: 0;
+}
+
+/* A WELL: CUT INTO THE SLAB, A DARK FILL WITH A SHADOWED TOP EDGE. THE VALUE IS MONO. ON MAPLE: WALNUT TINTS */
+.field select,
+.field input,
+.dropdownBtn {
 	min-height: 48px;
 	padding: 0 14px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background-color: rgba(0, 0, 0, 0.22);
+	border: 0;
+	border-radius: var(--r);
+	background-color: rgba(0, 0, 0, 0.28);
+	box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.32), inset 0 0 0 1px var(--line);
 	color: var(--maple);
 	font-family: var(--font-mono);
 	font-size: 16px; /* >= 16PX STOPS IOS FROM ZOOMING IN ON FOCUS */
+	font-weight: 400;
+}
+
+.boxMaple .field select,
+.boxMaple .field input,
+.boxMaple .dropdownBtn {
+	background-color: color-mix(in srgb, var(--walnut) 9%, transparent);
+	box-shadow: inset 0 2px 0 color-mix(in srgb, var(--walnut) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--walnut) 30%, transparent);
+	color: var(--walnut);
 }
 
 .field input::placeholder {
-	color: var(--muted);
+	color: var(--ink2, var(--muted));
+	opacity: 1;
 }
 
 .field .dropdown { /* SIZED LIKE THE <select> IT DRAWS */
@@ -337,26 +417,18 @@ body {
 	position: relative;
 }
 
-.dropdownBtn {
+.dropdownBtn { /* A WELL (ABOVE) */
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
 	gap: 10px;
 	width: 100%;
-	min-height: 48px;
-	padding: 0 14px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background-color: rgba(0, 0, 0, 0.22);
-	color: var(--maple);
-	font-family: var(--font-mono);
-	font-size: 16px;
 	text-align: left;
 	cursor: pointer;
 }
 
 .dropdownBtn:disabled {
-	opacity: 0.6;
+	opacity: 0.55;
 	cursor: default;
 }
 
@@ -366,15 +438,19 @@ body {
 	text-overflow: ellipsis; /* A LONG LEVEL NAME NEVER WIDENS THE BOX */
 }
 
-.dropdownCaret {
+.dropdownCaret { /* A 7px CHEVRON, GOLD; WALNUT ON MAPLE */
 	flex: none;
-	width: 8px;
-	height: 8px;
+	width: 7px;
+	height: 7px;
 	margin-top: -4px;
 	border-right: 2px solid var(--gold);
 	border-bottom: 2px solid var(--gold);
 	transform: rotate(45deg);
 	transition: transform 150ms ease-out;
+}
+
+.boxMaple .dropdownCaret {
+	border-color: var(--walnut);
 }
 
 .dropdownBtn[aria-expanded="true"] .dropdownCaret {
@@ -391,18 +467,20 @@ body {
 	box-sizing: border-box;
 	max-height: min(280px, 50vh);
 	margin: 0;
-	padding: 6px;
+	padding: 10px;
 	overflow-y: auto;
-	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-	border-radius: 12px;
+	border: 0;
+	border-radius: var(--r);
 	background-color: var(--walnut);
 	color: var(--maple);
 	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 	list-style: none;
 }
 
-.dropdownList:focus-visible {
-	outline: none; /* THE ACTIVE OPTION SHOWS THE FOCUS */
+.dropdownList,
+.dropdownList:focus-visible { /* A SLAB'S STRINGING LINE 7px IN: AN OUTLINE STAYS PUT WHILE THE LIST SCROLLS. THE ACTIVE OPTION SHOWS THE FOCUS */
+	outline: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
+	outline-offset: -7px;
 }
 
 .box:has(.dropdownList:not([hidden])) { /* A LATER BOX WOULD PAINT OVER THE OPEN LIST */
@@ -416,7 +494,7 @@ body {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	box-sizing: border-box;
 	padding: 0 10px;
-	border-radius: 8px;
+	border-radius: var(--r);
 	font-family: var(--font-mono);
 	font-size: 16px;
 	cursor: pointer;
@@ -450,9 +528,28 @@ body {
 
 .legalBox a, .legalLinks a { color: inherit; text-decoration: underline; } /* THE PRIVACY & TERMS PAGES' LINKS */
 
-.note { /* WHY AN INVITE DIDN'T GO THROUGH, THE FORFEIT WARNINGS */
+.spec.note { /* A STATUS LINE (WHY AN INVITE DIDN'T GO THROUGH, THE FORFEIT WARNINGS): THE TEXT'S OWN COLOUR, A GOLD DIAMOND BEFORE IT.
+	A BARE .note (SETTINGS' DESCRIPTIONS) STAYS PLAIN TEXT */
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	min-height: 1.4em;
-	color: var(--gold);
+	color: inherit;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.spec.note:not(:empty)::before {
+	content: "";
+	flex: none;
+	width: 8px;
+	height: 8px;
+	background-color: var(--gold);
+	transform: rotate(45deg);
+}
+
+.boxMaple .spec.note::before {
+	background-color: currentColor; /* GOLD DOESN'T SHOW ON MAPLE */
 }
 
 /* ---------------------------------------------------------------- */
@@ -475,7 +572,7 @@ body {
 	height: auto;
 	aspect-ratio: 880 / 720;
 	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 14px;
+	border-radius: var(--r-pic);
 	background-color: var(--walnut);
 }
 
@@ -500,7 +597,7 @@ body {
 	gap: 10px;
 	padding: 12px 14px;
 	border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
-	border-radius: 14px;
+	border-radius: var(--r);
 	background-color: rgba(0, 0, 0, 0.18);
 }
 
@@ -528,8 +625,8 @@ body {
 
 .inviteList .btn,
 .sentInvite .btn {
-	min-height: 40px;
-	padding: 0 16px;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 16px 3px;
 }
 
 .challengeLinkField { /* THE CHALLENGE LINK & COPY LINK TAKE THE WHOLE ROW */
@@ -555,7 +652,7 @@ body {
 }
 
 .gameRows li + li {
-	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
+	border-top: 1px solid var(--rule, var(--line));
 }
 
 .gameRows a {
@@ -565,14 +662,14 @@ body {
 	min-height: 48px;
 	padding: 6px 10px;
 	margin: 0 -10px;
-	border-radius: 10px;
-	color: var(--walnut);
+	border-radius: var(--r);
+	color: inherit;
 	text-decoration: none;
-	transition: ease-out 125ms;
+	transition: background-color 125ms ease-out;
 }
 
 @media (hover: hover) {
-	.gameRows a:hover { background-color: color-mix(in srgb, var(--walnut) 8%, transparent); transition: ease-in 125ms; }
+	.gameRows a:hover { background-color: color-mix(in srgb, currentColor 8%, transparent); }
 }
 
 #finishedList li { /* A FINISHED GAME'S ROW: ITS LINK, THEN REVIEW (#91) */
@@ -590,13 +687,14 @@ body {
 	margin: 0 0 0 12px;
 	min-width: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	justify-content: center;
-	font-family: var(--font-label);
-	font-size: 12px;
-	font-weight: 700;
+	font-size: 14.5px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 4px;
 }
 
 .gameRows .reviewLink:focus-visible {
-	outline: 2px solid var(--walnut);
+	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
 
@@ -607,12 +705,12 @@ body {
 .gameRows .gameInfo { /* "vs AI // LEVEL 3 // YOU PLAY WHITE (RANDOM)" */
 	min-width: 0;
 	overflow-wrap: anywhere; /* WRAPS ON A PHONE, A LONG SCREENNAME NEVER WIDENS THE PAGE */
-	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
+	color: var(--ink2, var(--muted));
 }
 
 .gameRows .gameOpen {
 	margin-left: auto;
-	font-size: 12px;
+	font-size: 13.5px;
 }
 
 /* ---------------------------------------------------------------- */
@@ -628,7 +726,7 @@ body {
 
 .blockedList li + li,
 .reportList li + li {
-	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
+	border-top: 1px solid var(--rule, var(--line));
 }
 
 .blockedList li { /* THE NAME, THEN UNBLOCK AT THE RIGHT */
@@ -657,7 +755,7 @@ body {
 .reportLines { /* THE MESSAGES AS SAVED, ONE PER LINE, WRAPPED ON A PHONE */
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
-	font-family: "IBM Plex Mono", monospace;
+	font-family: var(--font-mono);
 	font-size: 13px;
 }
 
@@ -678,9 +776,8 @@ body {
 }
 
 .notifyTable thead th {
-	font-family: "IBM Plex Mono", monospace;
-	font-size: 12px;
-	text-transform: uppercase;
+	font-size: 13.5px;
+	font-weight: 600;
 }
 
 .notifyTable td,

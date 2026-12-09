@@ -45,7 +45,7 @@ body.boardLeft #playerBottom {
 
 body.boardLeft .playerWho {
 	flex: 1;
-	min-width: 0;
+	min-width: 2em; /* THE NAME KEEPS A FEW LETTERS BESIDE A CLOCK & A KEY */
 	display: grid;
 	gap: 2px;
 }
@@ -89,23 +89,24 @@ body.boardLeft .playerClock {
 
 body.boardLeft .playerClock .clock { /* DOCKED: IN THE ROW, NOT FIXED BY THE BOARD */
 	position: static;
-	min-width: 74px;
+	min-width: calc(3em + 22px); /* "0:00.0" & THE PADDING & BORDER: A FIXED WELL UNDER AN HOUR, THE TIME AT ITS START (style.css .clock) */
 	box-sizing: border-box;
 	padding: 6px 10px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	background-color: transparent;
+	border: 1px solid var(--line); /* THE WELL'S RING, AS A BORDER: THE CLOCK KEEPS ITS SIZE */
+	border-radius: var(--r);
+	background-color: rgba(0, 0, 0, 0.28); /* A WELL */
+	box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.32);
 	font-family: var(--font-mono);
 	font-size: 20px;
-	font-weight: 500;
+	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	line-height: 1.2;
-	text-align: center;
+	text-align: start;
 }
 
-body.boardLeft .playerClock .clockRunning:not(.clockLow) { /* THE SIDE TO MOVE. UNDER 10 SECONDS style.css'S .clockLow COLOUR STAYS */
-	border-color: var(--maple);
-	background-color: color-mix(in srgb, var(--maple) 8%, transparent);
+body.boardLeft .playerClock .clockRunning:not(.clockLow) { /* THE SIDE TO MOVE: GOLD, A STATE. UNDER 10 SECONDS style.css'S .clockLow COLOUR STAYS */
+	border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+	color: var(--gold);
 }
 
 body.boardLeft .playerClock .clock.clockLow {
@@ -122,7 +123,7 @@ body.boardLeft .playerRow #botWords {
 
 body.boardLeft .playerRow:has(#botTag):has(.playerName:not(:empty)) { /* NAMED ONLY: A PAGE WITHOUT PLAYERS KEEPS THE ROW HIDDEN */
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr); /* HINT & TAKEBACK, THEN THE CLOCK, FILL THE COLUMNS AFTER */
+	grid-template-columns: auto minmax(3.5em, 1fr); /* HINT & TAKEBACK, THEN THE CLOCK, FILL THE COLUMNS AFTER. THE NAME KEEPS 3.5em: IN A 260px PANEL THE TWO KEYS STACK INSTEAD OF COVERING IT (FLIPPED BOARD) */
 	grid-auto-columns: auto;
 	align-items: center;
 	column-gap: 10px;
@@ -156,8 +157,8 @@ body.boardLeft .playerRow:has(#botTag) .playerClock {
 body.boardLeft .playerRow #botLine:not(:empty) {
 	grid-column: 2;
 	grid-row: 2;
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font-family: var(--font-label); /* WHAT THE BOT SAYS: WORDS */
+	font-size: 13.5px;
 	line-height: 1.5;
 	color: var(--maple);
 }
@@ -171,8 +172,11 @@ body.boardLeft .playerRow #botLine:empty {
 /* ---------------------------------------------------------------- */
 
 body.boardLeft .playerActs:not([hidden]) {
-	flex: none;
+	flex: 0 1 auto; /* A 260px PANEL: A LONG LABEL ("Deshacer jugada") WRAPS INSIDE ITS KEY & TWO KEYS STACK, SO THE CLOCK & THE NAME KEEP THEIR ROOM. A KEY NEVER GOES NARROWER THAN ITS LONGEST WORD */
+	min-width: 0;
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 8px;
 }
 
@@ -180,16 +184,16 @@ body.boardLeft #panelHint:not([hidden]),
 body.boardLeft #panelTakeback:not([hidden]) {
 	min-height: 44px;
 	padding: 0 14px;
-	border: 1px solid color-mix(in srgb, var(--maple) 40%, transparent);
-	border-radius: 12px;
+	border: 0;
+	border-radius: var(--r);
 	background-color: transparent;
+	line-height: 1.15;
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--maple) 42%, transparent); /* THE QUIET KEY */
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-weight: 700;
-	font-stretch: 112%;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
+	font-size: 15px;
+	font-weight: 650;
+	font-stretch: 104%;
 	cursor: pointer;
 	touch-action: manipulation;
 }
@@ -209,7 +213,7 @@ body.boardLeft #panelTakeback[aria-disabled="true"] { /* THE MENU'S ITEM CAN'T A
 @media (hover: hover) {
 	body.boardLeft #panelHint:hover,
 	body.boardLeft #panelTakeback:hover {
-		border-color: var(--maple);
+		box-shadow: inset 0 0 0 1px var(--maple);
 		background-color: color-mix(in srgb, var(--maple) 8%, transparent);
 	}
 }
@@ -258,8 +262,8 @@ body.boardLeft #panelStatus #watcherDisplay {
 	background-color: transparent;
 	box-shadow: none;
 	color: var(--maple);
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font-family: var(--font-label); /* SENTENCES */
+	font-size: 13.5px;
 	line-height: 1.5;
 }
 
@@ -359,12 +363,9 @@ body.boardLeft #botAboutTitle {
 	flex: none;
 	margin: 0;
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-weight: 700;
-	font-stretch: 112%;
-	letter-spacing: 0.03em;
+	font-size: 13.5px;
+	font-weight: 650;
 	line-height: 1.2;
-	text-transform: uppercase;
 	color: var(--muted);
 }
 
@@ -380,15 +381,15 @@ body.boardLeft #moveListRows[data-title]::before { /* IN THE MOVES' OWN SCROLL: 
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	margin: -4px -10px 0; /* OVER panel.css'S PADDING ON THE LIST */
+	margin: -4px -10px 0 -2px; /* OVER panel.css'S PADDING ON THE LIST, BUT 8PX CLEAR OF THE PANEL'S LEFT EDGE: ITS STRINGING LINE SHOWS */
 	background-color: var(--walnut);
 }
 
 body.boardLeft #botBio {
 	max-width: 44ch;
 	margin: 10px 0 0;
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	line-height: 1.55;
 	color: var(--muted);
 }
@@ -397,8 +398,8 @@ body.boardLeft #botSaid:not(:empty) {
 	margin: 14px 0 0;
 	padding: 14px 0 0;
 	border-top: 1px solid var(--line);
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	line-height: 1.5;
 	color: var(--maple);
 }
@@ -430,21 +431,22 @@ body.boardLeft.boardSheet #panelPeekClocks { /* BOTH CLOCKS AT THE PEEK'S RIGHT 
 
 body.boardLeft.boardSheet #panelPeekClocks .clock { /* DOCKED: IN THE PEEK, NOT FIXED BY THE BOARD */
 	position: static;
-	min-width: 64px;
+	min-width: calc(3em + 18px); /* "0:00.0" & THE PADDING & BORDER, UNDER AN HOUR */
 	box-sizing: border-box;
 	padding: 1px 8px;
 	border: 1px solid var(--line);
-	border-radius: 8px;
-	background-color: transparent;
+	border-radius: var(--r);
+	background-color: rgba(0, 0, 0, 0.28); /* A WELL */
+	box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.32);
 	font-family: var(--font-mono);
 	font-size: 14px;
-	font-weight: 500;
+	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	line-height: 1.3;
-	text-align: center;
+	text-align: start;
 }
 
 body.boardLeft.boardSheet #panelPeekClocks .clockRunning:not(.clockLow) { /* THE SIDE TO MOVE */
-	border-color: var(--maple);
-	background-color: color-mix(in srgb, var(--maple) 8%, transparent);
+	border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+	color: var(--gold);
 }

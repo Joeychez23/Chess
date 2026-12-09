@@ -48,9 +48,8 @@ body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTO
 	height: var(--panel-peek);
 	padding-bottom: 0; /* A LEFTOVER .below: THE SHEET ALREADY CLEARS THE HOME BAR */
 	background-color: var(--walnut);
-	border: 1px solid var(--line);
-	border-bottom: 0;
-	border-radius: 20px 20px 0 0;
+	border: 0; /* A SLAB: panel.css DRAWS ITS STRINGING & KEYS */
+	border-radius: var(--r) var(--r) 0 0;
 	box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.45); /* IT FLOATS OVER THE TABLE (DESIGN.md: FLOATING ONLY) */
 }
 
@@ -95,7 +94,12 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	gap: 0 12px;
 	min-height: 56px;
 	padding: 0 16px 12px;
-	background-color: var(--walnut);
+	--inlay: color-mix(in srgb, var(--gold) 42%, transparent);
+	background-image: /* IT COVERS THE SHEET'S TOP. ITS 10PX SIDE STRIPS STAY CLEAR, SO panel.css'S OWN LINE (6-7PX IN) & KEYS (4-9PX) SHOW THERE, AT THE WINDOW'S EDGE OR BESIDE A CLASSIC SCROLLBAR (THE ROW STOPS AT ITS GUTTER); BETWEEN THEM IT FILLS & DRAWS THE LINE'S TOP AGAIN */
+		linear-gradient(var(--inlay), var(--inlay)), linear-gradient(var(--walnut), var(--walnut));
+	background-position: left 10px top 6px, left 10px top 0;
+	background-size: calc(100% - 20px) 1px, calc(100% - 20px) 100%;
+	background-repeat: no-repeat;
 	touch-action: none; /* A DRAG HERE MOVES THE SHEET, NOT THE PAGE (gameplay/movelist/peekSheet.js addDrag) */
 	cursor: grab;
 }
@@ -113,7 +117,6 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	width: 36px;
 	height: 4px;
 	margin: 8px calc(50% - 18px) 4px;
-	border-radius: 999px;
 	background: color-mix(in srgb, var(--maple) 35%, transparent);
 }
 
@@ -132,7 +135,7 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	cursor: pointer;
 }
 
-#panelPeekTitle { /* SERIF NAMES: "Puzzle", "Black to move", THE ENGINE'S SCORE. A LINE OF ITS OWN */
+#panelPeekTitle { /* TITLE-FACE NAMES: "Puzzle", "Black to move", THE ENGINE'S SCORE. A LINE OF ITS OWN */
 	grid-column: 1 / -1;
 	overflow: hidden;
 	font-family: var(--font-title);
@@ -152,10 +155,14 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	text-overflow: ellipsis;
 }
 
+#moveList:has(#puzzlePanel:not([hidden])) #panelPeekDetail { /* /puzzles: #puzzleInfo'S SENTENCES OR "Box 3 of 10" (puzzle/index.js puzzlePeek), WORDS AS IN THE PANEL */
+	font-family: var(--font-label);
+}
+
 #panelPeekUnread { /* A FRIEND GAME'S UNREAD CHAT: A STATE WORD, SO GOLD */
 	overflow: hidden;
 	color: var(--gold);
-	font-family: var(--font-mono);
+	font-family: var(--font-label); /* "Chat, 3 unread": WORDS */
 	font-size: 13px;
 	line-height: 1.4;
 	white-space: nowrap;
@@ -174,16 +181,15 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	flex: none;
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 14px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 10px;
+	border: 0;
+	border-radius: var(--r);
 	background-color: var(--walnut);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--maple) 42%, transparent); /* THE QUIET KEY, AS THE PANEL'S */
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 12px;
-	font-weight: 700;
-	font-stretch: 112%;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
+	font-size: 15px;
+	font-weight: 650;
+	font-stretch: 104%;
 	cursor: pointer;
 }
 
@@ -203,6 +209,6 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 
 @media (hover: hover) {
 	#panelPeekAct:hover {
-		border-color: var(--gold);
+		box-shadow: inset 0 0 0 1px var(--gold);
 	}
 }

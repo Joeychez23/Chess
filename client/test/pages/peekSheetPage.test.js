@@ -168,9 +168,8 @@ describe("peek sheet styles", () => {
 		const z = Number(value(P, "z-index"));
 		assert.ok(z > 18 && z < 23, `z-index ${z} is over #replayBar (18) & the eval bar (17), under .inMenu (23)`);
 		assert.equal(value(P, "background-color"), "var(--walnut)");
-		assert.equal(value(P, "border"), "1px solid var(--line)");
-		assert.equal(value(P, "border-bottom"), "0");
-		assert.equal(value(P, "border-radius"), "20px 20px 0 0");
+		assert.equal(value(P, "border"), "0");
+		assert.equal(value(P, "border-radius"), "var(--r) var(--r) 0 0");
 		assert.equal(value(P, "box-shadow"), "0 -12px 30px rgba(0, 0, 0, 0.45)");
 	});
 
@@ -214,7 +213,7 @@ describe("peek sheet styles", () => {
 		assert.equal(squash(value("body.panelPeek #replayBar", "bottom")), "calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + var(--panel-peek, 0px))");
 	});
 
-	test("the peek row: serif title, one mono line of detail, a gold focus ring, touch-sized buttons", () => {
+	test("the peek row: a title-face title, one --font-mono line of detail, a gold focus ring, touch-sized buttons", () => {
 		assert.equal(value("#panelPeekTitle", "font-family"), "var(--font-title)");
 		assert.equal(value("#panelPeekTitle", "font-size"), "24px");
 		assert.equal(value("#panelPeekDetail", "font-family"), "var(--font-mono)");
@@ -227,7 +226,7 @@ describe("peek sheet styles", () => {
 		assert.equal(value("#panelPeekDetail", "white-space"), "nowrap");
 		assert.equal(value("#panelPeekDetail", "text-overflow"), "ellipsis");
 		assert.equal(value("#panelPeekAct", "font-family"), "var(--font-label)");
-		assert.equal(value("#panelPeekAct", "text-transform"), "uppercase");
+		assert.equal(value("#panelPeekAct", "font-size"), "15px");
 		assert.equal(value("#panelPeekAct", "min-height"), "44px");
 		assert.ok(parseInt(value("#panelPeekToggle", "min-height")) >= 44);
 		assert.equal(value("#panelPeekToggle:focus-visible", "outline"), "2px solid var(--gold)");

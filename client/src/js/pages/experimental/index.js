@@ -65,7 +65,7 @@ async function startExperimental() {
 	if (!sessionUser) { return auth.login("/experimental"); } // The server only sends this page to signed in players, this catches a session that ended since
 	PLAYER_ID = sessionUser.userId.split("auth0|")[1];
 	fillSiteBar(sessionUser);
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 	const levelsLoaded = loadLevels(CHESS_URL, cardsLevelSelect, false); // Card Guy's by Elo only
 	const gameData = getUserGameData(CHESS_URL, PLAYER_ID);
 	const gameDrawn = gameData.then((data) => loadCurrentGame(data?.ai_game_id));

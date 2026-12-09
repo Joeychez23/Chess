@@ -54,7 +54,7 @@ async function loadChallenge() {
 	const sessionUser = await auth.getUser();
 	if (!sessionUser) { return auth.login(window.location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	fillSiteBar(sessionUser);
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 
 	const challenge = await getChallenge(CHESS_URL, gameId);
 	if (challenge?.status == 200 && !challenge.open) { return showClosed(TAKEN); }

@@ -85,10 +85,10 @@ test("a talking tag turns maple with walnut text and a 1px gold ring", () => {
 	assert.match(tag, /box-shadow:\s*inset 0 0 0 1px var\(--gold\)/);
 });
 
-test("while the bot talks its name is an 11px uppercase walnut-3 label", () => {
+test("while the bot talks its name is an 11px sentence-case walnut-3 label", () => {
 	const name = body(`${TALK} #botName`);
 	assert.match(name, /font-size:\s*11px/);
-	assert.match(name, /text-transform:\s*uppercase/);
+	assert.doesNotMatch(name, /text-transform|letter-spacing/);
 	assert.match(name, /(^|[^-])color:\s*var\(--walnut-3\)/);
 	assert.match(body("#botName"), /white-space:\s*nowrap/); // A LONG NAME STAYS ONE LINE, TALKING OR NOT, THE TAG FITS THE ROW
 	assert.match(body("#botName"), /text-overflow:\s*ellipsis/);
@@ -110,7 +110,7 @@ test("the name and line stack in a column", () => {
 	assert.match(body("#botWords"), /min-width:\s*0/); // WITHOUT IT THE LINE WON'T WRAP INSIDE THE ROW
 });
 
-test("the name, line and initial are Archivo, not style.css's * serif", () => {
+test("the name, line and initial set the label face themselves", () => {
 	assert.match(body("#botTag *"), /font-family:\s*var\(--font-label\)/);
 });
 

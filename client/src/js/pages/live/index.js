@@ -45,7 +45,7 @@ async function startLive() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login("/live"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	fillSiteBar(sessionUser);
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLiveGames()]);
 }
 

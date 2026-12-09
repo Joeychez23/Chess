@@ -9,6 +9,7 @@
 import { Shape, Path, Mesh, ShapeGeometry, CanvasTexture, SRGBColorSpace, Group, BoxGeometry, PlaneGeometry, MeshBasicMaterial } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { frameWood, gold, baize } from "../materials.js";
+import { requestRender } from "../three.mount.js"; // Called only after a font load, so the import cycle is safe
 
 const COORD_BORDER_RATIO = 0.285;
 const BORDER = 0.75; // FRAME WIDTH, IN SQUARES
@@ -34,13 +35,17 @@ function labelAtlas() {
 	canvas.width = GLYPH_PX * GLYPHS.length;
 	canvas.height = GLYPH_PX;
 	const ctx = canvas.getContext("2d");
-	ctx.font = "600 44px Archivo, \"Helvetica Neue\", Arial, sans-serif";
+	ctx.font = "400 44px \"Ortica Linear\", Georgia, serif";
 	ctx.fillStyle = LABEL_COLOR;
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
-	[...GLYPHS].forEach((text, k) => ctx.fillText(text, GLYPH_PX * (k + 0.5), 34));
+	const draw = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); [...GLYPHS].forEach((text, k) => ctx.fillText(text, GLYPH_PX * (k + 0.5), 34)); };
+	draw();
 	const texture = new CanvasTexture(canvas);
 	texture.colorSpace = SRGBColorSpace;
+	if (document.fonts && !document.fonts.check(ctx.font)) { // NOT LOADED YET: DRAWN AGAIN IN ORTICA & A FRAME ASKED FOR (THE VIEW DRAWS ON DEMAND)
+		document.fonts.load(ctx.font).then(function () { draw(); texture.needsUpdate = true; requestRender(); }, function () {});
+	}
 	return texture;
 }
 

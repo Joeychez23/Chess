@@ -56,3 +56,15 @@ test("losses and aborted games are marked without colour alone", () => {
 	assert.match(rule(".recBar .l"), /box-shadow:\s*inset/);
 	assert.match(rule(".mark.a"), /dashed/);
 });
+
+test("word strings on the profile are the label face; the numbers-only chart range is --font-mono", () => {
+	for (const selector of [".box p.recordCounts", ".ratingTrend", ".chartAxis", ".chartTip"]) {
+		assert.match(rule(selector), /font-family:\s*var\(--font-label\)/, selector);
+	}
+	assert.match(rule("#chartRange"), /font-family:\s*var\(--font-mono\)/);
+	assert.match(rule("#chartRange"), /font-variant-numeric:\s*tabular-nums/);
+});
+
+test("the gauntlet card buttons keep .btn's own font size", () => {
+	assert.doesNotMatch(rule(".cardRow .btn"), /font-size/);
+});

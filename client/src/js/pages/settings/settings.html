@@ -11,9 +11,6 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
 	<title>Settings // Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
@@ -169,7 +166,7 @@
 			</details>
 
 			<details class="group" id="peopleGroup" open>
-				<summary><h2 class="groupTitle">People &amp; data</h2><span class="groupSum" id="peopleSum"></span></summary>
+				<summary><h2 class="groupTitle">People &amp; Data</h2><span class="groupSum" id="peopleSum"></span></summary>
 				<div class="groupRows linkRows">
 					<div class="linkRow">
 						<div><h3 class="label">Friends</h3><p class="note">Add friends, answer their requests and challenge them.</p></div>
@@ -201,7 +198,7 @@
 		</div>
 
 		<aside class="tablePreview" id="tablePreview" aria-labelledby="tableTitle"> <!-- 1024PX & UP: STICKY BESIDE THE GROUPS (preview.js) -->
-			<h2 class="groupTitle" id="tableTitle">Your table</h2>
+			<h2 class="groupTitle" id="tableTitle">Your Table</h2>
 			<figure class="tableBoard">
 				<div id="themePreview" aria-hidden="true"><canvas></canvas></div> <!-- THE START POSITION IN THE THEME (preview.js drawTable) -->
 				<figcaption id="previewTheme">Classic</figcaption>

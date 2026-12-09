@@ -165,11 +165,11 @@ test("under 1024px a small board sits beside the title, on the baize; it is hidd
 	const board = body(".settingsPage #titleBoard", NARROW);
 	assert.match(board, /width:\s*84px/);
 	assert.match(board, /height:\s*auto/);
-	assert.match(board, /border-radius:\s*8px/);
+	assert.match(board, /border-radius:\s*var\(--r-pic\)/);
 	assert.match(board, /border:\s*1px solid var\(--line\)/);
 	const caption = body(".settingsPage #titleTheme", NARROW);
 	assert.match(caption, /font-family:\s*var\(--font-label\)/);
-	assert.match(caption, /text-transform:\s*uppercase/);
+	assert.doesNotMatch(caption, /text-transform/);
 	assert.match(caption, /color:\s*var\(--muted\)/);
 });
 
@@ -179,7 +179,7 @@ test("the title & the 84px board fit side by side at 320px wide", () => {
 	const vw = title.match(/font-size:\s*min\(clamp\(56px, 9vw, 104px\),\s*(\d+)vw\)/); // home.css'S SIZE, CAPPED ON THE SMALLEST PHONES
 	assert.ok(vw, "the title's size is capped by the window's width");
 	const size = 320 * Number(vw[1]) / 100;
-	assert.ok(size * 0.45 * "Settings".length + 16 + 84 <= 320 - 32, `"Settings" at ${size}px, the gap & the board fit 288px`); // INSTRUMENT SERIF RUNS UNDER 0.45EM A LETTER
+	assert.ok(size * 0.45 * "Settings".length + 16 + 84 <= 320 - 32, `"Settings" at ${size}px, the gap & the board fit 288px`); // THE TITLE FACE RUNS UNDER 0.45EM A LETTER: "SETTINGS" IS 3.42EM (ORTICA'S 3.99EM AT 85.7%)
 });
 
 test("no sticky strip is left: only the aside sticks, and a focused field stops just below the site bar", () => {
@@ -209,19 +209,20 @@ test("groups are split by hairlines and fold from a summary with a gold chevron"
 	assert.match(body(".settingsPage summary:focus-visible"), FOCUS);
 });
 
-test("names are serif, labels Archivo uppercase, notes and values Plex Mono", () => {
+test("names are the title face, labels the label face at weight 650 in sentence case, notes and summaries the label face", () => {
 	assert.match(body(".settingsPage .groupTitle"), /font-family:\s*var\(--font-title\)/);
 	const label = body(".settingsPage .label");
 	assert.match(label, /font-family:\s*var\(--font-label\)/);
-	assert.match(label, /text-transform:\s*uppercase/);
+	assert.match(label, /font-weight:\s*650/);
+	assert.doesNotMatch(label, /text-transform/);
 	const note = body(".settingsPage .note");
-	assert.match(note, /font-family:\s*var\(--font-mono\)/);
+	assert.match(note, /font-family:\s*var\(--font-label\)/);
 	assert.match(note, /(^|[^-])color:\s*var\(--muted\)/); // NOT home.css'S GOLD NOTE
-	assert.match(body(".settingsPage .groupSum"), /font-family:\s*var\(--font-mono\)/);
+	assert.match(body(".settingsPage .groupSum"), /font-family:\s*var\(--font-label\)/);
 });
 
 test("the saved mark is gold, a refusal stands out, the theme's own colours", () => {
-	assert.match(body(".settingsPage .saveNote"), /font-family:\s*var\(--font-mono\)/);
+	assert.match(body(".settingsPage .saveNote"), /font-family:\s*var\(--font-label\)/);
 	assert.match(body(".settingsPage .saveNote.isSaved"), /(^|[^-])color:\s*var\(--gold\)/);
 	assert.match(body(".settingsPage .saveNote.isError"), /(^|[^-])color:\s*var\(--maple\)/);
 });

@@ -105,7 +105,7 @@ async function startProfile() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	fillSiteBar(sessionUser);
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); } // SHOWN ON YOUR OWN PROFILE ONLY (loadProfile)
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); } // SHOWN ON YOUR OWN PROFILE ONLY (loadProfile)
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }
 
