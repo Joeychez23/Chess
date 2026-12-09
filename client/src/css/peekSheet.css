@@ -62,8 +62,12 @@ body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTO
 	visibility: hidden;
 }
 
+#moveList.peek.dragging > :not(#panelPeek) { /* THE INSIDE SHOWS AS THE FINGER PULLS IT UP */
+	visibility: visible;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-	#moveList.peek {
+	#moveList.peek:not(.dragging) { /* WHILE DRAGGED IT FOLLOWS THE FINGER, NO LAG */
 		transition: height 320ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
 }
@@ -88,6 +92,8 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	min-height: 56px;
 	padding: 0 16px 12px;
 	background-color: var(--walnut);
+	touch-action: none; /* A DRAG HERE MOVES THE SHEET, NOT THE PAGE (gameplay/movelist/peekSheet.js addDrag) */
+	cursor: grab;
 }
 
 #panelPeek[hidden] {

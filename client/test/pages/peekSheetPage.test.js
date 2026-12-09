@@ -175,6 +175,11 @@ describe("peek sheet styles", () => {
 		assert.equal(value("#moveList.peek", "padding-bottom"), "0");
 	});
 
+	test("a drag on the peek row moves the sheet, not the page, and shows the inside as it opens", () => {
+		assert.equal(value("#panelPeek", "touch-action"), "none");
+		assert.equal(value("#moveList.peek.dragging > :not(#panelPeek)", "visibility"), "visible");
+	});
+
 	test("the peek row stays over the depth slider while the open sheet scrolls under it", () => {
 		assert.equal(value("#panelPeek", "position"), "sticky");
 		assert.ok(Number(value("#panelPeek", "z-index")) > 2, "#engineLimit is z-index 2 (panel.css)");
@@ -182,7 +187,7 @@ describe("peek sheet styles", () => {
 
 	test("the height moves only for people who allow motion, and hover only where there is a hover", () => {
 		for (const r of sheet.filter((r) => /transition/.test(r.body))) assert.match(r.media, /prefers-reduced-motion: no-preference/);
-		assert.equal(squash(value("#moveList.peek", "transition", "@media (prefers-reduced-motion: no-preference)")), "height 320ms cubic-bezier(0.16, 1, 0.3, 1)");
+		assert.equal(squash(value("#moveList.peek:not(.dragging)", "transition", "@media (prefers-reduced-motion: no-preference)")), "height 320ms cubic-bezier(0.16, 1, 0.3, 1)");
 		const hovers = sheet.filter((r) => /:hover/.test(r.selector));
 		assert.ok(hovers.length > 0);
 		for (const r of hovers) assert.match(r.media, /\(hover: hover\)/);

@@ -340,3 +340,123 @@ describe("layout peek inset", () => {
 		for (const part of ["var(--panel-peek, 0px)", "var(--bar-bottom", "var(--replay-bar-height"]) { assert.ok(bottom.includes(part), `${part} in ${bottom}`); }
 	});
 });
+
+// ---------------------------------------------------------------- //
+// Dragging the sheet (addDrag, dragOpens): a finger, a pen or the mouse
+// ---------------------------------------------------------------- //
+
+describe("dragging the peek sheet", () => {
+	const assert = require("node:assert/strict");
+	const { createPeekSheet, addDrag, dragOpens } = require("../../src/js/gameplay/movelist/peekSheet.js");
+
+	function stubEl() {
+		const classes = new Set();
+		const attrs = {};
+		return {
+			hidden: false, textContent: "", dataset: {}, style: { height: "" }, handlers: {},
+			classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+			setAttribute: (k, v) => { attrs[k] = String(v); }, getAttribute: (k) => attrs[k],
+			addEventListener(type, fn) { this.handlers[type] = fn; },
+			focus() {},
+		};
+	}
+
+	function make({ open = false } = {}) {
+		const panel = stubEl();
+		const row = stubEl();
+		row.captured = null;
+		row.setPointerCapture = (id) => { row.captured = id; };
+		// THE SHEET'S HEIGHT: AN INLINE ONE WHILE DRAGGED, ELSE 96 CLOSED & 600 OPEN
+		Object.defineProperty(panel, "offsetHeight", { get: () => (panel.style.height ? parseFloat(panel.style.height) : panel.classList.contains("open") ? 600 : 96) });
+		const sheet = createPeekSheet({ panel, row, toggle: stubEl(), title: stubEl(), detail: stubEl(), act: stubEl() });
+		sheet.setActive(true);
+		if (open) { sheet.setOpen(true); }
+		const wasDrag = addDrag({ sheet, panel, row });
+		const target = { closest: () => null };
+		const ev = (type, y, t, extra = {}) => row.handlers[type]({ type, pointerId: 1, button: 0, clientY: y, timeStamp: t, target, ...extra });
+		return { sheet, panel, row, wasDrag, ev };
+	}
+
+	test("dragOpens: a slow release opens past halfway, a flick goes the way it moved", () => {
+		assert.equal(dragOpens({ height: 400, min: 96, max: 600, velocity: 0 }), true);
+		assert.equal(dragOpens({ height: 300, min: 96, max: 600, velocity: 0 }), false);
+		assert.equal(dragOpens({ height: 150, min: 96, max: 600, velocity: 0.8 }), true, "a flick up opens from low down");
+		assert.equal(dragOpens({ height: 550, min: 96, max: 600, velocity: -0.8 }), false, "a flick down closes from high up");
+	});
+
+	test("dragging the peek row up follows the finger, then opens on release", () => {
+		const { sheet, panel, row, wasDrag, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 500, 400);
+		assert.equal(panel.style.height, "296px", "96 + 200 dragged");
+		assert.ok(panel.classList.contains("dragging"));
+		assert.equal(row.captured, 1, "the finger can leave the row");
+		ev("pointermove", 300, 800);
+		ev("pointerup", 300, 1000);
+		assert.equal(sheet.isOpen(), true);
+		assert.equal(panel.style.height, "", "back to the class's height");
+		assert.equal(panel.classList.contains("dragging"), false);
+		assert.equal(wasDrag(), true, "the click that ends the drag doesn't toggle");
+	});
+
+	test("the height stays between closed and open however far it's dragged", () => {
+		const { panel, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 0, 2000);
+		assert.equal(panel.style.height, "600px");
+		ev("pointermove", 900, 4000);
+		assert.equal(panel.style.height, "96px");
+	});
+
+	test("dragging the open sheet down closes it", () => {
+		const { sheet, ev } = make({ open: true });
+		ev("pointerdown", 200, 0);
+		ev("pointermove", 500, 600);
+		ev("pointerup", 500, 700);
+		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("a tap (no move past the slop) is not a drag: the toggle's click opens it", () => {
+		const { sheet, panel, wasDrag, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 697, 50);
+		ev("pointerup", 697, 80);
+		assert.equal(panel.style.height, "");
+		assert.equal(sheet.isOpen(), false, "the drag code leaves it to the click");
+		assert.equal(wasDrag(), false);
+	});
+
+	test("a new press clears the last drag, so the next tap toggles", () => {
+		const { wasDrag, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 400, 300);
+		ev("pointerup", 400, 400);
+		assert.equal(wasDrag(), true);
+		ev("pointerdown", 700, 1000);
+		assert.equal(wasDrag(), false);
+	});
+
+	test("a cancelled drag goes back as it was", () => {
+		const { sheet, panel, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 300, 400);
+		ev("pointercancel", 300, 450);
+		assert.equal(sheet.isOpen(), false);
+		assert.equal(panel.style.height, "");
+	});
+
+	test("the main button, a right click and an inactive sheet don't drag", () => {
+		const { panel, ev } = make();
+		ev("pointerdown", 700, 0, { target: { closest: (s) => (s == "#panelPeekAct" ? {} : null) } });
+		ev("pointermove", 300, 400);
+		assert.equal(panel.style.height, "");
+		ev("pointerdown", 700, 1000, { button: 2 });
+		ev("pointermove", 300, 1400);
+		assert.equal(panel.style.height, "");
+		const other = make();
+		other.sheet.setActive(false);
+		other.ev("pointerdown", 700, 0);
+		other.ev("pointermove", 300, 400);
+		assert.equal(other.panel.style.height, "");
+	});
+});

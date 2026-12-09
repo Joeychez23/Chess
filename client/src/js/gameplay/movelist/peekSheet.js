@@ -2,7 +2,7 @@
  *  peekSheet.js  --  chess frontend
  *	Side panel peek sheet
  *	On phones (/puzzles & /analysis, the tab bar showing) the side panel is a sheet docked above the tab bar: closed it peeks one
- *	line (#panelPeek: a title, a detail & the page's main button), a tap opens it. CSS decides when: --panel-peek is above 0
+ *	line (#panelPeek: a title, a detail & the page's main button), a tap or a drag opens it. CSS decides when: --panel-peek is above 0
  *
  */
 
@@ -65,13 +65,83 @@ function peekWanted() {
 	return parseFloat(getComputedStyle(document.body).getPropertyValue("--panel-peek")) > 0;
 }
 
-/** @description The toggle opens & closes, the button clicks its target, Escape closes */
-function addPeekListeners() {
-	const sheet = peekSheet();
-	document.getElementById("panelPeekToggle").addEventListener("click", () => sheet.setOpen(!sheet.isOpen()));
-	const act = document.getElementById("panelPeekAct");
-	act.addEventListener("click", () => document.getElementById(act.dataset.target)?.click()); // NO TARGET (UNSET OR GONE): NOTHING
-	document.getElementById("moveList").addEventListener("keydown", sheet.handleKey);
+const DRAG_SLOP = 6; // PX A PRESS MOVES BEFORE IT'S A DRAG, NOT A TAP
+const FLICK = 0.5; // PX PER MS: A FASTER RELEASE GOES THE WAY IT WAS MOVING, WHEREVER IT IS
+
+/**
+ * @description Where a drag lets go: open or closed
+ * @param  {[Object]} drag [height: the sheet's now, min: closed, max: open, velocity: px per ms, up is positive]
+ * @return {[boolean]} open
+ */
+function dragOpens({ height, min, max, velocity }) {
+	if (Math.abs(velocity) >= FLICK) { return velocity > 0; }
+	return height > (min + max) / 2;
 }
 
-module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners };
+/** @return {[Array]} [closed, open] heights of the sheet, measured (its transition is off while it's dragged) */
+function sheetHeights(panel) {
+	const wasOpen = panel.classList.contains("open");
+	panel.classList.toggle("open", false);
+	const min = panel.offsetHeight;
+	panel.classList.toggle("open", true);
+	const max = panel.offsetHeight;
+	panel.classList.toggle("open", wasOpen);
+	return [min, max];
+}
+
+/**
+ * @description The peek row drags the sheet open or closed with a finger, a pen or the mouse (pointer events); a tap still toggles
+ * @param  {[Object]} els [sheet: createPeekSheet's, panel (#moveList), row (#panelPeek)]
+ * @return {[function]} wasDrag: true once after a drag, so the click that ends it doesn't toggle it back
+ */
+function addDrag({ sheet, panel, row }) {
+	let drag = null;
+	let dragged = false;
+	row.addEventListener("pointerdown", (e) => {
+		dragged = false;
+		if (!sheet.isActive() || e.button > 0 || e.target.closest?.("#panelPeekAct")) { return; } // THE MAIN BUTTON IS ONLY PRESSED
+		drag = { id: e.pointerId, y: e.clientY, start: panel.offsetHeight, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, moved: false };
+	});
+	row.addEventListener("pointermove", (e) => {
+		if (!drag || e.pointerId != drag.id) { return; }
+		const dy = drag.y - e.clientY; // UP IS POSITIVE
+		if (!drag.moved) {
+			if (Math.abs(dy) < DRAG_SLOP) { return; }
+			drag.moved = true;
+			row.setPointerCapture?.(e.pointerId); // THE FINGER CAN LEAVE THE ROW
+			panel.classList.add("dragging"); // NO TRANSITION, THE INSIDE SHOWS AS IT OPENS (css/peekSheet.css)
+			[drag.min, drag.max] = sheetHeights(panel);
+		}
+		if (e.timeStamp > drag.lastT) { drag.velocity = (drag.lastY - e.clientY) / (e.timeStamp - drag.lastT); }
+		drag.lastY = e.clientY;
+		drag.lastT = e.timeStamp;
+		panel.style.height = `${Math.min(drag.max, Math.max(drag.min, drag.start + dy))}px`;
+	});
+	const end = (e) => {
+		if (!drag || e.pointerId != drag.id) { return; }
+		const done = drag;
+		drag = null;
+		if (!done.moved) { return; } // A TAP: THE TOGGLE'S CLICK DOES IT
+		dragged = true;
+		const height = panel.offsetHeight;
+		panel.classList.remove("dragging");
+		panel.style.height = ""; // THE CLASS'S HEIGHT AGAIN, THE TRANSITION FINISHES THE WAY
+		sheet.setOpen(e.type == "pointercancel" ? sheet.isOpen() : dragOpens({ height, min: done.min, max: done.max, velocity: done.velocity })); // CANCELLED (THE BROWSER TOOK THE TOUCH): BACK AS IT WAS
+	};
+	row.addEventListener("pointerup", end);
+	row.addEventListener("pointercancel", end);
+	return () => dragged;
+}
+
+/** @description The toggle opens & closes (a tap or a click), the peek row drags it, the button clicks its target, Escape closes */
+function addPeekListeners() {
+	const sheet = peekSheet();
+	const panel = document.getElementById("moveList");
+	const wasDrag = addDrag({ sheet, panel, row: document.getElementById("panelPeek") });
+	document.getElementById("panelPeekToggle").addEventListener("click", () => { if (!wasDrag()) { sheet.setOpen(!sheet.isOpen()); } });
+	const act = document.getElementById("panelPeekAct");
+	act.addEventListener("click", () => document.getElementById(act.dataset.target)?.click()); // NO TARGET (UNSET OR GONE): NOTHING
+	panel.addEventListener("keydown", sheet.handleKey);
+}
+
+module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners, addDrag, dragOpens };
