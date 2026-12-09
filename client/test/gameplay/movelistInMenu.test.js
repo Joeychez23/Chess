@@ -27,8 +27,10 @@ function load() {
 	const scope = {
 		panel, game: { cw: 400, ch: 800, evalBarShown: false, refresh: false },
 		placedFor: null, placedWidth: null, sheet: false, inMenu: false, hiddenBeforeMenu: true, outOfRoom: false,
-		replayBarHeight: () => 0, document: { activeElement: null }, chatInput: {},
+		replayBarHeight: () => 0, document: { activeElement: null, body: { classList: { contains: () => false, add() { }, remove() { } } } }, chatInput: {},
 		findSpot: () => { state.finds++; return state.spot; }, scrollToNewest() { },
+		peekWanted: () => false, peekSheet: () => ({ setActive() { } }), // NO PEEK SHEET (peekSheet.test.js)
+		standInFor: null, relayout() { }, innerWidth: 1280, innerHeight: 800, // A PAGE THAT ISN'T /puzzles OR /analysis: NO STAND-IN SHEET
 	};
 	const fns = new Function(...Object.keys(scope), `${cut("setInMenu")} ${cut("placeMoveList")} ${cut("panelOutOfRoom")}
 		return { setInMenu, placeMoveList, panelOutOfRoom, placedFor: () => placedFor };`)(...Object.values(scope));
@@ -91,10 +93,11 @@ test("the panel lines up with #gameInfo's left edge", () => {
 /** handlePanelKey with the rows open & the panel in or out of the menu; records what it did */
 function panelKey(inMenu) {
 	const acted = [];
-	const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document",
+	const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
 		`return ${cut("handlePanelKey")}`)(
 		{ hidden: false, children: [], contains: () => true }, { focus: () => acted.push("toggle focus") }, () => false, inMenu,
-		["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => null, (collapsed) => acted.push(`collapsed ${collapsed}`), { activeElement: null });
+		["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => null, (collapsed) => acted.push(`collapsed ${collapsed}`), { activeElement: null },
+		() => ({ isActive: () => false })); // NO PEEK SHEET (panelPeekKeys.test.js)
 	const e = { key: "Escape", target: {}, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, stopped: false };
 	e.stopPropagation = () => { e.stopped = true; };
 	e.preventDefault = () => { };

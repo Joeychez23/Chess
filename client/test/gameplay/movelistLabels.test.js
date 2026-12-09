@@ -42,7 +42,7 @@ function loadList() {
 		return source.slice(start, source.indexOf("\n}", start) + 2).replace(/^export /, "");
 	};
 	const rowList = element("ol");
-	const document = { activeElement: null, createElement: element };
+	const document = { activeElement: null, createElement: element, body: { classList: { contains: () => false } } }; // NOT A GAME'S PEEK SHEET (peekMoves): THE ROWS ONLY
 	const t = (text) => `t:${text}`; // SHOWS THE TITLE WENT THROUGH t()
 	const body = `let moves = [], startFen = null, currentPly = null, labels = []; ${NAMES.map(grab).join("\n")} return { ${NAMES.join(", ")} };`;
 	const list = new Function("rowList", "document", "moveRows", "labelMark", "labelName", "t", "toggleBtn", body)(rowList, document, moveRows, labelMark, labelName, t, element("button"));

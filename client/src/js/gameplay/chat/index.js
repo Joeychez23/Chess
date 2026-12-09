@@ -439,7 +439,7 @@ function addChatListeners() {
 	optChat.addEventListener("click", handleOpenSheet);
 	chatClose.addEventListener("click", handleCloseSheet);
 	// THE PANEL IS PLACED, HIDDEN (NO ROOM) OR MOVED TO THE 3D MONITOR: THE MENU'S CHAT ITEM FOLLOWS, & A CHAT THAT CAME ON SCREEN IS SEEN
-	new MutationObserver(function () { if (chatOnScreen()) { markSeen(); } else { syncMenuItem(); } }).observe(panel, { attributes: true, attributeFilter: ["hidden", "data-on-monitor"] });
+	new MutationObserver(function () { if (chatOnScreen()) { markSeen(); } else { syncMenuItem(); } }).observe(panel, { attributes: true, attributeFilter: ["hidden", "data-on-monitor", "class"] }); // class: THE PEEK SHEET OPENS & CLOSES BY ITS CLASS (movelist/peekSheet.js)
 }
 
 /* ---------------------------------------------------------------- */

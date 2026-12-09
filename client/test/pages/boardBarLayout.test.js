@@ -15,7 +15,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file
 
 test("the safe area the board is placed in leaves room for the bars", () => {
 	const probe = read("gameplay/layout/index.js").match(/insetProbe\.style\.cssText = "([^"]+)"/)[1];
-	assert.match(probe, /padding: calc\(env\(safe-area-inset-top, 0px\) \+ var\(--bar-top, 0px\)\) env\(safe-area-inset-right, 0px\) calc\(env\(safe-area-inset-bottom, 0px\) \+ var\(--replay-bar-height, 0px\) \+ var\(--bar-bottom, 0px\)\) env\(safe-area-inset-left, 0px\)/);
+	assert.match(probe, /padding: calc\(env\(safe-area-inset-top, 0px\) \+ var\(--bar-top, 0px\)\) env\(safe-area-inset-right, 0px\) calc\(env\(safe-area-inset-bottom, 0px\) \+ var\(--replay-bar-height, 0px\) \+ var\(--bar-bottom, 0px\) \+ var\(--panel-peek, 0px\)\) env\(safe-area-inset-left, 0px\)/);
 });
 
 test("Back leaves like the browser's back button: nothing is stopped first, so a press with nowhere to go leaves the game running", () => {

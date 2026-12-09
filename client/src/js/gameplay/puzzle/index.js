@@ -15,6 +15,7 @@ const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EA
 const { showPosition, playMoveSound, refreshData, startSlide, onReadOnlySlide } = require("../moves/index.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
 const draw = require("../draw/index.js"); // NEW drawScreen FOR THE SIDE AT THE BOTTOM. NOT DESTRUCTURED: IT REACHES moves/index.js, WHICH REACHES THIS FILE
 const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS TITLE
+const { peekSheet } = require("../movelist/peekSheet.js"); // THE PHONE'S PEEK SHEET: ITS LINE & BUTTON
 const { getNextPuzzle, sendPuzzleMove, startGauntlet, sendGauntletMove, gauntletAction, cardAction } = require("../validate/index.js");
 const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json), tm: A SERVER MESSAGE
 const { confirmPress } = require("../../pages/utils/confirm.js"); // FORFEIT ASKS "Are you sure?" FIRST
@@ -225,9 +226,46 @@ function panelView({ mode, signedIn = false, tab = null, open = false, lost = fa
 }
 
 /**
- * @description Shows the panel for the mode, the box & the form's tab: what panelView shows, the boxes, the head & the info line
+ * @description The puzzle's line in the phone's peek sheet, no DOM
+ * @param  {[object]} state [{ show: panelView's, status, info, count: the texts on the page, labels: { id: a button's text }, t }]
+ * @return {[object]} { title, detail, act: { label, target: the button's id } | null }
+ */
+function puzzlePeek({ show, status, info, count, labels, t }) {
+	const target = show.puzzleNext ? "puzzleNext" : show.puzzleShow ? "puzzleShow" : show.puzzleRetry ? "puzzleRetry"
+		: show.gauntletCard ? "gauntletNew" : show.puzzleForm && show.puzzleStart && !show.puzzleStatus ? "puzzleStart" : null; // A GUEST ON THE GAUNTLET TAB HAS NO START BUTTON; A PUZZLE ON THE BOARD WOULD BE ABANDONED
+	return {
+		title: (show.puzzleStatus && status) || t("Puzzle"),
+		detail: (show.puzzleInfo && info) || (show.gauntletHead && count) || "", // THE CARD HIDES BOTH: THEIR LAST TEXT IS STALE
+		act: target && { label: labels[target], target },
+	};
+}
+
+/**
+ * @description The panel, then its line & button in the phone's peek sheet (puzzlePeek)
  */
 function render() {
+	peek(drawPanel().show);
+}
+
+/**
+ * @description The peek sheet's line & button from what the panel shows & its texts now
+ * @param  {[object]} show [panelView's; by default read from the panel's hidden flags]
+ */
+function peek(show = Object.fromEntries(PANEL_IDS.map((id) => [id, !el(id).hidden]))) {
+	const view = puzzlePeek({
+		show, status: statusText.textContent, info: infoText.textContent, count: countText.textContent, t,
+		labels: { puzzleNext: nextBtn.textContent, puzzleShow: showBtn.textContent, puzzleRetry: retryBtn.textContent, gauntletNew: newBtn.textContent, puzzleStart: startBtn.textContent },
+	});
+	peekSheet().setText(view);
+	peekSheet().setAct(view.act);
+	if (show.puzzleStatus && statusText.textContent) { peekSheet().say(statusText.textContent); } // #puzzleStatus IS HIDDEN IN THE CLOSED SHEET
+}
+
+/**
+ * @description Shows the panel for the mode, the box & the form's tab: what panelView shows, the boxes, the head & the info line
+ * @return {[object]} view [panelView's]
+ */
+function drawPanel() {
 	const gauntlet = current.gauntlet;
 	const waits = waiting(current.open);
 	const view = panelView({
@@ -245,18 +283,21 @@ function render() {
 		button.tabIndex = name === tab ? 0 : -1; // THE ARROW KEYS MOVE BETWEEN THE TABS
 	}
 	form.setAttribute("aria-labelledby", modeTabs[tab].id);
-	if (card) { return; }
+	if (card) { return view; }
 	const white = playerColor(current.puzzle.fen) === "w";
 	if (current.mode === "unlimited") {
-		return say(infoText, white ? t("Find the best move for White. Nothing here is recorded.") : t("Find the best move for Black. Nothing here is recorded."));
+		say(infoText, white ? t("Find the best move for White. Nothing here is recorded.") : t("Find the best move for Black. Nothing here is recorded."));
+		return view;
 	}
 	countText.textContent = t("Box {n} of {length}", { n: gauntlet.index + 1, length: gauntlet.length });
 	lineText.textContent = cardLine(gauntlet, t);
 	drawBoxes(boxList, { boxes: gauntlet.boxes, length: gauntlet.length, current: gauntlet.index });
 	if (!gauntlet.decided) {
-		return say(infoText, white ? t("Find the best move for White. One wrong move turns this box red.") : t("Find the best move for Black. One wrong move turns this box red."));
+		say(infoText, white ? t("Find the best move for White. One wrong move turns this box red.") : t("Find the best move for Black. One wrong move turns this box red."));
+		return view;
 	}
 	say(infoText, gauntlet.boxes[gauntlet.index] === "missed" ? t("Box {n} is missed and stays red. Retry it for practice, or go on.", { n: gauntlet.index + 1 }) : "");
+	return view;
 }
 
 /**
@@ -427,6 +468,7 @@ async function forfeit() {
  */
 function refused(answer, fallback) {
 	statusText.textContent = reason(answer, fallback);
+	peek(); // ON A PHONE THE SHEET IS CLOSED: THE REASON SHOWS IN ITS PEEK
 	statusText.focus(); // A DISABLED BUTTON CAN LOSE FOCUS
 }
 
@@ -499,4 +541,4 @@ async function start(e) {
 
 
 // Named one by one: a file that imports these by name only finds names it can read here
-module.exports = { preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText, onPuzzleOver, panelView };
+module.exports = { preparePuzzle, loadPuzzleBoard, startPuzzle, puzzleMove, stateText, onPuzzleOver, panelView, puzzlePeek };
