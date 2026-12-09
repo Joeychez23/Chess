@@ -422,15 +422,15 @@ function replayBarHeight() {
  * @param  {[number]} left       [the safe area's left inset]
  * @param  {[number]} width      [the page's width inside the safe area]
  * @param  {[number]} boardWidth [the board image's width, centred]
- * @param  {[boolean]} evalBar   [the evaluation bar is shown, it sits between the panel & the board]
+ * @param  {[boolean]} evalBar   [the evaluation bar is shown, it sits on the board's left, between it & the trays]
  * @param  {[boolean]} wideTrays [the taken pieces' trays are on the board's left (game.widthGreater)]
  * @return {[object]} { x, width } [the board image's left & width]
  */
 export function boardBeside(left, width, boardWidth, evalBar, wideTrays = false) {
 	const centred = left + (width - boardWidth) / 2;
 	const trays = wideTrays ? WIDE_TRAY_ROOM : 0;
-	const start = left + EDGE; // THE TRAYS' LEFT EDGE (OR THE BOARD'S, WITHOUT THEM)
-	const end = left + width - EDGE - MIN_WIDTH - GAP - (evalBar ? EVAL_BAR_ROOM : 0); // THE FURTHEST RIGHT THE BOARD'S EDGE MAY REACH
+	const start = left + EDGE + (evalBar ? EVAL_BAR_ROOM : 0); // THE TRAYS' LEFT EDGE (OR THE BOARD'S, WITHOUT THEM), LESS THE EVAL BAR'S ROOM: IT SITS ON THE BOARD'S LEFT & THE TRAYS MAKE WAY
+	const end = left + width - EDGE - MIN_WIDTH - GAP; // THE FURTHEST RIGHT THE BOARD'S EDGE MAY REACH
 	if (width < KEEP_WIDTH || (centred + boardWidth <= end && centred - trays * boardWidth >= start)) { return { x: centred, width: boardWidth }; }
 	const room = end - start;
 	const fit = Math.min(boardWidth, room / (1 + trays));
@@ -462,7 +462,7 @@ function findSpot(xBoardEnd, yBoardStart, boardHeight) {
 
 	const sideTop = Math.max(game.widthGreater ? yBoardStart : topTrayEnd, STATUS_HEIGHT + bars.top); // THE MESSAGE AREA IS UNDER THE BAR
 	const sideBottom = Math.min(game.widthGreater ? yBoardStart + boardHeight : bottomTrayStart, pageBottom);
-	const sideLeft = xBoardEnd + GAP + (game.evalBarShown ? EVAL_BAR_ROOM : 0); // THE EVAL BAR SITS BETWEEN THE BOARD & THE PANEL
+	const sideLeft = xBoardEnd + GAP; // THE EVAL BAR IS ON THE BOARD'S OTHER SIDE
 	const side = { left: sideLeft, top: sideTop, width: game.cw - left - sideLeft, maxHeight: sideBottom - sideTop, below: false }; // THE SAME MARGIN ON THE RIGHT AS #gameInfo's ON THE LEFT
 	const below = { left, top: bottomTrayEnd, width: game.cw - left * 2, maxHeight: pageBottom - bottomTrayEnd, below: true };
 

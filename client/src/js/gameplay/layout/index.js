@@ -127,7 +127,7 @@ export function renderBoard() {
 	game.xPieceOffset = bw / 5.75; // PIECE IMAGES ARE A SQUARE PLUS THIS, CENTERED ON THE SQUARE
 	game.yPieceOffset = bh / 4.25;
 	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight); // THE PANEL GOES ON THE BOARD'S RIGHT
-	placeEvalBar(xBoardStart + boardWidth, yBoardStart, boardHeight);
+	placeEvalBar(xBoardStart, yBoardStart, boardHeight);
 	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
 
 	const onBoard = (tile) => Math.min(Math.max(tile, 0), 7); // A DRAGGED PIECE STAYS ON THE BOARD: THE EDGE SQUARE NEAREST THE MOUSE

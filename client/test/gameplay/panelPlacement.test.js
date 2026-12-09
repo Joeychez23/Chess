@@ -233,8 +233,8 @@ test("under 1000px, or with room already, the board stays centred", () => {
 	assert.deepEqual(boardBeside(0, 1440, 825, false), { x: (1440 - 825) / 2, width: 825 });
 });
 
-test("the eval bar takes its width from the board's room, a notch moves the board's start right", () => {
-	assert.deepEqual(boardBeside(0, 1000, 707, true), { x: 16, width: 1000 - 16 - 260 - 8 - 20 - 16 });
+test("the eval bar on the board's left and a notch move the board's start right", () => {
+	assert.deepEqual(boardBeside(0, 1000, 707, true), { x: 16 + 20, width: 1000 - 16 - 260 - 8 - 20 - 16 });
 	const notch = boardBeside(47, 1100, 707, false);
 	assert.equal(notch.x, 47 + 16 + (1100 - 16 - 284 - 707) / 2);
 });
@@ -246,11 +246,13 @@ test("a wide screen's trays keep their room on the board's left: the board shrin
 	assert.ok(Math.abs(x - 0.31 * width - 16) < 1e-9, "the trays start at the page's edge");
 	assert.ok(Math.abs(x + width - (1105 - 16 - 260 - 8)) < 1e-9, "the board ends where the panel's room starts");
 	assert.deepEqual(boardBeside(0, 1600, 650, false, true), { x: (1600 - 650) / 2, width: 650 }, "room for both: centred");
+	const withBar = boardBeside(0, 1105, 650, true, true);
+	assert.ok(Math.abs(withBar.x - 0.31 * withBar.width - 20 - 16) < 1e-9, "the trays make way for the eval bar, still on the page");
 });
 
-test("with the eval bar shown the side spot starts past it", () => {
+test("the eval bar is on the board's left: the side spot starts GAP past the board", () => {
 	const { findSpot } = load({ EVAL_BAR_ROOM: 20, game: { cw: 1000, ch: 600, evalBarShown: true, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false } });
-	assert.equal(findSpot(600, 0, 480).left, 600 + 20 + GAP);
+	assert.equal(findSpot(600, 0, 480).left, 600 + GAP);
 });
 
 test("a switch between 2D and 3D places the panel again: the bars come and go without the window changing size", () => {

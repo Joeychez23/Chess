@@ -1,5 +1,5 @@
 // taken.js -- the taken-piece trays beside the board
-const { game, canvas, ctx } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS
+const { game, canvas, ctx, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS, THE EVAL BAR'S ROOM BESIDE THE BOARD
 const { countStartPieces, materialDiff } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH, WHO'S AHEAD IN MATERIAL
 const { images } = require("../images/index.js"); // THE LOADED IMAGES BY IMAGE NUMBER
 const {
@@ -70,10 +70,11 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 	 * @param  {[object]} takenPiece [{ color, type, x, y }]
 	 * @param  {[array]} imgArr [image numbers: shadow, piece]
 	 */
+	const shift = game.widthGreater && game.evalBarShown && !game.currPromotion ? -EVAL_BAR_ROOM : 0; // THE WIDE TRAYS MAKE WAY FOR THE EVAL BAR ON THE BOARD'S LEFT (THE PICKER STAYS ON ITS SQUARES, THEY'RE CLICKED)
 	function drawTakenPiece(takenPiece, imgArr) {
 		for (let i = 0; i < imgArr.length; i++) { // DRAW TAKEN PIECE IMAGES
 			if (((takenPiece.x === game.tileX && takenPiece.y === game.tileY && (takenPiece.color == game.playerColor || !takenPiece.color))) && game.currPromotion) { ctx.globalAlpha = 0.8; } // HOVERED PROMOTION CHOICE
-			ctx.drawImage(images[imgArr[i]].image, xPos * game.tileWidth + game.xBoardOff - game.xPieceOffset / 2, (yPos + trayNudge(yPos)) * game.tileHeight + game.yBoardOff - game.yPieceOffset / 2, game.tileWidth + game.xPieceOffset, game.tileHeight + game.yPieceOffset);
+			ctx.drawImage(images[imgArr[i]].image, xPos * game.tileWidth + game.xBoardOff + shift - game.xPieceOffset / 2, (yPos + trayNudge(yPos)) * game.tileHeight + game.yBoardOff - game.yPieceOffset / 2, game.tileWidth + game.xPieceOffset, game.tileHeight + game.yPieceOffset);
 			if (((takenPiece.x === game.tileX && takenPiece.y === game.tileY && (takenPiece.color == game.playerColor || !takenPiece.color))) && game.currPromotion) { ctx.globalAlpha = 1; }
 		}
 	}
@@ -127,6 +128,6 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 		ctx.fillStyle = "#d9b27a"; // SAME GOLD AS THE BOARD COORDINATES
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(`+${lead}`, (xPos + 0.5) * game.tileWidth + game.xBoardOff, (yPos + trayNudge(yPos) + 0.5) * game.tileHeight + game.yBoardOff);
+		ctx.fillText(`+${lead}`, (xPos + 0.5) * game.tileWidth + game.xBoardOff + shift, (yPos + trayNudge(yPos) + 0.5) * game.tileHeight + game.yBoardOff);
 	}
 }
