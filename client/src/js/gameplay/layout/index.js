@@ -17,6 +17,8 @@ const { placeMoveList, boardBeside } = require("../movelist/index.js"); // MOVES
 const { placeEvalBar } = require("../analysis/index.js"); // PUTS THE EVALUATION BAR BESIDE THE BOARD
 const { placeClocks } = require("../clock/index.js"); // PUTS THE CHESS CLOCKS ABOVE & BELOW THE BOARD
 const { drawBoard } = require("../renderer/index.js"); // DRAWS THE BOARD THAT'S ON (2D OR 3D)
+const renderer = require("../renderer/index.js"); // 2D OR 3D, READ AT CALL TIME
+const { boardMode, boardLeftRects, sheetBoard, PEEK } = require("./boardLeft.js"); // THE 2D LANDSCAPE LAYOUTS: THE BOARD ON THE LEFT & THE PANEL IN THE REST, OR THE BOARD CENTRED & THE PANEL AS THE PEEK SHEET
 
 const xBoardShadowRatio = 0.985; // NUDGES THE SQUARES RIGHT A LITTLE TO LINE UP WITH THE BOARD IMAGE
 const COORD_BORDER_RATIO = 0.285; // SQUARES FROM THE BOARD'S EDGE TO THE MIDDLE OF THE BAND BETWEEN THE BORDER'S GOLD LINES
@@ -34,6 +36,8 @@ document.body.appendChild(insetProbe);
 
 let coffeeStartTime = Date.now(); // CLOCK OF THE COFFEE STEAM ANIMATION
 let renderCoffeeImg = false; // THE SCREEN IS WIDE ENOUGH FOR THE TABLE PROPS
+let mode = "classic"; // THE PAGE'S LAYOUT (pickMode): "classic", "left" OR "sheet"
+let modeFor = null; // THE WINDOW SIZE, VIEW & REPLAY BAR THE MODE WAS PICKED FOR
 
 // TABLE PROPS: img2 = IMAGE, shdw = SHADOW, img = STEAM ANIMATION FRAMES (EMPTY, SO NO STEAM)
 // !NOTE: THE PROPS ARE NEVER GIVEN A SIZE (A SMALL BOARD SETS IT TO 0), SO THEY DRAW AT 0 x 0 (HIDDEN) RIGHT NOW
@@ -54,6 +58,7 @@ let candleObj = { img: [], img2: 56, shdw: 57, x: null, y: null, width: null, he
 export function renderBoard() {
 	game.cw = window.innerWidth;
 	game.ch = window.innerHeight;
+	const layout = pickMode(renderer.currentView() == renderer.VIEWS.THREE_D); // BEFORE safeArea(): ITS CLASSES (boardLeft, boardSheet & peekFallback'S --panel-peek) ARE ON WHEN THE SAFE AREA IS READ. THE TOP BAR STAYS, THE SAFE AREA STARTS UNDER IT (--bar-top)
 	const safe = safeArea(); // THE BOARD, ITS TRAYS & THE PROMOTION PICKER FIT & CENTER IN HERE, THE TABLE STILL FILLS THE SCREEN
 	const cw = game.cw - safe.left - safe.right;
 	const ch = game.ch - safe.top - safe.bottom;
@@ -64,13 +69,20 @@ export function renderBoard() {
 	canvas.style.height = `${game.ch}px`;
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // ALL DRAWING STAYS IN CSS PIXELS
 	game.portraitBoard = cw < ch;
+	const rects = layout == "left" ? boardLeftRects(safe.left, safe.top, cw, ch) : null; // THE BOARD ON THE LEFT: NO SIZE LADDER, NO boardBeside
+	const board = rects ? rects.board : layout == "sheet" ? sheetBoard(safe.left, safe.top, cw, ch + PEEK) : null; // THE SHEET'S BOARD IS SIZED IN THE AREA WITH THE PEEK'S ROOM, IT LEAVES THE PEEK FREE ITSELF
+	if (board) {
+		game.portraitBoard = false;
+		game.widthGreater = layout == "left"; // NEITHER DRAWS TRAYS ON THE TABLE (draw/taken.js): THE PANEL'S ROWS HOLD THE TAKEN PIECES
+		renderCoffeeImg = false;
+	}
 	let boardPadding = 1.4; // SCREEN SIZE / BOARD SIZE, BIGGER = SMALLER BOARD
 	boardWidth = cw / boardPadding;
 	boardHeight = (9 * (cw / boardPadding)) / 11; // THE BOARD IMAGE IS 11:9 (WIDE)
 	// THE MENU IS SIZED BY CSS (css/nav.css)
 
 	let widthOverHeight, smBoard = false;
-	if (canvas.width) { // ASPECT RATIO OF BOARD WITH MARBLE IF CANVAS WIDTH > HEIGHT
+	if (canvas.width && !board) { // ASPECT RATIO OF BOARD WITH MARBLE IF CANVAS WIDTH > HEIGHT
 		if (cw > ch * (boardPadding - 0.2)) { // LANDSCAPE: THE HEIGHT SIZES THE BOARD
 			widthOverHeight = true;
 			boardHeight = ch / boardPadding;
@@ -106,7 +118,9 @@ export function renderBoard() {
 	}
 
 	xBoardStart = safe.left + (cw - boardWidth) / 2; // DIFFERENCE OF THE X AXIS MARBLE EDGES OF THE BOARD TO JUST THE BOARD
-	if (!game.portraitBoard) { // FROM 1000PX WIDE THE BOARD MOVES LEFT (& MAYBE SHRINKS) SO THE SIDE PANEL KEEPS ITS COLUMN ON THE RIGHT
+	if (board) {
+		({ x: xBoardStart, width: boardWidth, height: boardHeight } = board);
+	} else if (!game.portraitBoard) { // FROM 1000PX WIDE THE BOARD MOVES LEFT (& MAYBE SHRINKS) SO THE SIDE PANEL KEEPS ITS COLUMN ON THE RIGHT
 		({ x: xBoardStart, width: boardWidth } = boardBeside(safe.left, cw, boardWidth, game.evalBarShown, game.widthGreater));
 		boardHeight = (9 * boardWidth) / 11; // THE BOARD IMAGE IS 11:9 (WIDE)
 	}
@@ -126,8 +140,8 @@ export function renderBoard() {
 
 	game.xPieceOffset = bw / 5.75; // PIECE IMAGES ARE A SQUARE PLUS THIS, CENTERED ON THE SQUARE
 	game.yPieceOffset = bh / 4.25;
-	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight); // THE PANEL GOES ON THE BOARD'S RIGHT
-	placeEvalBar(xBoardStart, yBoardStart, boardHeight);
+	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight, rects?.panel); // THE PANEL GOES ON THE BOARD'S RIGHT
+	placeEvalBar(xBoardStart, yBoardStart, boardHeight, rects?.evalLeft);
 	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
 
 	const onBoard = (tile) => Math.min(Math.max(tile, 0), 7); // A DRAGGED PIECE STAYS ON THE BOARD: THE EDGE SQUARE NEAREST THE MOUSE
@@ -158,6 +172,30 @@ export function renderBoard() {
 		ctx.drawImage(images[candleObj.img2].image, candleObj.x, candleObj.y, candleObj.width, candleObj.height);
 	}
 	return { clickX, clickY }
+}
+
+/**
+ * @description Picks the page's layout (layout/boardLeft.js boardMode) & sets its body classes: boardLeft, or boardSheet with peekFallback
+ * (its --panel-peek makes placeMoveList turn the panel into the peek sheet). Decided from the safe area with the peek's room added back, so
+ * the sheet doesn't decide itself. renderBoard() runs every frame: only the window size, the view & the replay bar change the mode
+ * @param  {[boolean]} is3D [the 3D board is on]
+ * @return {[string]} "classic", "left" or "sheet"
+ */
+function pickMode(is3D) {
+	is3D ||= document.body.classList.contains("wants3D"); // THE 3D BOARD IS STILL LOADING: ITS PAGE NEVER TAKES A 2D LAYOUT FOR THOSE FRAMES
+	const style = getComputedStyle(document.body);
+	const key = `${game.cw},${game.ch},${is3D},${style.getPropertyValue("--replay-bar-height")},${style.getPropertyValue("--bar-top")},${style.getPropertyValue("--bar-bottom")},${document.body.classList.contains("panelPeek")},${document.body.classList.contains("wants3D")}`; // ALL THAT CHANGES THE USABLE AREA OR THE ANSWER
+	if (key == modeFor) { return mode; }
+	modeFor = key;
+	const safe = safeArea();
+	const peek = parseFloat(style.getPropertyValue("--panel-peek")) || 0; // THE PROBE TOOK IT OFF THE BOTTOM
+	const wasSheet = mode == "sheet";
+	mode = boardMode(game.cw - safe.left - safe.right, game.ch - safe.top - safe.bottom + peek, is3D, document.body.classList.contains("panelPeek"));
+	document.body.classList.toggle("boardLeft", mode != "classic"); // BOTH NEW LAYOUTS: THE CLOCKS & THE TAKEN PIECES ARE DOCKED, THE PICKER IS ON THE BOARD (css/boardLeft.css, layout/dock.js). boardSheet MARKS THE SHEET ONE
+	document.body.classList.toggle("boardSheet", mode == "sheet");
+	if (mode == "sheet") { document.body.classList.add("peekFallback"); } // THE LAYOUT OWNS IT IN SHEET MODE
+	else if (wasSheet) { document.body.classList.remove("peekFallback"); } // THE CLASSIC LAYOUT'S placeMoveList ADDS IT AGAIN ITSELF WHEN IT FINDS NO ROOM
+	return mode;
 }
 
 /**

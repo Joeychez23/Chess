@@ -187,6 +187,10 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	cursor: pointer;
 }
 
+#panelPeekClocks:empty { /* ONLY THE SHEET LAYOUT DOCKS THE CLOCKS HERE (css/boardLeft.css) */
+	display: none;
+}
+
 #panelPeekAct[hidden] {
 	display: none;
 }

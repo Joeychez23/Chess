@@ -403,6 +403,34 @@ export async function handleHint(e) {
 	if (await showHint()) { closeMenu(); }
 }
 
+/* ---------------------------------------------------------------- */
+// Hint & Takeback In The Side Panel
+/* ---------------------------------------------------------------- */
+/**
+ * @description Board on the left (css/boardLeft.css): the bottom player row's Hint & Takeback show exactly while the menu's items do,
+ * & a press is the menu button's, unavailable (aria-disabled) while it is. Their group hides when both are hidden
+ */
+function mirrorPanelActs() {
+	const acts = document.querySelector("#playerBottom .playerActs");
+	if (!acts) { return; }
+	const pairs = [["optHint", "panelHint"], ["optTakeback", "panelTakeback"]].map(([item, button]) => [document.getElementById(item), document.getElementById(button)])
+		.filter(([item, button]) => item && button); // A PAGE WITHOUT ONE MIRRORS THE OTHER
+	const sync = () => {
+		for (const [item, button] of pairs) {
+			button.hidden = item.parentElement.hidden;
+			if (item.getAttribute("aria-disabled") === "true") { button.setAttribute("aria-disabled", "true"); } else { button.removeAttribute("aria-disabled"); } // CAN'T ACT RIGHT NOW (pages/utils/menuItem.js setUnavailable)
+		}
+		acts.hidden = pairs.every(([, button]) => button.hidden);
+	};
+	const observer = new MutationObserver(sync);
+	for (const [item, button] of pairs) {
+		button.addEventListener("click", () => item.click()); // THE MENU'S HANDLER, ITS WAIT & ITS LOADING STATE
+		observer.observe(item.parentElement, { attributes: true, attributeFilter: ["hidden", "aria-disabled"], subtree: true }); // THE <li>'S hidden & ITS BUTTON'S aria-disabled
+	}
+	sync();
+}
+mirrorPanelActs();
+
 /**
  * @description Shows the time left in a friend game with a time limit, redrawn while the game goes on. Once it runs out, loading the game
  * closes it on the server, & the socket's "game-over" opens the menu on both boards

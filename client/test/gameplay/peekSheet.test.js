@@ -218,7 +218,7 @@ describe("panel as the peek sheet", () => {
 			panel, game: { cw: 390, ch: 844, evalBarShown: false },
 			placedFor: null, placedWidth: null, sheet, inMenu, outOfRoom: false,
 			replayBarHeight: () => 0, document: { activeElement: null, body: { classList: { add: (c) => body.add(c), remove: (c) => body.delete(c), contains: (c) => body.has(c) } } }, chatInput: {},
-			standInFor: null, innerWidth: 667, innerHeight: 375, relayout: () => { state.relayouts++; },
+			standInFor: null, leftPlaced: false, innerWidth: 667, innerHeight: 375, relayout: () => { state.relayouts++; },
 			findSpot: () => { state.finds++; return state.spot; }, scrollToNewest() { },
 			peekWanted: () => state.peek, peekSheet: () => ({ setActive: (on) => state.active.push(on) }),
 		};
@@ -650,7 +650,7 @@ describe("chat inside the peek sheet", () => {
 		const scope = {
 			peekSheet: () => sheetState,
 			chatShowing: () => true, // THE PANEL SHOWN WITH ITS CHAT PANE
-			sheet: false, chatPane: { hidden: false }, panel: { hidden: false, hasAttribute: () => false },
+			sheet: false, chatPane: { hidden: false }, panel: { hidden: false, hasAttribute: () => false, classList: { contains: () => false } }, chatTab: { hidden: true },
 		};
 		return new Function(...Object.keys(scope), `${body} return chatOnScreen;`)(...Object.values(scope));
 	}

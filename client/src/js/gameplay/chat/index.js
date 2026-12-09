@@ -398,11 +398,13 @@ async function handleBlock(e) {
 // Sheet
 /* ---------------------------------------------------------------- */
 /**
- * @description The menu's Chat item: closes the menu & opens the chat as a sheet along the page's bottom
+ * @description The menu's Chat item: closes the menu & opens the chat as a sheet along the page's bottom. With the panel in two
+ * columns (the chat beside the moves) it only focuses the chat's box
  */
 function handleOpenSheet(e) {
 	e.preventDefault();
 	closeMenu();
+	if (panel.classList.contains("twoColumns")) { return chatInput.focus(); } // THE CHAT IS ALREADY BESIDE THE MOVES, NO SHEET
 	setSheet(true);
 	chatClose.hidden = false;
 	listenViewport(true);

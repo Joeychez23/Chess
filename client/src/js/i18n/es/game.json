@@ -335,5 +335,10 @@
 	"Effects": "Efectos",
 	"Badges": "Insignias",
 	"2D": "2D",
-	"3D": "3D"
+	"3D": "3D",
+	"{count} pieces taken": {
+		"one": "{count} pieza capturada",
+		"other": "{count} piezas capturadas"
+	},
+	"ahead by {lead}": "con {lead} de ventaja"
 }
