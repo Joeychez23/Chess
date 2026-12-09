@@ -264,7 +264,7 @@ describe("peek sheet wiring", () => {
 		});
 
 		test(`${name}: the peek's listeners are added`, () => {
-			assert.match(source, /require\("\.\.\/\.\.\/gameplay\/movelist\/peekSheet\.js"\)\.addPeekListeners\(\);/);
+			assert.match(source, /require\("\.\.\/\.\.\/gameplay\/movelist\/peekSheet\.js"\)\.addPeekListeners\(require\("\.\.\/\.\.\/gameplay\/three\/constants\.js"\)\.DRAG_HOLD_MS\);/); // THE SHEET DRAGS AFTER THE SAME HOLD AS A PIECE
 		});
 	}
 

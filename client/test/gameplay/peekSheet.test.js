@@ -438,7 +438,7 @@ describe("dragging the peek sheet", () => {
 		const sheet = createPeekSheet({ panel, row, toggle: stubEl(), title: stubEl(), detail: stubEl(), act: stubEl() });
 		sheet.setActive(true);
 		if (open) { sheet.setOpen(true); }
-		const wasDrag = addDrag({ sheet, panel, row });
+		const wasDrag = addDrag({ sheet, panel, row, holdMs: 120 }); // THE BOARD'S DRAG_HOLD_MS (three/constants.js)
 		const target = { closest: () => null };
 		const ev = (type, y, t, extra = {}) => row.handlers[type]({ type, pointerId: 1, button: 0, clientY: y, timeStamp: t, target, ...extra });
 		return { sheet, panel, row, wasDrag, ev };
@@ -481,6 +481,24 @@ describe("dragging the peek sheet", () => {
 		ev("pointermove", 500, 600);
 		ev("pointerup", 500, 700);
 		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("a quick press & release that moves is still a tap: it drags only once held as long as a piece", () => {
+		const { sheet, panel, wasDrag, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 500, 60); // 200PX, BUT ONLY 60MS IN
+		assert.equal(panel.style.height, "", "not held long enough to drag");
+		ev("pointerup", 500, 90);
+		assert.equal(wasDrag(), false, "the toggle's click opens or closes it");
+		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("held past the pickup time, the same move drags", () => {
+		const { panel, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointermove", 698, 100); // STILL HELD
+		ev("pointermove", 500, 130);
+		assert.equal(panel.style.height, "296px");
 	});
 
 	test("a tap (no move past the slop) is not a drag: the toggle's click opens it", () => {

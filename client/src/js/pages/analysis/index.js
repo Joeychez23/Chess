@@ -21,7 +21,7 @@ require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THE
 document.body.classList.add("panelPeek"); // A PHONE'S PANEL IS THE PEEK SHEET (css/peekSheet.css): SET BEFORE THE FIRST LAYOUT, SO THE BOARD CENTRES ABOVE IT
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
-require("../../gameplay/movelist/peekSheet.js").addPeekListeners(); // THE PEEK'S TOGGLE, ITS BUTTON & ESCAPE (play.html #panelPeek)
+require("../../gameplay/movelist/peekSheet.js").addPeekListeners(require("../../gameplay/three/constants.js").DRAG_HOLD_MS); // THE PEEK'S TOGGLE, ITS DRAG (HELD AS LONG AS A PIECE BEFORE IT DRAGS), ITS BUTTON & ESCAPE (play.html #panelPeek)
 
 // THE ENGINE FILES ARE EMITTED UNCHANGED TO /engine/ (THE ASSET RULE IN webpack.config.js), THESE ONLY MAKE WEBPACK EMIT THEM: THE WORKER LOADS THEM BY URL (gameplay/engine/index.js ENGINE_URL)
 require("stockfish/bin/stockfish-19-single.js");

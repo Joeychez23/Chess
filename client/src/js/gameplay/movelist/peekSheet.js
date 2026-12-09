@@ -90,23 +90,24 @@ function sheetHeights(panel) {
 }
 
 /**
- * @description The peek row drags the sheet open or closed with a finger, a pen or the mouse (pointer events); a tap still toggles
- * @param  {[Object]} els [sheet: createPeekSheet's, panel (#moveList), row (#panelPeek)]
+ * @description The peek row drags the sheet open or closed with a finger, a pen or the mouse (pointer events) once it's held as
+ * long as a piece is before it drags (holdMs); a press & release sooner is a tap, the toggle's click opens or closes it
+ * @param  {[Object]} els [sheet: createPeekSheet's, panel (#moveList), row (#panelPeek), holdMs: the board's DRAG_HOLD_MS]
  * @return {[function]} wasDrag: true once after a drag, so the click that ends it doesn't toggle it back
  */
-function addDrag({ sheet, panel, row }) {
+function addDrag({ sheet, panel, row, holdMs }) {
 	let drag = null;
 	let dragged = false;
 	row.addEventListener("pointerdown", (e) => {
 		dragged = false;
 		if (!sheet.isActive() || e.button > 0 || e.target.closest?.("#panelPeekAct")) { return; } // THE MAIN BUTTON IS ONLY PRESSED
-		drag = { id: e.pointerId, y: e.clientY, start: panel.offsetHeight, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, moved: false };
+		drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, start: panel.offsetHeight, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, moved: false };
 	});
 	row.addEventListener("pointermove", (e) => {
 		if (!drag || e.pointerId != drag.id) { return; }
 		const dy = drag.y - e.clientY; // UP IS POSITIVE
 		if (!drag.moved) {
-			if (Math.abs(dy) < DRAG_SLOP) { return; }
+			if (e.timeStamp - drag.t < holdMs || Math.abs(dy) < DRAG_SLOP) { return; } // NOT HELD LONG ENOUGH YET, OR STILL WHERE IT WAS PRESSED: A TAP SO FAR
 			drag.moved = true;
 			row.setPointerCapture?.(e.pointerId); // THE FINGER CAN LEAVE THE ROW
 			panel.classList.add("dragging"); // NO TRANSITION, THE INSIDE SHOWS AS IT OPENS (css/peekSheet.css)
@@ -162,11 +163,14 @@ function relayout() {
 	requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
 }
 
-/** @description The toggle opens & closes (a tap or a click), the peek row drags it, a tap outside closes, the button clicks its target, Escape closes */
-function addPeekListeners() {
+/**
+ * @description The toggle opens & closes (a tap or a click), the peek row drags it once held, a tap outside closes, the button clicks its target, Escape closes
+ * @param  {[number]} holdMs [how long a press waits before it drags: the board's piece pickup (three/constants.js DRAG_HOLD_MS)]
+ */
+function addPeekListeners(holdMs) {
 	const sheet = peekSheet();
 	const panel = document.getElementById("moveList");
-	const wasDrag = addDrag({ sheet, panel, row: document.getElementById("panelPeek") });
+	const wasDrag = addDrag({ sheet, panel, row: document.getElementById("panelPeek"), holdMs });
 	addOutsideClose({ sheet, panel, win: window });
 	document.getElementById("panelPeekToggle").addEventListener("click", () => { if (!wasDrag()) { sheet.setOpen(!sheet.isOpen()); } });
 	const act = document.getElementById("panelPeekAct");
