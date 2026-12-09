@@ -157,6 +157,17 @@ function addOutsideClose({ sheet, panel, win }) {
 	for (const type of ["mousedown", "mouseup", "touchstart", "touchend", "click"]) { win.addEventListener(type, eat, { capture: true, passive: false }); }
 }
 
+/**
+ * @description A game's peek line: "Moves" & its latest row ("24. Nf3 Nc6"), no DOM
+ * @param  {[array]} rows [movelist/rows.js moveRows: { number, white, black }]
+ * @param  {[function]} t [i18n]
+ * @return {[Object]} { title, detail }
+ */
+function movesPeek(rows, t) {
+	const last = rows[rows.length - 1];
+	return { title: t("Moves"), detail: last ? [`${last.number}.`, last.white, last.black].filter(Boolean).join(" ") : "" };
+}
+
 /** @description Lays the board out again next frame (gameplay/layout handleWindowResize, on the window's resize): the sheet's room changed */
 function relayout() {
 	requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
@@ -177,4 +188,4 @@ function addPeekListeners(holdMs) {
 	panel.addEventListener("keydown", sheet.handleKey);
 }
 
-module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners, addDrag, dragOpens, addOutsideClose, relayout };
+module.exports = { createPeekSheet, peekSheet, peekWanted, addPeekListeners, addDrag, dragOpens, addOutsideClose, relayout, movesPeek };

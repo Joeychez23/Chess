@@ -13,11 +13,15 @@
 
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
+import "../../../css/peekSheet.css"; // A GAME'S MOVES AS A SHEET THAT PEEKS AT THE BOTTOM WHEN THE PANEL HAS NO ROOM, AFTER panel.css SO IT WINS
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
+if (!window.location.pathname.startsWith("/replay/")) { document.body.classList.add("panelPeek", "peekMoves"); } // A GAME (NOT THE REPLAY, ITS BAR & REVIEW): ITS MOVES ARE THE PEEK SHEET (css/peekSheet.css), SET BEFORE THE FIRST LAYOUT. peekMoves: THE LATEST MOVE PEEKS (movelist renderRows)
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
+require("../../gameplay/movelist/peekSheet.js").addPeekListeners(require("../../gameplay/three/constants.js").DRAG_HOLD_MS); // THE PEEK'S TOGGLE, ITS DRAG (HELD AS LONG AS A PIECE BEFORE IT DRAGS), ITS BUTTON & ESCAPE (play.html #panelPeek)
+require("../../gameplay/movelist/peekSheet.js").peekSheet().setText({ title: t("Moves"), detail: "" }); // BEFORE THE FIRST MOVE: THE TOGGLE IS NAMED FROM THE START
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
 const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:gameId: STEPS THROUGH THE FINISHED GAME
 const { startWatch } = require("../../gameplay/watch/index.js"); // /watch/:gameId: FOLLOWS SOMEONE ELSE'S FRIEND GAME

@@ -59,7 +59,7 @@ body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTO
 }
 
 #moveList.peek:not(.open) {
-	overflow: hidden; /* NOTHING TO SCROLL TO WHILE CLOSED */
+	overflow: clip; /* NOTHING TO SCROLL TO WHILE CLOSED. clip, NOT hidden: A GAME'S CURRENT MOVE (scrollIntoView) WOULD SCROLL A hidden BOX & PUSH THE PEEK ROW DOWN */
 }
 
 #moveList.peek:not(.open) > :not(#panelPeek) { /* OUT OF THE TAB ORDER & THE ACCESSIBILITY TREE TOO */
@@ -98,6 +98,10 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	background-color: var(--walnut);
 	touch-action: none; /* A DRAG HERE MOVES THE SHEET, NOT THE PAGE (gameplay/movelist/peekSheet.js addDrag) */
 	cursor: grab;
+}
+
+#moveList.peek > #panelPeek { /* FIRST IN THE SHEET, OVER ANY order THE PANEL GIVES ITS PARTS (A GAME'S #moveListTabs, panel.css) */
+	order: -9;
 }
 
 #panelPeek[hidden] {

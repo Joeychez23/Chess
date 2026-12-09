@@ -622,3 +622,34 @@ describe("closing the peek sheet from outside", () => {
 		assert.equal(closed.fire("mousedown", board).stopped, false);
 	});
 });
+
+// ---------------------------------------------------------------- //
+// A friend game's chat inside the closed sheet is hidden, so its messages stay unread (movelist/index.js chatOnScreen)
+// ---------------------------------------------------------------- //
+
+describe("chat inside the peek sheet", () => {
+	const assert = require("node:assert/strict");
+	const fs = require("node:fs");
+	const path = require("node:path");
+	const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
+	const start = SOURCE.search(/^export function chatOnScreen\(/m);
+	const body = SOURCE.slice(start, SOURCE.indexOf("\n}", start) + 2).replace(/^export /, "");
+
+	function load(sheetState) {
+		const scope = {
+			peekSheet: () => sheetState,
+			chatShowing: () => true, // THE PANEL SHOWN WITH ITS CHAT PANE
+			sheet: false, chatPane: { hidden: false }, panel: { hidden: false, hasAttribute: () => false },
+		};
+		return new Function(...Object.keys(scope), `${body} return chatOnScreen;`)(...Object.values(scope));
+	}
+
+	test("the closed sheet hides the chat: not on screen, so its messages stay unread", () => {
+		assert.equal(load({ isActive: () => true, isOpen: () => false })(), false);
+	});
+
+	test("the open sheet shows it, and no sheet leaves the panel's own rule", () => {
+		assert.equal(load({ isActive: () => true, isOpen: () => true })(), true);
+		assert.equal(load({ isActive: () => false, isOpen: () => false })(), true);
+	});
+});

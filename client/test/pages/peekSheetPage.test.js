@@ -181,13 +181,18 @@ describe("peek sheet styles", () => {
 	test("the closed sheet hides everything but the peek row", () => {
 		assert.equal(value("#moveList.peek:not(.open) > :not(#panelPeek)", "visibility"), "hidden");
 		assert.equal(value("#panelPeek[hidden]", "display"), "none");
-		assert.equal(value("#moveList.peek:not(.open)", "overflow"), "hidden");
+		assert.equal(value("#moveList.peek:not(.open)", "overflow"), "clip", "not a scroll box: a game's current move can't scroll the peek row away");
 		assert.equal(value("#moveList.peek", "padding-bottom"), "0");
 	});
 
 	test("a drag on the peek row moves the sheet, not the page, and shows the inside as it opens", () => {
 		assert.equal(value("#panelPeek", "touch-action"), "none");
 		assert.equal(value("#moveList.peek.dragging > :not(#panelPeek)", "visibility"), "visible");
+	});
+
+	test("the peek row comes first in the sheet, before any part the panel orders forward", () => {
+		const orders = [...fs.readFileSync(path.join(__dirname, "../../src/css/panel.css"), "utf8").matchAll(/order:\s*(-?\d+)/g)].map((m) => Number(m[1]));
+		assert.ok(Number(value("#moveList.peek > #panelPeek", "order")) < Math.min(0, ...orders));
 	});
 
 	test("the peek row stays over the depth slider while the open sheet scrolls under it", () => {
@@ -273,6 +278,17 @@ describe("peek sheet wiring", () => {
 		const start = at(freeboard, "function onBot(", "freeboard");
 		return freeboard.slice(start, freeboard.indexOf("\n}", start));
 	})();
+
+	const play = read("pages/play/index.js");
+
+	test("play: a game's moves get the sheet too, the replay keeps its own bar & review", () => {
+		assert.ok(at(play, 'import "../../../css/panel.css";', "play") < at(play, 'import "../../../css/peekSheet.css";', "play"));
+		const line = play.slice(at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play") - 80, at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play"));
+		assert.match(line, /if \(!window\.location\.pathname\.startsWith\("\/replay\/"\)\)/);
+		assert.ok(at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play") < at(play, 'require("../../gameplay/index.js")', "play"), "before the first layout");
+		assert.match(play, /\.addPeekListeners\(require\("\.\.\/\.\.\/gameplay\/three\/constants\.js"\)\.DRAG_HOLD_MS\);/);
+		assert.match(play, /peekSheet\(\)\.setText\(\{ title: t\("Moves"\), detail: "" \}\);/, "named before the first move");
+	});
 
 	test("onBot hands the bot's button to the peek", () => {
 		assert.match(onBot, /peekSheet\(\)\.setAct\(act\);/);

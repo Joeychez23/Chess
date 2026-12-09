@@ -17,7 +17,7 @@ const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHAR
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
-const { peekSheet, peekWanted, relayout } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
+const { peekSheet, peekWanted, relayout, movesPeek } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
 const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIEW'S MARK ("??") & NAME FOR A MOVE'S LABEL
@@ -75,7 +75,9 @@ function scrollToNewest() {
  */
 function renderRows() {
 	const focusedRow = [...rowList.children].indexOf(document.activeElement); // REPLACING THE ROWS WOULD DROP FOCUS TO THE PAGE
-	rowList.replaceChildren(...moveRows(moves, startFen).map(function (row) {
+	const rows = moveRows(moves, startFen);
+	if (document.body.classList.contains("peekMoves")) { peekSheet().setText(movesPeek(rows, t)); } // A GAME'S PEEK SHEET: "Moves" & THE LATEST ROW
+	rowList.replaceChildren(...rows.map(function (row) {
 		const item = document.createElement("li");
 		item.tabIndex = -1; // THE ARROW KEYS REACH IT, THE TAB KEY STILL SKIPS IT
 		[[`${row.number}.`, null], [row.white, row.whitePly], [row.black, row.blackPly]].forEach(function ([text, ply]) {
@@ -299,6 +301,7 @@ export function hideChatTab() {
  * @return {[boolean]} shown
  */
 export function chatOnScreen() {
+	if (peekSheet().isActive() && !peekSheet().isOpen()) { return false; } // IN THE CLOSED PEEK SHEET: HIDDEN, SO UNREAD
 	return chatShowing({ sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor") });
 }
 

@@ -321,3 +321,26 @@ describe("bot peek", () => {
 		for (const kind of ["idle", "thinking", "played", "over"]) { assert.equal(botAct({ kind }, t), null, kind); }
 	});
 });
+
+// ---------------------------------------------------------------- //
+// A game's peek: "Moves" & its latest row (peekSheet.js movesPeek, written by movelist/index.js renderRows)
+// ---------------------------------------------------------------- //
+
+describe("moves peek", () => {
+	const assert = require("node:assert/strict");
+	const { movesPeek } = require("../../src/js/gameplay/movelist/peekSheet.js");
+	const t = (s) => s;
+
+	test("no moves yet: Moves and no detail", () => {
+		assert.deepEqual(movesPeek([], t), { title: "Moves", detail: "" });
+	});
+
+	test("the latest row, white's move alone or both", () => {
+		assert.equal(movesPeek([{ number: 1, white: "e4", black: "e5" }, { number: 2, white: "Nf3", black: "" }], t).detail, "2. Nf3");
+		assert.equal(movesPeek([{ number: 1, white: "e4", black: "e5" }, { number: 2, white: "Nf3", black: "Nc6" }], t).detail, "2. Nf3 Nc6");
+	});
+
+	test("a set position where black moved first keeps the row's blank mark", () => {
+		assert.equal(movesPeek([{ number: 12, white: "…", black: "Qd5" }], t).detail, "12. … Qd5");
+	});
+});
