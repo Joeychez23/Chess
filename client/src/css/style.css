@@ -534,136 +534,405 @@ body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE 
 	display: none;
 }
 
+#chatUnread:not(:empty) { /* THE TAB'S COUNT, A GOLD PILL (A STATE). panel.css'S #chatUnread font-family: inherit IS UNDER THIS */
+	display: inline-grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-width: 20px;
+	height: 20px;
+	margin-left: 8px;
+	padding: 0 6px;
+	border: 1px solid var(--gold);
+	border-radius: 999px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0;
+	line-height: 1;
+	vertical-align: middle;
+}
+
 #chatPane {
 	flex: 1 1 auto;
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	padding: 0 8px 8px;
-	font-size: 12px;
 }
 
-#chatHeader {
+#chatPane * { /* style.css'S * SERIF: THE MESSAGES & TIMES ARE MONO, THE NAMES & BUTTONS SET ARCHIVO BELOW */
+	font-family: var(--font-mono);
+}
+
+#chatHeader { /* THE OPPONENT & THE OPTIONS */
 	position: relative;
+	flex: none;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 4px;
+	gap: 8px;
+	padding: 6px 4px 6px 16px;
+	border-bottom: 1px solid var(--line);
 }
 
 #chatOpponent {
+	flex: 1;
 	min-width: 0;
-	margin: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font-family: var(--font-label);
-	font-weight: 700;
-}
-
-#chatPane button {
-	min-height: 32px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 8px;
-	background-color: var(--walnut-2);
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 11.5px;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+#chatMenu { /* THE OPTIONS, THREE DRAWN DOTS */
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--muted);
 	cursor: pointer;
 }
 
-#chatPane button:disabled {
-	opacity: 0.5;
-	cursor: default;
+#chatMenu svg {
+	width: 18px;
+	height: 18px;
+	fill: currentColor;
 }
 
-#chatMenuList { /* MUTE, REPORT PLAYER & BLOCK, UNDER THE ... BUTTON */
+#chatMenu[aria-expanded="true"] {
+	background-color: color-mix(in srgb, var(--maple) 8%, transparent);
+	color: var(--maple);
+}
+
+#chatMenuList { /* MUTE, REPORT PLAYER & BLOCK, FLOATING UNDER THE OPTIONS BUTTON */
 	position: absolute;
-	z-index: 1;
-	top: 100%;
-	right: 0;
+	z-index: 2;
+	top: calc(100% - 4px);
+	right: 4px;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	padding: 4px;
-	border-radius: 8px;
-	background-color: var(--walnut);
+	min-width: 180px;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background-color: var(--walnut-2);
+	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
-#chatRows {
+#chatMenuList button {
+	min-height: 44px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+}
+
+#chatRows { /* ONE ROW PER GROUP (rules.js groupMessages): WHO & WHEN, THEN THE MESSAGES */
 	flex: 1 1 auto;
 	min-height: 48px;
-	margin: 0;
-	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 14px 16px 6px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	touch-action: pan-y;
 	list-style: none;
+	scrollbar-color: var(--walnut-3) transparent;
 }
 
-#chatRows li {
+#chatRows .chatHead {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 4px;
-	padding: 2px 0;
-	line-height: 18px;
+	gap: 8px;
+	margin-bottom: 2px;
 }
 
 #chatRows .chatWho {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--muted);
 	font-family: var(--font-label);
+	font-size: 11px;
 	font-weight: 700;
+	font-stretch: 112%;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
 }
 
 #chatRows .theirs .chatWho {
 	color: var(--gold);
 }
 
+#chatRows .chatTime {
+	flex: none;
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+#chatRows .chatLine {
+	position: relative;
+	margin: 0 -8px;
+	padding: 3px 8px;
+	border-radius: 8px;
+	color: var(--maple);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+#chatRows .mine .chatLine { /* YOUR OWN, A STEP QUIETER */
+	color: color-mix(in srgb, var(--maple) 76%, var(--walnut));
+}
+
+#chatRows .theirs .chatLine { /* A TAP SHOWS ITS REPORT BUTTON (chat/index.js) */
+	cursor: pointer;
+}
+
+#chatRows .chatLine.picked {
+	background-color: color-mix(in srgb, var(--maple) 7%, transparent);
+}
+
 #chatRows .chatText {
-	min-width: 0;
 	overflow-wrap: anywhere; /* A LONG WORD OR LINK WRAPS, NEVER CUT OFF */
 	white-space: pre-wrap;
 }
 
-#chatRows .chatReportMessage {
-	min-height: 24px;
-	padding: 0 6px;
-	font-size: 10.5px;
+#chatRows .chatReportMessage { /* OUT OF SIGHT UNTIL THE MESSAGE IS HOVERED, FOCUSED OR TAPPED; STILL IN THE TAB ORDER */
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0; /* THE LINE'S HEIGHT, SO IT NEVER COVERS THE NAME & TIME ABOVE; ::after REACHES 44PX FOR A FINGER */
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background-color: var(--walnut);
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	cursor: pointer;
+	opacity: 0;
+	pointer-events: none; /* AN UNSEEN BUTTON TAKES NO TAP: THE TAP SHOWS IT FIRST */
+}
+
+#chatRows .chatReportMessage::after { /* MOBILE: MINIMUM TOUCH TARGET */
+	content: "";
+	position: absolute;
+	inset: calc(50% - 22px) 0;
+}
+
+#chatRows .chatLine.picked .chatReportMessage,
+#chatRows .chatLine:focus-within .chatReportMessage {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+#chatRows .chatLine.picked .chatReportMessage {
+	background-color: color-mix(in srgb, var(--maple) 7%, var(--walnut));
+}
+
+#chatRows .chatEmpty { /* NO MESSAGES: THE QUICK ONES ARE RIGHT BELOW */
+	margin: auto;
+	color: var(--muted);
+	font-family: var(--font-title);
+	font-size: 24px;
+	text-align: center;
 }
 
 #chatNote {
-	margin: 0;
+	flex: none;
+	padding: 10px 16px 0;
 	color: var(--muted);
+	font-size: 12px;
 }
 
 #chatNote:empty {
 	display: none;
 }
 
-#chatQuick {
+#chatQuick { /* ONE ROW THAT SCROLLS SIDEWAYS, ITS END FADES */
+	flex: none;
 	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
+	gap: 8px;
+	padding: 10px 16px 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+#chatQuick::after { /* THE LAST ONE SCROLLS CLEAR OF THE FADE */
+	content: "";
+	flex: none;
+	width: 12px;
+}
+
+#chatQuick button {
+	flex: none;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: 1px solid color-mix(in srgb, var(--maple) 26%, transparent);
+	border-radius: 12px;
+	background: none;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
 #chatForm {
+	flex: none;
 	display: flex;
-	gap: 4px;
+	gap: 8px;
+	padding: 10px 16px 16px;
 }
 
 #chatInput {
 	flex: 1 1 auto;
 	min-width: 0;
-	min-height: 32px;
+	min-height: 48px;
 	box-sizing: border-box;
-	padding: 0 8px;
-	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-	border-radius: 8px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
 	background-color: var(--walnut-2);
 	color: var(--maple);
 	font-size: 16px; /* 16PX: iOS DOESN'T ZOOM IN WHEN IT TAKES FOCUS */
+}
+
+#chatSend {
+	flex: none;
+	min-height: 48px;
+	padding: 0 18px;
+	border: 1px solid var(--maple);
+	border-radius: 12px;
+	background-color: var(--maple);
+	color: var(--walnut);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-weight: 700;
+	font-stretch: 112%;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+#chatPane button:disabled,
+#chatInput:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+#chatStrip { /* THE MOVES TAB: THE NEWEST UNREAD MESSAGE UNDER THE MOVES, A TAP OPENS THE CHAT */
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 52px;
+	padding: 0 16px;
+	border: 0;
+	border-top: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+	background-color: color-mix(in srgb, var(--gold) 9%, var(--walnut));
+	color: var(--maple);
+	text-align: left;
+	cursor: pointer;
+}
+
+#chatStrip[hidden],
+#moveList:has(#chatPane:not([hidden])) #chatStrip {
+	display: none;
+}
+
+#chatStripName {
+	flex: none;
+	max-width: 40%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--gold);
+	font-family: var(--font-label);
+	font-size: 11px;
+	font-weight: 700;
+	font-stretch: 112%;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+#chatStripText {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--font-mono);
+	font-size: 13px;
+}
+
+#chatStrip::after { /* A CHEVRON: IT GOES TO THE CHAT */
+	content: "";
+	flex: none;
+	width: 8px;
+	height: 8px;
+	margin-right: 4px;
+	border-top: 2px solid var(--gold);
+	border-right: 2px solid var(--gold);
+	transform: rotate(45deg);
+}
+
+#chatStrip:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	#chatMenu:hover,
+	#chatMenuList button:hover,
+	#chatQuick button:hover:not(:disabled) {
+		background-color: color-mix(in srgb, var(--maple) 8%, transparent);
+		color: var(--maple);
+	}
+
+	#chatRows .theirs .chatLine:hover {
+		background-color: color-mix(in srgb, var(--maple) 5%, transparent);
+	}
+
+	#chatRows .chatLine:hover .chatReportMessage {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	#chatSend:hover:not(:disabled) {
+		background-color: var(--maple-2);
+	}
+
+	#chatStrip:hover {
+		background-color: color-mix(in srgb, var(--gold) 14%, var(--walnut));
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#chatRows .chatReportMessage {
+		transition: opacity 140ms ease-out;
+	}
 }
 
 #moveList.sheet { /* NO ROOM NEXT TO THE BOARD (OR THE PANEL IS ON THE 3D MONITOR): THE MENU'S CHAT ITEM OPENS IT ALONG THE PAGE'S BOTTOM, ON TOP OF A PHONE'S KEYBOARD (chat/index.js --chat-sheet-bottom) */

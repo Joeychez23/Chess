@@ -221,10 +221,11 @@
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
+		<button id="chatStrip" type="button" hidden><span id="chatStripCount" class="srOnly"></span><span id="chatStripName"></span><span id="chatStripText"></span></button> <!-- ON THE MOVES TAB: THE OPPONENT'S NEWEST UNREAD MESSAGE, OPENS THE CHAT (gameplay/chat/index.js) -->
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">
 				<p id="chatOpponent"></p> <!-- THE OPPONENT'S NAME, textContent -->
-				<button id="chatMenu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="chatMenuList" aria-label="Chat options">&middot;&middot;&middot;</button>
+				<button id="chatMenu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="chatMenuList" aria-label="Chat options"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
 				<div id="chatMenuList" hidden>
 					<button id="chatMute" type="button">Mute</button>
 					<button id="chatReportPlayer" type="button">Report player</button>

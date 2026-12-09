@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, shown, unread, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -219,4 +219,22 @@ test("closing the sheet asks for a frame, so the panel is placed for the page as
 	setSheet.setSheet(true);
 	setSheet.setSheet(false);
 	assert.equal(setSheet.game.refresh, true);
+});
+
+test("one player's messages in a row are one group, the other player's or a pause of GROUP_GAP start the next", () => {
+	assert.equal(GROUP_GAP, 5 * 60 * 1000);
+	const groups = groupMessages([
+		{ color: "b", at: 1000, text: "Good luck" },
+		{ color: "w", at: 2000, text: "Good luck" },
+		{ color: "w", at: 3000, text: "You too" },
+		{ color: "w", at: 3000 + GROUP_GAP, text: "Still there?" },
+		{ color: "b", at: 9000 + GROUP_GAP, text: "Yes" },
+	]);
+	assert.deepEqual(groups.map((group) => [group.color, group.at, group.messages.map((message) => message.text)]), [
+		["b", 1000, ["Good luck"]],
+		["w", 2000, ["Good luck", "You too"]],
+		["w", 3000 + GROUP_GAP, ["Still there?"]],
+		["b", 9000 + GROUP_GAP, ["Yes"]],
+	]);
+	assert.deepEqual(groupMessages([]), []);
 });

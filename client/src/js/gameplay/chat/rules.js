@@ -14,6 +14,7 @@ const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE MESSAGE, THE SAME AS server/ut
 const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST
 const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // THE SAME AS server/utils/games.js (THE TESTS CHECK IT)
 const CHAT_KEY_TIME = 25 * 24 * 60 * 60 * 1000; // A GAME'S localStorage KEYS GO AFTER THIS LONG (ms): THE GAME ITSELF EXPIRES 25 DAYS AFTER ITS LAST MOVE (data-service GAME_TTL)
+const GROUP_GAP = 5 * 60 * 1000; // A PAUSE THIS LONG BETWEEN ONE PLAYER'S MESSAGES STARTS A NEW GROUP: THE NAME & TIME SHOW AGAIN (ms)
 const CHAT_KEYS = ["chat-seen:", "chat-muted:"]; // THE KEYS' PREFIXES (+ GAME ID), chat/index.js
 
 /* ---------------------------------------------------------------- */
@@ -41,6 +42,21 @@ function shown(messages, myColor, muted) {
 function unread(messages, myColor, muted, seenAt) {
 	if (muted) { return 0; }
 	return messages.filter((message) => message.color !== myColor && message.at > seenAt).length;
+}
+
+/**
+ * @description One player's messages in a row make a group, the panel writes its name & time once. A pause of GROUP_GAP starts a new one
+ * @param  {[array]} messages [the shown messages, oldest first]
+ * @return {[array]} groups [{ color, at: its first message's time, messages }]
+ */
+function groupMessages(messages) {
+	const groups = [];
+	for (const message of messages) {
+		const last = groups[groups.length - 1];
+		if (last && last.color === message.color && message.at - last.messages[last.messages.length - 1].at < GROUP_GAP) { last.messages.push(message); }
+		else { groups.push({ color: message.color, at: message.at, messages: [message] }); }
+	}
+	return groups;
 }
 
 /**
@@ -168,4 +184,4 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, shown, unread, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, shown, unread, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
