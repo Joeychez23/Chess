@@ -65,6 +65,19 @@ function sendWait(sent, text, now) {
 }
 
 /**
+ * @description The sends kept in localStorage (chat/index.js SENT_KEY), read back for sendWait: only well formed entries, the newest
+ * SEND_WINDOW.count, junk or another shape reads as none
+ * @param  {[string]} stored [the key's value]
+ * @return {[array]} sent [{ at, text }, oldest first]
+ */
+function parseSent(stored) {
+	let list;
+	try { list = JSON.parse(stored); } catch { return []; }
+	if (!Array.isArray(list)) { return []; }
+	return list.filter((entry) => Number.isFinite(entry?.at) && typeof entry.text === "string").slice(-SEND_WINDOW.count);
+}
+
+/**
  * @description One player's messages in a row make a group, the panel writes its name & time once. A pause of GROUP_GAP starts a new one
  * @param  {[array]} messages [the shown messages, oldest first]
  * @return {[array]} groups [{ color, at: its first message's time, messages }]
@@ -205,4 +218,4 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, parseSent, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };

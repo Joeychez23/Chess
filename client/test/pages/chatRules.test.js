@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, parseSent, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -267,4 +267,11 @@ test("sendWait agrees with the server's check for the same sends", () => {
 		assert.equal(sendWait(sent, text, at).wait > 0, refused !== null, `${text} at ${at}`);
 		if (!refused) { sent.push({ at, text }); }
 	}
+});
+
+test("parseSent reads back the stored sends: well formed entries only, the newest 8, junk reads as none", () => {
+	assert.deepEqual(parseSent(JSON.stringify([{ at: 1, text: "a" }, { at: "x", text: "b" }, null, { at: 2 }, { at: 3, text: "c" }])), [{ at: 1, text: "a" }, { at: 3, text: "c" }]);
+	assert.equal(parseSent(JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ at: i, text: `${i}` })))).length, 8);
+	assert.deepEqual(parseSent("not json"), []);
+	assert.deepEqual(parseSent("{}"), []);
 });

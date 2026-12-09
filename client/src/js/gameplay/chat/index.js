@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
 const { t, tn, tm, lang } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
@@ -25,6 +25,7 @@ import { sendChat } from "../../socket/index.js";
 
 const CHESS_URL = "/api/chess"; // THE CHAT ROUTES (server/controllers/chess/chess.chat.js)
 const MUTED_KEY = "chat-muted:"; // localStorage + GAME ID: WHILE MUTED, THE TIME IT WAS MUTED OR LAST OPENED (epoch ms, rules.js staleChatKeys SWEEPS OLD ONES)
+const SENT_KEY = "chat-sent"; // localStorage: THE PLAYER'S NEWEST SENDS [{ at, text }], EVERY GAME & TAB, LIKE THE SERVER'S FLOOD LIMITS (PER PLAYER). A RELOAD KEEPS THE WAIT. NEVER MORE THAN SEND_WINDOW.count, SO NOT SWEPT
 const SEEN_KEY = "chat-seen:"; // localStorage + GAME ID: THE TIME OF THE NEWEST MESSAGE SEEN (epoch ms)
 
 const panel = document.getElementById("moveList");
@@ -59,7 +60,7 @@ const optChatUnread = document.getElementById("optChatUnread");
 let chat = null; // THE RUNNING CHAT: { gameId, myColor, opponentName, messages, mine, theirs, muted, seenAt }, null = NONE
 let sending = false; // A MESSAGE IS WAITING FOR ITS ACK, SEND & THE QUICK BUTTONS WAIT (THE BOX STAYS ON)
 let refusal = ""; // THE LAST REFUSAL'S TEXT, SHOWN UNTIL THE NEXT SEND
-let sent = []; // THIS PAGE'S SENT MESSAGES { at, text }: SEND WAITS OUT THE SERVER'S FLOOD LIMITS (rules.js sendWait)
+let sent = []; // THE SENDS WHEN localStorage IS BLOCKED (PRIVATE MODE): THIS PAGE'S OWN (readSent)
 let holdTimer = null; // DRAWS AGAIN WHEN THE WAIT ENDS
 let reportAt = null; // THE MESSAGE BEING REPORTED (ITS at), null = THE PLAYER
 let listenersOn = false;
@@ -81,7 +82,6 @@ export function startChat({ gameId, playerColor, opponentName }) {
 	chat.seenAt = Number(readStorage(SEEN_KEY)) || 0;
 	sweepStorage();
 	refusal = "";
-	sent = [];
 	loadAgain = false; // THE LAST GAME'S, NOT THIS ONE'S
 	chatOpponent.textContent = chat.opponentName;
 	if (!listenersOn) { addChatListeners(); }
@@ -176,7 +176,7 @@ function render() {
 	if (atBottom) { chatRows.scrollTop = chatRows.scrollHeight; }
 
 	const allowed = canSend(chat.mine, chat.theirs);
-	const hold = sendWait(sent, "", Date.now());
+	const hold = sendWait(readSent(), "", Date.now());
 	clearTimeout(holdTimer);
 	if (hold.wait) { holdTimer = setTimeout(render, hold.wait); } // SEND & THE QUICK BUTTONS COME BACK ON THEIR OWN
 	chatNote.textContent = refusal || (hold.message && tm(hold.message)) || (allowed.note && t(allowed.note, { name: chat.opponentName }));
@@ -271,7 +271,7 @@ function syncMenuItem() {
  */
 async function send(text, fromBox) {
 	if (!chat || sending || !text.trim()) { return; }
-	const hold = sendWait(sent, text, Date.now()); // ENTER WHILE SEND WAITS, OR THE SAME QUICK MESSAGE TWICE: THE SERVER WOULD REFUSE IT
+	const hold = sendWait(readSent(), text, Date.now()); // ENTER WHILE SEND WAITS, OR THE SAME QUICK MESSAGE TWICE: THE SERVER WOULD REFUSE IT
 	if (hold.wait) {
 		refusal = hold.message ? tm(hold.message) : "";
 		return render();
@@ -284,7 +284,7 @@ async function send(text, fromBox) {
 	sending = false;
 	if (chat !== current) { return; }
 	if (ack?.status == 200) {
-		sent = [...sent, { at: Date.now(), text }].slice(-SEND_WINDOW.count); // TIMED AT THE ACK, AFTER THE SERVER'S OWN: THE WAIT ERRS LONG
+		writeSent([...readSent(), { at: Date.now(), text }].slice(-SEND_WINDOW.count)); // TIMED AT THE ACK, AFTER THE SERVER'S OWN: THE WAIT ERRS LONG
 		if (fromBox && chatInput.value == text) { chatInput.value = ""; } // TEXT TYPED WHILE IT WAS SENDING STAYS
 	} else {
 		refusal = ack?.message ? tm(ack.message) : t("Not sent");
@@ -497,6 +497,20 @@ function readStorage(key) {
 
 function writeStorage(key, value) {
 	try { localStorage.setItem(key + chat.gameId, value); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
+}
+
+/** @return {[array]} the player's newest sends (SENT_KEY), for sendWait: kept by a reload & shared by the browser's tabs */
+function readSent() {
+	try {
+		const stored = localStorage.getItem(SENT_KEY);
+		if (stored !== null) { return parseSent(stored); }
+	} catch { } // STORAGE BLOCKED (PRIVATE MODE)
+	return sent;
+}
+
+function writeSent(list) {
+	sent = list;
+	try { localStorage.setItem(SENT_KEY, JSON.stringify(list)); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
 }
 
 function removeStorage(key) {
