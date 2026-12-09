@@ -67,10 +67,11 @@ function pointerTile(e) {
 	return canvasTile(e);
 }
 
-// The screen column & row at the pointer on the 2D canvas, the picker piece's tray square while the flat picker is up
+// The screen column & row at the pointer on the 2D canvas, the picker piece's tray square while the flat picker is up.
+// In the board-on-the-left layout the picker is on the board's squares (draw/taken.js): the square is the click area, its art would reach into the next piece's
 function canvasTile(e) {
 	const point = getCanvasPoint(e);
-	if (game.currPromotion && !game.cards3D) {
+	if (game.currPromotion && !game.cards3D && !document.body.classList.contains("boardLeft")) {
 		const picker = (game.playerColor == 'w' ? game.bTakenPieces : game.wTakenPieces) || [];
 		const metrics = { tileWidth: game.tileWidth, tileHeight: game.tileHeight, xBoardOff: game.xBoardOff, yBoardOff: game.yBoardOff, xPieceOffset: game.xPieceOffset, yPieceOffset: game.yPieceOffset, nudge: trayNudge };
 		return pickerPointTile(point, picker, metrics) || OFF_3D_BOARD; // In a picker square but off its art: no tile, nothing picked
@@ -98,6 +99,7 @@ function setPointerTile(e) {
 
 // The board square under the mouse, null off the board
 function squareUnder(e) {
+	if (game.currPromotion && !game.cards3D && document.body.classList.contains("boardLeft")) { return null; } // THE PICKER IS ON THE BOARD (BOARD ON THE LEFT): NO MARKS OR ARROWS UNDER IT. ELSEWHERE canvasTile ALREADY KEEPS THE POINTER OFF THE BOARD
 	const tile = pointerTile(e);
 	return tileToSquare(tile.x, tile.y, game.viewColor);
 }

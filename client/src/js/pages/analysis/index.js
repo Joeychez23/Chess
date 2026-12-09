@@ -15,6 +15,7 @@
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
 import "../../../css/peekSheet.css"; // A PHONE'S PANEL AS A SHEET THAT PEEKS ABOVE THE TAB BAR, AFTER panel.css SO IT WINS
+import "../../../css/boardLeft.css"; // 2D, LANDSCAPE: THE BOARD ON THE LEFT & THE PANEL THAT HOLDS WHAT SAT AROUND IT (body.boardLeft); ITS RULES WIN BY SPECIFICITY, NOT ORDER
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS

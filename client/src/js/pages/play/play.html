@@ -135,9 +135,12 @@
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
 		<div id="panelPeek" hidden> <!-- PHONES ON /puzzles & /analysis: THE SHEET'S ONE LINE & MAIN BUTTON ABOVE THE TAB BAR, TAP TO OPEN (gameplay/movelist/peekSheet.js FILLS IT) -->
 			<button id="panelPeekToggle" type="button" aria-expanded="false" aria-controls="moveList"><span id="panelPeekTitle"></span> <span id="panelPeekDetail"></span> <span id="panelPeekUnread" hidden></span></button>
+			<span id="panelPeekClocks" data-slot="clocks"></span> <!-- THE SHEET LAYOUT (body.boardSheet): BOTH CLOCKS DOCK HERE, SO THEY SHOW WITH THE SHEET CLOSED (gameplay/layout/dock.js) -->
 			<button id="panelPeekAct" type="button" hidden></button>
 			<p id="panelPeekLive" class="srOnly" role="status"></p> <!-- THE CLOSED SHEET HIDES THE PANEL'S OWN STATUS LINES: THE PUZZLE'S RESULT & THE BOT'S FAILURE ARE SAID HERE (peekSheet.js say) -->
 		</div>
+		<div id="playerTop" class="playerRow" hidden><span class="playerAvatar" data-slot="avatar"></span><span class="playerWho"><span class="playerName" translate="no"></span><span class="playerTaken" role="img"></span></span><span class="playerClock" data-slot="clock"></span></div> <!-- THE TOP SIDE: NAME, TAKEN PIECES & CLOCK (gameplay/movelist/players.js, gameplay/layout/dock.js) -->
+		<div id="panelPrompts" data-slot="prompts"></div> <!-- THE DRAW & TAKEBACK PROMPTS DOCK HERE -->
 		<header id="panelHead"><h2 id="panelTitle" hidden></h2><p id="panelOpening" hidden></p></header> <!-- THE PANEL'S NAME & THE OPENING (gameplay/movelist/index.js setPanelTitle) -->
 		<section id="analysisPanel" hidden> <!-- THE ANALYSIS BOARD ONLY (/analysis, gameplay/freeboard/index.js) -->
 			<div id="analysisBot" hidden> <!-- THE BOT THAT REPLIES TO EACH MOVE MADE ON THE BOARD, Off EVERY VISIT; SHOWN ONCE THE BOTS HAVE LOADED (gameplay/freeboard/index.js) -->
@@ -240,6 +243,7 @@
 				<button id="chatSend" type="submit">Send</button>
 			</form>
 		</div>
+		<section id="botAbout" hidden><h3 id="botAboutTitle"></h3><p id="botBio"></p><p id="botSaid" aria-live="off"></p></section> <!-- AI GAMES, A PANEL WITH TWO COLUMNS: THE BOT'S BIO & ITS LINE WHERE A FRIEND GAME HAS THE CHAT (gameplay/bots/say.js) -->
 		<details id="explorerBox" hidden> <!-- /analysis & /replay: THE OPENING EXPLORER (#93, gameplay/explorer/index.js), ALL TEXT BY textContent -->
 			<summary>Opening explorer</summary>
 			<div id="explorerDbs" role="group" aria-label="Database">
@@ -259,6 +263,8 @@
 				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
 			</form>
 		</details>
+		<p id="panelStatus" data-slot="status"></p> <!-- THE MESSAGE AREA, THE MOVE DEADLINE & THE WATCHER COUNT DOCK HERE -->
+		<div id="playerBottom" class="playerRow" hidden><span class="playerAvatar" data-slot="avatar"></span><span class="playerWho"><span class="playerName" translate="no"></span><span class="playerTaken" role="img"></span></span><span class="playerActs" hidden><button id="panelHint" type="button" hidden>Hint</button><button id="panelTakeback" type="button" hidden>Takeback</button></span><span class="playerClock" data-slot="clock"></span></div> <!-- THE BOTTOM SIDE -->
 	</section>
 
 	<dialog id="chatReport" aria-labelledby="chatReportTitle"> <!-- REPORT A MESSAGE OR THE PLAYER (gameplay/chat/index.js) -->

@@ -197,6 +197,7 @@ client/
   src/css/themes.css         The site colours of each theme
   src/css/style.css          Play page layout (canvas), imported by pages/play
   src/css/panel.css          The side panel's look (#moveList: Moves, Analysis, Puzzle): its head, sections, engine lines, folds, the whole panel scrolling when its content is taller than its room (beside the board and in the menu) and the two columns inside the menu from 700px (a wrapped column flex box, so each column stacks on its own); imported after style.css by pages/play, analysis and puzzles
+  src/css/boardLeft.css      Board on the left (2D, body.boardLeft): the side panel's player rows (name, taken pieces, clock), docked prompts & status lines, Hint & Takeback, two columns (moves beside the chat or the bot's bio), and the sheet layout's clocks in the peek (body.boardSheet)
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, the waiting line to /friends, color dropdowns, the open AI game (Continue / forfeit)
@@ -231,6 +232,8 @@ client/
     images/index.js          preloadImages() / imageProgress(): loads the sprites into images[] (home, guest + play call it)
     sprites/index.js         Every sprite url in image number order + the image numbers (wFrontKingImg = 5, ...)
     layout/index.js          renderBoard(): sizes the canvas & board to the window, draws the table, board & coordinates; resize
+    layout/boardLeft.js      The 2D layouts' sizes, no DOM: boardMode picks classic, left (board on the left, side panel 260px to 720px) or sheet (board centred over the bottom peek sheet); the biggest board wins
+    layout/dock.js           Moves the clocks, prompts, status lines & the bot's tag into the panel's slots (or the clocks into the sheet's peek) & back; titles the two columns
     draw/index.js            drawScreen (handleInitialData): pieces, highlights, slides, taken piece trays & material count, right-click marks & arrows, which way pieces face
     draw/draw.tile.js        One square's moves and piece
     draw/draw.slide.js       A sliding or hopping piece
@@ -259,6 +262,7 @@ client/
     watch/                   The spectator board (/watch/:gameId): index.js follows the game, rules.js decides what a new fetch does
     movelist/folds.js        rememberOpen(): the panel's folds (Opening explorer, Load FEN or PGN) open or closed as the player left them (localStorage FOLD_EXPLORER, FOLD_LOAD)
     movelist/index.js        The side panel (#moveList): its head (setPanelTitle, the opening), numbered moves, where it fits next to the board (340px wide, into the menu under 260px wide or 140px tall; from 1000px wide boardBeside moves the board right, shrinking it if needed, so the panel keeps 260px), collapsing it, its keyboard focus & arrow keys. The opening's name (#openingDisplay). In a replay: the current move's highlight (setCurrentPly) & a click jumps there (onMoveSelect)
+    movelist/players.js      Board on the left: the panel's top & bottom player rows, their names (a rated game's "Bob 1480?"), taken pieces & the +N lead
     movelist/rows.js         moveRows(): the numbered rows & each move's ply (no page state, the server tests run it)
     movebox/index.js         The typed move box (#moveBox): the / key & the menu open it, the menu also closes it, chess.js reads the move, it slides like a clicked move, it lists the legal moves as the player types, it opens at the top right each time, a mouse or finger can drag it while it's open, closing gives focus back & Left or Right leave it with the cursor at that end
     movebox/suggestions.js   What the list shows & when the player can move (no page state, the server tests run it)

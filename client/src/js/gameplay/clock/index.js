@@ -15,6 +15,8 @@ const renderer = require("../renderer/index.js"); // 2D OR 3D, READ AT CALL TIME
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { LOW_TIME_MS, clockText, liveClocks, stoppedClock, isLow } = require("./rules.js"); // PURE, NO DOM
 const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE: A MATCHED ONLINE GAME'S FIRST-MOVE WARNING
+const { syncDock } = require("../layout/dock.js"); // BOARD ON THE LEFT: THE CLOCKS, PROMPTS & STATUS LINES MOVE INTO THE SIDE PANEL
+const { syncPlayers } = require("../movelist/players.js"); // & ITS PLAYER ROWS FOLLOW A FLIP & THE TAKEN PIECES
 
 const TICK = 100; // REDRAW EVERY (ms), TENTHS SHOW UNDER 10 SECONDS
 const FLAG_WAIT = 2000; // A RUNNING CLOCK AT 0 THIS LONG (ms) WITH NO "game-over": LOAD THE GAME
@@ -167,8 +169,11 @@ function drawNames() {
  * @param  {[number]} boardWidth [width of the board image]
  */
 export function placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth) {
+	syncDock(); // BEFORE THE CHECK BELOW: THE LAYOUT CAN START OR END WITHOUT THE PLACE CHANGING
+	syncPlayers();
 	const view = renderer.currentView();
-	const place = `${xBoardStart},${yBoardStart},${boardHeight},${boardWidth},${game.viewColor},${game.playerColor},${game.watching},${view},${game.cw},${game.ch}`;
+	const boardLeft = document.body.classList.contains("boardLeft"); // DOCKED IN THE SIDE PANEL: NO PLACE OF THEIR OWN (css/boardLeft.css)
+	const place = `${xBoardStart},${yBoardStart},${boardHeight},${boardWidth},${game.viewColor},${game.playerColor},${game.watching},${view},${game.cw},${game.ch},${boardLeft}`;
 	if (place == placedFor) { return; }
 	placedFor = place;
 	const bottomWhite = (game.viewColor || "w") == "w";
@@ -181,15 +186,16 @@ export function placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth) {
 		clockBottom.setAttribute("aria-label", mineBottom ? t("Your clock") : t("Their clock"));
 	}
 	const in3D = view == renderer.VIEWS.THREE_D;
+	const unplaced = in3D || boardLeft; // NO INLINE PLACE: 3D'S IS style.css .clock3d, THE PANEL'S IS ITS SLOT
 	for (const el of [clockTop, clockBottom]) {
 		el.classList.toggle("clock3d", in3D);
-		el.style.right = in3D ? "" : `${game.cw - xBoardStart - boardWidth}px`;
+		el.style.right = unplaced ? "" : `${game.cw - xBoardStart - boardWidth}px`;
 	}
-	clockTop.style.bottom = in3D ? "" : `${game.ch - yBoardStart + GAP}px`;
-	clockBottom.style.top = in3D ? "" : `${yBoardStart + boardHeight + GAP}px`;
-	for (const el of [clockTopName, clockBottomName]) { // THE BOARD'S LEFT EDGE, LEVEL WITH ITS CLOCK. 3D: ABOVE & BELOW THE CLOCKS (style.css)
+	clockTop.style.bottom = unplaced ? "" : `${game.ch - yBoardStart + GAP}px`;
+	clockBottom.style.top = unplaced ? "" : `${yBoardStart + boardHeight + GAP}px`;
+	for (const el of [clockTopName, clockBottomName]) { // THE BOARD'S LEFT EDGE, LEVEL WITH ITS CLOCK. 3D: ABOVE & BELOW THE CLOCKS (style.css). THE PANEL HIDES THEM
 		el.classList.toggle("clock3d", in3D);
-		el.style.left = in3D ? "" : `${xBoardStart}px`;
+		el.style.left = unplaced ? "" : `${xBoardStart}px`;
 	}
 	clockTopName.style.bottom = clockTop.style.bottom;
 	clockBottomName.style.top = clockBottom.style.top;
