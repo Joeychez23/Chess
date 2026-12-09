@@ -14,6 +14,9 @@ const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE MESSAGE, THE SAME AS server/ut
 const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST
 const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // THE SAME AS server/utils/games.js (THE TESTS CHECK IT)
 const CHAT_KEY_TIME = 25 * 24 * 60 * 60 * 1000; // A GAME'S localStorage KEYS GO AFTER THIS LONG (ms): THE GAME ITSELF EXPIRES 25 DAYS AFTER ITS LAST MOVE (data-service GAME_TTL)
+const SEND_GAP = 1000; // ms BETWEEN ONE PLAYER'S MESSAGES, THE SAME AS server/utils/chatLimits.js GAP_MS (THE TESTS CHECK IT)
+const SEND_WINDOW = { count: 8, ms: 20000 }; // MESSAGES IN A WINDOW, THE SAME AS chatLimits.js WINDOW
+const REPEAT_MS = 30000; // THE SAME TEXT AS THE LAST ONE WAITS THIS LONG, THE SAME AS chatLimits.js REPEAT_MS
 const GROUP_GAP = 5 * 60 * 1000; // A PAUSE THIS LONG BETWEEN ONE PLAYER'S MESSAGES STARTS A NEW GROUP: THE NAME & TIME SHOW AGAIN (ms)
 const CHAT_KEYS = ["chat-seen:", "chat-muted:"]; // THE KEYS' PREFIXES (+ GAME ID), chat/index.js
 
@@ -42,6 +45,23 @@ function shown(messages, myColor, muted) {
 function unread(messages, myColor, muted, seenAt) {
 	if (muted) { return 0; }
 	return messages.filter((message) => message.color !== myColor && message.at > seenAt).length;
+}
+
+/**
+ * @description How long until the server's flood limits (server/utils/chatLimits.js) would take a message, so Send waits instead of being
+ * refused. Counts this page's sends only: the server still refuses one from another tab
+ * @param  {[array]} sent [this page's sent messages { at, text }, oldest first]
+ * @param  {[string]} text [the message, "" for any]
+ * @param  {[number]} now [epoch ms]
+ * @return {[object]} { wait: ms, 0 = now, message: the server's own words, "" for the second between messages (Send just waits it out) }
+ */
+function sendWait(sent, text, now) {
+	const last = sent[sent.length - 1];
+	if (last && now - last.at < SEND_GAP) { return { wait: SEND_GAP - (now - last.at), message: "" }; }
+	const recent = sent.filter((message) => now - message.at < SEND_WINDOW.ms);
+	if (recent.length >= SEND_WINDOW.count) { return { wait: SEND_WINDOW.ms - (now - recent[recent.length - SEND_WINDOW.count].at), message: "Slow down" }; }
+	if (text && last && last.text === text && now - last.at < REPEAT_MS) { return { wait: REPEAT_MS - (now - last.at), message: "You already said that" }; }
+	return { wait: 0, message: "" };
 }
 
 /**
@@ -117,10 +137,11 @@ function refetchOnMessage(message, myColor, theirs) {
  * keyboard stays up), only Send & the quick buttons wait
  * @param  {[object]} allowed [canSend()]
  * @param  {[boolean]} sending [a message is waiting for its ack]
+ * @param  {[boolean]} waiting [the flood limits would refuse the next message yet (sendWait)]
  * @return {[object]} { input, send, quick } [true = disabled]
  */
-function formDisabled(allowed, sending) {
-	return { input: !allowed.text, send: sending || !allowed.text, quick: sending || !allowed.quick };
+function formDisabled(allowed, sending, waiting = false) {
+	return { input: !allowed.text, send: sending || waiting || !allowed.text, quick: sending || waiting || !allowed.quick }; // WAITING (sendWait): THE BOX STAYS ON, THE KEYBOARD STAYS UP
 }
 
 /**
@@ -184,4 +205,4 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, shown, unread, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };

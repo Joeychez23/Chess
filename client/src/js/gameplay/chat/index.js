@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, shown, unread, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
 const { t, tn, tm, lang } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
@@ -59,6 +59,8 @@ const optChatUnread = document.getElementById("optChatUnread");
 let chat = null; // THE RUNNING CHAT: { gameId, myColor, opponentName, messages, mine, theirs, muted, seenAt }, null = NONE
 let sending = false; // A MESSAGE IS WAITING FOR ITS ACK, SEND & THE QUICK BUTTONS WAIT (THE BOX STAYS ON)
 let refusal = ""; // THE LAST REFUSAL'S TEXT, SHOWN UNTIL THE NEXT SEND
+let sent = []; // THIS PAGE'S SENT MESSAGES { at, text }: SEND WAITS OUT THE SERVER'S FLOOD LIMITS (rules.js sendWait)
+let holdTimer = null; // DRAWS AGAIN WHEN THE WAIT ENDS
 let reportAt = null; // THE MESSAGE BEING REPORTED (ITS at), null = THE PLAYER
 let listenersOn = false;
 let loading = false; // loadChat IS WAITING FOR THE FETCH, A BURST OF MESSAGES MAKES ONE REQUEST
@@ -79,6 +81,7 @@ export function startChat({ gameId, playerColor, opponentName }) {
 	chat.seenAt = Number(readStorage(SEEN_KEY)) || 0;
 	sweepStorage();
 	refusal = "";
+	sent = [];
 	loadAgain = false; // THE LAST GAME'S, NOT THIS ONE'S
 	chatOpponent.textContent = chat.opponentName;
 	if (!listenersOn) { addChatListeners(); }
@@ -93,6 +96,7 @@ export function startChat({ gameId, playerColor, opponentName }) {
  */
 export function stopChat() {
 	chat = null;
+	clearTimeout(holdTimer);
 	delete socketHandlers.chat;
 	delete socketHandlers.chatRejoined;
 	hideChatTab();
@@ -172,8 +176,11 @@ function render() {
 	if (atBottom) { chatRows.scrollTop = chatRows.scrollHeight; }
 
 	const allowed = canSend(chat.mine, chat.theirs);
-	chatNote.textContent = refusal || (allowed.note && t(allowed.note, { name: chat.opponentName }));
-	const disabled = formDisabled(allowed, sending); // THE BOX STAYS ON WHILE SENDING: DISABLED IT WOULD DROP FOCUS & CLOSE A PHONE'S KEYBOARD
+	const hold = sendWait(sent, "", Date.now());
+	clearTimeout(holdTimer);
+	if (hold.wait) { holdTimer = setTimeout(render, hold.wait); } // SEND & THE QUICK BUTTONS COME BACK ON THEIR OWN
+	chatNote.textContent = refusal || (hold.message && tm(hold.message)) || (allowed.note && t(allowed.note, { name: chat.opponentName }));
+	const disabled = formDisabled(allowed, sending, hold.wait > 0); // THE BOX STAYS ON WHILE SENDING: DISABLED IT WOULD DROP FOCUS & CLOSE A PHONE'S KEYBOARD
 	chatInput.disabled = disabled.input;
 	chatSend.disabled = disabled.send;
 	for (const button of chatQuick.children) { button.disabled = disabled.quick; }
@@ -264,6 +271,11 @@ function syncMenuItem() {
  */
 async function send(text, fromBox) {
 	if (!chat || sending || !text.trim()) { return; }
+	const hold = sendWait(sent, text, Date.now()); // ENTER WHILE SEND WAITS, OR THE SAME QUICK MESSAGE TWICE: THE SERVER WOULD REFUSE IT
+	if (hold.wait) {
+		refusal = hold.message ? tm(hold.message) : "";
+		return render();
+	}
 	const current = chat;
 	sending = true;
 	refusal = "";
@@ -272,6 +284,7 @@ async function send(text, fromBox) {
 	sending = false;
 	if (chat !== current) { return; }
 	if (ack?.status == 200) {
+		sent = [...sent, { at: Date.now(), text }].slice(-SEND_WINDOW.count); // TIMED AT THE ACK, AFTER THE SERVER'S OWN: THE WAIT ERRS LONG
 		if (fromBox && chatInput.value == text) { chatInput.value = ""; } // TEXT TYPED WHILE IT WAS SENDING STAYS
 	} else {
 		refusal = ack?.message ? tm(ack.message) : t("Not sent");

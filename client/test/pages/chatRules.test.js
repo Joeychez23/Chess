@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -54,6 +54,7 @@ const { formDisabled, chatStarts, chatOnScreen, staleChatKeys, CHAT_KEY_TIME } =
 test("while a message is sending the text box stays enabled, only Send and the quick buttons wait", () => {
 	assert.deepEqual(formDisabled(canSend("on", "on"), true), { input: false, send: true, quick: true });
 	assert.deepEqual(formDisabled(canSend("on", "on"), false), { input: false, send: false, quick: false });
+	assert.deepEqual(formDisabled(canSend("on", "on"), false, true), { input: false, send: true, quick: true }, "waiting out the flood limits: the box stays on");
 });
 test("the text box is off when free text isn't allowed", () => assert.deepEqual(formDisabled(canSend("on", "quick"), false), { input: true, send: true, quick: false }));
 
@@ -237,4 +238,33 @@ test("one player's messages in a row are one group, the other player's or a paus
 		["b", 9000 + GROUP_GAP, ["Yes"]],
 	]);
 	assert.deepEqual(groupMessages([]), []);
+});
+
+test("the client's send limits match the server's flood limits", () => {
+	const server = require("../../../server/utils/chatLimits.js");
+	assert.equal(SEND_GAP, server.GAP_MS);
+	assert.deepEqual(SEND_WINDOW, server.WINDOW);
+	assert.equal(REPEAT_MS, server.REPEAT_MS);
+});
+
+test("sendWait waits out the second between messages quietly, a full window says Slow down, the same text says You already said that", () => {
+	assert.deepEqual(sendWait([], "Hi", 0), { wait: 0, message: "" });
+	assert.deepEqual(sendWait([{ at: 1000, text: "Hi" }], "Yo", 1400), { wait: 600, message: "" });
+	const eight = Array.from({ length: 8 }, (_, i) => ({ at: 1000 + i * 1000, text: `m${i}` }));
+	assert.deepEqual(sendWait(eight, "new", 9500), { wait: 20000 - 8500, message: "Slow down" });
+	assert.deepEqual(sendWait(eight, "new", 21000), { wait: 0, message: "" }, "the oldest left the window");
+	assert.deepEqual(sendWait([{ at: 1000, text: "Good luck" }], "Good luck", 3000), { wait: 28000, message: "You already said that" });
+	assert.deepEqual(sendWait([{ at: 1000, text: "Good luck" }], "", 3000), { wait: 0, message: "" }, "any text: the repeat doesn't hold Send");
+});
+
+test("sendWait agrees with the server's check for the same sends", () => {
+	let clock = 0;
+	const limits = require("../../../server/utils/chatLimits.js").createChatLimits(() => clock);
+	const sent = [];
+	for (const [at, text] of [[0, "a"], [500, "b"], [1000, "a"], [2000, "a"], [3000, "c"], [4000, "d"], [5000, "e"], [6000, "f"], [7000, "g"], [8000, "h"], [9000, "i"], [21000, "j"]]) {
+		clock = at;
+		const refused = limits.check("p", text);
+		assert.equal(sendWait(sent, text, at).wait > 0, refused !== null, `${text} at ${at}`);
+		if (!refused) { sent.push({ at, text }); }
+	}
 });
