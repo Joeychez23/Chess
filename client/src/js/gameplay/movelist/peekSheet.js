@@ -8,10 +8,10 @@
 
 /**
  * @description The sheet's state on its elements
- * @param  {[Object]} els [panel (#moveList), row (#panelPeek), toggle, title, detail, act, live: the hidden status line (optional)]
+ * @param  {[Object]} els [panel (#moveList), row (#panelPeek), toggle, title, detail, act, live: the hidden status line, unread: a friend game's unread chat (both optional)]
  * @return {[Object]} setActive, isActive, setOpen, isOpen, setText, setAct, say, handleKey
  */
-function createPeekSheet({ panel, row, toggle, title, detail, act, live }) {
+function createPeekSheet({ panel, row, toggle, title, detail, act, live, unread }) {
 	let active = false;
 	let open = false;
 	let said = "";
@@ -32,6 +32,11 @@ function createPeekSheet({ panel, row, toggle, title, detail, act, live }) {
 		isActive: () => active,
 		isOpen: () => open,
 		setText(text) { title.textContent = text.title; detail.textContent = text.detail; },
+		setUnread(text) { // A FRIEND GAME'S CHAT IS IN THE CLOSED SHEET: ITS UNREAD COUNT SHOWS IN THE PEEK, & IS PART OF THE TOGGLE'S NAME
+			if (!unread) { return; }
+			unread.textContent = text;
+			unread.hidden = !text;
+		},
 		setAct(button) {
 			if (!button && globalThis.document?.activeElement === act) { toggle.focus(); } // HIDING THE FOCUSED BUTTON WOULD DROP FOCUS TO THE PAGE
 			act.hidden = !button;
@@ -56,7 +61,7 @@ let page = null;
 /** @return {[Object]} the page's sheet, from #moveList & #panelPeek's ids, built on the first call */
 function peekSheet() {
 	const byId = (id) => document.getElementById(id);
-	page = page || createPeekSheet({ panel: byId("moveList"), row: byId("panelPeek"), toggle: byId("panelPeekToggle"), title: byId("panelPeekTitle"), detail: byId("panelPeekDetail"), act: byId("panelPeekAct"), live: byId("panelPeekLive") });
+	page = page || createPeekSheet({ panel: byId("moveList"), row: byId("panelPeek"), toggle: byId("panelPeekToggle"), title: byId("panelPeekTitle"), detail: byId("panelPeekDetail"), act: byId("panelPeekAct"), live: byId("panelPeekLive"), unread: byId("panelPeekUnread") });
 	return page;
 }
 

@@ -20,6 +20,7 @@ const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js");
 // import, NOT require: menu/endGame.js (WHICH menu/index.js IMPORTS) LOADS THIS FILE WHILE menu/index.js IS STILL LOADING, THESE ARE READ ONLY WHEN USED
 import { socketHandlers, closeMenu } from "../menu/index.js"; // THE FRIEND GAME SOCKET'S HANDLERS (THE chat ONE IS SET HERE), THE CHAT ITEM CLOSES THE MENU
 const { showChatTab, hideChatTab, chatOnScreen, setSheet } = require("../movelist/index.js"); // THE PANEL'S CHAT TAB & THE SHEET
+const { peekSheet } = require("../movelist/peekSheet.js"); // A PHONE'S PEEK SHEET: THE UNREAD COUNT SHOWS IN ITS PEEK
 import { sendChat } from "../../socket/index.js";
 
 const CHESS_URL = "/api/chess"; // THE CHAT ROUTES (server/controllers/chess/chess.chat.js)
@@ -94,6 +95,7 @@ export function stopChat() {
 	listenViewport(false);
 	chatClose.hidden = true;
 	optChat.parentElement.hidden = true;
+	peekSheet().setUnread(""); // NO CHAT, NO COUNT
 }
 
 /* ---------------------------------------------------------------- */
@@ -213,6 +215,7 @@ function showUnread() {
 	optChatUnread.textContent = text;
 	chatTab.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
 	optChat.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
+	peekSheet().setUnread(count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : "");
 	syncMenuItem();
 }
 

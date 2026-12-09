@@ -69,6 +69,17 @@ describe("peek sheet controller", () => {
 		assert.equal(toggle.getAttribute("aria-expanded"), "false");
 	});
 
+	test("setUnread shows a friend game's unread count, and hides it at none", () => {
+		const unread = { hidden: true, textContent: "" };
+		const sheet = createPeekSheet({ panel: el(), row: el(), toggle: el(), title: el(), detail: el(), act: el(), unread });
+		sheet.setUnread("Chat, 2 unread");
+		assert.equal(unread.textContent, "Chat, 2 unread");
+		assert.equal(unread.hidden, false);
+		sheet.setUnread("");
+		assert.equal(unread.hidden, true);
+		assert.doesNotThrow(() => createPeekSheet({ panel: el(), row: el(), toggle: el(), title: el(), detail: el(), act: el() }).setUnread("Chat, 1 unread"), "puzzles & analysis have none");
+	});
+
 	test("setText writes the title and the detail", () => {
 		const { sheet, title, detail } = make();
 		sheet.setText({ title: "Your move", detail: "1512 · Fork" });

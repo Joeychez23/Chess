@@ -134,7 +134,7 @@
 
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
 		<div id="panelPeek" hidden> <!-- PHONES ON /puzzles & /analysis: THE SHEET'S ONE LINE & MAIN BUTTON ABOVE THE TAB BAR, TAP TO OPEN (gameplay/movelist/peekSheet.js FILLS IT) -->
-			<button id="panelPeekToggle" type="button" aria-expanded="false" aria-controls="moveList"><span id="panelPeekTitle"></span> <span id="panelPeekDetail"></span></button>
+			<button id="panelPeekToggle" type="button" aria-expanded="false" aria-controls="moveList"><span id="panelPeekTitle"></span> <span id="panelPeekDetail"></span> <span id="panelPeekUnread" hidden></span></button>
 			<button id="panelPeekAct" type="button" hidden></button>
 			<p id="panelPeekLive" class="srOnly" role="status"></p> <!-- THE CLOSED SHEET HIDES THE PANEL'S OWN STATUS LINES: THE PUZZLE'S RESULT & THE BOT'S FAILURE ARE SAID HERE (peekSheet.js say) -->
 		</div>
