@@ -39,8 +39,9 @@ const COLLAPSED_KEY = "MOVE_LIST"; // localStorage: "closed" WHEN THE PLAYER COL
 const GAP = 8; // SPACE BETWEEN THE PANEL & WHAT'S NEXT TO IT (PX)
 const STATUS_HEIGHT = 72; // THE PANEL STARTS UNDER THE MESSAGE AREA ON THE SIDE (PX)
 const MIN_WIDTH = 260; // UNDER THIS THE PANEL GOES INTO THE BOARD MENU (menu/tabs.js) (PX)
-const KEEP_WIDTH = 1000; // FROM THIS PAGE WIDTH THE BOARD MOVES RIGHT TO LEAVE THE PANEL MIN_WIDTH BESIDE IT (boardBeside) (PX)
-const EDGE = 16; // #gameInfo's LEFT EDGE (style.css), THE PANEL LINES UP WITH IT; THE BOARD KEEPS THE SAME ROOM ON ITS RIGHT (PX)
+const KEEP_WIDTH = 1000; // FROM THIS PAGE WIDTH THE BOARD MOVES LEFT TO LEAVE THE PANEL MIN_WIDTH BESIDE IT (boardBeside) (PX)
+const EDGE = 16; // #gameInfo's LEFT EDGE (style.css): THE BOARD KEEPS THIS ROOM ON ITS LEFT, THE PANEL THE SAME ON ITS RIGHT (PX)
+const WIDE_TRAY_ROOM = 0.31; // A WIDE SCREEN'S TRAYS (draw/taken.js, COLUMNS -2 TO -4) REACH THIS SHARE OF THE BOARD IMAGE'S WIDTH PAST ITS LEFT EDGE: 3.9 SQUARES OF ART, LESS THE 0.9 OF FRAME (A SQUARE IS 0.103 OF THE IMAGE)
 const MIN_HEIGHT = 140; // ROOM FOR THE HEAD (TITLE OR SERIF TABS, ~63), THE MOVES LABEL (44) & A ROW: SHORTER, THE PANEL GOES INTO THE BOARD MENU (PX)
 const MOVE_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"]; // THE KEYS THAT MOVE BETWEEN THE ROWS
 
@@ -414,37 +415,41 @@ function replayBarHeight() {
 }
 
 /**
- * @description Where renderBoard() puts a landscape board so the panel keeps its column on the left. From KEEP_WIDTH wide, a
- * centred board that leaves the panel under MIN_WIDTH moves right, centred in the space beside the panel, & shrinks when that
- * space is narrower than it. Narrower pages, & boards that already leave the room, stay centred
+ * @description Where renderBoard() puts a landscape board so the panel keeps its column on the right. From KEEP_WIDTH wide, a
+ * centred board that leaves the panel under MIN_WIDTH moves left, centred in the space beside the panel, & shrinks when that
+ * space is narrower than it. A wide screen's trays keep their room on the board's left. Narrower pages, & boards that already
+ * leave the room, stay centred
  * @param  {[number]} left       [the safe area's left inset]
  * @param  {[number]} width      [the page's width inside the safe area]
  * @param  {[number]} boardWidth [the board image's width, centred]
  * @param  {[boolean]} evalBar   [the evaluation bar is shown, it sits between the panel & the board]
+ * @param  {[boolean]} wideTrays [the taken pieces' trays are on the board's left (game.widthGreater)]
  * @return {[object]} { x, width } [the board image's left & width]
  */
-export function boardBeside(left, width, boardWidth, evalBar) {
+export function boardBeside(left, width, boardWidth, evalBar, wideTrays = false) {
 	const centred = left + (width - boardWidth) / 2;
-	const start = left + EDGE + MIN_WIDTH + GAP + (evalBar ? EVAL_BAR_ROOM : 0);
-	if (width < KEEP_WIDTH || centred >= start) { return { x: centred, width: boardWidth }; }
-	const room = left + width - EDGE - start;
-	const fit = Math.min(boardWidth, room);
-	return { x: start + (room - fit) / 2, width: fit };
+	const trays = wideTrays ? WIDE_TRAY_ROOM : 0;
+	const start = left + EDGE; // THE TRAYS' LEFT EDGE (OR THE BOARD'S, WITHOUT THEM)
+	const end = left + width - EDGE - MIN_WIDTH - GAP - (evalBar ? EVAL_BAR_ROOM : 0); // THE FURTHEST RIGHT THE BOARD'S EDGE MAY REACH
+	if (width < KEEP_WIDTH || (centred + boardWidth <= end && centred - trays * boardWidth >= start)) { return { x: centred, width: boardWidth }; }
+	const room = end - start;
+	const fit = Math.min(boardWidth, room / (1 + trays));
+	return { x: start + trays * fit + (room - (1 + trays) * fit) / 2, width: fit };
 }
 
 /**
  * @description Finds free space for the panel. A tray piece's image overhangs its square by yPieceOffset / 2 (under the square
  * that part of the image is see through, the piece stands on the square's bottom edge)
- * Next to the board: wide screens keep their trays on the right, so the left of the board is free its whole height, narrow
- * screens have trays above & below that can reach past the board's left edge, so it stays between them.
+ * Next to the board, on its right: wide screens keep their trays on the left (draw/taken.js), so the right of the board is free its
+ * whole height, narrow screens have trays above & below that can reach past the board's right edge, so it stays between them.
  * Under the bottom tray: only narrow screens have the room. Portrait screens try this first, the others try the side first.
  * Last, the same space but next to "vs Bob" instead of above it, for the shortest screens
- * @param  {[number]} xBoardStart [left of the board image]
+ * @param  {[number]} xBoardEnd   [right of the board image]
  * @param  {[number]} yBoardStart [top of the board image]
  * @param  {[number]} boardHeight [height of the board image]
  * @return {[object]} spot [{ left, top, width, maxHeight, below }, null when nothing has the room]
  */
-function findSpot(xBoardStart, yBoardStart, boardHeight) {
+function findSpot(xBoardEnd, yBoardStart, boardHeight) {
 	const left = gameInfo.getBoundingClientRect().left;
 	const opponent = (opponentDisplay.hidden && botDisplay.hidden) ? null : gameInfo.getBoundingClientRect(); // "vs Bob" OR THE BOT'S ROW. NOT THE OPENING: IT HIDES WHILE THE PANEL SHOWS (panel.css), THE HEAD HOLDS IT
 	const bars = barInsets();
@@ -457,7 +462,8 @@ function findSpot(xBoardStart, yBoardStart, boardHeight) {
 
 	const sideTop = Math.max(game.widthGreater ? yBoardStart : topTrayEnd, STATUS_HEIGHT + bars.top); // THE MESSAGE AREA IS UNDER THE BAR
 	const sideBottom = Math.min(game.widthGreater ? yBoardStart + boardHeight : bottomTrayStart, pageBottom);
-	const side = { left, top: sideTop, width: xBoardStart - GAP - left - (game.evalBarShown ? EVAL_BAR_ROOM : 0), maxHeight: sideBottom - sideTop, below: false };
+	const sideLeft = xBoardEnd + GAP + (game.evalBarShown ? EVAL_BAR_ROOM : 0); // THE EVAL BAR SITS BETWEEN THE BOARD & THE PANEL
+	const side = { left: sideLeft, top: sideTop, width: game.cw - left - sideLeft, maxHeight: sideBottom - sideTop, below: false }; // THE SAME MARGIN ON THE RIGHT AS #gameInfo's ON THE LEFT
 	const below = { left, top: bottomTrayEnd, width: game.cw - left * 2, maxHeight: pageBottom - bottomTrayEnd, below: true };
 
 	const spots = game.portraitBoard ? [below, side] : [side, below];
@@ -474,11 +480,11 @@ new ResizeObserver(function () { placedFor = null; game.refresh = true; }).obser
 /**
  * @description Moves the panel to the free space for this board size, renderBoard() calls this every frame so it only does
  * the work when the size changed. With no free space (a window close to square) it's hidden, it must not cover the board or trays
- * @param  {[number]} xBoardStart [left of the board image]
+ * @param  {[number]} xBoardEnd   [right of the board image]
  * @param  {[number]} yBoardStart [top of the board image]
  * @param  {[number]} boardHeight [height of the board image]
  */
-export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
+export function placeMoveList(xBoardEnd, yBoardStart, boardHeight) {
 	const view = `${innerWidth},${innerHeight}`;
 	if (standInFor && standInFor != view) { // A NEW WINDOW SIZE: TRY THE SPACE BESIDE THE BOARD AGAIN. ONLY THEN: THE SHEET'S ROOM SHRANK THE BOARD, WHICH CAN MAKE ROOM BESIDE IT
 		standInFor = null;
@@ -486,7 +492,7 @@ export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
 		relayout(); // THE BOARD WAS SIZED WITH THE SHEET'S ROOM: SIZE IT AGAIN WITHOUT
 	}
 	const peek = peekWanted(); // A PHONE'S /puzzles OR /analysis WITH THE TAB BAR: THE PANEL IS THE PEEK SHEET (css/peekSheet.css)
-	const size = `${game.cw},${game.ch},${xBoardStart},${boardHeight},${game.evalBarShown},${replayBarHeight()},${peek}`;
+	const size = `${game.cw},${game.ch},${xBoardEnd},${boardHeight},${game.evalBarShown},${replayBarHeight()},${peek}`;
 	if (size == placedFor || sheet || inMenu) { return; } // THE SHEET & THE MENU'S TAB STAY UNTIL THEY'RE CLOSED
 	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
 	placedFor = size;
@@ -499,7 +505,7 @@ export function placeMoveList(xBoardStart, yBoardStart, boardHeight) {
 		outOfRoom = false;
 		return;
 	}
-	const spot = findSpot(xBoardStart, yBoardStart, boardHeight);
+	const spot = findSpot(xBoardEnd, yBoardStart, boardHeight);
 	if (!spot && document.body.classList.contains("panelPeek")) { // NO ROOM ON /puzzles OR /analysis: THE SHEET STANDS IN, NOT THE MENU'S TAB. ITS --panel-peek (css/peekSheet.css) MAKES THE NEXT FRAME peek
 		standInFor = view;
 		document.body.classList.add("peekFallback");

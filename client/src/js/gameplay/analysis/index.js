@@ -267,19 +267,21 @@ export function evalState() {
 	return { allowed: barAllowed, scores: trimScores(scores, board ? boardPly(board) : 0), failed };
 }
 
+const EVAL_BAR_WIDTH = 14; // style.css #evalBar's width (PX)
+
 /**
  * @description Puts the bar beside the board, renderBoard() calls this every frame so it only does the work when something changed.
  * White's share fills from White's side of the board: the bottom, or the top when black is at the bottom
- * @param  {[number]} xBoardStart [left of the board image]
+ * @param  {[number]} xBoardEnd   [right of the board image: the bar sits between it & the side panel]
  * @param  {[number]} yBoardStart [top of the board image]
  * @param  {[number]} boardHeight [height of the board image]
  */
-export function placeEvalBar(xBoardStart, yBoardStart, boardHeight) {
-	const place = `${xBoardStart},${yBoardStart},${boardHeight},${game.viewColor}`;
+export function placeEvalBar(xBoardEnd, yBoardStart, boardHeight) {
+	const place = `${xBoardEnd},${yBoardStart},${boardHeight},${game.viewColor}`;
 	if (place == barPlacedFor) { return; }
 	barPlacedFor = place;
 	evalBar.classList.toggle("flipped", game.viewColor == 'b');
-	evalBar.style.left = `${Math.max(xBoardStart - EVAL_BAR_ROOM, 2)}px`;
+	evalBar.style.left = `${Math.min(xBoardEnd + EVAL_BAR_ROOM - EVAL_BAR_WIDTH, game.cw - EVAL_BAR_WIDTH - 2)}px`; // THE GAP ON THE BOARD'S SIDE, THE PANEL'S GAP ON THE OTHER
 	evalBar.style.top = `${yBoardStart}px`;
 	evalBar.style.height = `${boardHeight}px`;
 }
