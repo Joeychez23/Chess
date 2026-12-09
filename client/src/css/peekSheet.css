@@ -117,10 +117,11 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	background: color-mix(in srgb, var(--maple) 35%, transparent);
 }
 
-#panelPeekToggle { /* THE WHOLE LINE OPENS & CLOSES THE SHEET; ITS TEXT IS ITS NAME */
+#panelPeekToggle { /* THE WHOLE LINE OPENS & CLOSES THE SHEET; ITS TEXT IS ITS NAME. THE TITLE, THEN THE DETAIL & THE UNREAD CHAT ON ONE LINE */
 	display: grid;
+	grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
 	flex: 1;
-	gap: 2px;
+	gap: 2px 12px;
 	min-width: 0;
 	min-height: 48px;
 	padding: 0;
@@ -131,7 +132,8 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	cursor: pointer;
 }
 
-#panelPeekTitle { /* SERIF NAMES: "Puzzle", "Black to move", THE ENGINE'S SCORE */
+#panelPeekTitle { /* SERIF NAMES: "Puzzle", "Black to move", THE ENGINE'S SCORE. A LINE OF ITS OWN */
+	grid-column: 1 / -1;
 	overflow: hidden;
 	font-family: var(--font-title);
 	font-size: 24px;
@@ -148,6 +150,20 @@ body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
 	line-height: 1.4;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+#panelPeekUnread { /* A FRIEND GAME'S UNREAD CHAT: A STATE WORD, SO GOLD */
+	overflow: hidden;
+	color: var(--gold);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	line-height: 1.4;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#panelPeekUnread[hidden] {
+	display: none;
 }
 
 #panelPeekDetail:empty {

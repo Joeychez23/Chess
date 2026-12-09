@@ -1,5 +1,5 @@
 // taken.js -- the taken-piece trays beside the board
-const { game, canvas, ctx } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS
+const { game, canvas, ctx, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE CANVAS, THE EVAL BAR'S ROOM BESIDE THE BOARD
 const { countStartPieces, materialDiff } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH, WHO'S AHEAD IN MATERIAL
 const { images } = require("../images/index.js"); // THE LOADED IMAGES BY IMAGE NUMBER
 const {
@@ -10,6 +10,7 @@ const {
 } = require("../sprites/index.js"); // IMAGE NUMBERS, images[number].image IS THE IMAGE
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { pickerRowShift } = require("../input/pickerHit.js"); // HOW MANY ROWS THE PROMOTION PICKER MOVES DOWN TO CLEAR THE MENU BUTTON
+const WIDE_TRAY = -2; // A WIDE SCREEN'S TRAY COLUMN NEXT TO THE BOARD, ITS ROWS RUN OUT TO -4 (THE SIDE PANEL HAS THE BOARD'S RIGHT)
 
 let xPos; // TAKEN PIECE TRAY COLUMN (renderTakenPieces)
 let yPos; // TAKEN PIECE TRAY ROW
@@ -69,21 +70,22 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 	 * @param  {[object]} takenPiece [{ color, type, x, y }]
 	 * @param  {[array]} imgArr [image numbers: shadow, piece]
 	 */
+	const shift = game.widthGreater && game.evalBarShown && !game.currPromotion ? -EVAL_BAR_ROOM : 0; // THE WIDE TRAYS MAKE WAY FOR THE EVAL BAR ON THE BOARD'S LEFT (THE PICKER STAYS ON ITS SQUARES, THEY'RE CLICKED)
 	function drawTakenPiece(takenPiece, imgArr) {
 		for (let i = 0; i < imgArr.length; i++) { // DRAW TAKEN PIECE IMAGES
 			if (((takenPiece.x === game.tileX && takenPiece.y === game.tileY && (takenPiece.color == game.playerColor || !takenPiece.color))) && game.currPromotion) { ctx.globalAlpha = 0.8; } // HOVERED PROMOTION CHOICE
-			ctx.drawImage(images[imgArr[i]].image, xPos * game.tileWidth + game.xBoardOff - game.xPieceOffset / 2, (yPos + trayNudge(yPos)) * game.tileHeight + game.yBoardOff - game.yPieceOffset / 2, game.tileWidth + game.xPieceOffset, game.tileHeight + game.yPieceOffset);
+			ctx.drawImage(images[imgArr[i]].image, xPos * game.tileWidth + game.xBoardOff + shift - game.xPieceOffset / 2, (yPos + trayNudge(yPos)) * game.tileHeight + game.yBoardOff - game.yPieceOffset / 2, game.tileWidth + game.xPieceOffset, game.tileHeight + game.yPieceOffset);
 			if (((takenPiece.x === game.tileX && takenPiece.y === game.tileY && (takenPiece.color == game.playerColor || !takenPiece.color))) && game.currPromotion) { ctx.globalAlpha = 1; }
 		}
 	}
 
-	if (game.widthGreater) { // WIDE SCREEN: TRAYS TO THE RIGHT OF THE BOARD (COLUMN 9), THE PLAYER'S AT THE BOTTOM (ROW 6), THE OPPONENT'S AT THE TOP (ROW -1)
+	if (game.widthGreater) { // WIDE SCREEN: TRAYS TO THE LEFT OF THE BOARD (COLUMNS -2 TO -4, THE SIDE PANEL IS ON THE RIGHT), THE PLAYER'S AT THE BOTTOM (ROW 6), THE OPPONENT'S AT THE TOP (ROW -1)
 		if (game.viewColor == 'w') {
-			if (paramColor == "w") { xPos = 9; yPos = 6; }
-			else { xPos = 9; yPos = -1; }
+			if (paramColor == "w") { xPos = WIDE_TRAY; yPos = 6; }
+			else { xPos = WIDE_TRAY; yPos = -1; }
 		} else if (game.viewColor == 'b') {
-			if (paramColor == "w") { xPos = 9; yPos = -1; }
-			else { xPos = 9; yPos = 6; }
+			if (paramColor == "w") { xPos = WIDE_TRAY; yPos = -1; }
+			else { xPos = WIDE_TRAY; yPos = 6; }
 		}
 	} else { // NARROW SCREEN: ONE ROW BELOW THE BOARD (ROW 9) FOR THE PLAYER, ONE ABOVE (ROW -2) FOR THE OPPONENT
 		const xStart = game.portraitBoard ? 0 : -1; // PORTRAIT BOARD FILLS THE WIDTH, SO KEEP TAKEN PIECES ON SCREEN
@@ -97,7 +99,7 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 	}
 
 	if (game.currPromotion) { // THE PROMOTION PICKER: ONE ROW (A PIECE A ROW DOWN COVERS THE BASE OF THE ONE ABOVE IT), CLEAR OF THE MENU BUTTON
-		if (game.widthGreater) { xPos = 8; } // FOUR FROM COLUMN 9 RUN OFF A WIDE SCREEN, FROM 8 THEY END WHERE THE TRAY DOES
+		if (game.widthGreater) { xPos = WIDE_TRAY - 2; } // FOUR FROM THE TRAY'S FAR COLUMN (-4) TO -1, BESIDE THE BOARD: FURTHER OUT THEY RUN OFF A WIDE SCREEN
 		const rect = canvas.getBoundingClientRect();
 		const button = document.getElementById("optBtn")?.getBoundingClientRect(); // ALL 0 WHILE IT'S HIDDEN
 		const metrics = { tileWidth: game.tileWidth, tileHeight: game.tileHeight, xBoardOff: game.xBoardOff, yBoardOff: game.yBoardOff, xPieceOffset: game.xPieceOffset, yPieceOffset: game.yPieceOffset, nudge: trayNudge };
@@ -115,8 +117,9 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 		const imgArr = takenPieces[i].color && trayImages[takenPieces[i].color]?.[takenPieces[i].type];
 		if (!imgArr) { continue; } // NO COLOR OR UNKNOWN TYPE: NOT DRAWN & TAKES NO SQUARE
 		drawTakenPiece(takenPieces[i], imgArr);
-		xPos += 1;
-		if (game.widthGreater && xPos - 9 == 3 && !game.currPromotion) { yPos += 1; xPos = 9; } // WIDE SCREEN: 3 TO A ROW
+		const wideTray = game.widthGreater && !game.currPromotion;
+		xPos += wideTray ? -1 : 1; // THE WIDE TRAY FILLS OUTWARD FROM THE BOARD, RIGHT TO LEFT
+		if (wideTray && xPos == WIDE_TRAY - 3) { yPos += 1; xPos = WIDE_TRAY; } // WIDE SCREEN: 3 TO A ROW
 	}
 
 	const lead = (paramColor == 'w' ? 1 : -1) * materialDiff(board);
@@ -125,6 +128,6 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 		ctx.fillStyle = "#d9b27a"; // SAME GOLD AS THE BOARD COORDINATES
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(`+${lead}`, (xPos + 0.5) * game.tileWidth + game.xBoardOff, (yPos + trayNudge(yPos) + 0.5) * game.tileHeight + game.yBoardOff);
+		ctx.fillText(`+${lead}`, (xPos + 0.5) * game.tileWidth + game.xBoardOff + shift, (yPos + trayNudge(yPos) + 0.5) * game.tileHeight + game.yBoardOff);
 	}
 }

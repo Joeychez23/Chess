@@ -29,7 +29,7 @@ describe("peek sheet markup", () => {
 		assert.match(toggle, /aria-expanded="false"/);
 		assert.match(toggle, /aria-controls="moveList"/);
 		assert.doesNotMatch(toggle, /aria-label/);
-		assert.match(html, /<button id="panelPeekToggle"[^>]*><span id="panelPeekTitle"><\/span> <span id="panelPeekDetail"><\/span><\/button>/);
+		assert.match(html, /<button id="panelPeekToggle"[^>]*><span id="panelPeekTitle"><\/span> <span id="panelPeekDetail"><\/span> <span id="panelPeekUnread" hidden><\/span><\/button>/); // THE UNREAD COUNT IS PART OF THE TOGGLE'S NAME
 	});
 
 	test("the peek's main button starts hidden", () => {
@@ -220,6 +220,10 @@ describe("peek sheet styles", () => {
 		assert.equal(value("#panelPeekDetail", "font-family"), "var(--font-mono)");
 		assert.equal(value("#panelPeekDetail", "font-size"), "13px");
 		assert.equal(value("#panelPeekDetail", "color"), "var(--muted)");
+		assert.equal(value("#panelPeekUnread", "color"), "var(--gold)", "a state word");
+		assert.equal(value("#panelPeekUnread[hidden]", "display"), "none");
+		assert.equal(value("#panelPeekTitle", "grid-column"), "1 / -1", "the title alone on its line");
+		assert.equal(value("#panelPeekToggle", "grid-template-columns"), "minmax(0, max-content) minmax(0, 1fr)", "the detail & the unread count share the next: the peek keeps its 96px");
 		assert.equal(value("#panelPeekDetail", "white-space"), "nowrap");
 		assert.equal(value("#panelPeekDetail", "text-overflow"), "ellipsis");
 		assert.equal(value("#panelPeekAct", "font-family"), "var(--font-label)");
@@ -288,6 +292,13 @@ describe("peek sheet wiring", () => {
 		assert.ok(at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play") < at(play, 'require("../../gameplay/index.js")', "play"), "before the first layout");
 		assert.match(play, /\.addPeekListeners\(require\("\.\.\/\.\.\/gameplay\/three\/constants\.js"\)\.DRAG_HOLD_MS\);/);
 		assert.match(play, /peekSheet\(\)\.setText\(\{ title: t\("Moves"\), detail: "" \}\);/, "named before the first move");
+	});
+
+	test("a friend game's unread count reaches the peek, and goes when the chat stops", () => {
+		const chat = read("gameplay/chat/index.js");
+		const fn = (name) => { const start = at(chat, `function ${name}(`, "chat"); return chat.slice(start, chat.indexOf("\n}", start)); };
+		assert.match(fn("showUnread"), /peekSheet\(\)\.setUnread\(count \? tn\("Chat, \{count\} unread", "Chat, \{count\} unread", count\) : ""\);/);
+		assert.match(fn("stopChat"), /peekSheet\(\)\.setUnread\(""\);/);
 	});
 
 	test("onBot hands the bot's button to the peek", () => {

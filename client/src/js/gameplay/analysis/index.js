@@ -270,7 +270,7 @@ export function evalState() {
 /**
  * @description Puts the bar beside the board, renderBoard() calls this every frame so it only does the work when something changed.
  * White's share fills from White's side of the board: the bottom, or the top when black is at the bottom
- * @param  {[number]} xBoardStart [left of the board image]
+ * @param  {[number]} xBoardStart [left of the board image: the bar sits on its left, a wide screen's trays further out (draw/taken.js)]
  * @param  {[number]} yBoardStart [top of the board image]
  * @param  {[number]} boardHeight [height of the board image]
  */

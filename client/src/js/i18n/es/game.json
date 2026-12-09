@@ -198,6 +198,7 @@
 	"{name} only takes quick messages": "{name} solo acepta mensajes rápidos",
 	"Chat couldn't be loaded": "No se pudo cargar el chat",
 	"You": "Tú",
+	"No messages yet": "Aún no hay mensajes",
 	"Report this message from {name}": "Denunciar este mensaje de {name}",
 	"Chat, {count} unread": {
 		"one": "Chat, {count} sin leer",

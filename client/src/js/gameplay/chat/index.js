@@ -13,17 +13,19 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, shown, unread, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
-const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
+const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { t, tn, tm, lang } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
 // import, NOT require: menu/endGame.js (WHICH menu/index.js IMPORTS) LOADS THIS FILE WHILE menu/index.js IS STILL LOADING, THESE ARE READ ONLY WHEN USED
 import { socketHandlers, closeMenu } from "../menu/index.js"; // THE FRIEND GAME SOCKET'S HANDLERS (THE chat ONE IS SET HERE), THE CHAT ITEM CLOSES THE MENU
 const { showChatTab, hideChatTab, chatOnScreen, setSheet } = require("../movelist/index.js"); // THE PANEL'S CHAT TAB & THE SHEET
+const { peekSheet } = require("../movelist/peekSheet.js"); // A PHONE'S PEEK SHEET: THE UNREAD COUNT SHOWS IN ITS PEEK
 import { sendChat } from "../../socket/index.js";
 
 const CHESS_URL = "/api/chess"; // THE CHAT ROUTES (server/controllers/chess/chess.chat.js)
 const MUTED_KEY = "chat-muted:"; // localStorage + GAME ID: WHILE MUTED, THE TIME IT WAS MUTED OR LAST OPENED (epoch ms, rules.js staleChatKeys SWEEPS OLD ONES)
+const SENT_KEY = "chat-sent"; // localStorage: THE PLAYER'S NEWEST SENDS [{ at, text }], EVERY GAME & TAB, LIKE THE SERVER'S FLOOD LIMITS (PER PLAYER). A RELOAD KEEPS THE WAIT. NEVER MORE THAN SEND_WINDOW.count, SO NOT SWEPT
 const SEEN_KEY = "chat-seen:"; // localStorage + GAME ID: THE TIME OF THE NEWEST MESSAGE SEEN (epoch ms)
 
 const panel = document.getElementById("moveList");
@@ -49,11 +51,17 @@ const chatReportNote = document.getElementById("chatReportNote");
 const chatReportBlock = document.getElementById("chatReportBlock");
 const chatReportCancel = document.getElementById("chatReportCancel");
 const optChat = document.getElementById("optChat"); // THE MENU'S CHAT ITEM
+const chatStrip = document.getElementById("chatStrip"); // ON THE MOVES TAB: THE NEWEST UNREAD MESSAGE, OPENS THE CHAT
+const chatStripCount = document.getElementById("chatStripCount");
+const chatStripName = document.getElementById("chatStripName");
+const chatStripText = document.getElementById("chatStripText");
 const optChatUnread = document.getElementById("optChatUnread");
 
 let chat = null; // THE RUNNING CHAT: { gameId, myColor, opponentName, messages, mine, theirs, muted, seenAt }, null = NONE
 let sending = false; // A MESSAGE IS WAITING FOR ITS ACK, SEND & THE QUICK BUTTONS WAIT (THE BOX STAYS ON)
 let refusal = ""; // THE LAST REFUSAL'S TEXT, SHOWN UNTIL THE NEXT SEND
+let sent = []; // THE SENDS WHEN localStorage IS BLOCKED (PRIVATE MODE): THIS PAGE'S OWN (readSent)
+let holdTimer = null; // DRAWS AGAIN WHEN THE WAIT ENDS
 let reportAt = null; // THE MESSAGE BEING REPORTED (ITS at), null = THE PLAYER
 let listenersOn = false;
 let loading = false; // loadChat IS WAITING FOR THE FETCH, A BURST OF MESSAGES MAKES ONE REQUEST
@@ -88,12 +96,15 @@ export function startChat({ gameId, playerColor, opponentName }) {
  */
 export function stopChat() {
 	chat = null;
+	clearTimeout(holdTimer);
 	delete socketHandlers.chat;
 	delete socketHandlers.chatRejoined;
 	hideChatTab();
 	listenViewport(false);
 	chatClose.hidden = true;
 	optChat.parentElement.hidden = true;
+	chatStrip.hidden = true;
+	peekSheet().setUnread(""); // NO CHAT, NO COUNT
 }
 
 /* ---------------------------------------------------------------- */
@@ -160,12 +171,16 @@ function markSeen() {
 function render() {
 	if (!chat) { return; }
 	const atBottom = chatRows.scrollHeight - chatRows.scrollTop - chatRows.clientHeight < 4;
-	chatRows.replaceChildren(...shown(chat.messages, chat.myColor, chat.muted).map(messageRow));
+	const groups = groupMessages(shown(chat.messages, chat.myColor, chat.muted));
+	chatRows.replaceChildren(...(groups.length ? groups.map(groupRow) : [emptyRow()]));
 	if (atBottom) { chatRows.scrollTop = chatRows.scrollHeight; }
 
 	const allowed = canSend(chat.mine, chat.theirs);
-	chatNote.textContent = refusal || (allowed.note && t(allowed.note, { name: chat.opponentName }));
-	const disabled = formDisabled(allowed, sending); // THE BOX STAYS ON WHILE SENDING: DISABLED IT WOULD DROP FOCUS & CLOSE A PHONE'S KEYBOARD
+	const hold = sendWait(readSent(), "", Date.now());
+	clearTimeout(holdTimer);
+	if (hold.wait) { holdTimer = setTimeout(render, hold.wait); } // SEND & THE QUICK BUTTONS COME BACK ON THEIR OWN
+	chatNote.textContent = refusal || (hold.message && tm(hold.message)) || (allowed.note && t(allowed.note, { name: chat.opponentName }));
+	const disabled = formDisabled(allowed, sending, hold.wait > 0); // THE BOX STAYS ON WHILE SENDING: DISABLED IT WOULD DROP FOCUS & CLOSE A PHONE'S KEYBOARD
 	chatInput.disabled = disabled.input;
 	chatSend.disabled = disabled.send;
 	for (const button of chatQuick.children) { button.disabled = disabled.quick; }
@@ -174,31 +189,48 @@ function render() {
 }
 
 /**
- * @description One message's row: who said it & the text, as text. The opponent's have a Report button
- * @param  {[object]} message [{ color, at, text }]
+ * @description One group's row (rules.js groupMessages): who said it & when, once, then each message as text. The opponent's have a
+ * Report button, shown on hover, focus or a tap on the message (css/style.css)
+ * @param  {[object]} group [{ color, at, messages }]
  * @return {[HTMLElement]} row
  */
-function messageRow(message) {
-	const mine = message.color === chat.myColor;
-	const row = document.createElement("li");
-	row.className = mine ? "mine" : "theirs";
-	const who = document.createElement("span");
-	who.className = "chatWho";
-	who.textContent = mine ? t("You") : chat.opponentName;
-	const text = document.createElement("span");
-	text.className = "chatText";
-	text.textContent = messageText(message.text, t); // A QUICK MESSAGE IN THE READER'S LANGUAGE, ANY OTHER AS TYPED
-	row.append(who, text);
-	if (!mine) {
-		const report = document.createElement("button");
-		report.type = "button";
-		report.className = "chatReportMessage";
-		report.dataset.at = `${message.at}`;
-		report.textContent = t("Report");
-		report.setAttribute("aria-label", t("Report this message from {name}", { name: chat.opponentName }));
-		row.append(report);
+function groupRow(group) {
+	const mine = group.color === chat.myColor;
+	const row = make("li", mine ? "mine" : "theirs");
+	const head = make("p", "chatHead");
+	const time = make("time", "chatTime", new Date(group.at).toLocaleTimeString(lang(), { hour: "numeric", minute: "2-digit" }));
+	time.dateTime = new Date(group.at).toISOString();
+	head.append(make("span", "chatWho", mine ? t("You") : chat.opponentName), time);
+	row.append(head);
+	for (const message of group.messages) {
+		const line = make("p", "chatLine");
+		line.append(make("span", "chatText", messageText(message.text, t))); // A QUICK MESSAGE IN THE READER'S LANGUAGE, ANY OTHER AS TYPED
+		if (!mine) {
+			const report = make("button", "chatReportMessage", t("Report"));
+			report.type = "button";
+			report.dataset.at = `${message.at}`;
+			report.setAttribute("aria-label", t("Report this message from {name}", { name: chat.opponentName }));
+			line.append(report);
+		}
+		row.append(line);
 	}
 	return row;
+}
+
+/** @return {[HTMLElement]} the row an empty chat shows */
+function emptyRow() {
+	return make("li", "chatEmpty", t("No messages yet"));
+}
+
+/**
+ * @description An element with its class & text (textContent: a name or a message is never read as HTML)
+ * @return {[HTMLElement]} element
+ */
+function make(tag, className, text) {
+	const element = document.createElement(tag);
+	element.className = className;
+	if (text != null) { element.textContent = text; }
+	return element;
 }
 
 /**
@@ -208,11 +240,16 @@ function messageRow(message) {
 function showUnread() {
 	if (!chat) { return; }
 	const count = unread(chat.messages, chat.myColor, chat.muted, chat.seenAt);
-	const text = count ? ` ${count}` : "";
-	chatUnread.textContent = text;
-	optChatUnread.textContent = text;
+	chatUnread.textContent = count ? `${count}` : ""; // A PILL (css/style.css)
+	optChatUnread.textContent = count ? ` ${count}` : "";
+	const newest = count ? chat.messages.filter((message) => message.color !== chat.myColor).at(-1) : null;
+	chatStrip.hidden = !newest;
+	chatStripCount.textContent = count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : "";
+	chatStripName.textContent = newest ? chat.opponentName : "";
+	chatStripText.textContent = newest ? messageText(newest.text, t) : "";
 	chatTab.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
 	optChat.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
+	peekSheet().setUnread(count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : "");
 	syncMenuItem();
 }
 
@@ -234,6 +271,11 @@ function syncMenuItem() {
  */
 async function send(text, fromBox) {
 	if (!chat || sending || !text.trim()) { return; }
+	const hold = sendWait(readSent(), text, Date.now()); // ENTER WHILE SEND WAITS, OR THE SAME QUICK MESSAGE TWICE: THE SERVER WOULD REFUSE IT
+	if (hold.wait) {
+		refusal = hold.message ? tm(hold.message) : "";
+		return render();
+	}
 	const current = chat;
 	sending = true;
 	refusal = "";
@@ -242,6 +284,7 @@ async function send(text, fromBox) {
 	sending = false;
 	if (chat !== current) { return; }
 	if (ack?.status == 200) {
+		writeSent([...readSent(), { at: Date.now(), text }].slice(-SEND_WINDOW.count)); // TIMED AT THE ACK, AFTER THE SERVER'S OWN: THE WAIT ERRS LONG
 		if (fromBox && chatInput.value == text) { chatInput.value = ""; } // TEXT TYPED WHILE IT WAS SENDING STAYS
 	} else {
 		refusal = ack?.message ? tm(ack.message) : t("Not sent");
@@ -432,8 +475,11 @@ function addChatListeners() {
 	panel.addEventListener("keydown", handleSheetKey);
 	chatRows.addEventListener("click", function (e) {
 		const button = e.target.closest(".chatReportMessage");
-		if (button) { openReport(Number(button.dataset.at)); }
+		if (button) { return openReport(Number(button.dataset.at)); }
+		const line = e.target.closest(".theirs .chatLine"); // A TAP SHOWS ITS REPORT BUTTON (A FINGER HAS NO HOVER), ANOTHER HIDES IT
+		if (line) { line.classList.toggle("picked"); }
 	});
+	chatStrip.addEventListener("click", function (e) { e.stopPropagation(); chatTab.click(); }); // THE CHAT TAB'S OWN CLICK: THE PANE SHOWS & COUNTS AS SEEN
 	chatReportForm.addEventListener("submit", handleReportSubmit);
 	chatReportCancel.addEventListener("click", function () { chatReport.close(); });
 	optChat.addEventListener("click", handleOpenSheet);
@@ -451,6 +497,20 @@ function readStorage(key) {
 
 function writeStorage(key, value) {
 	try { localStorage.setItem(key + chat.gameId, value); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
+}
+
+/** @return {[array]} the player's newest sends (SENT_KEY), for sendWait: kept by a reload & shared by the browser's tabs */
+function readSent() {
+	try {
+		const stored = localStorage.getItem(SENT_KEY);
+		if (stored !== null) { return parseSent(stored); }
+	} catch { } // STORAGE BLOCKED (PRIVATE MODE)
+	return sent;
+}
+
+function writeSent(list) {
+	sent = list;
+	try { localStorage.setItem(SENT_KEY, JSON.stringify(list)); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
 }
 
 function removeStorage(key) {

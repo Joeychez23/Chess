@@ -106,8 +106,8 @@ export function renderBoard() {
 	}
 
 	xBoardStart = safe.left + (cw - boardWidth) / 2; // DIFFERENCE OF THE X AXIS MARBLE EDGES OF THE BOARD TO JUST THE BOARD
-	if (!game.portraitBoard) { // FROM 1000PX WIDE THE BOARD MOVES RIGHT (& MAYBE SHRINKS) SO THE SIDE PANEL KEEPS ITS COLUMN ON THE LEFT
-		({ x: xBoardStart, width: boardWidth } = boardBeside(safe.left, cw, boardWidth, game.evalBarShown));
+	if (!game.portraitBoard) { // FROM 1000PX WIDE THE BOARD MOVES LEFT (& MAYBE SHRINKS) SO THE SIDE PANEL KEEPS ITS COLUMN ON THE RIGHT
+		({ x: xBoardStart, width: boardWidth } = boardBeside(safe.left, cw, boardWidth, game.evalBarShown, game.widthGreater));
 		boardHeight = (9 * boardWidth) / 11; // THE BOARD IMAGE IS 11:9 (WIDE)
 	}
 	yBoardStart = safe.top + (ch - boardHeight) / 2; // DIFFERENCE OF THE Y AXIS MARBLE EDGES OF THE BOARD TO JUST THE BOARD
@@ -126,7 +126,7 @@ export function renderBoard() {
 
 	game.xPieceOffset = bw / 5.75; // PIECE IMAGES ARE A SQUARE PLUS THIS, CENTERED ON THE SQUARE
 	game.yPieceOffset = bh / 4.25;
-	placeMoveList(xBoardStart, yBoardStart, boardHeight);
+	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight); // THE PANEL GOES ON THE BOARD'S RIGHT
 	placeEvalBar(xBoardStart, yBoardStart, boardHeight);
 	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
 
