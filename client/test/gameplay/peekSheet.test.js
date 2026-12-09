@@ -118,6 +118,12 @@ describe("peek sheet controller", () => {
 			els.panelPeekAct.listeners.click();
 			assert.equal(clicked, 1);
 			peekSheet().setActive(true);
+			els.panelPeekToggle.listeners.click({ detail: 1 }); // A PRESS'S CLICK: addDrag ALREADY TOGGLED ON THE RELEASE
+			assert.equal(peekSheet().isOpen(), false);
+			els.panelPeekToggle.listeners.click({ detail: 0 }); // ENTER OR SPACE
+			assert.equal(peekSheet().isOpen(), true, "the keyboard opens it");
+			els.panelPeekToggle.listeners.click({ detail: 0 });
+			assert.equal(peekSheet().isOpen(), false);
 			peekSheet().say("Solved");
 			assert.equal(els.panelPeekLive.textContent, "Solved", "the page's sheet says it in #panelPeekLive");
 		} finally {
@@ -438,10 +444,10 @@ describe("dragging the peek sheet", () => {
 		const sheet = createPeekSheet({ panel, row, toggle: stubEl(), title: stubEl(), detail: stubEl(), act: stubEl() });
 		sheet.setActive(true);
 		if (open) { sheet.setOpen(true); }
-		const wasDrag = addDrag({ sheet, panel, row, holdMs: 120 }); // THE BOARD'S DRAG_HOLD_MS (three/constants.js)
+		addDrag({ sheet, panel, row, holdMs: 120 }); // THE BOARD'S DRAG_HOLD_MS (three/constants.js)
 		const target = { closest: () => null };
 		const ev = (type, y, t, extra = {}) => row.handlers[type]({ type, pointerId: 1, button: 0, clientY: y, timeStamp: t, target, ...extra });
-		return { sheet, panel, row, wasDrag, ev };
+		return { sheet, panel, row, ev };
 	}
 
 	test("dragOpens: a slow release opens past halfway, a flick goes the way it moved", () => {
@@ -452,18 +458,17 @@ describe("dragging the peek sheet", () => {
 	});
 
 	test("dragging the peek row up follows the finger, then opens on release", () => {
-		const { sheet, panel, row, wasDrag, ev } = make();
+		const { sheet, panel, row, ev } = make();
 		ev("pointerdown", 700, 0);
+		assert.equal(row.captured, 1, "captured on the press: a quick finger can leave the row");
 		ev("pointermove", 500, 400);
 		assert.equal(panel.style.height, "296px", "96 + 200 dragged");
 		assert.ok(panel.classList.contains("dragging"));
-		assert.equal(row.captured, 1, "the finger can leave the row");
 		ev("pointermove", 300, 800);
 		ev("pointerup", 300, 1000);
 		assert.equal(sheet.isOpen(), true);
 		assert.equal(panel.style.height, "", "back to the class's height");
 		assert.equal(panel.classList.contains("dragging"), false);
-		assert.equal(wasDrag(), true, "the click that ends the drag doesn't toggle");
 	});
 
 	test("the height stays between closed and open however far it's dragged", () => {
@@ -483,14 +488,13 @@ describe("dragging the peek sheet", () => {
 		assert.equal(sheet.isOpen(), false);
 	});
 
-	test("a quick press & release that moves is still a tap: it drags only once held as long as a piece", () => {
-		const { sheet, panel, wasDrag, ev } = make();
+	test("a quick press & release that moves is still a tap, and opens it: it drags only once held as long as a piece", () => {
+		const { sheet, panel, ev } = make();
 		ev("pointerdown", 700, 0);
-		ev("pointermove", 500, 60); // 200PX, BUT ONLY 60MS IN
+		ev("pointermove", 500, 60); // 200PX, BUT ONLY 60MS IN: A FINGER THAT MOVED SENDS NO CLICK
 		assert.equal(panel.style.height, "", "not held long enough to drag");
 		ev("pointerup", 500, 90);
-		assert.equal(wasDrag(), false, "the toggle's click opens or closes it");
-		assert.equal(sheet.isOpen(), false);
+		assert.equal(sheet.isOpen(), true);
 	});
 
 	test("held past the pickup time, the same move drags", () => {
@@ -501,24 +505,34 @@ describe("dragging the peek sheet", () => {
 		assert.equal(panel.style.height, "296px");
 	});
 
-	test("a tap (no move past the slop) is not a drag: the toggle's click opens it", () => {
-		const { sheet, panel, wasDrag, ev } = make();
+	test("a press & release opens it, the next one closes it, however long it was held", () => {
+		const { sheet, panel, ev } = make();
 		ev("pointerdown", 700, 0);
 		ev("pointermove", 697, 50);
 		ev("pointerup", 697, 80);
 		assert.equal(panel.style.height, "");
-		assert.equal(sheet.isOpen(), false, "the drag code leaves it to the click");
-		assert.equal(wasDrag(), false);
+		assert.equal(sheet.isOpen(), true);
+		ev("pointerdown", 700, 1000);
+		ev("pointerup", 700, 1900); // HELD, NOT MOVED
+		assert.equal(sheet.isOpen(), false);
 	});
 
-	test("a new press clears the last drag, so the next tap toggles", () => {
-		const { wasDrag, ev } = make();
+	test("after a drag, the next press & release still toggles", () => {
+		const { sheet, ev } = make();
 		ev("pointerdown", 700, 0);
-		ev("pointermove", 400, 300);
-		ev("pointerup", 400, 400);
-		assert.equal(wasDrag(), true);
-		ev("pointerdown", 700, 1000);
-		assert.equal(wasDrag(), false);
+		ev("pointermove", 300, 300);
+		ev("pointerup", 300, 400);
+		assert.equal(sheet.isOpen(), true);
+		ev("pointerdown", 200, 1000);
+		ev("pointerup", 200, 1050);
+		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("a cancelled tap does nothing", () => {
+		const { sheet, ev } = make();
+		ev("pointerdown", 700, 0);
+		ev("pointercancel", 700, 50);
+		assert.equal(sheet.isOpen(), false);
 	});
 
 	test("a cancelled drag goes back as it was", () => {

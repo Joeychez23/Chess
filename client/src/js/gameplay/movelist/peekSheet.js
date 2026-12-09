@@ -90,17 +90,16 @@ function sheetHeights(panel) {
 }
 
 /**
- * @description The peek row drags the sheet open or closed with a finger, a pen or the mouse (pointer events) once it's held as
- * long as a piece is before it drags (holdMs); a press & release sooner is a tap, the toggle's click opens or closes it
+ * @description The peek row, pressed with a finger, a pen or the mouse (pointer events): a press & release opens or closes the
+ * sheet, a press held as long as a piece is before it drags (holdMs), then moved, drags it. A tap is read here, not from the
+ * toggle's click: a finger that moved a little sends no click
  * @param  {[Object]} els [sheet: createPeekSheet's, panel (#moveList), row (#panelPeek), holdMs: the board's DRAG_HOLD_MS]
- * @return {[function]} wasDrag: true once after a drag, so the click that ends it doesn't toggle it back
  */
 function addDrag({ sheet, panel, row, holdMs }) {
 	let drag = null;
-	let dragged = false;
 	row.addEventListener("pointerdown", (e) => {
-		dragged = false;
 		if (!sheet.isActive() || e.button > 0 || e.target.closest?.("#panelPeekAct")) { return; } // THE MAIN BUTTON IS ONLY PRESSED
+		row.setPointerCapture?.(e.pointerId); // A QUICK FINGER CAN LEAVE THE ROW BEFORE IT'S A DRAG
 		drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, start: panel.offsetHeight, lastY: e.clientY, lastT: e.timeStamp, velocity: 0, moved: false };
 	});
 	row.addEventListener("pointermove", (e) => {
@@ -109,7 +108,6 @@ function addDrag({ sheet, panel, row, holdMs }) {
 		if (!drag.moved) {
 			if (e.timeStamp - drag.t < holdMs || Math.abs(dy) < DRAG_SLOP) { return; } // NOT HELD LONG ENOUGH YET, OR STILL WHERE IT WAS PRESSED: A TAP SO FAR
 			drag.moved = true;
-			row.setPointerCapture?.(e.pointerId); // THE FINGER CAN LEAVE THE ROW
 			panel.classList.add("dragging"); // NO TRANSITION, THE INSIDE SHOWS AS IT OPENS (css/peekSheet.css)
 			[drag.min, drag.max] = sheetHeights(panel);
 		}
@@ -122,16 +120,17 @@ function addDrag({ sheet, panel, row, holdMs }) {
 		if (!drag || e.pointerId != drag.id) { return; }
 		const done = drag;
 		drag = null;
-		if (!done.moved) { return; } // A TAP: THE TOGGLE'S CLICK DOES IT
-		dragged = true;
+		if (!done.moved) { // A TAP, HOWEVER LONG IT WAS HELD: OPEN OR CLOSE. CANCELLED (THE BROWSER TOOK THE TOUCH): NOTHING
+			if (e.type == "pointerup") { sheet.setOpen(!sheet.isOpen()); }
+			return;
+		}
 		const height = panel.offsetHeight;
 		panel.classList.remove("dragging");
 		panel.style.height = ""; // THE CLASS'S HEIGHT AGAIN, THE TRANSITION FINISHES THE WAY
-		sheet.setOpen(e.type == "pointercancel" ? sheet.isOpen() : dragOpens({ height, min: done.min, max: done.max, velocity: done.velocity })); // CANCELLED (THE BROWSER TOOK THE TOUCH): BACK AS IT WAS
+		sheet.setOpen(e.type == "pointercancel" ? sheet.isOpen() : dragOpens({ height, min: done.min, max: done.max, velocity: done.velocity })); // CANCELLED: BACK AS IT WAS
 	};
 	row.addEventListener("pointerup", end);
 	row.addEventListener("pointercancel", end);
-	return () => dragged;
 }
 
 const STILL_WORKS = "a, button, input, select, textarea, label, summary, [role=tab], [role=button]"; // A CONTROL OUTSIDE THE SHEET: THE TAP CLOSES IT & STILL DOES ITS JOB
@@ -170,9 +169,9 @@ function relayout() {
 function addPeekListeners(holdMs) {
 	const sheet = peekSheet();
 	const panel = document.getElementById("moveList");
-	const wasDrag = addDrag({ sheet, panel, row: document.getElementById("panelPeek"), holdMs });
+	addDrag({ sheet, panel, row: document.getElementById("panelPeek"), holdMs });
 	addOutsideClose({ sheet, panel, win: window });
-	document.getElementById("panelPeekToggle").addEventListener("click", () => { if (!wasDrag()) { sheet.setOpen(!sheet.isOpen()); } });
+	document.getElementById("panelPeekToggle").addEventListener("click", (e) => { if (e.detail === 0) { sheet.setOpen(!sheet.isOpen()); } }); // THE KEYBOARD'S ENTER OR SPACE (NO PRESS): A PRESS IS addDrag'S
 	const act = document.getElementById("panelPeekAct");
 	act.addEventListener("click", () => document.getElementById(act.dataset.target)?.click()); // NO TARGET (UNSET OR GONE): NOTHING
 	panel.addEventListener("keydown", sheet.handleKey);
