@@ -219,7 +219,7 @@ function drawCoordinates() {
 	const flipped = game.viewColor == 'b';
 	const fileY = game.yBoardOff + game.tileHeight * (8 + COORD_BORDER_RATIO);
 	const rankX = game.xBoardOff - game.tileWidth * COORD_BORDER_RATIO;
-	ctx.font = `600 ${game.tileHeight * 0.3}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+	ctx.font = `400 ${game.tileHeight * 0.3}px "Ortica Linear", Georgia, serif`;
 	ctx.fillStyle = "#d9b27a"; // THE BOARD'S GOLD INLAY
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";

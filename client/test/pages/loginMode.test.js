@@ -13,7 +13,7 @@ const t = (s) => "<" + s + ">";
 
 test("paths and titles are the pinned values", () => {
 	assert.deepEqual(PATHS, { signin: "/login", signup: "/signup" });
-	assert.deepEqual(TITLES, { signin: "Sign in", signup: "Create account", forgot: "Reset password" });
+	assert.deepEqual(TITLES, { signin: "Sign In", signup: "Create Account", forgot: "Reset Password" });
 });
 
 test("the path picks the mode, signup with or without a trailing slash", () => {
@@ -33,7 +33,7 @@ test("create account shows only its form, its title and selects its tab", () => 
 	const els = page();
 	showMode("signup", els, t);
 	assert.deepEqual([els.forms.signin.hidden, els.forms.signup.hidden, els.forms.forgot.hidden], [true, false, true]);
-	assert.equal(els.title.textContent, "<Create account>");
+	assert.equal(els.title.textContent, "<Create Account>");
 	assert.equal(els.tabs.signup["aria-selected"], "true");
 	assert.equal(els.tabs.signin["aria-selected"], "false");
 	assert.equal(els.lead.hidden, false);
@@ -46,12 +46,12 @@ test("reset password hides the lead and the switch, and sign in brings them back
 	assert.deepEqual([els.forms.signin.hidden, els.forms.signup.hidden, els.forms.forgot.hidden], [true, true, false]);
 	assert.equal(els.lead.hidden, true);
 	assert.equal(els.switcher.hidden, true);
-	assert.equal(els.title.textContent, "<Reset password>");
+	assert.equal(els.title.textContent, "<Reset Password>");
 	showMode("signin", els, t);
 	assert.deepEqual([els.forms.signin.hidden, els.forms.signup.hidden, els.forms.forgot.hidden], [false, true, true]);
 	assert.equal(els.lead.hidden, false);
 	assert.equal(els.switcher.hidden, false);
-	assert.equal(els.title.textContent, "<Sign in>");
+	assert.equal(els.title.textContent, "<Sign In>");
 	assert.equal(els.tabs.signin["aria-selected"], "true");
 	assert.equal(els.tabs.signup["aria-selected"], "false");
 });

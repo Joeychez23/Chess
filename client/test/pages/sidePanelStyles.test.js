@@ -75,13 +75,13 @@ test("beside the board the panel is up to 340px wide", () => {
 	assert.match(body(panelRules, "#moveList:not(.below)"), /max-width:\s*340px/);
 });
 
-test("the head's title is the serif at 32px and the opening is mono at 12px", () => {
+test("the head's title is the title face at 32px and the opening the label face at 13.5px", () => {
 	const title = body(panelRules, "#panelTitle");
 	assert.match(title, /font-family:\s*var\(--font-title\)/);
 	assert.match(title, /font-size:\s*32px/);
 	const opening = body(panelRules, "#panelOpening");
-	assert.match(opening, /font-family:\s*var\(--font-mono\)/);
-	assert.match(opening, /font-size:\s*12px/);
+	assert.match(opening, /font-family:\s*var\(--font-label\)/);
+	assert.match(opening, /font-size:\s*13\.5px/);
 });
 
 test("a move row is 14px in three columns: number, White, Black", () => {
@@ -109,12 +109,13 @@ test("the explorer and the load box fold under 48px heads", () => {
 	assert.match(body(panelRules, "#analysisLoadBox summary"), /min-height:\s*48px/);
 });
 
-test("on a game page the tabs come first and read as the serif head", () => {
+test("on a game page the tabs come first, the label face at 15px, weight 600", () => {
 	assert.match(body(panelRules, `${GAME} #moveListTabs`), /order:\s*-1/);
 	for (const tab of ["#moveListToggle", "#chatTab"]) {
 		const head = body(panelRules, `${GAME} ${tab}`);
-		assert.match(head, /font-family:\s*var\(--font-title\)/);
-		assert.match(head, /font-size:\s*32px/);
+		assert.match(head, /font-family:\s*var\(--font-label\)/);
+		assert.match(head, /font-weight:\s*600/);
+		assert.match(head, /font-size:\s*15px/);
 	}
 });
 
@@ -168,11 +169,12 @@ test("in the menu on /analysis and /puzzles the Moves label stays, above the mov
 	assert.match(body(styleRules, "#moveList.inMenu #moveListTabs"), /display:\s*none/);
 });
 
-test("text in the panel never falls back to style.css's * serif: the engine lines' and explorer's text set their font", () => {
+test("text in the panel sets its own face: numbers set --font-mono, words set --font-label", () => {
 	assert.match(body(panelRules, ".lineScore"), /font-family:\s*var\(--font-mono\)/);
 	assert.match(body(panelRules, ".lineMoves"), /font-family:\s*var\(--font-mono\)/);
-	for (const text of ["#explorerOpening", "#explorerStatus", "#explorerCredit", ".explorerGames", "#analysisLoadMessage"]) {
-		assert.match(body(panelRules, text), /font-family:\s*var\(--font-mono\)/, text);
+	assert.match(body(panelRules, ".explorerGames"), /font-family:\s*var\(--font-mono\)/);
+	for (const text of ["#explorerOpening", "#explorerStatus", "#explorerCredit", "#analysisLoadMessage"]) {
+		assert.match(body(panelRules, text), /font-family:\s*var\(--font-label\)/, text);
 	}
 	for (const inner of ["#explorerCredit a", "#chatUnread"]) {
 		assert.match(body(panelRules, inner), /font-family:\s*inherit/, inner);
@@ -211,17 +213,17 @@ test("Next puzzle is the cream button over style.css's #puzzlePanel button, and 
 	assert.equal(find(panelRules, "#puzzleNext:hover", HOVER).length, 0, "no weaker hover rule left");
 });
 
-test("the current move is the mockup's row: an 18% gold wash, maple-2 and weight 600", () => {
+test("the current move is bold over a gold underline, maple-2 and weight 600", () => {
 	const now = body(panelRules, "#moveListRows .current");
-	assert.match(now, /background-color:\s*color-mix\(in srgb, var\(--gold\) 18%, transparent\)/);
+	assert.match(now, /box-shadow:\s*inset 0 -2px 0 var\(--gold\)/);
 	assert.match(now, /(^|[^-])color:\s*var\(--maple-2\)/);
 	assert.match(now, /font-weight:\s*600/);
 	assert.match(now, /align-self:\s*stretch/);
 });
 
-test("a sentence in the engine's score place is 13px body text that wraps", () => {
+test("a sentence in the engine's score place is 13.5px body text that wraps", () => {
 	const message = body(panelRules, "#engineScore.message");
-	assert.match(message, /font-size:\s*13px/);
+	assert.match(message, /font-size:\s*13\.5px/);
 	assert.match(message, /font-weight:\s*400/);
 	assert.match(message, /(^|[^-])color:\s*var\(--maple\)/);
 	assert.match(message, /white-space:\s*normal/);

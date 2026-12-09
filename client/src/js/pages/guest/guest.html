@@ -12,9 +12,6 @@
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
 	<meta name="description" content="A 3D-rendered chess board in your browser. Play the AI as a guest, or sign in to play a friend." />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
 	<title>Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* INTO & OUT OF A GAME: ONE FADE (play.html OPTS IN TOO) */
@@ -64,7 +61,7 @@
 			<div class="homeMain">
 				<section class="playRow" aria-label="New game">
 					<div class="box boxBaize" id="soloBox">
-						<div class="boxHead"><h2 class="label">Play the AI</h2><span class="spec">No. 01</span></div>
+						<div class="boxHead"><h2 class="label">Play the AI</h2></div>
 						<p class="boxText">Levels every 100 Elo, from about 600 up to full-strength Stockfish. Pick a level and a color, and paste a FEN to start from a set position. No account needed.</p>
 						<div class="aiBody">
 							<figure class="boardPicture" hidden>
@@ -89,7 +86,7 @@
 						<p class="spec note" id="soloNote" role="status"></p>
 					</div>
 					<div class="box boxWalnut" id="onlineBox">
-						<div class="boxHead"><h2 class="label">Play online</h2><span class="spec">No. 02</span></div>
+						<div class="boxHead"><h2 class="label">Play Online</h2></div>
 						<div class="markIntro">
 							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A CHESS CLOCK, THE LEFT SIDE RUNNING -->
 								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
@@ -111,7 +108,7 @@
 						</div>
 					</div>
 					<div class="box boxWalnut" id="friendBox">
-						<div class="boxHead"><h2 class="label">Play a friend</h2><span class="spec">No. 03</span></div>
+						<div class="boxHead"><h2 class="label">Play a Friend</h2></div>
 						<div class="markIntro">
 							<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- TWO PAWNS, A MOVE PASSING BETWEEN THEM -->
 								<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
@@ -130,7 +127,7 @@
 				</section>
 
 				<div class="box boxMaple" id="finished">
-					<div class="boxHead"><h2 class="label">Recent games</h2><span class="spec">No. 05</span></div>
+					<div class="boxHead"><h2 class="label">Recent Games</h2></div>
 					<div class="markIntro">
 						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SCORE SHEET, THE LAST MOVE MARKED -->
 							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
@@ -148,7 +145,7 @@
 
 			<div class="homeRailTop">
 				<div class="box boxMaple" id="signInBox">
-					<div class="boxHead"><h2 class="label">Sign in</h2><span class="spec">No. 04</span></div>
+					<div class="boxHead"><h2 class="label">Sign In</h2></div>
 					<div class="markIntro">
 						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A KEY -->
 							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
@@ -174,7 +171,7 @@
 
 			<div class="homeRailBottom">
 				<div class="box boxWalnut" id="analysisBox">
-					<div class="boxHead"><h2 class="label">Analysis</h2><span class="spec">No. 06</span></div>
+					<div class="boxHead"><h2 class="label">Analysis</h2></div>
 					<div class="markIntro">
 						<svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- AN EVALUATION BAR & ITS GRAPH -->
 							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>
@@ -190,7 +187,7 @@
 					</div>
 				</div>
 				<div class="box boxBaize" id="puzzlesBox">
-					<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">No. 07</span></div>
+					<div class="boxHead"><h2 class="label">Puzzles</h2></div>
 					<div class="puzzleIntro">
 						<svg class="puzzleMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <!-- A SMALL BOARD WITH THE WINNING MOVE, AS ON HOME -->
 							<rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/>

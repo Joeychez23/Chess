@@ -40,13 +40,13 @@ test("the box's five clock buttons keep their times, after Play the AI", () => {
 	const times = [...box.matchAll(/<button class="btn btnCream onlineTime" type="button" data-time="([^"]+)">([^<]+)<small>([^<]+)<\/small><\/button>/g)];
 	assert.deepEqual(times.map((m) => m[1]), ["60+0", "180+2", "300+0", "600+0", "900+10"]);
 	assert.deepEqual(times.map((m) => `${m[2]} ${m[3]}`), ["1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid"]);
-	assert.match(box, /<h2 class="label">Play online<\/h2>/);
+	assert.match(box, /<h2 class="label">Play Online<\/h2>/);
 	assert.match(box, /<div id="onlineSearching" hidden>[\s\S]*id="onlineStatus"[\s\S]*<button class="btn btnLine" id="onlineCancel" type="button">Cancel<\/button>/);
 	assert.match(box, /<p class="spec note" id="onlineNote" role="status"><\/p>/);
 });
 
 test("every new string has its Spanish", () => {
-	const strings = ["Play online", "No. 08", "1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid", "Cancel", "Searching for an opponent… {time}",
+	const strings = ["Play Online", "1+0 Bullet", "3+2 Blitz", "5+0 Blitz", "10+0 Rapid", "15+10 Rapid", "Cancel", "Searching for an opponent… {time}",
 		"This forfeits your current game. Press again to search.", "Your other game couldn't be closed. Try again.", "You're already in a game.", "Searching in another tab.", "Couldn't find a game. Try again."];
 	for (const text of strings) { assert.equal(typeof esWords[text], "string", text); }
 });

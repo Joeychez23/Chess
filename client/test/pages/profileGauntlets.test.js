@@ -70,9 +70,9 @@ test("Record and the chart come before the gauntlets box", () => {
 const css = fs.readFileSync(path.join(__dirname, "../../src/css/profile.css"), "utf8");
 const rule = (selector) => new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] || "";
 
-test("the gauntlet notes set their own font and the mockup's size", () => {
-	assert.match(rule(".gauntletNote"), /font-family:\s*var\(--font-mono\)/);
-	assert.match(rule(".gauntletNote"), /font-size:\s*12px/);
+test("the gauntlet notes set their own font, the quiet line in the label face at 13.5px", () => {
+	assert.match(rule(".gauntletNote"), /font-family:\s*var\(--font-label\)/);
+	assert.match(rule(".gauntletNote"), /font-size:\s*13\.5px/);
 });
 
 const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/index.js"), "utf8");

@@ -183,7 +183,7 @@ describe("the site bar styles", () => {
 	test("five tabs fit a 360px phone: tab padding stays small", () => {
 		const links = mediaBlocks(PHONE).flatMap((block) => rules(block, ".siteLinks a"));
 		assert.ok(has(links, /padding:\s*0 2px[;\s]/));
-		assert.ok(has(links, /letter-spacing:\s*0[;\s]/), "no letter-spacing on tab labels");
+		assert.ok(!has(rules(css, ".siteLinks a"), /letter-spacing/), "no letter-spacing on tab labels");
 		assert.ok(has(links, /font-stretch:\s*100%/), "tab labels at normal width");
 		assert.ok(has(links, /text-overflow:\s*ellipsis/), "ellipsis safety kept");
 	});
@@ -207,19 +207,19 @@ describe("the site bar styles", () => {
 	test("sidebar groups show their label above them", () => {
 		const label = rules(css, 'body:has(.siteBar) #menuContainer #menuButtonList ul[role="group"][aria-label]::before');
 		assert.ok(has(label, /content:\s*attr\(aria-label\)\s*\/\s*""/));
-		for (const re of [/font-family:\s*var\(--font-mono\)/, /font-size:\s*11px/, /text-transform:\s*uppercase/, /color:\s*var\(--muted\)/]) assert.ok(has(label, re), String(re));
+		for (const re of [/font-family:\s*var\(--font-label\)/, /font-size:\s*13px/, /color:\s*var\(--muted\)/]) assert.ok(has(label, re), String(re));
 	});
 
 	test("legal & help items are small text links with a 44px hit area", () => {
 		for (const group of [".menuLegal", ".menuHelp"]) {
 			const item = rules(css, `body:has(.siteBar) #menuContainer ${group} .menuButton`);
-			for (const re of [/font-family:\s*var\(--font-mono\)/, /font-size:\s*12px/, /color:\s*var\(--muted\)/, /min-height:\s*44px/, /background-color:\s*transparent/]) assert.ok(has(item, re), `${group} ${re}`);
+			for (const re of [/font-family:\s*var\(--font-label\)/, /font-size:\s*13\.5px/, /color:\s*var\(--muted\)/, /min-height:\s*44px/, /background-color:\s*transparent/]) assert.ok(has(item, re), `${group} ${re}`);
 		}
 	});
 
-	test("the shortcut hint is small muted mono text", () => {
+	test("the shortcut hint is small muted text", () => {
 		const keys = rules(css, "body:has(.siteBar) #menuContainer .siteKeys");
-		for (const re of [/font-family:\s*var\(--font-mono\)/, /font-size:\s*11px/, /color:\s*var\(--muted\)/]) assert.ok(has(keys, re), String(re));
+		for (const re of [/font-family:\s*var\(--font-label\)/, /font-size:\s*13px/, /color:\s*var\(--muted\)/]) assert.ok(has(keys, re), String(re));
 	});
 
 	test("the shortcut hint hides on touch-only devices", () => {
@@ -234,17 +234,22 @@ describe("the site bar styles", () => {
 });
 
 describe("home text contrast", () => {
+	test("spec text in a box takes the box's --ink2, as weak as .spec so .note still wins", () => {
+		assert.ok(has(rules(homeCss, ".box :where(.spec)"), /color:\s*var\(--ink2\)/));
+		assert.equal(rules(homeCss, ".boxBaize .spec").length, 0, "no box rule that outranks .note");
+	});
+
 	test("spec text on maple boxes mixes walnut into maple, no fixed brown", () => {
-		assert.ok(has(rules(homeCss, ".boxMaple .spec"), /color:\s*color-mix\(in srgb, var\(--walnut\) 72%, var\(--maple\)\)/));
+		assert.ok(has(rules(homeCss, ".boxMaple"), /--ink2:\s*color-mix\(in srgb, var\(--walnut\) 72%, var\(--maple\)\)/));
 		assert.doesNotMatch(homeCss, /#7a6648/i);
 	});
 
-	test("spec text on green boxes is maple", () => {
-		assert.ok(has(rules(homeCss, ".boxBaize .spec:not(.note)"), /color:\s*var\(--maple\)/));
+	test("spec text on green boxes is mostly maple", () => {
+		assert.ok(has(rules(homeCss, ".boxBaize"), /--ink2:\s*color-mix\(in srgb, var\(--maple\) 78%, var\(--baize-2\)\)/));
 	});
 
-	test("gold notes on green boxes stay gold", () => {
-		assert.equal(rules(homeCss, ".boxBaize .spec").length, 0, "no maple rule that outranks .note");
-		assert.ok(has(rules(homeCss, ".note"), /color:\s*var\(--gold\)/));
+	test("a status note keeps a gold diamond, the text's own colour on maple", () => {
+		assert.ok(has(rules(homeCss, ".spec.note:not(:empty)::before"), /background-color:\s*var\(--gold\)/));
+		assert.ok(has(rules(homeCss, ".boxMaple .spec.note::before"), /background-color:\s*currentColor/));
 	});
 });

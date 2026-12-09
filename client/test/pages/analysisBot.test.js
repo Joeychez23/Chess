@@ -48,7 +48,7 @@ test("the thinking dots only move when motion is allowed", () => {
 test("the menu's colours are the theme's", () => {
 	const mine = css.slice(css.indexOf("/* Play Against"), css.indexOf("/* The Engine (gameplay/freeboard/enginePanel.js)"));
 	assert.ok(mine.length > 200);
-	assert.doesNotMatch(mine, /#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+	assert.doesNotMatch(mine.replace(/rgba\(0, 0, 0, [\d.]+\)/g, ""), /#[0-9a-fA-F]{3,8}\b|rgba?\(/); // BLACK AT AN ALPHA IS THE WELL'S
 });
 
 test("the pick is never saved: every visit starts on Off", () => {

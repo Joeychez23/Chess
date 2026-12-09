@@ -1,7 +1,7 @@
 /*
  *  boxMarks.test.js  --  client tests
- *	The drawn marks beside a box's first line, like Puzzles' board: Home's Play online, Recent games & the waiting line,
- *	the guest home's Play online, Play a friend, Recent games, Sign in & Analysis. Decorative, theme colours only
+ *	The drawn marks beside a box's first line: Home keeps only the waiting line's (its boxes open on their controls);
+ *	the guest home's Play online, Play a friend, Recent games, Sign in & Analysis keep theirs. Decorative, theme colours only
  *
  */
 
@@ -34,9 +34,10 @@ function box(html, id) {
 
 const marks = (html) => html.match(/<svg class="boxMark"[^>]*>[\s\S]*?<\/svg>/g) || [];
 
-test("Home: Play online, Recent games & the waiting line each have one mark; Play the AI & Open games keep their pictures", () => {
-	for (const id of ["onlineBox", "finished", "waitingLink"]) { assert.equal(marks(box(home, id)).length, 1, id); }
-	for (const id of ["soloBox", "games"]) { assert.equal(marks(box(home, id)).length, 0, id); }
+test("Home: only the waiting line has a mark", () => {
+	assert.equal(marks(box(home, "waitingLink")).length, 1);
+	for (const id of ["soloBox", "games", "onlineBox", "finished", "puzzlesBox"]) { assert.equal(marks(box(home, id)).length, 0, id); }
+	assert.doesNotMatch(home, /markIntro|puzzleIntro|puzzleMark/);
 });
 
 test("guest home: every box without a picture has one mark", () => {
@@ -57,7 +58,7 @@ test("each mark is decorative, a 64-unit tile in the Puzzles mark's frame, drawn
 });
 
 test("a mark sits beside its box's first line, like Puzzles'", () => {
-	for (const [html, id] of [[home, "onlineBox"], [home, "finished"], [guest, "onlineBox"], [guest, "friendBox"], [guest, "finished"], [guest, "signInBox"], [guest, "analysisBox"]]) {
+	for (const [html, id] of [[guest, "onlineBox"], [guest, "friendBox"], [guest, "finished"], [guest, "signInBox"], [guest, "analysisBox"]]) {
 		assert.match(box(html, id), /<div class="markIntro">\s*<svg class="boxMark"[\s\S]*?<\/svg>\s*<p class="boxText">/, id);
 	}
 	assert.match(layout, /\.puzzleIntro,\s*\.markIntro \{[^}]*display:\s*flex/);
@@ -75,6 +76,9 @@ test("the new marks' colours are theme tokens only", () => {
 	assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(layout.slice(start, layout.indexOf("}", end))));
 });
 
-test("Home's Recent games' new line has its Spanish", () => {
-	assert.ok(es["Your finished games, kept 25 days after the last move. Open one to review it."]);
+test("Home's quiet lines beside the headings have their Spanish, and the lines they replaced are gone", () => {
+	for (const line of ["Paired near your rating", "Kept 25 days after the last move", "A gauntlet keeps its card"]) { assert.equal(typeof es[line], "string", line); }
+	for (const line of ["Your finished games, kept 25 days after the last move. Open one to review it.", "Run a gauntlet and keep the card, or play on with no record.", "Paired with a player near your rating."]) {
+		assert.equal(es[line], undefined, line);
+	}
 });

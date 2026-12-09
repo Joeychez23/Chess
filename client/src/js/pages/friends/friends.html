@@ -11,9 +11,6 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
 	<title>Friends // Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
@@ -66,7 +63,7 @@
 		<!-- DOM ORDER IS THE PHONE ORDER: WAITING ON YOU, YOUR FRIENDS, CHALLENGE. FROM 1100px THE ROSTER TAKES THE MAIN COLUMN, THE OTHER TWO THE RAIL (friends.css) -->
 		<div class="friendsGrid">
 			<section class="box boxWalnut" id="waiting" aria-labelledby="waitingTitle" hidden> <!-- SHOWN WHILE AN INVITE, A REQUEST OR AN ACCEPT NOTE WAITS (syncWaiting, index.js) -->
-				<div class="boxHead"><h2 class="label" id="waitingTitle">Waiting on you</h2><span class="spec waitCount" id="waitCount"></span></div>
+				<div class="boxHead"><h2 class="label" id="waitingTitle">Waiting on You</h2><span class="spec waitCount" id="waitCount"></span></div>
 				<div class="group" id="inviteGroup">
 					<div class="groupHead"><h3 class="spec">Game invites</h3><span class="spec" id="inviteCount"></span></div>
 					<ul class="inviteList" id="inviteList" aria-label="Invites you got" hidden></ul>
@@ -79,7 +76,7 @@
 			</section>
 
 			<section class="box boxBaize" id="roster" aria-labelledby="rosterTitle">
-				<div class="boxHead"><h2 class="label" id="rosterTitle">Your friends</h2><span class="spec" id="friendCount"></span></div>
+				<div class="boxHead"><h2 class="label" id="rosterTitle">Your Friends</h2><span class="spec" id="friendCount"></span></div>
 				<p id="noFriends">No friends yet. Add one by their username, and challenge them from here once they accept.</p>
 				<div class="group" id="onlineGroup">
 					<div class="groupHead"><h3 class="spec">Online</h3><span class="spec" id="onlineCount"></span></div>

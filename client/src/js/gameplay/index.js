@@ -189,6 +189,7 @@ async function startGame(view) {
 	startFrames(renderLoop); // The render loop: frames only come while something changes & the tab is shown
 	// Shown again: a slide catches up to the time (stepSlide) & a canvas the browser may have thrown away is redrawn
 	document.addEventListener("visibilitychange", function () { if (!document.hidden) { game.refresh = true; } });
+	document.fonts?.load('16px "Ortica Linear"').then(function () { game.refresh = true; }, function () {}); // The canvas labels drawn in the fallback face get Ortica (css/nav.css)
 
 	// Event listeners. addBoardListener puts the board's on the 2D canvas & the 3D board. The board's handlers are in
 	// gameplay/input/index.js, handleWindowResize in gameplay/layout/index.js, the menu's in gameplay/menu/index.js

@@ -11,10 +11,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
-	<title>Sign in // Chess</title>
+	<title>Sign In // Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
 		html.loadingPage::view-transition-group(*),
@@ -47,7 +44,7 @@
 
 	<main class="page authPage" id="content">
 		<section class="hero heroPlain authHead">
-			<h1 class="title" id="authTitle">Sign in</h1>
+			<h1 class="title" id="authTitle">Sign In</h1>
 			<p class="lead" id="authLead">Play a friend and keep your games, on any device.</p>
 			<!-- IN THE HERO: boxNav.js'S ARROWS ONLY STOP ON .hero & .box, ENTER ON THE HERO GOES TO THE TABS -->
 			<div class="authSwitch" id="authSwitch" role="tablist" aria-label="Account">

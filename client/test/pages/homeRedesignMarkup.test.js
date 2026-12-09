@@ -1,4 +1,4 @@
-// HOME'S MARKUP AFTER THE REDESIGN: THE BOX ORDER (= THE PHONE ORDER), THE BOX NUMBERS, THE IDS THE SCRIPTS LOOK UP, THE WAITING LINE TO /friends
+// HOME'S MARKUP AFTER THE REDESIGN: THE BOX ORDER (= THE PHONE ORDER), THE QUIET LINE BESIDE EACH HEADING, THE IDS THE SCRIPTS LOOK UP, THE WAITING LINE TO /friends
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -51,7 +51,7 @@ const one = (id) => { const found = byId(id); assert.equal(found.length, 1, id);
 const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if (p === ancestor) { return true; } } return false; };
 const main = els.find((el) => el.tag === "main");
 
-const BOXES = { games: null, waitingLink: null, soloBox: "No. 01", onlineBox: "No. 02", finished: "No. 05", puzzlesBox: "No. 08" };
+const BOXES = { games: null, waitingLink: null, soloBox: null, onlineBox: "Paired near your rating", finished: "Kept 25 days after the last move", puzzlesBox: "A gauntlet keeps its card" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
@@ -63,11 +63,20 @@ test("the boxes come in the wide order: open games and the waiting line at the t
 	assert.deepEqual(order, Object.keys(BOXES));
 });
 
-test("each box carries its number", () => {
-	for (const [id, number] of Object.entries(BOXES).filter(([, number]) => number)) { // OPEN GAMES' HEAD HOLDS A LIVE COUNT INSTEAD
+test("a quiet line sits beside each heading that has one, and no box carries a number", () => {
+	for (const [id, line] of Object.entries(BOXES).filter(([, line]) => line)) { // OPEN GAMES' HEAD HOLDS A LIVE COUNT INSTEAD
 		const spec = all(one(id)).find((el) => el.tag === "span" && classes(el).includes("spec") && el.parent && classes(el.parent).includes("boxHead"));
-		assert.equal(textOf(spec).trim(), number, id);
+		assert.equal(textOf(spec).trim(), line, id);
 	}
+	const head = all(one("soloBox")).find((el) => classes(el).includes("boxHead"));
+	assert.deepEqual(head.children.map((el) => el.tag), ["h2"], "Play the AI's heading stands alone");
+	assert.doesNotMatch(textOf(main), /No\. 0/);
+});
+
+test("Home's boxes open on their controls: no Play the AI paragraph and no drawn marks but the waiting line's", () => {
+	assert.ok(!all(one("soloBox")).some((el) => classes(el).includes("boxText")));
+	for (const name of ["markIntro", "puzzleIntro", "puzzleMark"]) { assert.ok(!els.some((el) => classes(el).includes(name)), name); }
+	assert.deepEqual(els.filter((el) => classes(el).includes("boxMark")).map((el) => el.parent.attrs.id), ["waitingLink"]);
 });
 
 test("the grid holds the rail's top, the main column and the rail's bottom, in that order", () => {
@@ -136,7 +145,6 @@ test("Play online's five clocks keep their data-time in order, inside the clock 
 	assert.deepEqual(buttons.map((el) => el.text.trim() + "|" + textOf(el.children[0])), ["1+0|Bullet", "3+2|Blitz", "5+0|Blitz", "10+0|Rapid", "15+10|Rapid"]);
 	const kids = one("onlineBox").children;
 	assert.ok(kids.indexOf(one("onlineSearching")) > kids.indexOf(grid));
-	assert.match(textOf(one("onlineBox")), /Paired with a player near your rating\./);
 });
 
 test("Recent games ends with a hidden foot: the count and All recent games", () => {
@@ -158,17 +166,15 @@ test("Open games' head holds a hidden live count instead of a number", () => {
 	assert.equal(textOf(count).trim(), "");
 });
 
-test("the headings read Open games and Recent games", () => {
+test("the headings are titles: Open Games and Recent Games", () => {
 	const heading = (id) => textOf(all(one(id)).find((el) => el.tag === "h2")).trim();
-	assert.equal(heading("games"), "Open games");
-	assert.equal(heading("finished"), "Recent games");
+	assert.equal(heading("games"), "Open Games");
+	assert.equal(heading("finished"), "Recent Games");
 });
 
-test("Puzzles has its drawn mark, its line, and a stacked form: Difficulty and Length side by side, Theme, Start gauntlet, Unlimited", () => {
+test("Puzzles has its quiet line and a stacked form: Difficulty and Length side by side, Theme, Start gauntlet, Unlimited", () => {
 	const box = one("puzzlesBox");
-	const svg = all(box).find((el) => el.tag === "svg");
-	assert.ok(classes(svg).includes("puzzleMark") && svg.attrs["aria-hidden"] === "true" && inside(svg, all(box).find((el) => classes(el).includes("puzzleIntro"))));
-	assert.match(textOf(box), /Run a gauntlet and keep the card, or play on with no record\./);
+	assert.ok(!all(box).some((el) => el.tag === "svg"));
 	assert.doesNotMatch(textOf(box), /rating|rated/i);
 	for (const id of ["puzzlesRating", "playerPuzzleRating"]) { assert.equal(byId(id).length, 0, id); }
 	const form = one("puzzleStart");

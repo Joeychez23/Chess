@@ -18,7 +18,7 @@
 }
 
 .gameCards li + li {
-	border-top: 1px solid color-mix(in srgb, var(--walnut) 15%, transparent);
+	border-top: 1px solid var(--rule);
 }
 
 .gameCard {
@@ -28,7 +28,7 @@
 	gap: 14px;
 	padding: 10px;
 	margin: 0 -10px;
-	border-radius: 12px;
+	border-radius: var(--r);
 	color: var(--walnut);
 	text-decoration: none;
 	transition: background-color 125ms ease-out;
@@ -56,7 +56,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 	height: auto;
 	aspect-ratio: 880 / 720;
 	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-	border-radius: 10px;
+	border-radius: var(--r-pic);
 	background-color: var(--walnut);
 }
 
@@ -88,34 +88,29 @@ li:first-child > .gameCard { margin-top: -6px; }
 	flex: none;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	font-family: var(--font-label);
-	font-size: 11px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
+	gap: 9px;
+	font-size: 13.5px;
+	font-weight: 650;
+	color: var(--ink2);
 }
 
 .yourMove .gameTurn {
 	color: var(--walnut);
 }
 
-.yourMove .gameTurn::before { /* A GOLD DOT WITH A WALNUT RIM: READS ON THE WASH IN EVERY THEME */
+.yourMove .gameTurn::before { /* THE DIAMOND: "THIS ONE", IN THE TURN'S WALNUT */
 	content: "";
+	flex: none;
 	width: 8px;
 	height: 8px;
-	border-radius: 50%;
-	background-color: var(--gold);
-	box-shadow: 0 0 0 1.5px var(--walnut);
+	background-color: currentColor;
+	transform: rotate(45deg);
 }
 
 .gameMeta {
-	font-family: var(--font-mono);
-	font-size: 12px;
-	line-height: 1.5;
-	color: color-mix(in srgb, var(--walnut) 72%, var(--maple));
+	font-size: 13.5px;
+	line-height: 1.3;
+	color: var(--ink2);
 	overflow-wrap: anywhere;
 }
 
@@ -197,13 +192,9 @@ li:first-child > .gameCard { margin-top: -6px; }
 		margin-top: 10px;
 		padding: 0 18px;
 		border: 1px solid color-mix(in srgb, var(--walnut) 40%, transparent);
-		border-radius: 12px;
-		font-family: var(--font-label);
-		font-size: 12px;
-		font-stretch: 112%;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+		border-radius: var(--r);
+		font-size: 15px;
+		font-weight: 650;
 		color: var(--walnut);
 	}
 	.gameGo::after { /* A CHEVRON, AS MORE SETTINGS DRAWS ITS OWN */
@@ -243,7 +234,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 4px 16px;
-	padding-block: 16px;
+	padding-block: 22px; /* CLEARS THE STRINGING LINE, 7px IN */
 }
 
 #games[data-state="empty"] .boxHead .spec,
@@ -279,14 +270,14 @@ li:first-child > .gameCard { margin-top: -6px; }
 	flex-direction: row;
 	align-items: center;
 	gap: 14px;
-	padding: 14px 18px;
+	padding: 22px 28px;
 	color: var(--maple);
 	text-decoration: none;
 }
 
-.waitingLink .stripText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.waitingLink .label { font-size: 15px; }
-.waitingLink .spec { color: var(--maple); overflow-wrap: anywhere; }
+.waitingLink .stripText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.waitingLink .label { font-family: var(--font-title); font-size: 24px; font-weight: 400; line-height: 1; }
+.waitingLink .spec { overflow-wrap: anywhere; }
 .waitingLink > svg:last-child { flex: none; width: 18px; height: 18px; stroke: var(--gold); } /* THE ARROW */
 .waitingLink .boxMark { width: 48px; height: 48px; } /* PLAY A FRIEND'S PAWNS, SMALLER SO THE STRIP STAYS ONE ROW */
 

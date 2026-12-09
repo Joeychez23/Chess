@@ -151,7 +151,7 @@ export function renderTakenPieces(takenPieces, paramColor, board) {
 
 	const lead = (paramColor == 'w' ? 1 : -1) * materialDiff(board);
 	if (lead > 0 && !game.currPromotion) { // +N IN THE TRAY'S NEXT FREE SQUARE, THE PROMOTION PICKER HAS NO COUNT
-		ctx.font = `600 ${game.tileHeight * 0.45}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+		ctx.font = `400 ${game.tileHeight * 0.45}px "Ortica Linear", Georgia, serif`;
 		ctx.fillStyle = "#d9b27a"; // SAME GOLD AS THE BOARD COORDINATES
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";

@@ -120,17 +120,17 @@ test("one centred column 432px wide, 28px between title, switch & form", () => {
 	assert.match(page, /gap:\s*28px/);
 });
 
-test("the switch: a 4px inset, 44px tabs, the chosen one maple on walnut", () => {
+test("the switch: a 4px inset, 44px tabs, the chosen one weight 600 over a gold line", () => {
 	assert.match(body(".authPage .authSwitch"), /padding:\s*4px/);
 	assert.match(body(".authPage .authSwitch [role=\"tab\"]"), /min-height:\s*44px/);
 	const chosen = body(".authPage .authSwitch [aria-selected=\"true\"]");
-	assert.match(chosen, /background(-color)?:\s*var\(--maple\)/);
-	assert.match(chosen, /color:\s*var\(--walnut\)/);
+	assert.match(chosen, /font-weight:\s*600/);
+	assert.match(chosen, /box-shadow:\s*inset 0 -2px 0 var\(--gold\)/);
 });
 
-test("a wrong username: gold text & a gold input border", () => {
+test("a wrong username: gold text & a gold edge round the well", () => {
 	assert.match(body(".authPage .fieldMsg[data-state=\"bad\"]"), /color:\s*var\(--gold\)/);
-	assert.match(body(".authPage .authField:has(.fieldMsg[data-state=\"bad\"]) input"), /border-color:\s*var\(--gold\)/);
+	assert.match(body(".authPage .authField:has(.fieldMsg[data-state=\"bad\"]) input"), /box-shadow:\s*inset 0 0 0 1px var\(--gold\)/);
 });
 
 test("the name fields stack in one column under 360px", () => {
@@ -151,4 +151,23 @@ test("the name tag preview sits in a dashed hairline", () => {
 test("controls are 44px or more to tap", () => {
 	[".authPage .showPassword", ".authPage .textBtn", ".authPage #forgotLink"].forEach((s) => assert.match(body(s), /min-height:\s*(4[4-9]|5\d)px/, s));
 	assert.match(body(".authPage .field input"), /min-height:\s*(4[89]|5\d)px/);
+});
+
+test("a wrong username keeps its 2px gold focus ring while focused", () => {
+	assert.match(body(".authPage .authField:has(.fieldMsg[data-state=\"bad\"]) input:focus-visible"), /box-shadow:\s*inset 0 0 0 2px var\(--gold\)/);
+});
+
+test("an autofilled field's focus ring is 2px like every other field's", () => {
+	assert.match(body(".authPage .field input:-webkit-autofill:focus-visible"), /box-shadow:\s*inset 0 0 0 2px var\(--gold\),/);
+});
+
+test("the Show button draws no frame inside the password well", () => {
+	assert.match(body(".authPage .showPassword"), /box-shadow:\s*none/);
+});
+
+test("the switch tabs transition what their selected & hover states change", () => {
+	const tab = body(".authPage .authSwitch [role=\"tab\"]", "@media (prefers-reduced-motion: no-preference)");
+	assert.match(tab, /transition:[^;]*box-shadow/); // SELECTED: THE GOLD UNDERLINE
+	assert.match(tab, /transition:[^;]*background-color/); // HOVER: THE WASH FADES IN
+	assert.doesNotMatch(tab, /[:,]\s*color 200ms/, "the text colour no longer changes"); // NOT background-color
 });
