@@ -300,7 +300,7 @@
 
 	/** The declarations of the top-level rules whose selector list holds exactly this selector */
 	function body(file, selector) {
-		const found = rules(SHEETS[file]).filter((r) => r.media == "" && r.selector.split(/,\s*(?![^()]*\))/).map((s) => s.trim()).includes(selector));
+		const found = rules(SHEETS[file] ?? read(file)).filter((r) => r.media == "" && r.selector.split(/,\s*(?![^()]*\))/).map((s) => s.trim()).includes(selector));
 		assert.ok(found.length > 0, `${selector} has a rule in ${file}`);
 		return found.map((r) => r.body).join("\n");
 	}
@@ -351,6 +351,21 @@
 		assert.match(panel, /background-repeat:\s*no-repeat/);
 		assert.match(panel, /background-position:\s*left 4px top 4px, right 4px top 4px, left 4px bottom 4px, right 4px bottom 4px/);
 		assert.match(panel, /background-origin:\s*border-box/, "measured from the border box, as the outline: a classic scrollbar doesn't pull the right keys in");
+	});
+
+	test("the scrollbar is a 5px gold bar with 1px corners, the width of the corner keys", () => {
+		assert.match(body("nav.css", "::-webkit-scrollbar"), /width:\s*5px/);
+		const thumb = body("nav.css", "::-webkit-scrollbar-thumb");
+		assert.match(thumb, /border-radius:\s*1px/);
+		assert.match(thumb, /background-color:\s*var\(--gold\)/);
+	});
+
+	test("on a slab that scrolls, the thumb rides the stringing line 4-9px in and stops short of the keys", () => {
+		for (const slab of ["#moveList:not(.sheet)", ".dropdownList"]) {
+			assert.match(body("nav.css", `${slab}::-webkit-scrollbar`), /width:\s*9px/, `${slab}: 5px of thumb plus 4px clear of the edge`);
+			assert.match(body("nav.css", `${slab}::-webkit-scrollbar-thumb`), /border-right:\s*4px solid transparent/, `${slab}: the thumb 4-9px in, as the keys`);
+			assert.match(body("nav.css", `${slab}::-webkit-scrollbar-track`), /margin-block:\s*11px/, `${slab}: clear of the keys, which end 9px in`);
+		}
 	});
 
 	test("the panel's content ends 10px clear of the bottom line and keys, in one column or two", () => {
@@ -510,7 +525,9 @@
 			const tracking = [...css.matchAll(/letter-spacing:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^(0|-[\d.]+(em|px)?|normal)$/.test(v));
 			assert.deepEqual(tracking, []);
 			for (const m of css.matchAll(/border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius:\s*([^;}]+)/g)) {
-				m[1].trim().split(/\s+/).forEach((v) => assert.match(v, CORNER, m[0]));
+				const rule = css.slice(css.lastIndexOf("}", m.index) + 1, css.lastIndexOf("{", m.index)).trim();
+				const corner = rule === "::-webkit-scrollbar-thumb" ? /^1px$/ : CORNER; // THE ONE EXCEPTION: THE 5PX SCROLLBAR THUMB, ALMOST SQUARE
+				m[1].trim().split(/\s+/).forEach((v) => assert.match(v, corner, m[0]));
 			}
 		});
 	}

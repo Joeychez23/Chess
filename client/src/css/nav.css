@@ -69,9 +69,9 @@ html { /* NOTHING FAKED BOLD OR SLANTED: EVERY WEIGHT IS THE REGULAR */
 	}
 }
 
-::-webkit-scrollbar {
-	width: 10px;
-	height: 10px;
+::-webkit-scrollbar { /* A 5PX GOLD BAR, THE WIDTH OF A SLAB'S CORNER KEYS */
+	width: 5px;
+	height: 5px;
 }
 
 ::-webkit-scrollbar-track,
@@ -86,10 +86,24 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 }
 
 ::-webkit-scrollbar-thumb {
-	border: 2px solid transparent; /* SPACE AROUND THE THUMB */
-	border-radius: var(--r);
+	border-radius: 1px;
 	background-color: var(--gold);
 	background-clip: padding-box;
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar, /* A SLAB THAT SCROLLS: THE THUMB RIDES ITS STRINGING LINE (6-7PX IN), 4-9PX IN LIKE THE KEYS */
+.dropdownList::-webkit-scrollbar {
+	width: 9px;
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar-track,
+.dropdownList::-webkit-scrollbar-track {
+	margin-block: 11px; /* STOPS SHORT OF THE KEYS (4-9PX IN) & THE LINE'S CORNERS */
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar-thumb,
+.dropdownList::-webkit-scrollbar-thumb {
+	border-right: 4px solid transparent;
 }
 
 @media (hover: hover) {
