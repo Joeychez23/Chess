@@ -204,6 +204,6 @@ test("the panel's width: one column at most 420px, two columns their whole inlin
 
 test("the two-column grid only with a second column to show, whatever the class says", () => {
 	for (const rule of RULES.filter((r) => /display:\s*grid/.test(r.body) && r.selector.includes(".twoColumns"))) {
-		for (const part of selectors(rule.selector)) { assert.match(part, /:has\(#chatTab:not\(\[hidden\]\), #botAboutTitle:not\(:empty\)\)$/); }
+		for (const part of selectors(rule.selector)) { assert.match(part, /:has\((#chatTab:not\(\[hidden\]\), #botAboutTitle:not\(:empty\)|#analysisPanel:not\(\[hidden\]\), #puzzlePanel:not\(\[hidden\]\))\)$/); } // THE CHAT OR BOT BIO, OR THE ENGINE OR PUZZLE PANEL
 	}
 });

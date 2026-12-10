@@ -39,3 +39,4 @@ client/.impeccable
 # Impeccable design system & tool state (local only)
 DESIGN.md
 .impeccable/
+.agents

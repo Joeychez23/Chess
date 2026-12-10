@@ -60,6 +60,7 @@ export function renderBoard() {
 	game.ch = window.innerHeight;
 	const layout = pickMode(renderer.currentView() == renderer.VIEWS.THREE_D); // BEFORE safeArea(): ITS CLASSES (boardLeft, boardSheet & peekFallback'S --panel-peek) ARE ON WHEN THE SAFE AREA IS READ. THE TOP BAR STAYS, THE SAFE AREA STARTS UNDER IT (--bar-top)
 	const safe = safeArea(); // THE BOARD, ITS TRAYS & THE PROMOTION PICKER FIT & CENTER IN HERE, THE TABLE STILL FILLS THE SCREEN
+	if (layout == "left" && document.body.classList.contains("stepsInPanel")) { safe.bottom -= parseFloat(getComputedStyle(document.body).getPropertyValue("--replay-bar-height")) || 0; } // THE STEP BAR SITS IN THE PANEL (layout/dock.js): ITS STRIP UNDER THE BOARD IS THE BOARD'S. pickMode STILL COUNTS IT, SO DOCKING CAN'T FLIP THE MODE
 	const cw = game.cw - safe.left - safe.right;
 	const ch = game.ch - safe.top - safe.bottom;
 	const dpr = Math.min(window.devicePixelRatio || 1, 2); // RENDER AT DEVICE RESOLUTION (CAPPED) SO THE BOARD IS SHARP ON HIGH DPI / MOBILE SCREENS

@@ -5,7 +5,7 @@
  *	The Side Panel In The Board-On-The-Left Layout (body.boardLeft)
  *	The board pages' bar stays at the top. The player rows carry the names, the taken pieces & the clocks (docked by gameplay/layout/dock.js),
  *	the draw & takeback prompts & the status lines dock into the panel too. From 500px wide
- *	(#moveList.twoColumns:not([hidden]):not(.inMenu)) the moves & the chat, or the bot's bio, sit side by side. Colours only from the theme tokens (DESIGN.md).
+ *	(#moveList.twoColumns:not([hidden]):not(.inMenu)) the moves & the chat, or the bot's bio, or the analysis or puzzle panel, sit side by side. Colours only from the theme tokens (DESIGN.md).
  *	The hidden attribute stays on the rows & #botAbout so nothing shows outside this layout: the rules here show them
  *
  */
@@ -68,6 +68,10 @@ body.boardLeft .playerTaken {
 	font-family: var(--font-mono);
 	font-size: 12px;
 	color: var(--muted);
+}
+
+body.boardLeft .playerTaken:empty { /* NOTHING TAKEN: NO STRIP, SO THE NAME SITS IN THE ROW'S MIDDLE */
+	display: none;
 }
 
 body.boardLeft .playerTaken img { /* THE TRAY'S PIECE IMAGES HAVE ROOM AROUND THE PIECE: 64PX DRAWN, 20 x 24PX OF ROW EACH */
@@ -147,6 +151,10 @@ body.boardLeft .playerRow #botName { /* THE ROW'S NAME SAYS IT */
 body.boardLeft .playerRow:has(#botTag) .playerWho {
 	grid-column: 2;
 	grid-row: 1;
+}
+
+body.boardLeft .playerRow:has(#botTag):has(#botLine:empty) .playerWho { /* THE BOT IS QUIET: THE NAME TAKES THE LINE'S ROW TOO, SO IT SITS IN THE ROW'S MIDDLE */
+	grid-row: 1 / span 2;
 }
 
 body.boardLeft .playerRow:has(#botTag) .playerActs,
@@ -295,7 +303,7 @@ body.boardLeft #playerBottom {
 /* ---------------------------------------------------------------- */
 /* Two Columns (#moveList.twoColumns:not([hidden]):not(.inMenu), the panel 500px wide or more) */
 /* ---------------------------------------------------------------- */
-/* ONLY WITH A SECOND COLUMN TO FILL: A FRIEND GAME'S CHAT OR THE BOT'S BIO. ANALYSIS & PUZZLES KEEP ONE COLUMN */
+/* ONLY WITH A SECOND COLUMN TO FILL: A FRIEND GAME'S CHAT OR THE BOT'S BIO, OR THE ANALYSIS OR PUZZLE PANEL (BELOW, Analysis & Puzzles) */
 
 body.boardLeft #moveList:not(.below):not(.inMenu) { /* ONE COLUMN: OVER panel.css'S 340PX, NOT THE WHOLE INLINE WIDTH */
 	max-width: 420px;
@@ -413,6 +421,106 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):not(:has(#chatTab
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- */
+/* Analysis & Puzzles: the moves & the step keys left, the engine or the puzzle right, the folds at its foot */
+/* ---------------------------------------------------------------- */
+
+body.boardLeft #moveList:not(.below):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) { /* ONE COLUMN OR TWO: THE LAYOUT'S WIDTH (layout/boardLeft.js), NOT A GAME'S 420PX */
+	max-width: none;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+	grid-template-rows: auto auto auto 1fr auto auto auto auto auto; /* THE TOOL'S ROW NEVER UNDER ITS CONTENT: A SHORT PANEL SCROLLS WHOLE (panel.css) */
+	grid-template-areas:
+		"top top"
+		"prompts prompts"
+		"head head"
+		"rows tool"
+		"rows explorer"
+		"rows load"
+		"steps load" /* LOAD SPANS THE STEPS' ROW & THE ONE OVER IT: AN OPEN FOLD'S EXTRA HEIGHT GOES TO THE MOVES' ROW, NOT A BLANK BAND OVER THE KEYS */
+		"status status"
+		"bottom bottom";
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #moveListTabs { /* THE MOVES' COLUMN IS TITLED (dock.js data-title) */
+	display: none;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerTop { grid-area: top; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelPrompts { grid-area: prompts; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelHead { grid-area: head; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { grid-area: steps; align-self: end; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelStatus { grid-area: status; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerBottom { grid-area: bottom; }
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #moveListRows { /* SHOWN EVEN WHILE THE MOVES' COLLAPSE HID IT (movelist setCollapsed) */
+	grid-area: rows;
+	display: block;
+	min-height: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #moveListRows,
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { /* THE RULE BETWEEN THE COLUMNS ON THE MOVES' SIDE: ONE UNBROKEN LINE DOWN THE LEFT COLUMN, WHATEVER HEIGHT THE TOOL ON THE RIGHT HAS */
+	border-right: 1px solid var(--line);
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #analysisPanel,
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #puzzlePanel { /* THE ROWS ARE BESIDE IT, NOT UNDER: NO HAIRLINE BELOW */
+	grid-area: tool;
+	align-self: start; /* ITS CONTENT'S HEIGHT AT THE TOP: #puzzlePanel'S WRAPPED FLEX LINES WOULD SPREAD OVER THE STRETCHED 1FR ROW */
+	border-bottom: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #explorerBox {
+	grid-area: explorer;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #analysisLoadBox {
+	grid-area: load;
+}
+
+/* THE STEP KEYS (/analysis, #replayBar DOCKED BY layout/dock.js): UNDER THE MOVES IN ONE COLUMN, AT THE FOOT OF THE MOVES' COLUMN IN TWO */
+body.boardLeft #panelSteps:not(:has(> #replayBar:not([hidden]))) { /* EMPTY, OR THE BAR DOCKED WHILE HIDDEN: NO PADDING & HAIRLINE ROUND NOTHING */
+	display: none;
+}
+
+body.boardLeft #panelSteps {
+	flex: none;
+	padding: 6px 12px;
+	border-top: 1px solid var(--line);
+}
+
+body.boardLeft #panelSteps #replayBar { /* IN THE PANEL'S FLOW, NOT style.css'S FIXED STRIP UNDER THE BOARD. ITS KEYS KEEP THEIR LOOK & 44PX */
+	position: static;
+	z-index: auto;
+	bottom: auto;
+	left: auto;
+	transform: none;
+	height: auto;
+	max-width: none;
+	flex-wrap: wrap; /* THE MOVE'S LINE, THEN THE KEYS' ROW: 4 x 44PX + 3 x 6PX GAPS = 194PX, IN A 227PX COLUMN (500PX x 5/11) LESS 24PX PADDING */
+}
+
+body.boardLeft #panelSteps #replayMove { /* ON ITS OWN CENTRED LINE OVER THE KEYS, NOT style.css'S 104PX BETWEEN THEM */
+	order: -1;
+	flex: 1 0 100%;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+body.boardLeft #panelSteps #replayBar button { /* THE FOUR KEYS SHARE THE ROW, NEVER UNDER style.css'S 44PX */
+	flex: 1;
+}
+
+body.boardLeft #panelSteps #replayAnalyze { /* /replay ONLY, SO HIDDEN HERE: IF EVER SHOWN, A LINE OF ITS OWN UNDER THE KEYS */
+	flex: 1 0 100%;
+	justify-content: center;
 }
 
 /* ---------------------------------------------------------------- */
