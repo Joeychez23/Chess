@@ -1,4 +1,4 @@
-# Runs the server tests, the data service tests, the client tests, the client build, ESLint and npm audit on every pull request and on pushes to main.
+# Runs the server tests, the data service tests, the client tests, the client build, Oxlint and npm audit on every pull request and on pushes to main.
 # npm ci installs the exact versions in the committed package-lock.json files.
 # Actions are pinned to commit SHAs (the tag is in the trailing comment); Dependabot (.github/dependabot.yml) keeps them current.
 
@@ -79,7 +79,7 @@ jobs:
       - run: npm run test:client # node --test, NO BROWSER: THE TESTS LOAD THE CLIENT MODULES & THE CARD ENGINE (cards-engine/, NO DEPENDENCIES OF ITS OWN)
 
   lint:
-    name: ESLint
+    name: Oxlint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -89,7 +89,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm run lint # RULES ARE WARNINGS FOR NOW (eslint.config.js), ONLY ERRORS FAIL THE JOB
+      - run: npm run lint # RULES ARE WARNINGS FOR NOW (.oxlintrc.json), ONLY ERRORS FAIL THE JOB
 
   audit:
     name: npm audit (${{ matrix.package }})
