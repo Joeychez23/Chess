@@ -70,6 +70,10 @@ body.boardLeft .playerTaken {
 	color: var(--muted);
 }
 
+body.boardLeft .playerTaken:empty { /* NOTHING TAKEN: NO STRIP, SO THE NAME SITS IN THE ROW'S MIDDLE */
+	display: none;
+}
+
 body.boardLeft .playerTaken img { /* THE TRAY'S PIECE IMAGES HAVE ROOM AROUND THE PIECE: 64PX DRAWN, 20 x 24PX OF ROW EACH */
 	flex: none;
 	width: 64px;
@@ -147,6 +151,10 @@ body.boardLeft .playerRow #botName { /* THE ROW'S NAME SAYS IT */
 body.boardLeft .playerRow:has(#botTag) .playerWho {
 	grid-column: 2;
 	grid-row: 1;
+}
+
+body.boardLeft .playerRow:has(#botTag):has(#botLine:empty) .playerWho { /* THE BOT IS QUIET: THE NAME TAKES THE LINE'S ROW TOO, SO IT SITS IN THE ROW'S MIDDLE */
+	grid-row: 1 / span 2;
 }
 
 body.boardLeft .playerRow:has(#botTag) .playerActs,
