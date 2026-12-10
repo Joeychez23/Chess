@@ -4,7 +4,7 @@
  *	Board on the left (body.boardLeft, css/boardLeft.css): the clocks, the draw & takeback prompts & the status lines that sit around
  *	the board move into the side panel's slots (play.html #playerTop, #panelPrompts, #panelStatus, #playerBottom), & go back to their
  *	old place when the layout ends. placeClocks (gameplay/clock/index.js) calls syncDock() every frame. In two columns it also titles the
- *	moves & the chat from their tabs' words (css/boardLeft.css draws them). On /analysis (body.stepsInPanel) the step bar (#replayBar) docks
+ *	moves & the chat from their tabs' words (css/boardLeft.css draws them). On /analysis & a replay (body.stepsInPanel) the step bar (#replayBar) docks
  *	into the panel's #panelSteps in the side panel layout only. The DOM is read at call time, so the tests load it in Node with stand-ins
  *
  */
@@ -19,7 +19,7 @@ const PAGE_DOCK = [ // SLOT, THEN THE IDS THAT GO IN IT, IN ORDER
 
 const SHEET_DOCK = [["#panelPeekClocks", ["clockTop", "clockBottom"]]]; // THE SHEET LAYOUT (body.boardSheet): THE CLOCKS SHOW IN THE CLOSED SHEET'S PEEK. THE PROMPTS & STATUS LINES KEEP THEIR OWN PLACE, THE CLOSED SHEET WOULD HIDE THEM
 
-const STEPS_SLOT = "#panelSteps"; // THE ANALYSIS BOARD'S STEP BAR, IN THE SIDE PANEL LAYOUT ONLY (body.stepsInPanel)
+const STEPS_SLOT = "#panelSteps"; // THE STEP BAR OF /analysis & A REPLAY, IN THE SIDE PANEL LAYOUT ONLY (body.stepsInPanel)
 
 const COLUMNS = [["moveListRows", "moveListToggle"], ["chatPane", "chatTab"]]; // EACH LIST & THE TAB THAT NAMES IT
 

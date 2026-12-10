@@ -300,6 +300,10 @@ body.boardLeft #playerBottom {
 	order: 2;
 }
 
+body.boardLeft #moveList:has(#replayAnalyze:not([hidden])) #panelHead { /* A REPLAY: THE OPENING UNDER THE TOP PLAYER'S ROW, OVER THE REVIEW (ITS MARKUP PLACE), IN ONE COLUMN & THE SHEET. SAME WEIGHT AS A GAME'S order: 1 ABOVE, LATER */
+	order: 0;
+}
+
 /* ---------------------------------------------------------------- */
 /* Two Columns (#moveList.twoColumns:not([hidden]):not(.inMenu), the panel 500px wide or more) */
 /* ---------------------------------------------------------------- */
@@ -431,6 +435,10 @@ body.boardLeft #moveList:not(.below):not(.inMenu):has(#analysisPanel:not([hidden
 	max-width: none;
 }
 
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu) { /* THE DOCKED KEYS' HEIGHT (#panelSteps: 2 x 6PX PADDING, ITS 1PX LINE & THE BAR'S 70PX = 83PX AT 1440x698, ROUNDED UP). shortcut: A FIXED HEIGHT, A BIGGER BROWSER FONT OR ZOOM MAKES THE KEYS TALLER (THE MOVE LABEL NEVER WRAPS), MEASURE THEM IF THAT SHOWS */
+	--steps-h: 84px;
+}
+
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -442,7 +450,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 		"rows tool"
 		"rows explorer"
 		"rows load"
-		"steps load" /* LOAD SPANS THE STEPS' ROW & THE ONE OVER IT: AN OPEN FOLD'S EXTRA HEIGHT GOES TO THE MOVES' ROW, NOT A BLANK BAND OVER THE KEYS */
+		"steps load" /* LOAD SPANS THE STEPS' ROW & THE ONE OVER IT. WITH THE KEYS SHOWN, THE MOVES & THE KEYS BOTH SPAN rows TO steps (BELOW): AN OPEN FOLD LEAVES NO BLANK BAND OVER THE KEYS & NO BREAK IN THE RULE */
 		"status status"
 		"bottom bottom";
 }
@@ -454,7 +462,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerTop { grid-area: top; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelPrompts { grid-area: prompts; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelHead { grid-area: head; }
-body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { grid-area: steps; align-self: end; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 10px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelStatus { grid-area: status; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerBottom { grid-area: bottom; }
 
@@ -462,6 +470,16 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 	grid-area: rows;
 	display: block;
 	min-height: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S OWN SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
+	scroll-padding-bottom: calc(var(--steps-h) + 10px);
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) #moveListRows { /* THE KEYS SHOWN: THE MOVES RUN DOWN TO THEIR FOOT, SO THE KEYS LIE OVER THE MOVES' OWN END, WHICH SCROLLS CLEAR OF THEM (scrollToNewest & A STEP). NO KEYS (/puzzles): AS BEFORE */
+	grid-row-end: steps;
+	padding-bottom: calc(var(--steps-h) + 12px); /* panel.css'S 12PX UNDER THE LAST ROW, OVER THE KEYS */
+	scroll-padding-bottom: var(--steps-h);
 }
 
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #moveListRows,
@@ -484,7 +502,103 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 	grid-area: load;
 }
 
-/* THE STEP KEYS (/analysis, #replayBar DOCKED BY layout/dock.js): UNDER THE MOVES IN ONE COLUMN, AT THE FOOT OF THE MOVES' COLUMN IN TWO */
+/* ---------------------------------------------------------------- */
+/* A Replay: the moves & the step keys left, the review, the link to the Analysis board & the explorer right */
+/* ---------------------------------------------------------------- */
+/* #replayAnalyze SHOWS ON EVERY REPLAY THAT STEPS (gameplay/replay/index.js startReplay), NEVER ON /analysis OR A GAME. #reviewBox DOESN'T: A CARDS OR ABORTED GAME HAS NO REVIEW.
+ * AN AI GAME'S REPLAY ALSO MATCHES A GAME'S GRID (ABOVE, THE BOT'S BIO): THESE RULES WEIGH THE SAME & COME AFTER IT, SO THEY WIN. ONE COLUMN UNDER 500PX: THE MARKUP'S ORDER */
+
+body.boardLeft #moveList:not(.below):not(.inMenu):has(#replayAnalyze:not([hidden])) { /* ONE COLUMN OR TWO: THE LAYOUT'S WIDTH, NOT A GAME'S 420PX */
+	max-width: none;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+	grid-template-rows: auto auto auto auto auto auto auto 1fr auto auto auto; /* THE MOVES SPAN THE RIGHT COLUMN'S ROWS: THE 1FR TAKES WHAT THE REVIEW LEAVES */
+	grid-template-areas:
+		"top top"
+		"prompts prompts"
+		"head head"
+		"tabs review" /* THE MOVES TAB TITLES THE COLUMN OF A REPLAY WITH NO BOT (dock.js TITLES IT ONLY BESIDE THE BIO) */
+		"rows review"
+		"rows link"
+		"rows explorer"
+		"rows bot"
+		"steps bot"
+		"status status"
+		"bottom bottom";
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #playerTop { grid-area: top; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelPrompts { grid-area: prompts; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelHead { grid-area: head; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListTabs { grid-area: tabs; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #reviewBox { grid-area: review; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #replayAnalyze { grid-area: link; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 10px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelStatus { grid-area: status; }
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #playerBottom { grid-area: bottom; }
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListRows { /* SHOWN EVEN WHILE THE MOVES' COLLAPSE HID IT (movelist setCollapsed), AS ON /analysis */
+	grid-area: rows;
+	display: block;
+	min-height: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S OWN SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
+	scroll-padding-bottom: calc(var(--steps-h) + 10px);
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) #moveListRows { /* THE KEYS SHOWN: THE MOVES RUN DOWN TO THEIR FOOT, SO THE KEYS LIE OVER THE MOVES' OWN END, WHICH SCROLLS CLEAR OF THEM (scrollToNewest & A STEP). NO KEYS (/puzzles): AS BEFORE */
+	grid-row-end: steps;
+	padding-bottom: calc(var(--steps-h) + 12px); /* panel.css'S 12PX UNDER THE LAST ROW, OVER THE KEYS */
+	scroll-padding-bottom: var(--steps-h);
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListToggle::after { /* SO THE MOVES TAB SHOWS NO COLLAPSE ARROW: IT TITLES THE COLUMN HERE */
+	display: none;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])):has(#botAboutTitle:not(:empty)) #moveListRows { /* AN AI GAME: A GAME'S GRID HIDES THE TABS, SO THE MOVES (TITLED BY dock.js) TAKE THEIR ROW, LEVEL WITH THE REVIEW. ELSE THE TWO EMPTY ROWS SPLIT THE REVIEW'S HEIGHT: A BLANK BAND OVER THE MOVES & A BREAK IN THE RULE */
+	grid-row-start: tabs;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #explorerBox { /* UNDER THE LINK'S LINE: NOT A SECOND ONE */
+	grid-area: explorer;
+	border-top: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #botAbout:has(#botAboutTitle:not(:empty)) { /* AN AI GAME: THE BIO UNDER THE REST, NOT BESIDE THE MOVES. THE LINE BETWEEN THE COLUMNS IS THE MOVES' */
+	grid-area: bot;
+	border-left: 0;
+}
+
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListTabs,
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListRows,
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelSteps { /* ONE UNBROKEN LINE DOWN THE LEFT COLUMN, WHATEVER HEIGHT THE RIGHT ONE HAS */
+	border-right: 1px solid var(--line);
+}
+
+/* A REPLAY IN ONE COLUMN BESIDE THE BOARD: THE REVIEW, THE LINK & THE EXPLORER OFTEN OUTGROW THE PANEL, WHICH THEN SCROLLS WHOLE (panel.css).
+ * THE STEP KEYS COME AFTER THE EXPLORER & STICK TO THE PANEL'S FOOT, SO THEY STAY IN VIEW WHILE WHAT IS ABOVE SCROLLS UNDER THEM.
+ * THE STATUS & THE BOTTOM ROW STAY BELOW THEM, REACHED BY SCROLLING TO THE END, WHERE THE KEYS SIT IN THEIR OWN PLACE */
+body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden])) #panelSteps {
+	position: sticky;
+	bottom: 10px; /* panel.css'S ::after SPACER: WHERE THEY END SCROLLED TO THE END, CLEAR OF THE STRINGING & KEYS */
+	z-index: 1;
+	order: 1;
+	background-image: linear-gradient(var(--walnut), var(--walnut)); /* OPAQUE BETWEEN ITS 10PX SIDE STRIPS, AS #panelPeek: panel.css'S LINE (6-7PX IN) SHOWS BESIDE IT */
+	background-position: left 10px top 0;
+	background-size: calc(100% - 20px) 100%;
+	background-repeat: no-repeat;
+}
+
+body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden])) #panelStatus { /* AFTER THE KEYS (LATER IN THE MARKUP), BEFORE THE BOTTOM ROW (order: 2) */
+	order: 1;
+}
+
+/* THE STEP KEYS (/analysis & /replay, #replayBar DOCKED BY layout/dock.js): UNDER THE MOVES IN ONE COLUMN (A REPLAY'S: AFTER THE EXPLORER, HELD AT THE PANEL'S FOOT), AT THE FOOT OF THE MOVES' COLUMN IN TWO */
 body.boardLeft #panelSteps:not(:has(> #replayBar:not([hidden]))) { /* EMPTY, OR THE BAR DOCKED WHILE HIDDEN: NO PADDING & HAIRLINE ROUND NOTHING */
 	display: none;
 }
@@ -516,11 +630,6 @@ body.boardLeft #panelSteps #replayMove { /* ON ITS OWN CENTRED LINE OVER THE KEY
 
 body.boardLeft #panelSteps #replayBar button { /* THE FOUR KEYS SHARE THE ROW, NEVER UNDER style.css'S 44PX */
 	flex: 1;
-}
-
-body.boardLeft #panelSteps #replayAnalyze { /* /replay ONLY, SO HIDDEN HERE: IF EVER SHOWN, A LINE OF ITS OWN UNDER THE KEYS */
-	flex: 1 0 100%;
-	justify-content: center;
 }
 
 /* ---------------------------------------------------------------- */

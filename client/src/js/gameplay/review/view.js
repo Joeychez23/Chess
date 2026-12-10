@@ -2,7 +2,7 @@
  *  view.js  --  chess frontend
  *	Review View
  *	What the game review screen draws from a review: the win chance graph & the position a click on it picks, each move's label,
- *	the summary table, the best move arrow, the graph's marks & the line under it. Pure, no page state. Names come back in English for the caller's t()
+ *	the summary table, the best move arrow, the graph's marks, the line under it & the peek sheet's line. Pure, no page state. Names come back in English for the caller's t()
  *
  */
 
@@ -131,4 +131,25 @@ function moveNote(review, ply, played) {
 	return { san: played?.san || "", label, best, score: evalText(review.positions[ply]) };
 }
 
-module.exports = { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote };
+/* ---------------------------------------------------------------- */
+// The peek sheet's line
+/* ---------------------------------------------------------------- */
+/**
+ * @description The peek sheet's one line on a replay (gameplay/movelist/peekSheet.js setText): before a review, while it's made, when it
+ * failed & on each step of the review shown. The texts arrive translated, the label names, "Start" & "Best was {move}" go through t here
+ * @param  {[object]} state [{ kind: "idle", result, move } | { kind: "running", text } | { kind: "failed", text } | { kind: "shown", note }: note is moveNote()]
+ * @param  {[function]} t [i18n]
+ * @return {[object]} peek [{ title, detail }]
+ */
+function reviewPeek(state, t) {
+	if (state.kind === "idle") { return { title: state.result || t("Moves"), detail: state.move }; }
+	if (state.kind !== "shown") { return { title: state.text, detail: "" }; } // running & failed: THE LINE THE PANEL SHOWS
+	const { san, label, best, score } = state.note;
+	const name = label && label !== "best" ? ` ${t(labelName(label))}` : ""; // A BEST MOVE IS JUST THE MOVE
+	return {
+		title: san ? san + labelMark(label) + name : t("Start", {}, "replay"), // THE START HAS NO MOVE
+		detail: [best ? t("Best was {move}", { move: best }) : "", score].filter(Boolean).join(" · "),
+	};
+}
+
+module.exports = { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote, reviewPeek };

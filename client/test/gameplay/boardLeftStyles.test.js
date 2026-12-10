@@ -153,7 +153,7 @@ test("one column: top row, prompts, tabs, the lists, status, the opening, bottom
 
 test("two columns only while the panel shows and is its own, not hidden or in the menu", () => {
 	for (const rule of RULES) {
-		for (const part of selectors(rule.selector).filter((sel) => sel.includes(".twoColumns"))) {
+		for (const part of selectors(rule.selector).filter((sel) => /(?<!:not\()\.twoColumns/.test(sel))) { // :not(.twoColumns) IS ONE COLUMN, NOT A GRID
 			assert.match(part, /\.twoColumns:not\(\[hidden\]\):not\(\.inMenu\)/, `"${part}" shows a hidden panel as a grid`);
 		}
 	}
@@ -204,6 +204,6 @@ test("the panel's width: one column at most 420px, two columns their whole inlin
 
 test("the two-column grid only with a second column to show, whatever the class says", () => {
 	for (const rule of RULES.filter((r) => /display:\s*grid/.test(r.body) && r.selector.includes(".twoColumns"))) {
-		for (const part of selectors(rule.selector)) { assert.match(part, /:has\((#chatTab:not\(\[hidden\]\), #botAboutTitle:not\(:empty\)|#analysisPanel:not\(\[hidden\]\), #puzzlePanel:not\(\[hidden\]\))\)$/); } // THE CHAT OR BOT BIO, OR THE ENGINE OR PUZZLE PANEL
+		for (const part of selectors(rule.selector)) { assert.match(part, /:has\((#chatTab:not\(\[hidden\]\), #botAboutTitle:not\(:empty\)|#analysisPanel:not\(\[hidden\]\), #puzzlePanel:not\(\[hidden\]\)|#replayAnalyze:not\(\[hidden\]\))\)$/); } // THE CHAT OR BOT BIO, THE ENGINE OR PUZZLE PANEL, OR A REPLAY'S REVIEW & LINK
 	}
 });

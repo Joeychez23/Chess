@@ -582,10 +582,4 @@
 		assert.match(count, /font-family:\s*var\(--font-mono\)/);
 		assert.match(count, /font-variant-numeric:\s*tabular-nums/);
 	});
-
-	test("the replay's Analyze key presses like the bar's keys", () => {
-		const css = src("style.css");
-		assert.match(css, /#replayAnalyze:active\s*\{[^}]*inset 0 -1px 0 rgba\(0, 0, 0, 0\.45\)/);
-		assert.ok(motionBlocks(css).some((body) => /#replayAnalyze:active\s*\{[^}]*translateY\(2px\)/.test(body)), "it sinks 2px when motion is allowed");
-	});
 }

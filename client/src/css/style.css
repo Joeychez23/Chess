@@ -1250,14 +1250,12 @@ body.replay { --replay-bar-height: 56px; }
 	cursor: pointer;
 }
 
-#replayBar button:active:not(:disabled),
-#replayAnalyze:active {
+#replayBar button:active:not(:disabled) {
 	box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	#replayBar button:active:not(:disabled),
-	#replayAnalyze:active {
+	#replayBar button:active:not(:disabled) {
 		transform: translateY(2px);
 	}
 }
@@ -1276,20 +1274,41 @@ body.replay { --replay-bar-height: 56px; }
 
 body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
 
-#replayAnalyze { /* /replay: THE POSITION ON THE ANALYSIS BOARD, LIKE THE BAR'S BUTTONS */
+#replayAnalyze { /* /replay: THE POSITION ON THE ANALYSIS BOARD. A LINK ROW UNDER THE REVIEW, NOT A KEY: IT LEAVES THE PAGE. #reviewBox'S LINE IS OVER IT */
+	position: relative;
 	display: flex;
-	align-items: center;
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 12px 3px;
-	border: none;
-	border-radius: var(--r);
-	background-color: var(--walnut-2);
+	flex: none;
+	flex-wrap: wrap; /* THE TITLE OVER THE NOTE */
+	align-content: center;
+	row-gap: 2px;
+	min-height: 60px;
+	padding: 8px 44px 8px 18px; /* #reviewBox'S SIDES, & THE ARROW'S ROOM AT THE RIGHT */
+	border-bottom: 1px solid var(--line);
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 15px;
-	font-weight: 650;
 	text-decoration: none;
-	box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); /* A KEY, LIKE THE BAR'S */
+}
+
+#reviewBox[hidden] + #replayAnalyze { /* NO REVIEW (A CARDS OR ABORTED GAME): ITS OWN LINE ABOVE */
+	border-top: 1px solid var(--line);
+}
+
+#replayAnalyzeTitle { flex: 1 1 100%; min-width: 0; font-size: 16px; line-height: 1.25; text-wrap: balance; } /* THE MOCKUP'S 16PX. IT WRAPS, NOT ELLIPSIS: THE SPANISH IS LONGER THAN A 258PX PANEL */
+#replayAnalyzeNote { flex: 1 1 100%; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--muted); text-wrap: balance; }
+
+#replayAnalyze::after { /* A DRAWN ARROW OUT, THE MOCKUP'S PATH AS A MASK: NO GLYPH */
+	content: "";
+	position: absolute;
+	right: 18px;
+	top: calc(50% - 7px);
+	width: 14px;
+	height: 14px;
+	background-color: var(--gold);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5h5v5M9.5 2.5 3 9' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+@media (hover: hover) {
+	#replayAnalyze:hover { background-color: var(--walnut-2); } /* AS THE ENGINE & EXPLORER ROWS (DESIGN.md) */
 }
 
 #replayAnalyze[hidden] { display: none; }
@@ -1420,19 +1439,30 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #reviewPanel td { font-family: var(--font-mono); text-align: right; } /* WHITE'S & BLACK'S NUMBERS UNDER THEIR NAMES */
 
 @media (min-width: 600px) { /* UNDER THE BOARD ON A WIDE SCREEN (A TABLET UPRIGHT): THE GRAPH LEFT, THE TABLE RIGHT, ONE ROW */
-	#moveList.below #reviewPanel:not([hidden]) {
+	#moveList.below #reviewPanel:not([hidden]),
+	#moveList.peek #reviewPanel:not([hidden]) { /* & THE OPEN SHEET, AS WIDE */
 		display: grid;
 		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
 		gap: 10px 20px;
 		align-items: start;
 	}
-	#moveList.below #reviewTitle { grid-column: 1 / -1; }
-	#moveList.below #reviewPanel table { grid-column: 2; grid-row: 2 / span 2; } /* THE GRAPH & THE LINE UNDER IT STAY LEFT */
+	#moveList.below #reviewTitle,
+	#moveList.peek #reviewTitle { grid-column: 1 / -1; }
+	#moveList.below #reviewPanel table,
+	#moveList.peek #reviewPanel table { grid-column: 2; grid-row: 2 / span 2; } /* THE GRAPH & THE LINE UNDER IT STAY LEFT */
 }
 
 @media (max-width: 700px) { /* A PHONE: THE GRAPH SHORTER, SO THE PANEL UNDER THE BOARD STAYS SHORT */
 	#reviewGraph { height: 56px; }
 }
+
+@media (min-width: 701px) { /* A TABLET UPRIGHT: THE PANEL UNDER THE BOARD HAS THE ROOM */
+	#moveList.below #reviewGraph { height: 96px; }
+}
+
+body.boardLeft #moveList:not(.twoColumns):not(.inMenu):not(.below):not(.peek) #reviewGraph { height: 56px; } /* ONE COLUMN BESIDE THE BOARD (UNDER 500PX): A LANDSCAPE PHONE'S SHORT PANEL */
+body.boardLeft #moveList.twoColumns:not(.inMenu) #reviewGraph,
+#moveList.peek #reviewGraph { height: 96px; } /* THE TWO-COLUMN SIDE PANEL & THE SHEET: ROOM FOR THE GRAPH TO READ. OVER THE PHONE RULE ABOVE ON SPECIFICITY */
 
 /* ---------------------------------------------------------------- */
 /* Analysis Board (/analysis, gameplay/freeboard/index.js) */
@@ -1467,10 +1497,14 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #analysisLoadBtn:focus-visible,
 #puzzlePanel button:focus-visible,
 #puzzleTheme:focus-visible,
-#puzzleSource:focus-visible,
-#replayAnalyze:focus-visible {
+#puzzleSource:focus-visible {
 	outline: 2px solid var(--gold);
 	outline-offset: 2px;
+}
+
+#replayAnalyze:focus-visible { /* INSIDE: THE ROW IS THE PANEL'S WIDTH, LIKE THE FOLDS' summary (panel.css) */
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
 }
 
 #analysisLoadBtn,

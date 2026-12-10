@@ -20,7 +20,7 @@ const REVIEW = {
 	black: { accuracy: 40, inaccuracy: 0, mistake: 0, blunder: 1 },
 };
 
-function setup(answers, { ply = 0 } = {}) {
+function setup(answers, { ply = 0, ...options } = {}) { // options: MORE OF createReview'S OWN (onPeek, onIdle)
 	const el = () => ({
 		hidden: false, disabled: false, textContent: "", attrs: {}, listeners: {}, children: [],
 		setAttribute(name, value) { this.attrs[name] = String(value); },
@@ -45,6 +45,7 @@ function setup(answers, { ply = 0 } = {}) {
 		playedAt: (i) => (i === 2 ? { san: "Qh4", fenBefore: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" } : null),
 		setTimer: (fn, ms) => { seen.timers.push({ fn, ms }); return seen.timers.length; },
 		clearTimer: (id) => seen.cleared.push(id),
+		...options,
 	});
 	return { review, elements, seen };
 }
@@ -177,4 +178,54 @@ test("the line under the graph names the move shown, its label, the move that wa
 	assert.equal(name.textContent, "Blunder");
 	assert.equal(best.textContent, "Best was e5"); // POSITION 1'S e7e5, IN SAN FROM THE POSITION BEFORE THE MOVE
 	assert.equal(score.textContent, ""); // MATE 0: THE GAME IS OVER
+});
+
+// THE PEEK SHEET'S LINE (onPeek): THE REPLAY PUTS IT IN THE SHEET, act true SHOWS ITS REVIEW BUTTON, kind TELLS IT WHAT TO SAY (replay/peek.js)
+
+function peekSetup(answers, more = {}) {
+	const peeks = [];
+	let idles = 0;
+	const made = setup(answers, { onPeek: (peek) => peeks.push(peek), onIdle: () => { idles++; }, ...more });
+	return { ...made, peeks, idles: () => idles };
+}
+
+test("each progress line goes to the peek, with no Review button", async () => {
+	const { review, seen, peeks } = peekSetup([{ status: 202, waiting: 2, done: 0, total: 9 }, { status: 202, waiting: 0, done: 3, total: 9 }]);
+	review.start();
+	await flush();
+	seen.timers[0].fn();
+	await flush();
+	assert.deepEqual(peeks, [
+		{ kind: "running", title: "Waiting for other reviews…", detail: "", act: false },
+		{ kind: "running", title: "Reviewing… 3 / 9", detail: "", act: false },
+	]);
+});
+
+test("a failure goes to the peek with the Review button back", async () => {
+	const { review, peeks } = peekSetup([{ status: 503, message: "The review queue is full. Try again later." }]);
+	review.start();
+	await flush();
+	assert.deepEqual(peeks, [{ kind: "failed", title: "The review queue is full. Try again later.", detail: "", act: true }]);
+});
+
+test("the review shown, then every step, goes to the peek", async () => {
+	const { review, seen, peeks } = peekSetup([{ status: 200, review: REVIEW }]);
+	review.start();
+	await flush();
+	assert.deepEqual(peeks, [{ kind: "shown", title: "Start", detail: "+20.00", act: false }]); // THE POSITION SHOWN WHEN IT ARRIVES
+	seen.step(2);
+	assert.deepEqual(peeks[1], { kind: "shown", title: "Qh4?? Blunder", detail: "Best was e5", act: false });
+});
+
+test("stop before the review is shown puts the idle line back; after, it doesn't", async () => {
+	const early = peekSetup([{ status: 202, done: 1, total: 9 }]);
+	early.review.start();
+	await flush();
+	early.review.stop();
+	assert.equal(early.idles(), 1);
+	const late = peekSetup([{ status: 200, review: REVIEW }]);
+	late.review.start();
+	await flush();
+	late.review.stop();
+	assert.equal(late.idles(), 0);
 });

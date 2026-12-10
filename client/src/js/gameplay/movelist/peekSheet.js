@@ -1,7 +1,7 @@
 /*
  *  peekSheet.js  --  chess frontend
  *	Side panel peek sheet
- *	On phones (/puzzles & /analysis, the tab bar showing) the side panel is a sheet docked above the tab bar: closed it peeks one
+ *	On phones (body.panelPeek: /puzzles, /analysis, a game & a replay, the tab bar showing) the side panel is a sheet docked above the tab bar: closed it peeks one
  *	line (#panelPeek: a title, a detail & the page's main button), a tap or a drag opens it. CSS decides when: --panel-peek is above 0
  *
  */
