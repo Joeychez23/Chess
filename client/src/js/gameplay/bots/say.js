@@ -1,13 +1,15 @@
 /*
  *  say.js  --  chess frontend
  *	The AI's bot on the play page (#76): its avatar & name beside the board (#botDisplay) & its lines at the start, a capture, check, a win & a loss.
- *	Which bot & which moment come from index.js, this only shows them. Friend games never show it
+ *	Which bot & which moment come from index.js, this only shows them. Friend games never show it. Board on the left (css/boardLeft.css):
+ *	the tag sits in the side panel's row with the bot's name (movelist/players.js) & a two-column panel shows the bot's bio & line in #botAbout
  *
  */
 
 const { game } = require("../state/index.js");
 const { getLevels } = require("../validate/index.js");
 const { botFor, pickLine } = require("./index.js");
+const { showPlayers } = require("../movelist/players.js"); // BOARD ON THE LEFT: NAMES THE BOT'S ROW & DOCKS THE TAG IN IT
 
 const LINE_TIME = 4000; // A LINE SHOWS THIS LONG, A NEWER ONE REPLACES IT (ms)
 
@@ -16,6 +18,10 @@ const botAvatar = document.getElementById("botAvatar");
 const botInitial = document.getElementById("botInitial");
 const botName = document.getElementById("botName");
 const botLine = document.getElementById("botLine");
+const botAbout = document.getElementById("botAbout"); // BOARD ON THE LEFT, TWO COLUMNS: THE BOT'S NAME, BIO & LINE WHERE A FRIEND GAME HAS THE CHAT (css/boardLeft.css SHOWS IT)
+const botAboutTitle = document.getElementById("botAboutTitle");
+const botBio = document.getElementById("botBio");
+const botSaid = document.getElementById("botSaid");
 let levelsRequest = null; // ONE GET /levels A PAGE (RESTART KEEPS THE LEVEL, IT'S ASKED ONCE)
 let lineTimer = null;
 let saying = null; // THE MOMENT ON SCREEN: A MATE SAYS "win", THE GAME OVER RIGHT AFTER DOESN'T SAY IT AGAIN
@@ -45,6 +51,9 @@ export async function showBot(gameUrl, response, named) {
 		if (bot.avatar) { botAvatar.src = `${process.env.CHESS_ASSETS_URL}/${bot.avatar}`; } else { botAvatar.removeAttribute("src"); }
 	}
 	game.bot = bot;
+	botAboutTitle.textContent = bot.name; // textContent, NEVER READ AS HTML. A NAME HERE IS WHAT LETS css/boardLeft.css SHOW #botAbout
+	botBio.textContent = bot.bio || "";
+	showPlayers({ bot });
 	require("../menu/endGame.js").setGameTitle(bot.name); // THE MENU'S TITLE: "You vs Ada". REQUIRED HERE: menu REACHES moves, WHICH REACHES THIS FILE
 	botDisplay.hidden = false;
 	return bot;
@@ -55,8 +64,12 @@ export async function showBot(gameUrl, response, named) {
  * @return {[object]} null
  */
 function hideBot() {
+	if (game.bot) { showPlayers({ bot: null }); } // THE TAG LEAVES THE PANEL'S ROW. NO BOT BEFORE: THE ROWS ARE LEFT ALONE (A PAGE WITHOUT PLAYERS STAYS WITHOUT)
 	game.bot = null;
 	botDisplay.hidden = true;
+	botAbout.hidden = true;
+	botAboutTitle.textContent = "";
+	botBio.textContent = "";
 	clearLine();
 	return null;
 }
@@ -71,6 +84,7 @@ export function sayLine(moment) {
 	clearTimeout(lineTimer);
 	saying = moment;
 	botLine.textContent = line; // aria-live (ALWAYS IN THE PAGE, EMPTY HIDES IT): SCREEN READERS READ IT OUT
+	botSaid.textContent = line; // THE PANEL'S BIO COLUMN, NOT READ OUT TWICE (aria-live off)
 	lineTimer = setTimeout(clearLine, LINE_TIME);
 }
 
@@ -81,4 +95,5 @@ function clearLine() {
 	clearTimeout(lineTimer);
 	saying = null;
 	botLine.textContent = "";
+	botSaid.textContent = "";
 }

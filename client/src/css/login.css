@@ -50,7 +50,7 @@
 	gap: 4px;
 	padding: 4px;
 	border: 1px solid var(--line);
-	border-radius: 14px;
+	border-radius: var(--r);
 	margin-top: 14px; /* IN THE HERO FOR boxNav.js: ITS 14PX GAP + THIS = THE PAGE'S 28PX */
 	background-color: color-mix(in srgb, var(--walnut) 45%, transparent);
 }
@@ -58,19 +58,19 @@
 .authPage .authSwitch [role="tab"] {
 	min-height: 44px;
 	border: 0;
-	border-radius: 10px;
+	border-radius: var(--r);
 	background-color: transparent;
 	color: var(--maple);
 	font-family: var(--font-label);
-	font-size: 14px;
-	font-weight: 600;
+	font-size: 14.5px;
+	font-weight: 500;
 	cursor: pointer;
 	touch-action: manipulation;
 }
 
-.authPage .authSwitch [aria-selected="true"] {
-	background-color: var(--maple);
-	color: var(--walnut);
+.authPage .authSwitch [aria-selected="true"] { /* A TAB: THE GOLD LINE IS STATE */
+	font-weight: 600;
+	box-shadow: inset 0 -2px 0 var(--gold);
 }
 
 /* ---------------------------------------------------------------- */
@@ -97,12 +97,10 @@
 	gap: 7px;
 }
 
-.authPage .authField label { /* MONO LABELS, A LITTLE BRIGHTER THAN .spec'S MUTED */
-	font-family: var(--font-mono);
-	font-size: 12px;
-	font-weight: 400;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+.authPage .authField label { /* LABELS A LITTLE BRIGHTER THAN .spec'S MUTED */
+	font-family: var(--font-label);
+	font-size: 14px;
+	font-weight: 600;
 	color: color-mix(in srgb, var(--maple) 78%, var(--muted));
 }
 
@@ -122,8 +120,8 @@
 	border: 0;
 	background: none;
 	color: var(--maple);
-	font-family: var(--font-mono);
-	font-size: 12.5px;
+	font-family: var(--font-label);
+	font-size: 13.5px;
 	text-decoration: underline;
 	text-decoration-color: color-mix(in srgb, var(--gold) 60%, transparent);
 	text-underline-offset: 3px;
@@ -144,14 +142,10 @@
 	gap: 0;
 }
 
-.authPage .field input {
+.authPage .field input { /* home.css DRAWS THE WELL */
 	flex: 1 1 auto;
 	width: 100%;
-	min-height: 50px;
-	padding: 0 14px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background-color: color-mix(in srgb, var(--walnut) 55%, transparent);
+	min-height: 48px;
 	color: var(--maple-2);
 	caret-color: var(--gold);
 	font-family: var(--font-mono);
@@ -164,9 +158,7 @@
 
 .authPage .field input:focus-visible { /* THE GOLD EDGE, 2PX, IS THE FOCUS RING */
 	outline: none;
-	border-color: var(--gold);
-	background-color: color-mix(in srgb, var(--walnut) 75%, transparent);
-	box-shadow: inset 0 0 0 1px var(--gold);
+	box-shadow: inset 0 0 0 2px var(--gold);
 }
 
 .authPage .field input:-webkit-autofill { /* NO BROWSER YELLOW */
@@ -175,14 +167,14 @@
 }
 
 .authPage .field input:-webkit-autofill:focus-visible {
-	box-shadow: inset 0 0 0 1px var(--gold), inset 0 0 0 40px var(--walnut-2);
+	box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 0 40px var(--walnut-2);
 }
 
 .authPage .inField input {
 	padding-right: 76px; /* CLEARS THE SHOW BUTTON */
 }
 
-.authPage .showPassword { /* INSIDE THE INPUT'S RIGHT EDGE, 44PX OF THE INPUT'S 50 */
+.authPage .showPassword { /* INSIDE THE INPUT'S RIGHT EDGE, 44PX OF THE INPUT'S 48 */
 	position: absolute;
 	top: 3px;
 	right: 3px;
@@ -191,16 +183,15 @@
 	min-height: 44px;
 	padding: 0 10px;
 	border: 0;
-	border-radius: 9px;
+	border-radius: var(--r);
 	background-color: transparent;
-	font-size: 11px;
-	letter-spacing: 0.05em;
+	box-shadow: none; /* THE QUIET KEY'S HAIRLINE IS A BOX-SHADOW, SO BORDER: 0 ALONE LEAVES A FRAME */
+	font-size: 13.5px;
 }
 
 .authPage .fieldMsg {
 	font-size: 12.5px;
 	font-weight: 400;
-	letter-spacing: 0;
 	line-height: 1.45;
 	text-transform: none;
 	color: var(--muted);
@@ -211,7 +202,11 @@
 }
 
 .authPage .authField:has(.fieldMsg[data-state="bad"]) input {
-	border-color: var(--gold);
+	box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.authPage .authField:has(.fieldMsg[data-state="bad"]) input:focus-visible { /* OUTRANKS THE FOCUS RING, SO IT SETS THE 2PX RING ITSELF */
+	box-shadow: inset 0 0 0 2px var(--gold);
 }
 
 .authPage .namePair {
@@ -229,7 +224,6 @@
 .authPage .authForm .btnCream { /* THE SUBMIT: FULL WIDTH */
 	width: 100%;
 	min-height: 50px;
-	font-size: 12.5px;
 }
 
 /* ---------------------------------------------------------------- */
@@ -242,13 +236,12 @@
 	gap: 8px;
 	padding: 12px 14px 14px;
 	border: 1px dashed var(--line);
-	border-radius: 12px;
+	border-radius: var(--r);
 }
 
 .authPage .nameTagRow > .spec {
 	font-size: 12.5px;
 	font-weight: 400;
-	letter-spacing: 0;
 	text-transform: none;
 }
 
@@ -259,7 +252,7 @@
 	max-width: 100%;
 	padding: 6px 12px 6px 6px;
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: var(--r);
 	background-color: var(--walnut);
 }
 
@@ -269,7 +262,7 @@
 	flex: none;
 	width: 26px;
 	height: 26px;
-	border-radius: 6px;
+	border-radius: var(--r);
 	background-color: var(--maple);
 	color: var(--walnut);
 	font-family: var(--font-title);
@@ -293,8 +286,8 @@
 }
 
 .authPage .nameTag span {
-	font-family: var(--font-mono);
-	font-size: 12px;
+	font-family: var(--font-label);
+	font-size: 13px;
 	color: var(--muted);
 }
 
@@ -306,7 +299,6 @@
 	min-height: 0;
 	font-size: 13px;
 	font-weight: 400;
-	letter-spacing: 0;
 	line-height: 1.5;
 	text-transform: none;
 	color: var(--maple);
@@ -315,7 +307,7 @@
 .authPage .authNote:not(:empty) { /* GOLD MARKS STATE AS A SOFT WASH, NEVER A FILL */
 	padding: 10px 12px;
 	border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
-	border-radius: 10px;
+	border-radius: var(--r);
 	background-color: color-mix(in srgb, var(--gold) 9%, transparent);
 	color: var(--maple-2);
 }
@@ -323,7 +315,6 @@
 .authPage .authLegal {
 	font-size: 12px;
 	font-weight: 400;
-	letter-spacing: 0;
 	text-align: center;
 	text-transform: none;
 }
@@ -348,7 +339,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.authPage .authSwitch [role="tab"] { transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1), color 200ms cubic-bezier(0.16, 1, 0.3, 1); }
-	.authPage .field input { transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+	.authPage .authSwitch [role="tab"] { transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+	.authPage .field input { transition: box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1); }
 	.authPage .authForm { animation: authRise 320ms cubic-bezier(0.16, 1, 0.3, 1) both; } /* A FORM SHOWN BY THE SWITCH RISES IN */
 }

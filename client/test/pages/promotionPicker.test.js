@@ -106,3 +106,71 @@ test("at 1600x900 the menu button in the top left leaves the picker where it is"
 	const button = { left: 8, top: 6, right: 52, bottom: 50 }; // #optBtn FROM v1.39.0: TOP LEFT, 44PX (nav.css)
 	assert.equal(pickerRowShift(8, -1, 4, wide, button), 0);
 });
+
+/* ---- the board-on-the-left layout: the picker on the board (input/index.js's click path on a stub page) ---- */
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+/** input/index.js's 2D click path (getCanvasPoint to handleCanvasClick) on a stub page, with or without body.boardLeft. Records each choosePromotion & each step into the move handler */
+function clickPage(boardLeft, picker) {
+	const source = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/input/index.js"), "utf8");
+	const grab = (name) => {
+		const start = source.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
+		assert.notEqual(start, -1, `${name} is in input/index.js`);
+		return source.slice(start, source.indexOf("\n}", start) + 2).replace(/^export /, "");
+	};
+	const game = { ...metrics, nudge: undefined, playerColor: "w", viewColor: "w", currPromotion: true, cards3D: false, menuToggled: false, bTakenPieces: picker, wTakenPieces: [], tiles: [], currSlide: false };
+	const calls = { chosen: [], moveHandler: 0 };
+	const scope = {
+		game, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+		document: { body: { classList: { contains: (name) => name === "boardLeft" && boardLeft } } },
+		pickerPointTile, trayNudge: () => 0, OFF_3D_BOARD: { x: -100, y: 0 }, currentView: () => "2d", VIEWS: { THREE_D: "3d" },
+		squareUnder3D: () => null, squareToTile: () => null, isCameraGesture: () => false, closeMenu() {}, handleMouseMove() {}, CARD_ORDER: [], remoteNavBox: null,
+		choosePromotion: async (type) => { calls.chosen.push(type); },
+		canPremoveNow: () => { calls.moveHandler++; return false; }, tileToSquare: () => { calls.moveHandler++; return null; },
+	};
+	const names = ["getCanvasPoint", "pointerTile", "canvasTile", "pickerTile", "setPointerTile", "handleCanvasClick"];
+	const { handleCanvasClick } = new Function(...Object.keys(scope), `${names.map(grab).join("\n")} return { handleCanvasClick };`)(...Object.values(scope));
+	const click = (x, y) => handleCanvasClick({ preventDefault() {}, stopPropagation() {}, clientX: x, clientY: y });
+	return { game, calls, click };
+}
+
+// THE PICKER ON THE BOARD: A COLUMN DOWN FROM THE PROMOTION SQUARE (e8 FOR WHITE), QUEEN FIRST
+const onBoard = ["q", "b", "n", "r"].map((type, i) => ({ color: "w", type, x: 4, y: i }));
+
+test("in the board-on-the-left layout a click anywhere in a picker square picks that square's piece", async () => {
+	for (let i = 0; i < 4; i++) {
+		for (const part of [0.1, 0.5, 0.9]) {
+			const { calls, click } = clickPage(true, onBoard);
+			await click(4.5 * 80, (i + part) * 80);
+			assert.deepEqual(calls.chosen, [onBoard[i].type], `square ${i}, ${part} down`);
+			assert.equal(calls.moveHandler, 0);
+		}
+	}
+});
+
+test("in the board-on-the-left layout a click elsewhere while the picker is up does nothing, as it does in the trays today", async () => {
+	for (const [x, y] of [[0.5 * 80, 5.5 * 80], [4.5 * 80, 4.5 * 80], [5.5 * 80, 0.5 * 80], [-30, 300], [900, 300]]) {
+		const { game, calls, click } = clickPage(true, onBoard);
+		await click(x, y);
+		assert.deepEqual(calls.chosen, [], `${x}, ${y}`);
+		assert.equal(calls.moveHandler, 0);
+		assert.equal(game.currPromotion, true); // THE PICKER STAYS UP
+	}
+});
+
+test("outside the layout a click on the board while the tray picker is up does nothing", async () => {
+	const tray = ["q", "b", "n", "r"].map((type, i) => ({ color: "w", type, x: 8 + i, y: -1 }));
+	const { game, calls, click } = clickPage(false, tray);
+	await click(0.5 * 80, 5.5 * 80);
+	assert.deepEqual(calls.chosen, []);
+	assert.equal(calls.moveHandler, 0);
+	assert.equal(game.currPromotion, true);
+});
+
+test("outside the layout a click on a tray picker piece's art picks it, as before", async () => {
+	const { calls, click } = clickPage(false, [queen, rook]);
+	await click(760, 20);
+	assert.deepEqual(calls.chosen, ["q"]);
+});

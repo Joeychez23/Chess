@@ -12,10 +12,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
-	<title>Open source licenses // Chess</title>
+	<title>Open Source Licenses // Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
 		html.loadingPage::view-transition-group(*),
@@ -51,23 +48,23 @@
 			<section class="hero heroPlain">
 				<div class="heroText">
 					<p class="spec">Stockfish 19</p>
-					<h1 class="title">Open source licenses</h1>
+					<h1 class="title">Open Source Licenses</h1>
 					<p class="lead">The open source software this site uses, and the licenses it comes under.</p>
 				</div>
 			</section>
 
 			<section class="boxes" aria-label="Open source licenses">
 				<div class="box boxBaize legalBox">
-					<div class="boxHead"><h2 class="label">Stockfish</h2><span class="spec">No. 01</span></div>
+					<div class="boxHead"><h2 class="label">Stockfish</h2></div>
 					<p class="boxText">Stockfish is a free and open source chess engine, written by the Stockfish developers.</p>
 					<p class="boxText">The analysis board runs an unmodified build of Stockfish 19 in your browser, in a Web Worker: the full build from the npm package <code>stockfish</code> 19.0.1, multi-threaded where your browser allows it and single-threaded everywhere else. The files are served exactly as the package ships them, and the board talks to the engine only by sending and reading UCI text.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
-					<div class="boxHead"><h2 class="label">GNU GPL v3</h2><span class="spec">No. 02</span></div>
+					<div class="boxHead"><h2 class="label">GNU GPL v3</h2></div>
 					<p class="boxText">Stockfish is licensed under the GNU General Public License, version 3. The full text of the license is served next to the engine: <a href="/engine/Copying.txt">Copying.txt</a>.</p>
 				</div>
 				<div class="box boxMaple legalBox">
-					<div class="boxHead"><h2 class="label">Source code</h2><span class="spec">No. 03</span></div>
+					<div class="boxHead"><h2 class="label">Source code</h2></div>
 					<p class="boxText">The source code of the build served here is <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.1">stockfish.js v19.0.1</a>, which is built from <a href="https://github.com/official-stockfish/Stockfish/tree/sf_19">Stockfish sf_19</a>.</p>
 					<p class="boxText">The engine files served in /engine/:</p>
 					<ul class="boxText">
@@ -79,11 +76,11 @@
 					</ul>
 				</div>
 				<div class="box boxBaize legalBox">
-					<div class="boxHead"><h2 class="label">This site's code</h2><span class="spec">No. 04</span></div>
+					<div class="boxHead"><h2 class="label">This site's code</h2></div>
 					<p class="boxText">The rest of this site's code is separate from Stockfish: it loads the engine files by URL and exchanges UCI text with them. It is not licensed under the GPL.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
-					<div class="boxHead"><h2 class="label">Libraries</h2><span class="spec">No. 05</span></div>
+					<div class="boxHead"><h2 class="label">Libraries</h2></div>
 					<p class="boxText">The pages also include these libraries, each under its own license:</p>
 					<ul class="boxText">
 						<li><a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD-2-Clause)</li>
@@ -91,6 +88,7 @@
 						<li><a href="https://github.com/socketio/socket.io/tree/main/packages/socket.io-client">socket.io-client</a> (MIT)</li>
 					</ul>
 					<p class="boxText">The puzzles are from the <a href="https://database.lichess.org/#puzzles">Lichess puzzle database</a>, released under CC0.</p>
+					<p class="boxText">The site's typeface is <a href="https://www.collletttivo.it/">Ortica Linear</a> by Collletttivo, released under the <a href="https://openfontlicense.org/">SIL Open Font License 1.1</a>.</p>
 				</div>
 			</section>
 		</div>
@@ -106,16 +104,16 @@
 
 			<section class="boxes" aria-label="Licencias de código abierto">
 				<div class="box boxBaize legalBox">
-					<div class="boxHead"><h2 class="label">Stockfish</h2><span class="spec">N.º 01</span></div>
+					<div class="boxHead"><h2 class="label">Stockfish</h2></div>
 					<p class="boxText">Stockfish es un motor de ajedrez libre y de código abierto, escrito por los desarrolladores de Stockfish.</p>
 					<p class="boxText">El tablero de análisis ejecuta una versión sin modificar de Stockfish 19 en tu navegador, en un Web Worker: la versión completa del paquete npm <code>stockfish</code> 19.0.1, de varios hilos donde tu navegador lo permite y de un solo hilo en los demás. Los archivos se sirven tal como los incluye el paquete, y el tablero se comunica con el motor solo enviando y leyendo texto UCI.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
-					<div class="boxHead"><h2 class="label">GNU GPL v3</h2><span class="spec">N.º 02</span></div>
+					<div class="boxHead"><h2 class="label">GNU GPL v3</h2></div>
 					<p class="boxText">Stockfish se distribuye bajo la Licencia Pública General de GNU, versión 3. El texto completo de la licencia se sirve junto al motor: <a href="/engine/Copying.txt">Copying.txt</a>.</p>
 				</div>
 				<div class="box boxMaple legalBox">
-					<div class="boxHead"><h2 class="label">Código fuente</h2><span class="spec">N.º 03</span></div>
+					<div class="boxHead"><h2 class="label">Código fuente</h2></div>
 					<p class="boxText">El código fuente de la versión que se sirve aquí es <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.1">stockfish.js v19.0.1</a>, compilado a partir de <a href="https://github.com/official-stockfish/Stockfish/tree/sf_19">Stockfish sf_19</a>.</p>
 					<p class="boxText">Los archivos del motor que se sirven en /engine/:</p>
 					<ul class="boxText">
@@ -127,11 +125,11 @@
 					</ul>
 				</div>
 				<div class="box boxBaize legalBox">
-					<div class="boxHead"><h2 class="label">El código de este sitio</h2><span class="spec">N.º 04</span></div>
+					<div class="boxHead"><h2 class="label">El código de este sitio</h2></div>
 					<p class="boxText">El resto del código de este sitio es independiente de Stockfish: carga los archivos del motor por su URL e intercambia texto UCI con ellos. No se distribuye bajo la GPL.</p>
 				</div>
 				<div class="box boxWalnut legalBox">
-					<div class="boxHead"><h2 class="label">Bibliotecas</h2><span class="spec">N.º 05</span></div>
+					<div class="boxHead"><h2 class="label">Bibliotecas</h2></div>
 					<p class="boxText">Las páginas también incluyen estas bibliotecas, cada una bajo su propia licencia:</p>
 					<ul class="boxText">
 						<li><a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD-2-Clause)</li>
@@ -139,6 +137,7 @@
 						<li><a href="https://github.com/socketio/socket.io/tree/main/packages/socket.io-client">socket.io-client</a> (MIT)</li>
 					</ul>
 					<p class="boxText">Los problemas vienen de la <a href="https://database.lichess.org/#puzzles">base de datos de problemas de Lichess</a>, publicada bajo CC0.</p>
+					<p class="boxText">La tipografía del sitio es <a href="https://www.collletttivo.it/">Ortica Linear</a>, de Collletttivo, publicada bajo la <a href="https://openfontlicense.org/">SIL Open Font License 1.1</a>.</p>
 				</div>
 			</section>
 		</div>

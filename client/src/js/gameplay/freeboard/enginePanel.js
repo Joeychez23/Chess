@@ -54,6 +54,15 @@ function panelView(update, fen, t) {
 }
 
 /**
+ * @description The engine's line in the phone's peek sheet (movelist/peekSheet.js setText)
+ * @param  {[object]} view [panelView's]
+ * @return {[object]} { title: the score, detail: the best line's moves, "" when the score place holds a sentence }
+ */
+function peekLine(view) {
+	return { title: view.score, detail: view.message ? "" : view.lines[0]?.moves ?? "" };
+}
+
+/**
  * @description What a new position on the board does
  * @param  {[object]} line [freeboard/line.js]
  * @param  {[boolean]} on [the engine wasn't stopped]
@@ -73,9 +82,9 @@ function lineStep(line, on) {
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
  * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines }, doc, t }:
- * limit is the Max depth slider, its value a depth]
+ * limit is the Max depth slider, its value a depth; onPeek(text): the score & best line for the peek sheet, { title, detail }]
  */
-function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t }) {
+function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t, onPeek = () => { } }) {
 	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
 	let thinking = false; // THE TOGGLE SAYS STOP
 	let failed = false;
@@ -106,6 +115,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		thinking = view.thinking;
 		showLocalEval(view.chance);
 		setArrow(view.arrow);
+		onPeek(peekLine(view));
 	}
 
 	function show(update) {
@@ -139,6 +149,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			els.toggle.textContent = t("Stop");
 			thinking = true;
 		}
+		onPeek({ title: els.score.textContent, detail: "" });
 		els.depth.textContent = "";
 		els.meter.hidden = true;
 		showLocalEval(null);
@@ -150,7 +161,10 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			on = false;
 			engine.stop();
 			els.toggle.textContent = t("Go"); // A STOP WHILE IT LOADS SENDS NO UPDATE
-			if (loading) { els.score.textContent = ""; } // STILL LOADING: A LATER GO SAYS SO AGAIN
+			if (loading) { // STILL LOADING: A LATER GO SAYS SO AGAIN
+				els.score.textContent = "";
+				onPeek({ title: "", detail: "" });
+			}
 			thinking = false;
 			return;
 		}
@@ -181,6 +195,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	const { t } = require("../../i18n/index.js");
 	const { currentLine, onLineChange, playLineMove } = require("./index.js");
 	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
+	const { peekSheet } = require("../movelist/peekSheet.js"); // THE PHONE'S PEEK SHEET
 	useLocalEval();
 	const limit = document.getElementById("engineLimit");
 	const row = document.getElementById("engineLimitRow");
@@ -203,6 +218,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	});
 	createEnginePanel({
 		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document,
+		onPeek: function (text) { peekSheet().setText({ title: text.title || t("Analysis"), detail: text.detail }); }, // AN EMPTY TITLE WOULD LEAVE THE TOGGLE NAMELESS
 		hideBar: function () { hideEvalBar(true); },
 		els: {
 			score: document.getElementById("engineScore"),
@@ -215,4 +231,4 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	});
 }
 
-module.exports = { panelView, lineStep, createEnginePanel, startEnginePanel };
+module.exports = { panelView, peekLine, lineStep, createEnginePanel, startEnginePanel };

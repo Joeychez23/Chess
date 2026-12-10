@@ -48,7 +48,7 @@ test("the thinking dots only move when motion is allowed", () => {
 test("the menu's colours are the theme's", () => {
 	const mine = css.slice(css.indexOf("/* Play Against"), css.indexOf("/* The Engine (gameplay/freeboard/enginePanel.js)"));
 	assert.ok(mine.length > 200);
-	assert.doesNotMatch(mine, /#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+	assert.doesNotMatch(mine.replace(/rgba\(0, 0, 0, [\d.]+\)/g, ""), /#[0-9a-fA-F]{3,8}\b|rgba?\(/); // BLACK AT AN ALPHA IS THE WELL'S
 });
 
 test("the pick is never saved: every visit starts on Off", () => {
@@ -75,7 +75,8 @@ test("every bot line has a Spanish text", () => {
 test("a bot that couldn't move or is waiting on its turn gets a button that makes it move", () => {
 	assert.match(html, /<button id="analysisBotMove" type="button" hidden><\/button>/);
 	assert.match(page, /botMoveBtn\.addEventListener\("click", botMoveNow\)/);
-	assert.match(page, /botMoveBtn\.hidden = kind != "failed" && kind != "waiting";/);
+	assert.match(page, /const act = botAct\(\{ kind \}, t\);/); // board.js botAct: A BUTTON ONLY WHEN THE BOT FAILED OR WAITS
+	assert.match(page, /botMoveBtn\.hidden = !act;/);
 	assert.match(rule("#analysisBotMove"), /min-height: 44px;/);
 	assert.match(css, /#analysisBotMove\[hidden\] \{ display: none; \}/);
 });

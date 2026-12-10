@@ -19,7 +19,8 @@ const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE
 const { rememberOpen } = require("../movelist/folds.js"); // THE LOAD FOLD REMEMBERS OPEN OR CLOSED
 const { startSteps, setLine, onStep } = require("../replay/index.js"); // THE STEPPER: BAR, KEYS & MOVE LIST CLICKS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { createFreeBoard, botNoteText } = require("./board.js");
+const { createFreeBoard, botNoteText, botAct } = require("./board.js");
+const { peekSheet } = require("../movelist/peekSheet.js"); // A PHONE'S PEEK SHOWS THE BOT'S BUTTON TOO: IT'S IN THE CLOSED SHEET
 
 const panel = document.getElementById("analysisPanel"); // IN THE MOVE LIST PANEL, ABOVE THE ROWS
 const loadBox = document.getElementById("analysisLoadBox"); // THE FOLD AT THE PANEL'S FOOT AROUND THE LOAD FORM
@@ -74,8 +75,11 @@ function onBot({ kind }) {
 	botNote.textContent = botNoteText({ kind, name: botNames[botSelect.value] || null }, t);
 	botNote.classList.toggle("busy", kind == "thinking");
 	botNote.classList.toggle("failed", kind == "failed");
-	botMoveBtn.hidden = kind != "failed" && kind != "waiting";
-	botMoveBtn.textContent = kind == "failed" ? t("Try again") : t("Move now"); // NOT "Move": THAT TEXT IS THE NOUN (es "Jugada")
+	const act = botAct({ kind }, t); // "Try again" OR "Move now" (board.js), NULL: NO BUTTON
+	botMoveBtn.hidden = !act;
+	if (act) { botMoveBtn.textContent = act.label; }
+	peekSheet().setAct(act); // A PHONE'S PEEK SHOWS IT TOO: THE BUTTON ITSELF IS IN THE CLOSED SHEET
+	if (kind == "failed") { peekSheet().say(botNote.textContent); } // THE NOTE IS HIDDEN IN THE CLOSED SHEET
 	if (kind != "thinking") { return; }
 	const dots = document.createElement("span");
 	dots.className = "dots";

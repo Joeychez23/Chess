@@ -13,11 +13,16 @@
 
 import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
+import "../../../css/peekSheet.css"; // A GAME'S MOVES AS A SHEET THAT PEEKS AT THE BOTTOM WHEN THE PANEL HAS NO ROOM, AFTER panel.css SO IT WINS
+import "../../../css/boardLeft.css"; // 2D, LANDSCAPE: THE BOARD ON THE LEFT & THE PANEL THAT HOLDS WHAT SAT AROUND IT (body.boardLeft), BEFORE nav.css, WINS ON SPECIFICITY (body.boardLeft & ids)
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
+if (!window.location.pathname.startsWith("/replay/")) { document.body.classList.add("panelPeek", "peekMoves"); } // A GAME (NOT THE REPLAY, ITS BAR & REVIEW): ITS MOVES ARE THE PEEK SHEET (css/peekSheet.css), SET BEFORE THE FIRST LAYOUT. peekMoves: THE LATEST MOVE PEEKS (movelist renderRows)
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
+require("../../gameplay/movelist/peekSheet.js").addPeekListeners(require("../../gameplay/three/constants.js").DRAG_HOLD_MS); // THE PEEK'S TOGGLE, ITS DRAG (HELD AS LONG AS A PIECE BEFORE IT DRAGS), ITS BUTTON & ESCAPE (play.html #panelPeek)
+require("../../gameplay/movelist/peekSheet.js").peekSheet().setText({ title: t("Moves"), detail: "" }); // BEFORE THE FIRST MOVE: THE TOGGLE IS NAMED FROM THE START
 const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
 const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:gameId: STEPS THROUGH THE FINISHED GAME
 const { startWatch } = require("../../gameplay/watch/index.js"); // /watch/:gameId: FOLLOWS SOMEONE ELSE'S FRIEND GAME
@@ -30,6 +35,7 @@ const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS ME
 const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
 const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
 const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
+const { showPlayers } = require("../../gameplay/movelist/players.js"); // BOARD ON THE LEFT: THE SIDE PANEL'S PLAYER ROWS (THE BOT NAMES ITS OWN, bots/say.js)
 const { InternalAuth } = require("../../auth/index.js");
 const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
 const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
@@ -81,6 +87,8 @@ window.addEventListener("load", async function () {
 		if (response?.status != 200) { return gameNotFound(sessionUser, watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
 		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; friendName = response.opponent_name; } // innerText, THE NAME IS NEVER READ AS HTML
+		if (watching) { showPlayers({ white: response.white_name, black: response.black_name }); }
+		else if (!response.ai) { showPlayers({ opponent: response.opponent_name }); } // NO NAME YET: THE ROW SAYS ITS COLOUR
 		if (!response.ai && !watching) { showRatings(gameId); } // NOT AWAITED, THE GAME DOESN'T WAIT FOR IT
 		// ONLY THE SERVER'S chat: true (A FRIEND CHESS GAME, CHAT SWITCHED ON). NEVER A SPECTATOR OR A REPLAY
 		if (chatStarts(response, watching, replay)) { chatGame = { gameId, playerColor: response.player_color, opponentName: response.opponent_name }; }

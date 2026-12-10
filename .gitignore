@@ -2,6 +2,7 @@
 node_modules
 dist
 *.txt
+!client/src/fonts/ortica/OFL.txt
 workbench
 images
 !client/src/js/gameplay/images/

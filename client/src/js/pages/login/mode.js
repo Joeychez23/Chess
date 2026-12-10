@@ -6,7 +6,7 @@
  */
 
 const PATHS = { signin: "/login", signup: "/signup" };
-const TITLES = { signin: "Sign in", signup: "Create account", forgot: "Reset password" }; // ENGLISH KEYS, CALLERS PASS THEM THROUGH t()
+const TITLES = { signin: "Sign In", signup: "Create Account", forgot: "Reset Password" }; // ENGLISH KEYS, CALLERS PASS THEM THROUGH t()
 
 /**
  * @description The mode a path opens in

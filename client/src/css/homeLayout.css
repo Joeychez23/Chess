@@ -2,38 +2,78 @@
 /* Home Layout (after home.css): the head, the grid of boxes & what's new inside them */
 /* ---------------------------------------------------------------- */
 
-/* THE HEAD: ONE LINE OF TYPE, NO PICTURE. THE BOARD MOVED INTO PLAY THE AI, WHERE IT SHOWS YOUR GAME */
+/* THE HEAD: ONE LINE, BASELINE-ALIGNED & WRAPPING. THE GREETING & THE LEAD ON THE LEFT; THE RATING, A GOLD DIAMOND & WHO IS
+   SIGNED IN ON THE RIGHT; A GOLD RULE UNDER THEM. THE GUEST HOME'S .heroText TAKES THE GREETING'S PLACE */
 .homeHead {
-	display: grid;
-	gap: 12px 40px;
-	padding: 8px 0 36px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 10px 32px;
+	margin-bottom: 20px;
+	padding: 0 0 14px;
+	border-bottom: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.homeGreet,
+.homeHead .heroText {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px 18px;
 }
 
 .homeHead .title {
-	font-size: clamp(48px, 6vw, 88px);
+	font-size: clamp(30px, 2.8vw, 38px);
+	line-height: 1;
+}
+
+.homeHead .title em { /* THE NAME: UPRIGHT, THE GREETING'S WEIGHT, IN GOLD */
+	font-style: normal;
+	color: var(--gold);
 }
 
 .homeHead .lead {
-	max-width: 40ch;
+	max-width: none;
+	font-size: 16.5px;
+	font-stretch: 100%;
+	font-weight: 400;
+	line-height: 1.3;
+	color: color-mix(in srgb, var(--maple) 82%, var(--baize));
 }
 
 .homeFacts {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px 24px;
+	align-items: center;
+	gap: 6px 14px;
 }
 
-@media (min-width: 900px) {
-	.homeHead {
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: end;
-	}
-	.homeFacts {
-		flex-direction: column;
-		align-items: flex-end;
-		text-align: right;
-		padding-bottom: 6px;
-	}
+#playerRating {
+	font-size: 14.5px;
+	color: var(--maple);
+	white-space: nowrap;
+}
+
+#playerRating .num { /* index.js PUTS A REAL SPACE BEFORE IT */
+	font-size: 19px;
+	font-weight: 600;
+	color: var(--maple-2);
+}
+
+.homeFacts .dia {
+	width: 7px;
+	height: 7px;
+	color: var(--gold);
+}
+
+#playerRating[hidden] + .dia { /* NO RATING YET: NOTHING TO SET APART */
+	display: none;
+}
+
+#signedInAs {
+	overflow-wrap: anywhere;
 }
 
 /* THE GRID: ONE COLUMN (HOME'S ORDER IS SET IN openGames.css; GUEST'S IS DOM ORDER).
@@ -153,20 +193,23 @@
 	gap: 10px;
 }
 
-.clockGrid .btn {
+.clockGrid .btn { /* THE CLOCK IN --font-mono OVER ITS NAME IN --font-label (BOTH ORTICA) */
 	flex-direction: column;
 	gap: 2px;
-	min-height: 56px;
-	padding: 0 10px;
+	min-height: 58px;
+	padding: 0 6px 3px;
+	font-family: var(--font-mono);
+	font-size: 17px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
 }
 
 .clockGrid .btn small {
-	font-family: var(--font-mono);
-	font-size: 11px;
-	font-weight: 400;
-	letter-spacing: 0.02em;
-	text-transform: none;
-	opacity: 0.8;
+	font-family: var(--font-label);
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1;
 }
 
 .clockGrid .btn:last-child {
@@ -231,13 +274,9 @@
 	align-items: center;
 	gap: 8px;
 	min-height: 44px;
-	font-family: var(--font-label);
-	font-size: 12px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
-	color: var(--maple);
+	font-size: 14.5px;
+	font-weight: 600;
+	color: inherit;
 	cursor: pointer;
 	list-style: none;
 }
@@ -275,22 +314,6 @@
 	padding-top: 4px;
 }
 
-.boxFoot .btn {
-	min-height: 48px;
-	padding: 0 16px;
-}
-
-.boxMaple .btnLine {
-	border-color: color-mix(in srgb, var(--walnut) 40%, transparent);
-	color: var(--walnut);
-}
-
-@media (hover: hover) {
-	.boxMaple .btnLine:hover { /* home.css'S .btnLine:hover IS MAPLE, WHICH DOESN'T SHOW ON A MAPLE BOX */
-		border-color: var(--walnut);
-		background-color: color-mix(in srgb, var(--walnut) 8%, transparent);
-	}
-}
 
 /* FRIENDS: ONE LINE PER PERSON, THE NAME LINKS TO THEIR PROFILE, ONE MAIN BUTTON */
 .railList {
@@ -307,7 +330,7 @@
 }
 
 .railList li + li {
-	border-top: 1px solid var(--line);
+	border-top: 1px solid var(--rule, var(--line));
 }
 
 .railList .who {
@@ -328,19 +351,15 @@
 	align-items: center;
 	min-height: 44px;
 	margin-block: -13px; /* A 44px TARGET THAT DOESN'T MAKE THE 52px ROW TALLER */
-	color: var(--maple);
+	color: inherit;
 	text-decoration: none;
-	font-family: var(--font-label);
-	font-size: 13px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
+	font-size: 15px;
+	font-weight: 600;
 }
 
 .railList .btn {
-	min-height: 40px;
-	padding: 0 14px;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px 3px;
 }
 
 .dot { /* ONLINE: A GOLD DOT; OFFLINE: AN EMPTY RING */
@@ -455,12 +474,7 @@
 	min-width: 0;
 }
 
-.puzzlePickName {
-	font-family: var(--font-label);
-	font-size: 11px;
-	font-stretch: 112%;
-	font-weight: 700;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--maple); /* MUTED IS 4.3:1 ON THE BAIZE (home.css'S .boxBaize .spec) */
+.puzzlePickName { /* THE CAPTION OVER ITS WELL */
+	font-size: 13.5px;
+	font-weight: 600;
 }

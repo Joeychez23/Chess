@@ -62,7 +62,7 @@ test("the menu button sits top left, 44px, under the notch", () => {
 	assert.match(btn, /left:\s*calc\(env\(safe-area-inset-left, 0px\) \+ var\(--menu-btn-left\)\)/);
 	assert.match(btn, /width:\s*44px/);
 	assert.match(btn, /height:\s*44px/);
-	assert.match(btn, /border-radius:\s*12px/);
+	assert.match(btn, /border-radius:\s*var\(--r\)/);
 	assert.match(btn, /color-mix\(in srgb, var\(--gold\) 45%, transparent\)/); // THE GOLD EDGE STAYS
 	assert.doesNotMatch(btn, /(^|[\s;-])right:/);
 	assert.match(nav, /--menu-btn-top:\s*6px;/);
@@ -145,8 +145,8 @@ test("tabs show only in tabs mode, and the phone's groups are two to a row", () 
 	assert.ok(tabRules.some((r) => /display:\s*flex/.test(r.body)), "shown in tabs mode");
 	const tab = body(navRules, `${BOARD} #menuContainer #menuTabs [role="tab"]`);
 	assert.match(tab, /min-height:\s*var\(--menu-tabs\)/);
-	assert.match(tab, /font-size:\s*12px/);
-	assert.match(tab, /text-transform:\s*uppercase/);
+	assert.match(tab, /font-size:\s*14\.5px/);
+	assert.doesNotMatch(tab, /text-transform/);
 	assert.match(tab, /color:\s*var\(--maple\)/);
 	const on = body(navRules, `${BOARD} #menuContainer #menuTabs [role="tab"][aria-selected="true"]`);
 	assert.ok(Number(on.match(/font-weight:\s*(\d+)/)[1]) > Number(tab.match(/font-weight:\s*(\d+)/)[1]), "the selected tab is heavier");
@@ -175,23 +175,23 @@ test("the wide menu is four columns with the legal links and keys at its foot", 
 	assert.ok(keys.length > 0 && keys.every((r) => /\(hover: hover\) and \(pointer: fine\)/.test(r.media)), "the keys show only with a mouse");
 });
 
-test("group names, the state word and the cream and outlined buttons", () => {
+test("group names, the state word, the cream key and the quiet keys", () => {
 	const name = body(navRules, `${BOARD} #menuContainer #menuButtonList li.menuGroupName`);
-	assert.match(name, /font-size:\s*11px/);
-	assert.match(name, /letter-spacing:\s*0\.08em/);
-	assert.match(name, /text-transform:\s*uppercase/);
+	assert.match(name, /font-family:\s*var\(--font-title\)/);
+	assert.match(name, /font-size:\s*24px/);
+	assert.doesNotMatch(name, /text-transform|letter-spacing/);
 	assert.match(name, /color:\s*var\(--maple\)/);
-	assert.match(name, /border-bottom:\s*1px solid var\(--line\)/);
+	assert.match(name, /border-bottom:\s*1px solid color-mix\(in srgb, var\(--gold\) 55%, transparent\)/);
 	const state = body(navRules, "#menuContainer .menuButton .menuState");
 	assert.match(state, /margin-left:\s*auto/);
-	assert.match(state, /font-family:\s*var\(--font-mono\)/);
-	assert.match(state, /font-size:\s*11px/);
+	assert.match(state, /font-family:\s*var\(--font-label\)/); // A WORD, NOT A NUMBER
+	assert.match(state, /font-size:\s*13\.5px/);
 	assert.match(state, /color:\s*var\(--gold\)/);
 	const resume = body(navRules, `${BOARD} #menuContainer #optResume`);
 	assert.match(resume, /background-color:\s*var\(--maple\)/);
 	assert.match(resume, /color:\s*var\(--walnut\)/);
 	const line = body(navRules, `${BOARD} #menuContainer #optReview`);
-	assert.match(line, /border:\s*1px solid color-mix\(in srgb, var\(--gold\) 35%, transparent\)/);
+	assert.match(line, /box-shadow:\s*inset 0 0 0 1px color-mix\(in srgb, var\(--maple\) 42%, transparent\)/); // A QUIET KEY
 	assert.match(line, /background-color:\s*color-mix\(in srgb, var\(--walnut\) 70%, transparent\)/);
 });
 

@@ -43,4 +43,4 @@ function createChatLimits(now = Date.now) {
 	return { check, players };
 }
 
-module.exports = { createChatLimits };
+module.exports = { createChatLimits, GAP_MS, WINDOW, REPEAT_MS }; // THE CLIENT HOLDS SEND BY THE SAME LIMITS (client gameplay/chat/rules.js sendWait, ITS TESTS CHECK THEY MATCH)

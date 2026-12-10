@@ -90,9 +90,10 @@ test("the board's bar shares the site bar's look", () => {
 
 test("no page-kind rule learned about the board's bar", () => {
 	const count = (text) => navRules.flatMap(selectors).filter((s) => s.includes(text)).length;
-	assert.equal(count("body:has(.siteBar)"), 26, "the site pages' rules, as before the board's bar");
-	// 54 BEFORE THE BOARD'S BAR, MINUS THE TAB BAR TUCKED INSIDE THE MENU, PLUS THE ACCOUNT GROUP TOPPING ITS COLUMN WHEN GO TO IS EMPTY
-	assert.equal(count("body:not(:has(.siteBar))"), 54, "the board pages' rules");
+	assert.equal(count("body:has(.siteBar)"), 27, "the site pages' rules: 26 from before the board's bar & the sidebar menu's sentence-case items");
+	// 54 BEFORE THE BOARD'S BAR, MINUS THE TAB BAR TUCKED INSIDE THE MENU, PLUS THE ACCOUNT GROUP TOPPING ITS COLUMN WHEN GO TO IS EMPTY,
+	// PLUS THE PRESSED KEYS: AN ITEM'S EDGE, ITS 2PX SINK & RESUME'S CREAM EDGE, PLUS THE TIGHTER KEYS & GAP FROM 700 TO 799PX (ORTICA RUNS WIDE)
+	assert.equal(count("body:not(:has(.siteBar))"), 59, "the board pages' rules");
 	assert.deepEqual(navRules.flatMap(selectors).filter((s) => s.includes(".siteBar)") && s.includes(".boardBar")), []);
 });
 
@@ -136,7 +137,7 @@ test("the 3D view has no bar", () => {
 
 test("the Back button is a 44px target that hides and dims", () => {
 	const back = body(navRules, "#siteBack");
-	for (const rule of [/width:\s*44px/, /height:\s*44px/, /flex:\s*none/, /border:\s*none/, /border-radius:\s*12px/, /background-color:\s*var\(--walnut-2\)/, /color:\s*var\(--maple\)/]) {
+	for (const rule of [/width:\s*44px/, /height:\s*44px/, /flex:\s*none/, /border:\s*none/, /border-radius:\s*var\(--r\)/, /background-color:\s*var\(--walnut-2\)/, /color:\s*var\(--maple\)/]) {
 		assert.match(back, rule);
 	}
 	const svg = body(navRules, "#siteBack svg");
@@ -184,7 +185,7 @@ test("no hex colours in the new rules", () => {
 	assert.deepEqual(fresh.filter((r) => /#[0-9a-f]{3,8}\b/i.test(r.body)).map((r) => r.selector), []);
 });
 
-test("a link's inner words keep the link's font on the board pages, where every element is given the serif", () => {
+test("a link's inner words keep the link's font on the board pages, where style.css's * gives every element the label face", () => {
 	const found = find(navRules, "body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span");
 	assert.equal(found.length, 1);
 	assert.match(found[0].body, /font-family:\s*inherit/);

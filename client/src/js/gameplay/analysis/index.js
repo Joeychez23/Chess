@@ -270,16 +270,17 @@ export function evalState() {
 /**
  * @description Puts the bar beside the board, renderBoard() calls this every frame so it only does the work when something changed.
  * White's share fills from White's side of the board: the bottom, or the top when black is at the bottom
- * @param  {[number]} xBoardStart [left of the board image]
+ * @param  {[number]} xBoardStart [left of the board image: the bar sits on its left, a wide screen's trays further out (draw/taken.js)]
  * @param  {[number]} yBoardStart [top of the board image]
  * @param  {[number]} boardHeight [height of the board image]
+ * @param  {[number]} [left] [the bar's left, over the computed one: the board on the left puts it on the board's right (layout/boardLeft.js)]
  */
-export function placeEvalBar(xBoardStart, yBoardStart, boardHeight) {
-	const place = `${xBoardStart},${yBoardStart},${boardHeight},${game.viewColor}`;
+export function placeEvalBar(xBoardStart, yBoardStart, boardHeight, left) {
+	const place = `${xBoardStart},${yBoardStart},${boardHeight},${game.viewColor},${left}`;
 	if (place == barPlacedFor) { return; }
 	barPlacedFor = place;
 	evalBar.classList.toggle("flipped", game.viewColor == 'b');
-	evalBar.style.left = `${Math.max(xBoardStart - EVAL_BAR_ROOM, 2)}px`;
+	evalBar.style.left = `${left ?? Math.max(xBoardStart - EVAL_BAR_ROOM, 2)}px`; // THE BOARD ON THE LEFT PUTS IT ON THE BOARD'S RIGHT (layout/boardLeft.js)
 	evalBar.style.top = `${yBoardStart}px`;
 	evalBar.style.height = `${boardHeight}px`;
 }

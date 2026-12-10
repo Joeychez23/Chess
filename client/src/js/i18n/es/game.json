@@ -198,6 +198,7 @@
 	"{name} only takes quick messages": "{name} solo acepta mensajes rápidos",
 	"Chat couldn't be loaded": "No se pudo cargar el chat",
 	"You": "Tú",
+	"No messages yet": "Aún no hay mensajes",
 	"Report this message from {name}": "Denunciar este mensaje de {name}",
 	"Chat, {count} unread": {
 		"one": "Chat, {count} sin leer",
@@ -334,5 +335,10 @@
 	"Effects": "Efectos",
 	"Badges": "Insignias",
 	"2D": "2D",
-	"3D": "3D"
+	"3D": "3D",
+	"{count} pieces taken": {
+		"one": "{count} pieza capturada",
+		"other": "{count} piezas capturadas"
+	},
+	"ahead by {lead}": "con {lead} de ventaja"
 }

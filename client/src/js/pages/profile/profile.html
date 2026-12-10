@@ -11,9 +11,6 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /> <!-- HOME SCREEN APP: THE PAGE DRAWS UNDER THE STATUS BAR (ITS TOP PADS BY env(safe-area-inset-top)), NOT AN OPAQUE STRIP -->
 	<meta name="theme-color" content="#0c2a1f" />
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&display=swap">
 	<title>Profile // Chess</title>
 	<style> /* IN THE PAGE, NOT home.css: IT'S NEEDED FOR THE FIRST PAINT, THE CSS FILES ARE ADDED BY THE BUNDLE AFTER THAT */
 		@view-transition { navigation: auto; } /* HOME & A GAME FADE INTO THIS PAGE THE SAME WAY */
@@ -87,7 +84,7 @@
 				<p class="recordFoot">Only friend games move the rating.</p>
 			</div>
 			<div class="box boxBaize" id="historyBox">
-				<div class="boxHead"><h2 class="label">Rating history</h2><span class="boxAside" id="chartRange"></span></div>
+				<div class="boxHead"><h2 class="label">Rating History</h2><span class="boxAside" id="chartRange"></span></div>
 				<div class="ratingChart" id="ratingChart" role="img" aria-label="No rated games yet" hidden> <!-- THE LINE IS SVG, THE WORDS ARE HTML SO THEY NEVER STRETCH WITH THE BOX -->
 					<svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
 						<polygon id="ratingWash" points=""></polygon>
@@ -101,7 +98,7 @@
 				<p id="chartText" hidden>No rated games yet</p>
 			</div>
 			<div class="box boxWalnut" id="recentBox">
-				<div class="boxHead"><h2 class="label">Recent games</h2><ol class="formStrip" id="formStrip" role="img" hidden></ol></div>
+				<div class="boxHead"><h2 class="label">Recent Games</h2><ol class="formStrip" id="formStrip" role="img" hidden></ol></div>
 				<p id="noRecent">Loading...</p>
 				<ul id="recentList" class="gameRows" aria-label="Last 20 finished games"></ul>
 				<button class="btn btnLine" id="moreGames" type="button" aria-controls="recentList" aria-expanded="false" hidden></button> <!-- "SHOW ALL 20" / "SHOW FEWER", WRITTEN BY listRecentGames -->

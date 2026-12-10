@@ -59,6 +59,17 @@ function botNoteText({ kind, name }, t) {
 	return t("{name} replies to each move you make.", { name });
 }
 
+/**
+ * @description The bot's button in the phone's peek sheet (movelist/peekSheet.js setAct): shown as the page's #analysisBotMove is
+ * @param  {[object]} state [{ kind }: as botNoteText's]
+ * @param  {[function]} t [i18n]
+ * @return {[object]} { label, target: "analysisBotMove" }, null: no button
+ */
+function botAct({ kind }, t) {
+	if (kind != "failed" && kind != "waiting") { return null; }
+	return { label: kind == "failed" ? t("Try again") : t("Move now"), target: "analysisBotMove" };
+}
+
 /* ---------------------------------------------------------------- */
 // Board
 /* ---------------------------------------------------------------- */
@@ -308,4 +319,4 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	};
 }
 
-module.exports = { LOAD_MESSAGES, openableGame, analysisLink, botNoteText, createFreeBoard };
+module.exports = { LOAD_MESSAGES, openableGame, analysisLink, botNoteText, botAct, createFreeBoard };

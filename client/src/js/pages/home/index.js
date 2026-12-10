@@ -46,9 +46,9 @@ export const CHESS_URL = "/api/chess"; // Chess routes live on the Express serve
 export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
 const RECENT_SHOWN = 5; // Recent games shown before "All recent games"
 
-const signedInAs = document.getElementById("signedInAs"); // "Signed in // email"
+const signedInAs = document.getElementById("signedInAs"); // "Signed in as email"
 const welcome = document.getElementById("welcome"); // "Welcome back, username"
-const playerRating = document.getElementById("playerRating"); // "Rating // 1520?", friend games change it
+const playerRating = document.getElementById("playerRating"); // "Rating 1520?", friend games change it
 const soloBox = document.getElementById("soloBox"); // Play the AI
 const optNewSoloBtn = document.getElementById("optNewSolo"); // Play the AI: Play AI, or New game while an AI game is open
 const aiLevelSelect = document.getElementById("aiLevel"); // Above Play AI, filled from the server's levels
@@ -114,8 +114,8 @@ async function startHome() {
 	if (!sessionUser) { return auth.login(); } // The server only sends Home to signed in players, this catches a session that ended since
 	PLAYER_ID = sessionUser.userId.split("auth0|")[1];
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
-	if (name) { welcome.innerText = t("Welcome back, {name}", { name }); }
-	if (sessionUser.email) { signedInAs.innerText = t("Signed in // {email}", { email: sessionUser.email }); }
+	if (name) { setWelcome(name); }
+	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 	fillSiteBar(sessionUser); // Until a username is picked the item goes to /settings
 	const levelsLoaded = loadLevels(CHESS_URL, aiLevelSelect);
 	const homeDrawn = refreshHome(true);
@@ -208,12 +208,26 @@ function holdPageHeight() {
 }
 
 /**
- * @description Shows the player's rating under the welcome, with a ? while it's provisional (their first 10 rated games)
+ * @description The welcome with the player's name upright in gold: "Welcome back, <em>Ana</em>", in the page's language
+ * @param  {[string]} name [the username, set as text: never HTML]
+ */
+function setWelcome(name) {
+	const [before, after] = t("Welcome back, {name}").split("{name}");
+	const em = document.createElement("em");
+	em.textContent = name;
+	welcome.replaceChildren(before, em, after ?? "");
+}
+
+/**
+ * @description Shows the player's rating beside the welcome, with a ? while it's provisional (their first 10 rated games)
  * @param  {[object]} rating [{ rating, provisional, rated_games } from GET /user/:userId, left out = nothing shown]
  */
 function showRating(rating) {
 	if (!rating) { return; }
-	playerRating.innerText = t("Rating // {rating}", { rating: `${rating.rating}${rating.provisional ? "?" : ""}` });
+	const value = document.createElement("span");
+	value.className = "num";
+	value.textContent = `${rating.rating}${rating.provisional ? "?" : ""}`;
+	playerRating.replaceChildren(t("Rating"), " ", value);
 	playerRating.title = rating.provisional
 		? t("Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't", { games: rating.rated_games })
 		: t("Friend games change it, AI games don't");
