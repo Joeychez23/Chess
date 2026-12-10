@@ -221,6 +221,7 @@
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
+		<div id="panelSteps" data-slot="steps"></div> <!-- /analysis IN THE BOARD-ON-THE-LEFT LAYOUT: #replayBar DOCKS HERE, UNDER THE MOVES (gameplay/layout/dock.js). EMPTY EVERYWHERE ELSE -->
 		<button id="chatStrip" type="button" hidden><span id="chatStripCount" class="srOnly"></span><span id="chatStripName"></span><span id="chatStripText"></span></button> <!-- ON THE MOVES TAB: THE OPPONENT'S NEWEST UNREAD MESSAGE, OPENS THE CHAT (gameplay/chat/index.js) -->
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">
