@@ -1,6 +1,6 @@
 /*
  *  peekSheet.css  --  chess frontend
- *	The Side Panel as a Peek Sheet (phones, /puzzles & /analysis): docked above the tab bar, one line & the main button showing,
+ *	The Side Panel as a Peek Sheet (phones: a game, /puzzles, /analysis & /replay): docked above the tab bar, one line & the main button showing,
  *	a tap opens it over the board (gameplay/movelist/peekSheet.js). Loaded after style.css & panel.css
  *
  */
@@ -17,7 +17,7 @@ body:has(.boardBar) {
 }
 
 @media (max-width: 799px) and (orientation: portrait) { /* LANDSCAPE PHONES UNDER 800PX KEEP THE PANEL: THE PEEK WOULD HALVE THE BOARD */
-	body.panelPeek:has(.boardBar) { /* body.panelPeek: /puzzles & /analysis */
+	body.panelPeek:has(.boardBar) { /* body.panelPeek: EVERY BOARD PAGE (pages/play/index.js) */
 		--panel-peek: 96px;
 	}
 }
@@ -75,7 +75,12 @@ body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTO
 	}
 }
 
-body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK */
+body:not(.boardLeft) #moveList.peek > #reviewBox,
+body:not(.boardLeft) #moveList.peek > #replayAnalyze { /* A REPLAY'S OPEN SHEET ON A PHONE: THE REVIEW & THE LINK FIRST, BEFORE A GAME'S TABS (panel.css order: -1, EARLIER IN THE MARKUP WINS THE TIE). THE SHEET LAYOUT (480-799PX) KEEPS boardLeft.css'S ORDER: THE TOP PLAYER'S ROW & THE OPENING, THEN THE REVIEW */
+	order: -1;
+}
+
+body.panelPeek #replayBar { /* style.css'S OWN bottom, LIFTED OVER THE PEEK. THE STEP KEYS STAY HERE WHILE THE SHEET IS OPEN, UNDER IT: ONLY layout/dock.js COULD MOVE THEM IN */
 	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + var(--panel-peek, 0px));
 }
 

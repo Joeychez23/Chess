@@ -68,7 +68,7 @@ function sheetBoard(left, top, cw, ch) {
  * @param  {[number]} cw [the usable area's width]
  * @param  {[number]} ch [the usable area's height, the peek sheet's room NOT taken off]
  * @param  {[boolean]} is3D [the 3D board is on]
- * @param  {[boolean]} canPeek [the page has the peek sheet (body.panelPeek: /puzzles & /analysis)]
+ * @param  {[boolean]} canPeek [the page has the peek sheet (body.panelPeek: /puzzles, /analysis, a game & a replay)]
  * @return {[string]} "classic", "left" or "sheet"
  */
 function boardMode(cw, ch, is3D, canPeek) {

@@ -17,7 +17,7 @@ const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHAR
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
-const { peekSheet, peekWanted, relayout, movesPeek } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET ON /puzzles & /analysis, & WHEN THE CSS WANTS IT
+const { peekSheet, peekWanted, relayout, movesPeek } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET (body.panelPeek: /puzzles, /analysis, A GAME & A REPLAY), & WHEN THE CSS WANTS IT
 const { TWO_COLUMNS } = require("../layout/boardLeft.js"); // THE PANEL WIDTH FROM WHICH THE BOARD-ON-THE-LEFT PANEL HAS TWO COLUMNS
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
 const { itemForKey, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ARROW KEYS, THE ROWS MOVE THE SAME WAY. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
@@ -59,7 +59,7 @@ let inMenu = false; // THE PANEL IS THE BOARD MENU'S FIRST TAB (setInMenu, gamep
 let hiddenBeforeMenu = true; // THE PANEL'S hidden BEFORE IT WENT INTO THE MENU, PUT BACK WHEN IT LEAVES
 let outOfRoom = false; // THE LAST PLACING FOUND NO ROOM & HID THE PANEL (panelOutOfRoom)
 let leftPlaced = false; // THE PANEL HOLDS THE BOARD ON THE LEFT'S RECT (placeMoveList), ITS LEAVING CLEARS THE HEIGHT & TWO COLUMNS
-let standInFor = null; // THE WINDOW SIZE ("w,h") WHERE /puzzles OR /analysis FOUND NO ROOM & THE PEEK SHEET STANDS IN (body.peekFallback)
+let standInFor = null; // THE WINDOW SIZE ("w,h") WHERE A body.panelPeek PAGE FOUND NO ROOM & THE PEEK SHEET STANDS IN (body.peekFallback)
 let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
 let labels = []; // THE GAME REVIEW'S LABEL FOR EACH MOVE (setMoveLabels), labels[ply - 1], [] = NO REVIEW
 
@@ -230,7 +230,7 @@ function handleMoveListToggle(e) {
  */
 function handlePanelKey(e) {
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
-	if (e.target.closest?.("#replayBar")) { return; } // THE STEP BAR DOCKED IN THE PANEL (/analysis, layout/dock.js #panelSteps): ITS KEYS ARE THE REPLAY'S (replay/index.js)
+	if (e.target.closest?.("#replayBar")) { return; } // THE STEP BAR DOCKED IN THE PANEL (/analysis & A REPLAY, layout/dock.js #panelSteps): ITS KEYS ARE THE REPLAY'S (replay/index.js)
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return; } // THE CLOSED SHEET'S ROWS ARE HIDDEN: THE KEYS ARE THE PAGE'S, ESCAPE THE MENU'S
 	const key = arrowKey(e); // W, A, S & D ARE THE ARROWS
 	if ((key == "ArrowLeft" || key == "ArrowRight") && rowList.contains(document.activeElement)) { toggleBtn.focus(); } // THE PANEL'S STOP IS ITS TOGGLE, THE PAGE'S KEYS MOVE ON FROM THERE
@@ -500,7 +500,7 @@ export function placeMoveList(xBoardEnd, yBoardStart, boardHeight, rect) {
 			relayout(); // THE BOARD WAS SIZED WITH THE SHEET'S ROOM: SIZE IT AGAIN WITHOUT
 		}
 	}
-	const peek = !rect && peekWanted(); // A PHONE'S /puzzles OR /analysis WITH THE TAB BAR: THE PANEL IS THE PEEK SHEET (css/peekSheet.css)
+	const peek = !rect && peekWanted(); // A PHONE'S body.panelPeek PAGE (/puzzles, /analysis, A GAME, A REPLAY) WITH THE TAB BAR: THE PANEL IS THE PEEK SHEET (css/peekSheet.css)
 	const size = `${game.cw},${game.ch},${xBoardEnd},${boardHeight},${game.evalBarShown},${replayBarHeight()},${peek}${rect ? `,${rect.left},${rect.top},${rect.width},${rect.height}` : ""}`;
 	if (size == placedFor || sheet || inMenu) { return; } // THE SHEET & THE MENU'S TAB STAY UNTIL THEY'RE CLOSED
 	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
@@ -535,7 +535,7 @@ export function placeMoveList(xBoardEnd, yBoardStart, boardHeight, rect) {
 		return;
 	}
 	const spot = findSpot(xBoardEnd, yBoardStart, boardHeight);
-	if (!spot && !sheetMode && document.body.classList.contains("panelPeek")) { // NO ROOM ON /puzzles OR /analysis: THE SHEET STANDS IN, NOT THE MENU'S TAB. ITS --panel-peek (css/peekSheet.css) MAKES THE NEXT FRAME peek
+	if (!spot && !sheetMode && document.body.classList.contains("panelPeek")) { // NO ROOM ON A body.panelPeek PAGE: THE SHEET STANDS IN, NOT THE MENU'S TAB. ITS --panel-peek (css/peekSheet.css) MAKES THE NEXT FRAME peek
 		standInFor = view;
 		document.body.classList.add("peekFallback");
 		relayout(); // THE BOARD ONLY DRAWS ON DEMAND: DRAW IT AGAIN WITH THE SHEET'S ROOM

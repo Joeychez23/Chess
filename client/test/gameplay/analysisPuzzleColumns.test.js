@@ -126,6 +126,37 @@ test("an open Load fold leaves no blank band over the step keys: the moves run d
 	assert.match(bodyOf(`${GRID} #panelSteps`), /align-self:\s*end/, "the keys sit at the column's foot");
 });
 
+const KEYED = `${GRID}:has(#panelSteps > #replayBar:not([hidden]))`;
+
+test("with the step keys shown, the moves run down to the keys' foot: no blank band by an open Load fold, the rule unbroken", () => {
+	assert.match(bodyOf(`${KEYED} #moveListRows`), /grid-row-end:\s*steps/);
+	assert.match(bodyOf(`${GRID} #panelSteps`), /grid-row-start:\s*rows/, "the keys span the same rows, so they sit over the moves' foot");
+});
+
+test("the last moves scroll clear of the stuck keys, and a step stops the move above them", () => {
+	assert.match(bodyOf("body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu)"), /--steps-h:\s*\d+px/, "one height for the docked keys");
+	const rows = bodyOf(`${KEYED} #moveListRows`);
+	assert.match(rows, /padding-bottom:\s*calc\(var\(--steps-h\) \+ 12px\)/, "the last row scrolls up over the keys, 12px clear as panel.css's padding");
+	assert.match(rows, /scroll-padding-bottom:\s*var\(--steps-h\)/, "the moves' own scroll (scrollIntoView nearest, movelist setCurrentPly)");
+	assert.match(bodyOf(KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 10px\)/, "the panel's scroll too: the keys stick 10px up");
+});
+
+test("/puzzles' moves are as before: with no keys, no stretch and no padding for them", () => {
+	assert.doesNotMatch(bodyOf(`${GRID} #moveListRows`), /grid-row-end|padding-bottom|scroll-padding/);
+	assert.doesNotMatch(bodyOf(GRID), /scroll-padding/);
+});
+
+test("the stuck keys clear the slab's inlaid line: 10px up, opaque only right of the left strip, the column's rule on the right", () => {
+	const steps = bodyOf(`${GRID} #panelSteps`);
+	assert.match(steps, /position:\s*sticky/);
+	assert.match(steps, /bottom:\s*10px/);
+	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/);
+	assert.match(steps, /background-position:\s*left 10px top 0/);
+	assert.match(steps, /background-size:\s*calc\(100% - 10px\) 100%/);
+	assert.match(steps, /background-repeat:\s*no-repeat/);
+	assert.doesNotMatch(steps, /background-color/, "no full-width fill over the line");
+});
+
 test("the moves show in two columns with no tabs, as in a game's two columns", () => {
 	assert.match(bodyOf(`${GRID} #moveListTabs`), /display:\s*none/);
 	assert.match(bodyOf(`${GRID} #moveListRows`), /display:\s*block/);
@@ -176,7 +207,6 @@ test("the docked bar: the move on its own centred line over the keys, the four k
 	assert.match(STYLE.match(/#replayMove\s*{([^}]*)}/)[1], /white-space:\s*nowrap/, "one line");
 	assert.match(STYLE.match(/#replayMove\s*{([^}]*)}/)[1], /text-align:\s*center/, "centred");
 	assert.match(bodyOf("body.boardLeft #panelSteps #replayBar button"), /flex:\s*1;/, "the keys share the row");
-	assert.match(bodyOf("body.boardLeft #panelSteps #replayAnalyze"), /flex:\s*1 0 100%/, "Analyze, if ever shown, takes a line of its own");
 });
 
 test("the docked keys fit the narrowest column: two columns at 500px (5 of 11) and one column at the panel's minimum", () => {

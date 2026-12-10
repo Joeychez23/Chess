@@ -172,7 +172,7 @@ test("renderBoard gives the step bar's strip back to the board in the left layou
 	assert.deepEqual(usableArea({ layout: "left", stepsInPanel: true, replayBar: 56 }).safe.bottom, 4);
 	assert.equal(usableArea({ layout: "left", stepsInPanel: true, replayBar: 56 }).ch, 800 - 57 - 4);
 	assert.equal(usableArea({ layout: "left", stepsInPanel: true, replayBar: 0 }).safe.bottom, 4, "no steps yet: nothing to give back");
-	assert.equal(usableArea({ layout: "left", stepsInPanel: false, replayBar: 56 }).safe.bottom, 60, "/replay keeps its strip");
+	assert.equal(usableArea({ layout: "left", stepsInPanel: false, replayBar: 56 }).safe.bottom, 60, "a page without stepsInPanel (a game, /watch) keeps its strip");
 	for (const layout of ["sheet", "classic"]) {
 		assert.equal(usableArea({ layout, stepsInPanel: true, replayBar: 56 }).safe.bottom, 60, `${layout}: the strip stays`);
 	}

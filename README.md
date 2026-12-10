@@ -179,11 +179,11 @@ data-service/    The only code that reads and writes DynamoDB, on a private inst
 deploy/          The deploy script, systemd units and the nginx site (deploy/README.md)
 terraform/       The AWS resources (terraform/README.md)
 .github/
-  workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client build, ESLint and npm audit on every pull request
+  workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client build, Oxlint and npm audit on every pull request
   workflows/codeql.yml       CodeQL scan of the JavaScript on every pull request and weekly
   workflows/version.yml      Bumps the version in package.json when a pull request merges into develop
   dependabot.yml             Weekly update PRs for the npm packages and the pinned GitHub Actions
-eslint.config.js  ESLint flat config for the whole repo (npm run lint); rules are warnings for now
+.oxlintrc.json    Oxlint config for the whole repo (npm run lint); rules are warnings for now
 ```
 
 ## License

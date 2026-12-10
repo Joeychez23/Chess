@@ -18,7 +18,8 @@ import "../../../css/boardLeft.css"; // 2D, LANDSCAPE: THE BOARD ON THE LEFT & T
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
-if (!window.location.pathname.startsWith("/replay/")) { document.body.classList.add("panelPeek", "peekMoves"); } // A GAME (NOT THE REPLAY, ITS BAR & REVIEW): ITS MOVES ARE THE PEEK SHEET (css/peekSheet.css), SET BEFORE THE FIRST LAYOUT. peekMoves: THE LATEST MOVE PEEKS (movelist renderRows)
+if (!window.location.pathname.startsWith("/replay/")) { document.body.classList.add("panelPeek", "peekMoves"); } // THE PANEL IS THE PEEK SHEET ON A PHONE (css/peekSheet.css), SET BEFORE THE FIRST LAYOUT. A GAME: peekMoves, THE LATEST MOVE PEEKS (movelist renderRows)
+else { document.body.classList.add("panelPeek", "stepsInPanel"); } // A REPLAY: ITS REVIEW PEEKS (gameplay/replay/index.js idlePeek & onPeek), NOT ITS LATEST MOVE, & stepsInPanel DOCKS ITS STEP BAR IN THE PANEL (layout/dock.js), LIKE /analysis
 const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE
 startLanguage(); // BEFORE THE GAME'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD): THE ONE WALK ONLY SEES play.html'S OWN TEXT
 require("../../gameplay/movelist/peekSheet.js").addPeekListeners(require("../../gameplay/three/constants.js").DRAG_HOLD_MS); // THE PEEK'S TOGGLE, ITS DRAG (HELD AS LONG AS A PIECE BEFORE IT DRAGS), ITS BUTTON & ESCAPE (play.html #panelPeek)

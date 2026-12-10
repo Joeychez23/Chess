@@ -6,7 +6,7 @@
  *	move that was best instead & the score), the summary table, and each position's eval & best move arrow. Everything it touches is passed in
  *
  */
-const { graphPoints, plyAtX, summaryRows, arrowFor, graphMarks, moveNote, labelMark, labelName } = require("./view.js");
+const { graphPoints, plyAtX, summaryRows, arrowFor, graphMarks, moveNote, labelMark, labelName, reviewPeek } = require("./view.js");
 
 /* ---------------------------------------------------------------- */
 // Global
@@ -22,12 +22,14 @@ const FALLBACK = "The review couldn't be made. Try again later.";
 /**
  * @description The review button's flow & the review it shows
  * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt, elements, t, createElement,
- * createSvg, setTimer, clearTimer }]: playedAt(ply) is { san, fenBefore } for the move that made that position, null at the start
+ * createSvg, setTimer, clearTimer, onPeek, onIdle }]: playedAt(ply) is { san, fenBefore } for the move that made that position, null at the start.
+ * onPeek({ kind, title, detail, act }) gets the peek sheet's line (view.js reviewPeek) on each progress line, a failure (act: the Review button
+ * again), the review shown & each step after it, kind "running" | "failed" | "shown" (replay/peek.js says by it). onIdle: stop() before the review is shown, the caller's own line goes back
  * @return {[object]} review [{ start, stop }]
  */
 function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt = () => null, elements, t,
 	createElement = (tag) => document.createElement(tag), createSvg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag),
-	setTimer = setTimeout, clearTimer = clearTimeout }) {
+	setTimer = setTimeout, clearTimer = clearTimeout, onPeek = () => { }, onIdle = () => { } }) {
 	const { button, status, panel, graph, graphLine, graphCursor, graphDots, note, summary } = elements;
 	let running = false;
 	let shown = false; // THE REVIEW IS ON THE PAGE: start HAS NOTHING LEFT TO DO
@@ -56,13 +58,16 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 	}
 
 	function say(text) {
-		if (status.textContent !== text) { status.textContent = text; }
+		if (status.textContent === text) { return; }
+		status.textContent = text;
+		onPeek({ kind: "running", ...reviewPeek({ kind: "running", text }, t), act: false });
 	}
 
 	function fail(message) {
 		running = false;
 		status.textContent = t(message || FALLBACK);
 		button.disabled = false;
+		onPeek({ kind: "failed", ...reviewPeek({ kind: "failed", text: status.textContent }, t), act: true }); // THE SHEET'S BUTTON ASKS AGAIN
 	}
 
 	function show(review) {
@@ -113,6 +118,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 				part(line.best ? t("Best was {move}", { move: line.best }) : ""),
 				part(line.score),
 			);
+			onPeek({ kind: "shown", ...reviewPeek({ kind: "shown", note: line }, t), act: false });
 		}
 		onStep(step);
 		graph.addEventListener("click", (event) => {
@@ -136,7 +142,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 			round++;
 			running = false;
 			if (timer !== null) { clearTimer(timer); timer = null; }
-			if (!shown) { button.disabled = false; status.textContent = ""; } // A PAGE BROUGHT BACK (BACK / FORWARD) CAN ASK AGAIN
+			if (!shown) { button.disabled = false; status.textContent = ""; onIdle(); } // A PAGE BROUGHT BACK (BACK / FORWARD) CAN ASK AGAIN
 		},
 	};
 }

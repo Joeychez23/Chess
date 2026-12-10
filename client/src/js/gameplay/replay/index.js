@@ -24,6 +24,9 @@ const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./position
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
 const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
 const { startExplorer } = require("../explorer/page.js"); // THE OPENING EXPLORER (#93)
+const { peekSheet } = require("../movelist/peekSheet.js"); // A REPLAY'S PEEK SHEET LINE: THE RESULT & THE MOVE, THEN THE REVIEW
+const { reviewPeek } = require("../review/view.js"); // THAT LINE BEFORE A REVIEW
+const { peekEvent, idleResult } = require("./peek.js"); // WHAT A STEP, THE REVIEW OR A STOP SETS & SAYS THERE
 
 const bar = document.getElementById("replayBar"); // THE BAR UNDER THE BOARD
 const firstBtn = document.getElementById("replayFirst");
@@ -39,6 +42,7 @@ let index = 0; // THE POSITION ON THE BOARD, 0 = THE START
 let pending = null; // THE POSITION A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
 let stepHandler = null; // onStep
 let explorer = null; // THE OPENING EXPLORER OF A REPLAY (startReplay), THE ANALYSIS BOARD RUNS ITS OWN
+let replayPeek = null; // { reviewable, result, review, saidShown }: A REPLAY'S PEEK LINE (startReplay, replay/peek.js), null ON THE ANALYSIS BOARD
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -50,12 +54,14 @@ let explorer = null; // THE OPENING EXPLORER OF A REPLAY (startReplay), THE ANAL
  * @param  {[object]} response [the game, from renderCanvas()]
  */
 export function startReplay(response) {
+	const result = idleResult(response, document.getElementById("resultDisplay").textContent.trim()); // showReadOnlyMenu FILLED IT IN renderCanvas, BEFORE THIS
 	try {
 		positions = buildPositions(response.moves || [], response.start_params?.fen);
 		if (!checkReplay(positions, response.game_board)) { throw new Error("The saved moves don't lead to the saved board"); }
 	} catch (err) {
 		console.log(err);
 		positions = [];
+		peekSheet().setText(reviewPeek({ kind: "idle", result, move: "" }, t)); // NO STEPS: THE RESULT, OR Moves, & NO REVIEW
 		return showStatus("replay", t("This game's moves can't be replayed. Showing its final position."));
 	}
 	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
@@ -68,20 +74,55 @@ export function startReplay(response) {
 			},
 		});
 	}
+	replayPeek = { reviewable: canReview(response), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE
 	startSteps(positions, positions.length - 1);
-	startReview(response);
+	startReview();
+}
+
+/**
+ * @description Whether a replay can be reviewed: not an aborted game, one with no moves or one too long (the server's MAX_REVIEW_PLIES)
+ * @param  {[object]} response [the game, from renderCanvas()]
+ * @return {[boolean]}
+ */
+function canReview(response) {
+	const plies = positions.length - 1;
+	return !(response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400); // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
+}
+
+/**
+ * @description The peek sheet's line while no review is running or shown: the result of a finished game (replay/peek.js idleResult) or Moves, the move shown (#replayMove) & the Review button when the game can be reviewed
+ */
+function idlePeek() {
+	const sheet = peekSheet();
+	sheet.setText(reviewPeek({ kind: "idle", result: replayPeek.result, move: moveText.textContent }, t));
+	sheet.setAct(replayPeek.reviewable ? { label: t("Review"), target: "replayReview" } : null);
+}
+
+/**
+ * @description One peek event on a replay (replay/peek.js peekEvent): sets the line & its Review button, says it when the closed sheet should
+ * @param  {[object]} event [{ kind: "step" | "idle" } or the review's onPeek { kind, title, detail, act }]
+ */
+function applyPeek(event) {
+	const out = peekEvent(replayPeek, event);
+	replayPeek.review = out.review;
+	replayPeek.saidShown = out.saidShown;
+	if (out.idle) { return idlePeek(); }
+	const sheet = peekSheet();
+	if (out.line) {
+		sheet.setText(out.line);
+		sheet.setAct(out.act ? { label: t("Review"), target: "replayReview" } : null);
+	}
+	if (out.say) { sheet.say(out.say); }
 }
 
 /**
  * @description The Review button of a replay (#91): the server reviews the game once, the page asks until it's made, then the moves get
  * their labels & each step fills the bar & draws the engine's move (gameplay/review/index.js). Not for an aborted game, one with
  * no moves or one too long to review (the server's MAX_REVIEW_PLIES). /replay/:gameId?review=1 starts it at once
- * @param  {[object]} response [the game, from renderCanvas()]
  */
-function startReview(response) {
-	const plies = positions.length - 1;
+function startReview() {
 	const asked = new URLSearchParams(window.location.search).get("review"); // HOME'S & THE MENU'S REVIEW LINKS
-	if (response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400) { // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
+	if (!replayPeek.reviewable) {
 		if (asked) { showStatus("replay", t("This game can't be reviewed")); }
 		return;
 	}
@@ -101,6 +142,8 @@ function startReview(response) {
 		currentPly: at,
 		playedAt: (i) => (i > 0 && positions[i] ? { san: positions[i].move.san, fenBefore: positions[i - 1].fen } : null), // THE LINE UNDER THE GRAPH
 		t,
+		onPeek: applyPeek,
+		onIdle: function () { applyPeek({ kind: "idle" }); }, // STOPPED BEFORE IT WAS SHOWN
 		elements: {
 			button,
 			status: document.getElementById("reviewStatus"),
@@ -267,5 +310,6 @@ function show(i) {
 	if (focused?.disabled && bar.contains(focused)) { (i === 0 ? forwardBtn : backBtn).focus(); } // A BUTTON THAT JUST TURNED OFF WOULD DROP THE FOCUS TO THE PAGE
 	if (!analyzeLink.hidden) { analyzeLink.href = analysisLink(game.GAME_ID, i); }
 	explorer?.show({ fen, index: i, line: positions });
+	if (replayPeek) { applyPeek({ kind: "step" }); } // THE IDLE LINE FOLLOWS THE MOVE, THE REVIEW SETS ITS OWN (onStep)
 	stepHandler?.(i, positions[i]);
 }

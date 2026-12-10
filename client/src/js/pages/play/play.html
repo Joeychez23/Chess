@@ -130,7 +130,7 @@
 	<div id="evalBar" role="img" aria-label="Evaluation" hidden><div id="evalBarFill"></div></div> <!-- BESIDE THE BOARD, TURNED ON FROM THE MENU (gameplay/analysis/index.js) -->
 
 	<section id="moveList" aria-label="Moves" hidden> <!-- THE GAME'S MOVES, PLACED NEXT TO THE BOARD (gameplay/movelist/index.js). FRIEND GAMES WITH CHAT: A SECOND TAB (gameplay/chat/index.js) -->
-		<div id="panelPeek" hidden> <!-- PHONES ON /puzzles & /analysis: THE SHEET'S ONE LINE & MAIN BUTTON ABOVE THE TAB BAR, TAP TO OPEN (gameplay/movelist/peekSheet.js FILLS IT) -->
+		<div id="panelPeek" hidden> <!-- PHONES ON /puzzles, /analysis & /replay: THE SHEET'S ONE LINE & MAIN BUTTON ABOVE THE TAB BAR, TAP TO OPEN (gameplay/movelist/peekSheet.js FILLS IT) -->
 			<button id="panelPeekToggle" type="button" aria-expanded="false" aria-controls="moveList"><span id="panelPeekTitle"></span> <span id="panelPeekDetail"></span> <span id="panelPeekUnread" hidden></span></button>
 			<span id="panelPeekClocks" data-slot="clocks"></span> <!-- THE SHEET LAYOUT (body.boardSheet): BOTH CLOCKS DOCK HERE, SO THEY SHOW WITH THE SHEET CLOSED (gameplay/layout/dock.js) -->
 			<button id="panelPeekAct" type="button" hidden></button>
@@ -213,6 +213,7 @@
 				</table>
 			</div>
 		</section>
+		<a id="replayAnalyze" hidden><span id="replayAnalyzeTitle">Try other moves from here</span> <span id="replayAnalyzeNote">Opens this position on the Analysis board</span></a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js). A LINK ROW UNDER THE REVIEW, NOT A KEY IN THE STEP BAR: IT LEAVES THE PAGE -->
 		<div id="moveListTabs">
 			<div id="moveListTablist" role="tablist" aria-label="Moves and chat">
 				<button id="moveListToggle" type="button" role="tab" aria-selected="true" aria-controls="moveListRows" aria-expanded="true">Moves</button> <!-- THE MOVES TAB, IT KEEPS THE COLLAPSE -->
@@ -221,7 +222,7 @@
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
 		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
-		<div id="panelSteps" data-slot="steps"></div> <!-- /analysis IN THE BOARD-ON-THE-LEFT LAYOUT: #replayBar DOCKS HERE, UNDER THE MOVES (gameplay/layout/dock.js). EMPTY EVERYWHERE ELSE -->
+		<div id="panelSteps" data-slot="steps"></div> <!-- /analysis & /replay (body.stepsInPanel) IN THE BOARD-ON-THE-LEFT LAYOUT: #replayBar DOCKS HERE, UNDER THE MOVES (gameplay/layout/dock.js). EMPTY EVERYWHERE ELSE -->
 		<button id="chatStrip" type="button" hidden><span id="chatStripCount" class="srOnly"></span><span id="chatStripName"></span><span id="chatStripText"></span></button> <!-- ON THE MOVES TAB: THE OPPONENT'S NEWEST UNREAD MESSAGE, OPENS THE CHAT (gameplay/chat/index.js) -->
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
 			<div id="chatHeader">
@@ -293,13 +294,12 @@
 		<ul id="moveBoxSuggestions" role="listbox" aria-label="Legal moves" hidden></ul>
 	</form>
 
-	<div id="replayBar" role="group" aria-label="Replay" hidden> <!-- /replay/:gameId: STEPS THROUGH A FINISHED GAME, UNDER THE BOARD (gameplay/replay/index.js) -->
+	<div id="replayBar" role="group" aria-label="Replay" hidden> <!-- /replay/:gameId & /analysis: FOUR KEYS & THE MOVE, UNDER THE BOARD OR DOCKED IN #panelSteps (gameplay/replay/index.js, layout/dock.js) -->
 		<button id="replayFirst" type="button" aria-label="First move">|&lsaquo;</button>
 		<button id="replayBack" type="button" aria-label="Previous move">&lsaquo;</button>
 		<p id="replayMove" aria-live="polite" data-i18n-context="replay">Start</p> <!-- "12... Nxe4" -->
 		<button id="replayForward" type="button" aria-label="Next move">&rsaquo;</button>
 		<button id="replayLast" type="button" aria-label="Last move">&rsaquo;|</button>
-		<a id="replayAnalyze" hidden>Analyze</a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js) -->
 	</div>
 
 	<main id="main"></main>

@@ -284,13 +284,19 @@ describe("peek sheet wiring", () => {
 
 	const play = read("pages/play/index.js");
 
-	test("play: a game's moves get the sheet too, the replay keeps its own bar & review", () => {
+	test("play: a game's moves peek; a replay peeks its review and docks its steps", () => {
 		assert.ok(at(play, 'import "../../../css/panel.css";', "play") < at(play, 'import "../../../css/peekSheet.css";', "play"));
 		const line = play.slice(at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play") - 80, at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play"));
 		assert.match(line, /if \(!window\.location\.pathname\.startsWith\("\/replay\/"\)\)/);
 		assert.ok(at(play, 'document.body.classList.add("panelPeek", "peekMoves")', "play") < at(play, 'require("../../gameplay/index.js")', "play"), "before the first layout");
 		assert.match(play, /\.addPeekListeners\(require\("\.\.\/\.\.\/gameplay\/three\/constants\.js"\)\.DRAG_HOLD_MS\);/);
 		assert.match(play, /peekSheet\(\)\.setText\(\{ title: t\("Moves"\), detail: "" \}\);/, "named before the first move");
+	});
+
+	test("play: a replay gets panelPeek and stepsInPanel, never peekMoves, before the first layout", () => {
+		assert.match(play, /if \(!window\.location\.pathname\.startsWith\("\/replay\/"\)\) \{ document\.body\.classList\.add\("panelPeek", "peekMoves"\); \}[^\n]*\n\s*else \{ document\.body\.classList\.add\("panelPeek", "stepsInPanel"\); \}/, "the else of the not-a-replay test, exactly those two classes");
+		assert.ok(at(play, 'else { document.body.classList.add("panelPeek", "stepsInPanel"); }', "play") < at(play, 'require("../../gameplay/index.js")', "play"), "before the first layout");
+		assert.equal(play.match(/classList\.add\([^)]*peekMoves/g).length, 1, "peekMoves only for a game");
 	});
 
 	test("a friend game's unread count reaches the peek, and goes when the chat stops", () => {
