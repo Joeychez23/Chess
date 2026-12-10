@@ -191,3 +191,71 @@ test("the analysis page sets body.stepsInPanel next to body.panelPeek, before th
 	assert.notEqual(steps, -1);
 	assert.ok(Math.abs(source.slice(0, steps).split("\n").length - source.slice(0, peek).split("\n").length) <= 1, "next to the panelPeek line");
 });
+
+/** One function cut from a source file, up to its closing brace at the start of a line */
+function cutFrom(file, name) {
+	const source = read(file);
+	const start = source.indexOf(`function ${name}(`);
+	assert.notEqual(start, -1, `${file} has ${name}`);
+	return source.slice(start, source.indexOf("\n}\n", start) + 2);
+}
+
+/** handleReplayKey with the bar docked inside #moveList & focus on one of its keys; returns where it went, or null */
+function replayKey(key, focusedInBar) {
+	const stepKey = { tagName: "BUTTON" };
+	const row = { tagName: "LI" };
+	const bar = { contains: (el) => el === stepKey };
+	const moveListPanel = { contains: (el) => el === stepKey || el === row }; // THE BAR SITS IN #panelSteps, INSIDE #moveList
+	let went = null;
+	const handle = new Function("document", "replayKeyAction", "arrowKey", "game", "moveListPanel", "bar", "monitorState3D", "at", "positions", "go",
+		`return ${cutFrom("js/gameplay/replay/index.js", "handleReplayKey")}`)(
+		{ activeElement: focusedInBar ? stepKey : row }, require("../../src/js/gameplay/replay/keys.js").replayKeyAction, (e) => e.key,
+		{ menuOpen: false }, moveListPanel, bar, () => "idle", () => 3, new Array(10), (to) => { went = to; });
+	handle({ key, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() { }, stopPropagation() { } });
+	return went;
+}
+
+test("a focused step key in the docked bar still steps: Left & Right step, Home & End go to the first & last position", () => {
+	assert.equal(replayKey("ArrowLeft", true), 2);
+	assert.equal(replayKey("ArrowRight", true), 4);
+	assert.equal(replayKey("Home", true), 0);
+	assert.equal(replayKey("End", true), 9);
+	assert.equal(replayKey("Home", false), null, "a focused move row keeps its own keys");
+});
+
+test("the move list's own keys leave a focused step key in the docked bar alone", () => {
+	const acted = [];
+	const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
+		`return ${cutFrom("js/gameplay/movelist/index.js", "handlePanelKey")}`)(
+		{ hidden: false, children: [], contains: () => false }, { focus: () => acted.push("toggle focus") }, () => false, false,
+		["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => ({ focus: () => acted.push("row focus") }), () => acted.push("collapsed"),
+		{ activeElement: null }, () => ({ isActive: () => false }));
+	for (const key of ["Home", "End", "ArrowUp", "Escape"]) {
+		const e = { key, target: { closest: (selector) => (selector === "#replayBar" ? {} : null) }, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false,
+			preventDefault() { acted.push("prevented"); }, stopPropagation() { acted.push("stopped"); } };
+		handle(e);
+	}
+	assert.deepEqual(acted, []);
+});
+
+test("a focused step key keeps the focus when the bar docks & when it goes home", () => {
+	const stepKey = { focus: () => { globalThis.document.activeElement = stepKey; } };
+	bar.contains = (el) => el === stepKey;
+	const blur = (node) => { const append = node.append; node.append = (el) => { globalThis.document.activeElement = "body"; append(el); }; };
+	const insert = page.insertBefore;
+	page.insertBefore = (el, ref) => { globalThis.document.activeElement = "body"; insert(el, ref); }; // A MOVED NODE LOSES THE FOCUS, LIKE THE DOM
+	blur(slots["#panelSteps"]);
+	globalThis.document.activeElement = stepKey;
+	classes.add("boardLeft").add("stepsInPanel");
+	dockModule.syncDock();
+	assert.equal(bar.parentNode, slots["#panelSteps"]);
+	assert.equal(globalThis.document.activeElement, stepKey, "docked: the key keeps the focus");
+	classes.add("boardSheet");
+	dockModule.syncDock();
+	assert.equal(bar.parentNode, page);
+	assert.equal(globalThis.document.activeElement, stepKey, "home: the key keeps the focus");
+	globalThis.document.activeElement = "body";
+	classes.delete("boardSheet");
+	dockModule.syncDock();
+	assert.equal(globalThis.document.activeElement, "body", "no focus in the bar: none is given");
+});

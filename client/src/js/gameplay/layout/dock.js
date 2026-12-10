@@ -41,7 +41,7 @@ function dock(map) {
 		if (!slot) { continue; }
 		for (const el of waiting) {
 			docked.push({ el, slot: slotSelector, parent: el.parentNode, next: el.nextSibling });
-			slot.append(el);
+			keepFocus(el, () => slot.append(el));
 		}
 	}
 }
@@ -59,8 +59,20 @@ function undock() {
  * @param  {[object]} entry [{ el, parent, next }]
  */
 function putBack({ el, parent, next }) {
-	if (parent) { parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
+	if (parent) { keepFocus(el, () => parent.insertBefore(el, next && next.parentNode === parent ? next : null)); }
 	for (const side of DOCK_STYLE) { el.style[side] = ""; }
+}
+
+/**
+ * @description Moves an element & gives the focus back to what had it inside it: a moved node loses the focus (a step key, on a resize)
+ * @param  {[object]} el [what moves]
+ * @param  {[function]} move [moves it]
+ */
+function keepFocus(el, move) {
+	const focused = document.activeElement;
+	const had = Boolean(focused) && Boolean(el.contains?.(focused));
+	move();
+	if (had && document.activeElement !== focused) { focused.focus({ preventScroll: true }); }
 }
 
 /**

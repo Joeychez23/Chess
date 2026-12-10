@@ -12,6 +12,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const CSS = fs.readFileSync(path.join(__dirname, "../../src/css/boardLeft.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const STYLE = fs.readFileSync(path.join(__dirname, "../../src/css/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const { PANEL_MIN, TWO_COLUMNS } = require("../../src/js/gameplay/layout/boardLeft.js");
 const HTML = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
 
 /** Every rule as { selector, body }, @media blocks opened one level */
@@ -76,6 +78,8 @@ test("two columns with the analysis or puzzle panel: a grid 5 to 6, like a game'
 	const body = bodyOf(GRID);
 	assert.match(body, /display:\s*grid/);
 	assert.match(body, /grid-template-columns:\s*minmax\(0, 5fr\) minmax\(0, 6fr\)/);
+	assert.match(body, /grid-template-rows:\s*auto auto auto 1fr auto auto auto auto auto;/, "the tool's row is 1fr, never under its content (not the chat's minmax(0, 1fr))");
+	assert.deepEqual(areas(body).map((row) => row.join(" ")), ["top top", "prompts prompts", "head head", "rows tool", "rows explorer", "rows load", "steps load", "status status", "bottom bottom"]);
 });
 
 test("the head, the top & bottom rows, the prompts & the status span both columns", () => {
@@ -103,8 +107,23 @@ test("the right column: the analysis or puzzle panel on top, the explorer then L
 	const right = grid.map((row) => row[1]);
 	assert.ok(right.indexOf(areaOf("#analysisPanel")) < right.indexOf(areaOf("#explorerBox")));
 	assert.ok(right.indexOf(areaOf("#explorerBox")) < right.indexOf(areaOf("#analysisLoadBox")));
-	assert.equal(right[right.indexOf(areaOf("#analysisLoadBox")) + 1], areaOf("#panelStatus"), "Load sits at the column's foot");
-	assert.equal(right.indexOf(areaOf("#analysisLoadBox")), grid.map((row) => row[0]).indexOf(areaOf("#panelSteps")), "the steps & Load share the last row");
+	assert.equal(right[right.lastIndexOf(areaOf("#analysisLoadBox")) + 1], areaOf("#panelStatus"), "Load sits at the column's foot");
+	assert.equal(right.lastIndexOf(areaOf("#analysisLoadBox")), grid.map((row) => row[0]).indexOf(areaOf("#panelSteps")), "the steps & Load end on the same row");
+});
+
+test("the analysis or puzzle tool sits at the top of its cell at its height, not spread down the stretched row", () => {
+	for (const id of ["#analysisPanel", "#puzzlePanel"]) { assert.match(bodyOf(`${GRID} ${id}`), /align-self:\s*start/, `${id} keeps its wrapped lines together`); }
+	assert.match(bodyOf(`${GRID} #panelSteps`), /align-self:\s*end/, "the step keys stay at the foot");
+});
+
+test("an open Load fold leaves no blank band over the step keys: the moves run down beside Load, the keys sit at the foot", () => {
+	const grid = areas(bodyOf(GRID));
+	const left = grid.map((row) => row[0]);
+	const right = grid.map((row) => row[1]);
+	const steps = left.indexOf(areaOf("#panelSteps"));
+	assert.equal(left[steps - 1], areaOf("#moveListRows"), "the moves reach the row over the steps");
+	assert.equal(right[steps - 1], areaOf("#analysisLoadBox"), "that row is Load's: it takes the open fold's extra height");
+	assert.match(bodyOf(`${GRID} #panelSteps`), /align-self:\s*end/, "the keys sit at the column's foot");
 });
 
 test("the moves show in two columns with no tabs, as in a game's two columns", () => {
@@ -112,21 +131,28 @@ test("the moves show in two columns with no tabs, as in a game's two columns", (
 	assert.match(bodyOf(`${GRID} #moveListRows`), /display:\s*block/);
 });
 
-test("the same rule between the columns as the chat's: a hairline on the right column's left", () => {
+test("the same rule between the columns as the chat's, unbroken down the moves' column", () => {
 	const chat = bodyOf(`body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#chatTab:not([hidden])) #chatPane`).match(/border-left:\s*([^;]+);/)[1];
+	for (const id of ["#moveListRows", "#panelSteps"]) {
+		assert.equal((bodyOf(`${GRID} ${id}`).match(/border-right:\s*([^;]+);/) || [])[1], chat, `${id} carries it`);
+	}
 	for (const id of ["#analysisPanel", "#puzzlePanel", "#explorerBox", "#analysisLoadBox"]) {
-		assert.equal((bodyOf(`${GRID} ${id}`).match(/border-left:\s*([^;]+);/) || [])[1], chat, `${id} has the rule`);
+		assert.doesNotMatch(bodyOf(`${GRID} ${id}`), /border-left:/, `${id} has no second rule`);
 	}
 });
 
 test("the analysis & puzzle panel is never capped at 420px, in one column or two", () => {
-	const lifted = RULES.filter((rule) => /max-width:\s*none/.test(rule.body) && selectors(rule.selector).some((part) => part.endsWith(`#moveList:not(.below):not(.inMenu)${TOOLS}`) && !part.includes("twoColumns")));
-	assert.ok(lifted.length > 0);
-	assert.match(bodyOf("body.boardLeft #moveList:not(.below):not(.inMenu)"), /max-width:\s*420px/, "a game's one column keeps its 420px");
+	const capped = "body.boardLeft #moveList:not(.below):not(.inMenu)";
+	assert.match(bodyOf(capped), /max-width:\s*420px/, "a game's one column keeps its 420px");
+	// THE CAP'S OWN SELECTOR PLUS THE :has: ALWAYS MORE SPECIFIC, SO IT WINS WHEREVER IT SITS
+	assert.match(bodyOf(`${capped}${TOOLS}`), /max-width:\s*none/);
 });
 
-test("an empty step slot takes no room", () => {
-	assert.match(bodyOf("body.boardLeft #panelSteps:empty"), /display:\s*none/);
+test("the step slot takes no room unless it holds a shown step bar (empty, or the bar docked while hidden)", () => {
+	assert.match(bodyOf("body.boardLeft #panelSteps:not(:has(> #replayBar:not([hidden])))"), /display:\s*none/);
+	for (const rule of RULES.filter((r) => r.selector.includes("#panelSteps") && !r.selector.includes(":not(:has("))) {
+		assert.doesNotMatch(rule.body, /display:/, `${rule.selector} would show the slot`);
+	}
 });
 
 test("the docked step bar is in the panel's flow, the column's width, the move centred between the keys", () => {
@@ -136,7 +162,33 @@ test("the docked step bar is in the panel's flow, the column's width, the move c
 	assert.match(bar, /bottom:\s*auto/);
 	assert.match(bar, /left:\s*auto/);
 	assert.match(bar, /max-width:\s*none/);
-	assert.match(bodyOf("body.boardLeft #panelSteps #replayMove"), /flex:\s*1/);
+	assert.match(bar, /height:\s*auto/, "not style.css's 56px strip: the label's line & the keys' row");
+});
+
+test("the docked bar: the move on its own centred line over the keys, the four keys sharing the row under it", () => {
+	assert.match(bodyOf("body.boardLeft #panelSteps #replayBar"), /flex-wrap:\s*wrap/);
+	const move = bodyOf("body.boardLeft #panelSteps #replayMove");
+	assert.match(move, /order:\s*-1/, "the label first");
+	assert.match(move, /flex:\s*1 0 100%/, "a line of its own");
+	assert.match(move, /min-width:\s*0/, "not style.css's 104px");
+	assert.match(move, /overflow:\s*hidden/);
+	assert.match(move, /text-overflow:\s*ellipsis/);
+	assert.match(STYLE.match(/#replayMove\s*{([^}]*)}/)[1], /white-space:\s*nowrap/, "one line");
+	assert.match(STYLE.match(/#replayMove\s*{([^}]*)}/)[1], /text-align:\s*center/, "centred");
+	assert.match(bodyOf("body.boardLeft #panelSteps #replayBar button"), /flex:\s*1;/, "the keys share the row");
+	assert.match(bodyOf("body.boardLeft #panelSteps #replayAnalyze"), /flex:\s*1 0 100%/, "Analyze, if ever shown, takes a line of its own");
+});
+
+test("the docked keys fit the narrowest column: two columns at 500px (5 of 11) and one column at the panel's minimum", () => {
+	const px = (body, prop) => Number((body.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(\\d+)px`)) || [])[1]);
+	const key = px(STYLE.match(/#replayBar button\s*{([^}]*)}/)[1], "min-width");
+	const gap = px(bodyOf("body.boardLeft #panelSteps #replayBar"), "gap") || px(STYLE.match(/#replayBar\s*{([^}]*)}/)[1], "gap");
+	const side = Number(bodyOf("body.boardLeft #panelSteps").match(/padding:\s*\d+px (\d+)px/)[1]);
+	assert.equal(key, 44);
+	const needs = 4 * key + 3 * gap + 2 * side;
+	const scrollbar = 15; // A CLASSIC (NON-OVERLAY) SCROLLBAR TAKES THIS FROM THE PANEL'S WIDTH
+	const narrowest = Math.min((TWO_COLUMNS - scrollbar) * 5 / 11, PANEL_MIN - scrollbar);
+	assert.ok(needs <= narrowest, `the keys need ${needs}px, the narrowest column is ${narrowest.toFixed(1)}px`);
 });
 
 test("the docked keys keep style.css's 44px touch size", () => {

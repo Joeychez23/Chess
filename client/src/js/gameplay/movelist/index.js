@@ -230,6 +230,7 @@ function handleMoveListToggle(e) {
  */
 function handlePanelKey(e) {
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
+	if (e.target.closest?.("#replayBar")) { return; } // THE STEP BAR DOCKED IN THE PANEL (/analysis, layout/dock.js #panelSteps): ITS KEYS ARE THE REPLAY'S (replay/index.js)
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return; } // THE CLOSED SHEET'S ROWS ARE HIDDEN: THE KEYS ARE THE PAGE'S, ESCAPE THE MENU'S
 	const key = arrowKey(e); // W, A, S & D ARE THE ARROWS
 	if ((key == "ArrowLeft" || key == "ArrowRight") && rowList.contains(document.activeElement)) { toggleBtn.focus(); } // THE PANEL'S STOP IS ITS TOGGLE, THE PAGE'S KEYS MOVE ON FROM THERE
