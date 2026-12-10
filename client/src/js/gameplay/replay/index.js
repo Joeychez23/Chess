@@ -173,7 +173,7 @@ function handleReplayKey(e) {
 	const focused = document.activeElement;
 	const action = replayKeyAction(arrowKey(e), {
 		menuOpen: game.menuToggled,
-		inMoveList: moveListPanel.contains(focused),
+		inMoveList: moveListPanel.contains(focused) && !bar.contains(focused), // THE BAR CAN SIT IN THE PANEL (/analysis, layout/dock.js #panelSteps): ITS KEYS STILL STEP
 		inTextBox: Boolean(focused && (["INPUT", "TEXTAREA", "SELECT"].includes(focused.tagName) || focused.isContentEditable)),
 		monitorBusy: (monitorState3D() ?? "idle") !== "idle" || focused?.id === "monitorStop",
 		modifier: e.altKey || e.ctrlKey || e.metaKey || e.shiftKey,

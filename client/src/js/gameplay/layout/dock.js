@@ -4,7 +4,8 @@
  *	Board on the left (body.boardLeft, css/boardLeft.css): the clocks, the draw & takeback prompts & the status lines that sit around
  *	the board move into the side panel's slots (play.html #playerTop, #panelPrompts, #panelStatus, #playerBottom), & go back to their
  *	old place when the layout ends. placeClocks (gameplay/clock/index.js) calls syncDock() every frame. In two columns it also titles the
- *	moves & the chat from their tabs' words (css/boardLeft.css draws them). The DOM is read at call time, so the tests load it in Node with stand-ins
+ *	moves & the chat from their tabs' words (css/boardLeft.css draws them). On /analysis (body.stepsInPanel) the step bar (#replayBar) docks
+ *	into the panel's #panelSteps in the side panel layout only. The DOM is read at call time, so the tests load it in Node with stand-ins
  *
  */
 
@@ -17,6 +18,8 @@ const PAGE_DOCK = [ // SLOT, THEN THE IDS THAT GO IN IT, IN ORDER
 ];
 
 const SHEET_DOCK = [["#panelPeekClocks", ["clockTop", "clockBottom"]]]; // THE SHEET LAYOUT (body.boardSheet): THE CLOCKS SHOW IN THE CLOSED SHEET'S PEEK. THE PROMPTS & STATUS LINES KEEP THEIR OWN PLACE, THE CLOSED SHEET WOULD HIDE THEM
+
+const STEPS_SLOT = "#panelSteps"; // THE ANALYSIS BOARD'S STEP BAR, IN THE SIDE PANEL LAYOUT ONLY (body.stepsInPanel)
 
 const COLUMNS = [["moveListRows", "moveListToggle"], ["chatPane", "chatTab"]]; // EACH LIST & THE TAB THAT NAMES IT
 
@@ -38,7 +41,7 @@ function dock(map) {
 		if (!slot) { continue; }
 		for (const el of waiting) {
 			docked.push({ el, slot: slotSelector, parent: el.parentNode, next: el.nextSibling });
-			slot.append(el);
+			keepFocus(el, () => slot.append(el));
 		}
 	}
 }
@@ -56,8 +59,20 @@ function undock() {
  * @param  {[object]} entry [{ el, parent, next }]
  */
 function putBack({ el, parent, next }) {
-	if (parent) { parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
+	if (parent) { keepFocus(el, () => parent.insertBefore(el, next && next.parentNode === parent ? next : null)); }
 	for (const side of DOCK_STYLE) { el.style[side] = ""; }
+}
+
+/**
+ * @description Moves an element & gives the focus back to what had it inside it: a moved node loses the focus (a step key, on a resize)
+ * @param  {[object]} el [what moves]
+ * @param  {[function]} move [moves it]
+ */
+function keepFocus(el, move) {
+	const focused = document.activeElement;
+	const had = Boolean(focused) && Boolean(el.contains?.(focused));
+	move();
+	if (had && document.activeElement !== focused) { focused.focus({ preventScroll: true }); }
 }
 
 /**
@@ -79,14 +94,15 @@ function setDock(slotSelector, element) {
 }
 
 /**
- * @description Two columns (css/boardLeft.css: #moveList.twoColumns with the chat tab or the bot's bio, shown & not in the menu) have no
+ * @description Two columns (css/boardLeft.css: #moveList.twoColumns with the chat tab, the bot's bio, or the analysis or puzzle panel, shown & not in the menu) have no
  * tabs, so each list is a titled group: its tab's own words (not the chat's unread count), which follow the language. Its tab role comes back after
  */
 function syncColumns() {
 	const list = document.getElementById("moveList");
 	const chatTab = document.getElementById("chatTab");
 	const two = Boolean(list) && document.body.classList.contains("boardLeft") && list.classList.contains("twoColumns") && !list.hidden && !list.classList.contains("inMenu")
-		&& ((chatTab && !chatTab.hidden) || Boolean(document.getElementById("botAboutTitle")?.textContent));
+		&& ((chatTab && !chatTab.hidden) || Boolean(document.getElementById("botAboutTitle")?.textContent)
+			|| ["analysisPanel", "puzzlePanel"].some((id) => { const panel = document.getElementById(id); return Boolean(panel) && !panel.hidden; }));
 	for (const [paneId, tabId] of COLUMNS) {
 		const pane = document.getElementById(paneId);
 		const tab = document.getElementById(tabId);
@@ -110,7 +126,8 @@ function syncColumns() {
 }
 
 /**
- * @description Docks while body.boardLeft is on (the side panel's slots, or the sheet's peek with body.boardSheet), undocks once it is off. Called every frame, it only moves what isn't where it should be
+ * @description Docks while body.boardLeft is on (the side panel's slots, or the sheet's peek with body.boardSheet), undocks once it is off.
+ * The step bar docks only in the side panel layout with body.stepsInPanel. Called every frame, it only moves what isn't where it should be
  */
 function syncDock() {
 	syncColumns();
@@ -124,6 +141,12 @@ function syncDock() {
 	pageMaps[layout] ||= Object.fromEntries((layout == "sheet" ? SHEET_DOCK : PAGE_DOCK).map(([slot, ids]) => [slot, ids.map((id) => document.getElementById(id)).filter(Boolean)]));
 	const map = { ...pageMaps[layout] };
 	for (const [slot, el] of added) { map[slot] = [...(map[slot] || []), el]; }
+	const steps = layout == "left" && document.body.classList.contains("stepsInPanel") && document.getElementById("replayBar");
+	if (steps) { map[STEPS_SLOT] = [steps]; }
+	else { // body.stepsInPanel WENT IN THE SIDE PANEL LAYOUT: THE BAR HOME (THE SHEET CROSSING ALREADY SENT EVERYTHING HOME)
+		const entry = docked.find((item) => item.slot === STEPS_SLOT);
+		if (entry) { docked = docked.filter((item) => item !== entry); putBack(entry); }
+	}
 	dock(map);
 }
 
