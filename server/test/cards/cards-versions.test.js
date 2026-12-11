@@ -11,6 +11,7 @@ const { fromFen } = require("../../../cards-engine/board.js");
 const { makeCtx } = require("../../../cards-engine/ctx.js");
 const hand = require("../../../cards-engine/hand.js");
 const { CARDS, ACTIVE_KEYS, PASSIVE_KEYS, RARITY_WEIGHTS, register, reset, baseKey } = require("../../../cards-engine/cards/index.js");
+const { CATALOG } = require("../helpers/cardCatalog.js");
 
 const TIERS = Object.keys(RARITY_WEIGHTS);
 const play = () => {};
@@ -99,18 +100,7 @@ test("a version of Grace takes back a mating move like the base card", () => {
 });
 
 test("every built card has the catalog's rarity", () => {
-	const want = {
-		active: { "all-or-nothing": "rare", cleanse: "common", conscription: "legendary", "double-time": "rare", "fog-of-war": "uncommon", foresight: "common", "heavy-cavalry": "epic",
-			"heretical-subjection": "rare", hexcraft: "uncommon", "insidious-nullification": "rare", "last-stand": "uncommon", mulligan: "uncommon", "opposing-finality": "rare",
-			pickpocket: "common", stronghold: "rare", swap: "rare", trapdoor: "uncommon" },
-		passive: { "bad-omen": "rare", "bleeding-hand": "uncommon", bounty: "common", "escape-artist": "uncommon", grace: "legendary", hex: "uncommon", "last-rites": "uncommon",
-			overwatch: "legendary", reinforcements: "uncommon", retaliation: "uncommon", spite: "common", "unjust-retribution": "rare",
-			"interdicted-foresight": "common", witness: "common", veto: "rare", echo: "epic",
-			"peasant-immunity": "common", phalanx: "uncommon", "unbroken-line": "uncommon", "pawn-storm": "common",
-			underdog: "rare", "four-of-a-kind": "uncommon", patience: "common" },
-		curse: { "dead-weight": "uncommon", "traitors-mark": "common", rust: "uncommon", tremor: "common", debt: "uncommon", shackles: "common", mirage: "uncommon", leech: "rare",
-			"hollow-crown": "epic", hunger: "rare", pact: "uncommon" },
-	};
+	const want = { active: CATALOG.active, passive: CATALOG.passive, curse: CATALOG.curse }; // THE CARD FILES' KINDS
 	for (const kind of Object.keys(want)) for (const [key, rarity] of Object.entries(want[kind])) assert.equal(require("../../../cards-engine/cards/" + kind + "/" + key + ".js").rarity, rarity, key);
 	for (const kind of Object.keys(want)) { // A CARD FILE ADDED LATER MUST BE LISTED HERE TOO
 		const files = require("node:fs").readdirSync(require("node:path").join(__dirname, "../../../cards-engine/cards", kind)).map((f) => f.replace(".js", ""));

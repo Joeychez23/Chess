@@ -4,7 +4,8 @@
  *
  */
 
-const other = (c) => (c === "w" ? "b" : "w");
+const { cardOf } = require("../../hand.js");
+const { passBack } = require("../kit.js");
 
 /**
  * @description An id no card holds, taking no number from nextId: "m<nextId>.<i>" (a "c" id comes when it enters the hand).
@@ -24,7 +25,7 @@ module.exports = {
 	 */
 	make(ctx, to) {
 		const left = ctx.state.board.sq.filter((q) => q && q.c === to && q.t !== "k").map((q) => q.t);
-		return { id: waitingId(ctx.state), piece: left.length ? require("../../hand.js").cardOf(ctx.rng.pick(left)) : "p", waiting: true }; // LAZY hand.js: AS insidious-nullification.js
+		return { id: waitingId(ctx.state), piece: left.length ? cardOf(ctx.rng.pick(left)) : "p", waiting: true };
 	},
 	/**
 	 * @description A move action under its id (turn/ lists one for each move a real card of its type has, never in check): nothing moves, the turn is used, and it leaves through ctx.clearCurse with a curse-fired event.
@@ -37,11 +38,6 @@ module.exports = {
 		/**
 		 * @description Passable: its holder captures an enemy piece (ev.player !== ev.c) while it is in the hand (not waiting): it leaves through ctx.clearCurse and goes back to the opponent as a new waiting Mirage through ctx.giveCurse (the limit holds, and the opponent may already hold a Mirage: refused, it is simply gone; no wait started). Fires.
 		 */
-		capture(ctx, owner, ev, src) {
-			if (ev.player !== owner || ev.c === owner || src.card.waiting) return false;
-			ctx.clearCurse(owner, src.card);
-			ctx.giveCurse(other(owner), "mirage", owner, { wait: false });
-			return true;
-		},
+		capture: passBack("mirage", (src) => src.card.waiting),
 	},
 };

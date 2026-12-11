@@ -72,13 +72,3 @@ export function clearStatus(kind) {
 	removeMessage(kind);
 	showNewest();
 }
-
-/**
- * @description The request got no usable answer: the network failed or the server broke (validate/index.js returns nothing
- * when fetch or the JSON fails, serverError is an HTTP 5xx). Any other answer that isn't a 200 is the server saying no
- * @param  {[object]} response [from validate/index.js]
- * @return {[boolean]}
- */
-export function noAnswer(response) {
-	return !response || !!response.serverError;
-}

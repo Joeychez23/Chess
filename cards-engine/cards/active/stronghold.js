@@ -20,15 +20,6 @@ function gone(ctx, owner, ev, src) {
 }
 
 /**
- * @description The play hook for the card whose enchantment key is key: player's old Stronghold (either version) ends (its piece loses Warded), then the piece is Warded with no end and an enchantment of key on it carries the debuff (key's own rules).
- */
-const place = (key) => (ctx, player, target) => {
-	for (const e of mine(ctx.state, player)) ctx.endEnchant(e);
-	ctx.giveStatus(target.piece, "warded", null);
-	ctx.enchant(player, key, [target.piece]);
-};
-
-/**
  * @description The Stronghold piece never captures, so it gives no check either (a check is a capture of the king).
  */
 const canCapture = (state, attacker, target, src) => attacker.id !== src.pieces[0];
@@ -43,7 +34,14 @@ module.exports = {
 		const held = mine(state, player).flatMap((e) => e.pieces);
 		return state.board.sq.filter((p) => p && p.c === player && p.t !== "k" && !held.includes(p.id)).map((p) => ({ piece: p.id }));
 	},
-	play: place(KEY),
+	/**
+	 * @description player's old Stronghold (either version) ends (its piece loses Warded), then the piece is Warded with no end and an enchantment of this version's key on it carries the debuff (that key's own rules).
+	 */
+	play(ctx, player, target) {
+		for (const e of mine(ctx.state, player)) ctx.endEnchant(e);
+		ctx.giveStatus(target.piece, "warded", null);
+		ctx.enchant(player, this.key, [target.piece]);
+	},
 	on: {
 		/**
 		 * @description The piece lost Warded (Cleanse), left the board or changed sides: the Stronghold ends.
@@ -62,7 +60,6 @@ module.exports = {
 	versions: [{
 		rarity: "common",
 		text: "A non-king piece becomes Warded permanently. You can have only one Stronghold piece: playing Stronghold on another piece moves the protection to it. Cleanse removes it. Debuff: the piece can't attack (can't capture, doesn't give check) and can't move.",
-		play: place(KEY + "-common"),
 		/**
 		 * @description canMove: the piece moves by no card and no cardless move; it still blocks, and Swap (which asks only for Frozen) may move it.
 		 */

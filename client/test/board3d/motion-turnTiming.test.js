@@ -2,19 +2,12 @@
 // (liftHeld, putDownHeld) TURNS THROUGH turnTo (EASED), NOT setYaw (INSTANT). SAME STUBBED BOARD AS test/cards/boardStep.test.js; THE STUB LOGS ITS TURN CALLS (calls)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installMotionStubs } = require("../helpers/motionStubs.js");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) }; // constants.js READS REDUCE MOTION AS IT LOADS
-const STUB = path.join(__dirname, "../helpers/threeStub.mjs");
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && context.parentURL.endsWith("/three/board/motion.js") && (specifier === "../index.js" || specifier === "./pieces.js")
-		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
-});
+const board = installMotionStubs();
 const { animateMove, finishAnims, setHeld, putDownHeld } = require("../../src/js/gameplay/three/board/motion.js");
 const { slideDelay } = require("../../src/js/gameplay/animate/timing.js");
-const board = require(STUB);
 
 // A BOARD WITH THESE PIECES ({ e2: "wp" }) AS THE VIEW, & THE CALL LOG EMPTIED
 function setup(pieces) {

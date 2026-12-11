@@ -2,55 +2,32 @@
  *  woodLanguage.test.js  --  chess frontend tests
  *	The site's look ("Wood"): slabs with an inlaid line & corner keys, keys (buttons) with an edge, wells (fields), one corner,
  *	the diamond marker, no capitals or tracking by CSS, on every stylesheet. Four parts, one per group of stylesheets, each in its
- *	own block so its helpers stay its own. The checks read the source; the pages only load in the browser
+ *	own block: their helpers share names with different meanings (src, SHEETS, rules) that the tests' asserts use. The checks read the
+ *	source; the pages only load in the browser. The colour maths is helpers/colour.js, as in siteTheme.test.js
  *
  */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments } = require("../helpers/cssRules.js");
+const { variables, firstBlock, rgb, contrast, withRecipes } = require("../helpers/colour.js");
 
 /* ---------------------------------------------------------------- */
 // the base every regular page loads & Home (home.css, homeLayout.css, openGames.css)
 /* ---------------------------------------------------------------- */
 {
 	/*
-	 *  (this part was its own file during the build)
 	 *	home.css, the base every regular page loads, draws the Wood language: the slab with its stringing line & corner keys, the three
 	 *	materials' quiet text & rules, the keys (buttons), slab headings in the title face & Ortica body text. No uppercase, no wide letter-spacing
 	 *	& one corner in home.css, homeLayout.css & openGames.css. Each material's quiet text reads at 4.5:1 in every theme
 	 *
 	 */
 
-	const { test } = require("node:test");
-	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
-
-	const CSS = path.join(__dirname, "../../src/css");
-	const read = (file) => fs.readFileSync(path.join(CSS, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""); // COMMENTS OUT
+	const read = (file) => stripComments(readSrc(`css/${file}`)); // COMMENTS OUT
 	const home = read("home.css");
 
-	/** Every rule as { selector, body, media } ; media is the @ header around it, "" at the top level */
-	function rules(plain) {
-		const out = [];
-		const stack = [];
-		let start = 0;
-		for (let i = 0; i < plain.length; i++) {
-			if (plain[i] == "{") {
-				const head = plain.slice(start, i).split(";").pop().trim();
-				const close = plain.indexOf("}", i);
-				const next = plain.indexOf("{", i + 1);
-				if (head.startsWith("@") || (next >= 0 && next < close)) {
-					stack.push(head);
-				} else {
-					out.push({ selector: head.replace(/\s+/g, " "), body: plain.slice(i + 1, close), media: stack.join(" ") });
-					i = close;
-				}
-				start = i + 1;
-			} else if (plain[i] == "}") {
-				stack.pop();
-				start = i + 1;
-			}
-		}
-		return out;
-	}
+	const { rulesSquashed: rules } = require("../helpers/cssRules.js");
 
 	const all = rules(home);
 	const bodyOf = (selector, media = "") => all.filter((r) => r.selector == selector && r.media == media).map((r) => r.body).join("\n");
@@ -131,37 +108,6 @@
 		}
 	});
 
-	/* CONTRAST: siteTheme.test.js'S HELPERS */
-	function variables(body) {
-		const vars = {};
-		for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) { vars[m[1]] = m[2].trim(); }
-		return vars;
-	}
-
-	function block(css, selector) {
-		const at = css.indexOf(selector);
-		assert.ok(at >= 0, `${selector} is missing`);
-		const open = css.indexOf("{", at);
-		return css.slice(open + 1, css.indexOf("}", open));
-	}
-
-	function rgb(color) {
-		const hex = color.match(/^#([0-9a-f]{6})$/i);
-		if (hex) { return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)); }
-		const fn = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-		assert.ok(fn, `can't read the colour ${color}`);
-		return fn.slice(1, 4).map(Number);
-	}
-
-	function contrast(a, b) {
-		const lum = (c) => {
-			const [r, g, bl] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-			return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-		};
-		const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-		return (hi + 0.05) / (lo + 0.05);
-	}
-
 	/** color-mix(in srgb, a p%, b) of two opaque colours, as rgb() */
 	const mix = (a, p, b) => `rgb(${rgb(a).map((v, i) => Math.round(v * p / 100 + rgb(b)[i] * (1 - p / 100))).join(", ")})`;
 
@@ -170,8 +116,8 @@
 		assert.match(bodyOf(".boxBaize"), /--ink2:\s*color-mix\(in srgb, var\(--maple\) 78%, var\(--baize-2\)\)/);
 		assert.match(bodyOf(".boxMaple"), /--ink2:\s*color-mix\(in srgb, var\(--walnut\) 72%, var\(--maple\)\)/);
 		const themes = read("themes.css");
-		const palettes = { classic: variables(block(read("nav.css"), ":root")) };
-		for (const id of ["olympus", "armory", "club"]) { palettes[id] = variables(block(themes, `html[data-theme="${id}"]`)); }
+		const palettes = { classic: variables(firstBlock(read("nav.css"), ":root")) };
+		for (const id of ["olympus", "armory", "club"]) { palettes[id] = variables(firstBlock(themes, `html[data-theme="${id}"]`)); }
 		for (const [id, v] of Object.entries(palettes)) {
 			assert.ok(contrast(v["--muted"], v["--walnut"]) >= 4.5, `${id}: walnut`);
 			assert.ok(contrast(mix(v["--maple"], 78, v["--baize-2"]), v["--baize-2"]) >= 4.5, `${id}: baize`);
@@ -185,36 +131,20 @@
 /* ---------------------------------------------------------------- */
 {
 	/*
-	 *  (this part was its own file during the build)
 	 *	The Wood look on the regular pages: no capitals or tracking, corners on the 3px scale, sentence-case site links, & no "No. 0x" numbers
 	 *
 	 */
 
-	const { test } = require("node:test");
-	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
-
-	const src = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
+	const src = readSrc;
 	const SHEETS = ["settings.css", "profile.css", "login.css", "friends.css", "gauntlet.css"];
 	const PAGES = ["experimental/experimental", "join/join", "leaderboard/leaderboard", "unsubscribe/unsubscribe", "live/live", "legal/terms", "legal/licenses", "legal/privacy", "reports/reports"];
 	const CORNER = /^(var\(--r\)|var\(--r-pic\)|50%|0)$/;
 
-	/** The body of the first block that opens with `opener`, braces balanced */
-	function block(source, opener) {
-		const start = source.indexOf(opener);
-		assert.ok(start >= 0, `${opener} is in the sheet`);
-		let depth = 0;
-		for (let i = source.indexOf("{", start); i < source.length; i++) {
-			if (source[i] == "{") { depth++; }
-			if (source[i] == "}" && --depth == 0) { return source.slice(source.indexOf("{", start) + 1, i); }
-		}
-		assert.fail(`${opener} is never closed`);
-	}
+	const { blockAt: block } = require("../helpers/cssRules.js");
 
 	for (const sheet of SHEETS) {
 		test(`${sheet}: no capitals, no positive tracking, corners only 3px, 2px, round or square`, () => {
-			const css = src(`css/${sheet}`).replace(/\/\*[\s\S]*?\*\//g, "");
+			const css = stripComments(src(`css/${sheet}`));
 			assert.doesNotMatch(css, /text-transform:\s*uppercase/);
 			const tracking = [...css.matchAll(/letter-spacing:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^(0|-[\d.]+(em|px)?|normal)$/.test(v));
 			assert.deepEqual(tracking, []);
@@ -263,40 +193,15 @@
 /* ---------------------------------------------------------------- */
 {
 	/*
-	 *  (this part was its own file during the build)
 	 *	The side panel in Wood (panel.css, boardLeft.css, peekSheet.css): a walnut slab with a gold stringing line drawn on the box
 	 *	(an outline & four corner keys as backgrounds: the panel scrolls & slides), sentence case, the corner scale, mono only for numbers
 	 *
 	 */
 
-	const { test } = require("node:test");
-	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
-
-	const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/css", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+	const read = (file) => stripComments(readSrc(`css/${file}`));
 	const SHEETS = { "panel.css": read("panel.css"), "boardLeft.css": read("boardLeft.css"), "peekSheet.css": read("peekSheet.css") };
 
-	/** Every plain rule as { selector, body, media } */
-	function rules(css) {
-		const out = [];
-		const walk = (text, media) => {
-			let i = 0;
-			while (i < text.length) {
-				const open = text.indexOf("{", i);
-				if (open == -1) { break; }
-				const head = text.slice(i, open).trim();
-				let depth = 1;
-				let j = open + 1;
-				while (depth && j < text.length) { depth += text[j] == "{" ? 1 : text[j] == "}" ? -1 : 0; j++; }
-				const inner = text.slice(open + 1, j - 1);
-				if (head.startsWith("@media")) { walk(inner, head); } else if (!head.startsWith("@")) { out.push({ selector: head, body: inner, media }); }
-				i = j;
-			}
-		};
-		walk(css, "");
-		return out;
-	}
+	const { rulesInMedia: rules } = require("../helpers/cssRules.js"); // ONLY @media BLOCKS OPENED, SELECTORS AS WRITTEN
 
 	/** The declarations of the top-level rules whose selector list holds exactly this selector */
 	function body(file, selector) {
@@ -437,18 +342,18 @@
 	});
 
 	test("a docked clock uses the number face in a well, the running one gold", () => {
-		const clock = squash(body("boardLeft.css", "body.boardLeft .playerClock .clock"));
+		const clock = squash(withRecipes(body("boardLeft.css", "body.boardLeft .playerClock .clock")));
 		assert.match(clock, /font-family:\s*var\(--font-mono\)/);
 		assert.match(clock, /background-color:\s*rgba\(0, 0, 0, 0\.28\)/);
 		assert.match(clock, /box-shadow:\s*inset 0 2px 0 rgba\(0, 0, 0, 0\.32\)/);
 		assert.match(clock, /border-radius:\s*var\(--r\)/);
 		assert.match(body("boardLeft.css", "body.boardLeft .playerClock .clockRunning:not(.clockLow)"), /(^|[^-])color:\s*var\(--gold\)/);
-		assert.match(squash(body("boardLeft.css", "body.boardLeft.boardSheet #panelPeekClocks .clock")), /background-color:\s*rgba\(0, 0, 0, 0\.28\)/);
+		assert.match(squash(withRecipes(body("boardLeft.css", "body.boardLeft.boardSheet #panelPeekClocks .clock"))), /background-color:\s*rgba\(0, 0, 0, 0\.28\)/);
 	});
 
 	test("the panel's dropdowns are wells: 48px, 16px in the number face, no border", () => {
 		for (const id of ["#analysisBotSelect", "#puzzleForm select"]) {
-			const well = squash(body("panel.css", id));
+			const well = squash(withRecipes(body("panel.css", id)));
 			assert.match(well, /min-height:\s*48px/);
 			assert.match(well, /font-size:\s*16px/);
 			assert.match(well, /border:\s*0/);
@@ -465,14 +370,14 @@
 	});
 
 	test("the panel's buttons are quiet keys at 15px, weight 650, the cream key keeps its edge", () => {
-		const quiet = squash(body("panel.css", "#puzzlePanel button"));
+		const quiet = squash(withRecipes(body("panel.css", "#puzzlePanel button")));
 		assert.match(quiet, /box-shadow:\s*inset 0 0 0 1px color-mix\(in srgb, var\(--maple\) 42%, transparent\)/);
 		assert.match(quiet, /font-size:\s*15px/);
 		assert.match(quiet, /font-weight:\s*650/);
-		assert.match(squash(body("panel.css", "#puzzlePanel #puzzleNext")), /box-shadow:\s*inset 0 -3px 0 color-mix\(in srgb, var\(--walnut\) 30%, var\(--maple\)\), 0 2px 0 rgba\(0, 0, 0, 0\.4\)/);
+		assert.match(squash(withRecipes(body("panel.css", "#puzzlePanel #puzzleNext"))), /box-shadow:\s*inset 0 -3px 0 color-mix\(in srgb, var\(--walnut\) 30%, var\(--maple\)\), 0 2px 0 rgba\(0, 0, 0, 0\.4\)/);
 		for (const id of ["#puzzleNext", "#puzzleStart", "#gauntletNew"]) { // PRESSED: THE EDGE DROPS TO 1PX & THE DROP SHADOW GOES; IT MOVES ONLY WHERE MOTION IS WANTED, NEVER WHILE DISABLED
 			const pressed = `#puzzlePanel ${id}:active:not(:disabled)`;
-			assert.match(squash(body("panel.css", pressed)), /box-shadow:\s*inset 0 -1px 0 color-mix\(in srgb, var\(--walnut\) 30%, var\(--maple\)\);/, pressed);
+			assert.match(squash(withRecipes(body("panel.css", pressed))), /box-shadow:\s*inset 0 -1px 0 color-mix\(in srgb, var\(--walnut\) 30%, var\(--maple\)\);/, pressed);
 			assert.doesNotMatch(body("panel.css", pressed), /transform/, `${pressed}: no move outside the motion query`);
 			const moving = rules(SHEETS["panel.css"]).filter((r) => r.media.includes("prefers-reduced-motion: no-preference") && r.selector.split(/,\s*/).includes(pressed));
 			assert.match(moving.map((r) => r.body).join(""), /transform:\s*translateY\(2px\)/, `${pressed} moves 2px`);
@@ -486,32 +391,16 @@
 /* ---------------------------------------------------------------- */
 {
 	/*
-	 *  (this part was its own file during the build)
 	 *	The Wood look on the board pages' chrome (style.css, board3D.css & nav.css): no capitals or tracking, corners on the 3px scale,
 	 *	the board menu's items as keys, its group names in the title face over a gold rule, its tabs in sentence case
 	 *
 	 */
 
-	const { test } = require("node:test");
-	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
-
-	const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/css", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+	const src = (file) => stripComments(readSrc(`css/${file}`));
 	const CORNER = /^(var\(--r\)|var\(--r-pic\)|50%|0)$/;
 	const BOARD = "body:not(:has(.siteBar)) #menuContainer";
 
-	/** The body of the first block that opens with `opener`, braces balanced */
-	function block(source, opener) {
-		const start = source.indexOf(opener);
-		assert.ok(start >= 0, `${opener} is in the sheet`);
-		let depth = 0;
-		for (let i = source.indexOf("{", start); i < source.length; i++) {
-			if (source[i] == "{") { depth++; }
-			if (source[i] == "}" && --depth == 0) { return source.slice(source.indexOf("{", start) + 1, i); }
-		}
-		assert.fail(`${opener} is never closed`);
-	}
+	const { blockAt: block } = require("../helpers/cssRules.js");
 
 	/** The bodies of every `@media (prefers-reduced-motion: no-preference)` block, however it is spaced */
 	function motionBlocks(source) {
@@ -533,7 +422,7 @@
 	}
 
 	test("board menu items are keys: walnut-2 with a 3px dark edge and a line ring, 15px, weight 600", () => {
-		const item = block(src("nav.css"), `\n${BOARD} .menuButton {`);
+		const item = withRecipes(block(src("nav.css"), `\n${BOARD} .menuButton {`));
 		assert.match(item, /box-shadow:\s*inset 0 -3px 0 rgba\(0, 0, 0, 0\.45\), inset 0 0 0 1px var\(--line\)/);
 		assert.match(item, /font-size:\s*15px/);
 		assert.match(item, /font-weight:\s*600/);
@@ -542,7 +431,7 @@
 
 	test("a pressed board menu item sinks 2px only when motion is allowed, its edge drops to 1px either way", () => {
 		const nav = src("nav.css");
-		assert.match(block(nav, `${BOARD} .menuButton:active:not([aria-disabled="true"]) {`), /inset 0 -1px 0 rgba\(0, 0, 0, 0\.45\)/);
+		assert.match(withRecipes(block(nav, `${BOARD} .menuButton:active:not([aria-disabled="true"]) {`)), /inset 0 -1px 0 rgba\(0, 0, 0, 0\.45\)/);
 		const moving = motionBlocks(nav).filter((body) => /\.menuButton:active/.test(body));
 		assert.equal(moving.length, 1, "one motion-allowed block presses the menu items");
 		assert.match(moving[0], /transform:\s*translateY\(2px\)/);

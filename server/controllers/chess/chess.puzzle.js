@@ -11,12 +11,11 @@
 /* ---------------------------------------------------------------- */
 
 const dataClient = require("../../dataClient.js"); // CALLED THROUGH THE MODULE, SO THE TESTS CAN FAKE EACH CALL
-const { publicPuzzle, checkMove } = require("../../utils/puzzle.js");
-const { reply } = require("./chess.guards.js");
+const { publicPuzzle, checkMove, isPuzzleMove } = require("../../utils/puzzle.js");
+const { reply, refusal } = require("../answers.js");
+const { isSessionExpired } = require("../../errors.js");
 
 const PUZZLE_ID = /^[A-Za-z0-9]{4,8}$/;
-const SQUARE = /^[a-h][1-8]$/;
-const PROMOTIONS = ["q", "r", "b", "n"];
 const RANGE = /^(\d{3,4})-(\d{3,4})$/;
 const DEFAULT_RANGE = { min: 1400, max: 1600 };
 
@@ -52,7 +51,7 @@ async function getNextPuzzle(req, res) {
 	if (!range) { return res.status(400).json({ status: 400, message: "Invalid range" }); }
 
 	const response = await dataClient.nextPuzzle(theme || undefined, range.min, range.max);
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 	if (!Array.isArray(response.puzzle?.moves)) { return reply(res, { status: 404, message: "No puzzles found" }); } // A DAMAGED ITEM, NOT A CRASH
 	return res.json({ status: 200, puzzle: publicPuzzle(response.puzzle) });
 }
@@ -71,11 +70,7 @@ async function movePuzzle(req, res) {
 	const { puzzleId } = req.params;
 	if (typeof puzzleId != "string" || !PUZZLE_ID.test(puzzleId)) { return res.status(400).json({ status: 400, message: "Invalid puzzle" }); }
 	const body = req.body;
-	const isMove = !!body && typeof body == "object" && !Array.isArray(body)
-		&& Number.isInteger(body.ply) && body.ply > 0 && body.ply % 2 == 1
-		&& typeof body.from == "string" && SQUARE.test(body.from) && typeof body.to == "string" && SQUARE.test(body.to)
-		&& (body.promotion === undefined || PROMOTIONS.includes(body.promotion));
-	if (!isMove) { return res.status(400).json({ status: 400, message: "Invalid move" }); }
+	if (!isPuzzleMove(body)) { return res.status(400).json({ status: 400, message: "Invalid move" }); }
 
 	// CHECKING THE OPEN GAUNTLET'S PUZZLE HERE WOULD TELL ITS PLAYER A BOX'S ANSWER WITHOUT DECIDING IT
 	if (req.user) {
@@ -83,7 +78,7 @@ async function movePuzzle(req, res) {
 		try {
 			open = await dataClient.openGauntlet();
 		} catch (err) {
-			if (err.name == "SessionExpired") { throw err; } // ITS OWN 401 "SESSION EXPIRED", SO THE CLIENT RENEWS THE SESSION
+			if (isSessionExpired(err)) { throw err; } // ITS OWN 401 "SESSION EXPIRED", SO THE CLIENT RENEWS THE SESSION
 			open = { message: err.message };
 		}
 		if (open?.status != 200 && open?.status != 404) {
@@ -94,7 +89,7 @@ async function movePuzzle(req, res) {
 	}
 
 	const response = await dataClient.loadPuzzle(puzzleId);
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 	const result = checkMove(response.puzzle, body.ply, { from: body.from, to: body.to, promotion: body.promotion });
 	if (result.state == "invalid") { return res.status(400).json({ status: 400, message: "Invalid move" }); }
 	return res.json(result.state == "right" ? { status: 200, correct: true, reply: result.reply, done: result.done } : { status: 200, correct: false });

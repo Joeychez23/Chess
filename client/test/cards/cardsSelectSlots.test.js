@@ -1,4 +1,4 @@
-// TASK 25 (T25-I1, CONTRACT a): OPPOSING FINALITY'S HIDDEN SLOTS ("?1".."?k") READ "A hidden piece" ON THE PROMPT'S BUTTONS; A "?n" OF ANOTHER CARD'S CHOICE STAYS "A hidden card"
+// OPPOSING FINALITY'S HIDDEN SLOTS ("?1".."?k") READ "A hidden piece" ON THE PROMPT'S BUTTONS; A "?n" OF ANOTHER CARD'S CHOICE STAYS "A hidden card"
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../../src/js/gameplay/cards/select.js");

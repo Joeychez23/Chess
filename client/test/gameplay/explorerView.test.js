@@ -3,7 +3,8 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { explorerRows, totalGames, gamesText, moveFor, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
+const { makeI18n } = require("../../src/js/i18n/index.js");
+const { explorerRows, gamesText, moveFor, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -20,9 +21,6 @@ test("explorerRows gives whole percents that add to 100 by largest remainder", (
 test("explorerRows leaves out a move with no games", () => {
 	const answer = { white: 1, draws: 0, black: 0, moves: [{ san: "e4", white: 1, draws: 0, black: 0 }, { san: "a3", white: 0, draws: 0, black: 0 }] };
 	assert.deepEqual(explorerRows(answer).map((row) => row.san), ["e4"]);
-});
-test("totalGames adds the position's three counts", () => {
-	assert.equal(totalGames({ white: 5, draws: 3, black: 2, moves: [] }), 10);
 });
 test("gamesText shortens with K, M and B and never rounds past its unit", () => {
 	assert.equal(gamesText(958), "958");
@@ -51,6 +49,6 @@ test("shouldAsk stops only after the first empty position", () => {
 	assert.equal(shouldAsk(12, 13), false);
 });
 test("barLabel names each side's percent through t", () => {
-	const t = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+	const { t } = makeI18n({ lang: "en", words: {} });
 	assert.equal(barLabel({ white: 45, draws: 33, black: 22 }, t), "White 45%, draws 33%, Black 22%");
 });

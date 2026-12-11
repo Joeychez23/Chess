@@ -11,10 +11,11 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveGame, readChat, chatModes, appendChat, saveReport, changeFriends } = require("../../db/index.js");
-const { playerInGame, playerColor, playerName, chatAllowed, CHAT_MAX_LENGTH, QUICK_MESSAGES, REPORT_REASONS } = require("../../utils/games.js");
+const { readChat, chatModes, appendChat, saveReport, changeFriends } = require("../../db/index.js");
+const { playerColor, playerName, chatAllowed, CHAT_MAX_LENGTH, QUICK_MESSAGES, REPORT_REASONS, otherColor } = require("../../utils/games.js");
 const { FRIEND_ACTIONS } = require("../../utils/friends.js");
 const { refuse } = require("../../utils/refuse.js");
+const gameShared = require("./game.shared.js");
 
 const NOTE_LENGTH = 300; // Characters in a report's note
 const REPORT_BEFORE = 5; // A message report keeps the 5 messages before it, itself & the 4 after
@@ -25,17 +26,9 @@ const REPORT_MESSAGES = 10; // A player report keeps the last 10
  * @return {[object]} game [{ gameData, playerId, color, otherId } | null when it answered]
  */
 async function loadChatGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	if (!response.game_data) {
-		res.json(response);
-		return null;
-	}
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) {
-		refuse(req, res, 403, "Player is not in this game");
-		return null;
-	}
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return null; }
+	const { gameData, playerId } = found;
 	if (!chatAllowed(gameData)) {
 		refuse(req, res, 403, "This game has no chat");
 		return null;
@@ -103,7 +96,7 @@ async function reportGame(req, res) {
 	const game = await loadChatGame(req, res);
 	if (!game) { return; }
 
-	const theirColor = game.color == "w" ? "b" : "w";
+	const theirColor = otherColor(game.color);
 	const messages = readChat(game.gameData);
 	let context = messages.slice(-REPORT_MESSAGES);
 	if (at !== undefined) {

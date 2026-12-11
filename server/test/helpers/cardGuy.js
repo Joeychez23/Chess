@@ -5,11 +5,11 @@
  */
 
 const assert = require("node:assert/strict");
+const { other, raiseFog, placePassive } = require("./cardsKit.js");
 const engine = require("../../../cards-engine/index.js");
 const { newGame, legalActions, applyAction, playerView, actionKey, toFen } = engine;
 const { fromFen } = engine.board;
 const hand = require("../../../cards-engine/hand.js");
-const { makeCtx } = require("../../../cards-engine/ctx.js");
 const { PASSIVE_KEYS, CARDS } = require("../../../cards-engine/cards/index.js");
 const cardGuy = require("../../utils/card-guy/index.js");
 const { cardGuyTurn, scoreTurn, MAX_EVALS } = cardGuy;
@@ -19,7 +19,6 @@ const { pick, FLAIR_MARGIN } = require("../../utils/card-guy/pick.js");
 const { noticeFor, bestOf } = require("../../utils/ai.js");
 const { Chess } = require("chess.js");
 
-const other = (c) => (c === "w" ? "b" : "w");
 const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
 const material = async (fen) => [...fen.split(" ")[0]].reduce((sum, ch) => sum + (/[a-z]/i.test(ch) ? (ch === ch.toUpperCase() ? 1 : -1) * VALUE[ch.toLowerCase()] : 0), 0); // CENTIPAWNS FROM WHITE'S SIDE
 const firstOf = async (fen, lans) => ({ from: lans[0].slice(0, 2), to: lans[0].slice(2, 4), promotion: lans[0][4] });
@@ -27,9 +26,8 @@ const down = async () => { throw new Error("engine is down"); };
 const opts = (o) => ({ evaluate: material, bestOf: firstOf, seed: 7, ...o });
 const isLegal = (s, c, a) => legalActions(s, c).some((x) => actionKey(x) === actionKey(a));
 const owes = (s) => [s.board.turn, other(s.board.turn)].find((c) => legalActions(s, c).length);
-const fogUp = (s, owner, key = "fog-of-war-rare", left = 40) => { const ctx = makeCtx(s); ctx.trigger = () => {}; ctx.enchant(owner, key, [], left); };
 const hasFog = (s, c) => s.enchant.some((e) => e.owner === c && e.key.startsWith("fog-of-war"));
-const place = (s, key, owner, more = {}) => { const card = { ...hand.newCard(s, key), ...more }; s.effects.push({ id: card.id, owner, card, placedAt: s.ply }); }; // A PASSIVE ALREADY WAITING
+const placeWaiting = (s, key, owner, more = {}) => { placePassive(s, key, owner, s.ply, more); }; // A PASSIVE ALREADY WAITING
 
 /**
  * @description Why a chess engine can't be asked about this board (chess.js refuses it, or the side not to move is in check), null when it can.
@@ -74,7 +72,7 @@ async function ask(s, c, o) {
 /**
  * @description Card Guy plays both sides of s for up to n actions (each tested against applyAction on the true state). Returns { state, actions, refused, foggy: the turns asked with the other side's fog up }.
  */
-async function play(s, n, o = {}) {
+async function selfPlay(s, n, o = {}) {
 	let actions = 0, refused = 0, foggy = 0;
 	while (actions < n && !s.result) {
 		const c = owes(s), r = await ask(s, c, { seed: (o.seed || 0) * 1000 + actions, ...o });
@@ -86,4 +84,4 @@ async function play(s, n, o = {}) {
 	return { state: s, actions, refused, foggy };
 }
 
-module.exports = { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, fromFen, hand, makeCtx, PASSIVE_KEYS, CARDS, cardGuy, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, staticScore, cardScore, duelValue, WEIGHTS, pick, FLAIR_MARGIN, noticeFor, bestOf, Chess, other, VALUE, material, firstOf, down, opts, isLegal, owes, fogUp, hasFog, place, notChess, position, ask, play };
+module.exports = { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, fromFen, hand, PASSIVE_KEYS, CARDS, cardGuy, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, staticScore, cardScore, duelValue, WEIGHTS, pick, FLAIR_MARGIN, noticeFor, bestOf, Chess, other, VALUE, material, firstOf, down, opts, isLegal, owes, raiseFog, hasFog, placeWaiting, notChess, position, ask, selfPlay };

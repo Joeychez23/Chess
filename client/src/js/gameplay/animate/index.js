@@ -15,19 +15,17 @@ const { images } = require("../images/index.js"); // The loaded images by image 
 const { renderBoard } = require("../layout/index.js"); // Sizes the canvas & board to the window & draws the table & board
 const { setPieceSprites, handlePawnDirection } = require("../draw/pieceSprites.js");
 const { awayFromRows } = require("../draw/facing.js");
-// Image numbers (images[number].image is the image): the table shadow & the knights. The other pieces' images come from
-// the draw functions above
-const {
-	tableShdw,
-	wRightKnightImg, wLeftKnightImg, wRightKnightShdw, wLeftKnightShdw, wRightKnightRefl, wLeftKnightRefl,
-	bRightKnightImg, bLeftKnightImg, bRightKnightShdw, bLeftKnightShdw, bRightKnightRefl, bLeftKnightRefl
-} = require("../sprites/index.js");
+const { spriteTriple, knightLayers } = require("../draw/draw.layers.js"); // A piece's sprite layers, a knight's left or right
+// Image numbers (images[number].image is the image): the table shadow. The pieces' images come from the draw functions above
+const { tableShdw } = require("../sprites/index.js");
 const { setRestartLoading } = require("../menu/index.js"); // The restart / rematch button's loading fill, put back when the pieces are home
 const { overlayShows } = require("../draw/overlay.js"); // 3D draws no tray slides: its overlay stays clear
 const { currentView, VIEWS, glideHome3D } = require("../renderer/index.js");
 const optBtn = document.getElementById("optBtn"); // Menu button (3 lines, top right), shown again when the pieces are home
 // Shared with the 3D board, so a move takes the same time on both
 const { RESTART_SLIDE_MS, slideDuration, slideDelay, hopArc, easeInOut } = require("./timing.js");
+const { trayNudge } = require("../draw/trays.js"); // How far a tray row is drawn below its row
+export { trayNudge };
 
 // On 3D the hidden 2D slide lands at once, so the move reaches chessInst & the 3D board slides it (not twice the wait)
 function instant() {
@@ -81,16 +79,6 @@ export function handleKnightHop(tile) {
 /* ---------------------------------------------------------------- */
 // Restart Slide (Restart & Rematch)
 /* ---------------------------------------------------------------- */
-/**
- * @description How far a tray row is drawn below its row, in squares. A narrow screen's bottom tray (row 9) would cover the
- * file letters on the board's border. Only the drawing moves, clicks still use the row
- * @param  {[number]} row [tray row]
- * @return {[number]} nudge [squares down]
- */
-export function trayNudge(row) {
-	return !game.widthGreater && row === 9 ? 0.2 : 0;
-}
-
 /**
  * @description Where every piece is on screen in squares (screen column x & row y, like tiles), so the slide still lines up
  * after a resize. Board pieces sit a tenth of a square up like they're drawn, taken pieces are where renderTakenPieces()
@@ -186,41 +174,20 @@ export function startRestartSlide(fromPieces) {
 function setSlidePiece(from, to, fade) {
 	let imgArr; // Reflection, shadow, piece
 	const square = to.square || from.square; // A bishop's image follows its square color
+	const side = to.color == 'w' ? 'w' : 'b';
+	// The image numbers draw/pieceSprites.js just picked for this piece (game.wKingRefl, game.wKingShdw, game.wKingImg)
 	if (to.type == 'p') { // Pawn
 		handlePawnDirection();
-		if (to.color == 'w') {
-			imgArr = [game.wPawnRefl, game.wPawnShdw, game.wPawnImg];
-		} else {
-			imgArr = [game.bPawnRefl, game.bPawnShdw, game.bPawnImg];
-		}
+		imgArr = spriteTriple(side, "p");
 	} else if (to.type == 'n') { // Knight
 		const right = to.x > from.x || (to.x == from.x && to.x < 4);
-		if (to.color == 'w') {
-			imgArr = right ? [wRightKnightRefl, wRightKnightShdw, wRightKnightImg] : [wLeftKnightRefl, wLeftKnightShdw, wLeftKnightImg];
-		}
-		else {
-			imgArr = right ? [bRightKnightRefl, bRightKnightShdw, bRightKnightImg] : [bLeftKnightRefl, bLeftKnightShdw, bLeftKnightImg];
-		}
+		imgArr = knightLayers(side, !right);
 	} else { // King, queen, bishop or rook
 		const yFrom = from.y == to.y ? null : from.y; // null: sideways (or staying), faces its start way
 		const yTo = from.y == to.y ? null : to.y;
 		const lightSquare = square && chessInst.squareColor(square) == 'light';
 		setPieceSprites(to.color, awayFromRows(yFrom, yTo, to.color, game.viewColor));
-		if (to.color == 'w') {
-			if (to.type == 'k') { imgArr = [game.wKingRefl, game.wKingShdw, game.wKingImg]; }
-			else if (to.type == 'q') { imgArr = [game.wQueenRefl, game.wQueenShdw, game.wQueenImg]; }
-			else if (to.type == 'b') {
-				imgArr = [game.wBishopRefl, game.wBishopShdw, lightSquare ? game.wBishopWhiteSqImg : game.wBishopBlackSqImg];
-			}
-			else if (to.type == 'r') { imgArr = [game.wRookRefl, game.wRookShdw, game.wRookImg]; }
-		} else {
-			if (to.type == 'k') { imgArr = [game.bKingRefl, game.bKingShdw, game.bKingImg]; }
-			else if (to.type == 'q') { imgArr = [game.bQueenRefl, game.bQueenShdw, game.bQueenImg]; }
-			else if (to.type == 'b') {
-				imgArr = [game.bBishopRefl, game.bBishopShdw, lightSquare ? game.bBishopWhiteSqImg : game.bBishopBlackSqImg];
-			}
-			else if (to.type == 'r') { imgArr = [game.bRookRefl, game.bRookShdw, game.bRookImg]; }
-		}
+		if (/^[kqbr]$/.test(to.type)) { imgArr = spriteTriple(side, to.type, lightSquare); }
 	}
 	return { type: to.type, xFrom: from.x, yFrom: from.y, xTo: to.x, yTo: to.y, fade, imgArr };
 }

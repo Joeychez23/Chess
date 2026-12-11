@@ -7,11 +7,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
 
-const SRC = path.join(__dirname, "../../src/js");
-const themes = require(path.join(SRC, "gameplay/themes/index.js"));
+const themes = require(path.join(SRC, "js/gameplay/themes/index.js"));
 themes.THEMES.push({ id: "test-set", label: "Test", frame3d: 0x111111 });
 const SPRITES = Array.from({ length: 88 }, (_, n) => `https://cdn.test/images/white-pieces/${n}.png`); // CLASSIC URLS BY IMAGE NUMBER
 
@@ -36,10 +35,10 @@ function loadPicture(fails = () => false) {
 	const modules = {
 		"chess.js": require("chess.js"),
 		"../../gameplay/sprites/index.js": { SPRITES },
-		"../../gameplay/draw/facing.js": require(path.join(SRC, "gameplay/draw/facing.js")),
+		"../../gameplay/draw/facing.js": require(path.join(SRC, "js/gameplay/draw/facing.js")),
 		"../../gameplay/themes/index.js": themes,
 	};
-	const source = fs.readFileSync(path.join(SRC, "pages/utils/boardPicture.js"), "utf8").replace(/^export /gm, "");
+	const source = readSrc("js/pages/utils/boardPicture.js").replace(/^export /gm, "");
 	const exported = new Function("require", "Image", "document", `${source}\nreturn { drawBoardPicture, START_PICTURE_GAME };`)((name) => modules[name], Image, document);
 	return { ...exported, requested, created, canvas };
 }

@@ -28,7 +28,7 @@ async function addToRecords(gameData, winner) {
 		if (!field) { continue; }
 		const userId = color == "w" ? gameData.white_player_id.S : gameData.black_player_id.S;
 		try {
-			await dbClient.connection.updateItem({
+			await dbClient.conditional("updateItem", {
 				TableName: dbClient.USER_TABLE,
 				Key: { user_id: { S: userId } },
 				UpdateExpression: "ADD #field :one",
@@ -37,7 +37,7 @@ async function addToRecords(gameData, winner) {
 				ExpressionAttributeValues: { ":one": { N: "1" } }
 			});
 		} catch (err) {
-			if (err.name != "ConditionalCheckFailedException") { console.log(`RECORD FAILED ${gameData.game_id?.S}: ${err.message}`); }
+			console.log(`RECORD FAILED ${gameData.game_id?.S}: ${err.message}`); // A lost condition (the row is gone) isn't an error
 		}
 	}
 }

@@ -8,6 +8,7 @@
 const { test, beforeEach, afterEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const statusPref = require("../../src/js/gameplay/cards/statusPref.js");
+const { memoryStorage } = require("../helpers/browserStubs.js");
 
 const FIVE_MIN = 5 * 60 * 1000;
 const GAP = FIVE_MIN + 10 * 1000; // THE SERVER'S 5 MINUTES & THE CLIENT'S 10 s MARGIN
@@ -30,12 +31,6 @@ function fakeFetch(...statuses) {
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve)); // LETS THE FAKE fetch ANSWER (setImmediate ISN'T FAKED)
-
-// A PLAIN OBJECT STANDING IN FOR localStorage
-function fakeStorage(initial = {}) {
-	const data = { ...initial };
-	return { data, getItem(key) { return Object.hasOwn(data, key) ? data[key] : null; }, setItem(key, value) { data[key] = String(value); } };
-}
 
 beforeEach(() => { mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 }); }); // THE CLOCK: Date.now & setTimeout
 afterEach(() => { mock.timers.reset(); });
@@ -149,7 +144,7 @@ test("a 429 is ignored quietly", async () => {
 
 test("a guest: localStorage only, never a fetch, & init reads it back", () => {
 	const f = fakeFetch();
-	const storage = fakeStorage();
+	const storage = memoryStorage();
 	statusPref.init({ signedIn: false, fetch: f.fn, storage });
 	assert.equal(statusPref.current(), "effects");
 	statusPref.set("badges");
@@ -157,7 +152,7 @@ test("a guest: localStorage only, never a fetch, & init reads it back", () => {
 	statusPref.set("badges");
 	mock.timers.tick(FIVE_MIN * 2);
 	assert.equal(f.calls.length, 0);
-	assert.equal(storage.data.STATUS_DISPLAY, "badges");
+	assert.equal(storage.items.STATUS_DISPLAY, "badges");
 	statusPref.init({ signedIn: false, fetch: f.fn, storage });
 	assert.equal(statusPref.current(), "badges");
 });
@@ -175,7 +170,7 @@ test("init with an invalid or missing value gives effects", () => {
 		statusPref.init({ signedIn: true, saved, fetch: fakeFetch().fn });
 		assert.equal(statusPref.current(), "effects");
 	}
-	statusPref.init({ signedIn: false, storage: fakeStorage({ STATUS_DISPLAY: "nope" }) });
+	statusPref.init({ signedIn: false, storage: memoryStorage({ STATUS_DISPLAY: "nope" }) });
 	assert.equal(statusPref.current(), "effects");
 	statusPref.init({ signedIn: true, saved: "badges", fetch: fakeFetch().fn });
 	assert.equal(statusPref.current(), "badges");

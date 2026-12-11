@@ -16,6 +16,7 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
 const { readSessionToken, tokenKeyId } = require("../utils/sessionKeys.js");
+const { serviceDown } = require("../errors.js");
 
 const ACCESS_COOKIE = "access_token";
 const REFRESH_COOKIE = "refresh_token";
@@ -88,9 +89,7 @@ function cookieOptions(token, path) {
  * & logged with the key's id (data-service/README.md -> Changing the session key)
  */
 function unreadable(token) {
-	const err = new Error(`Data service: its tokens are signed with key ${tokenKeyId(token)}, which SESSION_PUBLIC_KEY / SESSION_PUBLIC_KEY_NEXT isn't`);
-	err.name = "DataServiceDown";
-	return err;
+	return serviceDown(`Data service: its tokens are signed with key ${tokenKeyId(token)}, which SESSION_PUBLIC_KEY / SESSION_PUBLIC_KEY_NEXT isn't`);
 }
 
 /* ---------------------------------------------------------------- */
@@ -133,9 +132,19 @@ function optionalAuth(req, res, next) {
  * @return {[object]} user
  */
 function readSessionUser(req) {
-	const payload = readToken(req.cookies?.[ACCESS_COOKIE], "access");
-	return payload ? payload.user : null;
+	const session = readSession(req);
+	return session ? session.user : null;
 }
+
+/**
+ * @description The access & guest cookies as they were sent, unchecked (dataClient.call.js passes them on, the data service checks them)
+ * @param  {[object]} req [request with req.cookies]
+ * @return {[string]} token [undefined when there's none]
+ */
+const accessToken = (req) => req.cookies?.[ACCESS_COOKIE];
+const guestToken = (req) => req.cookies?.[GUEST_COOKIE];
+// A request carrying only this access cookie (a signup's first call, made before the cookies are set: dataClient.withAccessToken)
+const accessRequest = (token) => ({ cookies: { [ACCESS_COOKIE]: token } });
 
 /**
  * @description The access cookie's user & when it runs out (the Socket.IO handshake: the socket is closed then, #298)
@@ -204,13 +213,5 @@ function readGuestCookie(req) {
 	return { session: payload.session, gameId: payload.game_id };
 }
 
-/**
- * @description The game id in a guest's cookie (their player id), see readGuestCookie
- * @return {[string]} gameId [null when there's no cookie or it was changed]
- */
-function readGuestGame(req) {
-	return readGuestCookie(req)?.gameId || null;
-}
 
-
-module.exports = { setSessionCookies, clearSessionCookies, requireAuth, optionalAuth, readSessionUser, readSession, readRefreshCookie, readRefreshUser, setGuestCookie, readGuestCookie, readGuestGame };
+module.exports = { setSessionCookies, clearSessionCookies, requireAuth, optionalAuth, readSessionUser, readSession, readRefreshCookie, readRefreshUser, setGuestCookie, readGuestCookie, accessToken, guestToken, accessRequest };

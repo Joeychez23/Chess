@@ -10,7 +10,7 @@ const { fromFen } = require("../../../cards-engine/board.js");
 const { attacks, inCheck, legalMoves } = require("../../../cards-engine/rules.js");
 const statuses = require("../../../cards-engine/statuses.js");
 
-// A STATE WITH NO STATUSES YET AND THE MINIMAL ctx TASK 4'S makeCtx MUST KEEP
+// A STATE WITH NO STATUSES YET AND THE MINIMAL ctx makeCtx MUST KEEP
 const setup = (fen) => {
 	const state = { board: fromFen(fen), statuses: {} };
 	return { state, ctx: { state, events: [], emit(ev) { this.events.push(ev); } } };

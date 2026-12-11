@@ -7,20 +7,16 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
+const { useService, players, call, peek, poke } = service;
 const db = require("../../db/index.js");
-const { poke } = require("../helpers/fakeDynamo.js");
+const { list, refused } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const mallory = player("mallory");
+const { alice, mallory } = players;
 
 /* ---------------------------------------------------------------- */
 // Helpers
@@ -29,7 +25,6 @@ const mallory = player("mallory");
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
 const STATE = JSON.stringify({ v: 1, ply: 0, board: START });
-const list = (userId, name) => JSON.parse(peek("user_db", userId)?.[name]?.S || "[]");
 
 /**
  * @description Alice's new card game vs the AI, as white
@@ -39,19 +34,6 @@ async function cardsGame() {
 	const made = await call("POST", "/games/cards", { as: alice, body: { color: "w", level: 1300, state: STATE, fen: START } });
 	assert.equal(made.http, 200, made.message);
 	return made.game_data.game_id;
-}
-
-/**
- * @description A save that must be refused, the stored game doesn't change
- * @return {[object]} response
- */
-async function refused(gameId, options, http) {
-	if (options?.as) { service.signIn(options.as.id); }
-	const before = peek("chess_db", gameId);
-	const response = await call("PUT", `/games/${gameId}/cards`, options);
-	assert.equal(response.http, http, response.message);
-	assert.deepEqual(peek("chess_db", gameId), before, "the stored game changed");
-	return response;
 }
 
 /* ---------------------------------------------------------------- */
@@ -139,9 +121,9 @@ describe("save card game", () => {
 	test("a save on a stale version is refused (409) & nothing changes", async () => {
 		const gameId = await cardsGame();
 		await call("PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 1, state: STATE, fen: AFTER_E4 } });
-		const response = await refused(gameId, { as: alice, body: { version: 1, state: STATE, fen: START } }, 409);
+		const response = await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 1, state: STATE, fen: START } }, 409);
 		assert.equal(response.message, "Board changed before the move saved");
-		await refused(gameId, { as: alice, body: { version: 3, state: STATE, fen: START } }, 409);
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 3, state: STATE, fen: START } }, 409);
 	});
 
 	test("a save with a winner closes the game, then no more saves", async () => {
@@ -156,7 +138,7 @@ describe("save card game", () => {
 		assert.equal(item.expireAt, undefined); // A SIGNED IN PLAYER'S FINISHED GAME IS KEPT
 		assert.deepEqual(list("alice", "open_games"), []);
 		assert.deepEqual(list("alice", "closed_games"), [gameId]);
-		assert.equal((await refused(gameId, { as: alice, body: { version: 2, state: STATE, fen: START } }, 409)).message, "Game is over");
+		assert.equal((await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 2, state: STATE, fen: START } }, 409)).message, "Game is over");
 	});
 
 	test("every result reason is taken, a king capture too", async () => {
@@ -206,7 +188,7 @@ describe("save card game", () => {
 			{ version: 1, state: STATE, fen: START, winner: "w", reason: "stalemate" }, // A DRAW REASON NEEDS "draw"
 			{ version: 1, state: STATE, fen: START, winner: "w", reason: "constructor" }
 		];
-		for (const body of bad) { await refused(gameId, { as: alice, body }, 400); }
+		for (const body of bad) { await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body }, 400); }
 	});
 
 	test("a state between 16 KB & 300 000 characters is taken, on create & save", async () => {
@@ -222,10 +204,10 @@ describe("save card game", () => {
 	test("a state over 300 000 bytes is refused (400) by the route, a body over 640 KB by the parser (413)", async () => {
 		const gameId = await cardsGame();
 		const over = JSON.stringify({ pad: "x".repeat(300000) }); // 300 012 BYTES, UNDER THE CARD ROUTES' 640 KB BODY LIMIT
-		await refused(gameId, { as: alice, body: { version: 1, state: over, fen: START } }, 400);
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 1, state: over, fen: START } }, 400);
 		assert.equal((await call("POST", "/games/cards", { as: alice, body: { color: "w", state: over, fen: START } })).http, 400);
-		await refused(gameId, { as: alice, body: { version: 1, state: JSON.stringify({ pad: "\u20ac".repeat(120000) }), fen: START } }, 400); // 120 012 CHARACTERS BUT 360 012 BYTES
-		await refused(gameId, { as: alice, body: { version: 1, state: JSON.stringify({ pad: "x".repeat(650 * 1024) }), fen: START } }, 413);
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 1, state: JSON.stringify({ pad: "\u20ac".repeat(120000) }), fen: START } }, 400); // 120 012 CHARACTERS BUT 360 012 BYTES
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: alice, body: { version: 1, state: JSON.stringify({ pad: "x".repeat(650 * 1024) }), fen: START } }, 413);
 	});
 
 	test("a state full of quotes still fits: the body limit covers its escaped size", async () => {
@@ -277,9 +259,9 @@ describe("save card game", () => {
 
 	test("only a player in the game, & only on a card game", async () => {
 		const gameId = await cardsGame();
-		await refused(gameId, { body: { version: 1, state: STATE, fen: START } }, 401);
-		await refused(gameId, { as: mallory, body: { version: 1, state: STATE, fen: START } }, 403);
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { body: { version: 1, state: STATE, fen: START } }, 401);
+		await refused([["chess_db", gameId]], "PUT", `/games/${gameId}/cards`, { as: mallory, body: { version: 1, state: STATE, fen: START } }, 403);
 		await db.initializeGame("chess1", "alice", "CHESS_AI", 1300, { start_params: { color: "w" } });
-		assert.equal((await refused("chess1", { as: alice, body: { version: 1, state: STATE, fen: START } }, 409)).message, "Not a card game");
+		assert.equal((await refused([["chess_db", "chess1"]], "PUT", "/games/chess1/cards", { as: alice, body: { version: 1, state: STATE, fen: START } }, 409)).message, "Not a card game");
 	});
 });

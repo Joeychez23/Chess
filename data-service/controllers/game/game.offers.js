@@ -16,8 +16,8 @@ const {
 } = require("../../db/index.js");
 const { undoMoves } = require("../../utils/validate.js");
 const {
-	playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, turnColor, startParams, takebacksLeft, pickSides,
-	newGameId, flagAt,
+	playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, turnColor, startParams, takebacksLeft, pickSides,
+	newGameId, flagAt, aiColor, otherColor,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
@@ -26,6 +26,8 @@ const gameShared = require("./game.shared.js");
 const REMATCH_TIME = 5 * 60 * 1000;
 // A claimed rematch with no game is only made again for 1 hour, after that the game expired or was never made
 const REMATCH_REPAIR_TIME = 60 * 60 * 1000;
+// The refusals of a route that needs the game going (gameShared.loadGame)
+const OPEN_GAME = { pending: "Invite not accepted yet", open: "Game is over" };
 
 /* ---------------------------------------------------------------- */
 // Takeback (POST)
@@ -41,16 +43,12 @@ const REMATCH_REPAIR_TIME = 60 * 60 * 1000;
  */
 async function takebackGame(req, res) {
 	// Consistent: the latest board
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	if (!playerInGame(req.player, gameData)) { return refuse(req, res, 403, "Player is not in this game"); }
-	if (gamePending(gameData)) { return refuse(req, res, 409, "Invite not accepted yet"); }
-	if (!gameOpen(gameData)) { return refuse(req, res, 409, "Game is over"); }
-	if (!isAiGame(gameData)) { return friendTakeback(req, res, gameData, playerInGame(req.player, gameData)); }
+	const found = await gameShared.loadGame(req, res, OPEN_GAME);
+	if (!found) { return; }
+	const { gameData, playerId } = found;
+	if (!isAiGame(gameData)) { return friendTakeback(req, res, gameData, playerId); }
 
-	const count = turnColor(gameData) == playerColor("CHESS_AI", gameData) ? 1 : 2;
+	const count = turnColor(gameData) == aiColor(gameData) ? 1 : 2;
 	// The AI's first move alone isn't theirs
 	if (gameData.moves.S.length < count) { return refuse(req, res, 409, "No moves to take back"); }
 
@@ -108,19 +106,29 @@ function takebackCount(gameData, playerId) {
 }
 
 /**
- * @description The asked player turns the takeback down. The game goes on
- * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} response [{ status, declined: true, message }, 409 when there's no request of the opponent's]
+ * @description The asked player turns a draw offer or a takeback request down (friend games: the AI answers draws through aiDrawGame).
+ * The game goes on
+ * @param  {[object]} offer [{ field (who offered), end (db.offers.js: takes it off), none, ended, declined (the messages) }]
+ * @return {[function]} handler [{ status, declined: true, message }, 409 when there's no offer of the opponent's or it already ended]
  */
-async function declineTakebackGame(req, res) {
-	const found = await loadOpenGame(req, res);
-	if (!found) { return; }
-	const { gameData, playerId } = found;
-	const requestedBy = gameData.takeback_player_id?.S;
-	if (!requestedBy || requestedBy == playerId) { return refuse(req, res, 409, "No takeback request to decline"); }
-	if (!await endTakeback(gameData.game_id.S, requestedBy)) { return refuse(req, res, 409, "That takeback request ended"); }
-	return res.json({ status: 200, declined: true, message: "Takeback declined" });
+function declineOffer({ field, end, none, ended, declined }) {
+	return async function (req, res) {
+		const found = await gameShared.loadGame(req, res, OPEN_GAME);
+		if (!found) { return; }
+		const { gameData, playerId } = found;
+		const offeredBy = gameData[field]?.S;
+		if (!offeredBy || offeredBy == playerId) { return refuse(req, res, 409, none); }
+		if (!await end(gameData.game_id.S, offeredBy)) { return refuse(req, res, 409, ended); }
+		return res.json({ status: 200, declined: true, message: declined });
+	};
 }
+
+const declineTakebackGame = declineOffer({
+	field: "takeback_player_id", end: endTakeback, none: "No takeback request to decline", ended: "That takeback request ended", declined: "Takeback declined",
+});
+const declineDrawGame = declineOffer({
+	field: "draw_offer_player_id", end: endDrawOffer, none: "No draw offer to decline", ended: "That draw offer ended", declined: "Draw declined",
+});
 
 /* ---------------------------------------------------------------- */
 // Forfeit (POST)
@@ -132,17 +140,12 @@ async function declineTakebackGame(req, res) {
  * @return {[object]} response [closeGame's { status, game_data, message }]
  */
 async function forfeitGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
-	if (gamePending(gameData)) { return refuse(req, res, 409, "Invite not accepted yet, decline it instead"); }
-	if (!gameOpen(gameData)) { return refuse(req, res, 409, "Game is already over"); }
+	const found = await gameShared.loadGame(req, res, { pending: "Invite not accepted yet, decline it instead", open: "Game is already over" });
+	if (!found) { return; }
+	const { gameData, playerId } = found;
 
 	// The other side wins
-	const winner = playerColor(playerId, gameData) == "w" ? "b" : "w";
+	const winner = otherColor(playerColor(playerId, gameData));
 	return res.json(await closeGame(gameData, winner, "forfeit"));
 }
 
@@ -157,7 +160,7 @@ async function forfeitGame(req, res) {
  * timed_out: true when the side to move's flag fell before the accept (the game is lost on time)]
  */
 async function drawGame(req, res) {
-	const found = await loadOpenGame(req, res);
+	const found = await gameShared.loadGame(req, res, OPEN_GAME);
 	if (!found) { return; }
 	const { gameData, playerId } = found;
 	const offeredBy = gameData.draw_offer_player_id?.S;
@@ -185,21 +188,6 @@ async function drawGame(req, res) {
 }
 
 /**
- * @description The offered player turns the draw down, friend games only (the AI answers through aiDrawGame). The game goes on
- * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} response [{ status, declined: true, message }]
- */
-async function declineDrawGame(req, res) {
-	const found = await loadOpenGame(req, res);
-	if (!found) { return; }
-	const { gameData, playerId } = found;
-	const offeredBy = gameData.draw_offer_player_id?.S;
-	if (!offeredBy || offeredBy == playerId) { return refuse(req, res, 409, "No draw offer to decline"); }
-	if (!await endDrawOffer(gameData.game_id.S, offeredBy)) { return refuse(req, res, 409, "That draw offer ended"); }
-	return res.json({ status: 200, declined: true, message: "Draw declined" });
-}
-
-/**
  * @description The AI's answer to the requester's standing offer (the chess server gets it from the engine, like the AI's moves)
  * @param  {[string]} req.params.gameId [game id]
  * @param  {[object]} req.body [{ accept: true | false }]
@@ -208,7 +196,7 @@ async function declineDrawGame(req, res) {
  */
 async function aiDrawGame(req, res) {
 	if (typeof req.body?.accept != "boolean") { return refuse(req, res, 400, "Invalid draw answer"); }
-	const found = await loadOpenGame(req, res);
+	const found = await gameShared.loadGame(req, res, OPEN_GAME);
 	if (!found) { return; }
 	const { gameData, playerId } = found;
 	if (!isAiGame(gameData)) { return refuse(req, res, 409, "Friend games have no AI"); }
@@ -223,36 +211,6 @@ async function aiDrawGame(req, res) {
 	return res.json({ status: 200, declined: true, message: "The AI declined the draw" });
 }
 
-/**
- * @description The open game a draw or takeback decline route acts on, for a player in it. Answers the request itself when it's refused
- * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} found [{ gameData, playerId }, null when it answered]
- */
-async function loadOpenGame(req, res) {
-	// Consistent: the latest offer & board
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) {
-		res.json(response);
-		return null;
-	}
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) {
-		refuse(req, res, 403, "Player is not in this game");
-		return null;
-	}
-	if (gamePending(gameData)) {
-		refuse(req, res, 409, "Invite not accepted yet");
-		return null;
-	}
-	if (!gameOpen(gameData)) {
-		refuse(req, res, 409, "Game is over");
-		return null;
-	}
-	return { gameData, playerId };
-}
-
 /* ---------------------------------------------------------------- */
 // Rematch (POST)
 /* ---------------------------------------------------------------- */
@@ -264,13 +222,10 @@ async function loadOpenGame(req, res) {
  * @return {[object]} response [{ status, waiting, expires_in } while waiting | finishRematch's answer once it starts]
  */
 async function rematchGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData, playerId } = found;
 	const gameId = gameData.game_id.S;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
 	if (isAiGame(gameData)) { return refuse(req, res, 409, "AI games restart instead"); }
 	if (gameOpen(gameData) || gamePending(gameData)) { return refuse(req, res, 409, "Game isn't over yet"); }
 	if (await blockedEither(gameData.white_player_id.S, gameData.black_player_id.S)) { return refuse(req, res, 403, "Rematch isn't available"); } // A BLOCK EITHER WAY (#111)
@@ -363,12 +318,9 @@ async function finishRematch(req, res, gameData, rematchId) {
  * @return {[object]} response [{ status, cancelled, message }, cancelled: false when the rematch already started]
  */
 async function cancelRematchGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData, playerId } = found;
 
 	if (await cancelRematch(gameData.game_id.S, playerId)) { return res.json({ status: 200, cancelled: true, message: "Rematch cancelled" }); }
 	const latest = await retrieveGame(gameData.game_id.S, true);

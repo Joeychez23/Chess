@@ -12,7 +12,8 @@ const { Chess } = require("chess.js");
 const config = require("../../config.js");
 const { buildPgn } = require("../../utils/pgn.js");
 const testServer = require("../helpers/server.js");
-const { call, player, named, engineWillPlay } = testServer;
+const { friendGame, move } = require("../helpers/games.js");
+const { call, player, engineWillPlay } = testServer;
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -28,18 +29,18 @@ function readPgn(pgn) {
 	return { headers: chess.getHeaders(), moves: chess.history(), fen: chess.fen() };
 }
 
-async function friendGame(moves) {
-	const alice = player("alice");
-	const bob = player("bob");
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-	for (let i = 0; i < moves.length; i++) { await call("PUT", `/api/chess/game/${invite.game_id}`, { as: i % 2 == 0 ? alice : bob, body: { move: moves[i] } }); }
-	return { gameId: invite.game_id, alice, bob };
+/**
+ * @description A friend game (alice white, bob black) after the moves, played in turn from white
+ */
+async function gameAfter(moves) {
+	const { gameId, white: alice, black: bob } = await friendGame();
+	for (let i = 0; i < moves.length; i++) { await move(gameId, i % 2 == 0 ? alice : bob, ...moves[i]); }
+	return { gameId, alice, bob };
 }
 
 describe("GET /game/:gameId/pgn", () => {
 	test("a friend game still going: both names, the moves, today's date & no result yet", async () => {
-		const { gameId, alice } = await friendGame([["e2", "e4"], ["e7", "e5"]]);
+		const { gameId, alice } = await gameAfter([["e2", "e4"], ["e7", "e5"]]);
 		const response = await call("GET", `/api/chess/game/${gameId}/pgn`, { as: alice });
 		assert.equal(response.status, 200);
 		assert.equal(response.filename, "Alice-vs-Bob.pgn");
@@ -53,7 +54,7 @@ describe("GET /game/:gameId/pgn", () => {
 	});
 
 	test("a forfeit: the winner's result & the reason, the same file for both players", async () => {
-		const { gameId, alice, bob } = await friendGame([["e2", "e4"], ["e7", "e5"]]);
+		const { gameId, alice, bob } = await gameAfter([["e2", "e4"], ["e7", "e5"]]);
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: bob });
 
 		const forAlice = await call("GET", `/api/chess/game/${gameId}/pgn`, { as: alice });
@@ -94,7 +95,7 @@ describe("GET /game/:gameId/pgn", () => {
 	});
 
 	test("only a player in the game gets it", async () => {
-		const { gameId } = await friendGame([]);
+		const { gameId } = await gameAfter([]);
 		assert.equal((await call("GET", `/api/chess/game/${gameId}/pgn`, { as: player("carol") })).http, 403);
 		assert.equal((await call("GET", `/api/chess/game/${gameId}/pgn`)).http, 401);
 	});

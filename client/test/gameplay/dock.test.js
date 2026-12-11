@@ -7,45 +7,15 @@
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-
-/** A parent that keeps its children in order, like the DOM: adding a node takes it out of its old parent */
-function parent(name) {
-	const node = { name, children: [] };
-	const take = (el) => {
-		if (el.parentNode) {
-			const old = el.parentNode.children;
-			old.splice(old.indexOf(el), 1);
-			el.parentNode.relink();
-		}
-	};
-	node.relink = () => node.children.forEach((child, i) => { child.parentNode = node; child.nextSibling = node.children[i + 1] || null; });
-	node.append = (el) => { take(el); node.children.push(el); node.relink(); };
-	node.insertBefore = (el, ref) => {
-		take(el);
-		const at = ref ? node.children.indexOf(ref) : -1;
-		node.children.splice(at === -1 ? node.children.length : at, 0, el);
-		node.relink();
-	};
-	return node;
-}
-
-/** An element with an inline style */
-const element = (name) => ({ name, parentNode: null, nextSibling: null, style: { left: "", right: "", top: "", bottom: "" } });
+const { parent, element, attrNode, freshDock } = require("../helpers/fakeTree.js");
 
 let dockModule;
 let page;
 let slots;
 beforeEach(() => {
-	delete require.cache[require.resolve("../../src/js/gameplay/layout/dock.js")];
 	page = parent("body");
 	slots = { "#clockSlot": parent("clockSlot"), "#statusSlot": parent("statusSlot") };
-	const classes = new Set();
-	globalThis.document = {
-		querySelector: (selector) => slots[selector] || null,
-		getElementById: () => null, // NO PAGE ELEMENTS: syncDock'S OWN MAP IS EMPTY, setDock GIVES IT PAIRS
-		body: { classList: { contains: (name) => classes.has(name), add: (name) => classes.add(name), remove: (name) => classes.delete(name) } },
-	};
-	dockModule = require("../../src/js/gameplay/layout/dock.js");
+	({ dock: dockModule } = freshDock({ slots })); // NO PAGE ELEMENTS: syncDock'S OWN MAP IS EMPTY, setDock GIVES IT PAIRS
 });
 
 test("dock moves each element into its slot, in order", () => {
@@ -144,22 +114,15 @@ test("setDock moves a docked element to its new slot at once, and a null slot se
 
 /** The panel's lists & tabs, with attributes, for the two columns' titles */
 function columnsPage() {
-	const node = (attrs = {}, extra = {}) => ({
-		attrs: { ...attrs }, hidden: false,
-		getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; },
-		setAttribute(name, value) { this.attrs[name] = String(value); },
-		removeAttribute(name) { delete this.attrs[name]; },
-		...extra,
-	});
 	const textNode = (text) => ({ nodeType: 3, textContent: text });
 	const classes = new Set(["twoColumns"]);
 	const els = {
-		moveList: node({}, { classList: { contains: (name) => classes.has(name) } }),
-		moveListRows: node({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
-		chatPane: node({ role: "tabpanel", "aria-labelledby": "chatTab" }),
-		moveListToggle: node({}, { childNodes: [textNode("Jugadas")] }),
-		chatTab: node({}, { childNodes: [textNode("Chat"), { nodeType: 1, textContent: "3" }] }), // ITS UNREAD PILL IS NOT THE TITLE
-		botAboutTitle: node({}, { textContent: "" }),
+		moveList: attrNode({}, { classList: { contains: (name) => classes.has(name) } }),
+		moveListRows: attrNode({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
+		chatPane: attrNode({ role: "tabpanel", "aria-labelledby": "chatTab" }),
+		moveListToggle: attrNode({}, { childNodes: [textNode("Jugadas")] }),
+		chatTab: attrNode({}, { childNodes: [textNode("Chat"), { nodeType: 1, textContent: "3" }] }), // ITS UNREAD PILL IS NOT THE TITLE
+		botAboutTitle: attrNode({}, { textContent: "" }),
 	};
 	globalThis.document.getElementById = (id) => els[id] || null;
 	return { els, classes };

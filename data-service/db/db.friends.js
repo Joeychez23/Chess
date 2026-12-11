@@ -1,6 +1,6 @@
 /*
  *  db.friends.js  --  data service
- *	Chess Move Engine
+ *	Usernames & Friends
  *  Usernames (find one, search by prefix) and friends: the friend lists on each player's row, changed two rows at a time
  *
  */
@@ -173,19 +173,9 @@ async function retrieveFriends(userId) {
  * @throws when some keys are still unread after BATCH_READ_TRIES (the route answers 500, the chess server 503)
  */
 async function batchReadPlayers(userIds) {
-	const rows = new Map();
-	let keys = userIds.map((userId) => ({ user_id: { S: userId } }));
-	for (let i = 0; i < dbClient.BATCH_READ_TRIES && keys.length; i++) {
-		if (i > 0) { await new Promise((resolve) => setTimeout(resolve, dbClient.BATCH_READ_DELAY * 2 ** (i - 1))); }
-		const params = { RequestItems: { [dbClient.USER_TABLE]: { Keys: keys, ProjectionExpression: "user_id, username, open_games" } } };
-		const response = await dbClient.connection.batchGetItem(params);
-		for (const item of response.Responses?.[dbClient.USER_TABLE] || []) {
-			if (item.username) { rows.set(item.user_id.S, item); }
-		}
-		keys = response.UnprocessedKeys?.[dbClient.USER_TABLE]?.Keys || [];
-	}
-	if (keys.length) { throw new Error(`Friend names throttled: ${keys.length} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	return rows;
+	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, userIds.map((userId) => ({ user_id: { S: userId } })), { ProjectionExpression: "user_id, username, open_games" });
+	if (unread) { throw new Error(`Friend names throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	return new Map(items.filter((item) => item.username).map((item) => [item.user_id.S, item]));
 }
 
 /**

@@ -3,7 +3,7 @@
 // Cheap (opts.cheap): the decal only, no mist. Reduced motion (opts.reduce): the full frost at once & a still mist. Ice doesn't glow: nothing on BLOOM_LAYER
 import { Group, Mesh, Points, PlaneGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, PointsMaterial, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
 import { CELL_SIZE } from "../../constants.js";
-import { pointSize } from "../warded/warded.js";
+import { pointSize } from "../fxKit.js";
 
 export const SPREAD_S = 1.2; // SECONDS FOR THE FROST TO GROW FROM THE FOOT TO THE WHOLE SQUARE
 export const MIST = 10; // PUFFS, ONE Points DRAW

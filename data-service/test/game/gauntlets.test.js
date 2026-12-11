@@ -5,21 +5,17 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
+const { useService, players, failTransactionWrite, client } = service;
 const { puzzleItems } = require("../../utils/puzzleData.js");
 const { connection } = require("../../db/db.client.js");
 const { featuredCard } = require("../../db/db.gauntlets.js");
-const fakeDynamo = require("../helpers/fakeDynamo.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); });
+useService();
 
-const alice = service.player("alice");
-const bob = service.player("bob");
+const { alice, bob } = players;
 const FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
 const DAYS_21 = 21 * 86400;
 let made = 0;
@@ -30,14 +26,14 @@ async function seedMany(n, rating, themes = []) {
 	for (let i = 0; i < n; i++) {
 		const id = `pz${String(made++).padStart(5, "0")}`;
 		const puzzle = { id, fen: FEN, moves: ["f3e5", "c6e5"], rating: rating + (i % 4) * 50, rd: 80, themes, url: `https://lichess.org/training/${id}` };
-		for (const Item of puzzleItems(puzzle)) { await connection.putItem({ TableName: "puzzle_db", Item }); }
+		for (const Item of puzzleItems(puzzle)) { await client.putItem({ TableName: "puzzle_db", Item }); }
 		ids.push(id);
 	}
 	return ids;
 }
 
 async function attempts(userId) {
-	const { Items } = await connection.scan({ TableName: "puzzle_db" });
+	const { Items } = await client.scan({ TableName: "puzzle_db" });
 	return Items.filter((item) => item.pk.S == `u#${userId}` && item.sk.S.startsWith("a#")).map((item) => item.sk.S.slice(2));
 }
 
@@ -102,7 +98,7 @@ test("a theme start only reserves puzzles with that theme", async () => {
 	const res = await start({ min: 1400, max: 1600, theme: "fork", length: 5 });
 	assert.equal(res.http, 200);
 	assert.equal(res.gauntlet.theme, "fork");
-	const { Items } = await connection.scan({ TableName: "puzzle_db" });
+	const { Items } = await client.scan({ TableName: "puzzle_db" });
 	const forkIds = Items.filter((item) => item.pk.S.endsWith("#fork")).map((item) => item.id.S);
 	assert.deepEqual([...stored().ids].sort(), forkIds.sort());
 });
@@ -131,7 +127,7 @@ test("puzzles met in an earlier gauntlet are not served again", async () => {
 
 test("an old rated-era attempt doesn't count as seen", async () => {
 	const ids = await seedMany(5, 1400);
-	for (const id of ids) { await connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: "u#alice" }, sk: { S: id }, at: { N: "1" } } }); }
+	for (const id of ids) { await client.putItem({ TableName: "puzzle_db", Item: { pk: { S: "u#alice" }, sk: { S: id }, at: { N: "1" } } }); }
 	assert.equal((await start({ min: 1400, max: 1600, length: 5 })).http, 200);
 });
 
@@ -164,7 +160,7 @@ test("two starts at once: exactly one goes through and only its puzzles are rese
 test("a start cancelled for another reason than an open gauntlet is not a 409", async () => {
 	await seedMany(12, 1400);
 	service.signIn("alice");
-	fakeDynamo.failTransactionWrite("alice");
+	failTransactionWrite("alice");
 	const res = await start({ min: 1400, max: 1600, length: 5 });
 	assert.equal(res.http, 500);
 	assert.equal(stored(), undefined);
@@ -304,7 +300,7 @@ test("a forfeit racing the last next writes one card", async (t) => {
 	const answers = await Promise.all([forfeit(), next()]);
 	assert.deepEqual(answers.map((res) => res.http).sort(), [200, 409]);
 	assert.equal(answers.find((res) => res.http == 409).message, "Box decided");
-	const { Items } = await connection.scan({ TableName: "puzzle_db" });
+	const { Items } = await client.scan({ TableName: "puzzle_db" });
 	const cards = Items.filter((item) => item.pk.S == "u#alice" && item.sk.S.startsWith("g#"));
 	assert.equal(cards.length, 1);
 	assert.equal(stored(), undefined);
@@ -313,7 +309,7 @@ test("a forfeit racing the last next writes one card", async (t) => {
 test("a finish cancelled for another reason than a changed gauntlet is not a 409", async () => {
 	await seedMany(12, 1400);
 	await start({ min: 1400, max: 1600, length: 5 });
-	fakeDynamo.failTransactionWrite("alice");
+	failTransactionWrite("alice");
 	const res = await forfeit();
 	assert.equal(res.http, 500);
 	assert.ok(stored());
@@ -379,7 +375,7 @@ test("the list is newest first and skips expired cards", async () => {
 	await new Promise((resolve) => setTimeout(resolve, 5));
 	const newer = await finishedCard();
 	const past = Date.now() - 30 * 86400 * 1000;
-	await connection.putItem({ TableName: "puzzle_db", Item: {
+	await client.putItem({ TableName: "puzzle_db", Item: {
 		pk: { S: "u#alice" }, sk: { S: `g#${past}#deadbeef` }, min: { N: "1400" }, max: { N: "1600" }, length: { N: "5" },
 		boxes: { S: JSON.stringify(Array(5).fill({ id: "pz1", result: "solved" })) }, accuracy: { N: "100" }, completedAt: { N: `${past}` },
 		saved: { BOOL: false }, expires_at: { N: `${Math.floor(past / 1000) + DAYS_21}` }
@@ -402,10 +398,10 @@ test("a featured card that is gone is no card", async () => {
 	const past = Date.now() - 30 * 86400 * 1000;
 	const expired = { pk: { S: "u#alice" }, sk: { S: `g#${past}#deadbeef` }, min: { N: "1400" }, max: { N: "1600" }, length: { N: "5" },
 		boxes: { S: "[]" }, accuracy: { N: "0" }, completedAt: { N: `${past}` }, saved: { BOOL: false }, expires_at: { N: `${Math.floor(past / 1000) + DAYS_21}` } };
-	await connection.putItem({ TableName: "puzzle_db", Item: expired });
+	await client.putItem({ TableName: "puzzle_db", Item: expired });
 	assert.equal(await featuredCard("alice", { gauntlet_featured: expired.sk }), null);
 	const { expires_at, ...kept } = expired; // eslint-disable-line no-unused-vars
-	await connection.putItem({ TableName: "puzzle_db", Item: { ...kept, sk: { S: "g#1700000000000#damaged0" }, saved: { BOOL: true }, boxes: { S: "not json" } } });
+	await client.putItem({ TableName: "puzzle_db", Item: { ...kept, sk: { S: "g#1700000000000#damaged0" }, saved: { BOOL: true }, boxes: { S: "not json" } } });
 	assert.equal(await featuredCard("alice", { gauntlet_featured: { S: "g#1700000000000#damaged0" } }), null);
 });
 

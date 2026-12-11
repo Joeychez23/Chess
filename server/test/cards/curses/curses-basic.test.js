@@ -11,7 +11,8 @@ const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const statuses = require("../../../../cards-engine/statuses.js");
 const { register, CARDS } = require("../../../../cards-engine/cards/index.js");
-const { LOG, fresh, game, ofType, at, curse, moveCard, firstMove, clears } = require("../../helpers/curses.js");
+const { LOG, fresh, onBoard, ofType, at, curse, moveCard, firstMove, clears } = require("../../helpers/curses.js");
+const { withUnregisteredCard } = require("../../helpers/cardsKit.js");
 const castles = (s, color) => legalActions(s, color).filter((a) => a.type === "move" && a.card === "king" && Math.abs(a.from.charCodeAt(0) - a.to.charCodeAt(0)) === 2);
 
 describe("Dead Weight", () => {
@@ -70,7 +71,7 @@ describe("Traitor's Mark", () => {
 
 describe("Tremor", () => {
 	test("under its holder's Fog of War the Frozen it gives a fogged pawn, and its given and ended events, stay hidden from the opponent; the holder (the pawn's owner) never sees them", () => {
-		const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s);
+		const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s);
 		s.enchant.push({ id: "e990", key: "fog-of-war", owner: "w", pieces: [], left: null, data: {} });
 		const t = curse(s, "w", "tremor"), id = at(s, "a2").id;
 		assert.ok(CARDS.tremor.on.draw(ctx, "w", { type: "draw", player: "w", card: moveCard(s, "p") }, { owner: "w", card: t }));
@@ -83,14 +84,14 @@ describe("Tremor", () => {
 		require("../../../../cards-engine/statuses.js").clear(ctx, id, "frozen");
 		assert.equal(ofType(playerEvents(s, ctx.events.slice(n), "b"), "status-ended").length, 0);
 		assert.equal(ofType(playerEvents(s, ctx.events.slice(n), "w"), "status-ended").length, 0);
-		const open = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), octx = makeCtx(open), ot = curse(open, "w", "tremor"); // NO FOG: SHOWN AS BEFORE
+		const open = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), octx = makeCtx(open), ot = curse(open, "w", "tremor"); // NO FOG: SHOWN AS BEFORE
 		CARDS.tremor.on.draw(octx, "w", { type: "draw", player: "w", card: moveCard(open, "p") }, { owner: "w", card: ot });
 		assert.ok(playerView(open, "b").statuses[at(open, "a2").id]);
 		assert.ok(ofType(playerEvents(open, octx.events, "b"), "status").length === 1 && !JSON.stringify(playerEvents(open, octx.events, "b")).includes("veiled"));
 	});
 
 	test("a second Tremor on a pawn whose Frozen is veiled keeps it veiled: the pawn's owner and the opponent still see nothing", () => {
-		const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
+		const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
 		s.enchant.push({ id: "e990", key: "fog-of-war", owner: "w", pieces: [], left: null, data: {} });
 		const draw = () => CARDS.tremor.on.draw(ctx, "w", { type: "draw", player: "w", card: moveCard(s, "p") }, { owner: "w", card: curse(s, "w", "tremor") });
 		assert.ok(draw());
@@ -105,13 +106,13 @@ describe("Tremor", () => {
 	});
 
 	test("under its holder's Fog of War a Frozen already on a hidden pawn is hidden with it, and one given a pawn off the fogged half is told", () => {
-		const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
+		const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
 		s.enchant.push({ id: "e990", key: "fog-of-war", owner: "w", pieces: [], left: null, data: {} });
 		s.statuses[id] = [{ s: "frozen", left: 1, by: "b" }];
 		CARDS.tremor.on.draw(ctx, "w", { type: "draw", player: "w", card: moveCard(s, "p") }, { owner: "w", card: curse(s, "w", "tremor") });
 		assert.ok(!s.statuses[id].some((e) => e.veiled));
 		assert.ok(!JSON.stringify(playerView(s, "b")).includes("\"" + id + "\"")); // THE PAWN ISN'T IN THE VIEW, NOR ANYTHING OF IT
-		const off = game("4k3/8/8/P7/8/8/8/4K3 w - - 0 1"), octx = makeCtx(off), oid = at(off, "a5").id; // a5: NOT ON WHITE'S HALF, SO NOT FOGGED
+		const off = onBoard("4k3/8/8/P7/8/8/8/4K3 w - - 0 1"), octx = makeCtx(off), oid = at(off, "a5").id; // a5: NOT ON WHITE'S HALF, SO NOT FOGGED
 		off.enchant.push({ id: "e990", key: "fog-of-war", owner: "w", pieces: [], left: null, data: {} });
 		CARDS.tremor.on.draw(octx, "w", { type: "draw", player: "w", card: moveCard(off, "p") }, { owner: "w", card: curse(off, "w", "tremor") });
 		assert.ok(playerView(off, "b").statuses[oid]);
@@ -120,9 +121,8 @@ describe("Tremor", () => {
 	});
 
 	test("a trigger that ends the new Frozen at once: the draw goes on, the pawn isn't Frozen, the Tremor is gone", () => {
-		CARDS["t-thaw"] = { key: "t-thaw", kind: "curse", on: { status: (ctx, owner, ev) => { if (ev.s !== "frozen") return false; statuses.clear(ctx, ev.piece, "frozen"); return true; } } }; // NOT REGISTERED: NO RANDOM PICK MAY GIVE IT
-		try {
-			const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
+		withUnregisteredCard({ key: "t-thaw", kind: "curse", on: { status: (ctx, owner, ev) => { if (ev.s !== "frozen") return false; statuses.clear(ctx, ev.piece, "frozen"); return true; } } }, () => { // NOT REGISTERED: NO RANDOM PICK MAY GIVE IT
+			const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1"), ctx = makeCtx(s), id = at(s, "a2").id;
 			s.enchant.push({ id: "e990", key: "fog-of-war", owner: "w", pieces: [], left: null, data: {} });
 			curse(s, "w", "t-thaw");
 			assert.ok(CARDS.tremor.on.draw(ctx, "w", { type: "draw", player: "w", card: moveCard(s, "p") }, { owner: "w", card: curse(s, "w", "tremor") }));
@@ -130,7 +130,7 @@ describe("Tremor", () => {
 			assert.deepEqual(s.players.w.curses.map((c) => c.key), ["t-thaw"]);
 			assert.deepEqual(ctx.events.map((e) => e.type), ["status", "status-ended", "curse-fired", "curse-cleared"]);
 			assert.equal(ctx.events[0].veiled, true);
-		} finally { delete CARDS["t-thaw"]; }
+		});
 	});
 	test("its holder's next move-card draw Freezes a random pawn of theirs (3 turns, state.rng); then it is gone", () => {
 		const frozen = new Set();
@@ -160,7 +160,7 @@ describe("Tremor", () => {
 		const r = applyAction(s, "w", firstMove(s, "w"));
 		assert.deepEqual(r.state.players.w.curses, []);
 		assert.equal(ofType(r.events, "status").filter((e) => e.s === "frozen").length, 1);
-		const g = game("4k3/8/8/8/8/8/8/R3K3 w - - 0 1"), ctx = makeCtx(g);
+		const g = onBoard("4k3/8/8/8/8/8/8/R3K3 w - - 0 1"), ctx = makeCtx(g);
 		curse(g, "w", "tremor");
 		ctx.draw("w", 1);
 		assert.deepEqual([g.players.w.curses, g.statuses], [[], {}]);
@@ -170,7 +170,7 @@ describe("Tremor", () => {
 describe("Shackles", () => {
 	const FEN = "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1";
 	test("its holder's king can't castle (other king moves stay); the opponent's Shackles doesn't bind White", () => {
-		const s = game(FEN);
+		const s = onBoard(FEN);
 		s.players.w.moves = [moveCard(s, "r")];
 		s.players.w.actives = [];
 		assert.equal(castles(s, "w").length, 2);
@@ -182,7 +182,7 @@ describe("Shackles", () => {
 	});
 
 	test("cleared by discarding a card of the holder's choice (move or active), using the turn; the opponent learns only that a card was discarded", () => {
-		const s = game(FEN);
+		const s = onBoard(FEN);
 		const mc = moveCard(s, "r"), ac = hand.newCard(s, "t-give");
 		Object.assign(s.players.w, { moves: [mc], actives: [ac] });
 		const sh = curse(s, "w", "shackles");
@@ -245,7 +245,7 @@ describe("Cleanse (base)", () => {
 
 describe("Traitor's Mark and Shackles edge cases", () => {
 	test("Traitor's Mark never Marks a king: a castle or king move leaves it waiting; the holder's next non-king move fires it", () => {
-		const s = game("4k3/8/8/8/8/8/P7/R3K2R w KQ - 0 1");
+		const s = onBoard("4k3/8/8/8/8/8/P7/R3K2R w KQ - 0 1");
 		Object.assign(s.players.w, { moves: [moveCard(s, "p")], actives: [] });
 		const tm = curse(s, "w", "traitors-mark");
 		let r = applyAction(s, "w", castles(s, "w")[0]);
@@ -259,7 +259,7 @@ describe("Traitor's Mark and Shackles edge cases", () => {
 	});
 
 	test("Traitor's Mark: a plain king step leaves it waiting too", () => {
-		const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
+		const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
 		Object.assign(s.players.w, { moves: [moveCard(s, "p")], actives: [] });
 		const tm = curse(s, "w", "traitors-mark");
 		const r = applyAction(s, "w", legalActions(s, "w").find((a) => a.card === "king" && a.to === "d1"));
@@ -268,7 +268,7 @@ describe("Traitor's Mark and Shackles edge cases", () => {
 
 	test("Traitor's Mark finds the moved piece by id: one an earlier handler took off the board leaves it waiting (no throw)", () => {
 		register({ key: "t-snatch", kind: "passive", name: "t-snatch", rarity: "common", text: "", on: { move: (ctx, owner, ev) => ev.player === owner && ctx.capture(owner, ev.piece) } });
-		const s = game("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
+		const s = onBoard("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
 		Object.assign(s.players.w, { moves: [moveCard(s, "p")], actives: [] });
 		s.effects = [{ id: "c950", owner: "w", card: { id: "c950", key: "t-snatch" }, placedAt: 0 }];
 		const tm = curse(s, "w", "traitors-mark");
@@ -277,7 +277,7 @@ describe("Traitor's Mark and Shackles edge cases", () => {
 	});
 
 	test("Shackles lists a held Mirage as a payable move card, in the order the holder sees their move cards", () => {
-		const s = game("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
+		const s = onBoard("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
 		const mc = moveCard(s, "r");
 		Object.assign(s.players.w, { moves: [mc], actives: [] });
 		const m = curse(s, "w", "mirage", { piece: "r" }), sh = curse(s, "w", "shackles");

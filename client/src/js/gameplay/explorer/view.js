@@ -41,15 +41,6 @@ function explorerRows(answer) {
 	});
 }
 
-/**
- * @description The games played from the position
- * @param  {[object]} answer [{ white, draws, black }]
- * @return {[number]} games
- */
-function totalGames(answer) {
-	return answer.white + answer.draws + answer.black;
-}
-
 const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumSignificantDigits: 3 }); // THE SAME IN EVERY LANGUAGE, LIKE THE MOVES
 
 /**
@@ -99,4 +90,4 @@ function barLabel(row, t) {
 	return t("White {white}%, draws {draws}%, Black {black}%", { white: row.white, draws: row.draws, black: row.black });
 }
 
-module.exports = { explorerRows, totalGames, gamesText, moveFor, shouldAsk, barLabel };
+module.exports = { explorerRows, gamesText, moveFor, shouldAsk, barLabel };

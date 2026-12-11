@@ -9,6 +9,7 @@
 
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const { searchFields } = require("../utils/username.js");
+const { pages } = require("../utils/dynamo.js");
 
 const USER_TABLE = "user_db";
 
@@ -19,15 +20,12 @@ const USER_TABLE = "user_db";
  */
 async function backfill(connection) {
 	const result = { updated: 0, skipped: 0 };
-	let ExclusiveStartKey;
-	do {
-		const page = await connection.scan({
-			TableName: USER_TABLE,
-			FilterExpression: "begins_with(user_id, :claim)",
-			ProjectionExpression: "user_id, username",
-			ExpressionAttributeValues: { ":claim": { S: "username#" } },
-			ExclusiveStartKey
-		});
+	for await (const page of pages(connection, "scan", {
+		TableName: USER_TABLE,
+		FilterExpression: "begins_with(user_id, :claim)",
+		ProjectionExpression: "user_id, username",
+		ExpressionAttributeValues: { ":claim": { S: "username#" } }
+	})) {
 		for (const item of page.Items || []) {
 			const fields = searchFields(item.username.S);
 			try {
@@ -44,8 +42,7 @@ async function backfill(connection) {
 				result.skipped++;
 			}
 		}
-		ExclusiveStartKey = page.LastEvaluatedKey;
-	} while (ExclusiveStartKey);
+	}
 	return result;
 }
 

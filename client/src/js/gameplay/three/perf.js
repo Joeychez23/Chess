@@ -8,11 +8,11 @@
  */
 
 import { Vector3 } from "three";
+import { FILES, CELL_SIZE, fileOf, rowOf, center } from "./squares.js";
 
 let perfOn = false; // THE PAGE OPENED WITH ?perf, FROM load.js (A NEW GAME'S URL DROPS IT BEFORE THIS CHUNK MAY LOAD)
 
 const UPDATE_MS = 500; // HOW OFTEN THE BOX IS REDRAWN
-const files = "abcdefgh";
 const point = new Vector3();
 
 let loadMs = null; // THE 3D CHUNK'S DOWNLOAD, null: ALREADY CACHED THIS PAGE LOAD
@@ -24,7 +24,7 @@ let lastMove = null; // { fps, worstMs } OF THE LAST ONE THAT ENDED
 let calls = 0, triangles = 0; // THE LAST FRAME'S DRAW CALLS & TRIANGLES
 let box = null;
 let timer = null;
-let board = null; // { renderer, camera, squareCorners } FROM perfStart()
+let board = null; // { renderer, camera } FROM perfStart()
 
 /**
  * @description The 3D chunk's download time & whether the readout is on, from load.js
@@ -38,7 +38,7 @@ export function perfLoaded(ms, on) {
 
 /**
  * @description Shows the box for a board that just went up
- * @param  {[object]} b [{ renderer, camera, squareCorners: (square) => [Vector3 x4] }]
+ * @param  {[object]} b [{ renderer, camera }]
  */
 export function perfStart(b) {
 	if (!perfOn) { return; }
@@ -95,14 +95,22 @@ export function perfLost() {
 	lost++;
 }
 
+// A SQUARE'S 4 CORNERS ON THE BOARD
+function squareCorners(square) {
+	const x = center(fileOf(square));
+	const z = center(rowOf(square));
+	const d = CELL_SIZE / 2;
+	return [[-d, -d], [-d, d], [d, -d], [d, d]].map(([dx, dz]) => new Vector3(x + dx, 0, z + dz));
+}
+
 // THE SHORTEST SQUARE ON SCREEN, CSS PIXELS TALL, WHEREVER THE PLAYER PUT THE CAMERA (null: NONE ON SCREEN)
 function smallestSquare() {
 	const { camera, renderer } = board;
 	const h = renderer.domElement.clientHeight;
 	let smallest = Infinity;
-	for (const file of files) {
+	for (const file of FILES) {
 		for (let rank = 1; rank <= 8; rank++) {
-			const ys = board.squareCorners(file + rank).map((c) => point.copy(c).project(camera).y);
+			const ys = squareCorners(file + rank).map((c) => point.copy(c).project(camera).y);
 			smallest = Math.min(smallest, (Math.max(...ys) - Math.min(...ys)) / 2 * h);
 		}
 	}

@@ -10,7 +10,8 @@ const { legalActions, applyAction, actionKey, playerView, playerEvents } = requi
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const { CARDS } = require("../../../../cards-engine/cards/index.js");
-const { fresh, game, ofType, curse, moveCard, firstMove, blind } = require("../../helpers/curses.js");
+const { fresh, onBoard, ofType, curse, moveCard, firstMove, blind } = require("../../helpers/curses.js");
+const { forceCurses } = require("../../helpers/cardsKit.js");
 
 describe("Mirage", () => {
 	test("given: a waiting curse { id, key, piece } of a type its holder has; no number taken from nextId; nothing in the holder's view, events or actions shows it; the giver sees it", () => {
@@ -32,20 +33,20 @@ describe("Mirage", () => {
 	});
 
 	test("a Mirage given to a holder with a knight and a bishop only is a Knight / Bishop card, never a Knight or a Bishop card", () => {
-		for (let seed = 1; seed <= 8; seed++) assert.equal(makeCtx(game("1nb1k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed)).giveCurse("b", "mirage", "w").piece, "m");
+		for (let seed = 1; seed <= 8; seed++) assert.equal(makeCtx(onBoard("1nb1k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed)).giveCurse("b", "mirage", "w").piece, "m");
 	});
 
 	test("Hexcraft and Bad Omen give a Mirage with a valid piece type: one the holder has, picked by state.rng", () => {
-		const s = game("1n2k1r1/8/8/8/8/8/PPPP4/4K3 w - - 0 1"), ctx = makeCtx(s); // BLACK HAS NO PAWN
-		ctx.randomCurses = () => ["mirage", "tremor"];
+		const s = onBoard("1n2k1r1/8/8/8/8/8/PPPP4/4K3 w - - 0 1"), ctx = makeCtx(s); // BLACK HAS NO PAWN
+		forceCurses(ctx, ["mirage", "tremor"]);
 		CARDS.hexcraft.play(ctx, "w");
 		CARDS.hexcraft.choice.resolve(ctx, s.pending, "mirage");
 		const [m] = s.players.b.curses;
 		assert.ok(m.key === "mirage" && m.waiting && ["m", "r"].includes(m.piece), m.piece);
 		const types = new Set();
 		for (let seed = 1; seed <= 12; seed++) {
-			const o = game("1n2k1r1/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), twin = makeCtx(JSON.parse(JSON.stringify(o))), octx = makeCtx(o);
-			octx.randomCurses = () => ["mirage"];
+			const o = onBoard("1n2k1r1/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), twin = makeCtx(JSON.parse(JSON.stringify(o))), octx = makeCtx(o);
+			forceCurses(octx, ["mirage"]);
 			CARDS["bad-omen"].on.capture(octx, "w", { type: "capture", player: "b", c: "w" });
 			const [n] = o.players.b.curses;
 			assert.equal(n.piece, hand.cardOf(twin.rng.pick(["n", "r"]))); // THE RULE: state.rng PICKS ONE OF THE HOLDER'S NON-KING PIECES (BOARD ORDER); ITS CARD TYPE
@@ -163,7 +164,7 @@ describe("Mirage", () => {
 	});
 
 	test("not playable while its holder is in check", () => {
-		const s = game("4r1k1/8/8/8/8/8/8/2N1K3 w - - 0 1"), m = curse(s, "w", "mirage", { piece: "m" });
+		const s = onBoard("4r1k1/8/8/8/8/8/8/2N1K3 w - - 0 1"), m = curse(s, "w", "mirage", { piece: "m" });
 		const twin = JSON.parse(JSON.stringify(s));
 		twin.players.w.curses = [];
 		twin.players.w.moves.push({ id: m.id, key: "move", piece: "m" });
@@ -222,7 +223,7 @@ describe("Mirage", () => {
 	});
 
 	test("the no-action redraw throws it out and brings it back hidden with a fresh id", () => {
-		const t = game("4k3/8/8/8/8/p7/P7/4K3 b - - 0 1");
+		const t = onBoard("4k3/8/8/8/8/p7/P7/4K3 b - - 0 1");
 		t.players.w.king = false;
 		Object.assign(t.players.w, { moves: [moveCard(t, "q")], actives: [] });
 		const tm = curse(t, "w", "mirage", { piece: "q" });
@@ -234,7 +235,7 @@ describe("Mirage", () => {
 	});
 
 	test("passable: its holder captures an enemy piece and it goes back to the opponent (waiting, no wait started); a waiting one doesn't pass", () => {
-		const s = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+		const s = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
 		s.players.w.moves = [moveCard(s, "p")];
 		const m = curse(s, "w", "mirage", { piece: "p" });
 		const r = applyAction(s, "w", { type: "move", card: s.players.w.moves[0].id, from: "e4", to: "d5" });
@@ -244,7 +245,7 @@ describe("Mirage", () => {
 		assert.equal(r.state.players.w.curseWait, 0);
 		assert.deepEqual(ofType(r.events, "curse-cleared").map((e) => e.card.id), [m.id]);
 		assert.deepEqual(playerEvents(r.state, r.events, "b").filter((e) => e.type === "curse-given"), []);
-		const t = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+		const t = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
 		t.players.w.moves = [moveCard(t, "p")];
 		const w = makeCtx(t).giveCurse("w", "mirage", "b");
 		const q = applyAction(t, "w", { type: "move", card: t.players.w.moves[0].id, from: "e4", to: "d5" });

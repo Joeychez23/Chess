@@ -11,14 +11,14 @@ const { inCheck } = require("../../../../cards-engine/rules.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const { register, reset } = require("../../../../cards-engine/cards/index.js");
-const { other, fresh, game, card, placed, passive, curse, active, ofType, at } = require("../../helpers/framework.js");
+const { other, fresh, onBoard, card, placed, passive, curse, active, ofType, at } = require("../../helpers/framework.js");
 
 /**
  * @description White to move with a Pawn card that can take on d5, and Black with nothing to fire; the registry emptied.
  */
 function captureGame() {
 	reset();
-	const s = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+	const s = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
 	s.players.w.moves = [card("p", "t1")];
 	return s;
 }
@@ -37,7 +37,7 @@ test("two passives on one event fire in turn order, then placement order", () =>
 	assert.deepEqual(state.players.w.curses.map((c) => c.id), ["c93"]); // A CURSE THAT FIRES STAYS
 	// BLACK'S TURN: BLACK'S PASSIVES FIRST
 	log.length = 0;
-	const t = game("4k3/8/8/4p3/3P4/8/8/4K3 b - - 0 1");
+	const t = onBoard("4k3/8/8/4p3/3P4/8/8/4K3 b - - 0 1");
 	t.players.b.moves = [card("p", "t2")];
 	t.effects = [placed("c90", "t-watch", "w", 1), placed("c91", "t-watch", "b", 2)];
 	applyAction(t, "b", { type: "move", card: "t2", from: "e5", to: "d4" });
@@ -246,7 +246,7 @@ test("a card capture while resolving a choice inside a two-move turn still reset
 	active("t-double", (ctx, p) => { ctx.state.multi = { player: p, left: 2, moved: [], differ: true }; });
 	passive("t-ask-move", { on: { move: (ctx, o, ev) => { if (ev.player === o) return false; ctx.ask(o, "pick", ["h7"], { card: "t-ask-move" }); return true; } },
 		choice: { resolve: (ctx, pend, opt) => ctx.capture(pend.player, at(ctx.state, opt).id) } });
-	const s = game("4k3/7p/8/8/8/8/8/R3K2R w - - 20 1");
+	const s = onBoard("4k3/7p/8/8/8/8/8/R3K2R w - - 20 1");
 	s.ply = 6;
 	s.players.w.actives = [{ id: "c80", key: "t-double" }];
 	s.players.w.moves = [card("r", "t1"), card("r", "t2")];
@@ -264,7 +264,7 @@ test("a game that ends with a choice pending leaves none", () => {
 	reset();
 	curse("t-ask-discard", { on: { discard: (ctx, owner, ev) => { if (ev.player !== owner) return false; ctx.ask(owner, "pick", ["x"], { card: "t-ask-discard" }); return true; } }, choice: { resolve: () => {} } });
 	active("t-any", () => {});
-	const s = game("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES: THE ACTIVE IS THE ONLY CARD ACTION
+	const s = onBoard("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES: THE ACTIVE IS THE ONLY CARD ACTION
 	for (const q of ["a2", "b2", "b1"]) s.statuses[at(s, q).id] = [{ s: "hexed", left: 2, by: "b" }];
 	s.players.w.actives = [{ id: "c91", key: "t-any" }];
 	s.players.w.curses = [{ id: "c90", key: "t-ask-discard" }];
@@ -380,7 +380,7 @@ test("a move's check event is decided after its own triggers: a removed checker 
 	reset();
 	active("t-double", (ctx, p) => { ctx.state.multi = { player: p, left: 2, moved: [], differ: true }; });
 	passive("t-overwatch", { on: { move: (ctx, owner, ev) => { if (ev.player === owner) return false; ctx.capture(owner, ev.piece); return true; } } });
-	const s = game("4k3/8/8/8/8/8/8/R3K2R w - - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/R3K2R w - - 0 1");
 	s.players.w.actives = [{ id: "c80", key: "t-double" }];
 	s.players.w.moves = [card("r", "t1"), card("r", "t2")];
 	s.effects = [placed("c90", "t-overwatch", "b", 1)];
@@ -392,7 +392,7 @@ test("a move's check event is decided after its own triggers: a removed checker 
 	assert.ok(legalActions(r.state, "w").some((a) => a.card === "t2"));
 	reset();
 	passive("t-sapper", { on: { move: (ctx, owner, ev) => { if (ev.player !== owner) return false; ctx.capture(owner, at(ctx.state, "e7").id); return true; } } });
-	const t = game("4k3/4p3/8/8/8/8/8/K3R3 w - - 0 1");
+	const t = onBoard("4k3/4p3/8/8/8/8/8/K3R3 w - - 0 1");
 	t.effects = [placed("c91", "t-sapper", "w", 1)];
 	const m = applyAction(t, "w", { type: "move", card: "king", from: "a1", to: "a2" });
 	assert.deepEqual(m.events.slice(0, 4).map((e) => e.type), ["move", "capture", "passive-fired", "check"]);
@@ -421,15 +421,15 @@ test("the capture event names the capturing piece, or null for a card", () => {
 });
 
 test("a capture event names the square the piece stood on: a chess capture, en passant (the pawn's square), a card's capture", () => {
-	const s = game("4k3/8/8/2pP4/8/8/8/4K3 w - c6 0 1"), pawn = at(s, "c5").id;
+	const s = onBoard("4k3/8/8/2pP4/8/8/8/4K3 w - c6 0 1"), pawn = at(s, "c5").id;
 	s.players.w.moves = [card("p", "c95")];
 	const ep = applyAction(s, "w", { type: "move", card: "c95", from: "d5", to: "c6" });
 	assert.deepEqual(ofType(ep.events, "capture").map((e) => [e.piece, e.sq]), [[pawn, "c5"]]);
-	const FEN = "4k3/8/8/8/7r/8/8/4K2R w - - 0 1", t = game(FEN), rook = at(t, "h4").id;
+	const FEN = "4k3/8/8/8/7r/8/8/4K2R w - - 0 1", t = onBoard(FEN), rook = at(t, "h4").id;
 	t.players.w.moves = [card("r", "c96")];
 	const mv = applyAction(t, "w", { type: "move", card: "c96", from: "h1", to: "h4" });
 	assert.deepEqual(ofType(mv.events, "capture").map((e) => [e.piece, e.sq]), [[rook, "h4"]]);
-	const ctx = makeCtx(game(FEN));
+	const ctx = makeCtx(onBoard(FEN));
 	assert.equal(ctx.capture("w", rook), true);
 	assert.deepEqual(ofType(ctx.events, "capture").map((e) => [e.piece, e.sq, e.by]), [[rook, "h4", null]]);
 });
@@ -438,7 +438,7 @@ test("a trigger that leaves the mover in check during a two-move turn is announc
 	reset();
 	// BLACK ROOK e8, WHITE BISHOP e2 SHIELDS THE e1 KING. THE GUARD TAKES THE BISHOP WHEN WHITE'S a-PAWN MOVES
 	passive("t-snipe", { on: { move: (ctx, o, ev) => { if (ev.player === o) return false; ctx.capture(o, at(ctx.state, "e2").id); return true; } } });
-	const s = game("4r1k1/8/8/8/8/8/P3B3/4K2R w - - 0 1");
+	const s = onBoard("4r1k1/8/8/8/8/8/P3B3/4K2R w - - 0 1");
 	s.multi = { player: "w", left: 2, moved: [], differ: true };
 	s.players.w.moves = [card("p", "t1"), card("r", "t2")];
 	s.effects = [placed("c90", "t-snipe", "b", 1)];

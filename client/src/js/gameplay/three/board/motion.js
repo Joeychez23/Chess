@@ -1,11 +1,16 @@
 // Owns 3D piece holding and motion behavior
-import {
-	view, requestRender, place, storedYaw, center, fileOf, rowOf, yawSide, yawToward, squareUnder, raycaster, table, tablePoint,
-	toCell, shadeOnGround, faceTravel, removePiece, addPiece, slotOf, homeYaw, setFacing, turnTo
-} from "../index.js";
+import { view, requestRender, removePiece } from "../three.mount.js";
+import { storedYaw, yawSide, yawToward, faceTravel, setFacing, turnTo } from "../three.facing.js";
+import { squareUnder, raycaster } from "../pointer/pointer.ray.js";
+import { center, fileOf, rowOf, toCell } from "../squares.js";
+import { place, addPiece } from "./placement.js";
+import { slotOf } from "./piles.js";
 import { LIFT_HEIGHT, CELL_SIZE, HOP_HEIGHT, SINK_DEPTH } from "../constants.js";
-import { updateShadow, setOpacity } from "./pieces.js";
-import { MathUtils } from "three";
+import { updateShadow, setOpacity, shadeOnGround, homeYaw } from "./pieces.js";
+import { MathUtils, Plane, Vector3 } from "three";
+
+const table = new Plane(new Vector3(0, 1, 0), 0); // The board's surface, a dragged piece off the board follows the pointer on it
+const tablePoint = new Vector3();
 // The 2D board's timings, so a move takes the same time on both boards.
 import { easeInOut, hopArc, slideDuration, slideDelay, RESTART_SLIDE_MS } from "../../animate/timing.js";
 
@@ -82,7 +87,7 @@ function dragPoint() {
 	const pointerEvent = { clientX: view.pointerAt.x, clientY: view.pointerAt.y };
 	const square = squareUnder(pointerEvent);
 	if (square) { return { x: center(fileOf(square)), z: center(rowOf(square)) }; }
-	// squareUnder() has just aimed the raycaster at the pointer, so its ray is reused here.
+	// squareUnder() has just aimed the raycaster at the pointer (pointer/pointer.ray.js), so its ray is reused here.
 	if (!raycaster.ray.intersectPlane(table, tablePoint)) { return null; }
 	return { x: center(toCell(tablePoint.x)), z: center(toCell(tablePoint.z)) };
 }

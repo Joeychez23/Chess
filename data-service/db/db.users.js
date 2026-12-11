@@ -1,7 +1,7 @@
 /*
  *  db.users.js  --  data service
- *	Chess Move Engine
- *  Players' rows in user_db: create, read, the game lists, ratings, settings, the last color, the username, and delete
+ *	Players
+ *  Players' rows in user_db: create, read, the game lists (and moving a game between them), ratings, settings, the last color, the username, and delete
  *
  */
 
@@ -11,6 +11,8 @@
 
 const { readRating } = require("../utils/rating.js");
 const { usernameKey, searchFields } = require("../utils/username.js");
+const { OPEN_SEAT, AI_PLAYER_ID } = require("../utils/games.js");
+const { pages } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
@@ -36,12 +38,7 @@ async function initializeUser(userId) {
 		ConditionExpression: 'attribute_not_exists(user_id)' // Never wipes a row's game lists (a read can miss a row that was just made)
 	}
 
-	try {
-		await dbClient.connection.putItem(params);
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return await retrieveUser(userId, true); } // Already there, use it
-		throw err;
-	}
+	if (await dbClient.conditional("putItem", params) === null) { return await retrieveUser(userId, true); } // Already there, use it
 
 	return {
 		status: 200,
@@ -116,7 +113,7 @@ async function retrieveRatings(userIds) {
  * @description Saves the game lists that changed, only if none of the lists changed since they were read
  * @param  {[object]} userData [user row from retrieveUser, its game lists are the JSON strings that were read]
  * @param  {[object]} gameLists [{ requested_games, open_games, closed_games } arrays to save]
- * @return {[object]} response [{ status, user_data, message }, status 500 when another request changed the lists first]
+ * @return {[object]} response [{ status, user_data, message }, status 409 when another request changed the lists first]
  */
 async function updateUser(userData, gameLists) {
 	const userId = userData.user_id.S;
@@ -137,17 +134,9 @@ async function updateUser(userData, gameLists) {
 	for (const listName of changed) { params.ExpressionAttributeValues[`:${listName}`] = { S: JSON.stringify(gameLists[listName]) }; }
 	for (const listName of GAME_LISTS) { params.ExpressionAttributeValues[`:old_${listName}`] = { S: userData[listName].S }; }
 
-	// Not updateOrConflict: a TransactionConflictException is a conflict here too. A rating or username transaction is on
-	// this row right now, and the SDK doesn't retry it
-	let response;
-	try {
-		response = await dbClient.connection.updateItem(params);
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException" || err.name == "TransactionConflictException") {
-			return { status: 409, message: `Game lists changed before the save: ${userId}` };
-		}
-		throw err;
-	}
+	// A TransactionConflictException is a conflict here too: a rating or username transaction is on this row right now, and the SDK doesn't retry it
+	const response = await dbClient.conditional("updateItem", params, ["TransactionConflictException"]);
+	if (response === null) { return { status: 409, message: `Game lists changed before the save: ${userId}` }; }
 
 	return {
 		status: 200,
@@ -180,6 +169,54 @@ async function changeUserGames(userId, change) {
 
 	console.log(`Game list save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}`);
 	return { status: 500, message: `User attributes failed to update: ${userId}` };
+}
+
+/* ---------------------------------------------------------------- */
+// Move a game between game lists
+/* ---------------------------------------------------------------- */
+/**
+ * @description moveUserGame for both players. Both are tried even when the first fails,
+ * so one player's failed save doesn't leave the other's stale too
+ * @param  {[object]} gameData [game item]
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} fromList [moveUserGame's fromList]
+ * @param  {[string]} toList [moveUserGame's toList]
+ * @return {[object]} error [the first failed save's error, for the caller to throw, null when both saved]
+ */
+async function movePlayersGame(gameData, gameId, fromList, toList) {
+	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
+	const results = await Promise.allSettled(players.map((userId) => moveUserGame(userId, gameId, fromList, toList)));
+	return results.find((result) => result.status == "rejected")?.reason || null;
+}
+
+/**
+ * @description Moves a game id between a user's game lists: nowhere -> open_games or requested_games (a new game or invite),
+ * open_games -> closed_games (closed), requested_games -> open_games (accepted), requested_games -> nowhere (declined or cancelled).
+ * Home only lists open games & invites
+ * @param  {[string]} userId [auth0 user id without "auth0|"]
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} fromList ["requested_games" or "open_games", null only adds it]
+ * @param  {[string]} toList ["requested_games", "open_games" or "closed_games", null just drops it]
+ * @throws when the lists couldn't be saved (changeUserGames' 500 after LIST_SAVE_TRIES), so the route never answers 200 with stale lists
+ */
+async function moveUserGame(userId, gameId, fromList, toList) {
+	if (!hasGameList(userId, gameId)) { return; }
+
+	const response = await changeUserGames(userId, function moveGame(gameLists) {
+		if (fromList) { gameLists[fromList] = gameLists[fromList].filter((listGameId) => listGameId != gameId); }
+		if (toList && !gameLists[toList].includes(gameId)) { gameLists[toList][gameLists[toList].length] = gameId; } // Added once, a restart keeps the same game_id
+	});
+	if (response.status != 200) { throw new Error(response.message); }
+}
+
+/**
+ * @description Whether a player id has game lists: the AI, guests and an open seat don't
+ * @param  {[string]} userId [a player id from a game]
+ * @param  {[string]} gameId [the game's id, a guest's player id is their game id ("GUEST_USER" on older games)]
+ * @return {[boolean]} hasList
+ */
+function hasGameList(userId, gameId) {
+	return !(userId == AI_PLAYER_ID || userId == "GUEST_USER" || userId == OPEN_SEAT || userId == gameId);
 }
 
 /* ---------------------------------------------------------------- */
@@ -451,12 +488,9 @@ async function deleteUser(userId) {
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  */
 async function deletePuzzleItems(userId) {
-	let ExclusiveStartKey;
-	do {
-		const page = await dbClient.connection.query({ TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk", ...(ExclusiveStartKey ? { ExclusiveStartKey } : {}) });
+	for await (const page of pages(dbClient.connection, "query", { TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk" })) {
 		for (const Key of page.Items) { await dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }); }
-		ExclusiveStartKey = page.LastEvaluatedKey;
-	} while (ExclusiveStartKey);
+	}
 }
 
 module.exports = {
@@ -465,6 +499,7 @@ module.exports = {
 	retrieveRatings,
 	updateUser,
 	changeUserGames,
+	movePlayersGame,
 	saveLastColor,
 	updateUserSettings,
 	storedSettings,

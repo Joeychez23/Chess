@@ -1,15 +1,14 @@
 // Owns shared 3D board constants
 import { MathUtils } from "three";
 import { CARD_SIZE, cardSpots } from "./cardLayout.js";
+import { BOARD_SIZE, CELL_SIZE } from "./squares.js";
 
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
 
-export const BOARD_SIZE = 24; // WORLD UNITS PER BOARD SIDE
-export const CELL_SIZE = BOARD_SIZE / 8;
+export { BOARD_SIZE, CELL_SIZE, FILES } from "./squares.js"; // THE SQUARES' SIZES & LETTERS
 export const PIECE_SIZE = CELL_SIZE * 0.8; // ONE PIECE UNIT (pieces.js), BASES LEAVE A GAP INSIDE THE SQUARE
-export const FILES = "abcdefgh";
 export const DESK_Y = -0.76; // THE ROOM'S DESK TOP (room.js): THE TAKEN PIECES & THE BOARD EFFECTS PILES LIE ON THE WOOD
 export const HOP_HEIGHT = CELL_SIZE * 0.6; // HOW HIGH A KNIGHT HOPS
 export const CAMERA_HEIGHT = 32; // THE CAMERA LOOKS DOWN AT THE CENTER FROM THIS HIGH...

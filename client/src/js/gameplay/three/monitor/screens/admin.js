@@ -3,24 +3,24 @@
  *	The Meridian Terminal's Administrative Control Window
  *	Two requests, one answer each: REQUEST asks for a reversal (a takeback) & shows what came of it, OVERRIDE ends the session (a resignation)
  *	on its second press. Each is one button as wide as the window; a narrow window drops the posts beside the answer
- *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens.test.js)
+ *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens-panels.test.js)
  *
  */
 
-import { px, box, drawText, boxW } from "../kit.js";
+import { px, box, drawText, boxW, isLit } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
+import { actionOf, REVERSAL_GRANTED } from "../events.js";
+import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
-const W = 206, PAD = 6, PANEL_H = 36, PITCH = 44; // W: THE INSIDE OF THE DEFAULT { 109, 62, 208, 106 } WINDOW
+const W = insideOf("admin").w, PAD = 6, PANEL_H = 36, PITCH = 44;
 const SMALL = 120; // UNDER THIS WIDTH THE POSTS GO
 const BLINK = 700; // ms, THE OVERRIDE'S QUESTION
-const GRANTED = t("Reversal granted. Noted."); // events.js's line
 
 /* ---------------------------------------------------------------- */
 // Answers
 /* ---------------------------------------------------------------- */
 
-const action = (v, id) => (Array.isArray(v.actions) ? v.actions : []).find((a) => a && a.id === id);
 const lastLog = (v) => { const log = (v.term && Array.isArray(v.term.log) && v.term.log) || []; return log.length ? String((log[log.length - 1] || [])[1] ?? "") : ""; };
 
 /**
@@ -29,11 +29,11 @@ const lastLog = (v) => { const log = (v.term && Array.isArray(v.term.log) && v.t
  * @return {[object]} { line, enabled, granted }
  */
 function request(v) {
-	const offer = (v.offers || {}).takeback, a = action(v, "takeback");
+	const offer = (v.offers || {}).takeback, a = actionOf(v, "takeback");
 	if (offer === "sent") { return { line: t("Reversal - under review"), enabled: false, granted: false }; }
 	if (offer === "incoming") { return { line: t("Reversal - answer in Mail"), enabled: false, granted: false }; }
 	const enabled = Boolean(a && a.shown && a.enabled);
-	if (lastLog(v) === GRANTED) { return { line: t("Reversal - granted. Noted."), enabled, granted: true }; } // NOTHING HAPPENED SINCE
+	if (lastLog(v) === REVERSAL_GRANTED) { return { line: t("Reversal - granted. Noted."), enabled, granted: true }; } // NOTHING HAPPENED SINCE
 	return { line: enabled ? t("Reversal - press to request") : t("Reversal - not permitted"), enabled, granted: false };
 }
 
@@ -95,7 +95,7 @@ function draw(ctx, v) {
 	const rows = [[t("REQUEST"), r.line, r.granted, r.enabled ? T.ink : T.dim], [t("OVERRIDE"), o.line, false, blink || !o.enabled ? T.dim : T.ink]];
 	buttons(v).forEach(function ({ id, x, y, w, h }, i) {
 		const [name, line, lampOn, color] = rows[i];
-		box(ctx, x, y, w, h, id === v.focus || id === v.hover ? T.hot : T.ink);
+		box(ctx, x, y, w, h, isLit(v, id) ? T.hot : T.ink);
 		box(ctx, x + 2, y + 2, w - 4, h - 4, T.dim);
 		px(ctx, x + 4, y + 4, w - 8, 13, T.ink);
 		drawText(ctx, fitText(name, w - 34), x + 8, y + 7, T.bg);

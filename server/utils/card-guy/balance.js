@@ -9,6 +9,7 @@
 
 const engine = require("../../../cards-engine/index.js");
 const { CARDS } = require("../../../cards-engine/cards/index.js");
+const { other } = require("../../../cards-engine/board.js");
 const cardGuy = require("./index.js");
 
 // A longer game is a draw
@@ -39,8 +40,10 @@ function bandNames() {
 	return TURN_BANDS.map((from, i) => (TURN_BANDS[i + 1] ? from + "-" + (TURN_BANDS[i + 1] - 1) : from + "+"));
 }
 
-function other(color) {
-	return color === "w" ? "b" : "w";
+// An active or a passive: a card a hand draws and plays (no move cards, no curses). CARDS is read at each call, a
+// registration can change it
+function isDrawable(key) {
+	return !!CARDS[key] && (CARDS[key].kind === "active" || CARDS[key].kind === "passive");
 }
 
 function tally() {
@@ -212,12 +215,12 @@ function countEvent(tallies, event, full) {
 		tallies.moveTypes[event.card.piece] = (tallies.moveTypes[event.card.piece] || 0) + 1;
 	}
 	// Every draw, a lost one or a free discard's refill too
-	if (event.type === "draw" && (kind === "active" || kind === "passive")) {
+	if (event.type === "draw" && isDrawable(key)) {
 		const band = tallies.rarityByBand[tallies.names[TURN_BANDS.findLastIndex((from) => full >= from)]];
 		band[CARDS[key].rarity] = (band[CARDS[key].rarity] || 0) + 1;
 	}
 	// No move cards (key "move"), no curses, no card that never reached a hand
-	if (!EVENT_TALLIES[event.type] || !(kind === "active" || kind === "passive") || event.lost) {
+	if (!EVENT_TALLIES[event.type] || !isDrawable(key) || event.lost) {
 		return;
 	}
 	// The refill of a free discard isn't "drawn": Card Guy cycling his active would raise every card's drawn-unplayed
@@ -242,9 +245,7 @@ function countEvent(tallies, event, full) {
  * @return {[array]} rows [{ key, rarity, drawnGames, playedGames, winRateWhenPlayed, drawnNotPlayedGames, flags }, ...]
  */
 function summarize(games) {
-	return Object.keys(CARDS)
-		.filter((key) => CARDS[key].kind === "active" || CARDS[key].kind === "passive")
-		.map((key) => cardRow(key, games));
+	return Object.keys(CARDS).filter(isDrawable).map((key) => cardRow(key, games));
 }
 
 function cardRow(key, games) {
@@ -303,7 +304,7 @@ function cardRow(key, games) {
  * @return {[object]} shares [{ [rarity]: 0 - 1 }, every rarity of the cards that can be drawn]
  */
 function rarityShares(games) {
-	const drawable = Object.keys(CARDS).filter((key) => CARDS[key].kind === "active" || CARDS[key].kind === "passive");
+	const drawable = Object.keys(CARDS).filter(isDrawable);
 	const rarities = [...new Set(drawable.map((key) => CARDS[key].rarity))];
 	return Object.fromEntries(rarities.map((rarity) => [rarity, games.length ? gamesWithRarity(games, rarity) / games.length : 0]));
 }

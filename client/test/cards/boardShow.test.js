@@ -1,18 +1,18 @@
-// A CARD ROUTE'S ANSWER PLAYED ON THE BOARD AS STEPS (TASK 21a C): WHAT EACH ANSWER SHOWS (cards/boardShow.js boardSteps) ON REAL VIEWS OF ENGINE GAMES, & THE STEP PLAYER (playSteps) WITH FAKE STEPS
+// A CARD ROUTE'S ANSWER PLAYED ON THE BOARD AS STEPS: WHAT EACH ANSWER SHOWS (cards/boardShow.js boardSteps) ON REAL VIEWS OF ENGINE GAMES, & THE STEP PLAYER (playSteps) WITH FAKE STEPS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { boardSteps, playSteps } = require("../../src/js/gameplay/cards/boardShow.js");
 const { newGame, applyAction, playerView, playerEvents, legalActions } = require("../../../cards-engine/index.js");
 const { fromFen, sqName } = require("../../../cards-engine/board.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
+const { json } = require("../helpers/cardsEngine.js");
 
 reset();
 register(require("../../../cards-engine/cards/passive/overwatch.js"));
 register(require("../../../cards-engine/cards/active/swap.js"));
-register(require("../../../cards-engine/cards/active/all-or-nothing.js")); // A FORFEIT BY ITS OWN SIDE (TASK 25b: HUNGER REMOVES NO PAWN, INSIDIOUS NULLIFICATION FORFEITS NONE)
+register(require("../../../cards-engine/cards/active/all-or-nothing.js")); // A FORFEIT BY ITS OWN SIDE (HUNGER REMOVES NO PAWN, INSIDIOUS NULLIFICATION FORFEITS NONE)
 register(require("../../../cards-engine/cards/active/opposing-finality.js"));
 
-const json = (x) => JSON.parse(JSON.stringify(x));
 const SET = { op: "set" };
 
 // A GAME ON THIS FEN WITH EMPTY HANDS, OVERWATCH PLACED FOR owner (null: NONE), & A FOG OF WAR OF fog's (null: NONE)
@@ -206,7 +206,7 @@ test("playSteps: a step that throws skips the steps left before the set; the set
 	assert.deepEqual(ran, ["flip", "set", "end"]);
 });
 
-// SYNTHETIC EVENTS (REVIEW D M1, M3): THE ORDERS A SEEDED GAME RARELY REACHES
+// SYNTHETIC EVENTS: THE ORDERS A SEEDED GAME RARELY REACHES
 const emptyView = (pieces) => ({ board: { sq: Array.from({ length: 64 }, (_, i) => pieces[sqName(i)] || null) } });
 
 test("boardSteps: a pawn handed over and then removed by its new side in the same answer topples where it landed (not in the previous view there)", () => {

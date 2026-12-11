@@ -2,15 +2,18 @@
  *  notify.test.js  --  chess server tests
  *	Deciding & Sending A Notification (#84)
  *  notify() reads the recipient's switches, devices & block state, then pushes at once and emails at once (invite, deadline)
- *  or 15 minutes later (turn). Every collaborator is a fake and the clock is node:test's mock timers
+ *  or 15 minutes later (turn). Every collaborator is a fake and the clock is node:test's mock timers.
+ *  When a deadline warning is due, and the notification names both services share (utils/games.js)
  *
  */
 
 require("../helpers/env.js");
 const { test, describe, beforeEach, afterEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const { settle, useConfig } = require("../helpers/testKit.js");
 const config = require("../../config");
 const { createNotify, TURN_EMAIL_DELAY, TURN_EMAIL_GAP } = require("../../utils/notify/index.js");
+const { deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD } = require("../../utils/games.js");
 
 const START = 1_700_000_000_000; // MOCK CLOCK, ms
 const MINUTE = 60 * 1000;
@@ -18,14 +21,8 @@ const subA = { endpoint: "https://fcm.googleapis.com/fcm/send/a", keys: { p256dh
 const subB = { endpoint: "https://web.push.apple.com/b", keys: { p256dh: "pb", auth: "ab" } };
 const allOn = { email_turn: true, email_invite: true, email_deadline: true, push_turn: true, push_invite: true, push_deadline: true };
 
-/**
- * @description Lets the promises a fired timer started settle (setImmediate isn't mocked)
- */
-async function settle() {
-	for (let i = 0; i < 20; i++) { await new Promise((resolve) => setImmediate(resolve)); }
-}
 
-let world, notify, emailWas;
+let world, notify;
 
 /**
  * @description Fakes for every collaborator: world holds what they answer, and records what was sent
@@ -63,15 +60,13 @@ function fakes() {
 const invite = { toPlayerId: "bob", fromPlayerId: "alice", gameId: "g1", opponentName: "Alice" };
 const turn = { toPlayerId: "bob", fromPlayerId: "alice", gameId: "g1", opponentName: "Alice" };
 
+useConfig(config, { emailEnabled: true });
 beforeEach(() => {
 	mock.timers.enable({ apis: ["setTimeout", "Date"], now: START });
-	emailWas = config.emailEnabled;
-	config.emailEnabled = true;
 	({ notify } = createNotify(fakes()));
 });
 afterEach(() => {
 	mock.timers.reset();
-	config.emailEnabled = emailWas;
 	mock.restoreAll();
 });
 
@@ -258,8 +253,7 @@ describe("turns", () => {
 	});
 
 	test("a move's read that answers after the reply's still leaves the reply's turn email", async () => {
-		let release;
-		const gate = new Promise((resolve) => { release = resolve; });
+		const { promise: gate, resolve: release } = Promise.withResolvers();
 		let reads = 0;
 		({ notify } = createNotify({ ...fakes(), retrieveNotifyTarget: async (toPlayerId) => {
 			reads++;
@@ -413,4 +407,46 @@ describe("language", () => {
 		await notify("deadline", { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 });
 		assert.deepEqual(langs, [["push", "deadline", "en"], ["email", "deadline", "en"]]);
 	});
+});
+
+/* ---------------------------------------------------------------- */
+// Notify Rules (utils/games.js, shared with the data service)
+/* ---------------------------------------------------------------- */
+
+/**
+ * @description An open friend chess game with a time limit
+ * @param  {[number]} days [days per move]
+ * @param  {[object]} changes [attributes to replace]
+ */
+function friendGameItem(days, changes) {
+	return {
+		white_player_id: { S: "a" }, black_player_id: { S: "b" }, state: { S: "OPEN" },
+		start_params: { S: JSON.stringify({ days_per_move: days }) }, move_deadline: { N: "1000000" }, ...changes
+	};
+}
+
+test("a 3-day friend game warns 12 hours before its deadline", () => {
+	assert.equal(deadlineWarnAt(friendGameItem(3)), 1_000_000 - 12 * 3600);
+});
+
+test("a 1-day game warns 4 hours before, a 7-day game 24 hours before", () => {
+	assert.equal(deadlineWarnAt(friendGameItem(1)), 1_000_000 - 4 * 3600);
+	assert.equal(deadlineWarnAt(friendGameItem(7)), 1_000_000 - 24 * 3600);
+});
+
+test("no warning time without a deadline, for an AI game, a cards game, a pending or a closed game", () => {
+	assert.equal(deadlineWarnAt(friendGameItem(3, { move_deadline: undefined })), null);
+	assert.equal(deadlineWarnAt(friendGameItem(0)), null);
+	assert.equal(deadlineWarnAt(friendGameItem(3, { black_player_id: { S: "CHESS_AI" } })), null);
+	assert.equal(deadlineWarnAt(friendGameItem(3, { mode: { S: "cards" } })), null);
+	assert.equal(deadlineWarnAt(friendGameItem(3, { state: { S: "PENDING" } })), null);
+	assert.equal(deadlineWarnAt(friendGameItem(3, { state: { S: "CLOSED" } })), null);
+	assert.equal(deadlineWarnAt(undefined), null);
+});
+
+test("the six notify fields are every channel with every event", () => {
+	assert.deepEqual(NOTIFY_EVENTS, ["turn", "invite", "deadline"]);
+	assert.deepEqual(NOTIFY_FIELDS, ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]);
+	assert.equal(PUSH_MAX_SUBSCRIPTIONS, 5);
+	assert.deepEqual(DEADLINE_WARN_LEAD, { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 });
 });

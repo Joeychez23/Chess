@@ -6,17 +6,17 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { legalActions, applyAction, playerView, hand, CURSE_KEYS, CARDS, baseKey, statuses, ofType, ids, holding, play, step, movesOf, notInCheck, at, moveCard, activeIds, moveFrom } = require("../../helpers/activeHand.js");
+const { legalActions, applyAction, playerView, hand, CURSE_KEYS, CARDS, baseKey, statuses, ofType, ids, holding, playActive, step, movesOf, notInCheck, at, moveCard, activeIds, moveFrom } = require("../../helpers/activeHand.js");
 
 describe("Insidious Nullification", () => {
 	test("cancels every waiting passive of the opponent's (a passive-cancelled event each, placedAt order), the player's own stays; no forfeit, no pending choice, the turn passes", () => {
 		const { s, id } = holding("insidious-nullification");
-		const pass = (owner, placedAt) => ({ id: "x" + placedAt, owner, card: hand.newCard(s, "t-pass"), placedAt });
-		s.effects = [pass("b", 3), pass("w", 1), pass("b", 2)];
+		const waitingEntry = (owner, placedAt) => ({ id: "x" + placedAt, owner, card: hand.newCard(s, "t-pass"), placedAt });
+		s.effects = [waitingEntry("b", 3), waitingEntry("w", 1), waitingEntry("b", 2)];
 		s.players.w.moves = [moveCard(s, "m"), moveCard(s, "m")];
 		s.players.w.refillLock = 1; // NO END-OF-TURN REFILL DRAWS
 		s.board.half = 7;
-		const r = play(s, "w", id), st = r.state;
+		const r = playActive(s, "w", id), st = r.state;
 		assert.deepEqual(ofType(r.events, "passive-cancelled"), [s.effects[2], s.effects[0]].map((e) => ({ type: "passive-cancelled", player: "b", card: e.card })));
 		assert.deepEqual(st.effects, [s.effects[1]]); // THE PLAYER'S OWN STAYS
 		assert.ok(!ofType(r.events, "passive-fired").length);
@@ -39,7 +39,7 @@ describe("Insidious Nullification", () => {
 		const card = hand.newCard(s, "t-pass");
 		s.effects = [{ id: "x1", owner: "b", card, placedAt: 1 }];
 		assert.equal(activeIds(s, "w", id).length, 1);
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.deepEqual(ofType(r.events, "passive-cancelled"), [{ type: "passive-cancelled", player: "b", card }]);
 		assert.deepEqual([r.state.effects, r.state.pending, r.state.board.turn], [[], null, "b"]);
 		assert.equal(r.state.board.sq.filter(Boolean).length, 2);
@@ -51,7 +51,7 @@ describe("Double Time", () => {
 	test("two moves with two different pieces, each spending its own card; then the player's next turn is skipped", () => {
 		const { s, id } = holding("double-time");
 		s.players.w.moves = [moveCard(s, "p"), moveCard(s, "m"), moveCard(s, "p")];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.deepEqual(r.state.multi, { player: "w", left: 2, moved: [], differ: true });
 		assert.equal(r.state.board.turn, "w");
 		assert.ok(legalActions(r.state, "w").every((a) => a.type === "move"));
@@ -78,7 +78,7 @@ describe("Double Time", () => {
 	test("the second move must also leave the king safe", () => {
 		const { s, id } = holding("double-time", "w", 1, "4r1k1/8/8/8/8/4B3/4R3/4K3 w - - 0 1"); // TWO BLOCKERS: NEITHER PINNED
 		s.players.w.moves = [moveCard(s, "m"), moveCard(s, "r")];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.ok(legalActions(r.state, "w").some((a) => a.from === "e2" && a.to[0] !== "e"), "the rook can't leave the file before");
 		const one = applyAction(r.state, "w", moveFrom(r.state, "w", "e3", "d4")).state; // NOW THE ROOK IS PINNED
 		const rook = legalActions(one, "w").filter((a) => a.from === "e2");
@@ -90,7 +90,7 @@ describe("Double Time", () => {
 	test("the turn ends early when no second move is legal", () => {
 		const { s, id } = holding("double-time", "w", 1, "7k/8/8/8/8/2n5/PP6/K7 w - - 0 1"); // THE KNIGHT GUARDS a2 AND b1
 		s.players.w.moves = [moveCard(s, "p")];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.equal(r.state.board.turn, "w");
 		const one = applyAction(r.state, "w", moveFrom(r.state, "w", "a2", "a3"));
 		assert.equal(one.state.board.turn, "b");
@@ -102,7 +102,7 @@ describe("Double Time", () => {
 	test("a first move that gives check ends the two-move turn (the checked player spends a King skull)", () => {
 		const { s, id } = holding("double-time", "w", 1, "4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
 		s.players.w.moves = [moveCard(s, "r")];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		const one = applyAction(r.state, "w", moveFrom(r.state, "w", "a1", "a8"));
 		assert.deepEqual(ofType(one.events, "king-skull").map((e) => [e.player, e.why]), [["b", "double-move"]]);
 		assert.equal(one.state.board.turn, "b");
@@ -132,7 +132,7 @@ describe("Double Time", () => {
 		Object.assign(s.players.w, { moves: [], king: false });
 		s.enchant.push({ id: "e900", key: "heretical-subjection", owner: "w", pieces: [at(s, "c1").id, at(s, "f1").id], left: 3, data: {} });
 		assert.equal(activeIds(s, "w", id).length, 1);
-		const r = play(s, "w", id), a1 = moveFrom(r.state, "w", "c1");
+		const r = playActive(s, "w", id), a1 = moveFrom(r.state, "w", "c1");
 		const one = applyAction(r.state, "w", a1).state;
 		assert.ok(!moveFrom(one, "w", a1.to) && moveFrom(one, "w", "f1"));
 		const two = applyAction(one, "w", moveFrom(one, "w", "f1")).state;
@@ -143,7 +143,7 @@ describe("Double Time", () => {
 	test("legendary version: two moves with two different pieces and no skipped turn", () => {
 		const { s, id } = holding("double-time-legendary");
 		s.players.w.moves = [moveCard(s, "p"), moveCard(s, "m")];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.deepEqual(r.state.multi, { player: "w", left: 2, moved: [], differ: true });
 		const one = applyAction(r.state, "w", moveFrom(r.state, "w", "e2", "e4")).state;
 		assert.equal(one.board.turn, "w");
@@ -164,7 +164,7 @@ describe("Hexcraft", () => {
 		const drawn = new Set();
 		for (let seed = 1; seed <= 10; seed++) {
 			const { s, id } = holding("hexcraft", "w", seed, "4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1");
-			const r = play(s, "w", id), st = r.state, p = st.pending;
+			const r = playActive(s, "w", id), st = r.state, p = st.pending;
 			assert.equal(p.player, "w");
 			assert.equal(p.kind, "hexcraft");
 			assert.equal(p.options.length, 2);
@@ -184,7 +184,7 @@ describe("Hexcraft", () => {
 		}
 		assert.ok(drawn.size > 1, "the curses drawn are not random");
 		const { s, id } = holding("hexcraft", "b", 1, "4k3/pppp4/8/8/3p4/8/8/4K3 b - - 0 1");
-		assert.ok(statuses.has(play(s, "b", id).state, at(s, "d4").id, "marked"), "Black's most advanced piece is the one nearest rank 1");
+		assert.ok(statuses.has(playActive(s, "b", id).state, at(s, "d4").id, "marked"), "Black's most advanced piece is the one nearest rank 1");
 	});
 
 	test("blocked by the curse limit: nothing is given and nothing asked; the piece is still Marked", () => {
@@ -192,7 +192,7 @@ describe("Hexcraft", () => {
 			const { s, id } = holding("hexcraft", "w", 1, "4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1");
 			if (block === "held") s.players.b.curses = [hand.newCard(s, "t-hex-a"), hand.newCard(s, "t-hex-b")];
 			else s.players.w.curseWait = 3;
-			const r = play(s, "w", id);
+			const r = playActive(s, "w", id);
 			assert.equal(r.state.pending, null, block);
 			assert.ok(!ofType(r.events, "curse-given").length && !ofType(r.events, "choice").length, block);
 			assert.equal(r.state.players.b.curses.length, block === "held" ? 2 : 0);
@@ -262,7 +262,7 @@ describe("Cleanse", () => {
 		s.statuses[wn] = [{ s: "marked", left: 2, by: "b" }];
 		s.statuses[bp] = [{ s: "shaken", left: 2, by: "w" }];
 		assert.equal(activeIds(s, "w", id).length, 1);
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.deepEqual(ofType(r.events, "status-ended").map((e) => [e.piece, e.s]), [[wp, "frozen"], [wp, "shaken"], [wn, "marked"]]);
 		assert.deepEqual(Object.keys(r.state.statuses), [bp]);
 		assert.deepEqual(r.state.players.w.curses, [curse]);
@@ -273,7 +273,7 @@ describe("Cleanse", () => {
 		const n = at(g.s, "g1").id;
 		const t = step(applyAction(g.s, "w", { type: "active", card: g.id, target: { piece: n } }).state, "b");
 		assert.ok(t.enchant.some((e) => baseKey(e.key) === "stronghold"));
-		const e = play(t, "w", cl.id);
+		const e = playActive(t, "w", cl.id);
 		assert.ok(!statuses.has(e.state, n, "warded"));
 		assert.ok(!e.state.enchant.some((x) => baseKey(x.key) === "stronghold"));
 		assert.deepEqual(ofType(e.events, "enchant-ended").map((x) => baseKey(x.key)), ["stronghold"]);

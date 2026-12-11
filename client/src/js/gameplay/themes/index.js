@@ -136,4 +136,4 @@ function applySiteTheme(root = document.documentElement) {
 	} catch (err) { /* no page to style */ }
 }
 
-module.exports = { DEFAULT_THEME, THEMES, STORAGE_KEY, THEMED_NUMBERS, knownTheme, readTheme, storeTheme, themeUrl, themedSprites, syncTheme, tableBackground, frameColor, applySiteTheme };
+module.exports = { DEFAULT_THEME, THEMES, STORAGE_KEY, knownTheme, readTheme, storeTheme, themeUrl, themedSprites, syncTheme, tableBackground, frameColor, applySiteTheme };

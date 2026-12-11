@@ -4,13 +4,7 @@
  *
  */
 
-const { readRangeParam } = require("./gauntlet.js");
-
-const THEMES = [ // LICHESS'S NAMES & THEIR LABELS, IN THE ORDER OF THE THEME LIST
-	["mateIn1", "Mate in 1"], ["mateIn2", "Mate in 2"], ["mateIn3", "Mate in 3"], ["fork", "Fork"], ["pin", "Pin"], ["skewer", "Skewer"],
-	["discoveredAttack", "Discovered attack"], ["sacrifice", "Sacrifice"], ["hangingPiece", "Hanging piece"], ["opening", "Opening"],
-	["middlegame", "Middlegame"], ["endgame", "Endgame"],
-];
+const { readRangeParam, THEMES } = require("./gauntlet.js"); // THEMES LIVES THERE: cardLine NAMES A CARD'S THEME
 
 /**
  * @description The puzzles page for a mode, range & theme

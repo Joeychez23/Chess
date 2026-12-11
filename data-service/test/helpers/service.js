@@ -11,6 +11,7 @@
 /* ---------------------------------------------------------------- */
 
 const crypto = require("crypto");
+const { before, after, beforeEach } = require("node:test");
 const fakeDynamo = require("./fakeDynamo.js");
 const keys = require("./keys.js");
 const { sign, HEADERS } = require("../../utils/signature.js");
@@ -34,10 +35,20 @@ async function start() {
 }
 
 /**
- * @description Clears the tables between tests
+ * @description Starts the service for the calling test file (once), closes it after, and empties the tables before each test.
+ * Hooks registered after this one run after it, so a file's own seeding comes after the reset
+ * @param  {[object]} options [{ signedIn: player ids signed in before each test, after the reset }]
+ * @return {[function]} server [() => the running server]
  */
-function reset() {
-	fakeDynamo.reset();
+function useService({ signedIn = [] } = {}) {
+	let server;
+	before(async () => { server = await start(); });
+	after(() => server.close());
+	beforeEach(() => {
+		fakeDynamo.reset();
+		for (const id of signedIn) { fakeDynamo.signIn(id); }
+	});
+	return () => server;
 }
 
 /* ---------------------------------------------------------------- */
@@ -52,20 +63,7 @@ function player(name) {
 	return { id: name, user: { user_id: `auth0|${name}`, email: `${name}@test`, email_verified: true, user_metadata: { screenname: name[0].toUpperCase() + name.slice(1) } } };
 }
 
-/**
- * @description A session token like the data service signs (utils/tokens.js)
- * @param  {[object]} user [session user]
- * @param  {[object]} options [{ type: "access" (default) or "refresh", key: "stranger" (nobody's key), expired: true, algorithm: "HS256" or "none", ... (helpers/keys.js) }]
- * @return {[string]} token
- */
-const sessionToken = (user, options) => keys.sessionToken(user, options);
-
-/**
- * @description A guest_game token like the data service signs for a guest's game (newGuestGame)
- * @param  {[string]} gameId [the guest's game id, also their player id]
- * @return {[string]} token
- */
-const guestCookie = (gameId, options) => keys.guestToken(gameId, options);
+const players = { alice: player("alice"), bob: player("bob"), carol: player("carol"), mallory: player("mallory") };
 
 /* ---------------------------------------------------------------- */
 // Requests
@@ -95,9 +93,9 @@ function signatureHeaders(method, path, body, options = {}) {
  */
 async function call(method, path, options = {}) {
 	const headers = {};
-	if (options.as) { fakeDynamo.signIn(options.as.id); headers["X-Player-Token"] = sessionToken(options.as.user); } // SIGNED IN: THEIR ROW HAS THE TOKEN'S SESSION ID
+	if (options.as) { fakeDynamo.signIn(options.as.id); headers["X-Player-Token"] = keys.sessionToken(options.as.user); } // SIGNED IN: THEIR ROW HAS THE TOKEN'S SESSION ID
 	if (options.token) { headers["X-Player-Token"] = options.token; }
-	if (options.guest) { headers["X-Guest-Game"] = guestCookie(options.guest); }
+	if (options.guest) { headers["X-Guest-Game"] = keys.guestToken(options.guest); }
 	if (options.cookie) { headers["X-Guest-Game"] = options.cookie; }
 	let body;
 	if (options.body !== undefined) { body = JSON.stringify(options.body); headers["Content-Type"] = "application/json"; }
@@ -108,4 +106,5 @@ async function call(method, path, options = {}) {
 }
 
 
-module.exports = { start, reset, player, sessionToken, guestCookie, signatureHeaders, call, peek: fakeDynamo.peek, signIn: fakeDynamo.signIn, failBatchReads: fakeDynamo.failBatchReads };
+// THE WHOLE FAKE (peek, poke, signIn, reset, ...), keys.js's session token & its guest token (the X-Guest-Game cookie value)
+module.exports = { ...fakeDynamo, useService, player, players, sessionToken: keys.sessionToken, guestCookie: keys.guestToken, signatureHeaders, call };

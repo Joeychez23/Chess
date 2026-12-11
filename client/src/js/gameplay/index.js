@@ -18,6 +18,7 @@
 // The game's shared state (game.tiles, game.moveObj, ...), the canvas & the chess.js boards
 const { game, canvas, chessInst, validateState, startFrames, requestFrame, OVERRIDE_REMOTE_ONLY } = require("./state/index.js");
 const { playAi } = require("./ai/index.js"); // Asks the server for the AI's move
+const { aiTurnAfter } = require("./ai/turn.js"); // & its turn again after a wait
 // What the AI's bot says about its move & the face the 3D room's monitor makes at it
 const { momentFor } = require("./bots/index.js");
 const { sayLine } = require("./bots/say.js"); // & says it beside the board
@@ -33,7 +34,8 @@ const {
 	handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel, handleHandKey
 } = require("./input/index.js");
 const { handleKeyPress, handleCardKey } = require("./input/keys.js"); // The keyboard & remote-only mode
-const { setInitialData, loadReadOnly, startSlide } = require("./moves/index.js"); // Loads the game from the server (to play, or read-only)
+const { setInitialData, loadReadOnly } = require("./moves/index.js"); // Loads the game from the server (to play, or read-only)
+const { startSlide } = require("./moves/board.js"); // Slides the AI's move in
 const { dropPremovePicker } = require("./premove/clicks.js"); // Closes a premove's open promotion picker when the AI's move starts to slide in
 const { startCards } = require("./cards/flow.js"); // A Chess Cards game runs there instead
 const { getCardsGame } = require("./cards/api.js"); // & loads from the card routes
@@ -108,11 +110,7 @@ export async function renderCanvas(playerData) {
 	loadMoveList(); // The player's saved move list open / collapsed
 	loadEvalBar(); // The player's saved evaluation bar on / off
 
-	canvas.style.backgroundRepeat = "repeat-y"; // The table behind the board
-	canvas.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
-	canvas.style.backgroundSize = "cover";
-	canvas.style.backgroundPosition = "center";
-	main.append(canvas);
+	dressCanvas();
 
 
 	/* ---------------------------------------------------------------- */
@@ -129,6 +127,15 @@ export async function renderCanvas(playerData) {
 			}
 		}, 100);
 	});
+}
+
+// The table behind the board, & the canvas added to main
+function dressCanvas() {
+	canvas.style.backgroundRepeat = "repeat-y"; // The table behind the board
+	canvas.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
+	canvas.style.backgroundSize = "cover";
+	canvas.style.backgroundPosition = "center";
+	main.append(canvas);
 }
 
 /* ---------------------------------------------------------------- */
@@ -171,12 +178,7 @@ async function startGame(view) {
 	if (!game.gameOver && !game.readOnly && !game.freeBoard) { optRestartBtn.textContent = t("Forfeit"); } // play.html says Restart, what a game that's over offers
 
 
-	// Just in case
-	canvas.style.backgroundRepeat = "repeat-y"; // The table behind the board
-	canvas.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
-	canvas.style.backgroundSize = "cover";
-	canvas.style.backgroundPosition = "center";
-	main.append(canvas);
+	dressCanvas(); // Again: the theme's table (tableBackground) may have changed while the game loaded
 
 	const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)"); // The device's reduce motion setting
 	game.reduceMotion = reduceMotionQuery.matches;
@@ -309,12 +311,9 @@ async function startAiSlide() {
 		console.log(err);
 		game.aiTurn = false; // playAi already tried again: wait before asking again, not a new request every frame
 		showStatus("ai", t("The AI isn't answering. Trying again…"));
-		game.aiTimer = setTimeout(function () {
-			if (game.ai && !game.gameOver && chessInst.turn() != game.playerColor) { // Still its turn (not restarted since)
-				game.aiTurn = true;
-				game.refresh = true;
-			}
-		}, AI_RETRY_TIME);
+		game.aiTimer = aiTurnAfter(AI_RETRY_TIME, function () {
+			return game.ai && !game.gameOver && chessInst.turn() != game.playerColor; // Still its turn (not restarted since)
+		});
 	} finally { aiThinking = false; }
 }
 

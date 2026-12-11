@@ -6,25 +6,21 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signIn } = service;
+const { useService, players, call, peek, signIn, poke } = service;
 const db = require("../../db/index.js");
+const { friendGame } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
 const DEFAULTS = { email_turn: false, email_invite: false, email_deadline: false, push_turn: true, push_invite: true, push_deadline: true, language: "en" };
 const sub = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/device${n}`, keys: { p256dh: `p256dh-${n}`, auth: `auth-${n}` } });
 const target = (playerId, query = "") => call("GET", `/users/${playerId}/notify${query}`);
 const subs = (playerId) => JSON.parse(peek("user_db", playerId).push_subs?.S || "[]");
-const friendGame = (gameId, white, black, options = {}) => db.initializeGame(gameId, white, black, false, { names: { w: white, b: black }, start_params: { color: "w" }, inviter_id: white, ...options });
 
 /* ---------------------------------------------------------------- */
 // The target
@@ -96,7 +92,7 @@ describe("notify target", () => {
 		assert.equal((await target("alice")).notify.settings.language, "en");
 		await call("POST", "/users/me/settings", { as: alice, body: { language: "es" } });
 		assert.equal((await target("alice")).notify.settings.language, "es");
-		require("../helpers/fakeDynamo.js").poke("user_db", "alice", { settings: { S: JSON.stringify({ language: "fr" }) } });
+		poke("user_db", "alice", { settings: { S: JSON.stringify({ language: "fr" }) } });
 		assert.equal((await target("alice")).notify.settings.language, "en");
 	});
 
@@ -131,7 +127,7 @@ describe("push subscriptions", () => {
 
 	test("a stored list with broken entries doesn't stop the next save", async () => {
 		assert.equal((await call("POST", "/users/me/push", { as: alice, body: sub(1) })).http, 200);
-		require("../helpers/fakeDynamo.js").poke("user_db", "alice", { push_subs: { S: JSON.stringify([null, "x", { endpoint: 5 }, sub(1)]) } });
+		poke("user_db", "alice", { push_subs: { S: JSON.stringify([null, "x", { endpoint: 5 }, sub(1)]) } });
 		assert.equal((await call("POST", "/users/me/push", { as: alice, body: sub(2) })).http, 200);
 		assert.deepEqual(subs("alice"), [sub(1), sub(2)]);
 	});
@@ -215,15 +211,13 @@ describe("unsubscribe", () => {
 		assert.equal(JSON.parse(peek("user_db", "alice").settings.S).chat, "off");
 	});
 
-	test("an unsubscribe that can't be saved says so", async () => {
+	test("an unsubscribe that can't be saved says so", async (t) => {
 		signIn("alice");
 		const dbUsers = require("../../db/db.users.js");
-		const real = dbUsers.updateUserSettings;
-		dbUsers.updateUserSettings = async () => ({ status: 500, message: "Settings changed too often" });
-		try {
-			const answer = await call("POST", "/users/alice/notify/unsubscribe");
-			assert.deepEqual([answer.http, answer.message], [500, "Settings changed too often"]);
-		} finally { dbUsers.updateUserSettings = real; }
+		// KEYED TO db/db.notify.js CALLING updateUserSettings THROUGH THE db.users.js MODULE OBJECT
+		t.mock.method(dbUsers, "updateUserSettings", async () => ({ status: 500, message: "Settings changed too often" }));
+		const answer = await call("POST", "/users/alice/notify/unsubscribe");
+		assert.deepEqual([answer.http, answer.message], [500, "Settings changed too often"]);
 	});
 
 	test("unsubscribe for a player with no row is 404 and makes no row", async () => {

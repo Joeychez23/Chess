@@ -8,17 +8,12 @@
 require("../helpers/env.js");
 const { test, beforeEach, afterEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const { settle } = require("../helpers/testKit.js");
 const { armClock, timers } = require("../../utils/clockTimers.js");
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const timed = (extra = {}) => ({ game_id: "g1", state: "OPEN", game_board: START_FEN, white_ms: 60000, black_ms: 60000, turn_started_at: 1000, clock_now: 1000, ...extra });
 
-/**
- * @description Lets the timer's promises settle (setImmediate isn't mocked)
- */
-async function settle() {
-	for (let i = 0; i < 20; i++) { await new Promise((resolve) => setImmediate(resolve)); }
-}
 
 /**
  * @description Fake deps that record their calls & answer from a list

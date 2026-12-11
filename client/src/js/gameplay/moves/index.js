@@ -4,7 +4,7 @@
  *	Loads the game from the server (setInitialData), sends the player's moves (validateMove) & finishes the AI's & a
  *	friend's once their slide lands (updateOpponentStateSlide). A friend's move arrives over the socket (the move event,
  *	checkOpponentMove). Both are in opponent.js.
- *	refreshData resets the board to a game from the server. The requests themselves are in gameplay/validate/index.js
+ *	refreshData (board.js, with startSlide & the move sound) resets the board to a game from the server. The requests themselves are in gameplay/validate/index.js
  *
  */
 
@@ -13,16 +13,21 @@
 /* ---------------------------------------------------------------- */
 // The game's shared state, the board that's drawn & the scratch board
 const { game, chessInst, fillTiles } = require("../state/index.js");
-const { validate, getWatchGame } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
+const { validate, getGame, newGuestAiGame, getWatchGame } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
 const { playAi } = require("../ai/index.js");
+const { giveAiTurn, aiTurnAfter } = require("../ai/turn.js"); // The AI's turn: now, or after a wait
 const { setTiles, countStartPieces } = require("../utils/index.js");
 const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
-const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // The message area on the play page
+const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // The message area on the play page
+const { noAnswer } = require("../status/answer.js"); // No usable answer: the network or a 5xx
 const { t } = require("../../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { showBot, sayLine } = require("../bots/say.js"); // The AI's bot beside the board
 const { setMoves, addMove, showOpening } = require("../movelist/index.js"); // The move list panel & the opening under it
 const { clearPremove, canPremoveNow } = require("../premove/index.js"); // Throws the queued premove away (it requires this file only when it plays one)
 const { carriedPick } = require("../premove/clicks.js");
+const { trackMove } = require("./facing.js"); // Keeps the knight & piece lists in step with a move until the server's come back
+// The move sound, resetting the board, a read-only board's position & its landing: shared with opponent.js & the boards that step a line
+import { playMoveSound, refreshData, showPosition, facingLists, landReadOnly } from "./board.js";
 import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
 
 /* ---------------------------------------------------------------- */
@@ -40,12 +45,12 @@ export async function setInitialData(loaded) {
 	clearPremove(); // A new board (reload, restart, rematch, a takeback): never played into it
 	game.premovePromotion = null; // & a premove's picker held for the old board
 	if (!loaded && game.PLAYER_ID === game.GAME_ID && game.PLAYER_ID && game.GAME_ID) { // A guest (a guest's player id is their game id)
-		game.response = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
+		game.response = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 		if (!game.response?.game_board) { // No game yet: a new game against the AI
-			game.response = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, 'b');
+			game.response = await newGuestAiGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 		}
 	}
-	game.response = loaded || await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
+	game.response = loaded || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 	game.playerColor = game.response?.player_color || null;
 	if (!loaded) { game.viewColor = game.playerColor; } // A new game starts from the player's side, a takeback stays flipped
 	game.flipPending = false;
@@ -70,14 +75,7 @@ export async function setInitialData(loaded) {
 			return;
 		}
 
-		// Note: conditionalize the back end to support determining the AI's color or a real opponent's color,
-		// then conditionalize the board accordingly
-
-		if (chessInst.turn() == game.playerColor) { // The board is locked on the opponent's turn
-			game.opposingMove = false;
-		} else {
-			game.opposingMove = true;
-		}
+		game.opposingMove = chessInst.turn() != game.playerColor; // The board is locked on the opponent's turn
 		if (game.response.ai) {
 			game.ai = true;
 			if (game.opponentColor == chessInst.turn()) { // Play the AI's move
@@ -88,9 +86,8 @@ export async function setInitialData(loaded) {
 					console.log(err);
 					showStatus("ai", t("The AI isn't answering. Trying again…"));
 				}
-				game.tiles = await setTiles();
-				game.aiTurn = true;
-				game.refresh = true;
+				game.tiles = setTiles();
+				giveAiTurn();
 				return;
 			}
 
@@ -113,7 +110,7 @@ export async function setInitialData(loaded) {
  */
 export async function loadReadOnly() {
 	game.response = game.watching ? await getWatchGame(game.GAME_URL, game.GAME_ID)
-		: await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
+		: await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 	if (game.response?.status != 200) {
 		console.log(game.response?.message || "The game didn't load");
 		showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
@@ -141,100 +138,16 @@ export async function loadReadOnly() {
 	return true;
 }
 
-/**
- * @description The facing lists of a game from the server (JSON strings) as arrays
- * @param  {[object]} response [game from the server]
- * @return {[object]} facing [{ w_knight, b_knight, w_piece, b_piece } arrays of { from, to }]
- */
-export function facingLists(response) {
-	return {
-		w_knight: JSON.parse(response.w_knight),
-		b_knight: JSON.parse(response.b_knight),
-		w_piece: JSON.parse(response.w_piece),
-		b_piece: JSON.parse(response.b_piece)
-	};
-}
-
-/**
- * @description Draws any position on the board (a replay's step): its board, which way each piece faces & the last
- * move's highlight. The 2D board reads the facing from game.response, the 3D board follows chessInst & the same lists
- * @param  {[object]} position [{ fen, facing: { w_knight, b_knight, w_piece, b_piece } arrays of { from, to },
- * lastMove: [from, to] or null }]
- */
-export function showPosition({ fen, facing, lastMove }) {
-	game.response = {
-		...game.response,
-		game_board: fen,
-		w_knight: JSON.stringify(facing.w_knight),
-		b_knight: JSON.stringify(facing.b_knight),
-		w_piece: JSON.stringify(facing.w_piece),
-		b_piece: JSON.stringify(facing.b_piece),
-	};
-	game.lastOpponentMove = lastMove || null; // The last move's highlight (2D & 3D), either side's on a read-only board
-	game.annotations = [];
-	game.hint = null;
-	refreshData(game.response);
-}
-
 /* ---------------------------------------------------------------- */
-// Check Opponent Move
+// Slide Landing
 /* ---------------------------------------------------------------- */
-/* ---------------------------------------------------------------- */
-// Slides
-/* ---------------------------------------------------------------- */
-/**
- * @description Starts the piece on one square sliding to another (the AI's & a friend's moves, the replay's steps both
- * ways). Any other slide stops. The render loop moves it (stepSlide) & landSlide() finishes it
- * @param  {[string]} from [the square the piece is on, "e2"]
- * @param  {[string]} to [where it slides, "e4"]
- */
-export function startSlide(from, to) {
-	fillTiles();
-	for (let i = 0; i < game.tiles.length; i++) {
-		const tile = game.tiles[i];
-		if (tile.square == from) {
-			game.slideStart = true;
-			tile.isSliding = true;
-			if (game.viewColor == 'w') { // The screen column & row of to (a8 is 0, 0)
-				tile.xSlideTo = to.split("")[0].charCodeAt(0) - 96 - 1;
-				tile.ySlideTo = 8 - to.split("")[1];
-			} else if (game.viewColor == 'b') { // The flipped board (h1 is 0, 0)
-				tile.xSlideTo = 8 - (to.split("")[0].charCodeAt(0) - 96);
-				tile.ySlideTo = to.split("")[1] - 1;
-			}
-			tile.xDiff = 0; // Pixels moved so far
-			tile.yDiff = 0;
-			tile.slideStartTime = null; // Its clock starts on its first frame (stepSlide)
-		} else if (tile.isSliding) { // Stop any other slide
-			tile.isSliding = false;
-			tile.xDiff = 0;
-			tile.yDiff = 0;
-		}
-	}
-	game.currSlide = true;
-	game.refresh = true;
-}
-
-let readOnlyLanded = null; // The replay's landing (onReadOnlySlide)
-
-/**
- * @description What finishes a slide on a read-only board or the analysis board's step (the replay's stepper), instead of sending or saving a move
- * @param  {[function]} handler [handler(index), index = the tile that slid]
- * @return {[function]} before [the handler it replaces, null when there was none]
- */
-export function onReadOnlySlide(handler) {
-	const before = readOnlyLanded;
-	readOnlyLanded = handler;
-	return before; // THE ANALYSIS BOARD'S BOT BORROWS THE LANDING FOR ONE SLIDE & GIVES IT BACK (freeboard/index.js slide)
-}
-
 /**
  * @description A slide landed (gameplay/draw): a read-only board's goes to its handler, the player's move is sent, the
  * opponent's is finished
  * @param  {[number]} index [tile that slid]
  */
 export async function landSlide(index) {
-	if (game.readOnly || game.stepSlide) { return readOnlyLanded?.(index); } // THE ANALYSIS BOARD'S STEPS LAND ON THE STEPPER TOO
+	if (game.readOnly || game.stepSlide) { return landReadOnly(index); } // THE ANALYSIS BOARD'S STEPS LAND ON THE STEPPER TOO (board.js onReadOnlySlide)
 	if (game.tiles[index].color == game.playerColor) { return updateUserStateSlide(index); }
 	if (game.tiles[index].color == game.opponentColor) { return updateOpponentStateSlide(index); }
 }
@@ -267,18 +180,6 @@ export async function updateUserStateSlide(index) {
 }
 
 /* ---------------------------------------------------------------- */
-// Move Sound
-/* ---------------------------------------------------------------- */
-/**
- * @description Plays the move sound, unless the player turned sound off in the menu
- */
-export function playMoveSound() {
-	if (!game.soundOn) { return; }
-	game.moveAudio.load();
-	game.moveAudio.play().catch((err) => { console.log(err) });
-}
-
-/* ---------------------------------------------------------------- */
 // Validates User Move
 /* ---------------------------------------------------------------- */
 /**
@@ -306,100 +207,12 @@ export async function validateMove() {
 		game.mousedownTile = false;
 		game.annotations = []; // Any move clears the marks & arrows
 		game.hint = null; // & the hint
-		if (game.playerColor == 'w') { // Keep the local knight & piece lists in step until the server's come back
-			for (let n = 0; n < JSON.parse(game.response.w_knight).length; n++) {
-				if (moveObj.from == JSON.parse(game.response.w_knight)[n].to) {
-					let w_knight = JSON.parse(game.response.w_knight)
-					w_knight[n].from = moveObj.from;
-					w_knight[n].to = moveObj.to;
-					game.response.w_knight = JSON.stringify(w_knight);
-					break;
-				}
-			}
-			for (let n = 0; n < JSON.parse(game.response.w_piece).length; n++) { // Same for the kings, queens, bishops & rooks
-				if (moveObj.from == JSON.parse(game.response.w_piece)[n].to) {
-					let w_piece = JSON.parse(game.response.w_piece)
-					// Moved up or down (sideways keeps its from)
-					if (moveObj.from.split("")[1] != moveObj.to.split("")[1]) { w_piece[n].from = moveObj.from; }
-					w_piece[n].to = moveObj.to;
-					game.response.w_piece = JSON.stringify(w_piece);
-					break;
-				}
-			}
-			// !NOTE: the old rook square stays until the server's list comes back. The move lands halfway through drawing a
-			// frame & the rest of that frame still draws the old board, so the rook would disappear for a frame if its square
-			// was gone
-			// Castling: the rook moves sideways too, its new square is added
-			if (chessInst.get(moveObj.to).type == 'k' && moveObj.from == 'e1' && (moveObj.to == 'g1' || moveObj.to == 'c1')) {
-				for (let n = 0; n < JSON.parse(game.response.w_piece).length; n++) {
-					let w_piece = JSON.parse(game.response.w_piece)
-					if (moveObj.to == 'g1' && w_piece[n].to == 'h1') { // King side
-						w_piece[w_piece.length] = { from: w_piece[n].from, to: 'f1' };
-						game.response.w_piece = JSON.stringify(w_piece);
-						break;
-					}
-					else if (moveObj.to == 'c1' && w_piece[n].to == 'a1') { // Queen side
-						w_piece[w_piece.length] = { from: w_piece[n].from, to: 'd1' };
-						game.response.w_piece = JSON.stringify(w_piece);
-						break;
-					}
-				}
-			}
-			// Promoted to a queen, bishop or rook: added so it draws before the server's list comes back
-			if (moveObj.promotion && moveObj.promotion != 'n') {
-				let w_piece = JSON.parse(game.response.w_piece)
-				w_piece[w_piece.length] = { from: moveObj.from, to: moveObj.to };
-				game.response.w_piece = JSON.stringify(w_piece);
-			}
-		} else if (game.playerColor == 'b') {
-			for (let n = 0; n < JSON.parse(game.response.b_knight).length; n++) {
-				if (moveObj.from == JSON.parse(game.response.b_knight)[n].to) {
-					let b_knight = JSON.parse(game.response.b_knight)
-					b_knight[n].from = moveObj.from;
-					b_knight[n].to = moveObj.to;
-					game.response.b_knight = JSON.stringify(b_knight);
-					break;
-				}
-			}
-			for (let n = 0; n < JSON.parse(game.response.b_piece).length; n++) { // Same for the kings, queens, bishops & rooks
-				if (moveObj.from == JSON.parse(game.response.b_piece)[n].to) {
-					let b_piece = JSON.parse(game.response.b_piece)
-					// Moved up or down (sideways keeps its from)
-					if (moveObj.from.split("")[1] != moveObj.to.split("")[1]) { b_piece[n].from = moveObj.from; }
-					b_piece[n].to = moveObj.to;
-					game.response.b_piece = JSON.stringify(b_piece);
-					break;
-				}
-			}
-			// Castling: the rook moves sideways too, its new square is added
-			if (chessInst.get(moveObj.to).type == 'k' && moveObj.from == 'e8' && (moveObj.to == 'g8' || moveObj.to == 'c8')) {
-				for (let n = 0; n < JSON.parse(game.response.b_piece).length; n++) {
-					let b_piece = JSON.parse(game.response.b_piece)
-					if (moveObj.to == 'g8' && b_piece[n].to == 'h8') { // King side
-						b_piece[b_piece.length] = { from: b_piece[n].from, to: 'f8' };
-						game.response.b_piece = JSON.stringify(b_piece);
-						break;
-					}
-					else if (moveObj.to == 'c8' && b_piece[n].to == 'a8') { // Queen side
-						b_piece[b_piece.length] = { from: b_piece[n].from, to: 'd8' };
-						game.response.b_piece = JSON.stringify(b_piece);
-						break;
-					}
-				}
-			}
-			// Promoted to a queen, bishop or rook: added so it draws before the server's list comes back
-			if (moveObj.promotion && moveObj.promotion != 'n') {
-				let b_piece = JSON.parse(game.response.b_piece)
-				b_piece[b_piece.length] = { from: moveObj.from, to: moveObj.to };
-				game.response.b_piece = JSON.stringify(b_piece);
-			}
-		}
-
+		trackMove(game.response, game.playerColor, moveObj, chessInst); // Keep the local knight & piece lists in step until the server's come back
 
 		let moveResponse;
 		game.moveSaving = true; // game.response still has the old board, flip board waits (handleFlip)
 		try { // The server checks & saves the move (PUT)
-			moveResponse = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, [moveObj.from, moveObj.to], moveObj.promotion, false);
+			moveResponse = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, [moveObj.from, moveObj.to], moveObj.promotion);
 		} finally { // The next frame does a flip that waited (flipWhenDone)
 			game.moveSaving = false;
 			game.refresh = true;
@@ -427,10 +240,7 @@ export async function validateMove() {
 			game.mousedownTile = false;
 			game.refresh = true;
 			keepPick(held);
-			game.aiTimer = setTimeout(function () { // The AI moves half a second later (renderLoop)
-				game.aiTurn = true;
-				game.refresh = true;
-			}, 500);
+			game.aiTimer = aiTurnAfter(500); // The AI moves half a second later (renderLoop)
 			return;
 		}
 		else { // A friend game: the socket says when they move
@@ -480,37 +290,6 @@ function moveFailed(response) {
 	game.mousedownTile = false;
 	game.clickedTile = false;
 	return refreshData(game.revert);
-}
-
-/* ---------------------------------------------------------------- */
-// Refresh Game Data
-/* ---------------------------------------------------------------- */
-/**
- * @description Refreshes data based on passed in response. Loads its board, clears every tile (selection, drag, slide),
- * closes the promotion picker & draws the next frame. The menu stays as it is, moves still land while it's open
- * @param  {[object]} response [game from the server]
- * @return {[object]} response
- */
-export function refreshData(response) {
-	try {
-		chessInst.load(response.game_board);
-		game.tiles = setTiles(); // A new tile array, the old one is dropped
-		game.clickedTile = false;
-		game.mousedownTile = false;
-		game.currPromotion = false;
-		game.premovePromotion = null; // The picker it was held for closed
-		game.currSlide = false;
-		game.slideStart = false;
-		game.refresh = true;
-		game.availableMovesData = { piece: null, square: null }
-
-		return response;
-	} catch (err) {
-		console.log(err);
-		game.tiles = setTiles();
-		game.refresh = true;
-		return response;
-	}
 }
 
 /* ---------------------------------------------------------------- */

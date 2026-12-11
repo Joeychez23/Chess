@@ -7,6 +7,19 @@
 
 const { describe: group } = require("node:test");
 
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const ALL = ["hint", "takeback", "draw", "restart", "pgn"].map((id) => ({ id, label: id, shown: true, enabled: true }));
+
+// A bot game, the player is White, nothing played yet, every action shown & enabled
+function consoleData(over = {}) {
+	return {
+		gameId: "g1", who: "GUEST", signedIn: false, cards: false, ai: true, over: false, yourTurn: true, playerColor: "w",
+		offline: false, thinking: false, saving: false, fen: START, check: false, result: null, material: 0,
+		moves: [], opening: null, opponent: "Bot", hint: null, offers: { draw: null, takeback: null }, sound: true, actions: ALL,
+		...over,
+	};
+}
+
 // /
 group("commands", () => {
 	const { test } = require("node:test");
@@ -16,19 +29,6 @@ group("commands", () => {
 	/* ---------------------------------------------------------------- */
 	// Helpers
 	/* ---------------------------------------------------------------- */
-
-	const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-	const ALL = ["hint", "takeback", "draw", "restart", "pgn"].map((id) => ({ id, label: id, shown: true, enabled: true }));
-
-	// A bot game, the player is White, nothing played yet, every action shown & enabled
-	function base(over = {}) {
-		return {
-			gameId: "g1", who: "GUEST", signedIn: false, cards: false, ai: true, over: false, yourTurn: true, playerColor: "w",
-			offline: false, thinking: false, saving: false, fen: START, check: false, result: null, material: 0,
-			moves: [], opening: null, opponent: "Bot", hint: null, offers: { draw: null, takeback: null }, sound: true, actions: ALL,
-			...over,
-		};
-	}
 
 	// Actions with one entry changed
 	const actions = (id, patch) => ALL.map((a) => (a.id === id ? { ...a, ...patch } : a));
@@ -48,7 +48,7 @@ group("commands", () => {
 	function go(line, over = {}, opts = {}) {
 		const { h, calls } = fakes(opts.moveReply);
 		const term = opts.term || { flipped: false, confirm: null };
-		const out = run(line, { data: base(over), handlers: h, term });
+		const out = run(line, { data: consoleData(over), handlers: h, term });
 		return { out, calls, term };
 	}
 
@@ -298,11 +298,11 @@ group("commands", () => {
 	test("held Enter on resign forfeits once only; a third run says closed only when over", () => {
 		const { h, calls } = fakes();
 		const term = { flipped: false, confirm: null };
-		run("resign", { data: base(), handlers: h, term });
-		run("resign", { data: base(), handlers: h, term });
+		run("resign", { data: consoleData(), handlers: h, term });
+		run("resign", { data: consoleData(), handlers: h, term });
 		assert.deepEqual(calls, [["forfeit"]]);
-		assert.deepEqual(run("resign", { data: base({ over: true }), handlers: h, term }), [["Session closed. Type init.", "dim"]]);
-		assert.deepEqual(run("resign", { data: base(), handlers: h, term }), [["End the session? Type resign again to confirm.", "hot"]]);
+		assert.deepEqual(run("resign", { data: consoleData({ over: true }), handlers: h, term }), [["Session closed. Type init.", "dim"]]);
+		assert.deepEqual(run("resign", { data: consoleData(), handlers: h, term }), [["End the session? Type resign again to confirm.", "hot"]]);
 		assert.deepEqual(calls, [["forfeit"]]);
 	});
 
@@ -476,17 +476,8 @@ group("termEvents", () => {
 	// Helpers
 	/* ---------------------------------------------------------------- */
 
-	const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-	// A bot game, the player is White, nothing played yet
-	function base(over = {}) {
-		return {
-			gameId: "g1", who: "GUEST", signedIn: false, cards: false, ai: true, over: false, yourTurn: true, playerColor: "w",
-			offline: false, thinking: false, saving: false, fen: START, check: false, result: null, material: 0,
-			moves: [], opening: null, opponent: "Bot", hint: null, offers: { draw: null, takeback: null }, sound: true, actions: [],
-			...over,
-		};
-	}
+	// A bot game, the player is White, nothing played yet, no actions
+	const base = (over = {}) => consoleData({ actions: [], ...over });
 
 	const one = (text, tone, mail = null) => ({ text, tone, mail });
 
@@ -707,14 +698,8 @@ group("boot", () => {
 
 	const { FAULT_MS, SPLASH_MS, CHAR_MS, nextPhase, typed, faultRows, drawFault, drawSplash } = boot;
 
-	// EVERY COLOUR DIFFERENT, SO A TEST CAN TELL WHICH ONE A PART USED
-	const T = { id: "t", label: "Test", bg: "#000001", ink: "#000002", dim: "#000003", faint: "#000004", hot: "#000005", bar: "#000006", brand: "#000007", splash: "#000008", glow: false };
-
-	function fake() {
-		const calls = [];
-		return { calls, fillStyle: "", fillRect(x, y, w, h) { calls.push({ x, y, w, h, color: this.fillStyle }); } };
-	}
-	const whole = (c) => [c.x, c.y, c.w, c.h].every(Number.isInteger);
+	const { testTheme, fakeCtx, whole } = require("../helpers/monitorCanvas.js");
+	const T = testTheme();
 	const onGrid = (c) => c.x >= 0 && c.y >= 0 && c.x + c.w <= 426 && c.y + c.h <= 240;
 
 	describe("boot timing", () => {
@@ -806,13 +791,13 @@ group("boot", () => {
 			assert.deepEqual(faultRows(0, false).map((r) => r.text), ["", ""]);
 			assert.deepEqual(faultRows(100000, false).map((r) => [r.text, r.x, r.y]), [["A fault has occurred.", 113, 44], ["The session will resume shortly.", 113, 56]]);
 			assert.deepEqual(faultRows(0, true).map((r) => r.text), ["A fault has occurred.", "The session will resume shortly."]);
-			const ctx = fake();
+			const ctx = fakeCtx();
 			drawFault(ctx, T, 100000, false);
 			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 426, h: 240, color: T.bg });
 			assert.ok(ctx.calls.length > 1 && ctx.calls.slice(1).every((c) => c.color === T.ink && whole(c) && onGrid(c)));
 		});
 		test("the maker's screen is a splash block with MERIDIAN and the version in the background colour", () => {
-			const ctx = fake();
+			const ctx = fakeCtx();
 			drawSplash(ctx, T);
 			assert.deepEqual(ctx.calls[0], { x: 0, y: 0, w: 426, h: 240, color: T.bg });
 			assert.deepEqual(ctx.calls[1], { x: 16, y: 4, w: 394, h: 228, color: T.splash });

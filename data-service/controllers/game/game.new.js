@@ -13,7 +13,7 @@
 const { initializeGame, retrieveGame, saveLastColor } = require("../../db/index.js");
 const { validateFen } = require("chess.js");
 const {
-	playerInGame, playerColor, newStartParams, pickSides, readAiLevel, isId, newGameId, DEFAULT_LEVEL,
+	playerInGame, playerColor, newStartParams, pickSides, readAiLevel, isId, newGameId, DEFAULT_LEVEL, AI_PLAYER_ID,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const { guestToken } = require("../../utils/tokens.js");
@@ -40,7 +40,7 @@ async function newAiGame(req, res) {
 
 	const params = newStartParams(color, position.fen);
 	// Random is drawn here
-	const sides = pickSides(params, req.player.id, "CHESS_AI", await gameShared.lastColor(params, req.player.id, true));
+	const sides = pickSides(params, req.player.id, AI_PLAYER_ID, await gameShared.lastColor(params, req.player.id, true));
 	const response = await initializeGame(false, sides.white, sides.black, aiLevel, { start_params: params });
 	if (response.game_data) { await saveLastColor(req.player.id, true, playerColor(req.player.id, response.game_data)); }
 	return gameShared.created(req, res, response);
@@ -82,14 +82,14 @@ async function newGuestGame(req, res) {
 	const params = newStartParams(color, position.fen);
 	// A guest's player id is their game id, and their last game is the one this resets
 	const lastSide = existing ? playerColor(gameId, existing) : undefined;
-	const sides = pickSides(side ? { color: side } : params, gameId, "CHESS_AI", lastSide);
+	const sides = pickSides(side ? { color: side } : params, gameId, AI_PLAYER_ID, lastSide);
 	// A reset only replaces their own game
 	const resetPlayer = existing ? gameId : undefined;
 	let response = await initializeGame(gameId, sides.white, sides.black, aiLevel, { start_params: params, reset_player: resetPlayer });
 	// Another create of this id saved since the read: a new id, like one that isn't theirs
 	if (response.status == 409) {
 		gameId = newGameId();
-		const newSides = pickSides(side ? { color: side } : params, gameId, "CHESS_AI");
+		const newSides = pickSides(side ? { color: side } : params, gameId, AI_PLAYER_ID);
 		response = await initializeGame(gameId, newSides.white, newSides.black, aiLevel, { start_params: params });
 	}
 	// Only signed for the game just saved, the chess server sets it as the guest_game cookie
@@ -121,13 +121,13 @@ async function newCardsGame(req, res) {
 	// A guest's player id is their game id
 	if (!req.player || req.player.guest) {
 		const gameId = newGameId();
-		const sides = pickSides(params, gameId, "CHESS_AI");
+		const sides = pickSides(params, gameId, AI_PLAYER_ID);
 		const response = await initializeGame(gameId, sides.white, sides.black, aiLevel, { start_params: params, cards });
 		// The chess server sets it as the guest_game cookie
 		if (response.game_data) { response.guest_token = guestToken(gameId, req.player?.session); }
 		return gameShared.created(req, res, response);
 	}
-	const sides = pickSides(params, req.player.id, "CHESS_AI", await gameShared.lastColor(params, req.player.id, true));
+	const sides = pickSides(params, req.player.id, AI_PLAYER_ID, await gameShared.lastColor(params, req.player.id, true));
 	const response = await initializeGame(false, sides.white, sides.black, aiLevel, { start_params: params, cards });
 	if (response.game_data) { await saveLastColor(req.player.id, true, playerColor(req.player.id, response.game_data)); }
 	return gameShared.created(req, res, response);

@@ -14,6 +14,8 @@ const assert = require("node:assert/strict");
 const http = require("http");
 const testServer = require("../helpers/server.js");
 const { call, player, named, peek, listen, engineWillPlay, dataServiceWillAnswer, dataServiceWillStall } = testServer;
+const { friendGame } = require("../helpers/games.js");
+const { sleep } = require("../helpers/testKit.js");
 const { timeouts, withRequest, retrieveGame, newCardsGame, saveCardsState } = require("../../dataClient.js");
 const keys = require("../../../data-service/test/helpers/keys.js");
 const config = require("../../config");
@@ -125,16 +127,6 @@ async function withShortWrites(fn) {
 	try { return await fn(); } finally { timeouts.POST = saved; }
 }
 
-/**
- * @description Alice (white) & Bob's open friend game, the game id
- */
-async function friendGame() {
-	const [alice, bob] = ["alice", "bob"].map(player);
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-	return { alice, bob, gameId: invite.game_id };
-}
-
 describe("a write that saves but answers too late", () => {
 	test("a card game save (PUT) that answers too late is unanswered, not lost", async () => {
 		const state = JSON.stringify({ v: 1 });
@@ -153,7 +145,7 @@ describe("a write that saves but answers too late", () => {
 	});
 
 	test("a move: the player gets the saved board and the opponent's board and Home are told", async () => {
-		const { alice, bob, gameId } = await friendGame();
+		const { white: alice, black: bob, gameId } = await friendGame();
 		const bobsTab = await listen(bob, gameId);
 		dataServiceWillStall(`/games/${gameId}/move`);
 
@@ -167,14 +159,14 @@ describe("a write that saves but answers too late", () => {
 	});
 
 	test("a move that didn't save is still 503", async () => {
-		const { alice, gameId } = await friendGame();
+		const { white: alice, gameId } = await friendGame();
 		dataServiceWillStall(`/games/${gameId}/move`);
 		const moved = await withShortWrites(() => call("PUT", `/api/chess/game/${gameId}`, { as: alice, body: { move: ["e2", "e5"] } })); // NOT LEGAL, NOTHING SAVES
 		assert.equal(moved.http, 503);
 	});
 
 	test("a forfeit: the opponent's board opens the menu", async () => {
-		const { alice, bob, gameId } = await friendGame();
+		const { white: alice, black: bob, gameId } = await friendGame();
 		const bobsTab = await listen(bob, gameId);
 		dataServiceWillStall(`/games/${gameId}/forfeit`);
 
@@ -197,7 +189,7 @@ describe("a write that saves but answers too late", () => {
 	});
 
 	test("a rematch: the press that started it gets the new game and the other board loads it", async () => {
-		const { alice, bob, gameId } = await friendGame();
+		const { white: alice, black: bob, gameId } = await friendGame();
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: alice });
 		const alicesTab = await listen(alice, gameId);
 		await call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice });
@@ -210,7 +202,7 @@ describe("a write that saves but answers too late", () => {
 	});
 
 	test("a rematch whose list save failed: pressing again reaches the data service, which repairs it, and the other board loads it", async () => {
-		const { alice, bob, gameId } = await friendGame();
+		const { white: alice, black: bob, gameId } = await friendGame();
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: alice });
 		const bobsTab = await listen(bob, gameId);
 		await call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice });
@@ -235,7 +227,7 @@ describe("a write that saves but answers too late", () => {
 	});
 
 	test("a first rematch press: waiting", async () => {
-		const { alice, gameId } = await friendGame();
+		const { white: alice, gameId } = await friendGame();
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: alice });
 		dataServiceWillStall(`/games/${gameId}/rematch`);
 		const pressed = await withShortWrites(() => call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice }));
@@ -252,29 +244,27 @@ describe("accepting an invite", () => {
 	test("an inviter in another friend game: the invite is dropped and the player keeps their own game", async () => {
 		const [alice, bob, carol] = ["alice", "bob", "carol"].map(player);
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		const bobsGame = await call("POST", "/api/chess/invite", { as: carol, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${bobsGame.game_id}/accept`, { as: bob, body: {} }); // BOB PLAYS CAROL (ALICE'S INVITE WAITS)
+		const { gameId: bobsGameId } = await friendGame({ white: carol, black: bob }); // BOB PLAYS CAROL (ALICE'S INVITE WAITS)
 		await db.initializeGame("race1", "alice", "dave", false, { start_params: { color: "w" }, inviter_id: "dave" }); // ALICE STARTED ANOTHER FRIEND GAME A MOMENT AGO (ACCEPTING ONE CANCELS HER INVITE, SO ONLY A RACE GETS HERE)
 
 		const accepted = await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: { replace_current: true } });
 		assert.equal(accepted.message, "They're in another game now");
-		assert.equal(peek("chess_db", bobsGame.game_id).state.S, "OPEN"); // NOT FORFEITED
+		assert.equal(peek("chess_db", bobsGameId).state.S, "OPEN"); // NOT FORFEITED
 		assert.equal(peek("chess_db", invite.game_id), undefined); // THE INVITE IS DROPPED
 	});
 
 	test("with replace_current the open friend game is forfeited and the new one starts", async () => {
 		const [alice, bob, carol] = ["alice", "bob", "carol"].map(player);
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		const bobsGame = await call("POST", "/api/chess/invite", { as: carol, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${bobsGame.game_id}/accept`, { as: bob, body: {} });
+		const { gameId: bobsGameId } = await friendGame({ white: carol, black: bob });
 
 		const open = await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
 		assert.equal(open.status, 409);
-		assert.equal(open.game_id, bobsGame.game_id);
+		assert.equal(open.game_id, bobsGameId);
 		assert.equal(open.open, true);
 		const accepted = await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: { replace_current: true } });
 		assert.equal(accepted.state, "OPEN");
-		assert.equal(peek("chess_db", bobsGame.game_id).winner.S, "w"); // CAROL (WHITE) WINS THE FORFEIT
+		assert.equal(peek("chess_db", bobsGameId).winner.S, "w"); // CAROL (WHITE) WINS THE FORFEIT
 	});
 });
 
@@ -319,7 +309,7 @@ describe("a session that runs out mid-request", () => {
 		const { alice, gameId } = await aliceGame();
 		const req = { cookies: { access_token: keys.sessionToken(alice.user, { expiresIn: "1s" }) } };
 		await withRequest(req, async () => {
-			await new Promise((resolve) => setTimeout(resolve, 1100)); // WAITING ON THE ENGINE
+			await sleep(1100); // WAITING ON THE ENGINE
 			await assert.rejects(retrieveGame(gameId), { name: "SessionExpired" });
 		});
 	});

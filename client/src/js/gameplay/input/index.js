@@ -17,7 +17,8 @@ const { game, canvas, validateState, chessInst } = require("../state/index.js");
 const { playerMove } = require("../user/index.js"); // Turns a dropped tile into a { from, to, promotion } move
 const { tileToSquare, squareToTile, toggleAnnotation } = require("../utils/index.js");
 const { currentView, VIEWS, squareUnder3D, isCameraGesture, monitorState3D } = require("../renderer/index.js");
-const { validateMove, refreshData } = require("../moves/index.js");
+const { validateMove } = require("../moves/index.js");
+const { refreshData, startSlide } = require("../moves/board.js");
 const { closeMenu } = require("../menu/index.js");
 // A move made now is queued (the opponent's turn), not played: queues, cancels it & what a click does then
 const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js");
@@ -26,9 +27,7 @@ const { premoveDrop, clickCancels, opponentSliding, clickRecaptures } = require(
 const { CARD_ORDER } = require("../three/cardLayout.js");
 import { choosePromotion, remoteNavBox, holdPremovePromotion } from "./keys.js";
 const { pickerPointTile } = require("./pickerHit.js"); // The tile under the pointer while the flat promotion picker is up, a picker piece's is its drawn art
-const { trayNudge } = require("../animate/index.js"); // How far a tray row is drawn below its row
-
-export const optBtn = document.getElementById("optBtn"); // Menu button (3 lines, top right), opens the menu
+const { trayNudge } = require("../draw/trays.js"); // How far a tray row is drawn below its row
 
 let offBoardRefresh = true; // Redraw when the mouse leaves the board (clears the hover effects)
 let touchState = null; // The active touch (mobile): { id, tileX, tileY, dragging, point }
@@ -90,6 +89,12 @@ function pickerTile(e) {
 	return picker.some((piece) => piece.x === tile.x && piece.y === tile.y) ? tile : null;
 }
 
+// The flat promotion picker's pieces: the player's color in the other side's taken list (drawScreen puts them there while promoting)
+function pickerPieces() {
+	if (game.playerColor == 'w') { return game.bTakenPieces; }
+	if (game.playerColor == 'b') { return game.wTakenPieces; }
+}
+
 // Sets game.tileX & game.tileY to the screen column & row under the pointer
 function setPointerTile(e) {
 	const tile = pointerTile(e);
@@ -145,20 +150,14 @@ export async function handleCanvasClick(e) {
 		else if (game.playerColor == 'b') { takenPieces = game.wTakenPieces }
 		for (let i = 0; i < takenPieces.length; i++) {
 			let takenPiece = takenPieces[i];
-			if (((takenPiece.x === game.tileX && takenPiece.y === game.tileY && (takenPiece.color == game.playerColor || !takenPiece.color)))
-				&& takenPiece.type && takenPiece.color == game.playerColor) {
+			if (takenPiece.type && takenPiece.color == game.playerColor && takenPiece.x === game.tileX && takenPiece.y === game.tileY) {
 				await choosePromotion(takenPiece.type);
 			}
 		}
 	} else if (!game.currSlide || canPremoveNow()) { // Not while the player's own piece slides
 		// Let go or clicked off the board: not a move, the piece goes back to its square
 		if (e.clientX !== undefined && !tileToSquare(game.tileX, game.tileY, game.viewColor)) {
-			for (let i = 0; i < game.tiles.length; i++) {
-				game.tiles[i].isClicked = false;
-				game.tiles[i].isMousedown = false;
-			}
-			game.clickedTile = false;
-			game.mousedownTile = false;
+			clearHeld();
 			game.refresh = true;
 			return;
 		}
@@ -211,10 +210,8 @@ export async function handleCanvasClick(e) {
 				try {
 					if (canPremoveNow() && clicked?.square && clickRecaptures({ held: tile, clicked, playerColor: game.playerColor,
 						attacked: chessInst.isAttacked(clicked.square, game.opponentColor) })) { return dropPremove(tile, game.tileX, game.tileY); }
-					for (let z = 0; z < game.tiles.length; z++) {
-						game.tiles[z].isClicked = false;
-						game.clickedTile = false;
-					}
+					for (let z = 0; z < game.tiles.length; z++) { game.tiles[z].isClicked = false; }
+					game.clickedTile = false;
 					for (let j = 0; j < game.tiles.length; j++) { // Clicked another of the player's pieces: pick that one up instead
 						const otherTile = game.tiles[j];
 						if ((otherTile.isHovering && otherTile.x == game.tileX && otherTile.y == game.tileY)
@@ -233,20 +230,8 @@ export async function handleCanvasClick(e) {
 					validateState.load(game.response.game_board);
 					// Checked on the scratch board, so drawScreen keeps drawing the board from before the move while it's checked
 					validateState.move(game.moveObj);
-					game.currSlide = true;
-					game.slideStart = true;
-					tile.isSliding = true;
-					tile.xSlideTo = game.tileX;
-					tile.ySlideTo = game.tileY;
-					tile.xDiff = 0;
-					tile.yDiff = 0;
-					tile.slideStartTime = null; // Its clock starts on its first frame (stepSlide)
-					for (let j = 0; j < game.tiles.length; j++) {
-						game.tiles[j].isClicked = false;
-						game.tiles[j].isMousedown = false
-					}
-					game.clickedTile = false;
-					game.mousedownTile = false;
+					startSlide(game.moveObj.from, game.moveObj.to);
+					clearHeld();
 					game.opposingMove = true;
 					game.refresh = true;
 
@@ -283,16 +268,22 @@ function dropPremove(tile, x, y) {
 	}
 }
 
-// Every piece goes back down on its own square, nothing in hand
-function putDown() {
+// Every piece is let go & nothing is in hand (no new frame: the caller asks for one)
+function clearHeld() {
 	for (let i = 0; i < game.tiles.length; i++) {
-		const tile = game.tiles[i];
-		tile.isClicked = false;
-		tile.isMousedown = false;
-		if (tile.originX !== undefined && !tile.isSliding) { tile.x = tile.originX; tile.y = tile.originY; } // A drag or touch drop moved it
+		game.tiles[i].isClicked = false;
+		game.tiles[i].isMousedown = false;
 	}
 	game.clickedTile = false;
 	game.mousedownTile = false;
+}
+
+// Every piece goes back down on its own square, nothing in hand
+function putDown() {
+	clearHeld();
+	for (const tile of game.tiles) {
+		if (tile.originX !== undefined && !tile.isSliding) { tile.x = tile.originX; tile.y = tile.originY; } // A drag or touch drop moved it
+	}
 	game.refresh = true;
 }
 
@@ -317,9 +308,7 @@ export function handleMouseMove(e) {
 		if (game.currPromotion && game.cards3D) {
 			// The room's cards are the picker (they hover themselves): nothing on the board or in the flat picker's lists
 		} else if (game.currPromotion) { // Hover the picker
-			let takenPieces
-			if (game.playerColor == 'w') { takenPieces = game.bTakenPieces }
-			else if (game.playerColor == 'b') { takenPieces = game.wTakenPieces }
+			const takenPieces = pickerPieces();
 			for (let i = 0; i < takenPieces.length; i++) {
 				let takenPiece = takenPieces[i];
 				takenPiece.isHovering = (((takenPiece.x === game.tileX && takenPiece.y === game.tileY

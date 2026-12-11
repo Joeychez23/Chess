@@ -1,6 +1,6 @@
 /*
  *  serverError.js
- *	The last error handler (index.js & the test server mount it after every route): a bad request body or a refusal answers its 4xx, anything else is logged & answers 500
+ *	The last error handler (app.js mounts it after every route): a bad request body or a refusal answers its 4xx, anything else is logged & answers 500
  *
  */
 

@@ -9,8 +9,10 @@ globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISH
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { SRC } = require("../helpers/source.js");
+const { blockedStorage, withGlobals } = require("../helpers/browserStubs.js");
 
-const MODULE = path.join(__dirname, "../../src/js/i18n/index.js");
+const MODULE = path.join(SRC, "js/i18n/index.js");
 const { makeI18n, pickLanguage, applyPage, makeSync } = require(MODULE);
 
 const W = {
@@ -189,36 +191,20 @@ test("a device with a saved choice tells the account, and one without takes the 
 });
 
 test("reading or saving the choice survives blocked storage", () => {
-	const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-	const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-	Object.defineProperty(globalThis, "localStorage", { value: blocked, configurable: true, writable: true });
-	try {
-		delete require.cache[require.resolve(MODULE)];
+	withGlobals({ localStorage: blockedStorage() }, () => {
 		const fresh = require(MODULE);
 		assert.equal(fresh.lang(), "en");
 		assert.doesNotThrow(() => fresh.setLanguage("es"));
-	} finally {
-		if (before) { Object.defineProperty(globalThis, "localStorage", before); } else { delete globalThis.localStorage; }
-		delete require.cache[require.resolve(MODULE)];
-	}
+	}, { fresh: [MODULE] });
 });
 
 // LOAD THE MODULE FRESH WITH STAND-INS FOR THE BROWSER'S GLOBALS, AND PUT THE REAL ONES BACK AFTER
 function withBrowser(globals, run) {
-	const before = Object.fromEntries(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-	for (const [name, value] of Object.entries(globals)) { Object.defineProperty(globalThis, name, { value, configurable: true, writable: true }); }
-	delete require.cache[require.resolve(MODULE)];
-	const restore = () => {
-		for (const [name, d] of Object.entries(before)) { if (d) { Object.defineProperty(globalThis, name, d); } else { delete globalThis[name]; } }
-		delete require.cache[require.resolve(MODULE)];
-	};
-	let out;
-	try { out = run(require(MODULE)); } catch (e) { restore(); throw e; }
-	return Promise.resolve(out).finally(restore);
+	return withGlobals(globals, () => run(require(MODULE)), { fresh: [MODULE] });
 }
 
 test("a device that cannot keep the account's language does not reload", async () => {
-	const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+	const blocked = blockedStorage();
 	const silent = { getItem() { return null; }, setItem() {} }; // SOME BROWSERS DROP THE WRITE WITHOUT THROWING
 	for (const storage of [blocked, silent]) {
 		let reloads = 0;

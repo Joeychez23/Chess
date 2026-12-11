@@ -11,6 +11,7 @@
 /* ---------------------------------------------------------------- */
 
 const dbClient = require("./db.client.js");
+const { pages } = require("../utils/dynamo.js");
 
 const REPORT_TTL = 90 * 24 * 60 * 60; // Seconds a report is kept
 const LISTED_REPORTS = 100; // The newest reports /reports shows
@@ -43,13 +44,8 @@ async function saveReport(report) {
 		messages: { S: JSON.stringify(report.messages) },
 		...(report.message_at != null ? { message_at: { N: `${report.message_at}` } } : {})
 	};
-	try {
-		await dbClient.connection.putItem({ TableName: dbClient.REPORT_TABLE, Item, ConditionExpression: "attribute_not_exists(report_id)" });
-		return { status: 200, message: "Report saved" };
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return { status: 409, message: "Already reported" }; }
-		throw err;
-	}
+	const saved = await dbClient.conditional("putItem", { TableName: dbClient.REPORT_TABLE, Item, ConditionExpression: "attribute_not_exists(report_id)" });
+	return saved === null ? { status: 409, message: "Already reported" } : { status: 200, message: "Report saved" };
 }
 
 /* ---------------------------------------------------------------- */
@@ -63,17 +59,13 @@ async function saveReport(report) {
 async function listReports() {
 	// shortcut: a Scan of the whole table, fine for a few thousand reports; add an index on created_at when it grows past that
 	const items = [];
-	let ExclusiveStartKey;
-	do {
-		const page = await dbClient.connection.scan({
-			TableName: dbClient.REPORT_TABLE,
-			ProjectionExpression: PROJECTED.map((field) => `#${field}`).join(", "), // Aliased like the rest of db/, so a reserved word can't break the Scan
-			ExpressionAttributeNames: Object.fromEntries(PROJECTED.map((field) => [`#${field}`, field])),
-			...(ExclusiveStartKey ? { ExclusiveStartKey } : {})
-		});
+	for await (const page of pages(dbClient.connection, "scan", {
+		TableName: dbClient.REPORT_TABLE,
+		ProjectionExpression: PROJECTED.map((field) => `#${field}`).join(", "), // Aliased like the rest of db/, so a reserved word can't break the Scan
+		ExpressionAttributeNames: Object.fromEntries(PROJECTED.map((field) => [`#${field}`, field]))
+	})) {
 		items.push(...(page.Items || []));
-		ExclusiveStartKey = page.LastEvaluatedKey;
-	} while (ExclusiveStartKey);
+	}
 	return items
 		.sort((a, b) => Number(b.created_at.N) - Number(a.created_at.N))
 		.slice(0, LISTED_REPORTS)
@@ -92,4 +84,4 @@ async function listReports() {
 }
 
 
-module.exports = { saveReport, listReports, REPORT_TTL, LISTED_REPORTS };
+module.exports = { saveReport, listReports };

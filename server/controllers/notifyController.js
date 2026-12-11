@@ -12,7 +12,7 @@
 
 const config = require("../config");
 const dataClient = require("../dataClient.js"); // CALLED THROUGH THE MODULE, SO TESTS CAN STUB A CALL
-const { httpStatus } = require("./chess/index.js");
+const { httpStatus } = require("./answers.js");
 const { pushAllowed, validSubscription } = require("../utils/notify/push.js");
 const { readUnsubToken } = require("../utils/notify/unsubToken.js");
 

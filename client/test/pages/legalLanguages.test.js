@@ -1,10 +1,9 @@
 // THE PRIVACY & TERMS PAGES (pages/legal/): EACH HOLDS ITS BODY IN ENGLISH & IN SPANISH, ONE data-lang BLOCK EACH, & startLanguage() SHOWS THE PAGE'S ONE
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages/legal", file), "utf8");
+const read = (file) => readSrc(`js/pages/legal/${file}`);
 const count = (html, re) => (html.match(re) || []).length;
 const hrefs = (html) => [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]);
 

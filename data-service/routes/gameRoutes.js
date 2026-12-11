@@ -6,7 +6,7 @@
  */
 
 const router = require('express').Router()
-const { requirePlayer } = require('../middleware/player.js')
+const { requirePlayer, noPlayer } = require('../middleware/player.js')
 const { onlyFields } = require('../middleware/fields.js')
 const {
 	getGame, moveGame, flagGame, aiMoveGame, takebackGame, declineTakebackGame, openingGame, forfeitGame, drawGame, declineDrawGame, aiDrawGame,
@@ -31,7 +31,7 @@ router.route('/invite').post(
 // POST /games/challenge -> a challenge link's PENDING game, the other seat is empty
 router.route('/challenge').post(requirePlayer, onlyFields(["color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control"]), challengeGame);
 // POST /games/match -> the chess server's matched pair (signed, no player): an OPEN online timed game. Before /:gameId
-router.route('/match').post(onlyFields(["players", "time_control"]), matchGame);
+router.route('/match').post(onlyFields(["players", "time_control"]), noPlayer, matchGame);
 // GET /games/live -> the friend games being played that can be watched, newest move first (names & game ids). Before /:gameId
 router.route('/live').get(requirePlayer, onlyFields([]), liveGames);
 // GET /games/:gameId -> the game, only for a player in it (a missing game says so to anyone, ?consistent=true sees a save that just
@@ -41,9 +41,9 @@ router.route('/:gameId').get(onlyFields([]), getGame);
 // measured round trip, given back up to LAG_CAP_MS (a move after the flag loses on time)
 router.route('/:gameId/move').post(requirePlayer, onlyFields(["from", "to", "promotion", "lag_ms"]), moveGame);
 // POST /games/:gameId/flag -> the chess server's clock timer (signed, no player): the read closes a timed game whose flag fell
-router.route('/:gameId/flag').post(onlyFields([]), flagGame);
+router.route('/:gameId/flag').post(onlyFields([]), noPlayer, flagGame);
 // POST /games/:gameId/review -> the chess server's finished review (signed, no player), saved once on a closed game (#91)
-router.route('/:gameId/review').post(onlyFields(["review"]), saveReviewGame);
+router.route('/:gameId/review').post(onlyFields(["review"]), noPlayer, saveReviewGame);
 // PUT /games/:gameId/cards -> card games: the new engine state, only on the stored cards_version (409), winner & reason close the game
 router.route('/:gameId/cards').put(requirePlayer, onlyFields(["version", "state", "fen", "winner", "reason"]), saveCardsGame);
 // POST /games/:gameId/ai-move -> AI games: the AI's move (from the engine), only on its turn

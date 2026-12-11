@@ -2,7 +2,8 @@
 // One Points draw for the motes, one for the glints; the dot & star textures are shared by every piece. Cheap: half the motes, no glints, no bloom. Reduced motion: still motes, no glints
 import { BufferGeometry, Float32BufferAttribute, PointsMaterial, Points, Group, DataTexture, LinearFilter, AdditiveBlending } from "three";
 import { BLOOM_LAYER } from "../../constants.js";
-import { dotTexture, pointSize, MOTE_SIZE, RISE_S } from "./warded.js";
+import { dotTexture, pointSize, pieceBox, pieceTop, pieceHalf } from "../fxKit.js";
+import { MOTE_SIZE, RISE_S } from "./wardedLook.js";
 
 export const MOTES = 14; // FULL COUNT; CHEAP DRAWS THE FIRST HALF
 export const GLINTS = 2; // GLINT SLOTS, EACH ON ITS OWN RANDOM SCHEDULE
@@ -41,8 +42,7 @@ export function moteParams(i) {
 		color: [1, 0.78 + 0.14 * tint, 0.32 + 0.3 * seed(i, 7)], // PALE GOLD TO DEEP AMBER
 	};
 }
-let PARAMS = null; // ONCE, SO update ALLOCATES NOTHING; ON FIRST USE, NOT AT LOAD: warded.js IMPORTS THIS FILE & RISE_S ISN'T SET YET WHEN IT LOADS FIRST
-const params = () => PARAMS || (PARAMS = Array.from({ length: MOTES }, (_, i) => moteParams(i)));
+const PARAMS = Array.from({ length: MOTES }, (_, i) => moteParams(i)); // ONCE, SO update ALLOCATES NOTHING
 
 /**
  * @description How many motes draw
@@ -61,7 +61,7 @@ export const moteCount = (cheap) => (cheap ? Math.max(1, Math.ceil(MOTES / 2)) :
  * @return {[Float32Array]} out
  */
 export function moteAt(t, i, top, half, out) {
-	const p = params()[i], x = t / p.period + p.phase, h = x - Math.floor(x);
+	const p = PARAMS[i], x = t / p.period + p.phase, h = x - Math.floor(x);
 	const angle = p.angle + p.dir * p.turns * TAU * h, r = half * (0.95 - 0.35 * h);
 	out[0] = Math.cos(angle) * r; out[1] = h * top * 1.15; out[2] = Math.sin(angle) * r;
 	out[3] = Math.sin(Math.PI * h) * p.bright;
@@ -133,7 +133,7 @@ function cloud(count, map, sizes) {
 export function make(pieceMesh, opts) {
 	dot = dot || dotTexture();
 	star = star || starTexture();
-	const motes = cloud(MOTES, dot, Float32Array.from(params(), (p) => p.size));
+	const motes = cloud(MOTES, dot, Float32Array.from(PARAMS, (p) => p.size));
 	const glints = cloud(GLINTS, star, new Float32Array(GLINTS));
 	motes.name = "wardedMotes"; glints.name = "wardedGlints";
 	const object = new Group();
@@ -142,8 +142,8 @@ export function make(pieceMesh, opts) {
 	const out = new Float32Array(4), both = [motes, glints]; // ONE ARRAY, NOT ONE PER FRAME
 
 	function update(t, o = opts) {
-		const mesh = o.mesh || pieceMesh, box = mesh.geometry && mesh.geometry.boundingBox;
-		const top = box ? box.max.y : 1, half = box ? (box.max.x - box.min.x) / 2 : 0.35;
+		const mesh = o.mesh || pieceMesh, box = pieceBox(mesh);
+		const top = pieceTop(box), half = pieceHalf(box);
 		const cheap = !!o.cheap, fade = mesh.userData.opacity ?? 1, n = moteCount(cheap);
 		if (o.reduce) { t = 0; } // A STEADY LOOK: THE MOTES HOLD THEIR PLACES
 		for (const p of both) { if (cheap) { p.layers.disable(BLOOM_LAYER); } else { p.layers.enable(BLOOM_LAYER); } }
@@ -153,7 +153,7 @@ export function make(pieceMesh, opts) {
 		let pos = motes.geometry.attributes.position, col = motes.geometry.attributes.color;
 		for (let i = 0; i < n; i++) {
 			moteAt(t, i, top, half, out);
-			const c = params()[i].color;
+			const c = PARAMS[i].color;
 			pos.setXYZ(i, out[0], out[1], out[2]);
 			col.setXYZ(i, c[0] * out[3], c[1] * out[3], c[2] * out[3]); // ADDITIVE: A DARKER COLOUR IS A FAINTER MOTE
 		}

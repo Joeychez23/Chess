@@ -1,8 +1,8 @@
 // WARDED'S WARM LIGHT ON THE BOARD (three/statusFx/warded/wardLight.js) & warded.js JOINED TO ITS SUB-MODULES, WITHOUT WebGL: NOTHING IS DRAWN
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Group, Mesh, Object3D, CylinderGeometry, MeshBasicMaterial, AdditiveBlending, SRGBColorSpace } = require("three");
-require("../helpers/statusFxWarded.js");
+const { Object3D, AdditiveBlending, SRGBColorSpace } = require("three");
+const { cylinderPiece, effectOpts } = require("../helpers/effectOpts.js");
 const { CELL_SIZE, BLOOM_LAYER } = require("../../src/js/gameplay/three/constants.js");
 const warded = require("../../src/js/gameplay/three/statusFx/warded/warded.js");
 const { pulse, PULSE_S } = warded;
@@ -88,14 +88,7 @@ test("update sets the opacity from level; dispose frees its material only, takes
 
 // WARDED JOINED TO ITS SUB-MODULES
 function setupJoined(extra = {}) {
-	const g = new CylinderGeometry(0.12, 0.34, 0.83, 12, 8);
-	g.translate(0, 0.83 / 2, 0);
-	g.computeBoundingBox();
-	const mesh = new Mesh(g, new MeshBasicMaterial());
-	mesh.userData.opacity = 1;
-	const root = new Group();
-	mesh.add(root);
-	return { s: "warded", id: "p1", left: 2, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, mesh, root, squareRoot: new Group(), reduce: false, fresh: false, ...extra };
+	return effectOpts(cylinderPiece(), { s: "warded", fresh: false, ...extra });
 }
 const named = (root, name) => { const list = []; root.traverse((o) => { if (o.name === name) { list.push(o); } }); return list; };
 const flareOf = (opts) => opts.root.getObjectByName("wardedFlare");

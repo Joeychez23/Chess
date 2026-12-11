@@ -14,12 +14,13 @@
 const config = require("../config");
 const { signatureMatches, HEADERS } = require("../utils/signature.js");
 const { refuse } = require("../utils/refuse.js");
+const { seenOnce } = require("../utils/seenOnce.js");
 
 const MAX_AGE = 30 * 1000; // A REQUEST FROM FURTHER AWAY THAN THIS (EITHER WAY, FOR CLOCK DRIFT) IS REFUSED
 const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/; // signedHeaders() SENDS 22 CHARACTERS (16 RANDOM BYTES)
 const TIMESTAMP = /^\d{1,15}$/; // EPOCH MILLISECONDS
 
-const seen = new Map(); // REQUEST ID -> WHEN IT CAN BE FORGOTTEN (EPOCH MS): BY THEN ITS TIMESTAMP IS TOO OLD TO BE ACCEPTED AGAIN
+const seen = seenOnce(); // REQUEST IDS, EACH FORGOTTEN ONCE ITS TIMESTAMP IS TOO OLD TO BE ACCEPTED AGAIN
 
 /* ---------------------------------------------------------------- */
 // Check Signature
@@ -40,20 +41,8 @@ function checkSignature(req, res, next) {
 
 	const now = Date.now();
 	if (Math.abs(now - Number(timestamp)) > MAX_AGE) { return refuse(req, res, 401, "Request too old"); }
-	forgetOld(now);
-	if (seen.has(requestId)) { return refuse(req, res, 401, "Replayed request"); }
-	seen.set(requestId, Number(timestamp) + MAX_AGE);
+	if (!seen.claim(requestId, Number(timestamp) + MAX_AGE, now)) { return refuse(req, res, 401, "Replayed request"); }
 	next();
-}
-
-/**
- * @description Drops the request ids whose time is past MAX_AGE, a request carrying one would be refused as too old anyway
- * @param  {[number]} now [epoch ms]
- */
-function forgetOld(now) {
-	for (const [requestId, until] of seen) {
-		if (until < now) { seen.delete(requestId); }
-	}
 }
 
 /**

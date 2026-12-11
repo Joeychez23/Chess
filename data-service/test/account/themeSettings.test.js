@@ -6,19 +6,16 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
+const { useService, players, call, peek } = service;
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
+const { alice } = players;
 
 describe("theme setting", () => {
 	test("the settings route keeps the theme", async () => {

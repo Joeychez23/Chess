@@ -6,9 +6,10 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, beforeEach, afterEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const dataClient = require("../../dataClient.js");
+const { callHandler, stubDataClient } = require("../helpers/handler.js");
 const { getNextPuzzle, movePuzzle } = require("../../controllers/chess/chess.puzzle.js");
 const { publicPuzzle } = require("../../utils/puzzle.js");
 const { PUZZLE_LIMITS } = require("../../middleware/rateLimit.js");
@@ -17,46 +18,18 @@ const keys = require("../../../data-service/test/helpers/keys.js"); // THE TEST 
 const PUZZLE = { id: "00sHx", fen: "q3k1nr/1pp1nQpp/3p4/1P2p3/4P3/B1PP1b2/B5PP/5K2 b k - 0 17", moves: ["e8d7", "a2e6", "d7d8", "f7f8"], rating: 1760, rd: 80, themes: ["mateIn2"], url: "https://lichess.org/x" };
 const ALICE = { user_id: "auth0|alice" };
 
-const real = { nextPuzzle: dataClient.nextPuzzle, loadPuzzle: dataClient.loadPuzzle, openGauntlet: dataClient.openGauntlet };
-let calls; // [name, ...args] FOR EACH FAKED CALL
-let answers; // WHAT EACH FAKE RESOLVES (A FUNCTION THROWS)
-
-beforeEach(() => {
-	calls = [];
-	answers = {
-		nextPuzzle: { status: 200, puzzle: PUZZLE },
-		loadPuzzle: { status: 200, puzzle: PUZZLE },
-		openGauntlet: { status: 404, message: "No open gauntlet" },
-	};
-	for (const name of Object.keys(real)) {
-		dataClient[name] = async (...args) => {
-			calls.push([name, ...args]);
-			if (typeof answers[name] == "function") { return answers[name](); }
-			return answers[name];
-		};
-	}
-});
-afterEach(() => { Object.assign(dataClient, real); });
+// calls: [name, ...args] FOR EACH FAKED CALL, answers: WHAT EACH FAKE RESOLVES (A FUNCTION THROWS)
+const { calls, answers, real } = stubDataClient(() => ({
+	nextPuzzle: { status: 200, puzzle: PUZZLE },
+	loadPuzzle: { status: 200, puzzle: PUZZLE },
+	openGauntlet: { status: 404, message: "No open gauntlet" },
+}));
 
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
 
-/**
- * @description Calls a handler with a fake request & response
- * @param  {[function]} handler
- * @param  {[object]} req [{ query, params, body, user }]
- * @return {[object]} result [{ status, body }]
- */
-async function ask(handler, req) {
-	const result = { status: 200, body: undefined };
-	const res = {
-		status(code) { result.status = code; return res; },
-		json(body) { result.body = body; return res; },
-	};
-	await handler({ query: {}, params: {}, user: null, ...req }, res);
-	return result;
-}
+const ask = callHandler; // SIGNED OUT UNLESS TOLD
 
 const move = (body, user = ALICE, puzzleId = PUZZLE.id) => ask(movePuzzle, { params: { puzzleId }, body, user });
 
@@ -146,7 +119,7 @@ describe("POST /api/chess/puzzle/:puzzleId/move", () => {
 		assert.deepEqual(body, { status: 409, message: "This puzzle is in your gauntlet" });
 		assert.deepEqual(calls, [["openGauntlet"]]);
 
-		calls = [];
+		calls.length = 0;
 		const guest = await move({ ply: 1, from: "a2", to: "e6" }, null);
 		assert.equal(guest.status, 200);
 		assert.deepEqual(calls, [["loadPuzzle", PUZZLE.id]]);
@@ -162,7 +135,7 @@ describe("POST /api/chess/puzzle/:puzzleId/move", () => {
 	test("a failed gauntlet lookup refuses the move", async (t) => {
 		t.mock.method(console, "error", () => {});
 		for (const failure of [() => { throw new Error("data service down"); }, { status: 400, message: "Bad request" }]) {
-			calls = [];
+			calls.length = 0;
 			answers.openGauntlet = failure;
 			const { status, body } = await move({ ply: 1, from: "a2", to: "e6" });
 			assert.equal(status, 503);

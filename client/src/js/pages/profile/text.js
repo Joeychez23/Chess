@@ -6,6 +6,7 @@
  */
 
 const { t, tn } = require("../../i18n/index.js");
+const { resultWord } = require("../utils/gameText.js"); // A finished game's result, as Home's Recent games word it (exported here too)
 
 /* ---------------------------------------------------------------- */
 // Text
@@ -18,17 +19,6 @@ const { t, tn } = require("../../i18n/index.js");
 function recordLine(totals) {
 	const { wins = 0, losses = 0, draws = 0 } = totals || {};
 	return t("{wins} W // {losses} L // {draws} D", { wins, losses, draws }); // SPANISH: G // P // T
-}
-
-/**
- * @description A finished game's result for the profile owner
- * @param  {[object]} game [{ winner: "w" | "b" | "draw", reason, player_color: "w" | "b" }]
- * @return {[string]} word ["Won", "Lost", "Draw" or "Aborted" (winner "draw", reason "abort")]
- */
-function resultWord(game) {
-	if (game.reason == "abort") { return t("Aborted"); }
-	if (game.winner == "draw") { return t("Draw", {}, "result"); }
-	return game.winner == game.player_color ? t("Won") : t("Lost");
 }
 
 /**

@@ -10,10 +10,12 @@ require("../../helpers/env.js");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../../helpers/service.js");
-const { call, peek } = service;
+const { useService, players, call, peek, client } = service;
 const db = require("../../../db/index.js");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-const { alice, bob, carol, mallory, list, friendGame, refused } = require("../../helpers/lifecycle.js");
+const { list, friendGame, refused } = require("../../helpers/games.js");
+const { alice, bob, carol, mallory } = players;
+useService();
 
 async function closedFriendGame(gameId, white, black) {
 	const created = (await friendGame(gameId, white, black)).game_data;
@@ -53,7 +55,7 @@ describe("rematch", () => {
 
 	test("the first press waits, the second makes the game with the inviter's pick and cancels both sent invites", async () => {
 		await closedFriendGame("game1", "alice", "bob");
-		await friendGame("invite1", "alice", "carol", true); // ALICE'S SENT INVITE
+		await friendGame("invite1", "alice", "carol", { pending: true }); // ALICE'S SENT INVITE
 		const first = await call("POST", "/games/game1/rematch", { as: alice });
 		assert.equal(first.waiting, true);
 		const second = await call("POST", "/games/game1/rematch", { as: bob });
@@ -69,21 +71,18 @@ describe("rematch", () => {
 	});
 
 	for (const failing of ["alice", "bob"]) {
-		test(`${failing}'s list save fails: the press answers an error, pressing again puts the game on both lists and cancels both sent invites`, async () => {
+		test(`${failing}'s list save fails: the press answers an error, pressing again puts the game on both lists and cancels both sent invites`, async (t) => {
 			await closedFriendGame("game1", "alice", "bob");
-			await friendGame("invite1", "alice", "carol", true);
-			await friendGame("invite2", "bob", "carol", true);
+			await friendGame("invite1", "alice", "carol", { pending: true });
+			await friendGame("invite2", "bob", "carol", { pending: true });
 			await call("POST", "/games/game1/rematch", { as: alice });
 			const updateItem = DynamoDB.prototype.updateItem;
-			DynamoDB.prototype.updateItem = async (params) => {
+			const failingSave = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
 				if (params.Key.user_id?.S == failing) { throw new Error("Save failed"); }
 				return updateItem(params);
-			};
-			try {
-				assert.equal((await call("POST", "/games/game1/rematch", { as: bob })).http, 500);
-			} finally {
-				DynamoDB.prototype.updateItem = updateItem;
-			}
+			});
+			assert.equal((await call("POST", "/games/game1/rematch", { as: bob })).http, 500);
+			failingSave.mock.restore();
 			const rematchId = peek("chess_db", "game1").rematch_game_id.S;
 			assert.equal(list(failing, "open_games").includes(rematchId), false);
 
@@ -98,26 +97,23 @@ describe("rematch", () => {
 		});
 	}
 
-	async function pressWithGameSaveFailing() { // THE CLAIM SAVES, THE NEW GAME DOESN'T
+	async function pressWithGameSaveFailing(t) { // THE CLAIM SAVES, THE NEW GAME DOESN'T
 		await closedFriendGame("game1", "alice", "bob");
 		await call("POST", "/games/game1/rematch", { as: alice });
 		const putItem = DynamoDB.prototype.putItem;
-		DynamoDB.prototype.putItem = async (params) => {
+		const failingSave = t.mock.method(DynamoDB.prototype, "putItem", async (params) => {
 			if (params.Item.game_id) { throw new Error("Save failed"); }
 			return putItem(params);
-		};
-		try {
-			assert.equal((await call("POST", "/games/game1/rematch", { as: bob })).http, 500);
-		} finally {
-			DynamoDB.prototype.putItem = putItem;
-		}
+		});
+		assert.equal((await call("POST", "/games/game1/rematch", { as: bob })).http, 500);
+		failingSave.mock.restore();
 		const rematchId = peek("chess_db", "game1").rematch_game_id.S;
 		assert.equal(peek("chess_db", rematchId), undefined);
 		return rematchId;
 	}
 
-	test("the game save fails: pressing again makes it under the saved id", async () => {
-		const rematchId = await pressWithGameSaveFailing();
+	test("the game save fails: pressing again makes it under the saved id", async (t) => {
+		const rematchId = await pressWithGameSaveFailing(t);
 		const again = await call("POST", "/games/game1/rematch", { as: alice });
 		assert.equal(again.new_game_id, rematchId);
 		assert.equal(peek("chess_db", rematchId).state.S, "OPEN");
@@ -126,22 +122,22 @@ describe("rematch", () => {
 		assert.ok(list("bob", "open_games").includes(rematchId));
 	});
 
-	test("the game save fails and a player starts another friend game: pressing again makes nothing", async () => {
-		const rematchId = await pressWithGameSaveFailing();
+	test("the game save fails and a player starts another friend game: pressing again makes nothing", async (t) => {
+		const rematchId = await pressWithGameSaveFailing(t);
 		await friendGame("game2", "bob", "carol");
 		assert.equal((await call("POST", "/games/game1/rematch", { as: alice })).http, 409);
 		assert.equal(peek("chess_db", rematchId), undefined);
 	});
 
-	test("the other press saves the game first: this press uses it", async () => {
+	test("the other press saves the game first: this press uses it", async (t) => {
 		await closedFriendGame("game1", "alice", "bob");
 		await call("POST", "/games/game1/rematch", { as: alice });
 		const putItem = DynamoDB.prototype.putItem;
-		DynamoDB.prototype.putItem = async (params) => {
-			DynamoDB.prototype.putItem = putItem;
+		const otherSavesFirst = t.mock.method(DynamoDB.prototype, "putItem", async (params) => { // ONLY THIS PRESS'S FIRST putItem
+			otherSavesFirst.mock.restore();
 			await friendGame(params.Item.game_id.S, "alice", "bob");
 			return putItem(params);
-		};
+		});
 		const second = await call("POST", "/games/game1/rematch", { as: bob });
 		assert.equal(second.status, 200);
 		assert.equal(second.game_data.game_id, second.new_game_id);
@@ -152,7 +148,7 @@ describe("rematch", () => {
 		await call("POST", "/games/game1/rematch", { as: alice });
 		const { new_game_id } = await call("POST", "/games/game1/rematch", { as: bob });
 		await db.closeGame((await db.retrieveGame(new_game_id, true)).game_data, "w", "forfeit");
-		await friendGame("invite1", "alice", "carol", true); // SENT SINCE IT ENDED
+		await friendGame("invite1", "alice", "carol", { pending: true }); // SENT SINCE IT ENDED
 		const again = await call("POST", "/games/game1/rematch", { as: alice });
 		assert.equal(again.new_game_id, new_game_id);
 		assert.equal(again.game_data, undefined);
@@ -164,14 +160,14 @@ describe("rematch", () => {
 		await closedFriendGame("game1", "alice", "bob");
 		await call("POST", "/games/game1/rematch", { as: alice });
 		const { new_game_id } = await call("POST", "/games/game1/rematch", { as: bob });
-		await DynamoDB.prototype.deleteItem({ TableName: "chess_db", Key: { game_id: { S: new_game_id } } });
-		await DynamoDB.prototype.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "SET rematch_expires = :expires", ExpressionAttributeValues: { ":expires": { N: `${Date.now() - claimAge}` } } });
+		await client.deleteItem({ TableName: "chess_db", Key: { game_id: { S: new_game_id } } });
+		await client.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "SET rematch_expires = :expires", ExpressionAttributeValues: { ":expires": { N: `${Date.now() - claimAge}` } } });
 		return new_game_id;
 	}
 
 	test("a rematch TTL deleted: a press makes nothing and leaves the other player alone", async () => {
 		const rematchId = await expiredRematch(25 * 24 * 60 * 60 * 1000);
-		await friendGame("invite1", "bob", "carol", true); // BOB'S SENT INVITE
+		await friendGame("invite1", "bob", "carol", { pending: true }); // BOB'S SENT INVITE
 		const bobBefore = peek("user_db", "bob");
 		const again = await call("POST", "/games/game1/rematch", { as: alice });
 		assert.equal(again.http, 409);
@@ -183,7 +179,7 @@ describe("rematch", () => {
 
 	test("a rematch TTL deleted: a press doesn't bring back the row of a player who deleted their data", async () => {
 		await expiredRematch(25 * 24 * 60 * 60 * 1000);
-		await DynamoDB.prototype.deleteItem({ TableName: "user_db", Key: { user_id: { S: "bob" } } });
+		await client.deleteItem({ TableName: "user_db", Key: { user_id: { S: "bob" } } });
 		assert.equal((await call("POST", "/games/game1/rematch", { as: alice })).http, 409);
 		assert.equal(peek("user_db", "bob"), undefined);
 	});
@@ -201,20 +197,20 @@ describe("rematch", () => {
 
 	test("a claim with no rematch_expires counts as old", async () => {
 		const rematchId = await expiredRematch(0);
-		await DynamoDB.prototype.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "REMOVE rematch_expires" });
+		await client.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "REMOVE rematch_expires" });
 		assert.equal((await call("POST", "/games/game1/rematch", { as: alice })).http, 409);
 		assert.equal(peek("chess_db", rematchId), undefined);
 	});
 
-	test("this press's own claim is made even when the game it read had a long gone request", async () => {
+	test("this press's own claim is made even when the game it read had a long gone request", async (t) => {
 		await closedFriendGame("game1", "alice", "bob");
 		await db.requestRematch("game1", "alice", Date.now() - 2 * 60 * 60 * 1000);
 		const updateItem = DynamoDB.prototype.updateItem;
-		DynamoDB.prototype.updateItem = async (params) => { // ALICE PRESSES AGAIN AFTER BOB'S PRESS READ THE GAME
-			DynamoDB.prototype.updateItem = updateItem;
+		const pressAgainFirst = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => { // ALICE PRESSES AGAIN AFTER BOB'S PRESS READ THE GAME (ONLY BOB'S FIRST updateItem)
+			pressAgainFirst.mock.restore();
 			await db.requestRematch("game1", "alice", Date.now() + 60 * 1000);
 			return updateItem(params);
-		};
+		});
 		const second = await call("POST", "/games/game1/rematch", { as: bob });
 		assert.equal(second.status, 200);
 		assert.equal(peek("chess_db", second.new_game_id).state.S, "OPEN");

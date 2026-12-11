@@ -4,21 +4,21 @@
  *
  */
 
-const { hooksFor } = require("../../rules.js");
-const { attacksSquare } = require("../../movegen.js");
+const { hooksFor, checkers } = require("../../rules.js");
+const { pieceById } = require("../../board.js");
 
 /**
  * @description Ids of the enemy pawns attacking owner's king on this state with every card rule but this passive (entry src): the pawn checks it stops.
  */
 function pawnChecks(state, owner, src) {
-	const rest = { ...state, effects: state.effects.filter((e) => e.id !== src.id) }, hooks = hooksFor(rest), sq = state.board.sq;
-	const k = sq.findIndex((p) => p && p.c === owner && p.t === "k");
-	return k < 0 ? [] : sq.filter((p, i) => p && p.c !== owner && p.t === "p" && attacksSquare(rest, i, p, k, hooks)).map((p) => p.id);
+	const rest = { ...state, effects: state.effects.filter((e) => e.id !== src.id) }, b = state.board;
+	return checkers(rest, owner, hooksFor(rest)).filter((id) => b.sq[pieceById(b, id)].t === "p");
 }
 
 module.exports = {
 	key: "peasant-immunity", kind: "passive", name: "Peasant Immunity", skulls: 0, rarity: "common",
 	text: "Your king can't be put in check by pawns.",
+	secret: ["stopping"], // card.stopping NAMES PIECES: THE OPPONENT AND THE PILE NEVER SEE IT
 	rules: {
 		/**
 		 * @description While it waits, an enemy pawn gives owner's king no check (it can't take the king, and the squares it attacks are open to the king): every enemy pawn until it first stops a pawn check, then only the pawns recorded then (card.stopping). A promoted pawn is no longer a pawn.

@@ -1,36 +1,14 @@
-// TASK 25 A4 (ISSUE #485): A CHESS CARDS GAME'S TAP THAT MISSES THE DEALT PROMOTION CARDS, A SQUARE & THE TABLE CANCELS THE PROMOTION (onTable({ kind: "desk" })),
-// EXCEPT IN A SMALL DEAD ZONE ROUND THE CARDS (A NEAR MISS SWALLOWED). THE PURE HIT TEST, THEN pointer/index.js onClick / onTouchTap ON A STUBBED BOARD: A RESOLVE HOOK SWAPS
-// THE pointer/ FILES' index.js, camera/index.js, motion.js, tileHover.js, hint.js, screen.js & statusFx/index.js FOR data: MODULES (NO WebGL)
+// ISSUE #485: A CHESS CARDS GAME'S TAP THAT MISSES THE DEALT PROMOTION CARDS, A SQUARE & THE TABLE CANCELS THE PROMOTION (onTable({ kind: "desk" })),
+// EXCEPT IN A SMALL DEAD ZONE ROUND THE CARDS (A NEAR MISS SWALLOWED). THE PURE HIT TEST, THEN pointer/index.js onClick / onTouchTap ON A STUBBED BOARD (helpers/pointerStubs.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
-const THREE_URL = pathToFileURL(path.join(__dirname, "../../../node_modules/three/build/three.module.js")).href;
-const STUBS = {
-	"../index.js": `import { Raycaster, Vector2, Vector3 } from "${THREE_URL}";
-		export const view = globalThis.__T25A4_VIEW = {};
-		export const raycaster = new Raycaster(), pointer = new Vector2(), forward = new Vector3(), offset = new Vector3();
-		export function squareUnder() { return view.squareAt || null; }
-		export function setLabels() {}
-		export function requestRender() {}`,
-	"../camera/index.js": "export function setRoomSide() {} export function zoomTo() {} export function setCameraAt() {} export function zoomSpot() {} export function landHome() {} export function landTurn() {} export function landDealEase() {}",
-	"../board/motion.js": "export function liftHeld() {}",
-	"./tileHover.js": "export function hoverTile(e) { globalThis.__T25A4_HOVER = e; }",
-	"../hint.js": "export function dismissHint() {}",
-	"../monitor/screen.js": "export function redrawScreen() {}",
-	"../statusFx/index.js": "export function tapStatuses() {}",
-};
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/pointer\/(index|pointer\.cards|pointer\.monitor)\.js$/.test(context.parentURL) && STUBS[specifier]
-		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
-});
+const { installPointerStubs } = require("../helpers/pointerStubs.js");
+const view = installPointerStubs();
 const THREE = require("../../../node_modules/three/build/three.module.js");
 const { CARD_SIZE, CARD_Y, cardSpots } = require("../../src/js/gameplay/three/cardLayout.js");
-const { hoverBoard, inPromotionDeadZone, PROMOTION_DEAD_ZONE, onClick, onTouchTap, onPointerMove, rehover } = require("../../src/js/gameplay/three/pointer/index.js");
-const view = global.__T25A4_VIEW;
+const { hoverBoard, inPromotionDeadZone, PROMOTION_DEAD_ZONE, PROMOTION_DEAD_ZONE_TOUCH, onClick, onTouchTap, onPointerMove, rehover } = require("../../src/js/gameplay/three/pointer/index.js");
 
 const SPOTS = cardSpots(), MARGIN = PROMOTION_DEAD_ZONE * CARD_SIZE.w;
 const Q = SPOTS[0], N = SPOTS[3];
@@ -167,7 +145,7 @@ test("cards out but the monitor isn't on the desk: no desk call (the monitor's t
 	assert.equal(desk(calls).length, 0);
 });
 
-/* ---- T25-M5: the A4 reviewer's probes (scratch-t25-A4-review/probe2.test.cjs P2 to P5) ---- */
+/* ---- no desk call for a camera gesture, a drag, or a tap on a promotion card ---- */
 
 test("a camera gesture under way: no desk call", () => {
 	const { calls } = setup();
@@ -194,9 +172,8 @@ test("a tap on a promotion card picks it, no desk call", () => {
 	assert.deepEqual(calls, []);
 });
 
-/* ---- T25 F7 (B3): a finger's or pen's dead zone is wider, 0.5 card widths; the mouse's stays 0.25 ---- */
+/* ---- a finger's or pen's dead zone is wider, 0.5 card widths; the mouse's stays 0.25 ---- */
 
-const { PROMOTION_DEAD_ZONE_TOUCH } = require("../../src/js/gameplay/three/pointer/index.js");
 const TOUCH_MARGIN = 0.5 * CARD_SIZE.w;
 
 test("the mouse's dead zone is 0.25 card widths, a finger's or pen's 0.5", () => {
@@ -247,13 +224,13 @@ test("the board has no hover while the card game's menu is open (cardOptions.tab
 	setup();
 	const e = tapAt(0, 0);
 	hoverBoard(e);
-	assert.equal(global.__T25A4_HOVER, e);
+	assert.equal(global.__HOVERED, e);
 	view.cardOptions.tableOn = () => false;
 	hoverBoard(e);
-	assert.equal(global.__T25A4_HOVER, null);
+	assert.equal(global.__HOVERED, null);
 	view.cardOptions.tableOn = () => true;
 	hoverBoard(e);
-	assert.equal(global.__T25A4_HOVER, e);
+	assert.equal(global.__HOVERED, e);
 });
 
 test("a mouse that has only moved (no click yet) gets rehover's hover as the camera moves by itself", () => {
@@ -264,7 +241,7 @@ test("a mouse that has only moved (no click yet) gets rehover's hover as the cam
 	view.pointerType = null; // A FRESH PAGE: NO PRESS YET
 	view.press = null;
 	onPointerMove(e);
-	global.__T25A4_HOVER = undefined;
+	global.__HOVERED = undefined;
 	rehover();
-	assert.deepEqual(global.__T25A4_HOVER, { clientX: e.clientX, clientY: e.clientY });
+	assert.deepEqual(global.__HOVERED, { clientX: e.clientX, clientY: e.clientY });
 });

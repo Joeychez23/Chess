@@ -4,7 +4,7 @@
  *
  */
 
-const other = (c) => (c === "w" ? "b" : "w");
+const { other } = require("../../board.js");
 
 module.exports = {
 	key: "pact", kind: "curse", name: "Pact", rarity: "uncommon",

@@ -3,6 +3,8 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC } = require("../helpers/source.js");
+const { withGlobals } = require("../helpers/browserStubs.js");
 const { localCard } = require("../../src/js/i18n/cards.js");
 const SPANISH = require("../../src/js/i18n/es/cards.json");
 
@@ -69,18 +71,8 @@ test("the store keeps every catalog card in the page's language", (t) => {
  * @return {[object]} its exports
  */
 function onSpanishPage(file) {
-	const SRC = path.join(__dirname, "../../src/js");
-	const fresh = [path.join(SRC, "i18n/index.js"), path.join(SRC, file)];
-	const kept = fresh.map((f) => require.cache[f]);
-	const stored = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-	Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => "es" }, configurable: true, writable: true });
-	try {
-		fresh.forEach((f) => delete require.cache[f]);
-		return require(path.join(SRC, file));
-	} finally {
-		fresh.forEach((f, i) => { if (kept[i]) { require.cache[f] = kept[i]; } else { delete require.cache[f]; } });
-		if (stored) { Object.defineProperty(globalThis, "localStorage", stored); } else { delete globalThis.localStorage; }
-	}
+	const js = path.join(SRC, "js");
+	return withGlobals({ localStorage: { getItem: () => "es" } }, () => require(path.join(js, file)), { fresh: [path.join(js, "i18n/index.js"), path.join(js, file)], restoreCache: true });
 }
 
 test("a prompt's buttons read in Spanish, with the piece, square and card names as they come", () => {

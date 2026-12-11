@@ -36,14 +36,14 @@ Socket.IO, [chess.js](https://github.com/jhlywa/chess.js), and
 [Stockfish](https://stockfishchess.org/) through
 [chess-engine-api](../chess-engine-api) (with
 [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) as backup).
-AWS: two EC2 instances, DynamoDB, S3 + CloudFront, all in Terraform
+AWS: two EC2 instances, DynamoDB, S3 + CloudFront, most of it in Terraform
 ([Deploy](deploy/README.md)). Deploy commands and fixes: [SETUP.md](SETUP.md).
 
 ## Features
 
 | | |
 | --- | --- |
-| **Site bar** | Every regular page opens with a bar fixed at the top: the menu button, the Chess wordmark, Puzzles, Analysis, Friends, Leaderboard and Watch (Puzzles and Analysis only when signed out), and Profile and Settings or Sign in on the right. Below 640px wide the links become a tab bar at the bottom. |
+| **Site bar** | Every regular page opens with a bar fixed at the top: the menu button, the Chess wordmark, Puzzles, Analysis, Friends, Leaderboard and Watch (Puzzles and Analysis only when signed out), and Profile and Settings or Sign in on the right. Below 800px wide the links become a tab bar at the bottom. |
 | **Themes** | The settings page has four themes, Classic, Olympus, Armory and Club. A theme changes the 2D pieces, board and table, the 3D pieces and board, and the site colours together, and is saved in the browser and on your account. |
 | **Canvas** | Board, table and pieces are layered sprites (reflection, shadow, piece). Pieces face the way they last moved, and knights hop. |
 | **Moving** | Drag and drop or click to move, with legal moves and check highlighted, or press `/` and type a move like `e4`, choosing from the legal moves it lists. Promote by clicking one of your captured pieces. Touch and a remote-only mode (`REMOTE_ONLY` in `client/src/js/pages/play/index.js`) work too. |
@@ -179,11 +179,11 @@ data-service/    The only code that reads and writes DynamoDB, on a private inst
 deploy/          The deploy script, systemd units and the nginx site (deploy/README.md)
 terraform/       The AWS resources (terraform/README.md)
 .github/
-  workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client build, Oxlint and npm audit on every pull request
+  workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client tests, the client build, Oxlint and npm audit on every pull request
   workflows/codeql.yml       CodeQL scan of the JavaScript on every pull request and weekly
   workflows/version.yml      Bumps the version in package.json when a pull request merges into develop
   dependabot.yml             Weekly update PRs for the npm packages and the pinned GitHub Actions
-.oxlintrc.json    Oxlint config for the whole repo (npm run lint); rules are warnings for now
+.oxlintrc.json    Oxlint config for the whole repo (npm run lint); five rules warn, the rest are errors and fail CI
 ```
 
 ## License

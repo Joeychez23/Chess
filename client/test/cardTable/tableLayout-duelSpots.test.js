@@ -4,11 +4,10 @@ const { tableSpots, duelSpot, duelLayout, columnBox, PILES, DISCARD, DUEL_STACK,
 const { drawDuelFace } = require("../../src/js/gameplay/three/cardTable/cardFaces.js");
 const { PILE_AREA } = require("../../src/js/gameplay/three/cardTable/takenPiles.js");
 const { CARD_SIZE, DECK, cardSpots } = require("../../src/js/gameplay/three/cardLayout.js");
-const { FRAME_GAP, FRAME_WIDTH } = require("../../src/js/gameplay/three/cardTable/promotionCards.js");
-const { newGame, applyAction, playerView, legalActions } = require("../../../cards-engine/index.js");
-const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
-const hand = require("../../../cards-engine/hand.js");
+const { FRAME_GAP, FRAME_WIDTH } = require("../../src/js/gameplay/three/cardTable/cardKit.js");
+const { applyAction, playerView, legalActions } = require("../../../cards-engine/index.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
+const { C, json, duelStart } = require("../helpers/cardsEngine.js");
 
 reset();
 register(require("../../../cards-engine/cards/active/all-or-nothing.js"));
@@ -66,15 +65,10 @@ test("a laid duel stacks both hands at their rows' left end, layered; the places
 	assert.notEqual(row.get("w:m2").x, DUEL_STACK.mine.x); // UNLAID, THE ROW AS BEFORE
 });
 
-const RANKS = "23456789TJQKA";
-const C = (x) => ({ r: RANKS.indexOf(x[0]) + 2, s: x[1] });
-function go(s, player, action) { return JSON.parse(JSON.stringify(applyAction(s, player, action).state)); }
+function go(s, player, action) { return json(applyAction(s, player, action).state); }
 function duelOn(seed = 1) { // A REAL GAME: WHITE PLAYS ALL OR NOTHING ON ITS e4 PAWN
-	const s = newGame({ cardGuy: "b", level: 1300, seed });
-	s.board = fromFen("4k3/8/8/8/4P3/8/8/4K3 w - - 0 1");
-	const c = hand.newCard(s, "all-or-nothing");
-	s.players.w.actives = [c];
-	return go(s, "w", { type: "active", card: c.id, target: { piece: s.board.sq[sqIndex("e4")].id } });
+	const { s, action } = duelStart({ seed });
+	return go(s, "w", action);
 }
 
 test("duelLayout: every duel card of the view in its spot, face down until both players flipped it, the spades set beside, the won card marked in step decide", () => {
@@ -101,7 +95,7 @@ test("duelLayout: every duel card of the view in its spot, face down until both 
 	assert.deepEqual([spades.find((x) => x.key === "his:spades:1").card, spades.find((x) => x.key === "his:spades:1").x], [{ r: 3, s: "s" }, duelSpot("his", "spades", 1).x]);
 });
 
-test("pickable: only the player's face-down cards of the current set", () => { // FIX ROUND 1: WAS duelPickable(x, spades), NOW duelLayout's pickable
+test("pickable: only the player's face-down cards of the current set", () => { // WAS duelPickable(x, spades), NOW duelLayout's pickable
 	const v = { player: "w", step: "pick", round: 1, hands: { w: [{ r: 9, s: "c" }, null, null], b: [{ r: 9, s: "s" }, null, null] }, picked: { w: [0], b: [0] }, spades: null };
 	assert.deepEqual(duelLayout(v, "w").filter((x) => x.pickable).map((x) => x.key), ["mine:round:1", "mine:round:2"]);
 	const sp = { ...v, spades: { hands: { w: [null, null, null], b: [null, null, null] }, picked: { w: [], b: [] } } };

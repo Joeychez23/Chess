@@ -29,7 +29,7 @@ const { startReplay } = require("../../gameplay/replay/index.js"); // /replay/:g
 const { startWatch } = require("../../gameplay/watch/index.js"); // /watch/:gameId: FOLLOWS SOMEONE ELSE'S FRIEND GAME
 const { watchTitle } = require("../../gameplay/watch/rules.js"); // "alice vs bob"
 const { preloadImages } = require("../../gameplay/images/index.js");
-const { validate, newAiGame, getRatings, getUserGameData, getWatchGame } = require("../../gameplay/validate/index.js");
+const { getGame, newAiGame, getRatings, getUserGameData, getWatchGame } = require("../../gameplay/validate/index.js");
 const statusPref = require("../../gameplay/cards/statusPref.js"); // CHESS CARDS: A PIECE'S STATUSES AS EFFECTS OR BADGES
 const { setGameTitle } = require("../../gameplay/menu/endGame.js"); // THE MENU'S TITLE WHILE A GAME IS GOING
 const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS MENU ITEM, CARD GAMES ONLY
@@ -38,21 +38,17 @@ const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT START
 const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
 const { showPlayers } = require("../../gameplay/movelist/players.js"); // BOARD ON THE LEFT: THE SIDE PANEL'S PLAYER ROWS (THE BOT NAMES ITS OWN, bots/say.js)
 const { InternalAuth } = require("../../auth/index.js");
-const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
+const { playerIdOf } = require("../utils/sitePage.js"); // THE PLAYER'S ID AS THE CHESS ROUTES TAKE IT
+const { showPage } = require("../utils/index.js");
+const { openRefusalMenu } = require("../utils/boardRefusal.js"); // THE MENU WHEN THE BOARD NEVER STARTS
+const { savedGuestGameId, saveGuestGameId } = require("../utils/guestGame.js"); // THE GUEST'S ONE GAME, THE GUEST PAGE'S PLAY AI SAVES IT TOO
 const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 const REMOTE_ONLY = false; // TRUE = REMOTE-ONLY MODE: ARROW KEYS & ENTER INSTEAD OF THE MOUSE
 
-const resultDisplay = document.getElementById("resultDisplay");
 const ratingDisplay = document.getElementById("ratingDisplay"); // FRIEND GAMES: BOTH PLAYERS' RATINGS UNDER THE TITLE
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob" ON THE GAME SCREEN
-const optResumeBtn = document.getElementById("optResume");
-const optSoundBtn = document.getElementById("optSound");
-const optFlipBtn = document.getElementById("optFlip");
-const optTypeMoveBtn = document.getElementById("optTypeMove");
-const optPgnBtn = document.getElementById("optPgn");
-const optRestartBtn = document.getElementById("optRestart");
 const optSettingsBtn = document.getElementById("optSettings");
 const optExitBtn = document.getElementById("optExit");
 
@@ -82,9 +78,9 @@ window.addEventListener("load", async function () {
 	let friendName = null; // A FRIEND GAME'S OPPONENT, FOR THE MENU'S TITLE ONCE THE GAME IS UP
 	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
-		const playerId = sessionUser.userId.split("auth0|")[1];
+		const playerId = playerIdOf(sessionUser);
 		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
-			: await validate(CHESS_URL, gameId, playerId, false, false, false); // IS IT THEIR GAME?
+			: await getGame(CHESS_URL, gameId, playerId); // IS IT THEIR GAME?
 		if (response?.status != 200) { return gameNotFound(sessionUser, watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
 		else if (!response.ai && response.opponent_name) { opponentDisplay.innerText = `vs ${response.opponent_name}`; opponentDisplay.hidden = false; friendName = response.opponent_name; } // innerText, THE NAME IS NEVER READ AS HTML
@@ -101,7 +97,7 @@ window.addEventListener("load", async function () {
 			showStatusDisplay();
 		}
 	} else {
-		const guestId = await newGuestGame(guestGameId()); // A GUEST'S PLAYER ID IS THEIR GAME ID
+		const guestId = await newGuestGame(savedGuestGameId()); // A GUEST'S PLAYER ID IS THEIR GAME ID
 		if (!guestId) { return gameNotFound(sessionUser); } // NO SAVED ID & THE SERVER COULDN'T MAKE A GAME
 		playerData = { GAME_URL: CHESS_URL, GAME_ID: guestId, PLAYER_ID: guestId }
 	}
@@ -146,16 +142,6 @@ async function showRatings(gameId) {
 // Guest Game
 /* ---------------------------------------------------------------- */
 /**
- * @description Each guest gets their own game vs the AI, its id is saved in localStorage so a reload opens it again
- * (the guest page's Play AI saves it). None saved -> newGuestGame asks the server for a new game, which makes the id
- * @return {[string]} gameId [also the guest's player id, null when none is saved]
- */
-function guestGameId() {
-	try { return localStorage.getItem("GUEST_GAME_ID"); } catch { return null; } // STORAGE BLOCKED (PRIVATE MODE)
-}
-
-
-/**
  * @description No game for the guest's id yet (a bare /play, or their game expired): a new game vs the AI with the Alternate color (the first one is random)
  * at the default level, made before the game starts. Otherwise setInitialData (gameplay/moves/index.js) makes it & the guest is always white.
  * The server only lets the browser with the game's guest_game cookie play it, another guest's id (or one from before the cookie) gets a new id
@@ -164,12 +150,12 @@ function guestGameId() {
  */
 async function newGuestGame(gameId) {
 	if (gameId) {
-		const response = await validate(CHESS_URL, gameId, gameId, false, false, false); // GET THE GAME
+		const response = await getGame(CHESS_URL, gameId, gameId); // GET THE GAME
 		if (response?.game_board) { return gameId; } // THEIR GAME IS THERE (OPEN OR OVER)
 	}
 	const created = await newAiGame(CHESS_URL, gameId || undefined, "alternate"); // IF THIS FAILS setInitialData STILL MAKES ONE (WHITE)
 	if (!created?.game_id) { return gameId; }
-	try { localStorage.setItem("GUEST_GAME_ID", created.game_id); } catch { } // NOT SAVED (PRIVATE MODE) -> A NEW GAME EACH LOAD
+	saveGuestGameId(created.game_id); // NOT SAVED (PRIVATE MODE) -> A NEW GAME EACH LOAD
 	return created.game_id;
 }
 
@@ -179,7 +165,7 @@ async function newGuestGame(gameId) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The game in the url doesn't exist (expired or a bad link) or isn't the player's: the menu with Home & Logout.
- * The game never starts, so startNav() runs the menu button
+ * The game never starts, so the menu opens on its own (utils/boardRefusal.js)
  * @param  {[object]} sessionUser [the signed in player, null for a guest]
  * @param  {[string]} title [the menu's title, "Game not found" when left out]
  */
@@ -187,20 +173,5 @@ function gameNotFound(sessionUser, title = t("Game not found")) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
 	optSettingsBtn.parentElement.hidden = !sessionUser; // "Game not found" OFFERS IT TOO, OVER THE GO TO RULE
-	showTable();
-	resultDisplay.innerText = title;
-	optResumeBtn.parentElement.hidden = true;
-	optSoundBtn.parentElement.hidden = true;
-	optFlipBtn.parentElement.hidden = true;
-	document.getElementById("optView").parentElement.hidden = true;
-	optTypeMoveBtn.parentElement.hidden = true; // NO GAME: THEIR LISTENERS ARE ADDED WHEN IT STARTS
-	optPgnBtn.parentElement.hidden = true;
-	optRestartBtn.parentElement.hidden = true;
-	optExitBtn.textContent = t("Logout");
-	optExitBtn.classList.add("logoutBtn");
-	startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
-	const toggleNav = startNav();
-	toggleNav(true); // OPEN, THE TITLE SAYS WHAT HAPPENED
-	resultDisplay.tabIndex = -1; // A SCREEN READER READS IT FIRST, THE TAB KEY STILL SKIPS IT
-	resultDisplay.focus();
+	openRefusalMenu(title, auth);
 }

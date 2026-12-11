@@ -7,48 +7,13 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments, rules, naiveList, finder } = require("../helpers/cssRules.js");
 
-const style = fs.readFileSync(path.join(__dirname, "../../src/css/style.css"), "utf8");
-
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < plain.length; i++) {
-		if (plain[i] == "{") {
-			const head = plain.slice(start, i).split(";").pop().trim(); // NOT AN @import BEFORE IT
-			const close = plain.indexOf("}", i);
-			const next = plain.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) { // AN AT-RULE WRAPS MORE RULES
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: plain.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (plain[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
+const style = readSrc("css/style.css");
 
 const styleRules = rules(style);
-
-/** The rules whose selector list holds exactly `selector` */
-const find = (all, selector, media = "") => all.filter((r) => r.media == media && r.selector.split(",").map((s) => s.trim()).includes(selector));
-
-/** One rule's body, failing when it's missing */
-function body(all, selector, media = "") {
-	const found = find(all, selector, media);
-	assert.ok(found.length > 0, `${selector} has a rule${media ? ` in ${media}` : ""}`);
-	return found.map((r) => r.body).join("\n");
-}
+const { body } = finder(naiveList); // EVERY COMMA SPLITS A LIST, EVEN ONE INSIDE :not(...): HOW THIS FILE HAS ALWAYS READ IT
 
 /** The value of one property in a rule's body */
 const value = (text, prop) => (text.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+);`)) || [])[1] || "";
@@ -97,7 +62,7 @@ test("with no bar nothing moves: every use of the bar's variables has a 0px fall
 	const uses = style.match(/var\(--bar-(?:top|bottom)[^)]*\)/g) || [];
 	assert.ok(uses.length >= 10, "the bar's variables are used");
 	for (const use of uses) assert.match(use, /^var\(--bar-(top|bottom), 0px\)$/);
-	const plain = style.replace(/\/\*[\s\S]*?\*\//g, "");
+	const plain = stripComments(style);
 	for (const line of plain.split("\n").filter((l) => /var\(--bar-/.test(l))) {
 		assert.match(line, /(calc|max)\(.*var\(--bar-(top|bottom), 0px\)/, line.trim()); // ADDED TO TODAY'S VALUE, OR NEVER BELOW IT
 	}

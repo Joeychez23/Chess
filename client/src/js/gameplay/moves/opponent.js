@@ -1,14 +1,16 @@
 // The opponent's move: fetching it, retrying, and landing its slide
 const { game, chessInst, validateState } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN, THE SCRATCH BOARD
-const { validate } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
+const { getGame } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { lastMoveBy } = require("../utils/index.js"); // A SIDE'S LAST MOVE
 const { showGameOver, syncDrawOffer, loadTakeback } = require("../menu/offers.js"); // THE GAME OVER SCREEN (CHECKMATE, DRAW OR FORFEIT), THE DRAW OFFER'S BUTTONS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { showStatus, clearStatus, noAnswer, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { noAnswer } = require("../status/answer.js"); // NO USABLE ANSWER: THE NETWORK OR A 5xx
 const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
 const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMOVE'S OPEN PROMOTION PICKER WHEN THEIR MOVE STARTS TO SLIDE IN
-import { startSlide, playMoveSound, refreshData } from "./index.js";
+const { trackMove } = require("./facing.js"); // KEEPS THE KNIGHT & PIECE LISTS IN STEP WITH A MOVE UNTIL THE SERVER'S COME BACK
+import { startSlide, playMoveSound, refreshData } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
 
 const OPPONENT_RETRY_TIME = 5000; // ASKS FOR A FRIEND'S MOVE AGAIN AFTER THIS WHEN THE SERVER DIDN'T ANSWER (ms)
 let opponentRetry = null; // THE TIMER FOR THAT
@@ -33,7 +35,7 @@ export function setLastOpponentMove() {
 export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THROWS INVALID MOVE
 	try {
 		game.revert = game.response
-		const updatedResponse = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false); // GET THE GAME
+		const updatedResponse = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); // GET THE GAME
 		if (updatedResponse?.status != 200) { return opponentMoveFailed(updatedResponse); }
 		clearStatus("server");
 		if (updatedResponse.takebacks_left < game.revert.takebacks_left) { return await loadTakeback(updatedResponse); } // A RECONNECT MISSED AN ACCEPTED TAKEBACK. ONLY GOES DOWN ON ONE, AN OLD READ HAS A HIGHER COUNT
@@ -93,40 +95,12 @@ export async function updateOpponentStateSlide(index) {
 		const playedMove = chessInst.move(game.moveObj); // LOCAL BOARD
 		game.annotations = []; // ANY MOVE CLEARS THE MARKS & ARROWS
 
-		const color = game.opponentColor;
-		if (color) { // KEEP THE LOCAL KNIGHT & PIECE LISTS IN STEP
-			const { from, to, promotion } = game.moveObj;
-			const rank = color == 'w' ? '1' : '8';
-			const knights = JSON.parse(game.response[`${color}_knight`]);
-			const pieces = JSON.parse(game.response[`${color}_piece`]);
-			for (const knight of knights) {
-				if (knight.to == from) {
-					knight.from = from;
-					knight.to = to;
-				}
-			}
-			for (const piece of pieces) { // SAME FOR THE KINGS, QUEENS, BISHOPS & ROOKS
-				if (piece.to == from) {
-					if (from[1] != to[1]) { piece.from = from; } // MOVED UP OR DOWN (SIDEWAYS KEEPS ITS from)
-					piece.to = to;
-				}
-			}
-			// !NOTE: THE OLD ROOK SQUARE STAYS UNTIL THE SERVER'S LIST COMES BACK. THE MOVE LANDS HALFWAY THROUGH DRAWING A FRAME
-			// & THE REST OF THAT FRAME STILL DRAWS THE OLD BOARD, SO THE ROOK WOULD DISAPPEAR FOR A FRAME IF ITS SQUARE WAS GONE
-			if (chessInst.get(to).type == 'k' && from == `e${rank}` && (to == `g${rank}` || to == `c${rank}`)) { // CASTLING: THE ROOK MOVES SIDEWAYS TOO, ITS NEW SQUARE IS ADDED
-				const [rookFrom, rookTo] = to == `g${rank}` ? [`h${rank}`, `f${rank}`] : [`a${rank}`, `d${rank}`]; // KING SIDE : QUEEN SIDE
-				const rook = pieces.find((piece) => piece.to == rookFrom);
-				if (rook) { pieces.push({ from: rook.from, to: rookTo }); }
-			}
-			if (promotion && promotion != 'n') { pieces.push({ from, to }); } // PROMOTED TO A QUEEN, BISHOP OR ROOK: ADDED SO IT DRAWS BEFORE THE SERVER'S LIST COMES BACK
-			game.response[`${color}_knight`] = JSON.stringify(knights);
-			game.response[`${color}_piece`] = JSON.stringify(pieces);
-		}
+		trackMove(game.response, game.opponentColor, game.moveObj, chessInst); // KEEP THE LOCAL KNIGHT & PIECE LISTS IN STEP
 
 		game.revert = game.response;
 		let savedGame;
 		if (game.ai) { savedGame = await new Promise((resolve) => setTimeout(() => resolve(game.moveObj.response))); } // ALREADY SAVED BY THE SERVER (NO PUT), WAITS A TICK LIKE A PUT WOULD SO THE FRAME FINISHES DRAWING BEFORE refreshData() RESETS THE TILES
-		else { savedGame = await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false); }
+		else { savedGame = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); }
 		if (savedGame?.status != 200) { // BACK TO THE PREVIOUS BOARD, STILL THEIR TURN
 			game.opposingMove = true;
 			opponentMoveFailed(savedGame);
@@ -140,13 +114,6 @@ export async function updateOpponentStateSlide(index) {
 		showOpening(game.response.opening);
 		clearStatus("server");
 		game.currSlide = false;
-
-		game.tiles[index].isSliding = null;
-		game.tiles[index].xDiff = 0;
-		game.tiles[index].yDiff = 0;
-		game.tiles[index].x = game.tiles[index].xSlideTo;
-		game.tiles[index].y = game.tiles[index].ySlideTo;
-
 		game.opposingMove = false;
 		refreshData(game.response);
 		if (game.response.state == "CLOSED") { showGameOver(game.response); } // CHECKMATE OR DRAW

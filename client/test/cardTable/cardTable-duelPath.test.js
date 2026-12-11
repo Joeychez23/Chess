@@ -1,16 +1,10 @@
-// Task 24 S5: duel cards go to & from the green deck by DUEL_WAYPOINT, off the board (Task 20 S2 review M4). Real three.js in node, a stub DOM, the animation runner stepped by hand (as cardTable-duel.test.js)
+// duel cards go to & from the green deck by DUEL_WAYPOINT, off the board. Real three.js in node, a stub DOM, the animation runner stepped by hand (as cardTable-duel.test.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
-global.document = {
-	createElement(tag) {
-		if (tag !== "canvas") { return { setAttribute() {}, remove() {}, textContent: "" }; }
-		return { width: 0, height: 0, getContext: () => new Proxy({}, { get: (o, k) => (k === "measureText" ? (t) => ({ width: String(t).length }) : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }) };
-	},
-	body: { append() {} },
-};
-const THREE = require("../../../node_modules/three/build/three.module.js");
+const { THREE, installDocument, template } = require("../helpers/cardTableHarness.js");
+installDocument();
 const { createCardTable, DUEL_OUT, DUEL_WAYPOINT, duelPath } = require("../../src/js/gameplay/three/cardTable/index.js");
 const { pileSpots } = require("../../src/js/gameplay/three/cardTable/takenPiles.js");
 const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
@@ -90,9 +84,7 @@ test("duelPath rise lifts the waypoints only, not the ends", () => {
 test("dealt & sent back, no duel card ever passes over the board", () => {
 	const room = new THREE.Group(), animations = createAnimations(() => {});
 	let now = 0;
-	const g = new THREE.Group();
-	g.add(new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardFace" })), new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardBack" })));
-	const table = createCardTable({ template: g, room, animations, requestRender() {} });
+	const table = createCardTable({ template: template(), room, animations, requestRender() {} });
 	const view = { you: "w", effects: [], duel: null, players: { w: { king: true, moves: [], actives: [], passive: null, curses: [], spot: [], pile: { n: 0, top: null }, kept: null }, b: { king: true, hand: { count: 0, shown: [] }, spot: [], pile: { n: 0, top: null }, kept: null } } };
 	view.duel = { player: "w", piece: "w12", card: "all-or-nothing", step: "pick", wins: 0, round: 1, hands: { w: [null, null, null], b: [null, null, null] }, picked: { w: [], b: [] }, spades: null };
 	table.set(view, {});
@@ -104,7 +96,7 @@ test("dealt & sent back, no duel card ever passes over the board", () => {
 	const watch = (back = false) => {
 		while (animations.step((now += 16))) {
 			frames++;
-			assert.equal(back && coplanar(), false, "cards sent back together never overlap at one height (review M2)");
+			assert.equal(back && coplanar(), false, "cards sent back together never overlap at one height");
 			for (const o of room.children) {
 				if (!o.isGroup || hands.has(o)) { continue; }
 				assert.equal(overBoard(o.position), false, `over the board at ${o.position.x.toFixed(2)}, ${o.position.z.toFixed(2)}`);

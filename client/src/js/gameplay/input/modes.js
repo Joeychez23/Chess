@@ -2,7 +2,7 @@
  *  modes.js  --  chess frontend
  *	Input Modes
  *	Which of the game's listeners startGame (gameplay/index.js) puts on: a live game with the mouse & touch, remote-only mode (a TV's arrow keys
- *	& Enter) or the read-only board (a replay, #100) that never picks up a piece or sends a move. No page state, the server tests run it
+ *	& Enter) or the read-only board (a replay, #100) that never picks up a piece or sends a move. No page state, the client tests run it
  *
  */
 

@@ -69,5 +69,15 @@ export function fillThenGo(item, href) {
 		item.innerText = text;
 		stopFill(item);
 	}, { once: true });
-	setTimeout(function () { window.location.href = href; }, LEAVE_TIME);
+	setTimeout(function () { leave(href); }, LEAVE_TIME);
+}
+
+/**
+ * @description Opens the page, in place of this one when Back should skip it. fillThenGo & goToPage (utils/index.js) leave through here
+ * @param  {[string]} href [where to go]
+ * @param  {[boolean]} replace [true: Back skips this page]
+ */
+export function leave(href, replace) {
+	if (replace) { window.location.replace(href); }
+	else { window.location.href = href; }
 }

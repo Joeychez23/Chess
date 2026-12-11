@@ -7,11 +7,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
 
-const SRC = path.join(__dirname, "../../src/js");
-const { t, tn } = require(path.join(SRC, "i18n/index.js")); // IN NODE THE MODULE READS ENGLISH
+const { t, tn } = require(path.join(SRC, "js/i18n/index.js")); // IN NODE THE MODULE READS ENGLISH
 
 const IDS = ["previewTheme", "previewBot", "previewBotAvatar", "previewBotInitial", "previewAiColor", "previewFriendColor", "previewChat", "previewStatus",
 	"titleTheme", "boardSum", "playSum", "notifySum", "accountSum", "peopleSum", "themePreview", "titleBoard"];
@@ -35,7 +34,7 @@ function loadPreview(i18n = { t, tn }) {
 		"../../i18n/index.js": i18n,
 		"../utils/boardPicture.js": { START_PICTURE_GAME: GAME, drawBoardPicture: (canvas, game, theme) => new Promise((resolve, reject) => { canvas.theme = theme; draws.push({ canvas, game, theme, resolve, reject }); }) },
 	};
-	const source = fs.readFileSync(path.join(SRC, "pages/settings/preview.js"), "utf8").replace(/^export /gm, "");
+	const source = readSrc("js/pages/settings/preview.js").replace(/^export /gm, "");
 	const exported = new Function("require", "document", "console", `${source}\nreturn { groupSummaries, colourText, showTable, drawTable };`)((name) => modules[name], document, { log() {} });
 	return { ...exported, els, draws, copies, GAME };
 }
@@ -148,8 +147,8 @@ test("a board that fails to draw keeps the old picture", async () => {
 });
 
 test("in Spanish every summary word is translated, the ones passed to t() through a variable too", () => {
-	const { makeI18n } = require(path.join(SRC, "i18n/index.js"));
-	const es = Object.fromEntries(["home", "pages", "game", "monitor", "cardsUi"].map((file) => require(path.join(SRC, `i18n/es/${file}.json`))).flatMap(Object.entries)); // AS THE PAGE LOADS THEM (i18n/index.js)
+	const { makeI18n } = require(path.join(SRC, "js/i18n/index.js"));
+	const es = Object.fromEntries(["home", "pages", "game", "monitor", "cardsUi"].map((file) => require(path.join(SRC, `js/i18n/es/${file}.json`))).flatMap(Object.entries)); // AS THE PAGE LOADS THEM (i18n/index.js)
 	const { groupSummaries } = loadPreview(makeI18n({ lang: "es", words: es, patterns: [] }));
 	const english = ["chat on", "quick chat", "chat off", "badges", "effects", "Classic", "alternate colours"];
 	for (const [chat, statusDisplay] of [["on", "effects"], ["quick", "badges"], ["off", "effects"]]) {

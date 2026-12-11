@@ -9,9 +9,10 @@
 const engine = require("../../../cards-engine/index.js");
 const { legalMoves, inCheck } = require("../../../cards-engine/rules.js");
 const { makeMove } = require("../../../cards-engine/movegen.js");
+const { other } = require("../../../cards-engine/board.js");
 const hand = require("../../../cards-engine/hand.js");
-const { CARDS, baseKey } = require("../../../cards-engine/cards/index.js");
 const { VALUE } = require("./score.js");
+const { isCheapActive } = require("./cardGuy.discard.js");
 
 // Plain moves kept beside bestPlain
 const TOP_PLAIN = 5;
@@ -21,10 +22,6 @@ const CHECK_SCORE = 50;
 const { PASSIVES } = engine;
 // Taking the king wins
 const KING_CAPTURE_SCORE = 20000;
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 // The move as the engine spells it (LAN)
 function shape(move) {
@@ -111,9 +108,14 @@ function staticScore(sim, move) {
  * @return {[array]} move actions
  */
 function plainMoves(sim, me, refused = [], told = null) {
+	return plainOf(sim, me, allowed(sim, me, refused, told));
+}
+
+// The plain moves among actions allowed already, as plainMoves answers them
+function plainOf(sim, me, actions) {
 	const seen = new Set();
 	const moves = [];
-	for (const action of allowed(sim, me, refused, told)) {
+	for (const action of actions) {
 		if (!isPlain(sim, me, action) || seen.has(shape(action))) {
 			continue;
 		}
@@ -145,7 +147,7 @@ function byStaticScore(sim, actions) {
  */
 function candidates(sim, me, { bestPlain, refused = [], told = null } = {}) {
 	const all = allowed(sim, me, refused, told);
-	const plain = plainMoves(sim, me, refused, told);
+	const plain = plainOf(sim, me, all);
 	const best = bestPlain && plain.find((action) => shape(action) === shape(bestPlain));
 	const isFull = sim.effects.filter((effect) => effect.owner === me).length >= PASSIVES;
 	const cards = all.filter((action) => !isPlain(sim, me, action) && action.type !== "discard" && action.type !== "drop"
@@ -164,7 +166,7 @@ function candidates(sim, me, { bestPlain, refused = [], told = null } = {}) {
  */
 function spareDiscards(all, player) {
 	const moveCardDiscards = all.filter((action) => action.type === "discard" && isMoveCardDiscard(player, action));
-	const cheapDiscards = all.filter((action) => action.type === "discard" && isCheapDiscard(player, action));
+	const cheapDiscards = all.filter((action) => action.type === "discard" && isCheapActive(player, action.cards[0]));
 	const spare = [...moveCardDiscards, ...cheapDiscards];
 	return spare.length ? spare : all;
 }
@@ -172,11 +174,6 @@ function spareDiscards(all, player) {
 // hand.moveCards counts an entered Mirage as a move card too
 function isMoveCardDiscard(player, discard) {
 	return hand.moveCards(player).some((card) => card.id === discard.cards[0]);
-}
-
-function isCheapDiscard(player, discard) {
-	const key = (player.actives.find((card) => card.id === discard.cards[0]) || {}).key;
-	return !!CARDS[key] && ["common", "uncommon"].includes(CARDS[key].rarity) && baseKey(key) !== "cleanse";
 }
 
 module.exports = { candidates, plainMoves, allowed, staticScore, isPlain, shape, PASSIVES };

@@ -10,13 +10,13 @@
  */
 
 import { ShaderMaterial, AdditiveBlending, BufferGeometry, BufferAttribute, Points, Box3, Vector3 } from "three";
+import { REDUCE } from "../constants.js"; // The player asks for reduced motion
 
 const FPS = 30; // THE FIRE'S FRAMES A SECOND. A MOVE OR THE CAMERA STILL DRAWS EVERY FRAME
 const LOOP_S = 60; // THE SHADERS' TIME WRAPS HERE (A FLOAT LOSES ITS PRECISION OVER A LONG GAME). EVERY SPEED IN THEM IS A WHOLE NUMBER OF TURNS PER LOOP, SO IT DOESN'T SHOW
 const EMBERS = 40;
 const EMBER_RISE = 26; // UNITS AN EMBER CLIMBS BEFORE IT'S OUT, STILL INSIDE THE FIREBOX
 const EMBER_SIZE = 0.6; // UNITS ACROSS, NEVER UNDER 2 PIXELS: THE FIREPLACE IS ACROSS THE ROOM FROM THE BOARD
-const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let fire = null; // EVERYTHING ONE createFire() MADE, null WHEN THERE'S NO FIRE
 
@@ -180,7 +180,7 @@ export function pauseFire(paused) {
 }
 
 /**
- * @description Stops the fire's timer & forgets it. Its meshes & materials are freed with the scene (three/index.js unmount)
+ * @description Stops the fire's timer & forgets it. Its meshes & materials are freed with the scene (three.mount.js unmount)
  */
 export function disposeFire() {
 	if (!fire) { return; }

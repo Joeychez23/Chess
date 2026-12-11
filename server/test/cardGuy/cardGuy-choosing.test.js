@@ -1,17 +1,18 @@
 /*
  *  cardGuy-choosing.test.js  --  chess server tests
- *	Card Guy, the card-game bot (server/utils/card-guy): how he chooses an action: legal actions, free discards, the flair margin, the noise, the evaluation budget and answering pending choices. The engine is stubbed: no test reaches Stockfish.
+ *	Card Guy, the card-game bot (server/utils/card-guy): otherColor, and how he chooses an action: legal actions, free discards, the flair margin, the noise, the evaluation budget and answering pending choices. The engine is stubbed: no test reaches Stockfish.
  *
  */
 
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, hand, PASSIVE_KEYS, CARDS, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, pick, FLAIR_MARGIN, noticeFor, material, firstOf, down, opts, isLegal, owes, position, ask, play } = require("../helpers/cardGuy.js");
+const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, hand, PASSIVE_KEYS, CARDS, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, pick, FLAIR_MARGIN, noticeFor, material, firstOf, down, opts, isLegal, owes, position, ask, selfPlay } = require("../helpers/cardGuy.js");
+const { otherColor } = require("../../utils/card-guy/index.js");
 
 test("Card Guy only ever returns an action in legalActions", async () => {
 	for (const seed of [1, 2, 3]) {
-		const r = await play(newGame({ cardGuy: "b", level: [600, 1300, 2400][seed - 1], seed }), 40, { seed }); // ask FAILS ON AN ILLEGAL ACTION UNLESS THE OTHER SIDE'S FOG OF WAR IS UP (ONE IS PLAYED IN THESE GAMES)
+		const r = await selfPlay(newGame({ cardGuy: "b", level: [600, 1300, 2400][seed - 1], seed }), 40, { seed }); // ask FAILS ON AN ILLEGAL ACTION UNLESS THE OTHER SIDE'S FOG OF WAR IS UP (ONE IS PLAYED IN THESE GAMES)
 		assert.ok(r.actions === 40 || r.state.result);
 		assert.ok(r.refused <= 2 * r.foggy, r.refused + " refusals over " + r.foggy + " turns under a fog"); // NONE WITH NO FOG UP, A FEW UNDER ONE (1 OVER 3 TURNS IN THE FIRST GAME), NOT A TURN OF THEM
 	}
@@ -190,7 +191,7 @@ test("if evaluate and bestOf throw, Card Guy still plays a legal action (static 
 	assert.equal((await cardGuyTurn(playerView(s, "b"), 2400, opts({ evaluate: down, bestOf: down }))).type, "passive");
 	const only = await cardGuyTurn(playerView(s, "b"), 2400, opts({ bestOf: down })); // ONLY bestOf DOWN: THE BOARD SCORE STILL DECIDES
 	assert.deepEqual([only.type, only.to], ["move", "d5"]);
-	const r = await play(newGame({ cardGuy: "b", level: 1300, seed: 8 }), 12, { evaluate: down, bestOf: down });
+	const r = await selfPlay(newGame({ cardGuy: "b", level: 1300, seed: 8 }), 12, { evaluate: down, bestOf: down });
 	assert.equal(r.refused, 0);
 });
 
@@ -238,4 +239,9 @@ test("Card Guy answers a pending choice, a duel pick, a duel stop and the second
 	const second = (await ask(s, "w", {})).action;
 	assert.ok(first.type === "move" && second.type === "move" && second.from !== first.to);
 	assert.equal(applyAction(s, "w", second).state.multi, null);
+});
+
+test("otherColor flips w and b", () => {
+	assert.equal(otherColor("w"), "b");
+	assert.equal(otherColor("b"), "w");
 });

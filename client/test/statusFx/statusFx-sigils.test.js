@@ -1,4 +1,4 @@
-// THE ENCHANTMENT RINGS (three/statusFx/sigils.js, TASK 22 S1) ON A PLAIN three Object3D PIECE: NO WebGL, A CANVAS IS A STUB THAT RECORDS ITS fillText & fillStyle CALLS
+// THE ENCHANTMENT RINGS (three/statusFx/sigils.js) ON A PLAIN three Object3D PIECE: NO WebGL, A CANVAS IS A STUB THAT RECORDS ITS fillText & fillStyle CALLS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -14,7 +14,7 @@ global.document = {
 		return canvas;
 	},
 };
-const { Object3D, Group } = require("three");
+const { boxPiece, effectOpts } = require("../helpers/effectOpts.js");
 const sigils = require("../../src/js/gameplay/three/statusFx/sigils.js");
 const hex = require("../../src/js/gameplay/three/statusFx/hex.js");
 const { CELL_SIZE } = require("../../src/js/gameplay/three/constants.js");
@@ -22,13 +22,9 @@ const { CELL_SIZE } = require("../../src/js/gameplay/three/constants.js");
 const BODY = { "heavy-cavalry": "rgba(215,140,60,", "heretical-subjection": "rgba(165,110,230,", "opposing-finality": "rgba(70,200,190," }; // EACH PALETTE'S BODY COLOUR (art/Enchantments/sigils-3d.html)
 
 function setup(s, left = null, reduce = false) {
-	const mesh = new Object3D();
-	mesh.geometry = { boundingBox: { min: { x: -0.34, y: 0, z: -0.34 }, max: { x: 0.34, y: 0.83, z: 0.34 } } };
+	const mesh = boxPiece({ min: { x: -0.34, y: 0, z: -0.34 }, max: { x: 0.34, y: 0.83, z: 0.34 } });
 	mesh.scale.setScalar(2.4); // PIECE_SIZE
-	mesh.userData.opacity = 1;
-	const root = new Group(), squareRoot = new Group();
-	mesh.add(root);
-	return { s, id: "p1", left, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, siblings: [], mesh, root, squareRoot, reduce };
+	return effectOpts(mesh, { s, left, siblings: [], reduce });
 }
 function resources(opts) {
 	const all = new Set();
@@ -100,7 +96,7 @@ test("sigils: the number follows opts.left, none when it is null", () => {
 });
 
 test("sigils: the pulse at its start, middle and end; still under reduced motion", () => {
-	assert.ok(near(sigils.sigilPulse(0, false), 0.7), "the mockup's 0.7..1 (ruling T22-6)");
+	assert.ok(near(sigils.sigilPulse(0, false), 0.7), "the mockup's 0.7..1");
 	assert.ok(near(sigils.sigilPulse(sigils.PULSE_S / 2, false), 1));
 	assert.ok(near(sigils.sigilPulse(sigils.PULSE_S, false), 0.7));
 	assert.equal(sigils.sigilPulse(1.3, true), 1);
@@ -117,7 +113,7 @@ test("sigils: update pulses the ring and fades it with the piece; still and not 
 	assert.ok(near(ring.material.opacity, 0.5));
 	assert.ok(near(numberOf(opts).material.opacity, 0.5), "the number fades with the piece");
 	fx.update(1000);
-	assert.equal(fx.animating(), true, "a ring with no end keeps pulsing (ruling T22-7)");
+	assert.equal(fx.animating(), true, "a ring with no end keeps pulsing");
 	opts.reduce = true;
 	fx.update(0.3);
 	assert.equal(fx.animating(), false);
@@ -174,7 +170,7 @@ test("sigils: two rings on one piece are concentric, ringSlot 1 a little wider; 
 	assert.ok(k > 1.05 && k <= 1.2, `the outer ring a little wider (${k})`);
 	assert.ok(near(ringOut.position.y, ringIn.position.y) && ringOut.position.x === ringIn.position.x && ringOut.position.z === ringIn.position.z, "concentric, level");
 	assert.ok(apart(box(numIn), box(numOut)), "both numbers clear of each other");
-	assert.ok(near(ringOut.rotation.z - ringIn.rotation.z, Math.PI / 3), "the outer ring turned 60 deg: its glyphs land between the inner ring's (re-review N1)");
+	assert.ok(near(ringOut.rotation.z - ringIn.rotation.z, Math.PI / 3), "the outer ring turned 60 deg: its glyphs land between the inner ring's");
 	inner.siblings = ["hexed", "opposing-finality"]; outer.siblings = ["hexed", "heretical-subjection"];
 	fxIn.update(0); fxOut.update(0);
 	assert.ok(apart(box(numIn), box(numOut)), "clear of each other on the left too");

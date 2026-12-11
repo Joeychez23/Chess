@@ -21,11 +21,11 @@ if (new URLSearchParams(location.search).has("challenge")) { location.replace(`/
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 const { syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 applySiteTheme(); // The theme's colours before anything is drawn, after the error reports start, so the page doesn't flash Classic's
-const { InternalAuth } = require("../../auth/index.js");
+const { startSession, playerIdOf } = require("../utils/sitePage.js"); // The session check & the player's id
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
-const { validate, newAiGame, getUserGameData, getFriends, request, startGauntlet } = require("../../gameplay/validate/index.js");
+const { newAiGame, getUserGameData, getFriends, startGauntlet, saveLanguage, saveTheme } = require("../../gameplay/validate/index.js");
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
-const { reasonLine } = require("../utils/resultReasons.js"); // A finished game's reason as the result screen says it
+const { resultWord, reasonTail } = require("../utils/gameText.js"); // A finished game's result & reason, as the profile words them
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Unlimited's page
 const { readRangeParam } = require("../../gameplay/puzzle/gauntlet.js"); // Difficulty's "1400-1600" back to its min
@@ -34,7 +34,7 @@ const { watchGames } = require("../../socket/index.js");
 const { timeLeftText } = require("../utils/timeLeft.js"); // A time limit's time left on your games
 const {
 	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, showNewGame, loadLevels, botLevels, botName, colorText,
-	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn,
+	startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn, holdPageHeight, fetchOpenGame, markOpenGame,
 } = require("../utils/index.js");
 const { waitingCounts, renderWaiting } = require("./waiting.js"); // "3 waiting on you", the link to /friends
 const { startNotifyPrompt } = require("./notifyPrompt.js"); // "Notify me when it's my turn" (#122)
@@ -42,8 +42,8 @@ const { startOnline, showOnlineBox, searchLinkedClock } = require("./online.js")
 const { renderOpenGames } = require("./openGames.js"); // Open games: each game's board, who & whose move
 const { drawBoardPicture } = require("../utils/boardPicture.js"); // The board picture Play the AI draws, for each open game
 
-export const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
-export const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
+const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
+const USER_URL = "/api/user"; // server/routes/api/userRoutes.js
 const RECENT_SHOWN = 5; // Recent games shown before "All recent games"
 
 const signedInAs = document.getElementById("signedInAs"); // "Signed in as email"
@@ -74,10 +74,9 @@ const puzzleThemeSelect = document.getElementById("puzzleTheme");
 const puzzleUnlimited = document.getElementById("puzzleUnlimited"); // Unlimited: /puzzles on the picked range & theme, nothing recorded
 const puzzleNote = document.getElementById("puzzleNote"); // Why a gauntlet didn't start
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // Starts checking the session now instead of after the page loads
+const { auth, sessionCheck } = startSession(); // Starts checking the session now instead of after the page loads
 
-export let PLAYER_ID;
+let PLAYER_ID;
 let CURRENT_GAME_ID = null; // The player's open AI game (one at a time)
 let confirmNewGame = false; // New game needs a second press while an AI game is open, it forfeits that one
 let homeDrawing = Promise.resolve(); // One redraw at a time (refreshHome)
@@ -112,7 +111,7 @@ startHome();
 async function startHome() {
 	const sessionUser = await sessionCheck;
 	if (!sessionUser) { return auth.login(); } // The server only sends Home to signed in players, this catches a session that ended since
-	PLAYER_ID = sessionUser.userId.split("auth0|")[1];
+	PLAYER_ID = playerIdOf(sessionUser);
 	const name = sessionUser.username || sessionUser.screenname; // The server sends a player without a username to /settings first
 	if (name) { setWelcome(name); }
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
@@ -146,7 +145,7 @@ async function useSettings(levelsLoaded, homeDrawn) {
  * @description Redraws Home from the server, one redraw at a time (the socket can send a few in a row)
  * @param  {[boolean]} firstLoad [true also loads the AI game, it only changes from this page]
  */
-export function refreshHome(firstLoad) {
+function refreshHome(firstLoad) {
 	homeDrawing = homeDrawing.then(() => drawHome(firstLoad)).catch((err) => console.log(err));
 	return homeDrawing;
 }
@@ -163,11 +162,11 @@ async function drawHome(firstLoad) {
 		botLevels(CHESS_URL),
 	]);
 	if (firstLoad) { SETTINGS = gameData?.settings || null; } // Only on load, a redraw doesn't undo a pick
-	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, saveLanguage); syncTheme(gameData.settings.theme, saveTheme); } // The account's language (emails & push) & theme agree with this device's
+	if (firstLoad && gameData?.settings) { syncLanguage(gameData.settings.language, (code) => saveLanguage(USER_URL, code)); syncTheme(gameData.settings.theme, (id) => saveTheme(USER_URL, id)); } // The account's language (emails & push) & theme agree with this device's
 	const releaseHeight = holdPageHeight(); // The page doesn't get shorter while it's redrawn, so the scroll stays put
 	try {
 		showRating(gameData?.rating); // A finished friend game redraws Home (socket "games"), so the new rating shows
-		const friendGame = await openGame(gameData?.friend_game_id); // Play online's forfeit warning names it
+		const friendGame = await fetchOpenGame(CHESS_URL, gameData?.friend_game_id, PLAYER_ID); // Play online's forfeit warning names it
 		const currentGame = (firstLoad && gameData?.ai_game_id) ? loadCurrentGame(gameData.ai_game_id) : null;
 		const gamesDrawn = listGames(gameData, levels); // Its boards, drawn alongside the rest
 		listFinishedGames(gameData, levels);
@@ -176,35 +175,6 @@ async function drawHome(firstLoad) {
 		await gamesDrawn;
 		await currentGame; // Home is drawn once it's in too (showPageWhenDrawn)
 	} finally { releaseHeight(); }
-}
-
-/**
- * @description Saves the account's language, the one its emails & push are written in (syncLanguage calls it)
- * @param  {[string]} code ["en" | "es"]
- * @return {[object]} response [a promise of PUT /api/user/settings/language's answer]
- */
-function saveLanguage(code) {
-	return request(`${USER_URL}/settings/language`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: code }) });
-}
-
-/**
- * @description Saves the account's theme, so a new device opens in it (syncTheme calls it)
- * @param  {[string]} id [a theme id listed in THEMES]
- * @return {[object]} response [a promise of PUT /api/user/settings/theme's answer]
- */
-function saveTheme(id) {
-	return request(`${USER_URL}/settings/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: id }) });
-}
-
-/**
- * @description Keeps the page at least as tall as it is now until the returned function is called. A redraw swaps boxes & lists
- * part by part (some wait on the server or a board picture), & a page that got shorter for a moment moved the scroll
- * @return {[function]} release [puts the page's height back to its CSS (body min-height 100dvh)]
- */
-function holdPageHeight() {
-	const body = document.body;
-	body.style.minHeight = `${body.offsetHeight}px`;
-	return function () { body.style.removeProperty("min-height"); };
 }
 
 /**
@@ -254,18 +224,6 @@ async function handlePuzzleStart(e) {
  */
 function showUnlimitedHref() {
 	puzzleUnlimited.href = puzzlesHref({ mode: "unlimited", range: puzzleRangeSelect.value, theme: puzzleThemeSelect.value });
-}
-
-/**
- * @description GET a game, only if it's still going
- * @param  {[string]} gameId [ai_game_id or friend_game_id from the server]
- * @return {[object]} game [GET /api/chess/game/:gameId response, null when there's no id or it ended since]
- */
-async function openGame(gameId) {
-	if (!gameId) { return null; }
-	const game = await validate(CHESS_URL, gameId, PLAYER_ID, false, false, false);
-	if (game?.status != 200 || game.state != "OPEN") { return null; }
-	return game;
 }
 
 
@@ -320,7 +278,7 @@ function listFinishedGames(gameData, levels) {
 		// Step through it. A card game opens on its final board, the replay doesn't know the cards
 		gameLink.href = game.mode === "cards" ? `/play/${encodeURIComponent(game.game_id)}` : `/replay/${encodeURIComponent(game.game_id)}`;
 		gameLink.innerHTML = `<span class="label"></span><span class="spec gameInfo"></span>`;
-		gameLink.querySelector(".label").innerText = game.reason == "abort" ? t("Aborted") : game.winner == "draw" ? t("Draw", {}, "result") : game.winner == game.player_color ? t("Won") : t("Lost");
+		gameLink.querySelector(".label").innerText = resultWord(game);
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
@@ -370,9 +328,7 @@ function toggleRecentGames() {
  * @return {[string]} text [" // ..." or ""]
  */
 function reasonText(reason) {
-	if (reason == "abort") { return ""; } // THE LABEL ALREADY SAYS ABORTED
-	const text = reasonLine(reason) || (reason && t(reason, {}, "reason")); // A raw word too ("forfeit|reason" in home.json)
-	return text ? ` // ${text[0].toUpperCase()}${text.slice(1)}` : "";
+	return reasonTail(reason, " // ");
 }
 
 
@@ -385,11 +341,10 @@ function reasonText(reason) {
  * @param  {[string]} gameId [ai_game_id from the server]
  */
 async function loadCurrentGame(gameId) {
-	const game = await openGame(gameId);
+	const game = await fetchOpenGame(CHESS_URL, gameId, PLAYER_ID);
 	if (!game) { return; } // Ended since, Play AI stays as it is
 	CURRENT_GAME_ID = gameId;
-	optNewSoloBtn.innerText = t("New game");
-	optNewSoloBtn.classList.replace("btnCream", "btnLine");
+	markOpenGame(optNewSoloBtn);
 	if (game.mode === "cards") { soloNote.innerText = t("Your Chess Cards game is open. A new game here forfeits it."); return; }
 	await showCurrentGame(soloBox, game, `/play/${encodeURIComponent(gameId)}`);
 }

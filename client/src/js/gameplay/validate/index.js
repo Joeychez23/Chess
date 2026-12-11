@@ -2,46 +2,56 @@
 // CHESS
 /* ---------------------------------------------------------------- */
 /**
- * @description Conditionalize user request of GET Game, PUT move, or POST restart, validated by the chess routes on the
- * express server (server/controllers/chess/)
+ * @description Sends the player's move (PUT /game/:gameId): the chess routes on the express server (server/controllers/chess/) check & save it
  * @param  {[string]} gameUrl [chess api, "/api/chess"]
  * @param  {[string]} gameId [game id]
  * @param  {[object]} _id [player id, the server plays as the signed in session instead]
- * @param  {[object]} move [move array]
+ * @param  {[object]} move [move array, [from, to]]
  * @param  {[string]} promotion [promotion piece]
- * @param  {[string]} restart ['b' = a new game with the player white & the AI black (gameplay's fallback for a guest's
- * first game), Home, the guest page & the play page use newAiGame]
  * @return {[object]} response.json() = backend server response object of request data
  */
-export async function validate(gameUrl, gameId, _id, move, promotion, restart) {
-	if (restart == 'b') { // Restart the game (POST /game overwrites game_id with a new board)
-		const options = {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				game_id: gameId,
-				player_id_1: _id,
-				player_id_2: "CHESS_AI",
-			})
-		};
-		return request(`${gameUrl}/game`, options);
-	} else if (move) { // A move (PUT /game/:gameId)
-		const options = {
-			method: "PUT",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				move,
-				promotion
-			})
-		};
-		return request(`${gameUrl}/game/${encodeURIComponent(gameId)}`, options);
-	} else { // Get the game (GET /game/:gameId)
-		const options = {
-			method: "GET"
-		};
-		return request(`${gameUrl}/game/${encodeURIComponent(gameId)}?player_id=${encodeURIComponent(_id)}`, options);
-	}
+export async function validate(gameUrl, gameId, _id, move, promotion) {
+	const options = {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			move,
+			promotion
+		})
+	};
+	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}`, options);
+}
 
+/**
+ * @description Gets a game (GET /game/:gameId)
+ * @param  {[string]} gameUrl [chess api, "/api/chess"]
+ * @param  {[string]} gameId [game id]
+ * @param  {[string]} playerId [player id, a guest's is their game id]
+ * @return {[object]} response.json() = the game, undefined when there was no answer
+ */
+export async function getGame(gameUrl, gameId, playerId) {
+	return request(`${gameUrl}/game/${encodeURIComponent(gameId)}?player_id=${encodeURIComponent(playerId)}`, { method: "GET" });
+}
+
+/**
+ * @description A new game with the player white & the AI black (POST /game overwrites game_id with a new board): gameplay's fallback for a
+ * guest's first game. Home, the guest page & the play page use newAiGame
+ * @param  {[string]} gameUrl [chess api, "/api/chess"]
+ * @param  {[string]} gameId [the guest's game id]
+ * @param  {[string]} playerId [the guest's player id]
+ * @return {[object]} response.json() = the new game
+ */
+export async function newGuestAiGame(gameUrl, gameId, playerId) {
+	const options = {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			game_id: gameId,
+			player_id_1: playerId,
+			player_id_2: "CHESS_AI",
+		})
+	};
+	return request(`${gameUrl}/game`, options);
 }
 
 /**
@@ -533,6 +543,36 @@ export async function saveUsername(userUrl, username) {
 }
 
 /**
+ * @description Saves one account setting on its own route (PUT /api/user/settings/<name>): status display, chat, a notify switch,
+ * the language or the theme. Not async, like the page copies it replaced: the caller gets request()'s own promise
+ * @param  {[string]} url [the setting's route, e.g. "/api/user/settings/chat"]
+ * @param  {[object]} body [only that setting, e.g. { chat: "quick" }]
+ * @return {[object]} response [a promise of { status, settings?, message }, undefined when there was no answer]
+ */
+export function saveUserSetting(url, body) {
+	return request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/**
+ * @description Saves the account's language, the one its emails & push are written in (PUT /api/user/settings/language), syncLanguage calls it
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @param  {[string]} code ["en" | "es"]
+ */
+export function saveLanguage(userUrl, code) {
+	return saveUserSetting(`${userUrl}/settings/language`, { language: code });
+}
+
+/**
+ * @description Saves the account's theme, so a new device opens in it (PUT /api/user/settings/theme), only that field
+ * @param  {[string]} userUrl [user api, "/api/user"]
+ * @param  {[string]} theme [a theme id listed in THEMES]
+ * @return {[object]} response [a promise of { status, theme, message }, undefined when there was no answer]
+ */
+export function saveTheme(userUrl, theme) {
+	return saveUserSetting(`${userUrl}/settings/theme`, { theme });
+}
+
+/**
  * @description The usernames starting with what was typed (GET /api/user/search), names only
  * @param  {[string]} userUrl [user api, "/api/user"]
  * @param  {[string]} prefix [what was typed]
@@ -597,6 +637,15 @@ export async function deleteUserData(userUrl) {
 		method: "DELETE"
 	};
 	return request(userUrl, options);
+}
+
+/**
+ * @description The newest chat reports for the admins' Reports page (GET /api/admin/reports)
+ * @param  {[string]} adminUrl [admin api, "/api/admin"]
+ * @return {[object]} response [{ status: 200, reports } | { status: 403 } no longer an admin]
+ */
+export function getReports(adminUrl) {
+	return request(`${adminUrl}/reports`, { method: "GET" });
 }
 
 /**

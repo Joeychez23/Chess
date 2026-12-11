@@ -10,18 +10,18 @@ const { legalActions, applyAction, playerView, playerEvents } = require("../../.
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const { register, CARDS, CURSE_KEYS } = require("../../../../cards-engine/cards/index.js");
-const { fresh, game, ofType, at, curse, moveCard, blind, seg3, place } = require("../../helpers/curses.js");
+const { fresh, onBoard, ofType, at, curse, moveCard, blind, registerLaterCurses, placePassive } = require("../../helpers/curses.js");
 
 // WITHOUT THE KING CARD NO CARD MOVES THE HOLDER'S KING FOR THEM (ESCAPE ARTIST ALONE STILL MAY); BOUNTY'S CAP WITH AN ENTERED MIRAGE
 describe("Hollow Crown: no card moves the king without the King card", () => {
 	const ACTIVES = ["all-or-nothing", "cleanse", "conscription", "double-time", "fog-of-war", "foresight", "heavy-cavalry", "heretical-subjection", "hexcraft", "insidious-nullification",
 		"last-stand", "mulligan", "opposing-finality", "pickpocket", "stronghold", "swap", "trapdoor"];
 	before(() => {
-		seg3();
+		registerLaterCurses();
 		for (const k of ACTIVES) register(require("../../../../cards-engine/cards/active/" + k + ".js"));
 		for (const k of ["retaliation", "unbroken-line", "bounty"]) register(require("../../../../cards-engine/cards/passive/" + k + ".js"));
 	});
-	const gone = (fen) => { const s = game(fen); Object.assign(s.players.w, { moves: [], actives: [], passive: null, king: false }); curse(s, "w", "hollow-crown"); return s; };
+	const gone = (fen) => { const s = onBoard(fen); Object.assign(s.players.w, { moves: [], actives: [], passive: null, king: false }); curse(s, "w", "hollow-crown"); return s; };
 	const kingAt = (s, color) => s.board.sq.findIndex((q) => q && q.c === color && q.t === "k");
 	const kingActs = (s) => legalActions(s, "w").filter((a) => a.type === "move" && a.from === "e1");
 
@@ -46,7 +46,7 @@ describe("Hollow Crown: no card moves the king without the King card", () => {
 	});
 
 	test("Retaliation offers no king recapture; another piece's stays", () => {
-		const s = gone("3R3k/8/8/8/8/8/3n4/4K3 w - - 0 1"), r = place(s, "retaliation", "w");
+		const s = gone("3R3k/8/8/8/8/8/3n4/4K3 w - - 0 1"), r = placePassive(s, "retaliation", "w");
 		Object.assign(r, { target: at(s, "d2").id, open: true });
 		const caps = legalActions(s, "w").filter((a) => a.type === "move" && a.card === null).map((a) => a.from);
 		assert.deepEqual(caps, ["d8"]);
@@ -56,7 +56,7 @@ describe("Hollow Crown: no card moves the king without the King card", () => {
 
 	test("no castling, Unbroken Line or not; no king move in a Double Time turn", () => {
 		const s = gone("7k/8/8/8/8/8/8/4K2R w K - 0 1");
-		place(s, "unbroken-line", "w");
+		placePassive(s, "unbroken-line", "w");
 		assert.deepEqual(kingActs(s), []);
 		s.players.w.king = true;
 		assert.ok(kingActs(s).some((a) => a.to === "g1"));
@@ -128,13 +128,13 @@ describe("no duplicate curses", () => {
 
 	test("Hexcraft (both versions) and Bad Omen never give a curse the opponent holds; the legendary's two are different", () => {
 		for (let seed = 1; seed <= 60; seed++) {
-			const s = game("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), ctx = makeCtx(s), [held] = ctx.randomCurses(1);
+			const s = onBoard("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), ctx = makeCtx(s), [held] = ctx.randomCurses(1);
 			curse(s, "b", held);
 			CARDS["hexcraft-legendary"].play(ctx, "w");
 			const keys = s.players.b.curses.map((c) => c.key);
 			assert.equal(keys.length, 3, "seed " + seed);
 			assert.equal(new Set(keys).size, 3, keys.join());
-			const h = game("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), hctx = makeCtx(h);
+			const h = onBoard("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1", seed), hctx = makeCtx(h);
 			curse(h, "b", held);
 			CARDS.hexcraft.play(hctx, "w");
 			assert.ok(h.pending.options.length === 2 && h.pending.options[0] !== h.pending.options[1] && !h.pending.options.includes(held));
@@ -146,7 +146,7 @@ describe("no duplicate curses", () => {
 	});
 
 	test("a passable curse passed back to a player who already holds that curse is simply lost", () => {
-		const s = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+		const s = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
 		s.players.w.moves = [moveCard(s, "p")];
 		const m = curse(s, "w", "mirage", { piece: "p" }), theirs = curse(s, "b", "mirage", { piece: "p", waiting: true });
 		const r = applyAction(s, "w", { type: "move", card: s.players.w.moves[0].id, from: "e4", to: "d5" });

@@ -12,15 +12,16 @@ const { player, peek } = require("../../helpers/server.js");
 const E = require("../../../../cards-engine/index.js");
 const hand = require("../../../../cards-engine/hand.js");
 const { fromFen, sqIndex } = require("../../../../cards-engine/board.js");
+const { numberPieces } = require("../../helpers/cardsKit.js");
 const { call, stored, store, version, start, act, load, firstMove } = require("../../helpers/routes.js");
 
 /**
  * @description A stored card game on this FEN (pieces numbered in board order), White holding these move cards; returns { gameId, state }
  */
 async function position(fen, pieces, change = () => {}) {
-	const created = await start({ replace_current: true }), state = stored(created.game_id), n = { w: 1, b: 1 }; // A TEST MAY SET UP SEVERAL: me HAS ONE OPEN AT A TIME
+	const created = await start({ replace_current: true }), state = stored(created.game_id); // A TEST MAY SET UP SEVERAL: me HAS ONE OPEN AT A TIME
 	state.board = fromFen(fen);
-	state.board.sq.forEach((q) => { if (q) q.id = q.c + n[q.c]++; });
+	numberPieces(state);
 	Object.assign(state.players.w, { moves: pieces.map((piece) => hand.newCard(state, "move", { piece })), actives: [], passive: null });
 	Object.assign(state.players.b, { actives: [], passive: null, curses: [] }); // NO CARD GUY CARD ANSWERS A CHECK
 	change(state);

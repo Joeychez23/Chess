@@ -11,15 +11,8 @@ const { sqIndex } = require("../../../../cards-engine/board.js");
 const { inCheck } = require("../../../../cards-engine/rules.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
-const { register, reset } = require("../../../../cards-engine/cards/index.js");
-const { fresh, game, card, play, types } = require("../../helpers/turn.js");
-
-reset(); // THE ENGINE ENTRY REGISTERS EVERY CARD: THESE TESTS DRAW FROM ONLY THE CARDS THEY REGISTER
-
-// TEST-ONLY CARDS: AN ACTIVE (PLAYABLE ONLY WHILE activeOn; ITS PLAY RUNS onPlay, ELSE DOES NOTHING) AND A PASSIVE
-let activeOn = false, onPlay = null;
-register({ key: "test-active", kind: "active", name: "Test Active", rarity: "common", text: "", targets: () => (activeOn ? [null] : []), play: (ctx, player, target) => onPlay && onPlay(ctx, player, target) });
-register({ key: "test-passive", kind: "passive", name: "Test Passive", rarity: "common", text: "" });
+const { register } = require("../../../../cards-engine/cards/index.js");
+const { fresh, onBoard, card, withActive, playFirst, types } = require("../../helpers/turn.js");
 
 test("opening hand", () => {
 	const s = fresh();
@@ -47,7 +40,7 @@ test("newGame shuffles each colour's piece ids with the game rng", () => {
 });
 
 test("move cards only name piece types the player still has, weighted by count on an empty hand", () => {
-	const s = game("4k3/8/8/8/8/8/PPPPPPPP/3QK3 w - - 0 1"), ctx = makeCtx(s), n = 10000;
+	const s = onBoard("4k3/8/8/8/8/8/PPPPPPPP/3QK3 w - - 0 1"), ctx = makeCtx(s), n = 10000;
 	let pawns = 0;
 	for (let i = 0; i < n; i++) {
 		s.players.w.moves = []; // AN EMPTY HAND AT EACH DRAW: A HELD TYPE IS DRAWN LESS OFTEN (cards-draws.test.js)
@@ -56,7 +49,7 @@ test("move cards only name piece types the player still has, weighted by count o
 		if (c.piece === "p") pawns++;
 	}
 	assert.ok(Math.abs(pawns / n - 6 / 8) < 0.03, String(pawns / n)); // THE QUEEN COUNTS DOUBLE & PAWNS COUNT AS 6 AT MOST (USER RULINGS 2026-11-22): 6 IN 8
-	const bare = game("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+	const bare = onBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
 	assert.equal(hand.drawMove(makeCtx(bare), "w"), null);
 });
 
@@ -76,7 +69,7 @@ test("a move card moves only its piece type, and is spent", () => {
 });
 
 test("a Hexed piece can't be moved by a card", () => {
-	const s = game("4k3/8/8/8/8/8/8/1N2K3 w - - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/1N2K3 w - - 0 1");
 	s.players.w.moves = [card("m", "t1")];
 	assert.ok(legalActions(s, "w").some((a) => a.card === "t1"));
 	s.statuses[s.board.sq[sqIndex("b1")].id] = [{ s: "hexed", left: 2, by: "b" }];
@@ -104,7 +97,7 @@ test("a free discard of 2 move cards, one after the other, draws 1 back at once;
 	assert.deepEqual([state.board.turn, state.ply, state.discarded], ["w", 0, { player: "w", kind: "move", n: 2 }]);
 	assert.ok(!legalActions(state, "w").some((x) => x.type === "discard"));
 	assert.ok(legalActions(state, "w").some((x) => x.type === "move"));
-	const after = play(state, "w", "move");
+	const after = playFirst(state, "w", "move");
 	assert.equal(after.discarded, null);
 	assert.equal(after.players.w.moves.length, 5); // THE NORMAL END-OF-TURN REFILL
 	assert.ok(legalActions(after, "b").some((x) => x.type === "discard")); // BLACK'S OWN, ON BLACK'S TURN
@@ -117,7 +110,7 @@ test("a free discard of the active gives nothing back until this turn's refill",
 	assert.deepEqual(state.players.w.actives, []);
 	assert.equal(state.players.w.moves.length, 5);
 	assert.equal(state.board.turn, "w");
-	const after = play(state, "w", "move");
+	const after = playFirst(state, "w", "move");
 	assert.equal(after.players.w.actives.length, 1);
 	assert.notEqual(after.players.w.actives[0].id, id);
 });
@@ -135,9 +128,8 @@ test("no skip count: no player carries one", () => {
 });
 
 test("a free discard that leaves no card action: the automatic redraw at once, then stalemate", () => {
-	activeOn = true;
-	try {
-		const s = game("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES
+	withActive(() => {
+		const s = onBoard("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES
 		for (const sq of ["a2", "b2", "b1"]) s.statuses[s.board.sq[sqIndex(sq)].id] = [{ s: "hexed", left: 2, by: "b" }];
 		s.players.w.moves = [card("p", "t1"), card("m", "t2")];
 		assert.deepEqual(types(s, "w"), ["active", "discard"]);
@@ -146,7 +138,7 @@ test("a free discard that leaves no card action: the automatic redraw at once, t
 		assert.equal(kinds[0], "discard");
 		assert.ok(kinds.indexOf("redraw") > 0 && kinds.indexOf("redraw") < kinds.indexOf("game-over"));
 		assert.deepEqual(state.result, { winner: null, reason: "stalemate" });
-	} finally { activeOn = false; }
+	});
 });
 
 /* ---------------------------------------------------------------- */
@@ -157,7 +149,7 @@ const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
  * @description The piece types White draws back for the free discard of move card b with a remembered, on fen, over 60 seeds (undefined when no card was drawn).
  */
 const drawBacks = (fen, a, b, curses = []) => new Set(Array.from({ length: 60 }, (_, seed) => {
-	const s = game(fen, seed + 1);
+	const s = onBoard(fen, seed + 1);
 	Object.assign(s.players.w, { moves: [b].filter((c) => !curses.includes(c)), curses, actives: [], passive: null, kept: a }); // a WENT ON AN EARLIER TURN AND IS REMEMBERED (ONE CARD AT A TIME); b IS ITS PAIR
 	const { events } = applyAction(s, "w", { type: "discard", cards: [b.id] });
 	assert.equal(events[0].type, "discard");
@@ -254,7 +246,7 @@ test("the passive reroll is listed last among the free discards, only with a pas
 }));
 
 test("no passive reroll in check, after the turn's free discard, or in a two-move turn; after Mulligan yes", () => withPassives(() => {
-	const checked = holding(game("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"));
+	const checked = holding(onBoard("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"));
 	assert.ok(inCheck(checked, "w"));
 	assert.equal(rerolls(checked).length, 0);
 	const used = holding(fresh());
@@ -330,11 +322,11 @@ test("drawMove: a queen on the board counts double, and pawns count as 6 at most
 	}
 	assert.ok(Math.abs(queens / n - 2 / 14) < 0.02, `a Queen card ${(queens / n * 100).toFixed(1)}% of draws, 14.3% expected`);
 	assert.ok(Math.abs(pawns / n - 6 / 14) < 0.02, `a Pawn card ${(pawns / n * 100).toFixed(1)}% of draws, 42.9% expected`);
-	const few = makeCtx(game("4k3/8/8/8/8/8/PPPP4/3QK3 w - - 0 1"));
+	const few = makeCtx(onBoard("4k3/8/8/8/8/8/PPPP4/3QK3 w - - 0 1"));
 	let low = 0;
 	for (let i = 0; i < n; i++) { few.state.players.w.moves = []; if (hand.drawMove(few, "w").piece === "p") { low++; } }
 	assert.ok(Math.abs(low / n - 4 / 6) < 0.03, `4 pawns left count as 4: ${(low / n * 100).toFixed(1)}%, 66.7% expected`);
-	const none = makeCtx(game("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1"));
+	const none = makeCtx(onBoard("4k3/8/8/8/8/8/PPPP4/4K3 w - - 0 1"));
 	assert.equal(hand.drawMove(none, "w").piece, "p"); // NO QUEEN: NOTHING CHANGES
 });
 
@@ -345,7 +337,7 @@ test("drawMove: a queen on the board counts double, and pawns count as 6 at most
  * @description The share of each move-card type in n draws for White on fen (the hand emptied before each, so every draw lands).
  */
 const drawShares = (fen, n = 8000) => {
-	const ctx = makeCtx(game(fen, 7)), got = {};
+	const ctx = makeCtx(onBoard(fen, 7)), got = {};
 	for (let i = 0; i < n; i++) {
 		ctx.state.players.w.moves = [];
 		const t = hand.drawMove(ctx, "w").piece;
@@ -368,7 +360,7 @@ test("drawMove: the Knight / Bishop card with only bishops left, with only knigh
 });
 
 test("the Knight / Bishop card moves a knight and a bishop and nothing else; the move spends it", () => {
-	const s = game("4k3/8/8/8/8/8/8/RNBQK3 w - - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/RNBQK3 w - - 0 1");
 	s.players.w.moves = [card("m", "t1")];
 	const moves = legalActions(s, "w").filter((a) => a.type === "move" && a.card === "t1");
 	assert.deepEqual([...new Set(moves.map((a) => a.from))].sort(), ["b1", "c1"]);

@@ -5,28 +5,30 @@
  */
 
 require("../helpers/env.js");
-const { test, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const service = require("../helpers/service.js");
 const fakeDynamo = require("../helpers/fakeDynamo.js");
-fakeDynamo.install();
 const { EXPLORER_TTL, loadExplorer } = require("../../db/db.explorer.js");
-const { getExplorer, putExplorer } = require("../../controllers/explorerController.js");
-const { getGame } = require("../../controllers/game/index.js");
 
-beforeEach(() => { fakeDynamo.reset(); });
+service.useService();
 
 const KEY = `explorer-${"a".repeat(64)}`;
 const DATA = { white: 10, draws: 5, black: 3, moves: [{ san: "e4", white: 6, draws: 2, black: 1 }] };
 
-// The controller called the way express calls it, the status set like index.js's res.json
-async function call(controller, key, { body, player } = {}) {
-	const res = {
-		http: 200,
-		status(code) { this.http = code; return this; },
-		json(answer) { if (Number.isInteger(answer?.status)) { this.http = answer.status; } this.body = answer; return this; },
-	};
-	await controller({ method: "GET", baseUrl: "/explorer", path: `/${key}`, params: { key, gameId: key }, query: {}, body, player }, res);
-	return res;
+// The routes, called through the running service as the chess server calls them
+const getExplorer = (key) => ["GET", `/explorer/${key}`];
+const putExplorer = (key) => ["PUT", `/explorer/${key}`];
+const getGame = (key) => ["GET", `/games/${key}`];
+
+/**
+ * @description Calls a route for a key, as a player when one is given ({ id })
+ * @return {[object]} res [{ http: the HTTP status, body: the JSON answer }]
+ */
+async function call(route, key, { body, player } = {}) {
+	const [method, path] = route(key);
+	const { http, ...answer } = await service.call(method, path, { body, as: player && service.player(player.id) });
+	return { http, body: answer };
 }
 
 test("a saved answer loads back", async () => {

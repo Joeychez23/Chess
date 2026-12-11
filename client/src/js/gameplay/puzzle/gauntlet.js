@@ -15,6 +15,11 @@ const DEFAULT_MIN = 1400;
 const DEFAULT_LENGTH = 10;
 const KEEP_DAYS = 21; // AN UNSAVED CARD EXPIRES THIS LONG AFTER IT'S FINISHED
 const DAY = 24 * 60 * 60 * 1000;
+const THEMES = [ // LICHESS'S NAMES & THEIR LABELS, IN THE ORDER OF THE THEME LIST
+	["mateIn1", "Mate in 1"], ["mateIn2", "Mate in 2"], ["mateIn3", "Mate in 3"], ["fork", "Fork"], ["pin", "Pin"], ["skewer", "Skewer"],
+	["discoveredAttack", "Discovered attack"], ["sacrifice", "Sacrifice"], ["hangingPiece", "Hanging piece"], ["opening", "Opening"],
+	["middlegame", "Middlegame"], ["endgame", "Endgame"],
+];
 
 /* ---------------------------------------------------------------- */
 // Ranges
@@ -62,7 +67,6 @@ function readRangeParam(text) {
  * @return {[string]} line ["Fork · 1400-1600", "Any theme · Under 800"]
  */
 function cardLine(card, t) {
-	const { THEMES } = require("./themes.js"); // REQUIRED HERE: themes.js REQUIRES THIS FILE FOR ITS RANGES
 	const theme = THEMES.find(([name]) => name === card.theme);
 	return `${theme ? t(theme[1]) : t("Any theme")} · ${rangeLabel(card.min, t)}`;
 }
@@ -113,4 +117,4 @@ function practiceAnswer(solution, ply, move) {
 	return { status: 200, correct: true, reply: solution[ply + 1] ?? null, done: ply + 1 >= solution.length };
 }
 
-module.exports = { RANGE_MINS, LENGTHS, DEFAULT_MIN, DEFAULT_LENGTH, rangeLabel, rangeParam, readRangeParam, cardLine, boxWord, daysLeft, forfeitedAt, practiceAnswer };
+module.exports = { RANGE_MINS, LENGTHS, DEFAULT_MIN, DEFAULT_LENGTH, THEMES, rangeLabel, rangeParam, readRangeParam, cardLine, boxWord, daysLeft, forfeitedAt, practiceAnswer };

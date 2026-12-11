@@ -1,0 +1,502 @@
+* { /* ORTICA READS (DESIGN.md): AN ELEMENT WITHOUT ITS OWN FONT TAKES THE BODY FACE */
+	font-family: var(--font-label);
+	padding: 0;
+	margin: 0;
+}
+
+html {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100vh;
+	height: 100dvh; /* MOBILE: VISIBLE HEIGHT, EXCLUDES BROWSER TOOLBARS */
+}
+body {
+	display: flex;
+	height: 100vh;
+	height: 100dvh;
+	width: 100vw;
+	margin: 0;
+	padding: 0;
+	justify-content: center;
+	align-items: center;
+	overflow: hidden;
+	overscroll-behavior: none; /* MOBILE: NO PULL TO REFRESH / RUBBER BANDING */
+	/* background-color: #220B00; */
+	background-color: var(--baize);
+	-webkit-tap-highlight-color: transparent;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+button {
+	touch-action: manipulation; /* MOBILE: NO DOUBLE TAP ZOOM DELAY ON BUTTONS */
+}
+
+
+#main {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 100vh;
+	height: 100dvh;
+	width: 100vw;
+}
+
+#main canvas {
+	display: block;
+	padding: 0;
+	touch-action: none; /* MOBILE: TOUCHES ON THE BOARD ARE HANDLED AS GAME INPUT, NOT SCROLL / ZOOM */
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* ---------------------------------------------------------------- */
+/* Message Area (gameplay/status/index.js) */
+/* ---------------------------------------------------------------- */
+
+#gameStatus { /* TOP LEFT, RIGHT OF THE MENU BUTTON. OVER THE OPEN MENU (22) SO IT STILL SAYS WHO OFFERS. CLICKS GO THROUGH TO THE BOARD */
+	position: fixed;
+	z-index: 25;
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 14px);
+	left: calc(env(safe-area-inset-left, 0px) + 64px);
+	max-width: calc(100vw - 80px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); /* A SIDE NOTCH DOESN'T PUSH IT PAST THE RIGHT EDGE */
+	padding: 10px 14px;
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+	pointer-events: none;
+}
+
+body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TOP RIGHT, THE MESSAGE STOPS SHORT OF IT */
+	max-width: calc(100vw - 438px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 640px) {
+	body:has(#moveBox:not([hidden])) #gameStatus { /* NO ROOM NEXT TO IT, THE MESSAGE GOES UNDER IT */
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 76px);
+		left: calc(env(safe-area-inset-left, 0px) + 16px); /* UNDER THE MENU BUTTON TOO */
+		max-width: calc(100vw - 64px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+	}
+}
+
+#drawPrompt, #takebackPrompt { /* THE OPPONENT'S DRAW OFFER & TAKEBACK REQUEST, UNDER THE MESSAGE AREA THAT SAYS WHO. OVER THE OPEN MENU: STILL ANSWERABLE */
+	position: fixed;
+	z-index: 25;
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 64px);
+	left: calc(env(safe-area-inset-left, 0px) + 16px);
+	display: flex;
+	gap: 8px;
+}
+
+#drawPrompt:not([hidden]) ~ #takebackPrompt { /* BOTH STANDING: ONE ROW EACH */
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 116px);
+}
+
+#cardPrompt { /* CHESS CARDS: A CARD'S CHOICE OR CONFIRM (gameplay/cards/flow.js), CENTRED UNDER THE MESSAGE AREA, ITS BORDER THE ASKING CARD'S RARITY COLOUR */
+	position: fixed;
+	z-index: 25; /* OVER THE OPEN MENU, LIKE THE OFFERS */
+	top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 64px);
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	width: max-content;
+	max-width: calc(100vw - 32px);
+	box-sizing: border-box;
+	padding: 10px 12px;
+	border: 3px solid #C9A227;
+	border-radius: var(--r);
+	background-color: rgba(28, 20, 14, 0.92);
+}
+
+#cardPrompt p {
+	width: 100%;
+	margin: 0;
+	text-align: center;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 15px;
+}
+
+#drawPrompt[hidden], #takebackPrompt[hidden], #cardPrompt[hidden] {
+	display: none;
+}
+
+#drawPrompt button, #takebackPrompt button, #cardPrompt button { /* KEYS, STILL FLOATING OVER THE BOARD. 44PX: THE ROWS' TOPS ABOVE ARE 52PX APART */
+	min-height: 44px;
+	padding: 8px 16px 11px;
+	border: none;
+	border-radius: var(--r);
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 650;
+	cursor: pointer;
+	box-shadow: var(--key-edge), inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+#drawPrompt button:active, #takebackPrompt button:active, #cardPrompt button:active {
+	box-shadow: var(--key-edge-down), inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#drawPrompt button:active, #takebackPrompt button:active, #cardPrompt button:active {
+		transform: translateY(2px);
+	}
+}
+
+#drawPrompt button:focus-visible, #takebackPrompt button:focus-visible, #cardPrompt button:focus-visible {
+	outline: 2px solid var(--maple);
+	outline-offset: 2px;
+}
+
+body:has(#board3D) #cardPrompt[data-plaques] button { /* CHESS CARDS ON 3D: THE TABLE'S BRASS PLAQUES ARE THESE BUTTONS (flow.js showPrompt). KEPT FOR THE KEYS & SCREEN READERS, NOT display: none. BACK ON 2D THEY SHOW AGAIN */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	min-height: 0;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+	body:has(#moveBox:not([hidden])) #drawPrompt, body:has(#moveBox:not([hidden])) #takebackPrompt { /* THE MESSAGE AREA MOVED UNDER THE OPEN MOVE BOX, THESE STAY UNDER IT */
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 126px);
+	}
+
+	body:has(#moveBox:not([hidden])) #drawPrompt:not([hidden]) ~ #takebackPrompt {
+		top: calc(env(safe-area-inset-top, 0px) + var(--bar-top, 0px) + 178px);
+	}
+}
+
+#gameInfo { /* THE OPENING & FRIEND GAMES' "vs Bob", BOTTOM LEFT, UNDER THE MENU. CLICKS GO THROUGH TO THE BOARD */
+	position: fixed;
+	z-index: 18;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + var(--replay-bar-height) + 14px); /* ABOVE THE REPLAY BAR & THE PHONE'S TAB BAR */
+	left: calc(env(safe-area-inset-left, 0px) + 16px);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	max-width: calc(100vw - 32px);
+	pointer-events: none;
+}
+
+#openingDisplay,
+#opponentDisplay,
+#watcherDisplay {
+	margin: 0;
+	padding: 6px 10px;
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+}
+
+#openingDisplay[hidden],
+#opponentDisplay[hidden],
+#watcherDisplay[hidden] {
+	display: none;
+}
+
+#botDisplay { /* AI GAMES: THE BOT'S AVATAR & NAME, ITS LINE SHOWS INSIDE THE TAG (gameplay/bots/say.js). ONE FIXED SIZE, TALKING OR NOT, SO THE MOVE PANEL CAN STOP ABOVE IT */
+	--bot-row: 80px; /* THE TALKING TAG: 11px LABEL + 3 LINES OF 14px/1.3 + 8px PADDING */
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	align-items: flex-start;
+	height: var(--bot-row);
+	width: min(320px, calc(100vw - 32px));
+}
+
+#botTag {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	padding: 4px 10px 4px 4px;
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+}
+
+#botTag:has(#botLine:not(:empty)) { /* THE BOT TALKS: THE TAG TURNS MAPLE, GOLD ONLY AS ITS EDGE */
+	padding-right: 14px;
+	background-color: var(--maple);
+	color: var(--walnut);
+	box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#botTag {
+		transition: background-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out; /* THE GOLD RING FADES WITH THE COLOURS */
+	}
+}
+
+#botAvatar,
+#botInitial {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+#botInitial { /* NO AVATAR ON S3: THE NAME'S FIRST LETTER */
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background-color: var(--maple);
+	color: var(--walnut);
+	font-weight: bold;
+}
+
+#botTag:has(#botLine:not(:empty)) #botInitial { /* INVERTED, OR IT VANISHES INTO THE MAPLE TAG */
+	background-color: var(--walnut);
+	color: var(--maple);
+}
+
+#botTag * { /* style.css's * SETS THE LABEL FACE ON EVERY ELEMENT, SO THE TAG'S SPANS SET IT TOO */
+	font-family: var(--font-label);
+}
+
+#botWords {
+	display: flex;
+	flex-direction: column;
+	min-width: 0; /* LETS THE LINE WRAP INSIDE THE ROW'S WIDTH */
+	line-height: 1.3;
+}
+
+#botTag:has(#botLine:not(:empty)) #botName { /* THE NAME SHRINKS TO A LABEL ABOVE THE LINE, SENTENCE CASE */
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--walnut-3);
+}
+
+#botName { /* ONE LINE, TALKING OR NOT: A LONG NAME CAN'T PUSH THE TAG PAST THE ROW */
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#botLine { /* 3 LINES AT MOST, SO THE TAG FITS THE ROW'S FIXED HEIGHT */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+	color: var(--walnut);
+	font-size: 14px;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+#botDisplay[hidden],
+#botLine:empty,
+#botAvatar[hidden],
+#botInitial[hidden] {
+	display: none;
+}
+
+#resultAnnouncement, #monitorAnnouncement, #monitorFocus, #monitorStop { /* ONLY FOR SCREEN READERS, THE MENU'S TITLE & THE MONITOR'S GLASS SHOW WHAT THEY SAY (#monitorFocus HOLDS THE FOCUS WHILE ZOOMED, #monitorStop ON THE DESK). NOT display: none, THEY WOULDN'T READ IT */
+	position: fixed;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#monitorStop { /* A BUTTON: NO PADDING OR BORDER PAST ITS 1PX. ITS FOCUS IS THE BORDER ROUND THE MONITOR'S GLASS, NOT A RING HERE */
+	padding: 0;
+	border: 0;
+	outline: none;
+}
+
+#monitorStop[hidden] { /* OFF 3D, IN TV MODE & WITH REDUCED MOTION: NOT A STOP FOR TAB OR THE ARROWS */
+	display: none;
+}
+
+[data-on-monitor] { /* 3D: SHOWN ON THE ROOM'S MONITOR INSTEAD (gameplay/monitor/index.js). ITS OWN ATTRIBUTE, THE CODE THAT SETS hidden KEEPS ITS RULES */
+	display: none !important;
+}
+
+#moveDeadline { /* BOTTOM LEFT, CLICKS GO THROUGH TO THE BOARD */
+	position: fixed;
+	z-index: 21;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bar-bottom, 0px) + 14px); /* ABOVE THE PHONE'S TAB BAR */
+	left: calc(env(safe-area-inset-left, 0px) + 16px);
+	margin: 0;
+	padding: 6px 12px;
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	pointer-events: none;
+}
+
+#moveDeadline:empty {
+	display: none;
+}
+
+.clock { /* THE CHESS CLOCKS (gameplay/clock/index.js): 2D ABOVE & BELOW THE BOARD'S RIGHT EDGE, PLACED BY placeClocks. MONO IN A WELL: ITS TOP EDGE SUNK, THE BORDER STAYS THE RUNNING & LOW STATE */
+	position: fixed;
+	z-index: 21;
+	margin: 0;
+	padding: 6px 12px;
+	border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-mono);
+	font-size: 14px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2; /* THE NAME'S TOO */
+	min-width: 3em; /* EVERY TIME UNDER AN HOUR FITS ("0:00.0" IS 2.99EM), PAST IT THE BOX GROWS: ORTICA'S DIGITS ARE PROPORTIONAL, SO THE BOX KEEPS ITS WIDTH & THE TIME STARTS AT ITS LEFT, ONLY THE LAST DIGIT MOVES */
+	text-align: start;
+	box-shadow: var(--well-lip);
+	pointer-events: none;
+}
+
+.clockRunning { /* THE SIDE TO MOVE */
+	border-color: var(--maple);
+}
+
+.clock.clockLow { /* UNDER 10 SECONDS, THE TENTHS SAY IT WITHOUT THE COLOUR */
+	color: #ff8a70;
+	border-color: #ff8a70;
+}
+
+.clock3d { /* 3D: THE RIGHT SCREEN EDGE, STACKED AROUND THE MIDDLE */
+	right: calc(env(safe-area-inset-right, 0px) + 16px);
+}
+
+#clockTop.clock3d {
+	bottom: calc(50% + 4px);
+}
+
+#clockBottom.clock3d {
+	top: calc(50% + 4px);
+}
+
+.clockName { /* THE NAME & RATING BY EACH CLOCK (setClockNames): 2D AT THE BOARD'S LEFT EDGE, LEVEL WITH ITS CLOCK, PLACED BY placeClocks */
+	position: fixed;
+	z-index: 21;
+	margin: 0;
+	padding: 6px 0;
+	border: 1px solid transparent; /* THE CLOCK'S HEIGHT, SO THE TEXT LINES UP */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14px;
+	line-height: 1.2; /* THE CLOCK'S */
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.clockName:empty { /* NO NAME YET, OR AN UNRATED GAME */
+	display: none;
+}
+
+#clockTopName.clock3d {
+	bottom: calc(50% + 44px);
+}
+
+#clockBottomName.clock3d {
+	top: calc(50% + 44px);
+}
+
+#gameStatus:empty { /* NOT display: none, SCREEN READERS ONLY READ OUT A MESSAGE AREA THAT'S ALREADY THERE */
+	padding: 0;
+	border: 0;
+	box-shadow: none;
+	background: none;
+}
+
+/* ---------------------------------------------------------------- */
+/* Evaluation Bar (gameplay/analysis/index.js) */
+/* ---------------------------------------------------------------- */
+
+#evalBar { /* left, top & height COME FROM THE BOARD. UNDER THE MENU, CLICKS GO THROUGH */
+	position: fixed;
+	z-index: 17;
+	box-sizing: border-box;
+	width: 14px;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	pointer-events: none;
+}
+
+#evalBar[hidden] {
+	display: none;
+}
+
+#evalBarFill { /* WHITE'S SHARE, FROM WHITE'S SIDE OF THE BOARD */
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 50%;
+	background-color: var(--maple);
+	transition: height 300ms ease-out;
+}
+
+#evalBar.stale #evalBarFill { /* THE LAST POSITION'S VALUE, UNTIL THE ENGINE ANSWERS FOR THIS ONE */
+	opacity: 0.4;
+}
+
+#evalBar.flipped #evalBarFill { /* BLACK IS AT THE BOTTOM */
+	top: 0;
+	bottom: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#evalBarFill {
+		transition: none;
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Move List (gameplay/movelist/index.js) */
+/* ---------------------------------------------------------------- */
+
+#moveList { /* left, top, width & max-height COME FROM THE FREE SPACE NEXT TO THE BOARD. UNDER THE MENU */
+	position: fixed;
+	z-index: 17;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	overflow: hidden;
+	color: var(--maple);
+}
+
+#moveList[hidden],
+#moveListRows[hidden] {
+	display: none;
+}
+
+#moveList.below { /* UNDER THE BOTTOM TRAY, CLEAR OF THE PHONE'S HOME BAR */
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+

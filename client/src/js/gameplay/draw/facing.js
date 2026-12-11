@@ -2,6 +2,8 @@
  * facing.js -- piece facing rules shared by 2D, the slide home and the board picture
  */
 
+const { squareToTile } = require("../utils/squares.js"); // A square's screen column & row
+
 /* ---------------------------------------------------------------- */
 // Parsed response lists
 /* ---------------------------------------------------------------- */
@@ -21,10 +23,7 @@ function parseList(name, raw) {
 // Sliding piece facing
 /* ---------------------------------------------------------------- */
 function pieceRow(square, viewColor) {
-	const rank = square.split("")[1];
-	if (viewColor === 'w') return 8 - rank;
-	if (viewColor === 'b') return rank - 1;
-	return undefined;
+	return squareToTile(square, viewColor).y;
 }
 
 /** Return row facing information for a king, queen, bishop, or rook. */

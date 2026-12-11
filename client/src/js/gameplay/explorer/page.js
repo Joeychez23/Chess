@@ -60,11 +60,8 @@ function startExplorer({ onPlay, canPlay }) {
 			rows: document.getElementById("explorerRows"),
 		},
 		t,
-		createElement: function (tag) { return document.createElement(tag); },
 		onPlay,
 		canPlay,
-		setTimer: function (run, ms) { return setTimeout(run, ms); },
-		clearTimer: function (id) { clearTimeout(id); },
 	});
 	box.hidden = false;
 	require("../movelist/folds.js").rememberOpen(box, "FOLD_EXPLORER"); // OPEN OR CLOSED AS THE PLAYER LEFT IT, AFTER THE PANEL'S toggle LISTENER SO AN OPEN BOX LOADS

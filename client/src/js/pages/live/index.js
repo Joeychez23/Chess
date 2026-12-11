@@ -14,8 +14,7 @@ import "../../../css/home.css"; // THE SAME BOXES AS HOME
 import "../../../css/profile.css"; // PLAIN ROWS, AS THE LEADERBOARD'S
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
-const { InternalAuth } = require("../../auth/index.js");
-const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
+const { startSession, signedIn } = require("../utils/sitePage.js"); // THE SESSION CHECK, THE LOGIN REDIRECT & THE BAR'S PROFILE LINK
 const { t, startLanguage } = require("../../i18n/index.js");
 const { getLiveGames } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
@@ -26,8 +25,7 @@ const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL
 const noGames = document.getElementById("noGames"); // "LOADING...", THE EMPTY TEXT OR THE NO-ANSWER TEXT
 const gameList = document.getElementById("liveList");
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
+const { auth, sessionCheck } = startSession(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 startLanguage(); // THE PAGE'S OWN TEXT, BEFORE ANY SCRIPT WRITES SOME
 startBoxNav();
@@ -43,8 +41,7 @@ startLive();
  */
 async function startLive() {
 	const sessionUser = await sessionCheck;
-	if (!sessionUser) { return auth.login("/live"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	fillSiteBar(sessionUser);
+	if (!signedIn(sessionUser, auth, "/live")) { return; } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 	showPageWhenDrawn([loadLiveGames()]);
 }

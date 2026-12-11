@@ -17,16 +17,16 @@ const PASSIVES = 3, MOVE_DISCARDS = 2;
  * a copy and dropped when its play leaves color's king in check, so in check only those that end it are offered.
  * only (isLegal): just that action, tried alone.
  * Limit: the copy rolls the real rng, so for an active with a random outcome legalActions would show whether its roll
- * leaves the king in check. So no active playable in check may have a random outcome, and no active's random outcome
- * may expose its own king. Card handlers (on, play, rules) also run inside these trials, so a test that counts handler
+ * leaves the king in check. So an active with a random outcome (random: true on its card) is never offered in check,
+ * and no active's random outcome may expose its own king. Card handlers (on, play, rules) also run inside these trials, so a test that counts handler
  * calls through a closure counts the trials too.
  */
 function activeActions(state, color, only) {
 	const actions = [];
 	for (const card of state.players[color].actives) {
 		const def = CARDS[card.key];
-		if (!def || !def.targets || (only && card.id !== only.card)) continue;
-		for (const target of def.targets(state, color)) {
+		if (!def || !def.targets || (only && card.id !== only.card) || (def.random && inCheck(state, color))) continue;
+		for (const target of def.targets(state, color)) { // A METHOD CALL, AS play: `this` IS THE VERSION'S OWN ENTRY
 			const action = target === null ? { type: "active", card: card.id } : { type: "active", card: card.id, target };
 			// No trial for another target
 			if (only && actionKey(action) !== actionKey(only)) continue;
@@ -224,6 +224,7 @@ function playActive(ctx, color, action) {
 	ctx.cancelled = false;
 	ctx.emit({ type: "card-played", player: color, card });
 	if (ctx.cancelled) return ctx.emit({ type: "card-cancelled", player: color, card });
+	// Called as a method: a version's play reads its own data from `this` (the registered entry: key, turns, whole, back, ...)
 	CARDS[card.key].play(ctx, color, action.target === undefined ? null : action.target);
 }
 

@@ -36,3 +36,22 @@ export const state = {
 
 // flow.js's functions the sub-files call back: cancelPick, endZoom, refreshTable, send, yourMove (flow.js fills it at load)
 export const calls = {};
+
+/**
+ * @description A new pick, null for none: the keyboard's square and the skull's question go with the old one
+ * @param  {[object|null]} sel
+ */
+export function setPick(sel) {
+	state.sel = sel;
+	state.squareFocus = null;
+	state.confirm = null;
+}
+
+/**
+ * @description Whether the pick is just the piece on this square, nothing more picked yet
+ * @param  {[string|null]} square
+ * @return {[boolean]}
+ */
+export function pickedOnly(square) {
+	return Boolean(state.sel && state.sel.picks.length === 1 && state.sel.picks[0] === square);
+}

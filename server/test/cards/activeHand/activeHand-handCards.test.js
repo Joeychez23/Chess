@@ -6,14 +6,14 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { legalActions, applyAction, playerView, playerEvents, hand, CARDS, ofType, ids, byId, other, tokens, holding, play, step, notInCheck, sqIndex, moveCard } = require("../../helpers/activeHand.js");
+const { legalActions, applyAction, playerView, playerEvents, hand, CARDS, ofType, ids, byId, other, tokens, holding, playActive, step, notInCheck, sqIndex, moveCard } = require("../../helpers/activeHand.js");
 
 describe("Mulligan", () => {
 	test("discards every move card and draws the same number of new ones; the turn goes on", () => {
 		const { s, id } = holding("mulligan");
 		s.players.w.moves.splice(4); // 4 MOVE CARDS
 		const old = ids(s.players.w.moves);
-		const r = play(s, "w", id), ev = r.events;
+		const r = playActive(s, "w", id), ev = r.events;
 		const discards = ofType(ev, "discard").filter((e) => e.player === "w");
 		assert.deepEqual(ids(discards.map((e) => e.card)), old);
 		const drawn = ofType(ev, "draw").filter((e) => e.player === "w").map((e) => e.card);
@@ -30,7 +30,7 @@ describe("Mulligan", () => {
 		s.players.w.passive = { id: "x1", key: "t-none" }; // A HELD PASSIVE: PLACEABLE BEFORE, NOT AFTER
 		const kinds = (st) => [...new Set(legalActions(st, "w").map((a) => a.type))].sort();
 		assert.deepEqual(kinds(s), ["active", "discard", "move", "passive"]);
-		let r = play(s, "w", id).state;
+		let r = playActive(s, "w", id).state;
 		assert.deepEqual(kinds(r), ["discard", "move"]);
 		assert.ok(legalActions(r, "w").filter((a) => a.type === "discard").every((a) => r.players.w.moves.some((c) => c.id === a.cards[0]))); // THE ACTIVE SLOT IS EMPTY: MOVE CARDS ONLY
 		for (const left of [["discard", "move"], ["move"]]) { // 2 MOVE CARDS A TURN, ONE AT A TIME
@@ -49,7 +49,7 @@ describe("Mulligan", () => {
 		let r = applyAction(s, "w", moveCard(s)).state;
 		r = applyAction(r, "w", moveCard(r)).state; // THE TURN'S 2 MOVE CARDS
 		assert.ok(legalActions(r, "w").some((a) => a.type === "active" && a.card === id));
-		r = play(r, "w", id).state;
+		r = playActive(r, "w", id).state;
 		assert.equal(r.board.turn, "w");
 		assert.ok(!legalActions(r, "w").some((a) => a.type === "discard"));
 		r = step(r, "w");
@@ -59,7 +59,7 @@ describe("Mulligan", () => {
 	test("no move after it: the automatic redraw at once, then stalemate", () => {
 		const { s, id } = holding("mulligan", "w", 1, "k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES
 		for (const sq of ["a2", "b2", "b1"]) s.statuses[s.board.sq[sqIndex(sq)].id] = [{ s: "hexed", left: 2, by: "b" }];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.equal(ofType(r.events, "redraw").length, 1);
 		assert.deepEqual(r.state.result, { winner: null, reason: "stalemate" });
 	});
@@ -81,7 +81,7 @@ describe("Pickpocket", () => {
 			s.players.b.passive = hand.newCard(s, "t-none");
 			s.players.b.curses = [hand.newCard(s, "t-curse")];
 			const before = ids([...s.players.b.moves, ...s.players.b.actives]);
-			const r = play(s, "w", id), st = r.state, ev = ofType(r.events, "card-taken");
+			const r = playActive(s, "w", id), st = r.state, ev = ofType(r.events, "card-taken");
 			assert.equal(ev.length, 1);
 			const c = ev[0].card;
 			assert.deepEqual({ ...ev[0], card: null }, { type: "card-taken", player: "w", from: "b", card: null });
@@ -108,7 +108,7 @@ describe("Pickpocket", () => {
 		assert.ok(!legalActions(s, "w").some((a) => a.type === "active" && a.card === id));
 		const spare = hand.newCard(s, "mulligan");
 		s.players.b.actives = [spare]; // AN ACTIVE ALONE IS ENOUGH, AND IS WHAT IT TAKES
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.deepEqual(ofType(r.events, "card-taken")[0].card, spare);
 		assert.ok(r.state.players.w.actives.some((c) => c.id === spare.id));
 		assert.deepEqual(r.state.players.b.actives, []);
@@ -122,7 +122,7 @@ describe("Pickpocket", () => {
 		const withPassive = JSON.parse(JSON.stringify(s)), withMove = JSON.parse(JSON.stringify(s));
 		withPassive.players.w.passive = hand.newCard(withPassive, "t-none");
 		withMove.players.w.moves.push(hand.newCard(withMove, "move", { piece: "p" })); // SAME HAND COUNT, NO PASSIVE
-		const a = play(withPassive, "w", id).state, b = play(withMove, "w", id).state;
+		const a = playActive(withPassive, "w", id).state, b = playActive(withMove, "w", id).state;
 		const stolen = a.players.w.moves.concat(a.players.w.actives).find((c) => !s.players.w.moves.concat(s.players.w.actives).some((x) => x.id === c.id) && c.key !== "t-none");
 		const v = playerView(a, "b");
 		assert.equal(v.players.w.hand.count, playerView(b, "b").players.w.hand.count);
@@ -135,7 +135,7 @@ describe("Pickpocket", () => {
 
 	test("the take-back choice survives a state JSON round trip and resolves for the opponent", () => {
 		const { s, id } = holding("pickpocket", "w", 3);
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		const stolen = ofType(r.events, "card-taken")[0].card;
 		const saved = JSON.parse(JSON.stringify(r.state));
 		assert.deepEqual(saved, r.state);
@@ -156,7 +156,7 @@ describe("Pickpocket", () => {
 		const picks = new Set();
 		for (let seed = 1; seed <= 8; seed++) {
 			const { s, id } = holding("pickpocket", "w", seed);
-			const r = play(s, "w", id), stolen = ofType(r.events, "card-taken")[0].card;
+			const r = playActive(s, "w", id), stolen = ofType(r.events, "card-taken")[0].card;
 			assert.deepEqual(playerEvents(r.state, r.events, "b").filter((e) => e.type === "card-taken"), [{ type: "card-taken", player: "w", from: "b", card: stolen }]);
 			const saved = JSON.parse(JSON.stringify(r.state));
 			assert.throws(() => applyAction(saved, "w", { type: "choice", option: "?1" }), /isn't available/);
@@ -183,7 +183,7 @@ describe("Pickpocket", () => {
 		const { s, id } = holding("pickpocket", "w", 2);
 		s.enchant.push({ id: "e99", key: "fog-of-war", owner: "w", pieces: [], left: 1, data: {} }); // THE VICTIM SEES THE WHOLE HAND
 		s.players.w.curses = [hand.newCard(s, "t-curse")];
-		const r = play(s, "w", id), stolen = ofType(r.events, "card-taken")[0].card, w = r.state.players.w;
+		const r = playActive(s, "w", id), stolen = ofType(r.events, "card-taken")[0].card, w = r.state.players.w;
 		assert.deepEqual(r.state.pending.options, ids([...w.moves, ...w.actives]).sort(byId).concat(tokens(1)));
 		const back = applyAction(r.state, "b", { type: "choice", option: "?1" });
 		assert.deepEqual(ofType(back.events, "card-taken"), [{ type: "card-taken", player: "b", from: "w", card: stolen }]);
@@ -193,7 +193,7 @@ describe("Pickpocket", () => {
 		const { s, id } = holding("pickpocket", "w", 4);
 		while (s.players.w.moves.length < hand.MOVE_CAP) s.players.w.moves.push(hand.newCard(s, "move", { piece: "p" }));
 		s.players.b.actives = [];
-		const r = play(s, "w", id), [ev] = ofType(r.events, "card-taken");
+		const r = playActive(s, "w", id), [ev] = ofType(r.events, "card-taken");
 		assert.equal(ev.lost, true);
 		assert.equal(r.state.players.w.moves.length, hand.MOVE_CAP);
 		assert.ok(![...r.state.players.w.moves, ...r.state.players.b.moves].some((c) => c.id === ev.card.id));
@@ -207,7 +207,7 @@ describe("Pickpocket", () => {
 			s.players.b.passive = hand.newCard(s, "t-none");
 			s.players.b.curses = [hand.newCard(s, "t-curse")];
 			const b = s.players.b, options = ids([...b.moves, ...b.actives]).sort(byId);
-			const r = play(s, "w", id), st = r.state;
+			const r = playActive(s, "w", id), st = r.state;
 			assert.ok(!ofType(r.events, "card-taken").length);
 			assert.deepEqual({ player: st.pending.player, kind: st.pending.kind, options: st.pending.options }, { player: "w", kind: "pick", options });
 			assert.deepEqual(ids(playerView(st, "w").players.b.hand.shown), [...options, ...ids(b.curses)].sort(byId)); // NEVER THE PASSIVE
@@ -236,7 +236,7 @@ describe("Pickpocket", () => {
 	test("epic version: the taker picks and nothing is taken back; a picked card that doesn't fit the hand cap is lost", () => {
 		const { s, id } = holding("pickpocket-epic", "w", 2);
 		const pick = s.players.b.moves[3];
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.equal(r.state.pending.kind, "pick");
 		const res = applyAction(r.state, "w", { type: "choice", option: pick.id });
 		assert.deepEqual(ofType(res.events, "card-taken"), [{ type: "card-taken", player: "w", from: "b", card: pick }]);
@@ -245,7 +245,7 @@ describe("Pickpocket", () => {
 		const full = holding("pickpocket-epic", "w", 4);
 		while (full.s.players.w.moves.length < hand.MOVE_CAP) full.s.players.w.moves.push(moveCard(full.s, "p"));
 		const lost = full.s.players.b.moves[0];
-		const l = applyAction(play(full.s, "w", full.id).state, "w", { type: "choice", option: lost.id });
+		const l = applyAction(playActive(full.s, "w", full.id).state, "w", { type: "choice", option: lost.id });
 		assert.deepEqual(ofType(l.events, "card-taken"), [{ type: "card-taken", player: "w", from: "b", card: lost, lost: true }]);
 		assert.ok(![...l.state.players.w.moves, ...l.state.players.b.moves].some((c) => c.id === lost.id));
 		assert.deepEqual([CARDS["pickpocket-epic"].rarity, CARDS["pickpocket-epic"].skulls], ["epic", 0]);

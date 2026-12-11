@@ -1,28 +1,17 @@
-// TASK 24 FROZEN: PHYSICAL ICE ON THE PIECE (statusFx/frozen/frozen.js), FROST & MIST ON ITS SQUARE (statusFx/frozen/frostGround.js) & HOW frozen.js WIRES THEM. NO WebGL: NOTHING IS DRAWN
+// FROZEN: PHYSICAL ICE ON THE PIECE (statusFx/frozen/frozen.js), FROST & MIST ON ITS SQUARE (statusFx/frozen/frostGround.js) & HOW frozen.js WIRES THEM. NO WebGL: NOTHING IS DRAWN
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Group, Object3D, Mesh, CylinderGeometry, MeshBasicMaterial, ShaderChunk, LinearMipmapLinearFilter } = require("three");
-global.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }) }; // constants.js READS IT AS IT LOADS
+const { Group, Object3D, ShaderChunk, LinearMipmapLinearFilter } = require("three");
+const { cylinderPiece, effectOpts } = require("../helpers/effectOpts.js");
 const { CELL_SIZE, BLOOM_LAYER } = require("../../src/js/gameplay/three/constants.js");
 const frozen = require("../../src/js/gameplay/three/statusFx/frozen/frozen.js");
 const frost = require("../../src/js/gameplay/three/statusFx/frozen/frostGround.js");
 const { SPREAD_S, SETTLE_S, spread } = frost;
 
-function piece(top = 0.83, rTop = 0.12, rFoot = 0.34) {
-	const g = new CylinderGeometry(rTop, rFoot, top, 12, 8);
-	g.translate(0, top / 2, 0);
-	g.computeBoundingBox();
-	const mesh = new Mesh(g, new MeshBasicMaterial());
-	mesh.userData.opacity = 1;
-	return mesh;
-}
-
 // frozen.js ALONE: RETURNS { mesh, opts }
 function setup(extra = {}) {
-	const mesh = piece();
-	const root = new Group(), squareRoot = new Group();
-	mesh.add(root);
-	const opts = { s: "frozen", id: "p1", left: 2, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, mesh, root, squareRoot, reduce: false, ...extra };
+	const mesh = cylinderPiece();
+	const opts = effectOpts(mesh, { s: "frozen", ...extra });
 	return { mesh, opts };
 }
 
@@ -31,10 +20,7 @@ const setupGround = (more = {}) => { const mesh = new Object3D(); mesh.userData.
 
 // frozen.js WITH ITS GROUND: RETURNS opts
 function setupWired(extra = {}) {
-	const mesh = piece();
-	const root = new Group(), squareRoot = new Group();
-	mesh.add(root);
-	return { s: "frozen", id: "p1", left: 2, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, mesh, root, squareRoot, reduce: false, cheap: false, ...extra };
+	return effectOpts(cylinderPiece(), { s: "frozen", cheap: false, ...extra });
 }
 
 const crustOf = (opts) => opts.root.getObjectByName("frozenCrust");
@@ -70,7 +56,7 @@ test("crust: a fresnel rim is injected into the lit shader (faded by opacity), o
 	for (const cheap of [false, true]) {
 		const { opts } = setup({ cheap });
 		const fx = frozen.create(opts.mesh, opts);
-		const { ShaderLib } = require("three"); // THE REAL LIT SHADER, SO A MISSED HOOK FAILS HERE (REVIEW M5)
+		const { ShaderLib } = require("three"); // THE REAL LIT SHADER, SO A MISSED HOOK FAILS HERE
 		const m = crustOf(opts).material, shader = { uniforms: {}, fragmentShader: ShaderLib[cheap ? "standard" : "physical"].fragmentShader };
 		m.onBeforeCompile(shader);
 		assert.match(shader.fragmentShader, /rim/);
@@ -322,7 +308,7 @@ test("the frost texture is mipmapped (no shimmer from far away)", () => {
 	fx.dispose();
 });
 
-// frozen.js WIRES frostGround.js: ITS OBJECT ON opts.squareRoot, THE RUNNING CLOCK, THE BURST FADE, animating() & dispose; RULING T24-R13 (THE FOOT HAZE ONLY WHEN CHEAP)
+// frozen.js WIRES frostGround.js: ITS OBJECT ON opts.squareRoot, THE RUNNING CLOCK, THE BURST FADE, animating() & dispose; THE FOOT HAZE ONLY WHEN CHEAP
 
 test("the frost ground goes on opts.squareRoot, & dispose takes it off & frees its own materials", () => {
 	const opts = setupWired();

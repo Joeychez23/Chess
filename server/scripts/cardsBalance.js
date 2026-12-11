@@ -22,8 +22,8 @@ require("../test/helpers/env.js");
 const engine = require("../../cards-engine/index.js");
 const { staticScore } = require("../utils/card-guy/candidates.js");
 const { playGame, summarize, rarityShares, drawTotals, MAX_PLIES } = require("../utils/card-guy/balance.js");
+const { VALUE } = require("../utils/card-guy/score.js");
 
-const PIECE_VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
 const LEVEL = Number(process.env.LEVEL) || 1500;
 const games = Number(process.argv[2]) || 300;
 const seed = Number(process.argv[3]) || 1;
@@ -41,7 +41,7 @@ async function evaluate(fen) {
 	for (const symbol of fen.split(" ")[0]) {
 		const isPiece = /[a-z]/i.test(symbol);
 		const sign = symbol === symbol.toUpperCase() ? 1 : -1;
-		sum += isPiece ? sign * PIECE_VALUE[symbol.toLowerCase()] : 0;
+		sum += isPiece ? sign * (VALUE[symbol.toLowerCase()] || 0) : 0; // A KING COUNTS 0
 	}
 	return sum;
 }

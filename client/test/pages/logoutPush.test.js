@@ -2,14 +2,13 @@
 // THE PAGES NEED THEIR DOM AS THEY LOAD, SO EACH HANDLER'S SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { SRC, readSrc, functionBody } = require("../helpers/source.js");
+const { source: settings } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const handler = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
-const logoutBody = handler(read("utils/index.js"), "handleLogout");
-const deleteBody = handler(read("settings/index.js"), "handleDeleteData");
+const read = (file) => readSrc(`js/pages/${file}`);
+const logoutBody = functionBody(read("utils/index.js"), "handleLogout");
+const deleteBody = functionBody(settings, "handleDeleteData");
 
 /** removeThisDevice & auth.logout, each recorded in order */
 function stubs(remove = async () => {}) {
@@ -53,7 +52,7 @@ test("a failed Delete my account keeps the subscription and stays signed in", as
 
 test("every sign-out in the client removes this device's subscription first", () => {
 	const fs = require("node:fs"), path = require("node:path");
-	const root = path.join(__dirname, "../../src/js");
+	const root = path.join(SRC, "js");
 	const files = fs.readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".js") && !name.startsWith("auth")).map((name) => path.join(root, name));
 	let found = 0;
 	for (const file of files) {

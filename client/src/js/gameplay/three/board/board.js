@@ -10,6 +10,7 @@ import { Shape, Path, Mesh, ShapeGeometry, CanvasTexture, SRGBColorSpace, Group,
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { frameWood, gold, baize } from "../materials.js";
 import { requestRender } from "../three.mount.js"; // Called only after a font load, so the import cycle is safe
+import { view } from "../three.mount.js"; // Read only by setLabels, after a mount (the line above stays as it is: pages/siteTypeface.test.js matches it)
 
 const COORD_BORDER_RATIO = 0.285;
 const BORDER = 0.75; // FRAME WIDTH, IN SQUARES
@@ -97,8 +98,15 @@ export function createSurroundings(boardSize) {
  * @param  {[Group]} group [from createSurroundings]
  * @param  {[string]} color ['w' | 'b', the side the player looks from]
  */
-export function orientLabels(group, color) {
+function orientLabels(group, color) {
 	const { w, b } = group.userData.labels;
 	w.visible = color !== "b";
 	b.visible = color === "b";
+}
+
+// Turns the mounted board's a-h / 1-8 labels to read from color's side, as the 2D board's do
+export function setLabels(color) {
+	if (view.labelSide === color) { return; }
+	view.labelSide = color;
+	orientLabels(view.surroundings, color);
 }

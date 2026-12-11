@@ -23,6 +23,7 @@ view. ---- */
 import { CARD_SIZE, CARD_Y } from "../cardLayout.js";
 import { HAND_Z, DUEL_STACK } from "../cardTable/tableLayout.js";
 import { BOARD_SIZE, PIECE_TOP, FIT_NDC, DESK_Y, MIN_DISTANCE, MAX_TILT } from "../constants.js";
+import { bisect } from "./bisect.js";
 
 // From straight down (the library's usual view is 56.5): the view the owner picked in the browser, 2026-11-25
 export const OPENING_TILT = 43 * Math.PI / 180;
@@ -127,14 +128,8 @@ export function openingCamera({ fov, width, height, angle = 0, tilt }) {
 	function aim(d) {
 		return fits(d, BOTTOM_Z - d * s + (d * c - DESK_Y) * shade);
 	}
-	// The closest that fits, by halving (camera/index.js closest)
-	let near = MIN_DISTANCE;
-	let far = 400;
-	for (let i = 0; i < 40; i++) {
-		const mid = (near + far) / 2;
-		if (aim(mid)) { far = mid; } else { near = mid; }
-	}
-	let pose = aim(far);
+	// The closest that fits, by halving 40 times (bisect.js)
+	let pose = aim(bisect(MIN_DISTANCE, 400, 40, aim));
 	if (!(inRoom(pose) && pose.tz >= -BOARD_SIZE / 2)) { pose = unpinned(); }
 	if (!pose) { return null; }
 	// Round the board's centre, as Vector3.applyAxisAngle(UP, angle)

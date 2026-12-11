@@ -6,6 +6,7 @@
 
 const { pieceById } = require("../../board.js");
 const { targets: reach } = require("../../movegen.js");
+const { enchantsOf } = require("../kit.js");
 
 const KEY = "heavy-cavalry";
 
@@ -17,7 +18,7 @@ const covers = (board, i) => reach(board, i, { t: "n" });
 /**
  * @description Ids of the knights in player's live heavy-cavalry entries: never in a second entry.
  */
-const busy = (state, player) => state.enchant.filter((e) => e.key === KEY && e.owner === player).flatMap((e) => e.pieces);
+const busy = (state, player) => enchantsOf(state, player, KEY).flatMap((e) => e.pieces);
 
 /**
  * @description True while the entry's knight is an owner's knight on the board (not handed over, not upgraded).

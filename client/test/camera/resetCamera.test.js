@@ -1,26 +1,17 @@
 // MENU > RESET VIEW GLIDES (three/camera/index.js resetCamera(color, true)): A cameraTurn LIKE FLIP BOARD'S THAT ENDS EXACTLY WHERE THE INSTANT RESET PUTS THE CAMERA. camera/ ON A STUBBED BOARD,
-// AS client/test/camera/openingCamera.test.js: A RESOLVE HOOK SWAPS ITS index.js, pointer/index.js, room.js, monitor.js & autoLean.js FOR test/helpers/cameraStub.mjs PLUS A COUNTED stopGlide
+// AS client/test/camera/openingCamera.test.js: A RESOLVE HOOK SWAPS ITS three.mount.js, three.idle.js, board.js, three.table.js, room.js, zoom.js & autoLean.js FOR test/helpers/cameraStub.mjs PLUS A COUNTED stopGlide
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
 
 const reduce = { matches: false, addEventListener() {} }; // constants.js REDUCE: THE TESTS FLIP IT
 global.window = { matchMedia: (q) => (/reduce/.test(q) ? reduce : { matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 };
 global.getComputedStyle = () => ({ paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" });
 global.stopGlides = 0;
-const STUB = pathToFileURL(path.join(__dirname, "../helpers/cameraStub.mjs")).href;
-const BOARD = "data:text/javascript," + encodeURIComponent(`export * from "${STUB}"; export function stopGlide() { globalThis.stopGlides++; }`);
-const SWAPPED = new Set(["../index.js", "../pointer/index.js", "../room/room.js", "../monitor/monitor.js", "./autoLean.js"]);
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean|wheelZoom)\.js$/.test(context.parentURL) && SWAPPED.has(specifier)
-		? { url: BOARD, shortCircuit: true } : next(specifier, context)),
-});
+const { installCameraStubs } = require("../helpers/cameraStubHook.js");
+const board = installCameraStubs({ countStopGlide: true });
 const THREE = require("../../../node_modules/three/build/three.module.js");
 const { BOARD_SIZE, FOV, MAX_DISTANCE, FLIP_MS, ZOOM_MS } = require("../../src/js/gameplay/three/constants.js");
 const camera = require("../../src/js/gameplay/three/camera/index.js");
-const board = require(path.join(__dirname, "../helpers/cameraStub.mjs"));
 
 // camera/ ON A STUBBED BOARD (THE LIBRARY'S VIEW, A ROOM TO TURN), ITS CAMERA ORBITED TO azimuth, PANNED & ZOOMED
 function mounted(side, azimuth) {

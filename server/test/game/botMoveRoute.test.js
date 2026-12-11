@@ -18,26 +18,14 @@ for (const name of Object.keys(dataClient)) {
 	if (typeof dataClient[name] == "function") { dataClient[name] = async () => { dataCalls++; return { status: 500 }; }; }
 }
 const { botMove } = require("../../controllers/chess/index.js");
+const { callHandler } = require("../helpers/handler.js");
 
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const MATED = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
 
 beforeEach(() => { asked = []; dataCalls = 0; });
 
-/**
- * @description Calls the handler with a fake request & response
- * @param  {[any]} body
- * @return {[object]} result [{ status, body }]
- */
-async function ask(body) {
-	const result = { status: 200, body: undefined };
-	const res = {
-		status(code) { result.status = code; return res; },
-		json(json) { result.body = json; return res; },
-	};
-	await botMove({ query: {}, params: {}, user: null, body }, res);
-	return result;
-}
+const ask = (body) => callHandler(botMove, { body }); // SIGNED OUT
 
 test("a position and a bot's level answer with the bot's move", async () => {
 	const answer = await ask({ fen: AFTER_E4, level: 600 });

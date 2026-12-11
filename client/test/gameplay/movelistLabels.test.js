@@ -8,12 +8,11 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, cutFunction } = require("../helpers/source.js");
+const { MOVELIST } = require("../helpers/movelistRig.js");
 const { moveRows } = require("../../src/js/gameplay/movelist/rows.js");
 const { labelMark, labelName } = require("../../src/js/gameplay/review/view.js");
 
-const FILE = path.join(__dirname, "../../src/js/gameplay/movelist/index.js");
 const NAMES = ["renderRows", "setMoves", "setMoveLabels", "setCurrentPly", "scrollToNewest"];
 
 /** A fake element: what the move list touches */
@@ -35,12 +34,7 @@ function element(tag) {
 
 /** The list's module, its functions & state in one scope */
 function loadList() {
-	const source = fs.readFileSync(FILE, "utf8");
-	const grab = (name) => {
-		const start = source.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
-		assert.notEqual(start, -1, `${name} is in movelist/index.js`);
-		return source.slice(start, source.indexOf("\n}", start) + 2).replace(/^export /, "");
-	};
+	const grab = (name) => cutFunction(readSrc(MOVELIST), name);
 	const rowList = element("ol");
 	const document = { activeElement: null, createElement: element, body: { classList: { contains: () => false } } }; // NOT A GAME'S PEEK SHEET (peekMoves): THE ROWS ONLY
 	const t = (text) => `t:${text}`; // SHOWS THE TITLE WENT THROUGH t()

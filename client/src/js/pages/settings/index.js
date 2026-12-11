@@ -20,10 +20,10 @@ import "../../../css/home.css"; // THE PAGE, ITS TITLE & LEAD, THE BUTTONS
 import "../../../css/settings.css"; // THE GROUPS & "YOUR TABLE"
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THE SITE'S COLOURS BEFORE ANYTHING IS DRAWN (#153)
-const { InternalAuth } = require("../../auth/index.js");
+const { startSession, signedIn, playerIdOf } = require("../utils/sitePage.js"); // THE SESSION CHECK, THE LOGIN REDIRECT & THE BAR'S PROFILE LINK
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js");
-const { getUserGameData, saveSettings, saveUsername, deleteUserData, getFriends, friendAction, request } = require("../../gameplay/validate/index.js");
+const { getUserGameData, saveSettings, saveUsername, saveUserSetting, saveLanguage, saveTheme, deleteUserData, getFriends, friendAction } = require("../../gameplay/validate/index.js");
 const { startNav, startDropdowns, startLogoutButtons, loadLevels, showPageWhenDrawn } = require("../utils/index.js");
 const { THEMES, readTheme, storeTheme, syncTheme, applySiteTheme } = require("../../gameplay/themes/index.js");
 const { pushState, turnOnPush, turnOffPush, removeThisDevice } = require("../../notify/push.js"); // THIS DEVICE'S PUSH: PERMISSION, THE WORKER & THE SUBSCRIPTION
@@ -71,8 +71,7 @@ const blockedNote = document.getElementById("blockedNote"); // WHY AN UNBLOCK DI
 const deleteDataBtn = document.getElementById("deleteData");
 const deleteNote = document.getElementById("deleteNote"); // "PRESS AGAIN TO DELETE", OR WHY IT DIDN'T
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
+const { auth, sessionCheck } = startSession(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 let USERNAME = null; // THE PLAYER'S SAVED USERNAME, null UNTIL THEY PICK ONE
 let EMAIL = null; // THE SESSION'S EMAIL, FOR THE ACCOUNT SUMMARY
@@ -102,9 +101,8 @@ startSettings();
  */
 async function startSettings() {
 	const sessionUser = await sessionCheck;
-	if (!sessionUser) { return auth.login("/settings"); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	fillSiteBar(sessionUser);
-	const playerId = sessionUser.userId.split("auth0|")[1];
+	if (!signedIn(sessionUser, auth, "/settings")) { return; } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
+	const playerId = playerIdOf(sessionUser);
 	USERNAME = sessionUser.username;
 	EMAIL = sessionUser.email || null;
 	if (EMAIL) {
@@ -131,7 +129,7 @@ async function loadSettings(playerId, levelsLoaded) {
 	if (gameData?.status != 200) { return; } // NO ROW YET
 	SAVES.forEach((save) => { if (save.read() === save.markup) { save.touched = false; } }); // A CHANGE REFUSED & PUT BACK ISN'T ONE: THE ACCOUNT'S VALUE SHOWS & IS THE SAVED ONE
 	const changed = SAVES.filter((save) => save.touched).map((save) => [save, save.read()]); // A SLOW LOAD (THE PAGE SHOWS AFTER 8s ANYWAY) KEEPS WHAT THE PLAYER CHANGED MEANWHILE
-	syncLanguage(gameData.settings.language, (code) => request(`${USER_URL}/settings/language`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: code }) })); // THE ACCOUNT'S LANGUAGE (EMAILS & PUSH) FOLLOWS THIS DEVICE'S CHOICE
+	syncLanguage(gameData.settings.language, (code) => saveLanguage(USER_URL, code)); // THE ACCOUNT'S LANGUAGE (EMAILS & PUSH) FOLLOWS THIS DEVICE'S CHOICE
 	gamesFinished.innerText = t("Games finished // {count}", { count: gameData.games_finished });
 	aiLevelSelect.value = `${gameData.settings.ai_level}`;
 	setRadio("ai_color", gameData.settings.ai_color);
@@ -141,7 +139,7 @@ async function loadSettings(playerId, levelsLoaded) {
 	showNotify(notifyBoxes, gameData.settings);
 	changed.forEach(([save, value]) => save.write(value));
 	if (SAVES.theme?.touched) { return; } // A THEME PICKED ALREADY IS ON ITS WAY TO THE ACCOUNT: THE SYNC WOULD SEND IT TWICE
-	syncTheme(gameData.settings.theme, saveTheme); // A NEW DEVICE TAKES THE ACCOUNT'S THEME AT ONCE (BEFORE ITS FIRST await); THE PAGE DOESN'T WAIT FOR THE ACCOUNT SAVE
+	syncTheme(gameData.settings.theme, (theme) => saveTheme(USER_URL, theme)); // A NEW DEVICE TAKES THE ACCOUNT'S THEME AT ONCE (BEFORE ITS FIRST await); THE PAGE DOESN'T WAIT FOR THE ACCOUNT SAVE
 	const theme = readTheme();
 	if (checkedValue("theme") !== theme) { // THE SYNC GAVE THIS DEVICE THE ACCOUNT'S THEME
 		setRadio("theme", theme);
@@ -265,7 +263,6 @@ function startSaving() {
 		saves.push(saver);
 		return saver;
 	};
-	const put = (url, body) => request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 	const retry = (response) => response?.status == 429 ? t("Too many changes. Try again in a few minutes.") : t("Couldn't save. Try again");
 
 	const theme = save({
@@ -292,7 +289,7 @@ function startSaving() {
 	const status = save({
 		read: () => checkedValue("status_display"),
 		write: (value) => setRadio("status_display", value),
-		send: (value) => put(`${USER_URL}/settings/status-display`, { status_display: value }),
+		send: (value) => saveUserSetting(`${USER_URL}/settings/status-display`, { status_display: value }),
 		note: () => uxNote,
 		wait: 800, // QUICK FLIPS SEND ONCE: THE SERVER TAKES ONE EVERY 5 MINUTES
 		refused: (response) => response?.status == 429 ? t("Changed in the last 5 minutes (here or in a game). It can be saved again in 5 minutes.") : t("Couldn't save. Try again") // 429: ONE BUCKET WITH THE IN-GAME TOGGLE, A RETRY FAILS TOO (REVIEW m2)
@@ -322,7 +319,7 @@ function startSaving() {
 	const chat = save({
 		read: () => checkedValue("chat"),
 		write: (value) => setRadio("chat", value),
-		send: (value) => put(`${USER_URL}/settings/chat`, { chat: value }),
+		send: (value) => saveUserSetting(`${USER_URL}/settings/chat`, { chat: value }),
 		accept: (response, value) => chatValue(response.settings?.chat ?? value),
 		note: () => chatSettingNote,
 		refused: retry
@@ -334,7 +331,7 @@ function startSaving() {
 		const notify = save({
 			read: () => `${box.checked}`,
 			write: (value) => box.checked = value === "true",
-			send: (value) => put(NOTIFY_URL, { [field]: value === "true" }), // ONLY THIS SWITCH
+			send: (value) => saveUserSetting(NOTIFY_URL, { [field]: value === "true" }), // ONLY THIS SWITCH
 			accept: (response, value) => typeof response.settings?.[field] === "boolean" ? `${response.settings[field]}` : value,
 			note: () => notifySettingNote,
 			refused: (response) => response?.status === 400 && response.message ? tm(response.message) : retry(response)
@@ -428,22 +425,13 @@ function showThemes() {
 }
 
 /**
- * @description Saves the account's theme (PUT /api/user/settings/theme), only that field
- * @param  {[string]} theme [a theme id]
- * @return {[Promise]} response [{ status, theme, message }, or null when there was no answer]
- */
-function saveTheme(theme) {
-	return request(`${USER_URL}/settings/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme }) });
-}
-
-/**
  * @description The theme's autosave send: the account save, said as refused when this device couldn't keep the theme (storage blocked)
  * @param  {[string]} theme [a theme id]
  * @return {[Promise]} response [saveTheme()'s, or { status: 0, storageBlocked: true }]
  */
 async function sendTheme(theme) {
 	const kept = themeKept; // THIS PICK'S, NOT ONE MADE WHILE IT SENDS
-	const response = await saveTheme(theme); // THE ACCOUNT SAVE STILL GOES
+	const response = await saveTheme(USER_URL, theme); // THE ACCOUNT SAVE STILL GOES
 	return kept ? response : { status: 0, storageBlocked: true };
 }
 

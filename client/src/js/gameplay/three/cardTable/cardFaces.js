@@ -1,7 +1,7 @@
 /* ---- Chess Cards faces: the promotion card's look (cardLayout.js drawCardFace) with a play card's name bar, type, rarity frame, rule text & skulls ---- */
 
-import { GLYPHS, CREAM, GOLD, INK, FONT, paintGlyph } from "../cardLayout.js";
-import { PIECE_NAMES } from "../../cards/select.js";
+import { GLYPHS, CREAM, GOLD, INK, FONT, paintGlyph, drawCardBase } from "../cardLayout.js";
+import { PIECE_NAMES } from "../../cards/cards.labels.js";
 import { t } from "../../../i18n/index.js";
 
 export const RARITY_COLORS = { common: "#7D7F86", uncommon: "#2E8B57", rare: "#2F6FD0", epic: "#8E44AD", legendary: "#D4741C" }; // THE FRAME, NAME BAR & PROMPT BORDER OF EACH TIER. MOVE CARDS & THE KING CARD KEEP THE PROMOTION CARDS' GOLD
@@ -70,12 +70,8 @@ function wrap(ctx, text, width) {
  * @param {number} h canvas height
  */
 export function drawDuelFace(ctx, card, w, h) {
-	const inset = w * 0.04, rank = RANK_NAMES[card.r] || String(card.r), suit = SUITS[card.s] || "?", ink = card.s === "h" || card.s === "d" ? RED : INK;
-	ctx.fillStyle = CREAM;
-	ctx.fillRect(0, 0, w, h);
-	ctx.strokeStyle = GOLD;
-	ctx.lineWidth = w * 0.02;
-	ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+	const rank = RANK_NAMES[card.r] || String(card.r), suit = SUITS[card.s] || "?", ink = card.s === "h" || card.s === "d" ? RED : INK;
+	drawCardBase(ctx, w, h, GOLD);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
 	ctx.fillStyle = ink;
@@ -104,11 +100,7 @@ export function drawDuelFace(ctx, card, w, h) {
  */
 export function drawPlayFace(ctx, face, color, w, h, barBottom = false) {
 	const inset = w * 0.04, line = w * 0.02, frame = face.rarity ? rarityColor(face.rarity) : GOLD;
-	ctx.fillStyle = CREAM;
-	ctx.fillRect(0, 0, w, h);
-	ctx.strokeStyle = frame;
-	ctx.lineWidth = line;
-	ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+	drawCardBase(ctx, w, h, frame);
 	if (face.rarity === "legendary") {
 		ctx.lineWidth = line * 0.4;
 		ctx.strokeRect(inset * 1.9, inset * 1.9, w - inset * 3.8, h - inset * 3.8);
@@ -170,7 +162,7 @@ export function drawPlayFace(ctx, face, color, w, h, barBottom = false) {
 /**
  * @description A hidden card of the opened discard list: its back, with an empty gold name bar where drawPlayFace puts the bar, so it says whose it was as the list's face-up cards do (Task 21a fix round 1, I1). Nothing else: nothing tells the card
  * @param {CanvasRenderingContext2D} ctx the 2D context to draw on
- * @param {string} back the back's CSS colour (promotionCards.js CARD_BACK)
+ * @param {string} back the back's CSS colour (cardKit.js CARD_BACK)
  * @param {number} w canvas width
  * @param {number} h canvas height
  * @param {boolean} barBottom as drawPlayFace's: the player's own card

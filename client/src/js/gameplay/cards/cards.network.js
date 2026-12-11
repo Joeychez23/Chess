@@ -85,4 +85,4 @@ async function readAfterLostAnswer() {
 	return response;
 }
 
-module.exports = { refused, offerForfeit, readAfterLostAnswer };
+module.exports = { refused, readAfterLostAnswer };

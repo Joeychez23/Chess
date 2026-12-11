@@ -6,15 +6,14 @@
  */
 
 require("../helpers/env.js");
-const { test, beforeEach, afterEach } = require("node:test");
+const { test } = require("node:test");
+const { useConfig } = require("../helpers/testKit.js");
 const assert = require("node:assert/strict");
 const config = require("../../config");
 const { makeUnsubToken, readUnsubToken } = require("../../utils/notify/unsubToken.js");
 
 const SECRET = "test-notify-secret-0123456789abcdef0123456789";
-let saved;
-beforeEach(() => { saved = config.notifySecret; config.notifySecret = SECRET; });
-afterEach(() => { config.notifySecret = saved; });
+useConfig(config, { notifySecret: SECRET });
 
 const flip = (char) => (char === "A" ? "B" : "A");
 

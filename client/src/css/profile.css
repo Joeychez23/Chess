@@ -343,15 +343,6 @@
 	position: relative; /* .srOnly STAYS INSIDE ITS ROW */
 }
 
-.gameRows .srOnly { /* THE RESULT WORD: HEARD BY A SCREEN READER, THE MARK SHOWS IT (style.css'S .srOnly ISN'T LOADED HERE) */
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
 #recentList:not(.all) > li:nth-child(n+9) { display: none; } /* EIGHT UNTIL SHOW ALL */
 
 .gameWho {

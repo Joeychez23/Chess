@@ -4,9 +4,8 @@
  *
  */
 
-const hand = require("../../hand.js");
-
-const other = (c) => (c === "w" ? "b" : "w");
+const { other } = require("../../board.js");
+const { passBack, payAndClear } = require("../kit.js");
 
 module.exports = {
 	key: "leech", kind: "curse", name: "Leech", rarity: "rare",
@@ -20,10 +19,7 @@ module.exports = {
 	/**
 	 * @description The clear action: the chosen active is discarded (a discard event, no replacement draw), then the curse leaves through ctx.clearCurse. Uses the turn.
 	 */
-	act(ctx, player, a, src) {
-		hand.discard(ctx, player, a.discard);
-		ctx.clearCurse(player, src.card);
-	},
+	act: payAndClear,
 	on: {
 		/**
 		 * @description At each start of its holder's turn the opponent draws a move card (ctx.draw: a plain "draw a card"). Fires.
@@ -36,11 +32,6 @@ module.exports = {
 		/**
 		 * @description Passable: its holder captures an enemy piece (ev.player !== ev.c): it leaves through ctx.clearCurse and goes back to the opponent through ctx.giveCurse, as Mirage does (the limit holds: refused, it is simply gone; no wait started). Fires.
 		 */
-		capture(ctx, owner, ev, src) {
-			if (ev.player !== owner || ev.c === owner) return false;
-			ctx.clearCurse(owner, src.card);
-			ctx.giveCurse(other(owner), "leech", owner, { wait: false });
-			return true;
-		},
+		capture: passBack("leech"),
 	},
 };

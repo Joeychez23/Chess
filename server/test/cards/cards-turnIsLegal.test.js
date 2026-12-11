@@ -1,6 +1,6 @@
 /*
  *  cards-turnIsLegal.test.js  --  chess cards engine tests
- *	Task 25 A3: turn.isLegal(state, player, action) answers exactly as legalActions(state, player).some(same actionKey), without building the whole list. A differential fuzz over seeded games with every registered card, and a timing note.
+ *	turn.isLegal(state, player, action) answers exactly as legalActions(state, player).some(same actionKey), without building the whole list. A differential fuzz over seeded games with every registered card, and a timing note.
  *
  */
 
@@ -8,22 +8,10 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { newGame, legalActions, applyAction } = require("../../../cards-engine/index.js"); // THE REAL LOADER: EVERY CARD IN PLAY
 const turn = require("../../../cards-engine/turn/index.js");
+const { mulberry32 } = require("../helpers/cardsKit.js"); // SO A FAILING SEED REPLAYS
 
 const GAMES = 10, PLIES = 200, SAMPLE = 5; // ABOUT 15 s
 const FILES = "abcdefgh";
-
-/**
- * @description mulberry32, so a failing seed replays: roll(n) is an integer in 0..n-1.
- */
-function picker(seed) {
-	let a = seed >>> 0;
-	return (n) => {
-		a = (a + 0x6D2B79F5) >>> 0;
-		let t = Math.imul(a ^ (a >>> 15), a | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) % n;
-	};
-}
 
 /**
  * @description Actions near a legal one that may or may not be legal: another card, swapped or shifted squares, another type, a field dropped or added, a choice or duel answer changed.
@@ -41,7 +29,7 @@ function mutants(s, player, a, roll) {
 	return out;
 }
 
-const GARBAGE = [null, 5, "move", [], {}, { type: "move" }, { type: "drop" }, { type: "passive", card: 1 }, { type: "discard", cards: [] }, { type: "passive" }, { type: "discard" }, { type: "active" }, { type: "clear" }]; // BARE SHAPES ON EVERY PLY: A PASSIVE ROUTE THAT SKIPS ITS CHECK IS CAUGHT (REVIEW A3-M1)
+const GARBAGE = [null, 5, "move", [], {}, { type: "move" }, { type: "drop" }, { type: "passive", card: 1 }, { type: "discard", cards: [] }, { type: "passive" }, { type: "discard" }, { type: "active" }, { type: "clear" }]; // BARE SHAPES ON EVERY PLY: A PASSIVE ROUTE THAT SKIPS ITS CHECK IS CAUGHT
 
 /**
  * @description Check isLegal against legalActions for player on s, for every candidate; counts disagreements by never letting one pass. isLegal must not change s.
@@ -61,7 +49,7 @@ function agree(s, player, candidates, tag, stats) {
  */
 function play(seed, stats) {
 	let s = newGame({ cardGuy: "b", level: 1300, seed });
-	const roll = picker(seed), stale = [];
+	const roll = mulberry32(seed), stale = [];
 	for (let ply = 0; ply < PLIES && !s.result; ply++) {
 		const tag = "seed " + seed + " ply " + ply;
 		if (s.pending) stats.pending++; if (s.duel) stats.duel++; if (s.multi) stats.multi++;
@@ -88,10 +76,10 @@ function play(seed, stats) {
 	}
 }
 
-test("isLegal agrees with legalActions over seeded games (legal, mutated, stale, garbage, barred, pending, duel, multi)", () => {
+test("isLegal agrees with legalActions over seeded games (legal, mutated, stale, garbage, barred, pending, duel, multi)", (t) => {
 	const stats = { legal: 0, illegal: 0, pending: 0, duel: 0, multi: 0, barred: 0 };
 	for (let seed = 1; seed <= GAMES; seed++) play(seed, stats);
-	console.log("T25-A3 fuzz", JSON.stringify(stats));
+	t.diagnostic("fuzz " + JSON.stringify(stats));
 	assert.ok(stats.legal > 1000 && stats.illegal > 1000, "both answers tested");
 	for (const k of ["pending", "duel", "multi", "barred", "a:discard", "a:drop", "a:active"]) assert.ok(stats[k] > 0, "the fuzz met " + k);
 });
@@ -106,9 +94,9 @@ test("isLegal: not the player's turn, a game over and malformed actions are ille
 	assert.equal(turn.isLegal(over, "w", a), false);
 });
 
-test("isLegal timing note on a large-action state (not asserted)", () => {
+test("isLegal timing note on a large-action state (not asserted)", (context) => {
 	let s = newGame({ cardGuy: "b", level: 1300, seed: 7 }), best = s, n = 0;
-	const roll = picker(7);
+	const roll = mulberry32(7);
 	for (let ply = 0; ply < 80 && !s.result; ply++) { // THE STATE WITH THE MOST ACTIONS MET IN A SHORT GAME
 		const c = s.pending ? s.pending.player : s.duel ? "w" : s.board.turn, acts = legalActions(s, c);
 		if (!acts.length) break;
@@ -122,6 +110,6 @@ test("isLegal timing note on a large-action state (not asserted)", () => {
 	t = process.hrtime.bigint();
 	for (let i = 0; i < R; i++) for (const a of acts) turn.isLegal(best, c, a);
 	const one = Number(process.hrtime.bigint() - t) / 1e6 / (R * acts.length);
-	console.log("T25-A3 timing: " + all.length + " actions (types " + acts.map((a) => a.type).join() + "), legalActions+some " + full.toFixed(3) + " ms, isLegal " + one.toFixed(3) + " ms per call");
+	context.diagnostic("timing: " + all.length + " actions (types " + acts.map((a) => a.type).join() + "), legalActions+some " + full.toFixed(3) + " ms, isLegal " + one.toFixed(3) + " ms per call");
 	assert.ok(acts.length > 0);
 });

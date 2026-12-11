@@ -1,8 +1,8 @@
 // WARDED'S BODY (three/statusFx/warded/warded.js): SHELL, SHIMMER, HALO, SHEEN, BLOOM, FADE & DISPOSE, WITHOUT WebGL: NOTHING IS DRAWN
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Group, Mesh, CylinderGeometry, MeshStandardMaterial } = require("three");
-require("../helpers/statusFxWarded.js");
+const { MeshStandardMaterial } = require("three");
+const { cylinderPiece, effectOpts } = require("../helpers/effectOpts.js");
 const { BLOOM_LAYER } = require("../../src/js/gameplay/three/constants.js");
 const warded = require("../../src/js/gameplay/three/statusFx/warded/warded.js");
 const flare = require("../../src/js/gameplay/three/statusFx/warded/wardedFlare.js");
@@ -10,14 +10,8 @@ const { FLARE_MS } = flare;
 
 // THE WARDED BODY (warded.js): CORE SHELL & SHIMMER, HALO, SHEEN, BLOOM UNLESS cheap, THE PIECE'S MATERIAL LEFT ALONE
 function setup(extra = {}) {
-	const g = new CylinderGeometry(0.12, 0.34, 0.83, 12, 8);
-	g.translate(0, 0.83 / 2, 0);
-	g.computeBoundingBox();
-	const mesh = new Mesh(g, new MeshStandardMaterial({ color: 0x8a5a2b }));
-	mesh.userData.opacity = 1;
-	const root = new Group();
-	mesh.add(root);
-	const opts = { s: "warded", id: "p1", left: 2, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, mesh, root, squareRoot: new Group(), reduce: false, ...extra };
+	const mesh = cylinderPiece(0.83, 0.12, 0.34, new MeshStandardMaterial({ color: 0x8a5a2b }));
+	const opts = effectOpts(mesh, { s: "warded", ...extra });
 	return { mesh, opts };
 }
 const bloom = (o) => o.layers.isEnabled(BLOOM_LAYER);
@@ -126,11 +120,8 @@ test("colour space: every shader layer ends on three's tone mapping & colour spa
 test("a new mesh: update(0) re-points the shell & sheen at its geometry & its height", () => {
 	const { opts } = setup();
 	const fx = warded.create(opts.mesh, opts);
-	const g = new CylinderGeometry(0.1, 0.3, 1.2, 12, 8);
-	g.translate(0, 0.6, 0);
-	g.computeBoundingBox();
-	const mesh = new Mesh(g, new MeshStandardMaterial());
-	mesh.userData.opacity = 1;
+	const mesh = cylinderPiece(1.2, 0.1, 0.3, new MeshStandardMaterial());
+	const g = mesh.geometry;
 	mesh.add(opts.root);
 	opts.mesh = mesh;
 	fx.update(0);

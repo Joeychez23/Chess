@@ -2,13 +2,11 @@
 // LANGUAGE BUTTON, SETTINGS TELLS THE ACCOUNT ITS LANGUAGE, & THE TEXT THE SCRIPTS WRITE READS IN SPANISH WITH NAMES AS TYPED
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody: body } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const pages = require("../../src/js/i18n/es/pages.json");
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const read = (file) => readSrc(`js/pages/${file}`);
 const es = makeI18n({ lang: "es", words: pages, patterns: [] });
 
 const SCRIPTS = ["friends", "guest", "join", "leaderboard", "live", "login", "profile", "settings", "unsubscribe"];

@@ -27,7 +27,7 @@ require("../test/helpers/env.js");
 process.env.ENGINE_URL = engineUrl;
 
 const { Chess } = require("chess.js");
-const { levelList, pickMove, levelSettings, eloSettings } = require("../utils/ai.js");
+const { levelList, pickMove, levelSettings, eloSettings, ENGINE_ALARM } = require("../utils/ai.js");
 
 // Games per pair: every opening, with both colors
 const GAMES = Number(process.env.GAMES) || 200;
@@ -63,7 +63,7 @@ console.log = countFallbacks;
  * apart from the first one, which says why
  */
 function countFallbacks(...args) {
-	if (String(args[0]).startsWith("STOCKFISH FAILED")) {
+	if (String(args[0]).startsWith(ENGINE_ALARM)) {
 		if (!fallbacks++) {
 			console.error(args[0]);
 		}
@@ -199,6 +199,23 @@ async function measure(sides, pairs, anchor) {
 // Verify & Calibrate
 /* ---------------------------------------------------------------- */
 /**
+ * @description The matches of a ladder of sides: each one plays its neighbour, and the next but one for half the games
+ * (calibrate builds its own, with the anchor's matches between them)
+ * @param  {[number]} count [sides, in order]
+ * @return {[array]} pairs [[a, b] and [a, b, games], as measure takes them]
+ */
+function ladder(count) {
+	const pairs = [];
+	for (let i = 0; i + 1 < count; i++) {
+		pairs.push([i, i + 1]);
+		if (i + 2 < count) {
+			pairs.push([i, i + 2, GAMES / 2]);
+		}
+	}
+	return pairs;
+}
+
+/**
  * @description Rates the levels as they are: each one plays the level above it and the one two above
  * @param  {[number]} lowest [first level]
  * @param  {[number]} highest [last level]
@@ -207,13 +224,7 @@ async function verify(lowest = 600, highest = 1500) {
 	const sides = levelList().levels
 		.filter(({ level }) => level >= lowest && level <= highest)
 		.map(({ level }) => ({ name: `${level}`, settings: levelSettings(level) }));
-	const pairs = [];
-	for (let i = 0; i + 1 < sides.length; i++) {
-		pairs.push([i, i + 1]);
-		if (i + 2 < sides.length) {
-			pairs.push([i, i + 2, GAMES / 2]);
-		}
-	}
+	const pairs = ladder(sides.length);
 	const ratings = await measure(sides, pairs, sides.findIndex((side) => side.name == ANCHOR.level));
 	sides.forEach((side, i) => log(`level ${side.name}: ${ratings[i]}`));
 }
@@ -263,13 +274,7 @@ async function calibrate() {
  */
 async function engine(list) {
 	const sides = list.split(",").map((elo) => ({ name: `UCI_Elo ${elo}`, settings: eloSettings(Number(elo)) }));
-	const pairs = [];
-	for (let i = 0; i + 1 < sides.length; i++) {
-		pairs.push([i, i + 1]);
-		if (i + 2 < sides.length) {
-			pairs.push([i, i + 2, GAMES / 2]);
-		}
-	}
+	const pairs = ladder(sides.length);
 	const ratings = await measure(sides, pairs, 0);
 	sides.forEach((side, i) => log(`${side.name}: ${ratings[i] - ANCHOR.elo > 0 ? "+" : ""}${ratings[i] - ANCHOR.elo}`));
 }

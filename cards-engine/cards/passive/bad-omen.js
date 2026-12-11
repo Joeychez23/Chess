@@ -4,13 +4,14 @@
  *
  */
 
-const other = (c) => (c === "w" ? "b" : "w");
+const { other } = require("../../board.js");
+const { lost } = require("../kit.js");
 
 /**
  * @description The capture handler, giving through ctx.giveCurse with opts (canCurse's: {} for the base card): one of owner's pieces captured by the opponent (ev.player !== ev.c: a removal by owner's own side is not a capture): a random curse key the opponent does not hold, picked by rarity (ctx.randomCurses), is given to the opponent, which giveCurse refuses under the limit opts allow. Fires either way.
  */
 const omen = (opts) => (ctx, owner, ev) => {
-	if (ev.c !== owner || ev.player === ev.c) return false; // A REMOVAL IS NOT A CAPTURE
+	if (!lost(owner, ev)) return false;
 	const [key] = ctx.randomCurses(1, other(owner));
 	if (key) ctx.giveCurse(other(owner), key, owner, opts);
 	return true;

@@ -14,23 +14,27 @@
 /* ---------------------------------------------------------------- */
 
 const config = require("../../config");
-const { LANGUAGES } = require("../games.js");
+const { LANGUAGES, AI_PLAYER_ID } = require("../games.js");
+const { getAuth0Email } = require("../auth0.js");
+const { emailFor, notifyLine } = require("./emailText.js");
+const { makeUnsubToken } = require("./unsubToken.js");
+const { TURN_EMAIL_DELAY, TURN_EMAIL_GAP } = require("./delays.js");
+const dataClient = require("../../dataClient.js");
+const socket = require("../../socket.js");
 
-const TURN_EMAIL_DELAY = 15 * 60 * 1000; // ms AFTER A MOVE BEFORE ITS TURN EMAIL GOES
-const TURN_EMAIL_GAP = 6 * 60 * 60 * 1000; // ms: AT MOST ONE TURN EMAIL PER GAME & PLAYER IN THIS TIME
-
-// THE REAL COLLABORATORS, REQUIRED ON FIRST USE: socket.js REQUIRES THE CONTROLLERS THAT REQUIRE THIS FILE
+// THE REAL COLLABORATORS, LOOKED UP ON EACH CALL SO A TEST'S SWAP OF A dataClient OR socket FUNCTION IS SEEN.
+// email.js & push.js ARE REQUIRED ON FIRST USE, SO @aws-sdk & web-push LOAD ON THE FIRST SEND AS BEFORE
 const realDeps = {
-	retrieveNotifyTarget: (...args) => require("../../dataClient.js").retrieveNotifyTarget(...args),
-	removeGonePush: (...args) => require("../../dataClient.js").removeGonePush(...args),
-	isOnline: (...args) => require("../../socket.js").isOnline(...args),
-	isInGameRoom: (...args) => require("../../socket.js").isInGameRoom(...args),
-	lastSeen: (...args) => require("../../socket.js").lastSeen(...args),
-	getAuth0Email: (...args) => require("../auth0.js").getAuth0Email(...args),
+	retrieveNotifyTarget: (...args) => dataClient.retrieveNotifyTarget(...args),
+	removeGonePush: (...args) => dataClient.removeGonePush(...args),
+	isOnline: (...args) => socket.isOnline(...args),
+	isInGameRoom: (...args) => socket.isInGameRoom(...args),
+	lastSeen: (...args) => socket.lastSeen(...args),
+	getAuth0Email,
 	sendEmail: (...args) => require("./email.js").sendEmail(...args),
-	emailFor: (...args) => require("./emailText.js").emailFor(...args),
-	notifyLine: (...args) => require("./emailText.js").notifyLine(...args),
-	makeUnsubToken: (...args) => require("./unsubToken.js").makeUnsubToken(...args),
+	emailFor,
+	notifyLine,
+	makeUnsubToken,
 	sendPush: (...args) => require("./push.js").sendPush(...args),
 };
 
@@ -133,7 +137,7 @@ function createNotify(overrides = {}) {
 	async function notify(event, details) {
 		try {
 			const { toPlayerId, gameId } = details || {};
-			if (!toPlayerId || toPlayerId == "CHESS_AI" || !gameId) { return; }
+			if (!toPlayerId || toPlayerId == AI_PLAYER_ID || !gameId) { return; }
 			const target = await readTarget(event, details);
 			if (!target) { return; }
 			const settings = target.settings || {};

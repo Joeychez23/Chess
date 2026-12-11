@@ -1,26 +1,23 @@
 /*
  *  cards-viewFog.test.js  --  chess cards engine tests
- *	Task 25, what a view tells under a Fog of War (cards-engine/view.js): a hidden piece handed over gives no square away (A2), & Trapdoor, Swap and All or Nothing are told blind (B2, F2).
- *	Two test groups merged by feature, each in its own scope with its own helpers; the tests and their names are unchanged
- */
-
-/* ================================================================ */
-// T25-A2: A HIDDEN PIECE HANDED OVER GIVES NO SQUARE AWAY (playerEvents)
-/* ================================================================ */
-(() => {
-/*
- *  cards-viewFog.test.js, a hidden piece handed over
- *	Task 25 A2: under a Fog of War, a hidden piece handed over to the viewer (Opposing Finality) must not give away the square it stood on (playerEvents)
+ *	What a view tells under a Fog of War (cards-engine/view.js): a hidden piece handed over to the viewer (Opposing Finality)
+ *	gives away no square it stood on (playerEvents), and Trapdoor, Swap and All or Nothing are told by what the player can see
+ *	(as if the hidden pieces were not there) and refused on play; a Trapdoor square b1..b8 is not a black piece's id (playerLegal).
  *
  */
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { newGame, legalActions, applyAction, playerEvents, board } = require("../../../cards-engine/index.js");
+const { newGame, legalActions, applyAction, IllegalAction, playerEvents, playerLegal, actionKey, board } = require("../../../cards-engine/index.js");
+const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
 const { baseKey } = require("../../../cards-engine/cards/index.js");
+const { other, mulberry32 } = require("../helpers/cardsKit.js");
 
-const other = (c) => (c === "w" ? "b" : "w");
 const onHalf = (i, c) => (c === "w" ? i >= 32 : i < 32);
+
+/* ---------------------------------------------------------------- */
+// A hidden piece handed over gives no square away (playerEvents)
+/* ---------------------------------------------------------------- */
 const fogOn = (s, c) => s.enchant.some((e) => baseKey(e.key) === "fog-of-war" && e.owner === c);
 const SQ_FIELDS = ["from", "to", "sq", "square"];
 
@@ -30,12 +27,11 @@ const SQ_FIELDS = ["from", "to", "sq", "square"];
 const hiddenSquares = (s, opp) => (fogOn(s, opp) ? s.board.sq.map((p, i) => (p && p.c === opp && onHalf(i, opp) ? board.sqName(i) : null)).filter(Boolean) : []);
 
 /**
- * @description The 21a-D reviewer's generator (scratch-21a-D-review/h3d/fuzz.mjs): Opposing Finality, Insidious Nullification and All or Nothing kept in both hands, Hunger given often, Overwatch on both sides on even seeds, a Fog of War on w / b / none by seed % 3. onStep(prev, next, events, ply) after each action. Task 25b: Hunger removes no pawn now (it costs turns), so All or Nothing's lost hands make the own-side removals (forfeits) under the fog.
+ * @description A seeded random game: Opposing Finality, Insidious Nullification and All or Nothing kept in both hands, Hunger given often, Overwatch on both sides on even seeds, a Fog of War on w / b / none by seed % 3. onStep(prev, next, events, ply) after each action. Hunger removes no pawn now (it costs turns), so All or Nothing's lost hands make the own-side removals (forfeits) under the fog.
  */
 const KEPT = ["insidious-nullification", "opposing-finality", "all-or-nothing"];
 function fuzzGame(seed, plies, onStep) {
-	let a0 = (seed * 7 + 1) >>> 0;
-	const roll = (n) => { a0 = (a0 + 0x6D2B79F5) >>> 0; let t = Math.imul(a0 ^ (a0 >>> 15), a0 | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) % n; };
+	const roll = mulberry32(seed * 7 + 1);
 	let s = newGame({ cardGuy: "b", level: 1300, seed });
 	const fogSide = seed % 3 === 0 ? "b" : seed % 3 === 1 ? "w" : null, watch = seed % 2 === 0;
 	if (fogSide) s.enchant.push({ id: "e-fog", key: "fog-of-war", owner: fogSide, pieces: [], left: seed % 4 ? 99 : 6, data: {} });
@@ -86,7 +82,7 @@ function leaks(prev, seen, viewer, raw) {
 }
 
 /**
- * @description A2-M1, the other two directions (the A2 reviewer's oracle, scratch-t25-A2-review/fuzz.js): the squares of told events hidden AFTER the action that viewer did not know before (not a square of their own pieces, not where their own move went), and the ids of pieces hidden after it named outside the square fields (b1..b8 read as black ids there).
+ * @description The other two directions: the squares of told events hidden AFTER the action that viewer did not know before (not a square of their own pieces, not where their own move went), and the ids of pieces hidden after it named outside the square fields (b1..b8 read as black ids there).
  */
 function leaksAfter(prev, next, seen, viewer, raw) {
 	const opp = other(viewer), hid = hiddenSquares(next, opp), out = [];
@@ -104,7 +100,7 @@ function leaksAfter(prev, next, seen, viewer, raw) {
 	return out;
 }
 
-test("repro: seed 31 ply 80, viewer b under w's fog: the handed-over mover's fogged from is not told", () => { // WAS SEED 21 PLY 42, VIEWER w (ENGINE 2), THEN SEED 217 PLY 60 (TASK 25b); RE-PINNED AFTER RULING C2 (scratch-t25-inline/repin.js): FAILS ON THE PRE-FIX view.js
+test("repro: seed 31 ply 80, viewer b under w's fog: the handed-over mover's fogged from is not told", () => { // WAS SEED 21 PLY 42, VIEWER w (ENGINE 2), THEN SEED 217 PLY 60; RE-PINNED SINCE: FAILS ON THE PRE-FIX view.js
 	const { prev, seen, raw } = at(31, 80, "b");
 	assert.ok(raw.some((e) => e.type === "handover" && e.player === "b"), "the repro still hands a piece to b");
 	const mv = raw.find((e) => e.type === "move" && e.from === "g2");
@@ -113,7 +109,7 @@ test("repro: seed 31 ply 80, viewer b under w's fog: the handed-over mover's fog
 	assert.deepEqual(leaks(prev, seen, "b", raw), []);
 });
 
-test("repro: seed 7 ply 51, viewer b under w's fog: the handover of a hidden g1 drops its from", () => { // WAS SEED 1 PLY 32 (a2, ENGINE 2), THEN SEED 49 PLY 82 (c3, TASK 25b); RE-PINNED AFTER RULING C2: FAILS ON THE PRE-FIX view.js
+test("repro: seed 7 ply 51, viewer b under w's fog: the handover of a hidden g1 drops its from", () => { // WAS SEED 1 PLY 32 (a2, ENGINE 2), THEN SEED 49 PLY 82 (c3); RE-PINNED SINCE: FAILS ON THE PRE-FIX view.js
 	const { prev, seen, raw } = at(7, 51, "b");
 	const h = raw.find((e) => e.type === "handover" && e.from === "g1");
 	assert.ok(h && h.player === "b", "the repro still hands g1 to b");
@@ -136,7 +132,7 @@ test("fuzz: under fog no told event carries a square hidden before the action; w
 					if (events.some((e) => e.type === "handover")) hits.handover++;
 					if (events.some((e) => e.type === "capture" && e.player === opp && e.c === opp)) hits.removal++; // A FOGGED PIECE REMOVED BY ITS OWN SIDE (ALL OR NOTHING'S LOST HAND)
 					assert.deepEqual(leaks(prev, seen, viewer, events), [], "seed " + seed + " ply " + ply + " viewer " + viewer);
-					assert.deepEqual(leaksAfter(prev, next, seen, viewer, events), [], "A2-M1, seed " + seed + " ply " + ply + " viewer " + viewer);
+					assert.deepEqual(leaksAfter(prev, next, seen, viewer, events), [], "hidden after the action, seed " + seed + " ply " + ply + " viewer " + viewer);
 				} else if (!fogOn(prev, opp) && !fogOn(next, opp)) {
 					hits.open++;
 					const pick = (list) => list.filter((e) => ["move", "capture", "handover"].includes(e.type)).map((e) => SQ_FIELDS.map((k) => e[k]));
@@ -147,27 +143,12 @@ test("fuzz: under fog no told event carries a square hidden before the action; w
 	}
 	for (const [k, v] of Object.entries(hits)) assert.ok(v > 20, k + " hit only " + v);
 });
-})();
 
-/* ================================================================ */
-// T25 B2 / F2: THE BLIND TOLD LIST (playerLegal)
-/* ================================================================ */
-(() => {
-/*
- *  cards-viewFog.test.js, Trapdoor, Swap and All or Nothing told blind
- *	Task 25 B2 (user ruling): under the opponent's Fog of War, Trapdoor, Swap and All or Nothing are told by what the player can see (as if the hidden pieces were not there) and refused on play; a Trapdoor square b1..b8 is not a black piece's id (view.js playerLegal)
- *
- */
-
-const { test } = require("node:test");
-const assert = require("node:assert/strict");
-const { newGame, legalActions, applyAction, IllegalAction, playerLegal, actionKey } = require("../../../cards-engine/index.js");
-const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
-const { baseKey } = require("../../../cards-engine/cards/index.js");
-
+/* ---------------------------------------------------------------- */
+// The blind told list (playerLegal)
+/* ---------------------------------------------------------------- */
 const BLIND = ["trapdoor", "swap", "all-or-nothing"];
 const FOG = { id: "e-fog", key: "fog-of-war", owner: "b", pieces: [], left: 99, data: {} };
-const onHalf = (i, c) => (c === "w" ? i >= 32 : i < 32);
 
 /**
  * @description Test-only: a game on this FEN, no cards but White's actives (key list, ids c90...), Black's Fog of War up when fog.
@@ -237,8 +218,7 @@ test("with no fog the told list is the whole legal list, unchanged", () => {
  * @description Seeded random games with Trapdoor, Swap and All or Nothing (and their versions) kept in White's hand and Black's Fog of War up; onState(s) at every state where White is to act.
  */
 function fuzz(seed, plies, onState) {
-	let a0 = (seed * 7 + 1) >>> 0;
-	const roll = (n) => { a0 = (a0 + 0x6D2B79F5) >>> 0; let t = Math.imul(a0 ^ (a0 >>> 15), a0 | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) % n; };
+	const roll = mulberry32(seed * 7 + 1);
 	let s = newGame({ cardGuy: "b", level: 1300, seed });
 	s.enchant.push({ ...FOG });
 	const kept = ["trapdoor", "swap", "all-or-nothing", "swap-epic", "all-or-nothing-legendary"];
@@ -255,8 +235,8 @@ function fuzz(seed, plies, onState) {
 	}
 }
 
-// ONLY THE THREE CARDS' ACTIONS ARE COMPARED, NOT THE WHOLE TOLD LIST (F2-M1): MOVING THE HIDDEN PIECES CAN GIVE OR LIFT A CHECK, WHICH THE PLAYER IS TOLD ANYWAY & WHICH CHANGES THE REST OF THE LIST
-// (THE F2 REVIEWER'S PROBE: 11 OF 152 STATES DIFFER, ALL 11 BY A CHECK; 0 WITH THE CHECK STATES LEFT OUT). TOLD ACTIONS A FOGGED TURN: 95.6 BEFORE THE CHANGE, 97.4 AFTER (playerLegal 5.3 ms -> 9.2 ms MEAN)
+// ONLY THE THREE CARDS' ACTIONS ARE COMPARED, NOT THE WHOLE TOLD LIST: MOVING THE HIDDEN PIECES CAN GIVE OR LIFT A CHECK, WHICH THE PLAYER IS TOLD ANYWAY & WHICH CHANGES THE REST OF THE LIST
+// (A PROBE: 11 OF 152 STATES DIFFER, ALL 11 BY A CHECK; 0 WITH THE CHECK STATES LEFT OUT). TOLD ACTIONS A FOGGED TURN: 95.6 BEFORE THE CHANGE, 97.4 AFTER (playerLegal 5.3 ms -> 9.2 ms MEAN)
 test("fuzz: under the fog the Trapdoor, Swap and All or Nothing actions told are the same wherever the hidden pieces stand; each told one is played or refused, nothing else", () => {
 	let checked = 0, refused = 0;
 	for (let seed = 1; seed <= 12; seed++) fuzz(seed, 60, (s, roll) => {
@@ -280,4 +260,3 @@ test("fuzz: under the fog the Trapdoor, Swap and All or Nothing actions told are
 	assert.ok(checked > 150, "states checked: " + checked);
 	assert.ok(refused > 0, "some told action was refused");
 });
-})();

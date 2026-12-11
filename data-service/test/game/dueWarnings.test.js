@@ -7,21 +7,16 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signIn } = service;
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { useService, players, call, peek, poke } = service;
 const db = require("../../db/index.js");
 const { deadlineWarnAt } = require("../../utils/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); signIn("alice"); signIn("bob"); });
+useService({ signedIn: ["alice", "bob"] });
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const timedGame = (gameId, options = {}) => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bobby" }, start_params: { color: "w", days_per_move: 3 }, inviter_id: "alice", ...options });
@@ -79,7 +74,7 @@ describe("the due list", () => {
 		await call("POST", "/games/forfeit/forfeit", { as: alice });
 		await call("POST", "/games/draw/draw", { as: alice });
 		await call("POST", "/games/draw/draw", { as: bob });
-		fakeDynamo.poke("chess_db", "timeout", { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } });
+		poke("chess_db", "timeout", { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } });
 		await call("GET", "/games/timeout", { as: alice });
 		for (const gameId of ["mate", "forfeit", "draw", "timeout"]) {
 			assert.equal(peek("chess_db", gameId).state.S, "CLOSED", gameId);

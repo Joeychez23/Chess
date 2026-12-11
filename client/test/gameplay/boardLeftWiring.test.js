@@ -8,21 +8,11 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { TWO_COLUMNS } = require("../../src/js/gameplay/layout/boardLeft.js");
-
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
-
-/** One function's text, from a file's source */
-function cut(source, name) {
-	const start = source.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
-	assert.notEqual(start, -1, `${name} is in the file`);
-	return source.slice(start, source.indexOf("\n}", start) + 2).replace(/^export /, "");
-}
+const { readSrc, cutFunction } = require("../helpers/source.js");
+const { fakePanel, loadMovelist } = require("../helpers/movelistRig.js");
 
 test("renderBoard picks the mode from the usable area before it reads the safe area it draws in", () => {
-	const body = cut(read("js/gameplay/layout/index.js"), "renderBoard");
+	const body = cutFunction(readSrc("js/gameplay/layout/index.js"), "renderBoard");
 	const pick = body.search(/const layout = pickMode\(renderer\.currentView\(\) == renderer\.VIEWS\.THREE_D\)/);
 	assert.notEqual(pick, -1, "renderBoard picks the mode");
 	assert.doesNotMatch(body, /wantsBoardLeft\(game\.cw/, "not from the window's size");
@@ -32,7 +22,7 @@ test("renderBoard picks the mode from the usable area before it reads the safe a
 });
 
 test("in sheet mode renderBoard gives the panel no rect & the eval bar no left of its own", () => {
-	const body = cut(read("js/gameplay/layout/index.js"), "renderBoard");
+	const body = cutFunction(readSrc("js/gameplay/layout/index.js"), "renderBoard");
 	assert.match(body, /placeEvalBar\(xBoardStart, yBoardStart, boardHeight, rects\?\.evalLeft\)/, "no rects in sheet mode: no left override");
 	assert.match(body, /placeMoveList\(xBoardStart \+ boardWidth, yBoardStart, boardHeight, rects\?\.panel\)/, "no rect: the peek path");
 });
@@ -50,7 +40,7 @@ function loadPick({ panelPeek = true, peek = 0, replayBar = 0 } = {}) {
 		safeArea: () => { calls.safeArea++; return { top: page.top, right: 0, bottom: page.bottom + page.peek + page.replayBar, left: 0 }; },
 		boardMode: (...args) => { calls.boardMode.push(args); return require("../../src/js/gameplay/layout/boardLeft.js").boardMode(...args); },
 	};
-	const pickMode = new Function(...Object.keys(scope), `${cut(read("js/gameplay/layout/index.js"), "pickMode")} return pickMode;`)(...Object.values(scope));
+	const pickMode = new Function(...Object.keys(scope), `${cutFunction(readSrc("js/gameplay/layout/index.js"), "pickMode")} return pickMode;`)(...Object.values(scope));
 	return { pickMode, bodyClasses, calls, page };
 }
 
@@ -99,22 +89,17 @@ test("pickMode: /replay has no sheet, a narrow landscape window keeps the side p
 
 /** placeMoveList with stand-ins: the panel & the body's classes */
 function load(overrides = {}) {
-	const classes = new Set();
 	const bodyClasses = new Set();
-	const panel = { hidden: true, style: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) } };
 	const calls = { findSpot: 0, peekWanted: 0, relayout: 0 };
-	const scope = {
-		panel, game: { cw: 1440, ch: 739, evalBarShown: false },
-		placedFor: null, placedWidth: null, sheet: false, inMenu: false, outOfRoom: true, standInFor: null, leftPlaced: false, innerWidth: 1440, innerHeight: 739,
-		replayBarHeight: () => 0, chatInput: {}, scrollToNewest() { }, relayout() { calls.relayout++; }, TWO_COLUMNS,
+	const { placeMoveList, scope } = loadMovelist(["placeMoveList"], {
+		panel: fakePanel(true), game: { cw: 1440, ch: 739, evalBarShown: false }, outOfRoom: true, innerWidth: 1440, innerHeight: 739, relayout() { calls.relayout++; },
 		document: { activeElement: null, body: { classList: { contains: (n) => bodyClasses.has(n), add: (n) => bodyClasses.add(n), remove: (n) => bodyClasses.delete(n) } } },
-		peekWanted: () => { calls.peekWanted++; return true; }, peekSheet: () => ({ setActive() { } }),
+		peekWanted: () => { calls.peekWanted++; return true; },
 		findSpot: () => { calls.findSpot++; return null; },
 		...overrides,
-	};
-	const placeMoveList = new Function(...Object.keys(scope), `${cut(read("js/gameplay/movelist/index.js"), "placeMoveList")} return placeMoveList;`)(...Object.values(scope));
+	});
 	bodyClasses.add("panelPeek"); // A PAGE WITH A PEEK SHEET: THE RECT STILL WINS
-	return { placeMoveList, panel, classes, bodyClasses, calls };
+	return { placeMoveList, panel: scope.panel, classes: scope.panel.classes, bodyClasses, calls };
 }
 
 test("with a rect the panel takes it: height & two columns, no peek or fallback", () => {
@@ -162,7 +147,7 @@ test("with a rect a leftover peek fallback (3D at the same window size) is clear
 
 test("placeEvalBar takes a left over the computed one", () => {
 	const evalBar = { style: {}, classList: { toggle() { } } };
-	const placeEvalBar = new Function("evalBar", "game", "EVAL_BAR_ROOM", "barPlacedFor", `${cut(read("js/gameplay/analysis/index.js"), "placeEvalBar")} return placeEvalBar;`)(evalBar, { viewColor: "w" }, 20, null);
+	const placeEvalBar = new Function("evalBar", "game", "EVAL_BAR_ROOM", "barPlacedFor", `${cutFunction(readSrc("js/gameplay/analysis/index.js"), "placeEvalBar")} return placeEvalBar;`)(evalBar, { viewColor: "w" }, 20, null);
 	placeEvalBar(100, 12, 715);
 	assert.equal(evalBar.style.left, "80px");
 	placeEvalBar(100, 12, 715, 891.89);
@@ -170,14 +155,7 @@ test("placeEvalBar takes a left over the computed one", () => {
 });
 
 test("nav.css leaves the top bar to show in this layout: no rule names boardLeft", () => {
-	assert.doesNotMatch(read("css/nav.css"), /boardLeft/);
-});
-
-test("the panel tells the chat when it shows in two columns", () => {
-	const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
-	const body = source.slice(source.indexOf("export function chatOnScreen"), source.indexOf("}", source.indexOf("return chatShowing")));
-	assert.match(body, /twoColumns: panel\.classList\.contains\("twoColumns"\)/);
-	assert.match(body, /chatTab: !chatTab\.hidden/);
+	assert.doesNotMatch(readSrc("css/nav.css"), /boardLeft/);
 });
 
 test("in sheet mode placeMoveList takes the peek path, leaves peekFallback to the layout & never lays out again", () => {

@@ -1,4 +1,4 @@
-// SHAKEN'S EFFECT (three/statusFx/shaken/shaken.js, TASK 21 S6) WITHOUT WebGL: A PIECE IS A PLAIN three Object3D, THE GLYPH'S CANVAS IS A NO-OP STUB, & dispose's FREEING IS COUNTED THROUGH three's "dispose" EVENTS
+// SHAKEN'S EFFECT (three/statusFx/shaken/shaken.js) WITHOUT WebGL: A PIECE IS A PLAIN three Object3D, THE GLYPH'S CANVAS IS A NO-OP STUB, & dispose's FREEING IS COUNTED THROUGH three's "dispose" EVENTS
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -6,18 +6,14 @@ global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) 
 const blurs = []; // EVERY shadowBlur A CANVAS WAS SET TO (THE GLYPH'S GLOW)
 const ctx = new Proxy({}, { get: () => () => {}, set: (o, k, v) => { if (k === "shadowBlur") { blurs.push(v); } return true; } }); // EVERY 2D CALL IS A NO-OP
 global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const { Object3D, Group } = require("three");
+const { boxPiece, effectOpts } = require("../helpers/effectOpts.js");
 const shaken = require("../../src/js/gameplay/three/statusFx/shaken/shaken.js");
 
 const alive = new Set(); // EFFECTS NOT YET DISPOSED: THE SHARED GLYPH TEXTURE IS FREED ONLY WHEN THE LAST GOES, SO EACH TEST STARTS WITH NONE
 afterEach(() => { alive.forEach((fx) => fx.dispose()); });
 function setup(left, extra = {}) {
-	const mesh = new Object3D();
-	mesh.geometry = { boundingBox: { min: { y: 0 }, max: { y: 0.83 } } };
-	mesh.userData.opacity = 1;
-	const root = new Group();
-	mesh.add(root);
-	const opts = { s: "shaken", id: "p1", left, by: "b", square: "e4", mode: "effects", slot: 0, slots: 1, siblings: [], mesh, root, squareRoot: new Group(), reduce: false, ...extra };
+	const mesh = boxPiece({ min: { y: 0 }, max: { y: 0.83 } });
+	const opts = effectOpts(mesh, { s: "shaken", left, by: "b", siblings: [], ...extra });
 	const fx = shaken.create(mesh, opts), dispose = fx.dispose;
 	fx.dispose = () => { alive.delete(fx); dispose(); };
 	alive.add(fx);
@@ -122,7 +118,7 @@ test("a bolt strikes about every second, and fades with the piece", () => {
 	assert.equal(bolt.material.opacity, rest * 0.5);
 });
 
-// FIX ROUND 1 (task-21-S6-review.md I1, M1-M5, task-21-S7-review.md I1; RULINGS 09:19 & R15)
+// THE CAGE COUNT, SHAKEN WITH MARKED, A TURN PASSING, THE SHARED GLYPH, DISPOSE MID-BURST & REDUCED MOTION
 const row = (opts) => opts.root.getObjectByName("shakenCages");
 const coreMap = (opts, i) => row(opts).children[i].children[0].material.map;
 

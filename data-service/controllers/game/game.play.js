@@ -13,7 +13,7 @@
 
 const { retrieveGame, closeOverdueGame, updateGame, saveOpening, finishClosedGame, retrieveRatings, saveCardsState } = require("../../db/index.js");
 const { validateMove, gameResult } = require("../../utils/validate.js");
-const { playerInGame, playerColor, isAiGame, gameOpen, gamePending, turnColor, clockAfterMove, LAG_CAP_MS } = require("../../utils/games.js");
+const { playerInGame, playerColor, isAiGame, gameOpen, gamePending, turnColor, clockAfterMove, LAG_CAP_MS, AI_PLAYER_ID, aiColor } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
 
@@ -59,13 +59,11 @@ async function getGame(req, res) {
 // Flag (POST)
 /* ---------------------------------------------------------------- */
 /**
- * @description The chess server's clock timer fired: the read closes a timed game whose flag fell (retrieveGame). Signed, no player
- * (shortcut: checks req.player like claimDue, serverOnly also wants a :playerId this route doesn't have)
+ * @description The chess server's clock timer fired: the read closes a timed game whose flag fell (retrieveGame). Signed, no player (noPlayer)
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [retrieveGame's { status, game_data, message }, timed_out: true when this read closed the game]
  */
 async function flagGame(req, res) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
 	return res.json(await retrieveGame(req.params.gameId, true));
 }
 
@@ -85,12 +83,9 @@ async function moveGame(req, res) {
 	if (req.body.lag_ms !== undefined && !Number.isFinite(req.body.lag_ms)) { return refuse(req, res, 400, "Invalid lag"); }
 
 	// Consistent: the move is checked on the latest board
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { response, gameData, playerId } = found;
 	// This read closed it on time: the chess server tells both players, the move isn't played
 	if (response.timed_out) { return res.json(response); }
 	if (gamePending(gameData)) { return refuse(req, res, 409, "Invite not accepted yet"); }
@@ -114,16 +109,14 @@ async function aiMoveGame(req, res) {
 	const move = readMove(req.body);
 	if (!move) { return refuse(req, res, 400, "Invalid piece movement"); }
 
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	if (!playerInGame(req.player, gameData)) { return refuse(req, res, 403, "Player is not in this game"); }
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData } = found;
 	if (!isAiGame(gameData)) { return refuse(req, res, 409, "Friend games have no AI"); }
 	if (!gameOpen(gameData)) { return refuse(req, res, 409, "Game is over"); }
-	if (turnColor(gameData) != playerColor("CHESS_AI", gameData)) { return refuse(req, res, 409, "Not the AI's turn"); }
+	if (turnColor(gameData) != aiColor(gameData)) { return refuse(req, res, 409, "Not the AI's turn"); }
 
-	return saveMove(req, res, gameData, "CHESS_AI", move);
+	return saveMove(req, res, gameData, AI_PLAYER_ID, move);
 }
 
 /**
@@ -218,10 +211,7 @@ async function openingGame(req, res) {
 		return refuse(req, res, 400, "Invalid opening");
 	}
 
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	if (!playerInGame(req.player, response.game_data)) { return refuse(req, res, 403, "Player is not in this game"); }
+	if (!await gameShared.loadGame(req, res)) { return; }
 
 	const saved = await saveOpening(req.params.gameId, board, { eco, name });
 	if (saved.status != 200) { return refuse(req, res, 409, "Board changed before the opening saved"); }
@@ -237,13 +227,11 @@ async function openingGame(req, res) {
  * @return {[object]} response [{ status, ratings ({ player id: { rating, rated_games } }, the AI has none), message }]
  */
 async function getRatings(req, res) {
-	const response = await retrieveGame(req.params.gameId);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	if (!playerInGame(req.player, gameData)) { return refuse(req, res, 403, "Player is not in this game"); }
+	const found = await gameShared.loadGame(req, res, { consistent: false });
+	if (!found) { return; }
+	const { gameData } = found;
 
-	const players = [gameData.white_player_id.S, gameData.black_player_id.S].filter((playerId) => playerId != "CHESS_AI");
+	const players = [gameData.white_player_id.S, gameData.black_player_id.S].filter((playerId) => playerId != AI_PLAYER_ID);
 	return res.json({ status: 200, ratings: await retrieveRatings(players), message: "Ratings" });
 }
 
@@ -263,11 +251,9 @@ async function saveCardsGame(req, res) {
 	const save = readCardsSave(req.body);
 	if (save.message) { return refuse(req, res, 400, save.message); }
 
-	const response = await retrieveGame(req.params.gameId, true);
-	// Game not found
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	if (!playerInGame(req.player, gameData)) { return refuse(req, res, 403, "Player is not in this game"); }
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData } = found;
 	if (gameData.mode?.S != "cards") { return refuse(req, res, 409, "Not a card game"); }
 	if (!gameOpen(gameData)) { return refuse(req, res, 409, "Game is over"); }
 

@@ -12,20 +12,15 @@
 /* ---------------------------------------------------------------- */
 const { game, ctx, chessInst } = require("../state/index.js");
 const { images } = require("../images/index.js"); // The loaded images by image number
-const {
-	wRightKnightImg, wLeftKnightImg,
-	wRightKnightShdw, wLeftKnightShdw,
-	wRightKnightRefl, wLeftKnightRefl,
-	bRightKnightImg, bLeftKnightImg,
-	bRightKnightShdw, bLeftKnightShdw,
-	bRightKnightRefl, bLeftKnightRefl,
-	moveHighlight, takeableHighlight, checkHighlight
-} = require("../sprites/index.js"); // Image numbers, images[number].image is the image
+const { moveHighlight, takeableHighlight, checkHighlight } = require("../sprites/index.js"); // Image numbers, images[number].image is the image
 const { landSlide } = require("../moves/index.js"); // A slide landed: sends the player's move, finishes the opponent's
 const { parseList, awayFromRows, facesAway, knightFacesRight } = require("./facing.js"); // Shared piece & knight facing rules
 const { setPieceSprites, handlePawnDirection, setKnightSide } = require("./pieceSprites.js");
+const { layers, countPiece, knightSprites, hasSprites } = require("./draw.layers.js"); // A piece's sprite layers by color & type, its count, a knight's left or right
 const drawSlide = require("./draw.slide.js");
+const { tileToSquare, squareToTile } = require("../utils/squares.js"); // A square <-> its screen column & row
 const { canPremoveNow } = require("../premove/index.js"); // A move made now is queued (the opponent's turn), not played
+
 
 /* ---------------------------------------------------------------- */
 // Available Moves
@@ -40,19 +35,11 @@ const { canPremoveNow } = require("../premove/index.js"); // A move made now is 
  * @param  {[object]} drawState [the draw state shared by draw/ (draw/index.js)]
  */
 export function availableMoves(row, column, index, moves, drawState) {
-	const square = squareName(row, column);
+	const square = tileToSquare(column, row, game.viewColor); // This square's name (e4)
 	const tile = game.mousedownTile || game.clickedTile; // The selected piece, a held piece comes first
 	for (let r = 0; r < moves.length; r++) {
 		if (moves[r].to == square) { drawMove(moves[r], tile, moves, index, drawState); }
 	}
-}
-
-/**
- * @description This square's name (e4)
- */
-function squareName(row, column) {
-	if (game.viewColor == 'w') { return `${String.fromCharCode(97 + column)}${8 - row}`; }
-	if (game.viewColor == 'b') { return `${String.fromCharCode(96 + (8 - column))}${row + 1}`; } // Flipped board
 }
 
 /**
@@ -61,8 +48,7 @@ function squareName(row, column) {
  * @param  {[object]} tile [the selected tile]
  */
 function drawMove(move, tile, moves, index, drawState) {
-	const column = moveColumn(move.to); // Screen column & row of the move
-	const row = moveRow(move.to);
+	const { x: column, y: row } = squareToTile(move.to, game.viewColor); // Screen column & row of the move
 	const highlight = move.san.lastIndexOf("x") != -1 ? takeableHighlight : moveHighlight; // The move takes an opposing piece
 	clearPreviewOffMoves(tile, moves);
 	ctx.globalAlpha = 0.50;
@@ -80,27 +66,12 @@ function drawMove(move, tile, moves, index, drawState) {
 }
 
 /**
- * @description Screen column of a move's square
- */
-function moveColumn(to) {
-	if (game.viewColor == 'w') { return to.split("")[0].charCodeAt(0) - 96 - 1; }
-	if (game.viewColor == 'b') { return 8 - (to.split("")[0].charCodeAt(0) - 96); }
-}
-
-/**
- * @description Screen row of a move's square
- */
-function moveRow(to) {
-	if (game.viewColor == 'w') { return 8 - to.split("")[1]; }
-	if (game.viewColor == 'b') { return to.split("")[1] - 1; }
-}
-
-/**
  * @description Clears the held piece's preview square when the mouse isn't on any of its legal moves
  */
 function clearPreviewOffMoves(tile, moves) {
 	for (let a = 0; a < moves.length; a++) {
-		if (game.tileX == moveColumn(moves[a].to) && game.tileY == moveRow(moves[a].to) && game.mousedownTile) { return; }
+		const { x, y } = squareToTile(moves[a].to, game.viewColor);
+		if (game.tileX == x && game.tileY == y && game.mousedownTile) { return; }
 	}
 	tile.xAvailInt = null;
 	tile.yAvailInt = null;
@@ -118,46 +89,23 @@ function drawHeldPreview(tile, x, y, index, drawState) {
 	const pieceType = tile.type;
 	const pieceColor = tile.color;
 	if (pieceType.match(/[kqbr]/) && pieceColor) {
+		if (!hasSprites(pieceColor)) { return; }
 		// The way it faces now, same as the board (w_piece / b_piece)
-		if (pieceColor == "w") {
-			const away = facesAway(parseList("w_piece", game.response.w_piece), tile.square, "w", {
-				viewColor: game.viewColor, slide: null, landed: null,
-			});
-			if (away !== null) {
-				setPieceSprites("w", away);
-				drawHeldPiece(tile, pieceType, pieceColor, x, y, index, drawState);
-			}
-		} else if (pieceColor == "b") {
-			const away = facesAway(parseList("b_piece", game.response.b_piece), tile.square, "b", {
-				viewColor: game.viewColor, slide: null, landed: null,
-			});
-			if (away !== null) {
-				setPieceSprites("b", away);
-				drawHeldPiece(tile, pieceType, pieceColor, x, y, index, drawState);
-			}
+		const away = facesAway(parseList(`${pieceColor}_piece`, game.response[`${pieceColor}_piece`]), tile.square, pieceColor, {
+			viewColor: game.viewColor, slide: null, landed: null,
+		});
+		if (away !== null) {
+			setPieceSprites(pieceColor, away);
+			drawHeldPiece(tile, pieceType, pieceColor, x, y, index, drawState);
 		}
 	} else if (pieceType.match(/[n]/) && pieceColor) {
 		const facesLeft = game.tileX < tile.x && game.playerColor == pieceColor;
-		if (pieceColor == "w") {
-			if (facesLeft) { game.wKnightImg = wLeftKnightImg; game.wKnightShdw = wLeftKnightShdw; game.wKnightRefl = wLeftKnightRefl; }
-			else { game.wKnightImg = wRightKnightImg; game.wKnightShdw = wRightKnightShdw; game.wKnightRefl = wRightKnightRefl; }
-			piece([game.wKnightRefl, game.wKnightShdw, game.wKnightImg], x, y, false, index, drawState);
-			game.wPieceCount.knight++;
-		} else if (pieceColor == "b") {
-			if (facesLeft) { game.bKnightImg = bLeftKnightImg; game.bKnightShdw = bLeftKnightShdw; game.bKnightRefl = bLeftKnightRefl; }
-			else { game.bKnightImg = bRightKnightImg; game.bKnightShdw = bRightKnightShdw; game.bKnightRefl = bRightKnightRefl; }
-			piece([game.bKnightRefl, game.bKnightShdw, game.bKnightImg], x, y, false, index, drawState);
-			game.bPieceCount.knight++;
-		}
+		if (!hasSprites(pieceColor)) { return; }
+		knightSprites(pieceColor, facesLeft);
+		drawCounted(pieceColor, "n", tile.square, x, y, false, index, drawState);
 	} else if (pieceType.match(/[p]/) && pieceColor) {
 		handlePawnDirection(); // Pawns always face the other side
-		if (pieceColor == "w") {
-			piece([game.wPawnRefl, game.wPawnShdw, game.wPawnImg], x, y, false, index, drawState);
-			game.wPieceCount.pawn++;
-		} else if (pieceColor == "b") {
-			piece([game.bPawnRefl, game.bPawnShdw, game.bPawnImg], x, y, false, index, drawState);
-			game.bPieceCount.pawn++;
-		}
+		drawCounted(pieceColor, "p", tile.square, x, y, false, index, drawState);
 	}
 }
 
@@ -169,49 +117,7 @@ function drawHeldPiece(tile, pieceType, pieceColor, x, y, index, drawState) {
 	if (tile.yAvailInt != tile.originY) {
 		setPieceSprites(pieceColor, awayFromRows(tile.originY, tile.yAvailInt, pieceColor, game.viewColor));
 	}
-	if (pieceType.match(/[k]/) && pieceColor) {
-		if (pieceColor == "w") {
-			piece([game.wKingRefl, game.wKingShdw, game.wKingImg], x, y, false, index, drawState);
-			game.wPieceCount.king++;
-		} else if (pieceColor == "b") {
-			piece([game.bKingRefl, game.bKingShdw, game.bKingImg], x, y, false, index, drawState);
-			game.bPieceCount.king++;
-		}
-	} else if (pieceType.match(/[q]/) && pieceColor) {
-		if (pieceColor == "w") {
-			piece([game.wQueenRefl, game.wQueenShdw, game.wQueenImg], x, y, false, index, drawState);
-			game.wPieceCount.queen++;
-		} else if (pieceColor == "b") {
-			piece([game.bQueenRefl, game.bQueenShdw, game.bQueenImg], x, y, false, index, drawState);
-			game.bPieceCount.queen++;
-		}
-	} else if (pieceType.match(/[b]/) && pieceColor) { // The image goes by the color of the bishop's square
-		if (pieceColor == "w") {
-			if (chessInst.squareColor(tile.square) == 'light') {
-				piece([game.wBishopRefl, game.wBishopShdw, game.wBishopWhiteSqImg], x, y, false, index, drawState);
-				game.wPieceCount.bishop++;
-			} else if (chessInst.squareColor(tile.square) == 'dark') {
-				piece([game.wBishopRefl, game.wBishopShdw, game.wBishopBlackSqImg], x, y, false, index, drawState);
-				game.wPieceCount.bishop++;
-			}
-		} else if (pieceColor == "b") {
-			if (chessInst.squareColor(tile.square) == 'light') {
-				piece([game.bBishopRefl, game.bBishopShdw, game.bBishopWhiteSqImg], x, y, false, index, drawState);
-				game.bPieceCount.bishop++;
-			} else if (chessInst.squareColor(tile.square) == 'dark') {
-				piece([game.bBishopRefl, game.bBishopShdw, game.bBishopBlackSqImg], x, y, false, index, drawState);
-				game.bPieceCount.bishop++;
-			}
-		}
-	} else if (pieceType.match(/[r]/) && pieceColor) {
-		if (pieceColor == "w") {
-			piece([game.wRookRefl, game.wRookShdw, game.wRookImg], x, y, false, index, drawState);
-			game.wPieceCount.rook++;
-		} else if (pieceColor == "b") {
-			piece([game.bRookRefl, game.bRookShdw, game.bRookImg], x, y, false, index, drawState);
-			game.bPieceCount.rook++;
-		}
-	}
+	if (pieceType.match(/[kqbr]/) && pieceColor) { drawCounted(pieceColor, pieceType, tile.square, x, y, false, index, drawState); } // A bishop's image goes by the color of its square
 }
 
 /* ---------------------------------------------------------------- */
@@ -232,32 +138,17 @@ function drawHeldPiece(tile, pieceType, pieceColor, x, y, index, drawState) {
 export function boardPiece(pieceType, pieceColor, x, y, opacity, index, drawState) {
 	const tile = game.tiles[index];
 	if (pieceType.match(/[kqbr]/) && pieceColor) {
-		if (pieceColor == "w") {
-			const away = facesAway(parseList("w_piece", game.response.w_piece), tile.square, "w", {
-				viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
-			});
-			if (away !== null) {
-				setPieceSprites("w", away);
-				drawStandingPiece(pieceType, pieceColor, x, y, opacity, index, drawState);
-			}
-		} else if (pieceColor == "b") {
-			const away = facesAway(parseList("b_piece", game.response.b_piece), tile.square, "b", {
-				viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
-			});
-			if (away !== null) {
-				setPieceSprites("b", away);
-				drawStandingPiece(pieceType, pieceColor, x, y, opacity, index, drawState);
-			}
+		if (!hasSprites(pieceColor)) { return; }
+		const away = facesAway(parseList(`${pieceColor}_piece`, game.response[`${pieceColor}_piece`]), tile.square, pieceColor, {
+			viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
+		});
+		if (away !== null) {
+			setPieceSprites(pieceColor, away);
+			drawStandingPiece(pieceType, pieceColor, x, y, opacity, index, drawState);
 		}
 	} else if (pieceType.match(/[p]/) && pieceColor) {
 		handlePawnDirection(); // Pawns always face the other side
-		if (pieceColor == "w") {
-			piece([game.wPawnRefl, game.wPawnShdw, game.wPawnImg], x, y, opacity, index, drawState);
-			game.wPieceCount.pawn++;
-		} else if (pieceColor == "b") {
-			piece([game.bPawnRefl, game.bPawnShdw, game.bPawnImg], x, y, opacity, index, drawState);
-			game.bPieceCount.pawn++;
-		}
+		drawCounted(pieceColor, "p", tile.square, x, y, opacity, index, drawState);
 	}
 }
 
@@ -270,51 +161,20 @@ function drawStandingPiece(pieceType, pieceColor, x, y, opacity, index, drawStat
 	if (tile.isMousedown && tile.y != tile.originY && game.playerColor == pieceColor) {
 		setPieceSprites(pieceColor, awayFromRows(tile.originY, tile.y, pieceColor, game.viewColor));
 	}
-	if (pieceType.match(/[k]/) && pieceColor) {
-		if (pieceColor == "w") {
-			if (chessInst.isCheck() && pieceColor == chessInst.turn()) { drawCheckHighlight(tile); }
-			piece([game.wKingRefl, game.wKingShdw, game.wKingImg], x, y, opacity, index, drawState);
-			game.wPieceCount.king++;
-		} else if (pieceColor == "b") {
-			if (chessInst.isCheck() && pieceColor == chessInst.turn()) { drawCheckHighlight(tile); }
-			piece([game.bKingRefl, game.bKingShdw, game.bKingImg], x, y, opacity, index, drawState);
-			game.bPieceCount.king++;
-		}
-	} else if (pieceType.match(/[q]/) && pieceColor) {
-		if (pieceColor == "w") {
-			piece([game.wQueenRefl, game.wQueenShdw, game.wQueenImg], x, y, opacity, index, drawState);
-			game.wPieceCount.queen++;
-		} else if (pieceColor == "b") {
-			piece([game.bQueenRefl, game.bQueenShdw, game.bQueenImg], x, y, opacity, index, drawState);
-			game.bPieceCount.queen++;
-		}
-	} else if (pieceType.match(/[b]/) && pieceColor) { // The image goes by the color of the bishop's square
-		if (pieceColor == "w") {
-			if (chessInst.squareColor(tile.square) == 'light') {
-				piece([game.wBishopRefl, game.wBishopShdw, game.wBishopWhiteSqImg], x, y, opacity, index, drawState);
-				game.wPieceCount.bishop++;
-			} else if (chessInst.squareColor(tile.square) == 'dark') {
-				piece([game.wBishopRefl, game.wBishopShdw, game.wBishopBlackSqImg], x, y, opacity, index, drawState);
-				game.wPieceCount.bishop++;
-			}
-		} else if (pieceColor == "b") {
-			if (chessInst.squareColor(tile.square) == 'light') {
-				piece([game.bBishopRefl, game.bBishopShdw, game.bBishopWhiteSqImg], x, y, opacity, index, drawState);
-				game.bPieceCount.bishop++;
-			} else if (chessInst.squareColor(tile.square) == 'dark') {
-				piece([game.bBishopRefl, game.bBishopShdw, game.bBishopBlackSqImg], x, y, opacity, index, drawState);
-				game.bPieceCount.bishop++;
-			}
-		}
-	} else if (pieceType.match(/[r]/) && pieceColor) {
-		if (pieceColor == "w") {
-			piece([game.wRookRefl, game.wRookShdw, game.wRookImg], x, y, opacity, index, drawState);
-			game.wPieceCount.rook++;
-		} else if (pieceColor == "b") {
-			piece([game.bRookRefl, game.bRookShdw, game.bRookImg], x, y, opacity, index, drawState);
-			game.bPieceCount.rook++;
-		}
-	}
+	if (!pieceType.match(/[kqbr]/) || !hasSprites(pieceColor)) { return; }
+	if (pieceType.match(/[k]/) && chessInst.isCheck() && pieceColor == chessInst.turn()) { drawCheckHighlight(tile); }
+	drawCounted(pieceColor, pieceType, tile.square, x, y, opacity, index, drawState); // A bishop's image goes by the color of its square
+}
+
+/**
+ * @description Draws a white or black piece's layers (draw.layers.js) & counts it. Nothing for another color, or a bishop on neither
+ * square color
+ */
+function drawCounted(color, type, square, x, y, opacity, index, drawState) {
+	const sprites = layers(color, type, square);
+	if (!sprites) { return; }
+	piece(sprites, x, y, opacity, index, drawState);
+	countPiece(color, type);
 }
 
 /**
@@ -322,14 +182,24 @@ function drawStandingPiece(pieceType, pieceColor, x, y, opacity, index, drawStat
  */
 function drawCheckHighlight(tile) {
 	ctx.globalAlpha = 0.70;
+	tint(checkHighlight, tile.x, tile.y, true);
+	ctx.globalAlpha = 1.00;
+}
+
+/**
+ * @description Draws a highlight image over the square at screen column x & row y
+ * @param  {[boolean]} nudged [moved a little right & down, where the check & last move highlights sit]
+ */
+export function tint(image, x, y, nudged) {
+	const left = x * game.tileWidth + game.xBoardOff;
+	const top = y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff;
 	ctx.drawImage(
-		images[checkHighlight].image,
-		(tile.x * game.tileWidth + game.xBoardOff) + ((game.tileWidth * 0.0243) / 2),
-		(tile.y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff) + ((game.tileHeight * 0.1034) / 2),
+		images[image].image,
+		nudged ? left + ((game.tileWidth * 0.0243) / 2) : left,
+		nudged ? top + ((game.tileHeight * 0.1034) / 2) : top,
 		game.tileWidth,
 		game.tileHeight
 	);
-	ctx.globalAlpha = 1.00;
 }
 
 /* ---------------------------------------------------------------- */
@@ -348,35 +218,20 @@ export function knight(pieceColor, x, y, opacity, index, hopTurn, drawState) {
 	// Landed but still drawn from its old square (the board takes the move a tick later on a replay, a watched game or a puzzle):
 	// the end of the frame still puts it on its new square (draw.slide.js findLandedKnight)
 	if (!tile.isSliding && (tile.xDiff || tile.yDiff)) { drawState.knightLanded = true; }
-	if (pieceColor == "w") {
-		const right = knightFacesRight(parseList("w_knight", game.response.w_knight), tile.square, "w", {
-			viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
-		});
-		if (right !== null && tile.isSliding) {
-			if (!hopTurn) {
-				setKnightSide("w", right ? 'right' : 'left');
-				piece([game.wKnightRefl, game.wKnightShdw, game.wKnightImg], x, y, opacity, index, drawState);
-			}
-		} else if (right !== null) {
-			setKnightSide("w", right ? 'right' : 'left');
-			drawStandingKnight(pieceColor, x, y, opacity, index, drawState);
+	if (!hasSprites(pieceColor)) { return; }
+	const right = knightFacesRight(parseList(`${pieceColor}_knight`, game.response[`${pieceColor}_knight`]), tile.square, pieceColor, {
+		viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
+	});
+	if (right !== null && tile.isSliding) {
+		if (!hopTurn) {
+			setKnightSide(pieceColor, right ? 'right' : 'left');
+			piece(layers(pieceColor, "n"), x, y, opacity, index, drawState);
 		}
-		game.wPieceCount.knight++;
-	} else if (pieceColor == "b") {
-		const right = knightFacesRight(parseList("b_knight", game.response.b_knight), tile.square, "b", {
-			viewColor: game.viewColor, slide: tile.isSliding ? drawSlide.face() : null, landed: null,
-		});
-		if (right !== null && tile.isSliding) {
-			if (!hopTurn) {
-				setKnightSide("b", right ? 'right' : 'left');
-				piece([game.bKnightRefl, game.bKnightShdw, game.bKnightImg], x, y, opacity, index, drawState);
-			}
-		} else if (right !== null) {
-			setKnightSide("b", right ? 'right' : 'left');
-			drawStandingKnight(pieceColor, x, y, opacity, index, drawState);
-		}
-		game.bPieceCount.knight++;
+	} else if (right !== null) {
+		setKnightSide(pieceColor, right ? 'right' : 'left');
+		drawStandingKnight(pieceColor, x, y, opacity, index, drawState);
 	}
+	countPiece(pieceColor, "n");
 }
 
 /**
@@ -387,15 +242,9 @@ function drawStandingKnight(pieceColor, x, y, opacity, index, drawState) {
 	const tile = game.tiles[index];
 	const draggedLeft = tile.isMousedown && tile.x < tile.originX && game.playerColor == pieceColor;
 	const draggedRight = tile.isMousedown && tile.x > tile.originX && game.playerColor == pieceColor;
-	if (pieceColor == 'w') {
-		if (draggedLeft) { game.wKnightImg = wLeftKnightImg; game.wKnightShdw = wLeftKnightShdw; game.wKnightRefl = wLeftKnightRefl; }
-		else if (draggedRight) { game.wKnightImg = wRightKnightImg; game.wKnightShdw = wRightKnightShdw; game.wKnightRefl = wRightKnightRefl; }
-		piece([game.wKnightRefl, game.wKnightShdw, game.wKnightImg], x, y, opacity, index, drawState);
-	} else if (pieceColor == 'b') {
-		if (draggedLeft) { game.bKnightImg = bLeftKnightImg; game.bKnightShdw = bLeftKnightShdw; game.bKnightRefl = bLeftKnightRefl; }
-		else if (draggedRight) { game.bKnightImg = bRightKnightImg; game.bKnightShdw = bRightKnightShdw; game.bKnightRefl = bRightKnightRefl; }
-		piece([game.bKnightRefl, game.bKnightShdw, game.bKnightImg], x, y, opacity, index, drawState);
-	}
+	if (!hasSprites(pieceColor)) { return; }
+	if (draggedLeft || draggedRight) { knightSprites(pieceColor, draggedLeft); }
+	piece(layers(pieceColor, "n"), x, y, opacity, index, drawState);
 }
 
 /* ---------------------------------------------------------------- */

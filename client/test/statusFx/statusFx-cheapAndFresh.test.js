@@ -1,9 +1,7 @@
-// TASK 24: three/statusFx/index.js's shared cheap switch (decideCheap, opts.cheap, setBloom) and opts.fresh (true only for a status gained after the mount's first sync); three/index.js is test/helpers/threeStub.mjs, ../bloom.js a recording data: module, the effect modules spies
+// three/statusFx/index.js's shared cheap switch (decideCheap, opts.cheap, setBloom) and opts.fresh (true only for a status gained after the mount's first sync); three/index.js is test/helpers/threeStub.mjs, ../bloom.js a recording module (helpers/statusFxFrame.js), the effect modules spies
 const { describe, test, beforeEach, after } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installStatusFxStubs } = require("../helpers/statusFxFrame.js");
 
 const reduceMedia = { matches: false, addEventListener() {} };
 let coarse = false; // THE PHONE PROFILE: (pointer: coarse)
@@ -13,20 +11,9 @@ global.document = { createElement: () => ({ width: 0, height: 0, getContext: () 
 global.setInterval = () => ({});
 global.clearInterval = () => {};
 globalThis.__bloom = []; // EVERY setBloom(on)
-const STUB = path.join(__dirname, "../helpers/threeStub.mjs");
-const BLOOM = "data:text/javascript,export function setBloom(on) { globalThis.__bloom.push(on); } export function renderFrame() {}";
-registerHooks({
-	resolve(specifier, context, next) {
-		if (context.parentURL && context.parentURL.includes("/three/statusFx/")) {
-			if (specifier === "../index.js") { return { url: pathToFileURL(STUB).href, shortCircuit: true }; }
-			if (specifier === "../bloom.js") { return { url: BLOOM, shortCircuit: true }; }
-		}
-		return next(specifier, context);
-	},
-});
+const board = installStatusFxStubs({ bloom: "export function setBloom(on) { globalThis.__bloom.push(on); } export function renderFrame() {}" });
 const { Object3D, Group } = require("three");
 const fx = require("../../src/js/gameplay/three/statusFx/index.js");
-const board = require(STUB);
 
 after(() => fx.clearStatuses());
 
@@ -275,7 +262,7 @@ describe("opts.fresh", () => {
 		assert.deepEqual(made, [["p2:frozen", true]]);
 	});
 
-	// REVIEW I1, RULING T24-R14: FRESH ONLY WHEN THE STATUS'S PIECE WAS ON THE BOARD IN THE LAST SYNCED VIEW, & A VEIL LIFTING IS NO GAIN
+	// FRESH ONLY WHEN THE STATUS'S PIECE WAS ON THE BOARD IN THE LAST SYNCED VIEW, & A VEIL LIFTING IS NO GAIN
 	function fogView(statuses, showP2) { const v2 = view(statuses); if (!showP2) { v2.board.sq[35] = null; } return v2; }
 
 	test("a status revealed by the fog isn't fresh; a gain on a piece that was shown is", () => {
@@ -320,7 +307,7 @@ describe("opts.fresh", () => {
 		assert.equal(o.fresh, false);
 	});
 
-	// RE-REVIEW 1, RULING T24-R16: A WARD THAT COMES ONLY FROM HEAVY CAVALRY IS FRESH ONLY IF ITS ENCHANT WASN'T CUT (FOG) IN THE LAST SYNCED VIEW
+	// A WARD THAT COMES ONLY FROM HEAVY CAVALRY IS FRESH ONLY IF ITS ENCHANT WASN'T CUT (FOG) IN THE LAST SYNCED VIEW
 	const C3 = 42, A1 = 56; // c3 WARDS e2; a1 DOESN'T
 	function hcView({ c = "w", you = "w", knightAt = C3, show = true, key = "heavy-cavalry", enchant = true, result } = {}) {
 		const sq = Array(64).fill(null);

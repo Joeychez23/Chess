@@ -1,19 +1,12 @@
-// A CHESS CARDS ANSWER'S BOARD STEPS ON THE 3D BOARD (three/board/motion.js playBoardStep, TASK 21a C & D) ON A STUBBED BOARD: A RESOLVE HOOK SWAPS three/index.js & three/board/pieces.js FOR
+// A CHESS CARDS ANSWER'S BOARD STEPS ON THE 3D BOARD (three/board/motion.js playBoardStep) ON A STUBBED BOARD: A RESOLVE HOOK SWAPS three/index.js & three/board/pieces.js FOR
 // test/helpers/threeStub.mjs (motion.js ITSELF UNCHANGED), A PIECE IS A PLAIN OBJECT, & THE ANIMATIONS ARE STEPPED BY HAND (stepAnim AT A TIME, finishAnims AT ONCE AS ON REDUCE MOTION OR A LOST CONTEXT)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installMotionStubs } = require("../helpers/motionStubs.js");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) }; // constants.js READS REDUCE MOTION AS IT LOADS
-const STUB = path.join(__dirname, "../helpers/threeStub.mjs");
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && context.parentURL.endsWith("/three/board/motion.js") && (specifier === "../index.js" || specifier === "./pieces.js")
-		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
-});
+const board = installMotionStubs();
 const { playBoardStep, stepAnim, finishAnims } = require("../../src/js/gameplay/three/board/motion.js");
-const board = require(STUB);
 
 // A BOARD WITH THESE PIECES ({ e2: "wp" }) AS THE VIEW
 function setup(pieces) {

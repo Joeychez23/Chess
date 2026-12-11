@@ -12,15 +12,7 @@ const { legalMoves, inCheck } = require("../../../../cards-engine/rules.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const turn = require("../../../../cards-engine/turn/index.js");
-const { register, reset } = require("../../../../cards-engine/cards/index.js");
-const { fresh, game, card, first, play, types } = require("../../helpers/turn.js");
-
-reset(); // THE ENGINE ENTRY REGISTERS EVERY CARD: THESE TESTS DRAW FROM ONLY THE CARDS THEY REGISTER
-
-// TEST-ONLY CARDS: AN ACTIVE (PLAYABLE ONLY WHILE activeOn; ITS PLAY RUNS onPlay, ELSE DOES NOTHING) AND A PASSIVE
-let activeOn = false, onPlay = null;
-register({ key: "test-active", kind: "active", name: "Test Active", rarity: "common", text: "", targets: () => (activeOn ? [null] : []), play: (ctx, player, target) => onPlay && onPlay(ctx, player, target) });
-register({ key: "test-passive", kind: "passive", name: "Test Passive", rarity: "common", text: "" });
+const { fresh, onBoard, card, withActive, first, playFirst, types } = require("../../helpers/turn.js");
 
 test("placing a passive puts it into Board Effects and uses the turn", () => {
 	const s = fresh();
@@ -33,21 +25,19 @@ test("placing a passive puts it into Board Effects and uses the turn", () => {
 });
 
 test("in check, discard and place passive are not legal", () => {
-	activeOn = true;
-	try {
-		const calm = game("4k3/8/8/8/8/8/7r/4K3 w - - 0 1");
+	withActive(() => {
+		const calm = onBoard("4k3/8/8/8/8/8/7r/4K3 w - - 0 1");
 		calm.players.w.passive = { id: "t1", key: "test-passive" };
 		assert.deepEqual(types(calm, "w"), ["active", "discard", "move", "passive"]);
-		const s = game("4k3/8/8/8/8/8/8/4K2r w - - 0 1");
+		const s = onBoard("4k3/8/8/8/8/8/8/4K2r w - - 0 1");
 		s.players.w.passive = { id: "t1", key: "test-passive" };
 		assert.deepEqual(types(s, "w"), ["move"]); // THE ACTIVE DOES NOTHING, SO IT CAN'T END THE CHECK
 		for (const a of legalActions(s, "w")) assert.equal(inCheck(applyAction(s, "w", a).state, "w"), false);
-	} finally { activeOn = false; }
+	});
 });
 
 test("an active card is played and spent", () => {
-	activeOn = true;
-	try {
+	withActive(() => {
 		const s = fresh(), id = s.players.w.actives[0].id;
 		const { state, events } = applyAction(s, "w", { type: "active", card: id });
 		assert.equal(events[0].type, "card-played");
@@ -55,12 +45,12 @@ test("an active card is played and spent", () => {
 		assert.equal(state.players.w.actives.length, 1);
 		assert.notEqual(state.players.w.actives[0].id, id);
 		assert.equal(state.board.turn, "b");
-	} finally { activeOn = false; }
+	});
 });
 
 test("no legal action → automatic redraw, then checkmate by the cards", () => {
 	// THE ONLY WHITE PIECE BESIDES THE KING IS A HEXED ROOK: Rxg2 IS A CARDLESS ESCAPE, AND A REDRAW CAN ONLY GIVE ROOK CARDS
-	const s = game("8/8/8/3q4/8/6k1/R7/7K b - - 0 1");
+	const s = onBoard("8/8/8/3q4/8/6k1/R7/7K b - - 0 1");
 	const rook = s.board.sq[sqIndex("a2")].id;
 	s.statuses[rook] = [{ s: "hexed", left: 2, by: "b" }];
 	s.players.w.moves = [card("r", "t1"), card("r", "t2")];
@@ -77,7 +67,7 @@ test("no legal action → automatic redraw, then checkmate by the cards", () => 
 });
 
 test("no legal action and not in check after the redraw → stalemate", () => {
-	const s = game("k7/8/8/1R3q2/8/8/8/7K b - - 0 1");
+	const s = onBoard("k7/8/8/1R3q2/8/8/8/7K b - - 0 1");
 	s.statuses[s.board.sq[sqIndex("b5")].id] = [{ s: "hexed", left: 2, by: "b" }];
 	s.players.w.moves = [card("r", "t1")];
 	s.players.w.actives = [];
@@ -89,7 +79,7 @@ test("no legal action and not in check after the redraw → stalemate", () => {
 });
 
 test("a mate delivered with the halfmove clock at 100 is a win, not a draw", () => {
-	const s = game("8/8/8/3q4/8/6k1/8/7K b - - 99 80");
+	const s = onBoard("8/8/8/3q4/8/6k1/8/7K b - - 99 80");
 	s.players.b.moves = [card("q", "t3")];
 	const { state } = applyAction(s, "b", { type: "move", card: "t3", from: "d5", to: "g2" });
 	assert.equal(state.board.half, 100);
@@ -97,7 +87,7 @@ test("a mate delivered with the halfmove clock at 100 is a win, not a draw", () 
 });
 
 test("bare kings after a capture: a draw by material", () => {
-	const s = game("8/8/8/8/8/8/3q4/3K2k1 w - - 0 1");
+	const s = onBoard("8/8/8/8/8/8/3q4/3K2k1 w - - 0 1");
 	const { state, events } = applyAction(s, "w", { type: "move", card: "king", from: "d1", to: "d2" });
 	assert.deepEqual(state.result, { winner: null, reason: "material" });
 	assert.deepEqual(state.players.b.captured, ["q"]);
@@ -105,7 +95,7 @@ test("bare kings after a capture: a draw by material", () => {
 });
 
 test("capturing a Marked piece: statuses cleared, the capturer draws a move card, the owner discards 2", () => {
-	const s = game("3r3k/8/8/8/8/8/8/3Q3K w - - 0 1"), rook = s.board.sq[sqIndex("d8")].id;
+	const s = onBoard("3r3k/8/8/8/8/8/8/3Q3K w - - 0 1"), rook = s.board.sq[sqIndex("d8")].id;
 	s.statuses[rook] = [{ s: "marked", left: null, by: "w" }, { s: "shaken", left: 2, by: "w" }];
 	s.players.w.moves = [card("q", "t1"), ...[2, 3, 4, 5, 6].map((n) => card("q", "t" + n))];
 	s.players.b.moves = [card("p", "t7"), card("p", "t8"), card("p", "t9")];
@@ -182,7 +172,7 @@ test("the passive roll: 1 in 3, from a player's second turn, only with an empty 
 });
 
 test("castling with the King card has one key and can't collide with another action", () => {
-	const s = game("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
 	const castles = legalActions(s, "w").filter((a) => a.from === "e1" && a.to === "g1");
 	assert.equal(castles.length, 1);
 	assert.equal(castles[0].card, "king");
@@ -216,7 +206,7 @@ test("a barred action is left out until the mover's turn ends", () => {
 	s.barred = actionKey(a);
 	assert.ok(!legalActions(s, "w").some((x) => actionKey(x) === s.barred));
 	assert.throws(() => applyAction(s, "w", a), IllegalAction);
-	assert.equal(play(s, "w", "move").barred, null);
+	assert.equal(playFirst(s, "w", "move").barred, null);
 });
 
 test("an illegal action throws IllegalAction and leaves the input unchanged", () => {
@@ -234,7 +224,7 @@ test("the player not on turn has no legal actions", () => {
 	const s = fresh();
 	assert.deepEqual(legalActions(s, "b"), []);
 	assert.ok(legalActions(s, "w").length > 0);
-	const t = play(s, "w", "move");
+	const t = playFirst(s, "w", "move");
 	assert.deepEqual(legalActions(t, "w"), []);
 	assert.ok(legalActions(t, "b").length > 0);
 });
@@ -250,7 +240,7 @@ test("the state stays plain JSON through play", () => {
 
 test("the automatic redraw draws back a full hand: an empty move hand gets 5, and play goes on", () => {
 	// START POSITION, WHITE'S KING BOXED IN AND NO MOVE CARD: THE REDRAW MUST GIVE 5
-	const s = game("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+	const s = onBoard("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
 	s.players.w.moves = [];
 	s.players.w.refillLock = 2; // THE LOCK IS ABOUT THE END-OF-TURN REFILL ONLY
 	s.players.b.moves = [card("m", "t3")];
@@ -263,7 +253,7 @@ test("the automatic redraw draws back a full hand: an empty move hand gets 5, an
 
 test("the automatic redraw in check: a redrawn card that answers the check means no checkmate", () => {
 	// Bb4+ WITH d2 EMPTY: THE KING CAN'T MOVE (d2 IS ON THE CHECK LINE), A PAWN, KNIGHT, BISHOP OR QUEEN CAN BLOCK
-	const s = game("rnbqkbnr/pppp1ppp/4p3/8/8/3P4/PPP1PPPP/RNBQKBNR b KQkq - 0 2");
+	const s = onBoard("rnbqkbnr/pppp1ppp/4p3/8/8/3P4/PPP1PPPP/RNBQKBNR b KQkq - 0 2");
 	s.players.w.moves = [];
 	s.players.b.moves = [card("m", "t3")];
 	const { state, events } = applyAction(s, "b", { type: "move", card: "t3", from: "f8", to: "b4" });

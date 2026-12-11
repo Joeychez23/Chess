@@ -10,14 +10,17 @@
 // Global
 /* ---------------------------------------------------------------- */
 
+const dataClient = require("../../dataClient.js");
+const notifications = require("./index.js");
+
 const POLL_EVERY = 10 * 60 * 1000; // ms BETWEEN CLAIMS
 const CLAIM_PAGE = 25; // THE MOST ONE CLAIM RETURNS, A FULL PAGE MEANS THERE MAY BE MORE
 const MAX_PAGES = 20; // CLAIMS PER POLL AT MOST, SO A BROKEN ANSWER CAN'T LOOP
 
-// REQUIRED ON FIRST USE, LIKE notify/index.js
+// LOOKED UP ON EACH CALL, SO A TEST'S SWAP OF claimDueWarnings OR notify IS SEEN
 const realDeps = {
-	claimDueWarnings: (...args) => require("../../dataClient.js").claimDueWarnings(...args),
-	notify: (...args) => require("./index.js").notify(...args),
+	claimDueWarnings: (...args) => dataClient.claimDueWarnings(...args),
+	notify: (...args) => notifications.notify(...args),
 };
 
 /* ---------------------------------------------------------------- */

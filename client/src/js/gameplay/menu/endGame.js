@@ -3,8 +3,9 @@ const { game, chessInst, stopFrames } = require("../state/index.js"); // THE GAM
 const { restartGame, forfeitGame, rematchGame, cancelRematch } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { newCardsGame } = require("../cards/api.js"); // CHESS CARDS' RESTART IS A NEW CARD GAME (/api/chess/cards)
 const { handleInitialData } = require("../draw/index.js"); // NEW drawScreen FOR THE PLAYER'S COLOR
-const { getRestartPieces, startRestartSlide } = require("../animate/index.js"); // THE PIECES SLIDING HOME AFTER RESTART & REMATCH
-const { setInitialData, refreshData } = require("../moves/index.js"); // LOADS THE GAME, A FRIEND'S MOVE FROM THE SOCKET, RESETS THE BOARD, TAKES BACK A MOVE THAT ISN'T FINISHED
+const { startRestartSlide, getRestartPieces } = require("../animate/index.js"); // THE PIECES SLIDING HOME AFTER RESTART & REMATCH
+const { setInitialData } = require("../moves/index.js"); // LOADS THE GAME
+const { refreshData } = require("../moves/board.js"); // RESETS THE BOARD
 const { InternalAuth } = require("../../auth/index.js"); // LOGOUT IS A POST TO THE SERVER (#297)
 const { removeThisDevice } = require("../../notify/push.js");
 const { joinGame, leaveGame } = require("../../socket/index.js"); // FRIEND GAMES: THE SERVER PUSHES MOVES, FORFEITS & REMATCHES
@@ -14,13 +15,15 @@ const { setUnavailable, setFill, stopFill, isBusy, fillThenGo } = require("../..
 const { monitorState3D } = require("../renderer/index.js"); // 2D OR 3D, THE 3D CAMERA, THE 3D ROOM'S MONITOR (NOT gameplay/monitor: IT REQUIRES THIS FILE)
 const { reasonLine } = require("../../pages/utils/resultReasons.js"); // HOW THE GAME ENDED, SHARED WITH HOME'S FINISHED GAMES
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { giveAiTurn, cancelAiTurn } = require("../ai/turn.js"); // THE AI'S TURN, STOPPED WHILE THE FORFEIT IS ASKED FOR
 const { gameTitle } = require("./boardBar.js"); // THE MENU'S TITLE WHILE A GAME IS GOING
 const { t, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
 const { startChat, stopChat } = require("../chat/index.js"); // A REMATCH'S CHAT IS THE NEW GAME'S (chat/index.js IMPORTS menu/index.js, NOT require: THIS LOADS IT MID-CYCLE)
-import { optRestartBtn, optBtn, nav, optResumeBtn, moveInFlight, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, socketHandlers, optExitBtn } from "./index.js";
-import { showGameOver, optTakebackBtn, optDrawBtn } from "./offers.js";
+import { optBtn, optRestartBtn, optResumeBtn, optHomepageBtn, optHintBtn, optTypeMoveBtn, optEvalBarBtn, optExitBtn, optTakebackBtn, optDrawBtn, resultDisplay, resultReason, resultAnnouncement, optReviewBtn, optReplayBtn } from "./shared.js"; // THE MENU'S ELEMENTS
+import { nav, moveInFlight, socketHandlers } from "./index.js";
+import { showGameOver } from "./offers.js";
 
-export const resultDisplay = document.getElementById("resultDisplay"); // MENU TITLE (WHO IS PLAYING, "Chess" OR THE RESULT)
+export { resultDisplay, resultReason }; // gameplay/watch READS THE RESULT'S TWO LINES HERE
 let titleName = ""; // THE OPPONENT'S NAME FOR THE MENU'S TITLE WHILE A GAME IS GOING
 
 /**
@@ -32,11 +35,7 @@ export function setGameTitle(name) {
 	titleName = name || "";
 	if (!game.gameOver && !game.readOnly) { resultDisplay.innerText = gameTitle(titleName, t); } // innerText, THE NAME IS NEVER READ AS HTML
 }
-export const resultReason = document.getElementById("resultReason"); // THE LINE UNDER THE RESULT, HOW THE GAME ENDED
-export const resultAnnouncement = document.getElementById("resultAnnouncement"); // SCREEN READERS ARE TOLD THE RESULT HERE
 const optCancelRematchBtn = document.getElementById("optCancelRematch"); // MENU: CANCEL, WHILE A REMATCH REQUEST WAITS
-export const optReviewBtn = document.getElementById("optReview"); // MENU: REVIEW, BESIDE REPLAY (#91)
-export const optReplayBtn = document.getElementById("optReplay"); // MENU: REPLAY, ONCE A SIGNED IN PLAYER'S GAME IS OVER
 let rematchWaiting = false; // TIMER WHILE THE REMATCH REQUEST WAITS ON THE OPPONENT'S PRESS
 let rematchOpponent = null; // THE NAME THE REQUEST IS WAITING FOR
 let replaceOpen = false; // CHESS CARDS' RESTART: TRUE ONCE THE PLAYER WAS TOLD IT FORFEITS THEIR OTHER OPEN GAME (THE SERVER'S 409)
@@ -55,18 +54,13 @@ export async function handleRestart(e) {
 	if (!game.gameOver) { return await handleForfeit(); }
 	if (game.cardGame) { return await restartCards(); }
 	if (!game.ai) { return await handleRematch(); }
-	const fromPieces = getRestartPieces(true); // WHERE THE PIECES ARE NOW, THEY SLIDE HOME FROM HERE
-	game.boardReset = true; // STOP DRAWING, THE OLD BOARD STAYS ON SCREEN UNDER THE MENU WHILE THE NEW ONE LOADS
-	clearPremove(); // NEVER PLAYED INTO THE NEW GAME
-	game.refresh = false;
-	optBtn.style.display = "none"
+	clearPremove(); // NEVER PLAYED INTO THE NEW GAME. BEFORE holdBoard: IT ASKS FOR A FRAME
+	const fromPieces = holdBoard(); // THE PIECES SLIDE HOME FROM WHERE THEY ARE NOW, THE OLD BOARD STAYS UNDER THE MENU WHILE THE NEW ONE LOADS
 	setRestartLoading(0.15); // "Loading" & THE FILL
 	const restartResponse = await restartGame(game.GAME_URL, game.GAME_ID); // A NEW GAME WITH THE SAME START SETTINGS (LEVEL & COLOR)
 	if (restartResponse?.status != 200 || !restartResponse?.game_board) { // RESET FAILED, KEEP THE CURRENT GAME (THE MENU STAYS OPEN)
-		game.boardReset = false;
+		releaseBoard();
 		setRestartLoading(false);
-		optBtn.style.display = "flex";
-		game.refresh = true;
 		console.log(restartResponse?.message || "Restart failed: no answer from the server");
 		showStatus("action", restartResponse?.status === 503 && restartResponse.message ? tm(restartResponse.message) : t("A new game couldn't be started. Try again."), MESSAGE_TIME); // A 503 SAYS WHY ITSELF: THIS GAME, STILL OPEN ON THE SERVER, COULDN'T BE CLOSED (chessController.js restartGame), OR THE SERVER IS BUSY
 		return;
@@ -111,9 +105,30 @@ async function restartCards() {
 }
 
 /**
+ * @description Holds the board while a new one loads: nothing is drawn, the old board stays on screen (under the menu) & the menu button hides
+ * @return {[array]} fromPieces [where the pieces are now, they slide home (or back) from here]
+ */
+export function holdBoard() {
+	const fromPieces = getRestartPieces(true);
+	game.boardReset = true; // STOP DRAWING
+	game.refresh = false;
+	optBtn.style.display = "none";
+	return fromPieces;
+}
+
+/**
+ * @description The new board didn't come: the game goes on as it was & the menu button is back
+ */
+export function releaseBoard() {
+	game.boardReset = false;
+	optBtn.style.display = "flex";
+	game.refresh = true;
+}
+
+/**
  * @description Loads GAME_ID's board in place (restart, rematch & takeback), the canvas, listeners & render loop stay the same.
  * The old board stays on screen while it loads, then the menu closes & the pieces slide home (startRestartSlide)
- * @param  {[array]} fromPieces [where the old game's pieces were, getRestartPieces(true)]
+ * @param  {[array]} fromPieces [where the old game's pieces were, holdBoard()]
  * @param  {[object]} loaded [a takeback: the game from its answer, setInitialData doesn't read it again & Restart doesn't fill]
  */
 export async function loadNewBoard(fromPieces, loaded) {
@@ -178,14 +193,13 @@ async function handleForfeit() {
 export async function forfeit() {
 	if (game.readOnly || game.gameOver || game.boardReset || isBusy(optRestartBtn)) { return; } // A REPLAY: THE MENU HIDES ITS BUTTON THERE, THE TERMINAL HAS NONE TO HIDE
 	if (game.ai && ((game.aiTurn && !game.cardGame) || moveInFlight())) { return showStatus("action", t("Wait for the AI's move to finish."), MESSAGE_TIME); }
-	if (game.ai) { clearTimeout(game.aiTimer); }
+	if (game.ai) { cancelAiTurn(); }
 	setFill(optRestartBtn);
 	const forfeitResponse = await forfeitGame(game.GAME_URL, game.GAME_ID);
 	if (forfeitResponse?.state == "CLOSED") { return showGameOver(forfeitResponse); }
 	if (!game.gameOver) { stopFill(optRestartBtn); } // showGameOver ALREADY TOOK IT OFF, THE BUTTON MAY BE BUSY WITH A REMATCH
 	if (game.ai && !game.cardGame && !game.gameOver && chessInst.turn() != game.playerColor) { // THE TIMER STOPPED ABOVE WOULD HAVE ASKED FOR THE AI'S MOVE. CARD GUY'S TURN IS flow.js'S, NOTHING HERE WOULD CLEAR aiTurn (RD-M3)
-		game.aiTurn = true;
-		game.refresh = true;
+		giveAiTurn();
 	}
 	console.log(forfeitResponse?.message || "Forfeit failed: no answer from the server");
 	showStatus("action", t("The forfeit didn't go through. Try again."), MESSAGE_TIME);
@@ -328,14 +342,11 @@ export function showReadOnlyMenu(response) {
  */
 export async function loadRematch(newGameId) {
 	if (!newGameId || `${newGameId}` == `${game.GAME_ID}`) { return; } // ALREADY LOADED (THE REQUEST & THE SOCKET BOTH SEND IT)
-	const fromPieces = getRestartPieces(true); // WHERE THE PIECES ARE NOW, THEY SLIDE HOME FROM HERE
 	game.GAME_ID = newGameId;
 	history.replaceState(null, "", `/play/${game.GAME_ID}`); // THE URL FOLLOWS THE REMATCH
 	endRematchWait();
-	game.boardReset = true; // STOP DRAWING, THE OLD BOARD STAYS ON SCREEN WHILE THE NEW ONE LOADS
-	clearPremove(); // NEVER PLAYED INTO THE NEW GAME
-	game.refresh = false;
-	optBtn.style.display = "none"
+	clearPremove(); // NEVER PLAYED INTO THE NEW GAME. BEFORE holdBoard: IT ASKS FOR A FRAME
+	const fromPieces = holdBoard(); // THE PIECES SLIDE HOME FROM WHERE THEY ARE NOW, THE OLD BOARD STAYS WHILE THE NEW ONE LOADS
 	setRestartLoading(0.5); // "Loading" & THE FILL (THE MENU IS OPEN AFTER A GAME ENDS), "Forfeit" WHEN THE SLIDE IS DONE
 	clearStatus("connection"); // THE NEW SOCKET REPORTS ITS OWN
 	stopChat(); // THE OLD GAME'S CHAT GOES BEFORE THE NEW ROOM'S SOCKET CAN DELIVER A MESSAGE TO IT

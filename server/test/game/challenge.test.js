@@ -8,24 +8,19 @@
 require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const express = require("express");
 const testServer = require("../helpers/server.js");
 const fakeDynamo = require("../../../data-service/test/helpers/fakeDynamo.js");
 const { call, page, player, named, peek, listen } = testServer;
+const { home } = require("../helpers/games.js");
+const { stubPages } = require("../helpers/pages.js");
 
 let server;
-let sentPage; // THE PAGE A ROUTE SENT, THE SERVER TESTS DON'T BUILD client/dist
-const sendFile = express.response.sendFile;
-before(async () => {
-	server = await testServer.start();
-	express.response.sendFile = function (file) { sentPage = path.basename(file); return this.status(200).end(); };
-});
-after(() => { express.response.sendFile = sendFile; testServer.reset(); server.close(); });
-beforeEach(() => { testServer.reset(); sentPage = null; });
+const pages = stubPages();
+before(async () => { server = await testServer.start(); });
+after(() => { testServer.reset(); server.close(); });
+beforeEach(() => testServer.reset());
 
 const makeLink = (who, body = { start_color: "w" }) => call("POST", "/api/chess/challenge", { as: who, body });
-const home = (who) => call("GET", `/api/chess/user/${who.id}`, { as: who });
 
 describe("a challenge link", () => {
 	test("player A's link, player B joins: both are in the same game, a third is told it's taken", async () => {
@@ -202,19 +197,19 @@ describe("the page a link opens", () => {
 		const url = `/play/${link.game_id}`;
 
 		assert.equal((await page(url, { as: alice })).location, "/friends");
-		assert.equal(sentPage, null);
+		assert.equal(pages.sent, null);
 		await page(url, { as: bob });
-		assert.equal(sentPage, "join.html");
+		assert.equal(pages.sent, "join.html");
 
 		await call("POST", `/api/chess/game/${link.game_id}/join`, { as: bob });
 		await page(url, { as: bob });
-		assert.equal(sentPage, "play.html");
+		assert.equal(pages.sent, "play.html");
 		await page(url, { as: alice });
-		assert.equal(sentPage, "play.html");
+		assert.equal(pages.sent, "play.html");
 
-		sentPage = null;
+		pages.sent = null;
 		await page(url, { as: carol }); // THE JOIN SCREEN SAYS IT'S TAKEN
-		assert.equal(sentPage, "join.html");
+		assert.equal(pages.sent, "join.html");
 	});
 
 	test("an ordinary invite goes to Friends, and someone else's game is still the play page", async () => {
@@ -222,6 +217,6 @@ describe("the page a link opens", () => {
 		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
 		assert.equal((await page(`/play/${invite.game_id}`, { as: bob })).location, "/friends");
 		await page(`/play/${invite.game_id}`, { as: carol });
-		assert.equal(sentPage, "play.html");
+		assert.equal(pages.sent, "play.html");
 	});
 });

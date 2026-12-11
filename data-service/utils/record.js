@@ -11,8 +11,8 @@
 /* ---------------------------------------------------------------- */
 
 const { scoreFor } = require("./rating.js");
+const { AI_PLAYER_ID } = require("./games.js");
 
-const AI_ID = "CHESS_AI";
 const RECORD_FIELDS = ["friend_wins", "friend_losses", "friend_draws", "ai_wins", "ai_losses", "ai_draws"]; // NUMBERS ON A user_db ROW
 
 /* ---------------------------------------------------------------- */
@@ -29,10 +29,10 @@ function recordField(gameData, color, winner) {
 	if (gameData.mode?.S == "cards") { return null; }
 	if (moveCount(gameData) < 2) { return null; } // BOTH SIDES MOVED, AS isRated ASKS (utils/rating.js)
 	const playerId = color == "w" ? gameData.white_player_id.S : gameData.black_player_id.S;
-	if (playerId == AI_ID) { return null; }
+	if (playerId == AI_PLAYER_ID) { return null; }
 	const opponentId = color == "w" ? gameData.black_player_id.S : gameData.white_player_id.S;
 	const score = scoreFor(winner, color);
-	return `${opponentId == AI_ID ? "ai" : "friend"}_${score == 1 ? "wins" : score == 0 ? "losses" : "draws"}`;
+	return `${opponentId == AI_PLAYER_ID ? "ai" : "friend"}_${score == 1 ? "wins" : score == 0 ? "losses" : "draws"}`;
 }
 
 /**

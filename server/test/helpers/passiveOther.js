@@ -1,10 +1,11 @@
 /*
  *  passiveOther.js  --  chess cards engine test helper
- *	Shared setup for test/cards/passiveOther/: the card registry (reset, the passives, actives and curses the tests use, and the test cards t-flag, t-none, t-a, t-b and t-c), fresh games and small state helpers, place and give.
+ *	Shared setup for test/cards/passiveOther/: the card registry (reset, the passives, actives and curses the tests use, and the test cards t-flag, t-none, t-a, t-b and t-c), fresh games and small state helpers, playActive, placePassive and give.
  *
  */
 
-const { newGame, legalActions, applyAction, playerView } = require("../../../cards-engine/index.js");
+const { fresh, ofType, ids, byId, fired, waits, movesOf, varied, playActive, placePassive } = require("./cardsKit.js");
+const { playerView } = require("../../../cards-engine/index.js");
 const hand = require("../../../cards-engine/hand.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
 
@@ -22,26 +23,8 @@ register(require("../../../cards-engine/cards/curse/debt.js"));
 register(require("../../../cards-engine/cards/curse/hollow-crown.js"));
 
 const IF = "interdicted-foresight";
-const fresh = (seed = 1) => newGame({ cardGuy: "b", level: 1300, seed });
-const ofType = (events, type) => events.filter((e) => e.type === type);
-const ids = (cards) => cards.map((c) => c.id);
-const byId = (a, b) => Number(a.slice(1)) - Number(b.slice(1));
 const hidden = (p) => [...p.moves, ...p.actives, ...(p.passive ? [p.passive] : [])];
-const fired = (events, key) => events.some((e) => e.type === "passive-fired" && e.card.key === key);
-const waits = (s, key) => s.effects.some((e) => e.card.key === key);
 const shown = (s, viewer) => playerView(s, viewer).players[viewer === "w" ? "b" : "w"].hand.shown;
-const movesOf = (s, color) => legalActions(s, color).filter((a) => a.type === "move");
-const varied = (s, color, i) => applyAction(s, color, movesOf(s, color)[(i * 7 + 3) % movesOf(s, color).length]).state;
-const play = (s, color, id) => applyAction(s, color, { type: "active", card: id });
-
-/**
- * @description Place passive key for owner in Board Effects (placedAt = the current ply, or at); returns its card.
- */
-function place(s, key, owner, at = s.ply) {
-	const card = hand.newCard(s, key);
-	s.effects.push({ id: card.id, owner, card, placedAt: at });
-	return card;
-}
 
 /**
  * @description color holds exactly one active, of this key; returns its id.
@@ -52,4 +35,4 @@ function give(s, key, color = "w") {
 	return c.id;
 }
 
-module.exports = { IF, fresh, ofType, ids, byId, hidden, fired, waits, shown, movesOf, varied, play, place, give };
+module.exports = { IF, fresh, ofType, ids, byId, hidden, fired, waits, shown, movesOf, varied, playActive, placePassive, give };

@@ -67,8 +67,8 @@ export function can3D() { // Temporary
 function watchTouchScreen() { // Temporary
 	if (typeof window == "undefined" || !window.matchMedia) { return; }
 	window.matchMedia("(pointer: coarse)").addEventListener("change", function () {
-		if (!can3D() && rendererState.calls.currentView() === VIEWS.THREE_D) { queueSwitch(show2D).then(viewListener); return; }
-		viewListener(rendererState.calls.currentView()); // The button turns back on (or off) without a switch
+		if (!can3D() && currentView() === VIEWS.THREE_D) { queueSwitch(show2D).then(viewListener); return; }
+		viewListener(currentView()); // The button turns back on (or off) without a switch
 	});
 }
 watchTouchScreen();
@@ -80,6 +80,14 @@ watchTouchScreen();
  */
 export function onViewChange(listener) {
 	viewListener = listener;
+}
+
+/**
+ * @description Which board is on
+ * @return {[string]} [VIEWS.TWO_D or VIEWS.THREE_D]
+ */
+export function currentView() {
+	return rendererState.state.board3D ? VIEWS.THREE_D : VIEWS.TWO_D;
 }
 
 // Runs task after the last switch, so the last press wins

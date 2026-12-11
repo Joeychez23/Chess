@@ -11,7 +11,8 @@ const assert = require("node:assert/strict");
 const { Chess } = require("chess.js");
 const { findOpening } = require("../../utils/openings.js");
 const testServer = require("../helpers/server.js");
-const { call, player, named, engineWillPlay, dataServiceWillAnswer, peek } = testServer;
+const { friendGame, move } = require("../helpers/games.js");
+const { call, engineWillPlay, dataServiceWillAnswer, peek } = testServer;
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -31,17 +32,17 @@ function fenAfter(moves) {
 	return chess.fen();
 }
 
-async function friendGame() {
-	const alice = player("alice");
-	const bob = player("bob");
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
+/**
+ * @description A friend game (alice white, bob black) and play(moves, first): plays the moves in turn from the side `first` (0 white), each must answer 200, and returns the last answer
+ */
+async function gameWithPlay() {
+	const { gameId, white: alice, black: bob } = await friendGame();
 	const play = async (moves, first = 0) => {
 		let response;
-		for (let i = 0; i < moves.length; i++) { response = await call("PUT", `/api/chess/game/${invite.game_id}`, { as: (first + i) % 2 == 0 ? alice : bob, body: { move: moves[i] } }); assert.equal(response.status, 200, response.message); }
+		for (let i = 0; i < moves.length; i++) { response = await move(gameId, (first + i) % 2 == 0 ? alice : bob, ...moves[i]); assert.equal(response.status, 200, response.message); }
 		return response;
 	};
-	return { gameId: invite.game_id, alice, bob, play };
+	return { gameId, alice, bob, play };
 }
 
 describe("findOpening", () => {
@@ -71,7 +72,7 @@ describe("findOpening", () => {
 
 describe("the opening saved on a game", () => {
 	test("gets more specific, shows Najdorf after 5...a6 & stays at move 15", async () => {
-		const { gameId, alice, bob, play } = await friendGame();
+		const { gameId, alice, bob, play } = await gameWithPlay();
 		assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).opening, null);
 
 		const first = await play(NAJDORF_MOVES.slice(0, 1));
@@ -97,7 +98,7 @@ describe("the opening saved on a game", () => {
 	});
 
 	test("a move that ends the game on a named position saves it", async () => {
-		const { gameId, alice, play } = await friendGame();
+		const { gameId, alice, play } = await gameWithPlay();
 		const mate = await play([["f2", "f3"], ["e7", "e5"], ["g2", "g4"], ["d8", "h4"]]);
 		assert.equal(mate.state, "CLOSED");
 		assert.equal(mate.opening.name, "Barnes Opening: Fool's Mate");
@@ -105,7 +106,7 @@ describe("the opening saved on a game", () => {
 	});
 
 	test("the move still saves when the opening can't", async () => {
-		const { gameId, alice, play } = await friendGame();
+		const { gameId, alice, play } = await gameWithPlay();
 		dataServiceWillAnswer(`/games/${gameId}/opening`, 503, "down");
 		const moved = await play([["e2", "e4"]]);
 		assert.equal(moved.opening, null);
@@ -122,7 +123,7 @@ describe("the opening saved on a game", () => {
 	});
 
 	test("Home's game rows have it", async () => {
-		const { alice, play } = await friendGame();
+		const { alice, play } = await gameWithPlay();
 		await play(NAJDORF_MOVES);
 		const home = await call("GET", `/api/chess/user/alice`, { as: alice });
 		assert.deepEqual(home.open_game_list[0].opening, NAJDORF);

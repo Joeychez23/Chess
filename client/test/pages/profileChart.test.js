@@ -1,8 +1,8 @@
-// THE RATING CHART'S SCALE, DOT, WASH & HOVER TIP (client/src/js/pages/profile/chart.js)
+// THE RATING CHART'S POINTS, LABEL, SCALE, DOT, WASH & HOVER TIP (client/src/js/pages/profile/chart.js)
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { chartPoints, chartAt, chartTicks, chartWash, chartIndex, chartTip, chartRange, chartOffset } = require("../../src/js/pages/profile/chart.js");
+const { chartPoints, chartLabel, chartAt, chartTicks, chartWash, chartIndex, chartTip, chartRange, chartOffset } = require("../../src/js/pages/profile/chart.js");
 
 const points = (ratings) => ratings.map((rating, at) => ({ at, rating }));
 const h = points([1500, 1520, 1480]);
@@ -74,4 +74,44 @@ test("the range runs low to high", () => {
 	assert.equal(chartRange(h), "1480 – 1520");
 	assert.equal(chartRange([]), "");
 	assert.equal(chartRange(undefined), "");
+});
+
+/* ---------------------------------------------------------------- */
+// the line's points & its label
+/* ---------------------------------------------------------------- */
+
+const history = [{ at: 1, rating: 1500 }, { at: 2, rating: 1520 }, { at: 3, rating: 1480 }];
+
+test("points spread evenly across the width, highest rating at the top", () => {
+	assert.equal(chartPoints(history, 100, 50, 0), "0,25 50,0 100,50");
+});
+
+test("padding keeps the line off the edges", () => {
+	assert.equal(chartPoints(history, 100, 50, 10), "10,25 50,10 90,40");
+});
+
+test("a rating that never changed draws a flat line through the middle", () => {
+	assert.equal(chartPoints([{ at: 1, rating: 1500 }, { at: 2, rating: 1500 }], 100, 50, 0), "0,25 100,25");
+});
+
+test("fewer than two points draws nothing", () => {
+	assert.equal(chartPoints([], 100, 50), "");
+	assert.equal(chartPoints([{ at: 1, rating: 1500 }], 100, 50), "");
+	assert.equal(chartPoints(undefined, 100, 50), "");
+});
+
+test("the label says where the rating started, ended and its range", () => {
+	assert.equal(chartLabel(history), "Rating over 2 rated games: from 1500 to 1480, lowest 1480, highest 1520");
+	assert.equal(chartLabel([{ at: 1, rating: 1500 }, { at: 2, rating: 1512 }]), "Rating over 1 rated game: from 1500 to 1512, lowest 1500, highest 1512");
+	assert.equal(chartLabel([]), "No rated games yet");
+	assert.equal(chartLabel(undefined), "No rated games yet");
+});
+
+test("coordinates are whole numbers", () => {
+	const four = [{ at: 1, rating: 1500 }, { at: 2, rating: 1510 }, { at: 3, rating: 1505 }, { at: 4, rating: 1530 }];
+	assert.equal(chartPoints(four, 100, 50, 0), "0,50 33,33 67,42 100,0");
+});
+
+test("one rated game reads as 1 rated game", () => {
+	assert.equal(chartLabel([{ at: 1, rating: 1500 }, { at: 1, rating: 1520 }]), "Rating over 1 rated game: from 1500 to 1520, lowest 1500, highest 1520");
 });

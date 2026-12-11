@@ -11,11 +11,10 @@ const { test, describe, before, after, beforeEach, afterEach, mock } = require("
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const { aiMove } = require("../../utils/ai.js");
-const config = require("../../config.js");
 const { LOGIN_LIMITS } = require("../../middleware/rateLimit.js");
 const keys = require("../../../data-service/test/helpers/keys.js");
 const { startErrorReports, reportError } = require("../../../client/src/js/pages/utils/reportErrors.js");
-const { send, engineWillPlay, engineCalls, dataServiceWillAnswer, auth0WillSign } = testServer;
+const { send, logIn, ourOrigin, engineWillPlay, engineCalls, dataServiceWillAnswer, auth0WillSign } = testServer;
 
 const STOCKFISH_ALARM = /^STOCKFISH FAILED/; // THE PATTERNS IN terraform/modules/monitoring/main.tf
 const SERVER_ERROR_ALARM = /^HTTP 5[0-9][0-9] /;
@@ -32,7 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => mock.restoreAll());
 
-const report = (body) => send("POST", "/api/client-errors", {}, { headers: { "Content-Type": "application/json", "User-Agent": "test browser", Origin: new URL(config.clientUrl).origin }, body: JSON.stringify(body) });
+const report = (body) => send("POST", "/api/client-errors", {}, { headers: { "Content-Type": "application/json", "User-Agent": "test browser", Origin: ourOrigin() }, body: JSON.stringify(body) });
 const reports = () => logged.filter((line) => line.startsWith("CLIENT ERROR "));
 
 describe("GET /api/health", () => {
@@ -69,8 +68,8 @@ describe("GET /api/health", () => {
 	});
 
 	test("a slow engine counts as down in time for Route 53's 2 seconds", async () => {
-		let answer;
-		engineWillPlay("e2", "e4", undefined, new Promise((resolve) => { answer = resolve; }));
+		const { promise: thinking, resolve: answer } = Promise.withResolvers();
+		engineWillPlay("e2", "e4", undefined, thinking);
 		const started = Date.now();
 		const res = await send("GET", "/api/health");
 		answer();
@@ -130,9 +129,8 @@ describe("the lines the alarms match", () => {
 
 describe("a request can't add a line to the log", () => {
 	const FORGED = "x\nSTOCKFISH FAILED\r\nHTTP 500 GET /";
-	const LOGIN_HEADERS = { "Content-Type": "application/json", Origin: new URL(config.clientUrl).origin };
+	const LOGIN_HEADERS = { "Content-Type": "application/json", Origin: ourOrigin() };
 	const failures = () => logged.filter((line) => line.startsWith("Login failed: "));
-	const logIn = (someone) => send("POST", "/api/auth/login", {}, { headers: LOGIN_HEADERS, body: JSON.stringify({ email: someone.email, password: someone.password }) });
 
 	/**
 	 * @description No line in the log has a line break, or starts like a line an alarm counts
@@ -234,7 +232,7 @@ describe("the browser's reportErrors.js", () => {
 	test("what it sends is accepted & logged by the route", async () => {
 		browser();
 		listeners.unhandledrejection({ reason: new Error("no answer") });
-		const res = await send("POST", "/api/client-errors", {}, { headers: { "Content-Type": beacons[0].blob.type, Origin: new URL(config.clientUrl).origin }, body: await beacons[0].blob.text() });
+		const res = await send("POST", "/api/client-errors", {}, { headers: { "Content-Type": beacons[0].blob.type, Origin: ourOrigin() }, body: await beacons[0].blob.text() });
 		assert.equal(res.http, 204);
 		assert.match(reports()[0], /"kind":"rejection","message":"no answer","page":"\/play\/:id"/);
 	});
@@ -279,7 +277,7 @@ describe("the browser's reportErrors.js", () => {
 		browser();
 		reportError("3D board lost its WebGL context", "3d-board");
 		assert.deepEqual(await sent(), [{ kind: "error", page: "/play/:id", message: "3D board lost its WebGL context", source: "3d-board" }]);
-		const res = await send("POST", "/api/client-errors", {}, { headers: { "Content-Type": beacons[0].blob.type, Origin: new URL(config.clientUrl).origin }, body: await beacons[0].blob.text() });
+		const res = await send("POST", "/api/client-errors", {}, { headers: { "Content-Type": beacons[0].blob.type, Origin: ourOrigin() }, body: await beacons[0].blob.text() });
 		assert.equal(res.http, 204);
 	});
 

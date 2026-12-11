@@ -1,13 +1,16 @@
 // Keyboard input: remote-only mode's select box, the game's keys, promotion and 3D card keys
 const { game, OVERRIDE_REMOTE_ONLY } = require("../state/index.js"); // THE GAME'S SHARED STATE, REMOTE-ONLY MODE FOR TESTING
 const { isCameraGesture, onCardPick } = require("../renderer/index.js"); // IS A TOUCH A 3D CAMERA GESTURE, THE 3D PROMOTION CARD PICK
-const { validateMove, refreshData } = require("../moves/index.js"); // SENDS THE PLAYER'S MOVE, RESETS THE BOARD TO A SERVER GAME
+const { validateMove } = require("../moves/index.js"); // SENDS THE PLAYER'S MOVE
+const { refreshData } = require("../moves/board.js"); // RESETS THE BOARD TO A SERVER GAME
 const { openMenu } = require("../menu/index.js"); // REMOTE-ONLY MODE OPENS THE MENU
 const { menuItems, itemForKey, typedIn } = require("../../pages/utils/nav.js"); // THE MENU'S ITEMS, READ FROM THE PAGE. A TEXT BOX (THE CHAT'S) KEEPS ITS KEYS
 const { canPremoveNow, queuePremove, clearPremove } = require("../premove/index.js"); // A MOVE MADE NOW IS QUEUED (THE OPPONENT'S TURN), NOT PLAYED
 const { promotionPick } = require("../premove/clicks.js"); // WHETHER THE OPEN PICKER'S PIECE QUEUES A PREMOVE, IS DROPPED OR SENDS THE PLAYER'S MOVE
 const { CARD_ORDER, nextCard } = require("../three/cardLayout.js"); // THE PROMOTION CARDS' ORDER & HOW THE ARROWS WALK THEM (NO three.js IN IT: THE 3D CHUNK STAYS LAZY)
-import { optBtn, handleCanvasClick } from "./index.js";
+import { handleCanvasClick } from "./index.js";
+
+const optBtn = document.getElementById("optBtn"); // MENU BUTTON (3 LINES, TOP RIGHT), REMOTE-ONLY MODE SELECTS IT
 
 const REMOTE_SKIPS = ["optPgn", "optTypeMove"]; // A REMOTE-ONLY DEVICE HAS NOWHERE TO SAVE A FILE & NO KEYS TO TYPE A MOVE
 const LETTER_CODES = { 87: 38, 65: 37, 83: 40, 68: 39 }; // W, A, S & D ARE THE ARROWS (UP, LEFT, DOWN, RIGHT)
@@ -115,49 +118,22 @@ export async function handleKeyPress(e) {
 			return;
 		}
 
-		if (code == 37) { // LEFT
-			if (remoteNavBox.x > 0 && !game.menuToggled) {
-				if (remoteNavBox.menuHover) {
-					if (game.REMOTE_ONLY_CONDITIONAL) { optBtn.style.transition = "ease-out 375ms"; optBtn.style.color = "burlywood"; }
-					remoteNavBox.menuHover = false;
-				} else {
-					remoteNavBox.x -= 1;
-				}
-				game.refresh = true;
-			}
-			else { game.refresh = true; }
-			checkBoxOverPiece();
-		}
-
-		if (code == 39) { // RIGHT
-			if (remoteNavBox.x < 7 && !game.menuToggled) {
-				remoteNavBox.x += 1;
-				game.refresh = true;
-			}
-			else if (remoteNavBox.x == 7 && !game.menuToggled) { // PAST THE LAST COLUMN: SELECT THE MENU BUTTON
+		const step = { 37: [-1, 0], 39: [1, 0], 38: [0, -1], 40: [0, 1] }[code]; // LEFT, RIGHT, UP & DOWN: [COLUMNS, ROWS]
+		if (step) {
+			const x = remoteNavBox.x + step[0], y = remoteNavBox.y + step[1];
+			if (game.menuToggled) { // UP & DOWN WALK THE OPEN MENU
+				if (step[1]) { moveRemoteSelection(step[1] < 0 ? "ArrowUp" : "ArrowDown"); }
+			} else if (code == 37 && remoteNavBox.menuHover) { // LEFT OFF THE MENU BUTTON, BACK ONTO THE LAST COLUMN
+				if (game.REMOTE_ONLY_CONDITIONAL) { optBtn.style.transition = "ease-out 375ms"; optBtn.style.color = "burlywood"; }
+				remoteNavBox.menuHover = false;
+			} else if (code == 39 && remoteNavBox.x == 7) { // PAST THE LAST COLUMN: SELECT THE MENU BUTTON
 				remoteNavBox.y = 0;
 				remoteNavBox.menuHover = true;
 				if (game.REMOTE_ONLY_CONDITIONAL) { optBtn.style.transition = "ease-in 375ms"; optBtn.style.color = "white"; }
+			} else if (!remoteNavBox.menuHover && x >= 0 && x <= 7 && y >= 0 && y <= 7) { // A SQUARE OVER, INSIDE THE BOARD
+				remoteNavBox.x = x;
+				remoteNavBox.y = y;
 			}
-
-			else { game.refresh = true; }
-			checkBoxOverPiece();
-		}
-
-		if (code == 38) { // UP
-			if (remoteNavBox.y > 0 && (!remoteNavBox.menuHover && !game.menuToggled)) { remoteNavBox.y -= 1; game.refresh = true; }
-			else if (game.menuToggled) {
-				moveRemoteSelection("ArrowUp");
-			}
-			else { game.refresh = true; }
-			checkBoxOverPiece();
-		}
-		if (code == 40) { // DOWN
-			if (remoteNavBox.y < 7 && (!remoteNavBox.menuHover && !game.menuToggled)) { remoteNavBox.y += 1; game.refresh = true; }
-			else if (game.menuToggled) {
-				moveRemoteSelection("ArrowDown");
-			}
-			else { game.refresh = true; }
 			checkBoxOverPiece();
 		}
 		if (code == 13) { // ENTER

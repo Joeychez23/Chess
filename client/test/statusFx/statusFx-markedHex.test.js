@@ -1,4 +1,4 @@
-// THE MARKED & HEX EFFECTS (three/statusFx/marked.js, hex.js, TASK 21 S7) ON A PLAIN three Object3D PIECE: NO WebGL, A CANVAS IS A RECORDING STUB. NEITHER MODULE IMPORTS
+// THE MARKED & HEX EFFECTS (three/statusFx/marked.js, hex.js) ON A PLAIN three Object3D PIECE: NO WebGL, A CANVAS IS A RECORDING STUB. NEITHER MODULE IMPORTS
 // three/index.js, SO THE threeStub RESOLVE HOOK ISN'T NEEDED HERE
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -8,17 +8,12 @@ const drawn = []; // EVERY fillText A CANVAS WAS ASKED FOR
 global.document = {
 	createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({ fillText: (t) => drawn.push(String(t)), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true }) }),
 };
-const { Object3D, Group } = require("three");
+const { boxPiece, effectOpts } = require("../helpers/effectOpts.js");
 const marked = require("../../src/js/gameplay/three/statusFx/marked.js");
 const hex = require("../../src/js/gameplay/three/statusFx/hex.js");
 
 function setup(s, left = 2, reduce = false) {
-	const mesh = new Object3D();
-	mesh.geometry = { boundingBox: { min: { x: -0.34, y: 0, z: -0.34 }, max: { x: 0.34, y: 0.83, z: 0.34 } } };
-	mesh.userData.opacity = 1;
-	const root = new Group(), squareRoot = new Group();
-	mesh.add(root);
-	return { s, id: "p1", left, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, siblings: [], mesh, root, squareRoot, reduce };
+	return effectOpts(boxPiece({ min: { x: -0.34, y: 0, z: -0.34 }, max: { x: 0.34, y: 0.83, z: 0.34 } }), { s, left, siblings: [], reduce });
 }
 
 // EVERY GEOMETRY, MATERIAL & TEXTURE UNDER THE ROOTS, EACH MARKED WHEN ITS dispose() RUNS
@@ -159,7 +154,7 @@ test("hex: update turns and pulses the ring, stands still under reduced motion, 
 	fx.dispose();
 });
 
-// FIX ROUND 1 (task-21-S7-review.md I1, M1-M3; RULINGS 09:19 & R19)
+// MARKED WITH SHAKEN, THE FADES WITH THE PIECE, HEX'S BURST & WHERE ITS PARTS SIT
 
 test("with Shaken on the piece Marked's floating skull isn't drawn (Shaken's centre cage shows it), the square glow stays; it returns when Shaken ends", () => {
 	const opts = setup("marked", null);

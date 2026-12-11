@@ -1,5 +1,6 @@
 // Which way a 3D piece faces: kings, queens, bishops and rooks up or down the board, knights left or right, as in 2D
-import { view, fileOf, requestRender } from "./three.mount.js";
+import { view, requestRender } from "./three.mount.js";
+import { fileOf } from "./squares.js";
 import { REDUCE, TURN_MS } from "./constants.js";
 
 // King, queen, bishop and rook face the way they last moved up or down the board, as in 2D (draw/facing.js

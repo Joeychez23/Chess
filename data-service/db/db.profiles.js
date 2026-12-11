@@ -41,7 +41,7 @@ async function retrieveProfile(userId, username, requesterId) {
 	const user = await dbUsers.retrieveUser(userId);
 	if (user.status != 200) { return { status: 404, message: "Username not found" }; }
 	const ids = [...new Set(JSON.parse(user.user_data.closed_games?.S || "[]"))].slice(-HISTORY_GAMES); // A batch get fails on duplicate keys
-	const found = await batchReadGames(ids);
+	const found = await readProfileGames(ids);
 	const games = ids.map((id) => found.get(id))
 		.filter((item) => item?.state?.S == "CLOSED" && (item.white_player_id?.S == userId || item.black_player_id?.S == userId))
 		.reverse(); // THE NEWEST ID IS LAST IN closed_games
@@ -101,25 +101,17 @@ function ratingHistory(games, userId) {
 }
 
 /**
- * @description Reads games by id in one batch get, asking again for keys a throttled read left (like db.friends.js's batchReadPlayers)
+ * @description Reads games by id in one batch get, asking again for keys a throttled read left (db.client.js readKeys)
  * @param  {[array]} gameIds [at most 100 game ids]
  * @return {[Map]} games [game_id -> game item, games that are gone aren't in it]
  */
-async function batchReadGames(gameIds) {
-	const games = new Map();
-	let keys = gameIds.map((gameId) => ({ game_id: { S: gameId } }));
-	for (let i = 0; i < dbClient.BATCH_READ_TRIES && keys.length; i++) {
-		if (i > 0) { await new Promise((resolve) => setTimeout(resolve, dbClient.BATCH_READ_DELAY * 2 ** (i - 1))); }
-		const response = await dbClient.connection.batchGetItem({ RequestItems: { [dbClient.CHESS_TABLE]: {
-			Keys: keys,
-			ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, opening, #mode, ratings",
-			ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#mode": "mode" }
-		} } });
-		for (const item of response.Responses?.[dbClient.CHESS_TABLE] || []) { games.set(item.game_id.S, item); }
-		keys = response.UnprocessedKeys?.[dbClient.CHESS_TABLE]?.Keys || [];
-	}
-	if (keys.length) { throw new Error(`Profile games throttled: ${keys.length} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	return games;
+async function readProfileGames(gameIds) {
+	const { items, unread } = await dbClient.readKeys(dbClient.CHESS_TABLE, gameIds.map((gameId) => ({ game_id: { S: gameId } })), {
+		ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, opening, #mode, ratings",
+		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#mode": "mode" }
+	});
+	if (unread) { throw new Error(`Profile games throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	return new Map(items.map((item) => [item.game_id.S, item]));
 }
 
 /* ---------------------------------------------------------------- */
@@ -145,4 +137,4 @@ async function retrieveLeaderboard() {
 }
 
 
-module.exports = { retrieveProfile, retrieveLeaderboard, PROFILE_GAMES, HISTORY_GAMES, LEADERBOARD_SIZE, RATING_INDEX };
+module.exports = { retrieveProfile, retrieveLeaderboard, PROFILE_GAMES };

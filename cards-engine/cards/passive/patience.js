@@ -5,6 +5,7 @@
  */
 
 const hand = require("../../hand.js");
+const { took } = require("../kit.js");
 
 module.exports = {
 	key: "patience", kind: "passive", name: "Patience", skulls: 0, rarity: "common",
@@ -24,7 +25,7 @@ module.exports = {
 		 * @description Owner captures (ev.player !== ev.c) once the count runs: it starts again, the turn of the capture not counting (one made out of turn: from 0, so owner's next capture-free turn counts).
 		 */
 		capture(ctx, owner, ev, src) {
-			if (ev.player === owner && ev.c !== owner && src.card.calm !== undefined) src.card.calm = ctx.turn === owner ? -1 : 0; // IN owner'S TURN: THAT TURN COUNTS 0; OUT OF TURN (OVERWATCH, RETALIATION): owner'S NEXT TURN COUNTS
+			if (took(owner, ev) && src.card.calm !== undefined) src.card.calm = ctx.turn === owner ? -1 : 0; // IN owner'S TURN: THAT TURN COUNTS 0; OUT OF TURN (OVERWATCH, RETALIATION): owner'S NEXT TURN COUNTS
 			return false;
 		},
 	},

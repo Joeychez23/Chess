@@ -1,6 +1,6 @@
 /*
  *  db.review.js  --  data service
- *	Chess Move Engine
+ *	Game Reviews
  *  A finished game's review (the chess server's Stockfish analysis): saved once on the game item, as a JSON string like moves
  *
  */

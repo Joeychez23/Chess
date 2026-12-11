@@ -1,13 +1,14 @@
 /*
  *  store.js  --  chess frontend
  *	Meridian's Kept State
- *	The terminal's printed lines, log, mail & its windows (where each is, its size, open or minimized, & their stacking order: windows.js). Kept in localStorage under KEY; this is the
- *	only file that touches it, & every access is in a try, since storage can be blocked or full. clean() turns anything into a well-formed term.
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/termStore.test.js)
+ *	The terminal's printed lines, log, mail & its windows (where each is, its size, open or closed, & their stacking order: windows.js). Kept in localStorage under KEY (keep.js reads
+ *	& writes it). clean() turns anything into a well-formed term.
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-state.test.js)
  *
  */
 
 import { defaults as defaultWins, clean as cleanWins } from "./windows.js";
+import { kept } from "./keep.js";
 
 const KEY = "MERIDIAN";
 const LINES_MAX = 60;
@@ -59,18 +60,15 @@ export function clean(raw) {
 // Storage
 /* ---------------------------------------------------------------- */
 
+const stored = kept(KEY, clean, blank); // CLEANED ON SAVE TOO, SO THE CAPS HOLD WHOEVER SAVES
+
 /**
  * @description Read the term from storage
  * @param {object} [storage] anything with getItem, localStorage by default
  * @return {object} term, its windows at their defaults; blank() when storage is blocked, empty or broken
  */
 export function loadTerm(storage) {
-	try {
-		const store = storage || globalThis.localStorage; // READ INSIDE THE TRY, THE ACCESSOR CAN THROW
-		return { ...clean(JSON.parse(store.getItem(KEY))), wins: defaultWins() }; // THE WINDOWS START OVER ON EVERY LOAD: ONLY THE LINES, THE LOG & THE MAIL COME BACK
-	} catch {
-		return blank();
-	}
+	return { ...stored.load(storage), wins: defaultWins() }; // THE WINDOWS START OVER ON EVERY LOAD: ONLY THE LINES, THE LOG & THE MAIL COME BACK
 }
 
 /**
@@ -79,14 +77,6 @@ export function loadTerm(storage) {
  * @param {object} [storage] anything with setItem, localStorage by default
  * @return {boolean} whether it was saved
  */
-export function saveTerm(term, storage) {
-	try {
-		const store = storage || globalThis.localStorage; // READ INSIDE THE TRY, THE ACCESSOR CAN THROW
-		store.setItem(KEY, JSON.stringify(clean(term))); // CLEANED, SO THE CAPS HOLD WHOEVER SAVES
-		return true;
-	} catch {
-		return false;
-	}
-}
+export const saveTerm = stored.save;
 
 export { KEY, LINES_MAX, LOG_MAX, MAIL_MAX };

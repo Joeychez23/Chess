@@ -2,7 +2,7 @@
  *  themes.js  --  chess frontend
  *	The Meridian Terminal's Colour Themes
  *	Five themes; a theme changes colours only. Tones "ink", "dim" & "hot" name a theme colour of the same name.
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/themes.test.js)
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-kit.test.js)
  *
  */
 

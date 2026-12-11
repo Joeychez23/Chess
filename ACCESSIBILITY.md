@@ -4,14 +4,14 @@ Chess should be playable by as many people as possible, including people who use
 
 **Goal:** the site's pages meet [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. We're not there yet, mainly because of the game board (see [Known limitations](#known-limitations)).
 
-**Last reviewed:** 7 November 2026
+**Last reviewed:** 10 December 2026
 
 ## What works today
 
 **Pages and menus** (Home, the guest homepage and the game menu)
 
 - The page language is set (`lang="en"` or `lang="es"`, following the language the page is shown in), so screen readers use the right voice. The menu's language item carries the `lang` of the language it names.
-- Every form field and dropdown has a label: the AI level, your color and your friend's username or email.
+- Every form field and dropdown has a label: the AI level, your color and your friend's username.
 - The picture of the board on the homepage has a text description, and each board preview ("The board of your current AI game") is labelled.
 - Messages about invites and errors are announced by screen readers as they appear. On the play page that includes a refused move, a lost connection and the server or AI not answering.
 - The menu button is labelled "Menu", says whether the menu is open or closed, and its three lines turn into an X while the menu is open. The button, clicking or tapping away and Escape close every menu; a game's menu only stays open while a new board loads. In a game, Resume closes it too for keyboard players.
@@ -29,7 +29,7 @@ Chess should be playable by as many people as possible, including people who use
 - Move pieces by dragging, or by clicking a piece and then a square. Both work with a mouse or touch.
 - Legal moves are highlighted when you pick up a piece, and a king in check is highlighted.
 - The board fits phones in portrait and landscape, and tablets and desktops.
-- Friend games are saved after every move, so there's no time limit on making one.
+- Friend games are saved after every move. An invite can set a clock or a number of days per move; without either there's no time limit on making one.
 - The site follows your device's "reduce motion" setting: pieces appear on their new squares without sliding or hopping, Restart and Rematch set the pieces straight away, and pages change without fading.
 - The move sound can be turned off with the Sound button in the game menu. The choice is saved in your browser, for guests too.
 
@@ -47,18 +47,13 @@ Chess should be playable by as many people as possible, including people who use
 
 - **The game board can't be read by a screen reader**, on 2D or 3D. It's drawn as a picture (an HTML canvas) with no text version, so a screen reader can't tell you where the pieces are, which moves are legal or what your opponent played.
 - **Keyboard play is by typing only.** Press `/` (or choose Type a Move in the menu), type a move like `e4`, `Nf3` or `e8=Q` and press Enter, or choose from the legal moves it lists with the arrow keys and Enter. Screen readers hear how many there are. Picking up pieces still needs a mouse or touch. Arrow keys and Enter work only in a TV remote mode that's switched off on the live site.
-- **Moves are shown only by animation and sound.** Nothing announces your opponent's move in words, and there's no move list to look back at.
-- **There are no board coordinates** (a–h, 1–8).
+- **Moves aren't announced.** Nothing announces your opponent's move in words; the Moves panel lists every move to look back at.
 - **A rematch request lasts 5 minutes** and that can't be extended. Press Rematch again to restart it.
 - **Color contrast** of the move, capture and check highlights hasn't been measured yet.
 
 ## Planned improvements
 
-These are tracked as issues:
-
-- [Move list panel](https://github.com/Joeychez23/Chess/issues/66): a readable list of every move in the game
-- [Board coordinates (a–h, 1–8)](https://github.com/Joeychez23/Chess/issues/62)
-- [Last-move highlight](https://github.com/Joeychez23/Chess/issues/59): marks the squares of the last move
+Shipped from this list: the [Moves panel](https://github.com/Joeychez23/Chess/issues/66), [board coordinates (a–h, 1–8)](https://github.com/Joeychez23/Chess/issues/62) and the [last-move highlight](https://github.com/Joeychez23/Chess/issues/59).
 
 Not tracked yet, but needed:
 

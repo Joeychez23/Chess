@@ -23,8 +23,10 @@ const { overlayShows } = require("./overlay.js"); // What the flat overlay draws
 const drawTile = require("./draw.tile.js");
 const { rightFromFiles } = require("./facing.js"); // Shared piece & knight facing rules
 const { setKnightSide } = require("./pieceSprites.js");
+const { layers } = require("./draw.layers.js"); // A piece's sprite layers by color & type
 const { setTakenPieceArr, renderTakenPieces } = require("./taken.js");
 const { canPremoveNow } = require("../premove/index.js"); // A move made now is queued (the opponent's turn), not played
+const { squareToTile } = require("../utils/squares.js"); // A square's screen column & row
 const { premoveMoves, premoveTiles } = require("../premove/clicks.js"); // A held piece's premove squares, the queued move's squares
 
 const DRAG_HOLD_MS = 120; // Moving a held piece for longer than this makes it a drag
@@ -53,72 +55,44 @@ const drawState = { // Shared with draw.tile.js & draw.slide.js, which change it
  * Black's side at the bottom (viewColor) flips the board (rows & columns reversed)
  */
 export function handleInitialData() {
-	if (game.viewColor == "w") { // Draw screen w
-		currInst = chessInst.board(); // Row 0 is rank 8, column 0 is the a file
-		game.drawScreen = async function () {
-			const boardData = renderBoard();
-			clickX = boardData.clickX;
-			clickY = boardData.clickY;
-			currInst = chessInst.board();
-			drawState.overlapSlideObj = null
-			renderPiecesToBoard(currInst, clickX, clickY, true);
-			const overlay = overlayShows(game); // 2D: "all", 3D: only the flat promotion picker ("picker") or nothing ("none")
-			if (overlay !== "all") { ctx.clearRect(0, 0, game.cw, game.ch); } // 3D: the board, taken pieces & score are in the 3D room
-			if (overlay === "none") { return; }
-			if (game.currPromotion) { // A pawn promotion of the player's is up
-				if (game.playerColor == 'w') {
-					game.bTakenPieces = setTakenPieceArr(game.playerColor);
-					renderTakenPieces(game.bTakenPieces, game.opponentColor, currInst);
-				} else if (game.playerColor == 'b') {
-					game.wTakenPieces = setTakenPieceArr(game.playerColor);
-					renderTakenPieces(game.wTakenPieces, game.opponentColor, currInst);
-				}
-			} else { // Taken pieces sit on the side of the player who took them
-				game.wTakenPieces = setTakenPieceArr('w');
-				game.bTakenPieces = setTakenPieceArr('b');
-				renderTakenPieces(game.wTakenPieces, 'b', currInst);
-				renderTakenPieces(game.bTakenPieces, 'w', currInst);
-			}
-
-			if (overlay !== "all") { return; } // No table shadow over the 3D board
-			ctx.globalAlpha = 0.05
-			ctx.drawImage(images[tableShdw].image, 0, 0, game.cw, game.ch); // Table shadow
-			ctx.globalAlpha = 1;
+	if (game.viewColor !== "w" && game.viewColor !== "b") { return; } // drawScreen STAYS AS IT WAS
+	const flipped = game.viewColor === "b"; // FIXED HERE: FLIP BOARD CALLS THIS AGAIN (menu/index.js)
+	const viewBoard = function () {
+		const board = chessInst.board(); // Row 0 is rank 8, column 0 is the a file
+		if (flipped) { // Row 0 is rank 1, column 0 is the h file
+			board.reverse();
+			for (let i = board.length - 1; i >= 0; i--) { board[i] = board[i].reverse(); }
 		}
-	} else if (game.viewColor == "b") { // Draw screen b
-		currInst = chessInst.board().reverse(); // Row 0 is rank 1
-		for (let i = currInst.length - 1; i >= 0; i--) { currInst[i] = currInst[i].reverse(); } // Column 0 is the h file
-		game.drawScreen = async function () {
-			const boardData = renderBoard();
-			clickX = boardData.clickX;
-			clickY = boardData.clickY;
-			currInst = chessInst.board().reverse();
-			for (let i = currInst.length - 1; i >= 0; i--) { currInst[i] = currInst[i].reverse(); }
-			drawState.overlapSlideObj = null
-			renderPiecesToBoard(currInst, clickX, clickY, true);
-			const overlay = overlayShows(game); // 2D: "all", 3D: only the flat promotion picker ("picker") or nothing ("none")
-			if (overlay !== "all") { ctx.clearRect(0, 0, game.cw, game.ch); } // 3D: the board, taken pieces & score are in the 3D room
-			if (overlay === "none") { return; }
-			if (game.currPromotion) { // A pawn promotion of the player's is up
-				if (game.playerColor == 'w') {
-					game.bTakenPieces = setTakenPieceArr(game.playerColor);
-					renderTakenPieces(game.bTakenPieces, game.opponentColor, currInst);
-				} else if (game.playerColor == 'b') {
-					game.wTakenPieces = setTakenPieceArr(game.playerColor);
-					renderTakenPieces(game.wTakenPieces, game.opponentColor, currInst);
-				}
-			} else { // Taken pieces sit on the side of the player who took them
-				game.wTakenPieces = setTakenPieceArr('w');
-				game.bTakenPieces = setTakenPieceArr('b');
-				renderTakenPieces(game.wTakenPieces, 'b', currInst);
-				renderTakenPieces(game.bTakenPieces, 'w', currInst);
+		return board;
+	};
+	currInst = viewBoard();
+	game.drawScreen = async function () {
+		const boardData = renderBoard();
+		clickX = boardData.clickX;
+		clickY = boardData.clickY;
+		currInst = viewBoard();
+		drawState.overlapSlideObj = null
+		renderPiecesToBoard(currInst, clickX, clickY, true);
+		const overlay = overlayShows(game); // 2D: "all", 3D: only the flat promotion picker ("picker") or nothing ("none")
+		if (overlay !== "all") { ctx.clearRect(0, 0, game.cw, game.ch); } // 3D: the board, taken pieces & score are in the 3D room
+		if (overlay === "none") { return; }
+		if (game.currPromotion) { // A pawn promotion of the player's is up: the picker is in the opponent's tray
+			const tray = game.playerColor == 'w' ? "bTakenPieces" : game.playerColor == 'b' ? "wTakenPieces" : null;
+			if (tray) {
+				game[tray] = setTakenPieceArr(game.playerColor);
+				renderTakenPieces(game[tray], game.opponentColor, currInst);
 			}
-
-			if (overlay !== "all") { return; } // No table shadow over the 3D board
-			ctx.globalAlpha = 0.05
-			ctx.drawImage(images[tableShdw].image, 0, 0, game.cw, game.ch); // Table shadow
-			ctx.globalAlpha = 1;
+		} else { // Taken pieces sit on the side of the player who took them
+			game.wTakenPieces = setTakenPieceArr('w');
+			game.bTakenPieces = setTakenPieceArr('b');
+			renderTakenPieces(game.wTakenPieces, 'b', currInst);
+			renderTakenPieces(game.bTakenPieces, 'w', currInst);
 		}
+
+		if (overlay !== "all") { return; } // No table shadow over the 3D board
+		ctx.globalAlpha = 0.05
+		ctx.drawImage(images[tableShdw].image, 0, 0, game.cw, game.ch); // Table shadow
+		ctx.globalAlpha = 1;
 	}
 }
 
@@ -254,22 +228,7 @@ function findSlideTurn() {
  * @description Tints the from & to squares of the opponent's last move (game.lastOpponentMove), it stays until their next move lands
  */
 function drawLastMove() {
-	const lastMove = game.lastOpponentMove || [];
-	ctx.globalAlpha = 0.30;
-	for (let s = 0; s < lastMove.length; s++) {
-		const column = lastMove[s].charCodeAt(0) - 97; // The a file is 0
-		const rank = Number(lastMove[s][1]);
-		const x = game.viewColor == 'b' ? 7 - column : column; // Flipped board: h1 is 0, 0
-		const y = game.viewColor == 'b' ? rank - 1 : 8 - rank;
-		ctx.drawImage(
-			images[checkHighlight].image,
-			(x * game.tileWidth + game.xBoardOff) + ((game.tileWidth * 0.0243) / 2),
-			(y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff) + ((game.tileHeight * 0.1034) / 2),
-			game.tileWidth,
-			game.tileHeight
-		);
-	}
-	ctx.globalAlpha = 1.00;
+	tintSquares(game.lastOpponentMove || [], checkHighlight, 0.30, true);
 }
 
 /* ---------------------------------------------------------------- */
@@ -279,20 +238,19 @@ function drawLastMove() {
  * @description Highlights the from & to squares of the hint (game.hint) with the move highlight
  */
 function drawHint() {
-	const hint = game.hint || [];
-	ctx.globalAlpha = 0.50;
-	for (let s = 0; s < hint.length; s++) {
-		const column = hint[s].charCodeAt(0) - 97; // The a file is 0
-		const rank = Number(hint[s][1]);
-		const x = game.viewColor == 'b' ? 7 - column : column; // Flipped board: h1 is 0, 0
-		const y = game.viewColor == 'b' ? rank - 1 : 8 - rank;
-		ctx.drawImage(
-			images[moveHighlight].image,
-			x * game.tileWidth + game.xBoardOff,
-			y * game.tileHeight - game.tileHeight / 10 + game.yBoardOff,
-			game.tileWidth,
-			game.tileHeight
-		);
+	tintSquares(game.hint || [], moveHighlight, 0.50, false);
+}
+
+/**
+ * @description Draws a highlight image over each square, see through (alpha) for the whole set
+ * @param  {[array]} squares [square names, "e4"]
+ * @param  {[boolean]} nudged [lined up like the check highlight (drawTile.tint)]
+ */
+function tintSquares(squares, image, alpha, nudged) {
+	ctx.globalAlpha = alpha;
+	for (let s = 0; s < squares.length; s++) {
+		const { x, y } = squareToTile(squares[s], game.viewColor);
+		drawTile.tint(image, x, y, nudged);
 	}
 	ctx.globalAlpha = 1.00;
 }
@@ -357,9 +315,8 @@ function drawAnnotations() {
  * @description Column & row of a square's center on screen, in squares
  */
 function squareCenter(square) {
-	const column = square.charCodeAt(0) - 97; // The a file is 0
-	const rank = Number(square[1]);
-	return game.viewColor == 'b' ? [7 - column + 0.5, rank - 0.5] : [column + 0.5, 8.5 - rank]; // Flipped board: h1 is 0, 0
+	const { x, y } = squareToTile(square, game.viewColor);
+	return [x + 0.5, y + 0.5];
 }
 
 /**
@@ -399,11 +356,8 @@ function selectedMoves(moves) {
 function drawHoppingKnight(knightIndex, x, y) {
 	const knight = game.tiles[knightIndex];
 	setKnightSide(knight.color, rightFromFiles(drawSlide.face().from, drawSlide.face().to, game.viewColor) ? 'right' : 'left');
-	if (knight.color == 'w') {
-		drawTile.piece([game.wKnightRefl, game.wKnightShdw, game.wKnightImg], x, y, false, knightIndex, drawState);
-	} else if (knight.color == 'b') {
-		drawTile.piece([game.bKnightRefl, game.bKnightShdw, game.bKnightImg], x, y, false, knightIndex, drawState);
-	}
+	const sprites = layers(knight.color, "n");
+	if (sprites) { drawTile.piece(sprites, x, y, false, knightIndex, drawState); }
 }
 
 /**

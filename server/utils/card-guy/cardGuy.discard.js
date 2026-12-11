@@ -28,12 +28,7 @@ function freeDiscard(actions, player) {
 	if (active) {
 		return active;
 	}
-	// The pair with the lowest draw-back floor, dropped by the owner on 2026-11-22 after a trial (the draw-back is
-	// random again). Kept for reference:
-	// const moves = hand.moveCards(player), floor = (a) => Math.min(...a.cards.map((id) => hand.PIECE_VALUE[moves.find((c) => c.id === id).piece]));
-	// Pairs come in hand order, so this keeps the first of the lowest:
-	// return discards.filter((a) => a.cards.length === 2 && a.cards.every(dead))
-	// 	.reduce((best, a) => (!best || floor(a) < floor(best) ? a : best), null);
+	// Pairs are never discarded (owner decision 2026-11-22)
 	// Move cards come in hand order: the first dead one (an entered Mirage is a move card in Card Guy's view)
 	return discards.find((discard) => player.moves.some((card) => card.id === discard.cards[0]) && isDead(actions, discard.cards[0])) || null;
 }
@@ -43,8 +38,8 @@ function isDead(actions, id) {
 	return !actions.some((action) => action.type !== "discard" && action.card === id);
 }
 
-// Rare and up, and Cleanse, are kept for later. Only an active: a one-card discard of the passive is the reroll,
-// never taken here
+// Rare and up, and Cleanse, are kept for later (here and in candidates.js spareDiscards). Only an active: a one-card
+// discard of the passive is the reroll, never taken here
 function isCheapActive(player, id) {
 	const key = (player.actives.find((card) => card.id === id) || {}).key;
 	return !!CARDS[key] && ["common", "uncommon"].includes(CARDS[key].rarity) && baseKey(key) !== "cleanse";
@@ -65,4 +60,4 @@ function rarityRank(card) {
 	return Object.keys(RARITY_WEIGHTS).indexOf(CARDS[card.key].rarity);
 }
 
-module.exports = { freeDiscard, material, rarityRank };
+module.exports = { freeDiscard, isCheapActive, material, rarityRank };

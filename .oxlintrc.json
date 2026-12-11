@@ -95,41 +95,7 @@
 	"overrides": [
 		{
 			"files": [
-				"client/src/**/*.js"
-			],
-			"rules": {
-				"eqeqeq": [
-					"warn",
-					"always"
-				],
-				"no-unused-vars": [
-					"warn",
-					{
-						"args": "after-used",
-						"ignoreRestSiblings": true,
-						"caughtErrors": "none"
-					}
-				],
-				"no-var": "warn",
-				"prefer-const": "warn",
-				"no-empty": [
-					"warn",
-					{
-						"allowEmptyCatch": true
-					}
-				]
-			},
-			"globals": {
-				"process": "readonly"
-			},
-			"env": {
-				"es2026": true,
-				"browser": true,
-				"commonjs": true
-			}
-		},
-		{
-			"files": [
+				"client/src/**/*.js",
 				"server/**/*.js",
 				"data-service/**/*.js",
 				"cards-engine/**/*.js",
@@ -157,7 +123,29 @@
 						"allowEmptyCatch": true
 					}
 				]
+			}
+		},
+		{
+			"files": [
+				"client/src/**/*.js"
+			],
+			"globals": {
+				"process": "readonly"
 			},
+			"env": {
+				"es2026": true,
+				"browser": true,
+				"commonjs": true
+			}
+		},
+		{
+			"files": [
+				"server/**/*.js",
+				"data-service/**/*.js",
+				"cards-engine/**/*.js",
+				"client/webpack.config.js",
+				"client/test/**/*.js"
+			],
 			"env": {
 				"es2026": true,
 				"node": true

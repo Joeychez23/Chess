@@ -1,9 +1,10 @@
 // Owns 3D board camera and framing behavior
-import {
-	view, requestRender, fitCamera, spherical, corner, dealShift, UP, offset, setLabels, glassCentre, glassSize, glassScale,
-	glassNormal, relayPlaques
-} from "../index.js";
-import { monitorIdle, stopGlide } from "../pointer/index.js";
+import { view, requestRender } from "../three.mount.js";
+import { monitorIdle } from "../three.idle.js";
+import { setLabels } from "../board/board.js";
+import { relayPlaques } from "../three.table.js";
+import { fitCamera, spherical, corner, dealShift, UP, offset, glassCentre, glassSize, glassScale, glassNormal } from "./camera.scratch.js";
+import { bisect } from "./bisect.js";
 import { CARD_Y } from "../cardLayout.js";
 import {
 	PHONE_PIXEL_RATIO, SMALL_SCREEN, SMALL_FOV, FOV, MAX_TILT, MIN_DISTANCE, MAX_DISTANCE, SMALL_TILTS, FIT_NDC, PIECE_TOP,
@@ -13,10 +14,10 @@ import {
 import { MathUtils } from "three";
 import { easeInOut } from "../../animate/timing.js";
 import { turnRoom } from "../room/room.js";
-import { zoomDistance } from "../monitor/monitor.js";
+import { zoomDistance } from "./zoom.js";
 import { retryLean } from "./autoLean.js";
 import { openingCamera } from "./openingCamera.js";
-import { dealing, moveDealCamera, landDealEase, setNear } from "./camera.glide.js";
+import { dealing, moveDealCamera, landDealEase, setNear, stopGlide } from "./camera.glide.js";
 import { leanBack, takeLean, leanToHome } from "./camera.lean.js";
 import { stopWheelZoom } from "./wheelZoom.js";
 
@@ -35,8 +36,14 @@ const MAX_PIXEL_RATIO = 2;
 
 // Matches the drawing buffer and camera to the container (inside its safe area padding, css/board3D.css #board3D),
 // pixel density capped so 3x phones don't draw 9x the pixels. A small screen also gets its camera limits for the new
-// size
-export function resize(settled) {
+// size. The ResizeObserver, orientationchange and the other callers keep a Chess Cards game's last opening spot mid-drag;
+// only the settle timer's applySize(true) solves it for the new size
+export function resize() {
+	applySize(false);
+}
+
+// resize(), with `settled` true from the settle timer: the opening spot is solved for this size now
+function applySize(settled) {
 	const { renderer, camera, container, controls } = view;
 	const style = getComputedStyle(container);
 	const w = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -48,14 +55,14 @@ export function resize(settled) {
 	camera.aspect = w / h;
 	camera.fov = SMALL_SCREEN.matches ? SMALL_FOV : FOV;
 	camera.updateProjectionMatrix();
-	// A new size: the plaques are laid again once the camera has settled (index.js relayPlaques)
+	// A new size: the plaques are laid again once the camera has settled (three.table.js relayPlaques)
 	view.relayDue = view.relayDue || !(view.size && view.size.w === w && view.size.h === h);
 	view.size = { w, h };
 	view.small = SMALL_SCREEN.matches ? smallScreenCamera(h) : null;
 	clearTimeout(view.cardSettle);
-	const settling = settled !== true && view.table && view.cardSpotFor === view.table;
-	// Mid-drag (settled: the ResizeObserver's entries): the last size's spot
-	if (settling) { view.cardSettle = setTimeout(() => resize(true), CARD_SETTLE_MS); }
+	const settling = !settled && view.table && view.cardSpotFor === view.table;
+	// Mid-drag: the last size's spot
+	if (settling) { view.cardSettle = setTimeout(() => applySize(true), CARD_SETTLE_MS); }
 	else {
 		view.cardSpot = cardHome(0);
 		view.cardSpotFor = view.table;
@@ -106,22 +113,25 @@ function aimFitCamera(tilt, distance) {
 // The closest distance at tilt where ok() is true (it must be true far away and false up close), found by halving 30
 // times between 1 and 400
 function closest(tilt, ok) {
-	let near = 1;
-	let far = 400;
-	for (let i = 0; i < 30; i++) {
-		const mid = (near + far) / 2;
-		aimFitCamera(tilt, mid);
-		if (ok()) { far = mid; } else { near = mid; }
-	}
-	return far;
+	return bisect(1, 400, 30, function (distance) {
+		aimFitCamera(tilt, distance);
+		return ok();
+	});
+}
+
+// A point projected onto a screen (project()'s) is inside ndc of it (1 is its edge)
+function withinNdc(point, ndc) {
+	return Math.abs(point.x) <= ndc && Math.abs(point.y) <= ndc;
+}
+
+// A point projected onto a screen is in front of the camera (z past 1 is behind it) & inside FIT_NDC
+function inFrame(point) {
+	return point.z < 1 && withinNdc(point, FIT_NDC);
 }
 
 // The board's 4 corners, y up, are inside ndc of fitCamera's screen (1 is its edge)
 function cornersOnScreen(y, ndc) {
-	return [-1, 1].every((x) => [-1, 1].every(function (z) {
-		corner.set(x * BOARD_SIZE / 2, y, z * BOARD_SIZE / 2).project(fitCamera);
-		return Math.abs(corner.x) <= ndc && Math.abs(corner.y) <= ndc;
-	}));
+	return [-1, 1].every((x) => [-1, 1].every((z) => withinNdc(corner.set(x * BOARD_SIZE / 2, y, z * BOARD_SIZE / 2).project(fitCamera), ndc)));
 }
 
 // How tall the far row's squares are on fitCamera's screen in CSS pixels (the smallest: the tilt squashes the far side
@@ -139,10 +149,7 @@ function smallestSquarePx(h) {
 // The card column's 4 corners, through the room's turn, are in front of camera and inside FIT_NDC of its screen
 function columnInside(camera) {
 	view.room.updateMatrixWorld();
-	return COLUMN_X.every((x) => COLUMN_Z.every(function (z) {
-		corner.set(x, CARD_Y, z).applyMatrix4(view.room.matrixWorld).project(camera);
-		return corner.z < 1 && Math.abs(corner.x) <= FIT_NDC && Math.abs(corner.y) <= FIT_NDC; // z past 1 is behind the camera
-	}));
+	return COLUMN_X.every((x) => COLUMN_Z.every((z) => inFrame(corner.set(x, CARD_Y, z).applyMatrix4(view.room.matrixWorld).project(camera))));
 }
 
 // The whole card column is on the player's screen
@@ -162,18 +169,40 @@ function columnOnScreen() {
 function framedSpot(home) {
 	view.room.updateMatrixWorld();
 	const target = dealShift.set(1, 0, 0).transformDirection(view.room.matrixWorld).multiplyScalar(DEAL_SHIFT).add(home.target).clone();
+	return spotAlong(home, target, 1, () => cornersOnScreen(0, FIT_NDC) && columnInside(fitCamera));
+}
+
+/**
+ * @description The closest spot looking at target along home's view direction where inside() holds for fitCamera there
+ * (30 halvings between nearest and 400)
+ * @param  {[object]} home { position, target }
+ * @param  {[Vector3]} target [what the spot looks at]
+ * @param  {[number]} nearest [the closest distance tried]
+ * @param  {[function]} inside [() => boolean, reading fitCamera]
+ * @return {[object]} { position, target, near, distance } [as framedSpot]
+ */
+function spotAlong(home, target, nearest, inside) {
 	const along = home.position.clone().sub(home.target).normalize();
 	fitCamera.copy(view.camera);
-	let near = 1;
-	let far = 400;
-	for (let i = 0; i < 30; i++) {
-		const mid = (near + far) / 2;
-		fitCamera.position.copy(target).addScaledVector(along, mid);
+	const far = bisect(nearest, 400, 30, function (distance) {
+		fitCamera.position.copy(target).addScaledVector(along, distance);
 		fitCamera.lookAt(target);
 		fitCamera.updateMatrixWorld();
-		if (cornersOnScreen(0, FIT_NDC) && columnInside(fitCamera)) { far = mid; } else { near = mid; }
-	}
+		return inside();
+	});
 	return { position: target.clone().addScaledVector(along, far), target, near: DEAL_NEAR, distance: far };
+}
+
+// Where the player has the camera, as a deal's or an opened pile's home (view.dealHome): the lean's home when leaned in
+// (takeLean)
+function dealHomeFrom(lean) {
+	const { camera, controls } = view;
+	return {
+		position: lean ? lean.position : camera.position.clone(),
+		target: lean ? lean.target : controls.target.clone(),
+		maxDistance: controls.maxDistance,
+		back: false // back: on its way there (unframeDeal)
+	};
 }
 
 // Moves the camera to frame the deal from view.dealHome, its zoom limit raised so it can stay there
@@ -211,13 +240,7 @@ export function frameDeal(animate) {
 			if (lean) { moveDealCamera({ position: lean.position, target: lean.target, near: NEAR }, animate, () => {}); }
 			return;
 		}
-		const { camera, controls } = view;
-		view.dealHome = {
-			position: lean ? lean.position : camera.position.clone(),
-			target: lean ? lean.target : controls.target.clone(),
-			maxDistance: controls.maxDistance,
-			back: false // back: on its way there (unframeDeal)
-		};
+		view.dealHome = dealHomeFrom(lean);
 	}
 	aimDeal(animate);
 }
@@ -269,22 +292,7 @@ function pileSpot(home, box) {
 	const corners = [box.x0, box.x1].flatMap((x) =>
 		[box.z0, box.z1].map((z) => corner.clone().set(x, DESK_Y, z).applyMatrix4(view.room.matrixWorld)));
 	const target = corners[0].clone().add(corners[3]).multiplyScalar(0.5);
-	const along = home.position.clone().sub(home.target).normalize();
-	fitCamera.copy(view.camera);
-	let near = view.controls.minDistance;
-	let far = 400;
-	for (let i = 0; i < 30; i++) {
-		const mid = (near + far) / 2;
-		fitCamera.position.copy(target).addScaledVector(along, mid);
-		fitCamera.lookAt(target);
-		fitCamera.updateMatrixWorld();
-		const inside = corners.every(function (p) {
-			corner.copy(p).project(fitCamera);
-			return corner.z < 1 && Math.abs(corner.x) <= FIT_NDC && Math.abs(corner.y) <= FIT_NDC;
-		});
-		if (inside) { far = mid; } else { near = mid; }
-	}
-	return { position: target.clone().addScaledVector(along, far), target, near: DEAL_NEAR, distance: far };
+	return spotAlong(home, target, view.controls.minDistance, () => corners.every((p) => inFrame(corner.copy(p).project(fitCamera))));
 }
 
 /**
@@ -314,14 +322,7 @@ export function framePile(box, animate) {
 	landTurn();
 	if (view.dealHome) { view.dealHome.back = false; }
 	else {
-		const lean = takeLean(); // Leaned in (Auto Lean): home is where the player had the camera, as frameDeal
-		const { camera, controls } = view;
-		view.dealHome = {
-			position: lean ? lean.position : camera.position.clone(),
-			target: lean ? lean.target : controls.target.clone(),
-			maxDistance: controls.maxDistance,
-			back: false
-		};
+		view.dealHome = dealHomeFrom(takeLean()); // Leaned in (Auto Lean): home is where the player had the camera, as frameDeal
 	}
 	aimDeal(animate);
 }
@@ -560,9 +561,22 @@ export function landHome() {
 	view.leaving.splice(0).forEach((resolve) => resolve());
 }
 
-// Straight back to the desk, no move (Flip Board and Reset View start from there)
-function landAtDesk() {
+// Flip Board and Reset View take the camera from where the player has it: straight back to the desk from the monitor,
+// not from Auto Lean's spot either, and from where a deal's camera move ends
+function takeCameraForSide() {
 	if (!monitorIdle()) { view.monitor.reset(); }
+	leanBack(false);
+	landDealEase();
+}
+
+// The instant landing on a side's default spot: the camera, the labels and the room there, a framed deal or pile framed
+// again from it, Auto Lean asked again
+function landAtSide(color) {
+	placeCamera(sideAngle(color));
+	setLabels(color);
+	setRoomSide(color);
+	reframe();
+	retryLean();
 }
 
 /**
@@ -574,19 +588,13 @@ function landAtDesk() {
  */
 export function setSide(color, animate) {
 	if (!view || view.side === color) { return; }
-	landAtDesk(); // From the desk's spot, not the monitor's
-	leanBack(false); // Not Auto Lean's either
-	landDealEase(); // And from where a deal's camera move ends
+	takeCameraForSide();
 	view.side = color;
-	const angle = color === "b" ? Math.PI : 0;
+	const angle = sideAngle(color);
 	if (!animate) {
 		view.cameraTurn = null;
 		unframeDeal(false); // The side's default spot is a deal's new home
-		placeCamera(angle);
-		setLabels(color);
-		setRoomSide(color);
-		reframe();
-		retryLean();
+		landAtSide(color);
 		return;
 	}
 	const from = cameraAzimuth();
@@ -612,9 +620,7 @@ export function setSide(color, animate) {
  */
 export function resetCamera(color, animate = false) {
 	if (!view) { return; }
-	landAtDesk();
-	leanBack(false);
-	landDealEase();
+	takeCameraForSide();
 	const roomFrom = view.room ? view.room.rotation.y : sideAngle(view.side); // Mid-turn: the room comes round from where it is
 	view.cameraTurn = null;
 	unframeDeal(false); // The default spot is a deal's new home
@@ -623,11 +629,7 @@ export function resetCamera(color, animate = false) {
 		glideToReset(color, roomFrom);
 		return;
 	}
-	placeCamera(sideAngle(color));
-	setLabels(color);
-	setRoomSide(color);
-	reframe();
-	retryLean();
+	landAtSide(color);
 	requestRender();
 }
 
@@ -661,7 +663,7 @@ function glideToReset(color, roomFrom) {
 }
 
 /**
- * @description A Chess Cards game's table was made (index.js setCardTable): the limits for its opening spot, & the
+ * @description A Chess Cards game's table was made (three.table.js setCardTable): the limits for its opening spot, & the
  * camera there. At the monitor the camera stays, & the opening spot is where it comes back to when it leaves
  */
 export function openCardCamera() {

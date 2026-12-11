@@ -9,11 +9,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC } = require("../helpers/source.js");
+const { STAYS_ENGLISH, walk } = require("../helpers/i18nScan.js");
 
-const SRC = path.join(__dirname, "../../src/js");
-const ES = path.join(SRC, "i18n/es");
+const JS = path.join(SRC, "js");
+const ES = path.join(JS, "i18n/es");
 const FLAT = ["home", "pages", "game", "monitor", "cardsUi"]; // THE FILES KEYED BY ENGLISH TEXT (cards & bots ARE KEYED BY CARD KEY & BOT LEVEL)
-const SKIP = new Set(["Chess", "Chess Cards", "Elo"]); // STAY ENGLISH BY DECISION
 const LABELS = ["aria-label", "title", "placeholder", "alt"];
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
@@ -24,14 +25,6 @@ const words = Object.assign({}, ...flatFiles.map(([, w]) => w));
 const has = (key, context) => (context && Object.hasOwn(words, `${key}|${context}`)) || Object.hasOwn(words, key); // OWN KEYS ONLY: "constructor" IS NOT A TRANSLATION
 const keyOf = (value) => value.replace(/\s+/g, " ").trim(); // THE SAME KEY applyPage LOOKS UP
 const slots = (text) => (text.match(/\{\w+\}/g) || []).sort().join(" ");
-
-function files(dir, ext, out = []) {
-	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-		const full = path.join(dir, entry.name);
-		if (entry.isDirectory()) { files(full, ext, out); } else if (entry.name.endsWith(ext)) { out.push(full); }
-	}
-	return out;
-}
 
 // MISSES GROUPED BY FILE, ONE QUOTED TEXT A LINE, READY TO PASTE INTO A JSON FILE AS KEYS
 function report(misses) {
@@ -130,14 +123,14 @@ test("every text passed to t and tn has a Spanish entry", () => {
 	const callTn = new RegExp(String.raw`(?<![\w$])tn\(\s*${lit}\s*,\s*${lit}`, "g");
 	const unquote = (s) => (s[0] === "\"" ? JSON.parse(s) : JSON.parse(`"${s.slice(1, -1).replace(/\\[^]|"/g, (m) => (m === "\\'" ? "'" : m === "\"" ? "\\\"" : m))}"`)); // ONE PASS, SO AN ESCAPED BACKSLASH STAYS A PAIR
 	const misses = [];
-	for (const file of files(SRC, ".js")) {
-		if (file.startsWith(path.join(SRC, "i18n") + path.sep)) { continue; }
+	for (const file of walk(JS, ".js")) {
+		if (file.startsWith(path.join(JS, "i18n") + path.sep)) { continue; }
 		const source = fs.readFileSync(file, "utf8");
-		const rel = path.relative(SRC, file);
+		const rel = path.relative(JS, file);
 		for (const m of source.matchAll(callT)) {
 			const text = unquote(m[1]);
 			const context = m[2] ? unquote(m[2]) : undefined;
-			if (!SKIP.has(text) && !has(text, context)) { misses.push([rel, context ? `${text}|${context}` : text]); }
+			if (!STAYS_ENGLISH.has(text) && !has(text, context)) { misses.push([rel, context ? `${text}|${context}` : text]); }
 		}
 		for (const m of source.matchAll(callTn)) {
 			const other = unquote(m[2]);
@@ -149,10 +142,10 @@ test("every text passed to t and tn has a Spanish entry", () => {
 
 test("every static text and label in the pages has a Spanish entry", () => {
 	const misses = [];
-	for (const file of files(path.join(SRC, "pages"), ".html")) {
+	for (const file of walk(path.join(JS, "pages"), ".html")) {
 		if (path.basename(file) === "reports.html") { continue; } // THE ADMIN REPORTS PAGE STAYS ENGLISH
 		for (const [text, context] of pageTexts(fs.readFileSync(file, "utf8"))) {
-			if (!SKIP.has(text) && !has(text, context)) { misses.push([path.relative(SRC, file), context ? `${text}|${context}` : text]); }
+			if (!STAYS_ENGLISH.has(text) && !has(text, context)) { misses.push([path.relative(JS, file), context ? `${text}|${context}` : text]); }
 		}
 	}
 	assert.equal(misses.length, 0, `Page texts with no Spanish entry:\n\n${report(misses)}`);

@@ -72,8 +72,7 @@ test("a forfeit that fails or throws answers 503 and queues nothing; no friend g
 });
 
 test("a cancel during the forfeit queues nothing", async () => {
-	let release;
-	const gate = new Promise((resolve) => { release = resolve; });
+	const { promise: gate, resolve: release } = Promise.withResolvers();
 	const { seek, socket, seeks, queue } = setup({ games: { a: { rating: 1200, friendGameId: "f1", friendGame: { game_id: "f1" } } }, forfeitFriend: async () => { await gate; return true; } });
 	const tab = socket("a");
 	const answer = seek(tab, BLITZ, true);
@@ -191,8 +190,7 @@ test("a failed match tells both players error and never throws", async () => {
 });
 
 test("drop after pairs() and before the match doesn't throw", async () => {
-	let release;
-	const gate = new Promise((resolve) => { release = resolve; });
+	const { promise: gate, resolve: release } = Promise.withResolvers();
 	const { seek, socket, seeks, queue } = setup({ matchGame: async () => { await gate; return { status: 409, busy: ["b"] }; } });
 	const a = socket("a");
 	await seek(a);
@@ -206,8 +204,7 @@ test("drop after pairs() and before the match doesn't throw", async () => {
 });
 
 test("a tick that is still running isn't started twice", async () => {
-	let release;
-	const gate = new Promise((resolve) => { release = resolve; });
+	const { promise: gate, resolve: release } = Promise.withResolvers();
 	const { seek, socket, seeks, calls } = setup({ matchGame: async () => { await gate; return { status: 200, game_data: { game_id: "g1" } }; } });
 	await seek(socket("a"));
 	await seek(socket("b"));
@@ -221,8 +218,7 @@ test("a tick that is still running isn't started twice", async () => {
 
 // A matchGame WHOSE FIRST CALL WAITS FOR release(), EVERY CALL ANSWERS answer
 function gatedMatch(answer) {
-	let release;
-	const gate = new Promise((resolve) => { release = resolve; });
+	const { promise: gate, resolve: release } = Promise.withResolvers();
 	let first = true;
 	const matchGame = async () => {
 		if (first) { first = false; await gate; }
@@ -251,8 +247,7 @@ test("a player who cancels or drops while an earlier pair is in flight gets no m
 
 test("a cancel or drop while the rating is read queues nothing and still answers 200", async () => {
 	for (const leave of ["cancel", "drop"]) {
-		let release;
-		const gate = new Promise((resolve) => { release = resolve; });
+		const { promise: gate, resolve: release } = Promise.withResolvers();
 		const { seek, socket, seeks, queue, toSocket } = setup({ games: { a: async () => { await gate; return { rating: 1200, friendGameId: null }; } } });
 		const a = socket("a");
 		const acked = seek(a);

@@ -13,9 +13,9 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { game, chessInst, validateState, fillTiles } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN, THE SCRATCH BOARD
+const { game, chessInst, validateState } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN, THE SCRATCH BOARD
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR: THE BOX NEVER GOES UNDER IT
-const { refreshData } = require("../moves/index.js"); // RESETS THE BOARD TO A SERVER GAME
+const { refreshData, startSlide } = require("../moves/board.js"); // RESETS THE BOARD TO A SERVER GAME, SLIDES A PIECE
 const { closeMenu } = require("../menu/index.js"); // A KEY ON TYPE A MOVE CLOSES THE MENU, THE CURSOR GOES IN THE BOX
 const { canLeave, arrowKey, typedIn } = require("../../pages/utils/nav.js"); // LEFT & RIGHT LET GO WITH THE CURSOR AT THAT END
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
@@ -333,32 +333,6 @@ function readTypedMove(text) {
 }
 
 /**
- * @description Starts the slide of the piece on moveObj.from, updateUserStateSlide() sends the move when it lands
- */
-function startTypedSlide() {
-	const { from, to } = game.moveObj;
-	fillTiles();
-	for (let i = 0; i < game.tiles.length; i++) {
-		if (game.tiles[i].square != from) { continue; }
-		game.tiles[i].isSliding = true;
-		if (game.viewColor == 'w') { // SCREEN COLUMN & ROW OF to (a8 IS 0, 0)
-			game.tiles[i].xSlideTo = to.charCodeAt(0) - 97;
-			game.tiles[i].ySlideTo = 8 - to[1];
-		} else { // FLIPPED BOARD (h1 IS 0, 0)
-			game.tiles[i].xSlideTo = 7 - (to.charCodeAt(0) - 97);
-			game.tiles[i].ySlideTo = to[1] - 1;
-		}
-		game.tiles[i].xDiff = 0;
-		game.tiles[i].yDiff = 0;
-		game.tiles[i].slideStartTime = null; // ITS CLOCK STARTS ON ITS FIRST FRAME (stepSlide)
-	}
-	game.slideStart = true;
-	game.opposingMove = true; // LOCK THE BOARD
-	game.currSlide = true;
-	game.refresh = true;
-}
-
-/**
  * @description Enter (or a phone keyboard's Go): plays what was typed. A piece that was picked up or
  * an open promotion picker goes back first, the typed move replaces them
  */
@@ -392,7 +366,8 @@ export function typeMove(text) {
 	if (!move) { return { reason, square }; }
 	if (game.clickedTile || game.mousedownTile || game.currPromotion) { refreshData(game.response); }
 	game.moveObj = { from: move.from, to: move.to, promotion: move.promotion, typed: true }; // typed: THE PIECE IS ALREADY CHOSEN, NO PICKER WHEN IT LANDS
-	startTypedSlide();
+	startSlide(move.from, move.to); // updateUserStateSlide() SENDS THE MOVE WHEN IT LANDS. NO OTHER SLIDE RUNS: moveBlockReason PASSED & A PICKER'S BOARD WAS RESET ABOVE
+	game.opposingMove = true; // LOCK THE BOARD
 	return { san: move.san };
 }
 

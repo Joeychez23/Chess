@@ -14,12 +14,13 @@ const testServer = require("../helpers/server.js");
 const config = require("../../config");
 const dataClient = require("../../dataClient.js");
 const { takeTokens, resetLimits, PUSH_LIMITS, UNSUBSCRIBE_LIMITS } = require("../../middleware/rateLimit.js");
-const { call, send, player } = testServer;
+const { call, send, player, ourOrigin } = testServer;
+const { useConfig } = require("../helpers/testKit.js");
 
 const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "p256dh-key", auth: "auth-key" } };
-const ORIGIN = () => ({ Origin: new URL(config.clientUrl).origin, "Content-Type": "application/json" });
+const ORIGIN = () => ({ Origin: ourOrigin(), "Content-Type": "application/json" });
 
-let server, saved, secretWas, pushWas, keyWas;
+let server, saved;
 before(async () => { server = await testServer.start(); });
 after(() => server.close());
 beforeEach(() => {
@@ -28,13 +29,12 @@ beforeEach(() => {
 	mock.method(dataClient, "savePush", async (subscription) => { saved.push.push(subscription); return { status: 200, message: "Saved" }; });
 	mock.method(dataClient, "removePush", async (endpoint) => { saved.removed.push(endpoint); return { status: 200, message: "Removed" }; });
 	mock.method(dataClient, "unsubscribeEmail", async (playerId) => { saved.unsubscribed.push(playerId); return { status: 200, message: "Saved" }; });
-	secretWas = config.notifySecret; pushWas = config.pushEnabled; keyWas = config.vapidPublicKey;
-	config.notifySecret = "test-notify-secret-0123456789abcdef0123";
 });
-afterEach(() => {
-	config.notifySecret = secretWas; config.pushEnabled = pushWas; config.vapidPublicKey = keyWas;
-	mock.restoreAll();
-});
+afterEach(() => mock.restoreAll());
+useConfig(config, { notifySecret: "test-notify-secret-0123456789abcdef0123" });
+let pushWas, keyWas; // TESTS SET THESE, PUT BACK AFTER EACH
+beforeEach(() => { pushWas = config.pushEnabled; keyWas = config.vapidPublicKey; });
+afterEach(() => { config.pushEnabled = pushWas; config.vapidPublicKey = keyWas; });
 
 const tokenFor = (playerId) => require("../../utils/notify/unsubToken.js").makeUnsubToken(playerId);
 

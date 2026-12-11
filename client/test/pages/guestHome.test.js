@@ -2,11 +2,9 @@
 // SIGN IN & COME BACK TO HOME AS /?online=<clock>, WHICH SEARCHES THAT CLOCK. THE SOURCE IS READ & searchLinkedClock RUNS ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody: body } = require("../helpers/source.js");
 
-const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const src = (file) => readSrc(`js/${file}`);
 const guest = src("pages/guest/guest.html");
 const home = src("pages/home/home.html");
 const words = Object.assign({}, require("../../src/js/i18n/es/home.json"), require("../../src/js/i18n/es/pages.json"), require("../../src/js/i18n/es/game.json"));

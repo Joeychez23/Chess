@@ -1,6 +1,6 @@
 /*
  *  cards-drawsRegistry.test.js  --  chess cards engine tests
- *	The rarity climb (Task 20e, segment A) on the real card registry: its own file, because cards-draws.test.js empties the registry.
+ *	The rarity climb on the real card registry: its own file, because cards-draws.test.js empties the registry.
  *
  */
 

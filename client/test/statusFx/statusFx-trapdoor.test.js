@@ -1,4 +1,4 @@
-// THE TRAPDOOR'S BEAR TRAP (three/statusFx/trapdoor.js, TASK 22 S2) WITHOUT WebGL: A SQUARE IS A PLAIN three Group, dispose's FREEING IS COUNTED THROUGH three's "dispose" EVENTS.
+// THE TRAPDOOR'S BEAR TRAP (three/statusFx/trapdoor.js) WITHOUT WebGL: A SQUARE IS A PLAIN three Group, dispose's FREEING IS COUNTED THROUGH three's "dispose" EVENTS.
 // THE MODULE DOESN'T IMPORT three/index.js, SO THE threeStub RESOLVE HOOK ISN'T NEEDED HERE
 const { test } = require("node:test");
 const assert = require("node:assert/strict");

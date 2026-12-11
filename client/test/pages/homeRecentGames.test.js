@@ -2,12 +2,11 @@
 // HOME NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS homeFinishedGames.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 const { t } = require("../../src/js/i18n/index.js"); // ENGLISH IN NODE
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const source = readSrc("js/pages/home/index.js");
+const body = (name) => functionBody(source, name);
 
 function show(count, expanded) {
 	const rows = Array.from({ length: count }, () => ({ hidden: false }));
