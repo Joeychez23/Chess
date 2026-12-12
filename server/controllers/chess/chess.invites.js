@@ -21,6 +21,11 @@ const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
 const notifications = require("../../utils/notify/index.js");
 
+// Players whose new invite exists but whose open friend game isn't forfeited yet (#641): an accept of their invite then answers "Try again
+// in a moment" instead of the data service's "They're in another game now", which would delete the invite
+// shortcut: this process only, deploy/chess.service runs one. A second server process would need it on the invite in the data service
+const replacing = new Set();
+
 /* ---------------------------------------------------------------- */
 // Invite (POST)
 /* ---------------------------------------------------------------- */
@@ -58,11 +63,17 @@ async function inviteGame(req, res) {
 	// One friend game at a time
 	if (slotTaken(res, mine, replace_current)) { return; }
 
-	// The data service makes the id, the game is PENDING until they accept. Random is drawn now, the invite says "You play black (Random)"
-	const response = await invite({ opponent_id: opponentId, ...startDetails(chessShapers.readStartParams(req.body, position.fen)) });
-	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
-	// Only now, so a refused invite forfeits nothing (#641). Their accept refuses "They're in another game now" until this is done
-	await freeFriendSlot(mine, challengerId);
+	replacing.add(challengerId);
+	let response;
+	try {
+		// The data service makes the id, the game is PENDING until they accept. Random is drawn now, the invite says "You play black (Random)"
+		response = await invite({ opponent_id: opponentId, ...startDetails(chessShapers.readStartParams(req.body, position.fen)) });
+		if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
+		// Only now, so a refused invite forfeits nothing (#641)
+		await freeFriendSlot(mine, challengerId);
+	} finally {
+		replacing.delete(challengerId);
+	}
 
 	// Their Home shows the invite
 	tellHomes(response.game_data);
@@ -260,6 +271,8 @@ async function acceptGame(req, res) {
 	if (!playerId) { return chessGuards.notInGame(req, res); }
 	if (!gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Invite was already answered" }); }
 	if (playerId == inviterId(gameData)) { return res.status(403).json({ status: 403, message: "Only the invited player can accept" }); }
+	// The inviter's open game is still being forfeited for this invite: nothing is sent, the invite stays
+	if (replacing.has(inviterId(gameData))) { return res.status(409).json({ status: 409, message: "Try again in a moment" }); }
 
 	// The data service checks their open friend game (409 unless replace_current) & that the inviter isn't busy,
 	// then saves the forfeit, drops their sent invite & accepts

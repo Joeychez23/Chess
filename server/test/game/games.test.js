@@ -9,7 +9,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, named, engineWillPlay, peek, auth0WillStall, dataServiceWillAnswer } = testServer;
+const { call, player, named, engineWillPlay, peek, auth0WillStall, dataServiceWillAnswer, dataServiceWillWait } = testServer;
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -352,6 +352,30 @@ describe("friend games", () => {
 		assert.equal(made.status, 200, "an invite that is made still replaces the open game");
 		assert.equal((await call("GET", `/api/chess/game/${open.game_id}`, { as: alice })).state, "CLOSED");
 		assert.deepEqual(list(peek("user_db", "dave"), "requested_games"), [made.game_id]);
+	});
+
+	test("accepting an invite while its inviter's open game is still being forfeited: try again, the invite stays and the game goes", async () => {
+		const alice = player("alice");
+		const bob = player("bob");
+		const carol = player("carol");
+		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
+		await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: bob, body: {} });
+
+		const hold = dataServiceWillWait(`/games/${open.game_id}/forfeit`); // THE INVITE IS MADE, THE FORFEIT WAITS
+		const inviting = call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(carol), replace_current: true } });
+		await hold.reached;
+		const [inviteId] = list(peek("user_db", "carol"), "requested_games");
+		let early;
+		try { early = await call("POST", `/api/chess/game/${inviteId}/accept`, { as: carol, body: {} }); }
+		finally { hold.release(); }
+		const made = await inviting;
+		assert.equal(early.status, 409);
+		assert.equal(early.message, "Try again in a moment");
+		assert.equal(made.status, 200);
+		assert.equal(made.game_id, inviteId);
+		assert.equal(peek("chess_db", open.game_id).state.S, "CLOSED");
+		const accepted = await call("POST", `/api/chess/game/${inviteId}/accept`, { as: carol, body: {} });
+		assert.equal(accepted.state, "OPEN");
 	});
 
 	test("the user_db lists follow the game: requested, then open, then closed", async () => {
