@@ -3,7 +3,8 @@
  *	Engine Panel (#148)
  *	The analysis board's Stockfish (gameplay/engine): each position on the board is searched, its answer shows as a score, the depth,
  *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move). Stop / Go & a
- *	hidden tab stop it. panelView & lineStep decide, createEnginePanel only puts that on the page
+ *	hidden tab stop it. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
+ *	createEnginePanel only puts that on the page
  *
  */
 
@@ -81,15 +82,18 @@ function lineStep(line, on) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
- * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines }, doc, t }:
- * limit is the Max depth slider, its value a depth; onPeek(text): the score & best line for the peek sheet, { title, detail }]
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines, linesBox }, doc, t }:
+ * limit is the Max depth slider, its value a depth; linesBox the lines' <ol>; onPeek(text): the score & best line for the peek sheet, { title, detail };
+ * sealedBy(): the bot's name while it is to move (its arrow & lines hide), null otherwise]
+ * @return {[object]} { refresh(): shows the last answer again under the current sealedBy() }
  */
-function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t, onPeek = () => { } }) {
+function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t, onPeek = () => { }, sealedBy = () => null }) {
 	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
 	let thinking = false; // THE TOGGLE SAYS STOP
 	let failed = false;
 	let loading = false; // THE ENGINE HASN'T ANSWERED PAST "loading" YET: THE ENGINE'S STATE, NOT A POSITION'S
 	let firsts = []; // EACH LINE BUTTON'S FIRST MOVE
+	let last = null; // THE LAST VIEW APPLIED, null: NONE FOR THIS POSITION YET
 	const engine = makeEngine({ onUpdate: show });
 	const limit = () => Number(els.limit.value) || null;
 
@@ -98,7 +102,21 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		game.refresh = true;
 	}
 
-	function apply(view) {
+	function leaveLines() { // A LINE'S BUTTON IS ABOUT TO HIDE: FOCUS STAYS IN THE PANEL
+		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); }
+	}
+
+	function seal() { // THE BOT'S TURN: THE LINES' BOX SAYS WHY IT IS EMPTY (CSS: #engineLines.sealed)
+		const name = sealedBy();
+		if (name) { leaveLines(); }
+		els.linesBox.classList.toggle("sealed", Boolean(name));
+		els.linesBox.dataset.sealed = name ? t("Lines are hidden while {name} moves.", { name }) : "";
+		return Boolean(name);
+	}
+
+	function apply(full) {
+		last = full;
+		const view = seal() ? { ...full, arrow: null, lines: [] } : full; // NO PREVIEW OF THE BOT'S MOVE: THE PEEK GETS NO LINE EITHER
 		els.score.textContent = view.score;
 		els.score.classList.toggle("message", view.message);
 		els.depth.textContent = view.depth;
@@ -131,9 +149,11 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 
 	function changed(line) {
 		setArrow(null);
+		seal();
+		last = null;
 		if (failed) { return; }
 		const step = lineStep(line, on);
-		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); } // ITS BUTTON HIDES BELOW: FOCUS STAYS IN THE PANEL
+		leaveLines(); // THEY HIDE BELOW
 		els.toggle.disabled = Boolean(step.over);
 		if (step.over) {
 			engine.stop();
@@ -164,6 +184,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			if (loading) { // STILL LOADING: A LATER GO SAYS SO AGAIN
 				els.score.textContent = "";
 				onPeek({ title: "", detail: "" });
+				last = null; // ITS "Loading engine…" VIEW IS OVER: A refresh() MUSTN'T BRING IT BACK
 			}
 			thinking = false;
 			return;
@@ -183,6 +204,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 	});
 	onLineChange(changed);
 	changed(currentLine()); // THE BOARD HAS ITS FIRST POSITION: THE PAGE STARTS THIS AFTER startFreeBoard
+	return { refresh: () => last ? apply(last) : seal() };
 }
 
 /**
@@ -193,7 +215,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
 	const { game } = require("../state/index.js");
 	const { t } = require("../../i18n/index.js");
-	const { currentLine, onLineChange, playLineMove } = require("./index.js");
+	const { currentLine, onLineChange, playLineMove, botTurn, onBotChange } = require("./index.js");
 	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
 	const { peekSheet } = require("../movelist/peekSheet.js"); // THE PHONE'S PEEK SHEET
 	useLocalEval();
@@ -216,8 +238,8 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	limit.addEventListener("change", function () {
 		try { localStorage.setItem(LIMIT_KEY, limit.value); } catch { } // NOT SAVED: ONLY UNTIL THE PAGE RELOADS
 	});
-	createEnginePanel({
-		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document,
+	const panel = createEnginePanel({
+		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document, sealedBy: botTurn,
 		onPeek: function (text) { peekSheet().setText({ title: text.title || t("Analysis"), detail: text.detail }); }, // AN EMPTY TITLE WOULD LEAVE THE TOGGLE NAMELESS
 		hideBar: function () { hideEvalBar(true); },
 		els: {
@@ -227,8 +249,10 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 			limit,
 			toggle: document.getElementById("engineToggle"),
 			lines: Array.from(document.querySelectorAll("#engineLines .engineLine")),
+			linesBox: document.getElementById("engineLines"),
 		},
 	});
+	onBotChange(panel.refresh); // A BOT OR SIDE PICK, OR THE BOT'S TURN STARTING OR ENDING
 }
 
 module.exports = { panelView, peekLine, lineStep, createEnginePanel, startEnginePanel };

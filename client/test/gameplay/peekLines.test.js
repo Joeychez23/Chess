@@ -128,7 +128,7 @@ describe("engine peek", () => {
 
 	function element(children = {}) {
 		return {
-			textContent: "", hidden: false, disabled: false, style: {},
+			textContent: "", hidden: false, disabled: false, style: {}, dataset: {},
 			classList: { toggle() { } },
 			querySelector: (selector) => children[selector] || null,
 			addEventListener() { },
@@ -150,7 +150,7 @@ describe("engine peek", () => {
 		const seen = [];
 		let onUpdate = null;
 		const els = {
-			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(), meter: element({ i: element() }),
+			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(), meter: element({ i: element() }), linesBox: element(),
 			lines: [0, 1, 2].map(() => element({ ".lineScore": element(), ".lineMoves": element() })),
 		};
 		createEnginePanel({
@@ -174,7 +174,7 @@ describe("engine peek", () => {
 		let lineChange = null;
 		const toggle = { ...element(), addEventListener(type, fn) { listeners[type] = fn; } };
 		const els = {
-			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle, meter: element({ i: element() }),
+			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle, meter: element({ i: element() }), linesBox: element(),
 			lines: [0, 1, 2].map(() => element({ ".lineScore": element(), ".lineMoves": element() })),
 		};
 		createEnginePanel({
@@ -208,7 +208,7 @@ describe("engine peek", () => {
 		const stubs = {
 			"../state/index.js": { game: {} },
 			"../../i18n/index.js": { t },
-			"./index.js": { currentLine: () => newLine(), onLineChange() { }, playLineMove() { } },
+			"./index.js": { currentLine: () => newLine(), onLineChange() { }, playLineMove() { }, botTurn: () => null, onBotChange() { } },
 			"../analysis/index.js": { useLocalEval() { }, showLocalEval() { }, hideEvalBar() { } },
 			"../movelist/peekSheet.js": { peekSheet: () => ({ setText: (text) => peeked.push(text) }) },
 		};
