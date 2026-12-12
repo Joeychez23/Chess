@@ -51,6 +51,17 @@ describe("peek sheet controller", () => {
 		assert.equal(sheet.isOpen(), false);
 	});
 
+	test("the sheet arrives at its peek height at once: its height transition is off while its first height is read", () => {
+		const { sheet, panel } = make();
+		const seen = [];
+		panel.getBoundingClientRect = () => { seen.push([...["peek", "arriving"].filter((c) => panel.classList.contains(c))]); };
+		sheet.setActive(true);
+		assert.deepEqual(seen, [["peek", "arriving"]], "read once, with .peek on and its transition off");
+		assert.ok(!panel.classList.contains("arriving"), "on again for opening and closing");
+		sheet.setActive(true);
+		assert.equal(seen.length, 1, "already the sheet: nothing to settle");
+	});
+
 	test("setOpen does nothing while inactive", () => {
 		const { sheet, panel, toggle } = make();
 		sheet.setOpen(true);

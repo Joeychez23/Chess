@@ -102,7 +102,7 @@ test("with the step keys shown, the moves run down to the keys' foot: no blank b
 });
 
 test("the last moves scroll clear of the stuck keys, and a step stops the move above them", () => {
-	assert.match(bodyOf("body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu)"), /--steps-h:\s*\d+px/, "one height for the docked keys");
+	assert.match(bodyOf("body.boardLeft #moveList:not([hidden]):not(.inMenu)"), /--steps-h:\s*\d+px/, "one height for the docked keys");
 	const rows = bodyOf(`${KEYED} #moveListRows`);
 	assert.match(rows, /padding-bottom:\s*calc\(var\(--steps-h\) \+ 12px\)/, "the last row scrolls up over the keys, 12px clear as panel.css's padding");
 	assert.match(rows, /scroll-padding-bottom:\s*var\(--steps-h\)/, "the moves' own scroll (scrollIntoView nearest, movelist setCurrentPly)");
@@ -202,4 +202,29 @@ test("the chat & bot-bio grid is as it was", () => {
 	for (const rule of RULES.filter((r) => r.selector.includes(TOOLS))) {
 		for (const part of selectorList(rule.selector)) { assert.ok(!part.includes(CHAT), `"${part}" changes the chat's grid`); }
 	}
+});
+
+/* ---------------------------------------------------------------- */
+// One column (the panel under 500px wide), and the moves' column title
+/* ---------------------------------------------------------------- */
+
+const ONE = "body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden]))";
+
+test("/analysis in one column: the step keys stick to the panel's foot, so a short window (1366x768) still shows them", () => {
+	const steps = bodyOf(`${ONE} #panelSteps`);
+	assert.match(steps, /position:\s*sticky/);
+	assert.match(steps, /bottom:\s*10px/);
+	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/, "opaque: the moves pass under them");
+	assert.doesNotMatch(steps, /order:/, "they stay under the moves; only a replay moves them after the explorer");
+});
+
+test("/analysis in one column: a step stops the move above the stuck keys", () => {
+	assert.match(bodyOf(`${ONE}:has(#panelSteps > #replayBar:not([hidden]))`), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 10px\)/);
+});
+
+test("the moves' column title sticks over the list's 4px top padding, so no scrolled row shows above it", () => {
+	const title = bodyOf("body.boardLeft #moveListRows[data-title]::before");
+	assert.match(title, /position:\s*sticky/);
+	assert.match(title, /top:\s*-4px/);
+	assert.match(stripComments(readSrc("css/panelBase.css")), /\n#moveListRows\s*\{[^}]*padding:\s*4px /, "the 4px top padding it covers (panelBase.css)");
 });

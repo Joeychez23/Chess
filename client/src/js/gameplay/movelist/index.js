@@ -506,6 +506,11 @@ export function placeMoveList(xBoardEnd, yBoardStart, boardHeight, rect) {
 	if (document.activeElement == chatInput && game.cw == placedWidth) { return; } // A PHONE'S KEYBOARD ONLY CHANGES THE HEIGHT: THE BOX STAYS UNDER THE PLAYER'S THUMBS, PLACED AGAIN ONCE IT'S CLOSED
 	placedFor = size;
 	placedWidth = game.cw;
+	if (!rect && leftPlaced) { // LEAVING THE BOARD ON THE LEFT, BEFORE THE SHEET TURNS ON: IT STARTS FROM ITS OWN HEIGHT, NOT THE SIDE PANEL'S
+		leftPlaced = false;
+		panel.classList.toggle("twoColumns", false);
+		panel.style.height = "";
+	}
 	peekSheet().setActive(peek); // LEAVING PEEK (ROTATED, WIDER, 3D) ALSO CLOSES IT
 	if (rect) { // THE BOARD ON THE LEFT: THE PANEL FILLS ITS COLUMN TOP TO BOTTOM
 		if (standInFor) { // A FALLBACK LEFT FROM 3D AT THIS WINDOW SIZE: ITS --panel-peek WOULD SHRINK THE LAYOUT'S SAFE AREA (css/peekSheet.css)
@@ -521,11 +526,6 @@ export function placeMoveList(xBoardEnd, yBoardStart, boardHeight, rect) {
 		outOfRoom = false;
 		scrollToNewest();
 		return;
-	}
-	if (leftPlaced) { // LEAVING THE BOARD ON THE LEFT
-		leftPlaced = false;
-		panel.classList.toggle("twoColumns", false);
-		panel.style.height = "";
 	}
 	if (peek) { // THE CSS DOCKS IT ABOVE THE TAB BAR
 		panel.classList.toggle("below", false);

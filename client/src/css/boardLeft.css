@@ -389,7 +389,7 @@ body.boardLeft #chatPane[data-title]::before {
 
 body.boardLeft #moveListRows[data-title]::before { /* IN THE MOVES' OWN SCROLL: IT STAYS AT THE TOP */
 	position: sticky;
-	top: 0;
+	top: -4px; /* sticky HOLDS IT INSIDE THE LIST'S 4PX TOP PADDING: AT 0 A SCROLLED ROW SHOWS IN THAT STRIP, ABOVE THE TITLE */
 	z-index: 1;
 	margin: -4px -10px 0 -2px; /* OVER panel.css'S PADDING ON THE LIST, BUT 8PX CLEAR OF THE PANEL'S LEFT EDGE: ITS STRINGING LINE SHOWS */
 	background-color: var(--walnut);
@@ -433,7 +433,7 @@ body.boardLeft #moveList:not(.below):not(.inMenu):has(#analysisPanel:not([hidden
 	max-width: none;
 }
 
-body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu) { /* THE DOCKED KEYS' HEIGHT (#panelSteps: 2 x 6PX PADDING, ITS 1PX LINE & THE BAR'S 70PX = 83PX AT 1440x698, ROUNDED UP). shortcut: A FIXED HEIGHT, A BIGGER BROWSER FONT OR ZOOM MAKES THE KEYS TALLER (THE MOVE LABEL NEVER WRAPS), MEASURE THEM IF THAT SHOWS */
+body.boardLeft #moveList:not([hidden]):not(.inMenu) { /* THE DOCKED KEYS' HEIGHT, ONE COLUMN OR TWO (#panelSteps: 2 x 6PX PADDING, ITS 1PX LINE & THE BAR'S 70PX = 83PX AT 1440x698, ROUNDED UP). shortcut: A FIXED HEIGHT, A BIGGER BROWSER FONT OR ZOOM MAKES THE KEYS TALLER (THE MOVE LABEL NEVER WRAPS), MEASURE THEM IF THAT SHOWS */
 	--steps-h: 84px;
 }
 
@@ -582,14 +582,22 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyz
  * THE STEP KEYS COME AFTER THE EXPLORER & STICK TO THE PANEL'S FOOT, SO THEY STAY IN VIEW WHILE WHAT IS ABOVE SCROLLS UNDER THEM.
  * THE STATUS & THE BOTTOM ROW STAY BELOW THEM, REACHED BY SCROLLING TO THE END, WHERE THE KEYS SIT IN THEIR OWN PLACE */
 body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden])) #panelSteps {
+	order: 1;
+}
+
+/* /analysis IN ONE COLUMN: THE KEYS STAY UNDER THE MOVES (NO order) BUT STICK TO THE PANEL'S FOOT THE SAME WAY, SO A SHORT WINDOW (1366x768) STILL SHOWS THEM. A STEP STOPS THE MOVE ABOVE THEM (scroll-padding, BELOW) */
+body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden])) #panelSteps {
 	position: sticky;
 	bottom: 10px; /* panel.css'S ::after SPACER: WHERE THEY END SCROLLED TO THE END, CLEAR OF THE STRINGING & KEYS */
 	z-index: 1;
-	order: 1;
 	background-image: linear-gradient(var(--walnut), var(--walnut)); /* OPAQUE BETWEEN ITS 10PX SIDE STRIPS, AS #panelPeek: panel.css'S LINE (6-7PX IN) SHOWS BESIDE IT */
 	background-position: left 10px top 0;
 	background-size: calc(100% - 20px) 100%;
 	background-repeat: no-repeat;
+}
+
+body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
+	scroll-padding-bottom: calc(var(--steps-h) + 10px);
 }
 
 body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden])) #panelStatus { /* AFTER THE KEYS (LATER IN THE MARKUP), BEFORE THE BOTTOM ROW (order: 2) */

@@ -119,6 +119,15 @@ test("with a rect the panel takes it: height & two columns, no peek or fallback"
 	assert.ok(!classes.has("twoColumns"), "one column under 500px");
 });
 
+test("leaving the board on the left for the sheet: the side panel's height goes before the sheet turns on, so the sheet starts from its own height", () => {
+	let heightAtSheet = null;
+	const panel = fakePanel(true);
+	const { placeMoveList } = load({ panel, peekSheet: () => ({ setActive(on) { if (on) { heightAtSheet = panel.style.height; } } }) });
+	placeMoveList(886, 12, 715, { left: 909.89, top: 12, width: 518.11, height: 715 });
+	placeMoveList(886, 12, 715);
+	assert.equal(heightAtSheet, "");
+});
+
 test("without a rect it drops two columns & the height", () => {
 	const { placeMoveList, panel, classes } = load();
 	placeMoveList(886, 12, 715, { left: 909.89, top: 12, width: 518.11, height: 715 });

@@ -630,6 +630,10 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	list-style: none;
 }
 
+#engineLines.thinking { /* THE ENGINE AT WORK: ITS 3 LINES' ROOM (3 x 44PX + 2 x 2PX GAPS) KEPT WHILE THEY REFILL, SO NOTHING BELOW JUMPS EACH STEP (enginePanel.js holdRoom) */
+	min-height: 136px;
+}
+
 #engineLines.sealed { /* THE BOT'S TURN: NO LINES, THEIR ROOM KEPT SO NOTHING BELOW JUMPS EACH MOVE (enginePanel.js) */
 	display: grid;
 	place-items: center;

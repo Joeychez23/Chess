@@ -419,3 +419,32 @@ test("refresh before any answer only sets the seal", () => {
 	assert.doesNotThrow(refresh);
 	assert.equal(els.linesBox.classList.contains("sealed"), true);
 });
+
+/* ---------------------------------------------------------------- */
+// The lines' room while the engine works: the panel doesn't jump on each step
+/* ---------------------------------------------------------------- */
+
+test("the lines keep their room from a new position until the engine is done", () => {
+	const { els, send, change } = panel();
+	send({ status: "done", fen: START, depth: 20, lines: THREE });
+	assert.equal(els.linesBox.classList.contains("thinking"), false);
+	const next = playMove(newLine(), { from: "e2", to: "e4" });
+	change(next);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	assert.equal(els.linesBox.classList.contains("thinking"), true, "the lines hid for the new position, their room stays");
+	const fen = next.positions[1].fen;
+	send({ status: "thinking", fen, depth: 6, lines: [{ score: { cp: -20 }, pv: ["e7e5"] }, null, null] });
+	assert.equal(els.linesBox.classList.contains("thinking"), true, "one line in: the room for three stays");
+	send({ status: "done", fen, depth: 20, lines: [{ score: { cp: -20 }, pv: ["e7e5"] }, { score: { cp: -30 }, pv: ["c7c5"] }, { score: { cp: -40 }, pv: ["e7e6"] }] });
+	assert.equal(els.linesBox.classList.contains("thinking"), false);
+});
+
+test("Stop gives back the lines' room", () => {
+	const { els, send, change } = panel();
+	const next = playMove(newLine(), { from: "e2", to: "e4" });
+	change(next);
+	send({ status: "thinking", fen: next.positions[1].fen, depth: 6, lines: [{ score: { cp: -20 }, pv: ["e7e5"] }, null, null] });
+	assert.equal(els.linesBox.classList.contains("thinking"), true);
+	els.toggle.click(); // STOP
+	assert.equal(els.linesBox.classList.contains("thinking"), false);
+});

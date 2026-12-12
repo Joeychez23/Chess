@@ -21,7 +21,7 @@ const REPLAY = "body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):h
 
 /** The body of the rule whose selector list holds this selector (outside any @media unless one is named) */
 function bodyOf(css, selector, media = "") {
-	const rule = rules(css).find((r) => r.media === media && r.selector.split(/,\s*(?![^(]*\))/).map((s) => s.trim()).includes(selector));
+	const rule = rules(css).find((r) => r.media === media && (r.selector.trim() === selector || r.selector.split(/,\s*(?![^(]*\))/).map((s) => s.trim()).includes(selector))); // WHOLE FIRST: THE SPLIT CUTS A COMMA INSIDE A NESTED :has(a, b)
 	assert.ok(rule, `a rule for ${selector}${media ? ` in ${media}` : ""}`);
 	return rule.body;
 }
@@ -135,6 +135,7 @@ test("the open sheet from 600px: the graph left, the table right, as under the b
 });
 
 const ONE = "body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]))";
+const ONE_STUCK = "body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden])) #panelSteps"; // A REPLAY'S & /analysis' KEYS STICK ALIKE
 
 test("a replay's opening name sits under the top player's row in every layout, not after the explorer", () => {
 	assert.match(bodyOf(LEFT, "body.boardLeft #moveList:has(#replayAnalyze:not([hidden])) #panelHead"), /order:\s*0/);
@@ -143,11 +144,11 @@ test("a replay's opening name sits under the top player's row in every layout, n
 });
 
 test("a replay in one column beside the board: the step keys held at the panel's foot, the explorer above them, status and bottom row below", () => {
-	const steps = bodyOf(LEFT, `${ONE} #panelSteps`);
+	const steps = bodyOf(LEFT, ONE_STUCK);
 	assert.match(steps, /position:\s*sticky/);
 	assert.match(steps, /bottom:\s*10px/, "where they end scrolled to the end, over panel.css's 10px spacer");
 	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/, "opaque: what scrolls passes under them");
-	assert.match(steps, /order:\s*1/, "after the explorer (order 0, later in the markup)");
+	assert.match(bodyOf(LEFT, `${ONE} #panelSteps`), /order:\s*1/, "after the explorer (order 0, later in the markup)");
 	assert.match(bodyOf(LEFT, `${ONE} #panelStatus`), /order:\s*1/, "the status after the keys (later in the markup), before the bottom row (order 2)");
 	assert.ok(rules(LEFT).some((r) => r.selector === "body.boardLeft #playerBottom" && /order:\s*2/.test(r.body)), "the bottom row last");
 });
