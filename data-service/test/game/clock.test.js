@@ -6,41 +6,25 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signIn } = service;
+const { useService, players, call, peek, poke } = service;
 const db = require("../../db/index.js");
 const { validateMove } = require("../../utils/validate.js");
 const { clockAfterMove } = require("../../utils/games.js");
 const dbClient = require("../../db/db.client.js");
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { BLITZ, mockTime } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); signIn("alice"); signIn("bob"); });
+useService({ signedIn: ["alice", "bob"] });
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
-const BLITZ = { initial: 180, increment: 2 }; // 3+2
 const FULL = 180000;
 const timedGame = (gameId, options = {}) => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bob" }, start_params: { color: "w", takebacks: 0, time_control: BLITZ }, inviter_id: "alice", ...options });
 const untimedGame = (gameId, startParams) => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bob" }, start_params: startParams || { color: "w" }, inviter_id: "alice" });
 const move = (who, gameId, from, to, lag) => call("POST", `/games/${gameId}/move`, { as: who, body: lag === undefined ? { from, to } : { from, to, lag_ms: lag } });
 const stored = (gameId) => peek("chess_db", gameId);
-
-/**
- * @description Mocks Date.now for one test, from the real time now: at(ms) moves the clock to that many ms past the start
- * @return {[object]} clock [{ T: the start, at(offset) }]
- */
-function mockTime(t) {
-	const T = Date.now();
-	let now = T;
-	t.mock.method(Date, "now", () => now);
-	return { T, at: (offset) => { now = T + offset; } };
-}
 
 /**
  * @description A timed game where white moved at T: black's clock is running, it flags at T + FULL
@@ -164,6 +148,7 @@ describe("the clock on a move", () => {
 	/**
 	 * @description Runs change on the stored game just before the late move's close on time writes, the way a timer, a read or another tab gets in first
 	 */
+	// KEYED TO db/ CLOSING ON TIME: ITS ":flagged_ms" VALUE NAME, AND updateGame CALLING dbClient.updateOrConflict THROUGH THE MODULE OBJECT
 	const beforeFlagClose = (t, change) => {
 		const updateOrConflict = dbClient.updateOrConflict;
 		t.mock.method(dbClient, "updateOrConflict", (params, message) => {
@@ -175,7 +160,7 @@ describe("the clock on a move", () => {
 	test("a late move whose close on time lost to another close is refused: Game is over", async (t) => {
 		const { at } = await blackToMove(t);
 		at(FULL + 300); // Inside the read's wait past the flag: only the move's own close on time can close it
-		beforeFlagClose(t, () => fakeDynamo.poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "forfeit" } }));
+		beforeFlagClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "forfeit" } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.message, late.timed_out], [409, "Game is over", undefined]);
 	});
@@ -184,7 +169,7 @@ describe("the clock on a move", () => {
 		const { at } = await blackToMove(t);
 		const board = stored("game1").game_board.S;
 		at(FULL + 300);
-		beforeFlagClose(t, () => fakeDynamo.poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "timeout" } }));
+		beforeFlagClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "timeout" } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.timed_out, stored("game1").game_board.S], [200, true, board]); // BOTH PLAYERS ARE TOLD, THE MOVE ISN'T PLAYED
 	});
@@ -192,7 +177,7 @@ describe("the clock on a move", () => {
 	test("a late move whose close on time lost to another move is refused: Board changed", async (t) => {
 		const { at } = await blackToMove(t);
 		at(FULL + 300); // Inside the read's wait past the flag: only the move's own close on time can close it
-		beforeFlagClose(t, () => fakeDynamo.poke("chess_db", "game1", { turn_started_at: { N: String(Date.now()) } }));
+		beforeFlagClose(t, () => poke("chess_db", "game1", { turn_started_at: { N: String(Date.now()) } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.message, late.timed_out], [409, "Board changed before the move saved", undefined]);
 		assert.equal(stored("game1").state.S, "OPEN");
@@ -396,8 +381,7 @@ describe("rematches and untimed games", () => {
 		await untimedGame("daily", { color: "w", days_per_move: 1 });
 		assert.equal((await move(alice, "daily", "e2", "e4")).http, 200);
 		assert.ok(stored("daily").move_deadline);
-		const fakeDynamo = require("../helpers/fakeDynamo.js");
-		fakeDynamo.poke("chess_db", "daily", { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } });
+		poke("chess_db", "daily", { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } });
 		const read = await call("GET", "/games/daily", { as: alice });
 		assert.equal(read.timed_out, true);
 		assert.equal(read.game_data.reason, "timeout");

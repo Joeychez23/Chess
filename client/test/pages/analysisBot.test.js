@@ -8,11 +8,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const src = path.join(__dirname, "../../src");
-const read = (file) => fs.readFileSync(path.join(src, file), "utf8");
+const read = readSrc;
 const html = read("js/pages/play/play.html");
 const css = read("css/panel.css");
 const page = read("js/gameplay/freeboard/index.js");

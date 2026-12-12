@@ -15,12 +15,14 @@ const jwt = require("jsonwebtoken");
 const config = require("../config");
 const { passwordLogin: auth0PasswordLogin, signup: auth0Signup, requestPasswordReset, getAuth0User } = require("../utils/auth0.js");
 const { setSessionCookies, clearSessionCookies, readRefreshCookie, readRefreshUser, readSessionUser } = require("../middleware/auth.js");
-const { startSession, refreshSession, endSession, claimUsername, withRequest, down } = require("../dataClient.js");
+const { startSession, refreshSession, endSession, claimUsername, withAccessToken, down } = require("../dataClient.js");
 const { checkUsername } = require("../utils/username.js");
 const { disconnectPlayer } = require("../socket.js");
+const { userPlayerId } = require("./answers.js");
 
 const METADATA_LENGTH = 500; // AUTH0: user_metadata VALUES ARE UNDER 500 CHARACTERS
 const FORGOT_ANSWER = "If there's an account for that email, we've sent a reset link";
+const EMAIL = /^[^\s@]+@[^\s@]+$/; // SOMETHING@SOMETHING, NO SPACES: AUTH0 CHECKS THE REST
 const RETURN_BASE = "https://return.invalid"; // returnPath RESOLVES AGAINST THIS, A PATH ON THIS SITE STAYS ON IT
 
 /* ---------------------------------------------------------------- */
@@ -38,13 +40,20 @@ function login(req, res) {
 // Password Login
 /* ---------------------------------------------------------------- */
 /**
- * @description POST /api/auth/login's checks: only JSON (login CSRF: a form post gets 403, middleware/csrf.js refuses another site),
- * with an email & password that are strings (400)
+ * @description The login page's posts (login, signup, forgot) take only JSON: login CSRF, a form post gets 403 (middleware/csrf.js refuses another site).
+ * First in each route's chain, before its check*
  */
-function checkLogin(req, res, next) {
+function requireJson(req, res, next) {
 	if (!req.is("application/json")) {
 		return res.status(403).json({ status: 403, message: "Forbidden" });
 	}
+	return next();
+}
+
+/**
+ * @description POST /api/auth/login's checks (after requireJson): an email & password that are strings (400)
+ */
+function checkLogin(req, res, next) {
 	if (typeof req.body?.email != "string" || !req.body.email.trim() || typeof req.body?.password != "string" || !req.body.password) {
 		return res.status(400).json({ status: 400, message: "Email and password are required" });
 	}
@@ -73,15 +82,12 @@ async function passwordLogin(req, res, next) {
 // Signup
 /* ---------------------------------------------------------------- */
 /**
- * @description POST /api/auth/signup's checks: only JSON like a login (403), then the fields the Auth0 signup screen asks for (400).
+ * @description POST /api/auth/signup's checks (after requireJson): the fields the Auth0 signup screen asks for (400).
  * The screenname is also the player's username (#118), so it has the same rules
  */
 function checkSignup(req, res, next) {
-	if (!req.is("application/json")) {
-		return res.status(403).json({ status: 403, message: "Forbidden" });
-	}
 	const { email, password, first_name, last_name } = req.body || {};
-	if (typeof email != "string" || !/^[^\s@]+@[^\s@]+$/.test(email.trim()) || typeof password != "string" || !password) {
+	if (typeof email != "string" || !EMAIL.test(email.trim()) || typeof password != "string" || !password) {
 		return res.status(400).json({ status: 400, message: "Email and password are required" });
 	}
 	for (const name of [first_name, last_name]) {
@@ -129,7 +135,7 @@ async function signup(req, res, next) {
  */
 async function claimNewUsername(session, username) {
 	try {
-		const claimed = await withRequest({ cookies: { access_token: session.access_token } }, () => claimUsername(username));
+		const claimed = await withAccessToken(session.access_token, () => claimUsername(username));
 		if (claimed.status != 200) { console.log(`Signup: username not claimed: ${claimed.status}`); }
 	} catch (err) {
 		console.error(err.message);
@@ -161,13 +167,10 @@ async function startPlayerSession(idToken) {
 // Forgot Password
 /* ---------------------------------------------------------------- */
 /**
- * @description POST /api/auth/forgot's checks: only JSON like a login (403), with an email (400)
+ * @description POST /api/auth/forgot's checks (after requireJson): an email (400)
  */
 function checkForgot(req, res, next) {
-	if (!req.is("application/json")) {
-		return res.status(403).json({ status: 403, message: "Forbidden" });
-	}
-	if (typeof req.body?.email != "string" || !/^[^\s@]+@[^\s@]+$/.test(req.body.email.trim())) {
+	if (typeof req.body?.email != "string" || !EMAIL.test(req.body.email.trim())) {
 		return res.status(400).json({ status: 400, message: "Email is required" });
 	}
 	return next();
@@ -199,7 +202,7 @@ async function logout(req, res) {
 	if (refreshToken) {
 		try {
 			await endSession(refreshToken);
-			if (user) { disconnectPlayer(user.user_id.split("auth0|")[1]); } // EVERY DEVICE'S OPEN SOCKETS STOP GETTING GAMES (#298)
+			if (user) { disconnectPlayer(userPlayerId(user)); } // EVERY DEVICE'S OPEN SOCKETS STOP GETTING GAMES (#298)
 		} catch (err) {
 			console.error(err.message); // THE DATA SERVICE IS DOWN: THIS BROWSER IS STILL SIGNED OUT, THE OTHERS STAY IN UNTIL THEIR REFRESH TOKEN RUNS OUT
 		}
@@ -289,4 +292,4 @@ function returnPath(value) {
 }
 
 
-module.exports = { login, checkLogin, passwordLogin, checkSignup, signup, checkForgot, forgot, logout, refresh, resume, returnPath };
+module.exports = { login, requireJson, checkLogin, passwordLogin, checkSignup, signup, checkForgot, forgot, logout, refresh, resume, returnPath };

@@ -2,16 +2,14 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO liveRow'S SOURCE IS RUN ON ITS OWN (AS leaderboardPage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
+const { renderPage } = require("../helpers/html.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/live/index.js"), "utf8");
-const template = require("lodash/template");
-const { siteBar, siteMenuFoot } = require("../../src/js/pages/utils/siteBar.js");
+const source = readSrc("js/pages/live/index.js");
 // THE PAGE AS WEBPACK BUILDS IT: SIGNED IN, LIVE IS THE CURRENT PAGE
-const html = template(fs.readFileSync(path.join(__dirname, "../../src/js/pages/live/live.html"), "utf8"))({ process, siteBar, siteMenuFoot, signedIn: true, current: "live" });
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const html = renderPage("js/pages/live/live.html", "live");
+const body = (name) => functionBody(source, name);
 const liveRow = (game) => new Function("game", "t", body("liveRow"))(game, t);
 
 test("a live game's row names both players and links to its board", () => {

@@ -33,19 +33,25 @@ const INDEXES = { // MATCH terraform/modules/dynamodb
 /* ---------------------------------------------------------------- */
 // Install
 /* ---------------------------------------------------------------- */
+// A client on the in-memory tables only (never AWS, with or without install()), for a test that writes or reads past peek & poke.
+// A test's mock of DynamoDB.prototype doesn't reach it
+const client = {
+	getItem: async (params) => getItem(params),
+	putItem: async (params) => putItem(params),
+	updateItem: async (params) => updateItem(params),
+	deleteItem: async (params) => deleteItem(params),
+	batchGetItem: async (params) => batchGetItem(params),
+	query: async (params) => query(params),
+	scan: async (params) => scan(params),
+	transactWriteItems: async (params) => transactWriteItems(params)
+};
+
 /**
  * @description Points every DynamoDB client at the in-memory tables. The client in db/ looks its methods up
  * on the prototype when it calls them, so this works even after db/ is loaded
  */
 function install() {
-	DynamoDB.prototype.getItem = async (params) => getItem(params);
-	DynamoDB.prototype.putItem = async (params) => putItem(params);
-	DynamoDB.prototype.updateItem = async (params) => updateItem(params);
-	DynamoDB.prototype.deleteItem = async (params) => deleteItem(params);
-	DynamoDB.prototype.batchGetItem = async (params) => batchGetItem(params);
-	DynamoDB.prototype.query = async (params) => query(params);
-	DynamoDB.prototype.scan = async (params) => scan(params);
-	DynamoDB.prototype.transactWriteItems = async (params) => transactWriteItems(params);
+	Object.assign(DynamoDB.prototype, client);
 }
 
 /**
@@ -138,6 +144,14 @@ function signIn(userId, sid = "test-sid") {
 	writeItem("user_db", userId, { ...(row || { user_id: { S: userId }, ...lists }), sid: { S: sid } });
 }
 
+/**
+ * @description An error shaped like the ones the DynamoDB client throws, for a test that makes a call fail
+ * @param  {[string]} name [e.g. "ConditionalCheckFailedException"]
+ * @param  {[string]} message [the error's message]
+ * @return {[Error]} error
+ */
+const dynamoError = (name, message) => Object.assign(new Error(message), { name });
+
 /* ---------------------------------------------------------------- */
 // Calls
 /* ---------------------------------------------------------------- */
@@ -191,10 +205,10 @@ async function updateItem({ TableName, Key, UpdateExpression, ConditionExpressio
 	const [, setPart = "", removePart = "", addPart = ""] = UpdateExpression.match(/^\s*(?:SET\s+(.*?))?\s*(?:REMOVE\s+(.*?))?\s*(?:ADD\s+(.*))?\s*$/s);
 	const removed = removePart.split(",").map((part) => part.trim()).filter(Boolean);
 	const usedValues = `${UpdateExpression} ${ConditionExpression || ""}`.match(/:\w+/g) || [];
-	if (Object.keys(ExpressionAttributeValues || {}).some((value) => !usedValues.includes(value))) { throw Object.assign(new Error("Value provided in ExpressionAttributeValues unused in expressions"), { name: "ValidationException" }); }
+	if (Object.keys(ExpressionAttributeValues || {}).some((value) => !usedValues.includes(value))) { throw dynamoError("ValidationException", "Value provided in ExpressionAttributeValues unused in expressions"); }
 	for (const assignment of setPart.split(",").map((part) => part.trim()).filter(Boolean)) {
 		const [name, value] = assignment.split("=").map((part) => part.trim());
-		if (removed.includes(name)) { throw Object.assign(new Error("Two document paths overlap with each other"), { name: "ValidationException" }); } // LIKE DYNAMODB
+		if (removed.includes(name)) { throw dynamoError("ValidationException", "Two document paths overlap with each other"); } // LIKE DYNAMODB
 		item[attributeName(name, ExpressionAttributeNames)] = structuredClone(ExpressionAttributeValues[value]);
 	}
 	for (const name of removed) {
@@ -217,14 +231,14 @@ async function deleteItem({ TableName, Key, ConditionExpression, ExpressionAttri
 }
 
 async function batchGetItem({ RequestItems }) {
-	if (failingReads) { throw Object.assign(new Error("Throughput exceeds the current capacity of your table"), { name: "ProvisionedThroughputExceededException" }); }
+	if (failingReads) { throw dynamoError("ProvisionedThroughputExceededException", "Throughput exceeds the current capacity of your table"); }
 	const throttled = throttledReads > 0;
 	if (throttled) { throttledReads--; }
 	const Responses = {};
 	const UnprocessedKeys = {};
 	for (const [TableName, request] of Object.entries(RequestItems)) {
 		batchGets.set(TableName, (batchGets.get(TableName) || 0) + 1);
-		if (new Set(request.Keys.map((key) => keyOf(TableName, key))).size < request.Keys.length) { throw Object.assign(new Error("Provided list of item keys contains duplicates"), { name: "ValidationException" }); }
+		if (new Set(request.Keys.map((key) => keyOf(TableName, key))).size < request.Keys.length) { throw dynamoError("ValidationException", "Provided list of item keys contains duplicates"); }
 		const keys = throttled ? request.Keys.slice(0, -1) : request.Keys;
 		if (throttled) { UnprocessedKeys[TableName] = { ...request, Keys: request.Keys.slice(-1) }; }
 		Responses[TableName] = keys.map((key) => readItem(TableName, keyOf(TableName, key), request.ConsistentRead)).filter(Boolean).map((item) => project(item, request));
@@ -248,7 +262,7 @@ async function query({ TableName, IndexName, KeyConditionExpression, ProjectionE
 	const index = IndexName ? INDEXES[IndexName] : RANGES[TableName] && { table: TableName, hash: KEYS[TableName], range: RANGES[TableName] };
 	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) (<=|>=) (:\w+)))?$/);
 	const [hash, prefixRange, comparedRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
-	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (comparedRange && comparedRange != index.range)) { throw Object.assign(new Error("Query doesn't match an index"), { name: "ValidationException" }); }
+	if (index?.table != TableName || hash != index.hash || (prefixRange && prefixRange != index.range) || (comparedRange && comparedRange != index.range)) { throw dynamoError("ValidationException", "Query doesn't match an index"); }
 	const rangeOf = (item) => (index.number ? Number(item[index.range].N) : item[index.range].S);
 	const matches = [...table(TableName).values()]
 		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
@@ -383,4 +397,4 @@ function attributeName(name, names) {
 }
 
 
-module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn, batchGetCount };
+module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn, batchGetCount, dynamoError, client };

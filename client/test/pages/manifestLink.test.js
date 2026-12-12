@@ -8,8 +8,9 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC } = require("../helpers/source.js");
 
-const pages = path.join(__dirname, "../../src/js/pages");
+const pages = path.join(SRC, "js/pages");
 
 test("every page links /manifest.json", () => {
 	const files = fs.readdirSync(pages).flatMap((dir) => fs.readdirSync(path.join(pages, dir)).filter((name) => name.endsWith(".html")).map((name) => path.join(pages, dir, name)));

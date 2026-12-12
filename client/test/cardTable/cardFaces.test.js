@@ -10,7 +10,7 @@ const catalog = {
 };
 
 test("a move card shows its piece, the King card the king: Move, no skulls, the promotion cards' gold", () => {
-	assert.deepEqual(faceOf({ id: "c1", key: "move", piece: "n" }, catalog), { name: "Knight", type: "Move", text: "", skulls: null, rarity: null, glyph: "n" }); // A PIECE TYPE'S OWN FACE (NO SUCH MOVE CARD IS DRAWN SINCE TASK 20c)
+	assert.deepEqual(faceOf({ id: "c1", key: "move", piece: "n" }, catalog), { name: "Knight", type: "Move", text: "", skulls: null, rarity: null, glyph: "n" }); // A PIECE TYPE'S OWN FACE (NO SUCH MOVE CARD IS DRAWN ANY MORE)
 	assert.deepEqual(faceOf({ id: "c1", key: "move", piece: "m" }, catalog), { name: "Knight / Bishop", type: "Move", text: "", skulls: null, rarity: null, glyph: "m" });
 	assert.deepEqual(faceOf({ id: "king" }, catalog), { name: "King", type: "Move", text: "", skulls: null, rarity: null, glyph: "k" });
 	assert.equal(rarityColor(null), "#C9A227");
@@ -69,7 +69,7 @@ test("a hidden card of the discard list: its back & an empty gold name bar where
 });
 
 test("the longest Spanish name and rules text still fit a card face", () => {
-	const { FACE_W: w, FACE_H: h } = require("../../src/js/gameplay/three/cardTable/promotionCards.js");
+	const { FACE_W: w, FACE_H: h } = require("../../src/js/gameplay/three/cardTable/cardKit.js");
 	const SPANISH = require("../../src/js/i18n/es/cards.json");
 	const longest = (field) => Object.keys(SPANISH).filter((k) => SPANISH[k][field]).reduce((a, b) => (SPANISH[b][field].length > SPANISH[a][field].length ? b : a));
 	// The face's own boxes (drawPlayFace): the name bar's text width, the rules box under the type line and above the skulls

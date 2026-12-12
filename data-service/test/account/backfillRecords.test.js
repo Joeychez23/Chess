@@ -10,12 +10,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { backfill } = require("../../scripts/backfillRecords.js");
 const { RECORD_FIELDS } = require("../../utils/record.js");
+const { dynamoError } = require("../helpers/fakeDynamo.js");
 
 /* ---------------------------------------------------------------- */
 // Stub Connection
 /* ---------------------------------------------------------------- */
 
-const conditionFailed = () => Object.assign(new Error("The conditional request failed"), { name: "ConditionalCheckFailedException" });
+const conditionFailed = () => dynamoError("ConditionalCheckFailedException", "The conditional request failed");
 
 /**
  * @description A stub of the three DynamoDB calls the backfill makes, over a user_db Map & a chess_db Map

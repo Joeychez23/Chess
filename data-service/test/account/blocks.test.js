@@ -6,25 +6,20 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
-const db = require("../../db/index.js");
+const { useService, players, call, peek } = service;
+const { friendGame } = require("../helpers/games.js");
 const { readFriendLists } = require("../../db/db.friends.js");
 const { FRIEND_ACTIONS, MAX_BLOCKED } = require("../../utils/friends.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
 const lists = () => ({ friends: [], sent: [], received: [], blocked: [] });
 const pick = (who, username) => call("POST", "/users/me/username", { as: who, body: { username } });
-const friendGame = (gameId, white, black, pending) => db.initializeGame(gameId, white, black, false, { names: { w: white, b: black }, pending, start_params: { color: "w" }, inviter_id: white });
 
 /* ---------------------------------------------------------------- */
 // The rules
@@ -130,7 +125,7 @@ describe("block routes", () => {
 	});
 
 	test("accepting an invite, opening and joining a challenge link answer 403 This game isn't open to you when either blocked the other", async () => {
-		await friendGame("invite1", "alice", "bob", true);
+		await friendGame("invite1", "alice", "bob", { pending: true });
 		const link = await call("POST", "/games/challenge", { as: alice, body: { color: "w" } });
 		const linkId = link.game_data.game_id;
 		await call("POST", "/users/me/friends/block", { as: alice, body: { username: "Bobby" } });

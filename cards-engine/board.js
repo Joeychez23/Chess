@@ -80,4 +80,25 @@ function pieceById(b, id) {
 	return b.sq.findIndex((p) => p && p.id === id);
 }
 
-module.exports = { fromFen, toFen, sqName, sqIndex, pieceById, positionKey };
+/**
+ * @description Square index of color's king, or -1.
+ */
+function kingSquare(b, color) {
+	return b.sq.findIndex((p) => p && p.c === color && p.t === "k");
+}
+
+/**
+ * @description King steps between two square indexes.
+ */
+function kingDistance(first, second) {
+	return Math.max(Math.abs((first >> 3) - (second >> 3)), Math.abs((first & 7) - (second & 7)));
+}
+
+/**
+ * @description The other colour.
+ */
+function other(color) {
+	return color === "w" ? "b" : "w";
+}
+
+module.exports = { fromFen, toFen, sqName, sqIndex, pieceById, positionKey, other, kingSquare, kingDistance };

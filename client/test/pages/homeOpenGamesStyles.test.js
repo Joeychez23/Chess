@@ -7,39 +7,12 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { rulesSquashed } = require("../helpers/cssRules.js");
 
-const cssPath = path.join(__dirname, "../../src/css/openGames.css");
-const css = fs.existsSync(cssPath) ? fs.readFileSync(cssPath, "utf8") : "";
+const css = readSrc("css/openGames.css");
 
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < plain.length; i++) {
-		if (plain[i] == "{") {
-			const head = plain.slice(start, i).split(";").pop().trim();
-			const close = plain.indexOf("}", i);
-			const next = plain.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) {
-				stack.push(head);
-			} else {
-				out.push({ selector: head.replace(/\s+/g, " "), body: plain.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (plain[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
-
-const all = rules(css);
+const all = rulesSquashed(css);
 const find = (selector, media) => all.filter(r => r.selector == selector && r.media == media);
 const ONE_COLUMN = "@media (max-width: 799px)";
 const EMPTY = '#games[data-state="empty"]';
@@ -167,8 +140,8 @@ test("an empty Open games hides the notify prompt, so the strip stays one line",
 });
 
 test("only Home loads it", () => {
-	const home = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
-	const guest = fs.readFileSync(path.join(__dirname, "../../src/js/pages/guest/index.js"), "utf8");
+	const home = readSrc("js/pages/home/index.js");
+	const guest = readSrc("js/pages/guest/index.js");
 	const layout = home.indexOf("homeLayout.css");
 	const games = home.indexOf("../../../css/openGames.css");
 	assert.ok(layout >= 0 && games > layout, "home imports openGames.css after homeLayout.css");

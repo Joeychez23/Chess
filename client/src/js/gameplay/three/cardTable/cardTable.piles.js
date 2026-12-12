@@ -3,16 +3,10 @@
 
 import { Vector3, Box3 } from "three";
 import { CARD_SIZE, DECK, GREEN_DECK } from "../cardLayout.js";
-import { STACK_STEP } from "./promotionCards.js";
 import { DESK_Y } from "../constants.js";
 import { faceOf } from "./cardFaces.js";
-import { pileCards, columnBox, PILES, DISCARD } from "./tableLayout.js";
+import { pileCards, columnBox, handCardKey, PILES, DISCARD } from "./tableLayout.js";
 import { t } from "../../../i18n/index.js";
-
-// A card's thickness (cards.js STACK_STEP) and a hair, so an overlapping card lies on the one under it
-export const CARD_LAYER = STACK_STEP + 0.001;
-// A lying card's base: just above the desk top
-export const PILE_BASE_LIFT = 0.005;
 
 // A baked deck, in the room's space: a card's footprint from the desk up to its top
 function deckBox(d) {
@@ -39,6 +33,12 @@ const PILE_NAMES = {
  * @returns {object} the part's functions
  */
 export function pilesPart(table) {
+	/* The opened pile: its cards in a column on the desk (tableLayout.js), the camera framing it. Nothing is drawn over the screen: a
+	hidden live region reads the cards out for a screen reader */
+	const reader = document.createElement("p");
+	reader.className = "cardPileText";
+	reader.setAttribute("role", "status");
+	document.body.append(reader);
 	// A pile's newest card. The discard list's keyboard stop is your discard pile's top card while it has one, else Card Guy's
 	function pileTop(pile) {
 		const tops = [...table.cards.values()].filter((c) => (c.spot.discard ? "discard" : c.spot.pile) === pile && c.spot.top);
@@ -53,7 +53,7 @@ export function pilesPart(table) {
 	// The camera frames the opened pile's column (again when it grows or shrinks) or the zoomed hand card, and goes back when it is
 	// neither. A refresh that changes nothing leaves the camera alone. snap: it jumps there, no glide
 	function frameOpen(snap = false) {
-		const z = table.zoomId && table.cards.get(`${table.current.view.you}:${table.zoomId}`);
+		const z = table.zoomId && table.cards.get(handCardKey(table.current.view, table.zoomId));
 		const list = table.openPile ? pileCards(table.current.view, table.openPile) : [];
 		const box = table.openPile
 			? columnBox(table.openPile, list.length)
@@ -66,7 +66,7 @@ export function pilesPart(table) {
 			? list.map((card, i) => `${table.current.view.piled[i].player === table.current.view.you ? t("yours") : t("Card Guy's")}, ${say(card)}`)
 			: list.slice().reverse().map(say);
 		const text = table.openPile ? t("{pile}, newest first: {cards}", { pile: PILE_NAMES[table.openPile], cards: said.join("; ") }) : "";
-		if (table.reader.textContent !== text) { table.reader.textContent = text; }
+		if (reader.textContent !== text) { reader.textContent = text; }
 		if (key === table.boxKey) { return; }
 		table.boxKey = key;
 		// zoomId: what is zoomed in on goes to flow.js too (three/index.js), where Escape and a play end it
@@ -75,6 +75,10 @@ export function pilesPart(table) {
 
 	return {
 		pileTop, frameOpen,
+		// The table's dispose: the reader goes
+		disposePiles() {
+			reader.remove();
+		},
 		/**
 		 * @description Opens a passive pile or an active spot into its column on the desk, or the discard list ("discard") beside the
 		 * discard piles, and frames it, or closes the one open (the camera goes back). Either ends a zoom

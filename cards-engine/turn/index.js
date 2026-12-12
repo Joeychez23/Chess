@@ -10,15 +10,12 @@ const { pieceById, sqName } = require("../board.js");
 const { inCheck, legalMoves } = require("../rules.js");
 const hand = require("../hand.js");
 const { baseKey } = require("../cards/index.js");
-const { capture } = require("../ctx.js");
+const { afterCapture } = require("../ctx.js");
 const duel = require("../duel.js");
 const { other, actionKey, barKey, sidesInCheck } = require("./turn.shared.js");
-const { moveActions, kingMoves } = require("./turn.move.js");
-const {
-	PASSIVES, activeActions, canPlacePassive, freeDiscards, dropActions, cardAct, resolveDrop, resolveDiscard, placePassive,
-	playActive,
-} = require("./turn.cards.js");
-const { turnActions, applyCardRules, isRouted } = require("./turn.actions.js");
+const { kingMoves } = require("./turn.move.js");
+const { PASSIVES, cardAct, resolveDrop, resolveDiscard, placePassive, playActive } = require("./turn.cards.js");
+const { actionGates, turnActions, applyCardRules, isRouted } = require("./turn.actions.js");
 const { PASSIVE_CHANCE, endTurn, startTurn, noAction, spendSkull, endGame } = require("./turn.end.js");
 const { checkAfter, duelAct, resolveChoice } = require("./turn.choice.js");
 
@@ -64,17 +61,10 @@ function isLegal(state, player, action) {
 		const key = actionKey(action);
 		return legalActions(state, player).some((offered) => actionKey(offered) === key);
 	}
-	const multi = !!(state.multi && state.multi.player === player);
-	const open = !multi || state.multi.mulled;
-	const checked = inCheck(state, player);
-	let built = [];
-	if (action.type === "move") built = moveActions(state, player, action);
-	else if (action.type === "active" && !multi) built = activeActions(state, player, action);
-	else if (action.type === "passive" && !multi && !checked) {
-		if (canPlacePassive(state, player)) built = [{ type: "passive" }];
-	} else if (action.type === "discard" && !checked && open) built = freeDiscards(state, player);
-	else if (action.type === "drop" && open) built = dropActions(state, player, false, action.card);
+	const { multi, build } = actionGates(state, player, false);
 	// A card-defined type builds nothing here: only the cards' rules can add it
+	const builder = Object.hasOwn(build, action.type) && build[action.type];
+	const built = builder ? builder(action) : [];
 	return applyCardRules(state, player, built, multi, actionKey(action)).length > 0;
 }
 
@@ -195,19 +185,17 @@ function resolveMove(ctx, player, action) {
 		return false;
 	}
 	// The events go out now, their triggers once the move is whole
-	ctx.held = [];
-	ctx.emit(moveEvent);
-	if (victim) {
-		capture(ctx, player, victim, mv.piece, victimSquare);
-		// makeMove already reset half for its own capture
-		ctx.resetHalf = false;
-	}
-	if (mv.promotion) ctx.emit({ type: "promote", player, piece: mv.piece, t: mv.promotion });
-	// Past the king's own statuses: part of the move, so its events are held too
-	if (mv.skull) spendSkull(ctx, player, "status");
-	const held = ctx.held;
-	ctx.held = null;
-	for (const event of held) ctx.trigger(event);
+	ctx.batch(() => {
+		ctx.emit(moveEvent);
+		if (victim) {
+			afterCapture(ctx, player, victim, mv.piece, victimSquare);
+			// makeMove already reset half for its own capture
+			ctx.resetHalf = false;
+		}
+		if (mv.promotion) ctx.emit({ type: "promote", player, piece: mv.piece, t: mv.promotion });
+		// Past the king's own statuses: part of the move, so its events are held too
+		if (mv.skull) spendSkull(ctx, player, "status");
+	});
 	// After the triggers, so the check event and the two-move decision are true
 	const opponent = other(player);
 	const gaveCheck = inCheck(state, opponent);

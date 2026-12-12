@@ -81,4 +81,4 @@ function findKing(state, color) {
 	return state.board.sq.find((piece) => piece && piece.c === color && piece.t === "k");
 }
 
-module.exports = { moveActions, alreadyMoved, kingMoves, findKing };
+module.exports = { moveActions, moveAction, alreadyMoved, kingMoves, findKing };

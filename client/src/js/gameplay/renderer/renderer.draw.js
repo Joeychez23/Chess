@@ -134,6 +134,26 @@ export function syncTaken3D(fen = chessInst.fen()) {
 	rendererState.state.board3D.setTaken(capturesAt(moves, startFen, fen), game.playerColor);
 }
 
+/**
+ * @description One of a Chess Cards answer's board steps (gameplay/cards/boardShow.js) on the 3D board (three/board/motion.js
+ * playBoardStep): a move, a swap, a take, a piece out to a square or back, a topple, a handover. chessInst isn't changed: the
+ * answer's set step loads its view, and drawBoard then sets the pieces to it (they already stand there). At once on 2D and under
+ * reduce motion (the set lands the view)
+ * @param  {[object]} step [boardSteps']
+ * @return {[Promise<void>]} [resolves when the step has ended]
+ */
+export function boardStep3D(step) {
+	if (!rendererState.state.board3D || game.reduceMotion) { return Promise.resolve(); }
+	// Its pieces move past the table's view: drawBoard doesn't sync the statuses to it until the set lands the answer's (statusFx)
+	if (rendererState.state.table) { rendererState.state.board3D.holdStatuses(rendererState.state.table.view); }
+	const done = rendererState.state.board3D.playBoardStep(step);
+	if (step.op === "move") { // The move's own taken piece leaves as a drawn move's does (drawBoard)
+		rendererState.state.shownTaken = null;
+		syncTaken3D();
+	}
+	return done;
+}
+
 // Puts facings3D() on the 3D board when they or the position changed (a sync can move meshes onto other squares)
 export function syncFacing3D(fen) {
 	const facings = facings3D();

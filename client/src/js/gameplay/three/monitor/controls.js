@@ -1,16 +1,16 @@
 /*
  *  controls.js  --  chess frontend
  *	The Meridian Terminal's Controls
- *	Pure helpers for the zoomed terminal: the footer tabs, hit testing, focus, keys, zoom maths & the screen reader text (no state)
- *	No DOM & no three.js here: the tests load it in Node (client/test/monitor/controls.test.js)
+ *	Pure helpers for the zoomed terminal: the footer tabs, hit testing, focus, keys & the screen reader text (no state)
+ *	No DOM & no three.js here: the tests load it in Node (client/test/monitor/terminal-state.test.js)
  *
  */
 
-import { W, H, FOOT, TAB_NAMES, sentence } from "./kit.js";
+import { W, H, FOOT, sentence } from "./kit.js";
+import { TABBED, TAB_NAMES } from "./windows.js";
 import { drawable } from "../pixelFont.js";
 import { t } from "../../../i18n/index.js";
 
-const SCREENS = Object.keys(TAB_NAMES); // SESSION, LOG, MAIL, SYSTEMS: THE FOOTER'S ORDER & THE KEYS 1 TO 4
 const KEYS = { w: "up", a: "left", s: "down", d: "right" };
 const ARROWS = { ArrowUp: "up", ArrowLeft: "left", ArrowDown: "down", ArrowRight: "right" };
 // Each direction as [axis, sign]; axis 0 is x and 1 is y.
@@ -31,45 +31,16 @@ export function uvToGrid(u, v) {
 	return { x: clamp(u * W, W), y: clamp(v * H, H) };
 }
 
-/**
- * @description The camera distance at which a glass fills part of the view in its tighter dimension
- * @param  {[number]} w [the glass's width]
- * @param  {[number]} h [the glass's height]
- * @param  {[number]} fovDeg [the camera's vertical field of view]
- * @param  {[number]} aspect [the view's width over its height]
- * @param  {[number]} fill [the part of the view to fill]
- * @return {[number]} distance
- */
-export function zoomDistance(w, h, fovDeg, aspect, fill = 0.8) {
-	const tan = Math.tan((fovDeg * Math.PI) / 360);
-	// The farther of the two distances keeps both sides in view.
-	return Math.max(h / (2 * tan * fill), w / (2 * tan * aspect * fill));
-}
-
-/**
- * @description Whether a press & its release were a tap rather than a drag
- * @param  {[object]} press [{ x, y } in screen pixels]
- * @param  {[object]} release [{ x, y }]
- * @param  {[string]} type [the pointer type: mouse, pen or touch]
- * @return {[boolean]}
- */
-export function isTap(press, release, type) {
-	// Fingers wobble more than a mouse or a pen, so touch gets a wider margin.
-	return Math.hypot(release.x - press.x, release.y - press.y) < (type === "touch" ? 10 : 4);
-}
-
 /* ---------------------------------------------------------------- */
 // Buttons
 /* ---------------------------------------------------------------- */
 
 /**
  * @description The footer's four screen tabs (kit.js footer draws them at the same places)
- * @param  {[string]} [active] [the showing screen; unused, the footer marks it when it draws]
  * @return {[object[]]} buttons, { id: "tab:<screen>", x, y, w, h, label, enabled: true }
  */
-// eslint-disable-next-line no-unused-vars -- KEPT IN THE SIGNATURE THE PLAN PINS
-export function tabButtons(active) {
-	return SCREENS.map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TAB_NAMES[id], enabled: true }));
+export function tabButtons() {
+	return TABBED.map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TAB_NAMES[id], enabled: true }));
 }
 
 // How far a point is from a button's box (Chebyshev distance), 0 inside it.
@@ -153,7 +124,7 @@ export function keyAction(key, typing) {
 	if (key.length === 1 && KEYS[key.toLowerCase()]) { return { type: "move", dir: KEYS[key.toLowerCase()] }; }
 	if (ARROWS[key]) { return { type: "move", dir: ARROWS[key] }; }
 	if (key === "Enter" || key === " ") { return { type: "press" }; }
-	return /^[1-4]$/.test(key) ? { type: "tab", id: SCREENS[key - 1] } : null;
+	return /^[1-4]$/.test(key) ? { type: "tab", id: TABBED[key - 1] } : null; // SESSION, LOG, MAIL, SYSTEMS: THE FOOTER'S ORDER
 }
 
 /**

@@ -1,49 +1,29 @@
 // Status effect: Shaken (can't capture). One lightning cage per turn left over the piece's head (one for a permanent
 // Shaken), steel blue (#b9cde4 bolts over a #2c5a94 glow). Each cage's core is the "Bolt through ring" glyph
-// (art/Glyphs/simple/shaken-core-picks.html, design N1, its brush engine rebuilt here). A bolt strikes about every second;
+// (art/Glyphs/simple/shaken-core-picks.html, design N1, painted with brush.js). A bolt strikes about every second;
 // the piece never moves and there is no aura. Each strike forks into shorter-lived side branches, the bolts glow (a white
 // core, a steel-blue halo, on BLOOM_LAYER unless opts.cheap) and the cages read from the opening camera. A turn passing
 // bursts the last cage, as does the status ending (burst). The contract and opts are statusFx/index.js's (see its @description)
-import { Group, Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace, LineSegments, LineBasicMaterial, Points, PointsMaterial,
+import { Group, Sprite, SpriteMaterial, LineSegments, LineBasicMaterial, Points, PointsMaterial,
 	BufferGeometry, Float32BufferAttribute, AdditiveBlending } from "three";
-import { CELL_SIZE, BLOOM_LAYER } from "../../constants.js";
-import { skullMap } from "../marked.js";
-import { dotTexture, pointSize } from "../warded/warded.js";
-// An import cycle (shakenFlash.js imports our constants): only used at run time, never while either module loads
+import { BLOOM_LAYER } from "../../constants.js";
+import { dotTexture, pointSize, canvasTexture, skullMap, pieceBox, pieceTop } from "../fxKit.js";
+import { STRIKE_SECONDS, FLASH_SECONDS, BURST_SECONDS, CAGE_SPACING, CAGE_LIFT, STRIKE_FORKS, cageCount, flash, cageLayout, forks, burstLook } from "./shakenLook.js";
+import { rnd, sample, rough, jag, cutOut, createBrush } from "../brush.js";
 import * as shakenFlash from "./shakenFlash.js";
 
-// Seconds between bolt strikes (the cages take turns)
-export const STRIKE_SECONDS = 1;
-// Seconds a strike's flash takes to fade
-export const FLASH_SECONDS = 0.25;
-// Seconds a bursting cage plays: it swells and fades
-export const BURST_SECONDS = 0.45;
-// A cage's height on the board (world units) at 1-2 cages: about 32 px from the Chess Cards opening camera on a
-// 1440x900 window (it was 0.32, about 24 px)
-export const CAGE_HEIGHT = CELL_SIZE * 0.44;
-// Cages side by side, in cage sizes from one's middle to the next's
-export const CAGE_SPACING = 0.9;
-// How far over the piece's top the cages float (piece units)
-export const CAGE_LIFT = 0.1;
-// A row of cages is never wider than this, so the row stays over its own square
-const ROW_MAX_WIDTH = CELL_SIZE * 0.95;
-// A cage's width in cage sizes: the bolts bow out 0.48 either side, the halo dots 0.08 more
-const CAGE_WIDTH = 1.12;
+export { STRIKE_SECONDS, FLASH_SECONDS, BURST_SECONDS, CAGE_HEIGHT, CAGE_SPACING, CAGE_LIFT, STRIKE_FORKS, FORK_S, cageCount, flash, cageLayout, forks, burstLook } from "./shakenLook.js";
+
 // The bolts' opacity between strikes (it was 0.4: too faint from the opening camera)
 const BOLT_REST_OPACITY = 0.55;
 // The glyph's canvas side
 const GLYPH_CANVAS_PX = 128;
-// Cages drawn at most: a longer Shaken still shows 3, the hover text has the number
-const MAX_CAGES = 3;
 // A cage's bolts and the jagged steps in each: 40 line vertices a cage
 const CAGE_BOLTS = 4;
 const BOLT_STEPS = 5;
 export const MAIN_VERTS = CAGE_BOLTS * BOLT_STEPS * 2;
-// Side branches a strike throws off, 2 jagged steps each: the same geometry and draw call as the bolts, shown by its draw range
-export const STRIKE_FORKS = 4;
+// A strike's side branches (STRIKE_FORKS), 2 jagged steps each
 export const FORK_VERTS = 2 * 2;
-// Seconds a strike's forks last (under FLASH_SECONDS: they flicker out first)
-export const FORK_S = 0.12;
 // A fork's vertex colour against the bolt's 1: line width is always 1 px in WebGL, so "thinner" means dimmer
 const FORK_DIM = 0.5;
 // A near-white core line, and a steel-blue halo of soft dots on its joints (HALO_SIZE: cage units across)
@@ -53,185 +33,10 @@ const HALO_SIZE = 0.16;
 // The glyph's brush colours: a #2c5a94 glow, a #b9cde4 core
 const GLOW_COLORS = { halo: "rgba(44,90,148,", body: "rgba(95,135,195,", core: "rgba(185,205,228,", spark: "rgba(200,220,245," };
 
-/**
- * @description How many cages Shaken shows: one per turn left, up to MAX_CAGES, and one for a permanent status (left null)
- * @param  {[number|null]} left
- * @return {[number]}
- */
-export function cageCount(left) {
-	return left === null || left === undefined ? 1 : Math.min(MAX_CAGES, Math.max(0, left));
-}
+/* ---- The glyph: design N1's brush (brush.js) on a roughened path, drawn once to a canvas ---- */
 
-/**
- * @description A bolt strike's flash, t seconds after it: 1 at the strike, down to 0 at FLASH_SECONDS, a straight fade
- * @param  {[number]} t
- * @return {[number]} 0..1
- */
-export function flash(t) {
-	return Math.max(0, 1 - t / FLASH_SECONDS);
-}
-
-/**
- * @description The cage row's layout for n cages: a cage's size (world units) and cage i's x off the row's middle (world units).
- * CAGE_HEIGHT until n cages would be wider than ROW_MAX_WIDTH, then smaller so they fit
- * @param  {[number]} n
- * @param  {[number]} i
- * @return {[object]} { size, x }
- */
-export function cageLayout(n, i = 0) {
-	const size = Math.min(CAGE_HEIGHT, ROW_MAX_WIDTH / (Math.max(0, n - 1) * CAGE_SPACING + CAGE_WIDTH));
-	return { size, x: (i - (n - 1) / 2) * CAGE_SPACING * size };
-}
-
-/**
- * @description How many forks a cage draws t seconds after its strike: all STRIKE_FORKS until FORK_S (half, rounded up, when cheap), then none
- * @param  {[number]} t
- * @param  {[boolean]} cheap [opts.cheap]
- * @return {[number]}
- */
-export function forks(t, cheap) {
-	return t < FORK_S ? (cheap ? Math.ceil(STRIKE_FORKS / 2) : STRIKE_FORKS) : 0;
-}
-
-/**
- * @description A bursting cage's look t seconds in: it swells to 1.8 times its size and fades out by BURST_SECONDS
- * @param  {[number]} t
- * @return {[object]} { scale, opacity }
- */
-export function burstLook(t) {
-	const progress = Math.min(1, t / BURST_SECONDS);
-	return { scale: 1 + 0.8 * progress, opacity: 1 - progress };
-}
-
-/* ---- The glyph: design N1's brush (a filled ribbon in three glow layers) on a roughened path, drawn once to a canvas ---- */
-
-function rnd(a, b) {
-	return a + Math.random() * (b - a);
-}
-
-function sample(fn, n) {
-	return Array.from({ length: n + 1 }, (_, i) => fn(i / n));
-}
-
-function seg(ax, ay, bx, by, n) {
-	return sample((t) => [ax + (bx - ax) * t, ay + (by - ay) * t], n);
-}
-
-function normal(pts, i) {
-	const a = pts[Math.max(0, i - 1)];
-	const b = pts[Math.min(pts.length - 1, i + 1)];
-	const dx = b[0] - a[0];
-	const dy = b[1] - a[1];
-	const length = Math.hypot(dx, dy) || 1;
-	return [-dy / length, dx / length];
-}
-
-// A hand's wobble: a slow drift along the normal and a little jitter
-function rough(pts, amount) {
-	const phase1 = rnd(0, 6);
-	const phase2 = rnd(0, 6);
-	const waves1 = rnd(2, 4);
-	const waves2 = rnd(5, 9);
-	return pts.map(([x, y], i) => {
-		const t = i / pts.length;
-		const drift = amount * (0.7 * Math.sin(t * waves1 * Math.PI + phase1) + 0.3 * Math.sin(t * waves2 * Math.PI + phase2));
-		const [nx, ny] = normal(pts, i);
-		return [x + nx * drift + rnd(-0.4, 0.4), y + ny * drift + rnd(-0.4, 0.4)];
-	});
-}
-
-// A zigzag from a to b in `legs` legs, amp out to either side
-function jag(ax, ay, bx, by, legs, amp) {
-	const dx = bx - ax;
-	const dy = by - ay;
-	const length = Math.hypot(dx, dy);
-	const nx = -dy / length;
-	const ny = dx / length;
-	const corners = [[ax, ay]];
-	for (let i = 1; i < legs; i++) {
-		const side = (i % 2 ? 1 : -1) * amp * rnd(0.5, 1.2);
-		corners.push([ax + dx * i / legs + nx * side, ay + dy * i / legs + ny * side]);
-	}
-	corners.push([bx, by]);
-	return corners.slice(1).flatMap((c, i) => seg(...corners[i], ...c, 6));
-}
-
-function ribbon(ctx, pts, width, taper) {
-	const left = [];
-	const right = [];
-	const n = pts.length;
-	pts.forEach((p, i) => {
-		const t = i / (n - 1);
-		const swell = taper ? Math.pow(Math.sin(Math.PI * t), 0.55) : 1;
-		const halfWidth = width * (0.35 + 0.65 * swell) * (0.85 + 0.3 * Math.sin(t * 9 + width));
-		const [nx, ny] = normal(pts, i);
-		left.push([p[0] + nx * halfWidth, p[1] + ny * halfWidth]);
-		right.push([p[0] - nx * halfWidth, p[1] - ny * halfWidth]);
-	});
-	ctx.beginPath();
-	ctx.moveTo(...left[0]);
-	left.forEach((p) => ctx.lineTo(...p));
-	right.reverse().forEach((p) => ctx.lineTo(...p));
-	ctx.closePath();
-	ctx.fill();
-}
-
-// One stroke: a wide halo, the body, a hot core, an engraved line on a heavy one, ember sparks.
-// shadowBlur ignores the transform, so it is scaled by blurScale: the canvas over the mockup's 560 px
-function stroke(ctx, blurScale, pts, width, hair) {
-	ctx.save();
-	ctx.globalCompositeOperation = "lighter";
-	ctx.shadowColor = GLOW_COLORS.halo + "1)";
-	ctx.shadowBlur = 34 * blurScale;
-	ctx.fillStyle = GLOW_COLORS.halo + "0.35)";
-	ribbon(ctx, pts, width * 2.6, !hair);
-	ctx.shadowBlur = 14 * blurScale;
-	ctx.fillStyle = GLOW_COLORS.body + "0.85)";
-	ribbon(ctx, pts, width, !hair);
-	ctx.shadowBlur = 6 * blurScale;
-	ctx.shadowColor = GLOW_COLORS.core + "1)";
-	ctx.fillStyle = GLOW_COLORS.core + "0.95)";
-	ribbon(ctx, pts, width * 0.38, !hair);
-	ctx.restore();
-	if (!hair) {
-		ctx.save();
-		ctx.globalCompositeOperation = "destination-out";
-		ctx.lineWidth = 1.1;
-		ctx.strokeStyle = "rgba(0,0,0,0.55)";
-		const offset = pts.map((p, i) => {
-			const [nx, ny] = normal(pts, i);
-			return [p[0] + nx * width * 0.55, p[1] + ny * width * 0.55];
-		});
-		ctx.beginPath();
-		ctx.moveTo(...offset[2]);
-		offset.slice(3, -3).forEach((p) => ctx.lineTo(...p));
-		ctx.stroke();
-		ctx.restore();
-	}
-	dots(ctx, pts, Math.floor(pts.length / 5), width * 2, 0.6, 2.2);
-}
-
-function dots(ctx, pts, n, spread, r0, r1) {
-	ctx.save();
-	ctx.globalCompositeOperation = "lighter";
-	for (let i = 0; i < n; i++) {
-		const p = pts[Math.floor(rnd(0, pts.length))];
-		ctx.fillStyle = GLOW_COLORS.spark + rnd(0.3, 0.9) + ")";
-		ctx.beginPath();
-		ctx.arc(p[0] + rnd(-spread, spread), p[1] + rnd(-spread, spread), rnd(r0, r1), 0, Math.PI * 2);
-		ctx.fill();
-	}
-	ctx.restore();
-}
-
-// Knock a line or small bites out of what is drawn: the ring passing over the bolt, the worn edges
-function cut(ctx, draw) {
-	ctx.save();
-	ctx.globalCompositeOperation = "destination-out";
-	ctx.fillStyle = ctx.strokeStyle = "rgba(0,0,0,1)";
-	draw();
-	ctx.restore();
-}
+// The mockup's blurs are px on its 560 px canvas, not glyph units
+const brush = createBrush({ colors: GLOW_COLORS, blurScale: GLYPH_CANVAS_PX / 560, sparkCount: (n) => Math.floor(n / 5) });
 
 /**
  * @description Draws design N1, "Bolt through ring", on a 2D context `size` px square: a hairline ring, a heavy jagged bolt through it
@@ -249,19 +54,20 @@ function drawGlyph(ctx, size) {
 	ctx.translate(size / 2, size / 2);
 	ctx.scale(scale, scale);
 	ctx.lineCap = ctx.lineJoin = "round";
-	// The mockup's blurs are px on its 560 px canvas, not glyph units
-	stroke(ctx, size / 560, back, 2.2, true);
-	stroke(ctx, size / 560, rough(jag(-55, -100, 50, 100, 5, 20), 1), 8, false);
-	cut(ctx, function () {
+	brush.stroke(ctx, back, 2.2, true);
+	brush.stroke(ctx, rough(jag(-55, -100, 50, 100, 5, 20), 1), 8, false);
+	cutOut(ctx, function () {
+		ctx.fillStyle = ctx.strokeStyle = "rgba(0,0,0,1)";
 		ctx.lineWidth = 2.2 * 1.4 * 3.2;
 		ctx.beginPath();
 		ctx.moveTo(...front[0]);
 		front.forEach((p) => ctx.lineTo(...p));
 		ctx.stroke();
 	});
-	stroke(ctx, size / 560, front, 2.2, true);
-	dots(ctx, front, 18, 6, 0.4, 1.8);
-	cut(ctx, function () {
+	brush.stroke(ctx, front, 2.2, true);
+	brush.dots(ctx, front, 18, 6, 0.4, 1.8);
+	cutOut(ctx, function () {
+		ctx.fillStyle = ctx.strokeStyle = "rgba(0,0,0,1)";
 		for (let i = 0; i < 90; i++) {
 			ctx.globalAlpha = rnd(0.2, 0.7);
 			ctx.beginPath();
@@ -289,11 +95,7 @@ let users = 0;
 
 function useGlyph() {
 	if (!users++) {
-		const canvas = document.createElement("canvas");
-		canvas.width = canvas.height = GLYPH_CANVAS_PX;
-		drawGlyph(canvas.getContext("2d"), GLYPH_CANVAS_PX);
-		glyph = new CanvasTexture(canvas);
-		glyph.colorSpace = SRGBColorSpace;
+		glyph = canvasTexture(GLYPH_CANVAS_PX, (ctx) => drawGlyph(ctx, GLYPH_CANVAS_PX)).texture;
 		dot = dotTexture();
 	}
 	return glyph;
@@ -477,11 +279,11 @@ export function create(pieceMesh, opts) {
 			for (let i = 0; i < slots; i++) { cages[i].group.position.set((i - (slots - 1) / 2) * CAGE_SPACING, 0, 0); }
 		}
 		// The root is in piece units. The layout is worked out only when the row's cage count changes, not as an object a frame
-		const box = opts.mesh.geometry && opts.mesh.geometry.boundingBox;
+		const box = pieceBox(opts.mesh);
 		const size = (slots === laid ? laidSize : (laidSize = cageLayout(laid = slots).size)) / (opts.mesh.scale.y || 1);
 		dotSize = pointSize(HALO_SIZE * size, opts.mesh);
 		row.scale.setScalar(size);
-		row.position.set(0, (box ? box.max.y : 1) + CAGE_LIFT + size / 2, 0);
+		row.position.set(0, pieceTop(box) + CAGE_LIFT + size / 2, 0);
 		if (strikeFlash) { strikeFlash.update(dt); }
 		if (!opts.reduce && cages.length) {
 			clock += dt;

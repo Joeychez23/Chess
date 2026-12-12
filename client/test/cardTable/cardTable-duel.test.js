@@ -1,55 +1,25 @@
-// createCardTable's duel methods with real three.js in node: a stub DOM, a stand-in card template, the animation runner stepped by hand (moved from the sdd folder's smoke test, Task 20 S2 fix round 1)
+// createCardTable's duel methods with real three.js in node: a stub DOM, a stand-in card template, the animation runner stepped by hand
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-function recorder(seen) { // A 2D CONTEXT THAT KEEPS THE TEXT DRAWN SINCE ITS LAST clearRect
-	return new Proxy({}, { get: (o, k) => (k === "fillText" ? (t) => seen.push(t) : k === "clearRect" ? () => { seen.length = 0; } : k === "measureText" ? (t) => ({ width: String(t).length }) : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
-}
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
-global.document = {
-	createElement(tag) {
-		if (tag !== "canvas") { return { setAttribute() {}, remove() {}, textContent: "" }; }
-		const canvas = { width: 0, height: 0, seen: [] }, ctx = recorder(canvas.seen);
-		canvas.getContext = () => ctx;
-		return canvas;
-	},
-	body: { append() {} },
-};
-const THREE = require("../../../node_modules/three/build/three.module.js"); // THE SAME COPY cardTable/ IMPORTS
+const { THREE, recordingContext, installDocument, template, mountTable, rayDown } = require("../helpers/cardTableHarness.js");
+installDocument({ record: "text" }); // canvas.seen: THE TEXT DRAWN SINCE ITS LAST clearRect
 const { createCardTable } = require("../../src/js/gameplay/three/cardTable/index.js");
-const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
 const { duelSpot, DUEL_STACK } = require("../../src/js/gameplay/three/cardTable/tableLayout.js");
 const { CARD_Y } = require("../../src/js/gameplay/three/cardLayout.js");
-const { FACE_W, FACE_H } = require("../../src/js/gameplay/three/cardTable/promotionCards.js");
+const { FACE_W, FACE_H } = require("../../src/js/gameplay/three/cardTable/cardKit.js");
 const { drawDuelFace } = require("../../src/js/gameplay/three/cardTable/cardFaces.js");
 const duelActions = require("../../../cards-engine/duel.js").actions;
+const { C } = require("../helpers/cardsEngine.js");
 
-function template() { // A CARD: ITS FACE ON TOP LOOKING UP, ITS BACK UNDER IT LOOKING DOWN, ORIGIN AT ITS BOTTOM FACE
-	const g = new THREE.Group();
-	const face = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardFace" }));
-	face.position.y = 0.03;
-	const back = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardBack" }));
-	g.add(face, back);
-	return g;
-}
-function setup() {
-	const room = new THREE.Group(), animations = createAnimations(() => {});
-	let now = 0;
-	const table = createCardTable({ template: template(), room, animations, requestRender() {} });
-	const run = () => { while (animations.step((now += 16))) { /* TO THE END */ } room.updateMatrixWorld(true); };
-	const step = (ms) => { for (const end = now + ms; now < end;) { animations.step((now += 16)); } room.updateMatrixWorld(true); };
-	return { room, run, step, table };
-}
 const view = (duel) => ({ you: "w", effects: [], duel, players: { w: { king: true, moves: [{ id: "m1", key: "move", piece: "n" }], actives: [], passive: null, curses: [], spot: [], pile: { n: 0, top: null }, kept: null }, b: { king: true, hand: { count: 2, shown: [] }, spot: [], pile: { n: 0, top: null }, kept: null } } });
 const duel = (o = {}) => ({ player: "w", piece: "w12", card: "all-or-nothing", step: "pick", wins: 0, round: 1, hands: { w: [null, null, null], b: [null, null, null] }, picked: { w: [], b: [] }, spades: null, ...o });
-const rayDown = (x, z) => { const r = new THREE.Raycaster(); r.set(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0)); return r; };
 const near = (o, p) => Math.abs(o.position.x - p.x) < 1e-6 && Math.abs(o.position.z - p.z) < 1e-6;
 const cardsAt = (room, x, z) => room.children.filter((o) => o.visible !== false && o.type === "Group" && near(o, { x, z }));
-const RANKS = "23456789TJQKA";
-const C = (x) => ({ r: RANKS.indexOf(x[0]) + 2, s: x[1] });
 
 test("deal, hit, flip, a tie then spades, a new round, the end", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const v = view(duel());
 	table.set(v, {});
 	run();
@@ -106,7 +76,7 @@ test("deal, hit, flip, a tie then spades, a new round, the end", () => {
 });
 
 test("a reload mid-duel: flipped cards face up, the won one framed", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const d = duel({ step: "decide", wins: 1, hands: { w: [null, { r: 13, s: "h" }, null], b: [{ r: 11, s: "d" }, null, null] }, picked: { w: [1], b: [0] } });
 	table.set(view(d), {});
 	table.dealDuel(d);
@@ -122,9 +92,9 @@ test("a reload mid-duel: flipped cards face up, the won one framed", () => {
 	table.dispose();
 });
 
-/* ---- Fix round 1: the table against the view at every answer (review I1, I2, M1, M2, M3, call 6) ---- */
+/* ---- the table against the view at every answer ---- */
 const SPOTS = ["mine", "his"].flatMap((side) => ["round", "spades"].flatMap((set) => [0, 1, 2].map((index) => ({ key: `${side}:${set}:${index}`, side, set, index, ...duelSpot(side, set, index) }))));
-const shows = (card) => { const seen = []; drawDuelFace(recorder(seen), card, FACE_W, FACE_H); return seen.join(" "); };
+const shows = (card) => { const c = {}; drawDuelFace(recordingContext(c, "text"), card, FACE_W, FACE_H); return c.seen.join(" "); };
 function seen({ room, table }) { // WHAT THE TABLE SHOWS AT EVERY DUEL SPOT: ITS CARDS, FACE UP OR DOWN, THE FACE PAINTED, A VISIBLE OUTLINE, WHAT A CLICK THERE PICKS
 	return SPOTS.map(function (p) {
 		const roots = room.children.filter((o) => o.isGroup && o.visible && near(o, p)), r = roots[0], up = Boolean(r) && Math.abs(r.rotation.z) < 1e-9;
@@ -139,7 +109,7 @@ function wanted(d, won) { // WHAT THE VIEW SAYS: THE PICKS FROM THE ENGINE (duel
 		return { key: p.key, cards: set ? 1 : 0, up: Boolean(card), shows: card ? shows(card) : null, outline: won.includes(p.key) ? 1 : 0, hit: p.side === "mine" && p.set === current && legal.includes(p.index) ? { kind: "duel", index: p.index } : null };
 	});
 }
-// ONE DUEL, ANSWER BY ANSWER: flips ARE THE ANSWER'S duel-flip EVENTS [player, index, card] (index FROM THAT SET'S picked, AS S3 WILL), set THEIRS (DEFAULT THE ROUND), winner THE duel-result'S; won THE CARDS THE VIEW OUTLINES
+// ONE DUEL, ANSWER BY ANSWER: flips ARE THE ANSWER'S duel-flip EVENTS [player, index, card] (index FROM THAT SET'S picked), set THEIRS (DEFAULT THE ROUND), winner THE duel-result'S; won THE CARDS THE VIEW OUTLINES
 const NONE = [null, null, null], SPADES = { hands: { w: NONE, b: NONE }, picked: { w: [], b: [] } };
 const ROUND_TIED = { hands: { w: [C("9c"), C("5h"), C("7d")], b: [C("9s"), C("5c"), C("7h")] }, picked: { w: [0, 1, 2], b: [0, 1, 2] } }; // 3 TIES, SUIT SCORES 1 & 1
 const A5 = duel({ hands: { w: [C("9c"), C("5h"), null], b: [C("9s"), C("5c"), null] }, picked: { w: [0, 1], b: [0, 1, 2] } });
@@ -163,7 +133,7 @@ const ANSWERS = [
 ];
 
 test("the table shows what each answer's view shows, the same whether dealDuel comes before or after that answer's flips", () => {
-	const after = setup(), first = setup(); // after: dealDuel AFTER THE FLIPS; first: dealDuel FIRST, THEN THE FLIPS
+	const after = mountTable(), first = mountTable(); // after: dealDuel AFTER THE FLIPS; first: dealDuel FIRST, THEN THE FLIPS
 	for (const [i, a] of ANSWERS.entries()) {
 		const flips = (t) => {
 			for (const [player, index, card] of a.flips || []) { t.table.flipDuel(player, index, C(card)); }
@@ -187,7 +157,7 @@ test("the table shows what each answer's view shows, the same whether dealDuel c
 });
 
 test("a view that goes back before a winning pick turns its cards back down without the outline (nothing sends one today)", () => {
-	const t = setup(), waiting = duel({ picked: { w: [1], b: [] } }), won = duel({ step: "decide", wins: 1, hands: { w: [null, C("Kh"), null], b: [null, null, C("Jd")] }, picked: { w: [1], b: [2] } });
+	const t = mountTable(), waiting = duel({ picked: { w: [1], b: [] } }), won = duel({ step: "decide", wins: 1, hands: { w: [null, C("Kh"), null], b: [null, null, C("Jd")] }, picked: { w: [1], b: [2] } });
 	for (const [d, outlined] of [[waiting, []], [won, ["mine:round:1"]], [waiting, []]]) {
 		t.table.set(view(d), {});
 		t.table.dealDuel(d);
@@ -198,7 +168,7 @@ test("a view that goes back before a winning pick turns its cards back down with
 });
 
 test("a duel of another player or piece is a new deal, even at the same round number", () => {
-	const t = setup(), mine = duel({ step: "decide", wins: 1, hands: { w: [C("Kh"), null, null], b: [C("Jd"), null, null] }, picked: { w: [0], b: [0] } });
+	const t = mountTable(), mine = duel({ step: "decide", wins: 1, hands: { w: [C("Kh"), null, null], b: [C("Jd"), null, null] }, picked: { w: [0], b: [0] } });
 	t.table.set(view(mine), {});
 	t.table.dealDuel(mine);
 	t.run();
@@ -216,7 +186,7 @@ test("a duel of another player or piece is a new deal, even at the same round nu
 });
 
 test("while a duel is laid no stacked hand card is hit; before and after it they are", () => {
-	const t = setup(), d = duel();
+	const t = mountTable(), d = duel();
 	t.table.set(view(d), {});
 	t.run();
 	const row = [...cardsAt(t.room, -2.3, 17.7), ...cardsAt(t.room, 2.3, 17.7)];
@@ -233,7 +203,7 @@ test("while a duel is laid no stacked hand card is hit; before and after it they
 });
 
 test("the won outline shows only once its card has landed", () => {
-	const t = setup(), d = duel({ step: "decide", wins: 1, hands: { w: [null, C("Kh"), null], b: [C("Jd"), null, null] }, picked: { w: [1], b: [0] } }), p = duelSpot("mine", "round", 1);
+	const t = mountTable(), d = duel({ step: "decide", wins: 1, hands: { w: [null, C("Kh"), null], b: [C("Jd"), null, null] }, picked: { w: [1], b: [0] } }), p = duelSpot("mine", "round", 1);
 	t.table.set(view(d), {});
 	t.run();
 	t.table.dealDuel(d); // A PAGE LOAD IN STEP decide
@@ -247,7 +217,7 @@ test("the won outline shows only once its card has landed", () => {
 
 test("the duel deals from & returns to the green deck baked into the room (cardLayout.js GREEN_DECK, at its top GREEN_DECK.y); the table draws no green deck of its own", () => {
 	const { GREEN_DECK } = require("../../src/js/gameplay/three/cardLayout.js");
-	const { STACK_STEP } = require("../../src/js/gameplay/three/cardTable/promotionCards.js");
+	const { STACK_STEP } = require("../../src/js/gameplay/three/cardTable/cardKit.js");
 	assert.deepEqual(GREEN_DECK, { x: 24.5, z: 0, y: 0.44 });
 	const room = new THREE.Group(), moves = [];
 	const table = createCardTable({ template: template(), room, animations: { add(t) { moves.push(t); } }, requestRender() {} });

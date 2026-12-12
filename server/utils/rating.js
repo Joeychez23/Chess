@@ -12,6 +12,7 @@
 /* ---------------------------------------------------------------- */
 
 const { DEFAULT_POSITION } = require("chess.js");
+const { isAiGame } = require("./games.js");
 const { startFen } = require("./validate.js");
 
 const START_RATING = 1500;
@@ -69,7 +70,7 @@ function scoreFor(winner, color) {
  * @return {[boolean]} rated
  */
 function isRated(gameData) {
-	if (gameData.white_player_id.S == "CHESS_AI" || gameData.black_player_id.S == "CHESS_AI") { return false; }
+	if (isAiGame(gameData)) { return false; }
 	if ((gameData.moves?.S?.length || 0) < 2) { return false; }
 	return startFen(gameData) == DEFAULT_POSITION; // A SET POSITION CAN HAND ONE SIDE A WON GAME
 }

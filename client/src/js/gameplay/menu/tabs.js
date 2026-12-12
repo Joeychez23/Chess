@@ -32,7 +32,7 @@ function panelTabName({ analysisShown, puzzleShown }) {
  * @description The menu's tabs. Call onOpen & onClose from the menu's own hooks (pages/utils/nav.js createNav)
  * @param  {[object]} parts [menu: #menuContainer, tabs: #menuTabs, panelTab: #menuPanelTab, listTab: #menuListTab, list: #menuButtonList,
  * panel: #moveList, panelOutOfRoom() & setInMenu(on) from movelist/index.js, t: i18n]
- * @return {[object]} { onOpen(byKey), onClose(), showTab("panel" | "list"), panelItems(), isPanel(el) }
+ * @return {[object]} { onOpen(byKey), onClose(), showTab("panel" | "list"), panelItems() }
  */
 function createMenuTabs({ menu, tabs, panelTab, listTab, list, panel, panelOutOfRoom, setInMenu, t }) {
 	let lastTab = "panel"; // THE TAB THE MENU OPENS ON, THIS PAGE LOAD ONLY
@@ -81,10 +81,6 @@ function createMenuTabs({ menu, tabs, panelTab, listTab, list, panel, panelOutOf
 		return [...panel.querySelectorAll(PANEL_ITEMS)].filter((item) => !item.disabled && !item.closest("[hidden]") && item.getClientRects().length > 0);
 	}
 
-	function isPanel(el) {
-		return panel.contains(el);
-	}
-
 	function handleTabKey(e) {
 		if (e.key != "ArrowLeft" && e.key != "ArrowRight") { return; }
 		e.preventDefault();
@@ -99,7 +95,7 @@ function createMenuTabs({ menu, tabs, panelTab, listTab, list, panel, panelOutOf
 	panelTab.addEventListener("keydown", handleTabKey);
 	listTab.addEventListener("keydown", handleTabKey);
 
-	return { onOpen, onClose, showTab, panelItems, isPanel };
+	return { onOpen, onClose, showTab, panelItems };
 }
 
 module.exports = { menuMode, panelTabName, createMenuTabs };

@@ -1,5 +1,6 @@
 // HOME'S WAITING LINE (waiting.js): "3 WAITING ON YOU" & "2 GAME INVITES // 1 FRIEND REQUEST", A LINK TO /friends, HIDDEN WHILE NOTHING WAITS
 const { test } = require("node:test");
+const { readSrc, functionSource } = require("../helpers/source.js");
 const assert = require("node:assert/strict");
 const { waitingCounts, renderWaiting } = require("../../src/js/pages/home/waiting.js");
 
@@ -43,8 +44,8 @@ test("one invite reads in the singular", () => {
 });
 
 test("Home draws the waiting line on every redraw", () => {
-	const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
-	const drawHome = source.slice(source.indexOf("async function drawHome"), source.indexOf("\n}\n", source.indexOf("async function drawHome")));
+	const source = readSrc("js/pages/home/index.js");
+	const drawHome = functionSource(source, "drawHome");
 	assert.match(drawHome, /renderWaiting\(\{ link: waitingLink, title: waitingTitle, detail: waitingDetail \}, waitingCounts\(gameData, friendData\)\)/);
 	assert.match(drawHome, /getFriends\(USER_URL\)/, "the friend requests still come in for the count");
 });

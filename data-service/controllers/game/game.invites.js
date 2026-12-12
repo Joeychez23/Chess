@@ -13,7 +13,7 @@
 const { initializeGame, retrieveGame, closeGame, acceptInvite, takeOpenSeat, deleteInvite, blockedEither } = require("../../db/index.js");
 const {
 	playerInGame, playerColor, inviterId, playerName, gameOpen, gamePending, openSeat, startParams, newStartParams, pickSides, isId,
-	readTimeControl, DAYS_PER_MOVE, OPEN_SEAT,
+	readTimeControl, DAYS_PER_MOVE, OPEN_SEAT, otherColor,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
@@ -41,11 +41,8 @@ async function inviteGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't invite"); }
 	const { opponent_id, opponent_screenname, color, start_fen, takebacks, days_per_move, spectators, time_control } = req.body || {};
 	if (!isId(opponent_id)) { return refuse(req, res, 400, "Invalid opponent"); }
-	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
-	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
-	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
-	const limitError = timeLimitError(time_control, days_per_move);
-	if (limitError) { return refuse(req, res, 400, limitError); }
+	const startError = friendStartError(req.body);
+	if (startError) { return refuse(req, res, 400, startError); }
 	if (opponent_id == req.player.id) { return refuse(req, res, 400, "That's your own id"); }
 	if (opponent_screenname !== undefined && (typeof opponent_screenname != "string" || opponent_screenname.length > NAME_LENGTH)) {
 		return refuse(req, res, 400, "Invalid screenname");
@@ -71,15 +68,19 @@ async function inviteGame(req, res) {
 }
 
 /**
- * @description Why an invite's or a challenge link's time limits are refused: a time control that isn't a preset, or one with days per move
- * @param  {[any]} timeControl [the body's time_control, undefined = untimed]
- * @param  {[any]} daysPerMove [the body's days_per_move, already checked]
+ * @description Why an invite's or a challenge link's settings are refused, checked in this order: takebacks, days per move, spectators, then
+ * the time limits (a time control that isn't a preset, or one with days per move). The start position is checked by the caller
+ * @param  {[object]} body [the request body: { takebacks, days_per_move, spectators, time_control }, each optional]
  * @return {[string]} message [the 400's message, null when they're fine]
  */
-function timeLimitError(timeControl, daysPerMove) {
-	if (timeControl === undefined) { return null; }
-	if (!readTimeControl(timeControl)) { return "Invalid time control"; }
-	return daysPerMove !== undefined ? "Pick one time limit" : null;
+function friendStartError(body) {
+	const { takebacks, days_per_move, spectators, time_control } = body || {};
+	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return "Invalid takebacks"; }
+	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return "Invalid days per move"; }
+	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return "Invalid spectators"; }
+	if (time_control === undefined) { return null; }
+	if (!readTimeControl(time_control)) { return "Invalid time control"; }
+	return days_per_move !== undefined ? "Pick one time limit" : null;
 }
 
 /* ---------------------------------------------------------------- */
@@ -97,11 +98,8 @@ function timeLimitError(timeControl, daysPerMove) {
 async function challengeGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't make a challenge link"); }
 	const { color, start_fen, takebacks, days_per_move, spectators, time_control } = req.body || {};
-	if (takebacks !== undefined && takebacks !== 0 && takebacks !== 3) { return refuse(req, res, 400, "Invalid takebacks"); }
-	if (days_per_move !== undefined && !DAYS_PER_MOVE.includes(days_per_move)) { return refuse(req, res, 400, "Invalid days per move"); }
-	if (spectators !== undefined && spectators !== 0 && spectators !== 1) { return refuse(req, res, 400, "Invalid spectators"); }
-	const limitError = timeLimitError(time_control, days_per_move);
-	if (limitError) { return refuse(req, res, 400, limitError); }
+	const startError = friendStartError(req.body);
+	if (startError) { return refuse(req, res, 400, startError); }
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
 
@@ -136,7 +134,7 @@ async function getChallenge(req, res) {
 	return res.json({
 		status: 200,
 		open: Boolean(seat),
-		name: seat ? playerName(gameData, seat == "w" ? "b" : "w") : null,
+		name: seat ? playerName(gameData, otherColor(seat)) : null,
 		player_color: seat,
 		start_params: seat ? startParams(gameData) : null,
 		message: "Challenge",
@@ -167,21 +165,10 @@ async function joinGame(req, res) {
 	const seat = openSeat(gameData);
 	if (!seat) { return refuse(req, res, 409, "Game is taken"); }
 
-	// One friend game at a time
-	const current = await gameShared.currentGame(playerId, false);
-	if (current && replace_current !== true) {
-		return res.json({ status: 409, game_id: current.game_id.S, open: true, message: "Friend game already open" });
-	}
-	if (await gameShared.currentGame(inviterId(gameData), false)) { return refuse(req, res, 409, "They're in another game now"); }
-
-	const name = (await gameShared.username(playerId)) || req.player.user.user_metadata?.screenname;
-	const joined = await takeOpenSeat(gameData, seat, playerId, name);
-	if (joined.status != 200) { return refuse(req, res, joined.status, joined.message); }
-	// Only now: a link nobody joins doesn't count as a game
-	await gameShared.saveFriendColors(joined.game_data);
-	const forfeited = await forfeitCurrentGame(current, playerId);
-	const dropped = await gameShared.dropSentInvite(playerId);
-	return res.json({ ...joined, forfeited, dropped_invites: dropped ? [dropped] : [] });
+	return startFriendGame(req, res, gameData, playerId, replace_current, async () => {
+		const name = (await gameShared.username(playerId)) || req.player.user.user_metadata?.screenname;
+		return takeOpenSeat(gameData, seat, playerId, name);
+	}, (joined) => refuse(req, res, joined.status, joined.message));
 }
 
 /* ---------------------------------------------------------------- */
@@ -201,31 +188,43 @@ async function joinGame(req, res) {
  */
 async function acceptGame(req, res) {
 	const { replace_current } = req.body || {};
-	const response = await retrieveGame(req.params.gameId, true);
-	// Declined, cancelled or expired
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	const playerId = playerInGame(req.player, gameData);
-	if (!playerId) { return refuse(req, res, 403, "Player is not in this game"); }
+	// Declined, cancelled or expired: answered as read
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData, playerId } = found;
 	if (!gamePending(gameData)) { return refuse(req, res, 409, "Invite was already answered"); }
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "Only the invited player can accept"); }
 	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 
+	return startFriendGame(req, res, gameData, playerId, replace_current, () => acceptInvite(gameData), (accepted) => res.json(accepted));
+}
+
+/**
+ * @description The start acceptGame & joinGame share, in this order so a refusal never costs the requester their game: their open friend game
+ * answers 409 (unless replaceCurrent), the inviter in another friend game is refused, then the game starts (a conditional write, so only one
+ * start wins), and only then it counts for both players' colors, the requester's open friend game is forfeited & their sent invite cancelled
+ * @param  {[object]} gameData [the PENDING game]
+ * @param  {[string]} playerId [the requester]
+ * @param  {[boolean]} replaceCurrent [the body's replace_current, true = forfeit their open friend game]
+ * @param  {[function]} start [() => the conditional start's { status, game_data, message } (acceptInvite, takeOpenSeat)]
+ * @param  {[function]} lost [(started) => the answer when the start lost: accept answers it as it is, join refuses it (logged)]
+ * @return {[object]} response [the start's answer plus forfeited & dropped_invites | { status: 409, game_id, open: true, message: "Friend game already open" }]
+ */
+async function startFriendGame(req, res, gameData, playerId, replaceCurrent, start, lost) {
 	// One friend game at a time
 	const current = await gameShared.currentGame(playerId, false);
-	if (current && replace_current !== true) {
+	if (current && replaceCurrent !== true) {
 		return res.json({ status: 409, game_id: current.game_id.S, open: true, message: "Friend game already open" });
 	}
 	if (await gameShared.currentGame(inviterId(gameData), false)) { return refuse(req, res, 409, "They're in another game now"); }
 
-	// The conditional write goes first: a lost accept (declined or cancelled since) changes nothing
-	const accepted = await acceptInvite(gameData);
-	if (accepted.status != 200) { return res.json(accepted); }
-	// Only now: an invite that's never played doesn't count as a game
-	await gameShared.saveFriendColors(gameData);
+	const started = await start();
+	if (started.status != 200) { return lost(started); }
+	// Only now: an invite or a link that's never played doesn't count as a game
+	await gameShared.saveFriendColors(started.game_data);
 	const forfeited = await forfeitCurrentGame(current, playerId);
 	const dropped = await gameShared.dropSentInvite(playerId);
-	return res.json({ ...accepted, forfeited, dropped_invites: dropped ? [dropped] : [] });
+	return res.json({ ...started, forfeited, dropped_invites: dropped ? [dropped] : [] });
 }
 
 /**
@@ -236,7 +235,7 @@ async function acceptGame(req, res) {
  */
 async function forfeitCurrentGame(current, playerId) {
 	if (!current) { return null; }
-	const closed = await closeGame(current, playerColor(playerId, current) == "w" ? "b" : "w", "forfeit");
+	const closed = await closeGame(current, otherColor(playerColor(playerId, current)), "forfeit");
 	return closed.status == 200 ? closed.game_data : null;
 }
 
@@ -247,11 +246,10 @@ async function forfeitCurrentGame(current, playerId) {
  * both Homes]
  */
 async function declineGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	// Already gone
-	if (!response.game_data) { return res.json(response); }
-	const gameData = response.game_data;
-	if (!playerInGame(req.player, gameData)) { return refuse(req, res, 403, "Player is not in this game"); }
+	// Already gone: answered as read
+	const found = await gameShared.loadGame(req, res);
+	if (!found) { return; }
+	const { gameData } = found;
 	if (!gamePending(gameData)) { return refuse(req, res, 409, "Invite was already answered"); }
 
 	return res.json({ ...(await deleteInvite(gameData)), game_data: gameData });

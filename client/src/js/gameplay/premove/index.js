@@ -9,8 +9,7 @@
 const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN
 const { createPremove } = require("./queue.js");
 
-// Required when it's used, not at the top: moves/index.js requires this file
-const startSlide = function (from, to) { return require("../moves/index.js").startSlide(from, to); };
+const { startSlide } = require("../moves/board.js"); // STARTS THE QUEUED MOVE'S SLIDE
 
 const { canPremoveNow, queuePremove, clearPremove, firePremove } = createPremove({ game, chessInst, startSlide });
 

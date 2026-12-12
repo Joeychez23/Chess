@@ -38,7 +38,7 @@
 The server doesn't touch DynamoDB. Every read and write of the games and players
 goes through the data service ([Data service](../data-service/README.md)), which uses the AWS
 credentials on its machine: `~/.aws` locally (`aws configure`), or its instance's
-IAM role on AWS, with read/write access to `chess_db` and `user_db` in us-west-2
+IAM role on AWS, with read/write access to `chess_db`, `user_db`, `report_db` and `puzzle_db` in us-west-2
 (`DYNAMODB_REGION` in `data-service/.env`).
 
 ## Tests
@@ -75,28 +75,26 @@ engine are answered from test data.
 | `game/startPosition.test.js` | Set positions: the FEN checks, the facing lists from a position, AI and friend games from one, and Restart and Rematch keeping it |
 | `pages/settings.test.js` | The settings page's Default start settings and Delete my account |
 | `service/monitoring.test.js` | `GET /api/health` (a slow engine counts as down in time, the answer is kept, it never says why), the log lines the alarms match, and browser error reports from `reportErrors.js` to the log line: limited, cut short, and unable to set off an alarm |
-| `engine/moveSuggestions.test.js` | The client's type move box suggestions (`client/src/js/gameplay/movebox/suggestions.js`): the legal moves that start with what was typed, each promotion piece, when the player can't move, and where the arrow keys go |
-| `engine/boardHelpers.test.js` | The client's board helpers (`client/src/js/gameplay/user/index.js`, `utils/index.js`): the move a drop sends for each player and view color, promotions, each side's last move, the material count, screen position to square, and adding and removing marks and arrows. The board drawing isn't covered, it needs a canvas |
 | `service/shutdown.test.js` | `SIGTERM` on the real `index.js`: a running request finishes before the exit, a new one is refused, and an open socket reconnects to the next start |
 | `game/friends.test.js` | Friends: requests saved on both rows and pushed to both players, every refusal, full lists, the rate limit, names only with who's online, a rename, and Delete my account leaving nothing on a friend's row |
 | `security/username.test.js` | Usernames: claiming one, taken in any capitals, two claims at once, renaming and changing capitals, the rules and reserved names, Delete my account freeing it, Home sending a player without one to `/settings`, and the names on invites and rematches |
 | `game/clock.test.js`, `clockLag.test.js`, `clockTimers.test.js` | Timed games: the clocks on every game response, the time control on invites and challenge links, a move after the flag answering "Game is over", the `rtt` lag measure, and the server timer that closes a game nobody is moving in |
 | `game/deadline.test.js`, `deadlineWarnings.test.js` | Days per move: the deadline closing a game as a timeout on the next read, and the warnings sent to the side to move |
-| `game/matchmaking.test.js`, `seeks.test.js`, `service/seekSocket.test.js` | Play online: the queue (clock, rating window, closest rating, repeat opponents, blocked pairs), the seek handlers and the pairing tick, and two players matched over real sockets |
-| `game/watch.test.js`, `watchTimeout.test.js`, `service/watchSocket.test.js` | Spectating: the read from white's side, the games that can't be watched, the live list, a read that closes a game on time telling both players (a refused spectator's too), and the watch room |
+| `game/matchmaking.test.js`, `seeks.test.js`, `seekSocket.test.js` | Play online: the queue (clock, rating window, closest rating, repeat opponents, blocked pairs), the seek handlers and the pairing tick, and two players matched over real sockets |
+| `game/watch.test.js`, `watchSocket.test.js` | Spectating: the read from white's side, the games that can't be watched, the live list, a read that closes a game on time telling both players (a refused spectator's too), and the watch room |
 | `engine/explorer.test.js`, `game/explorerRoute.test.js` | The opening explorer: the cache, the one-at-a-time Lichess calls and the waits after a refusal, and the route's answers and limits |
 | `engine/puzzle.test.js`, `game/puzzleRoute.test.js` | Puzzles: what the browser is sent, checking a move, and the two unlimited routes (no rating, nothing saved) |
 | `engine/review.test.js`, `reviewQueue.test.js`, `game/reviewRoute.test.js` | Game review: move labels and accuracy, the queue, and the route's 200, 202 and refusals |
 | `engine/pgn.test.js` | The PGN download, read back with `chess.js` |
-| `game/chat.test.js`, `chatFilter.test.js`, `chatLimits.test.js`, `chatRules.test.js`, `chatSocket.test.js`, `reports.test.js` | In-game chat, its word filter and flood limits, the settings, reports and blocks, and the admin reports list |
-| `game/notify.test.js`, `notifyHooks.test.js`, `notifyRules.test.js`, `emailText.test.js`, `service/notifyRoutes.test.js`, `push.test.js`, `email.test.js`, `security/unsubToken.test.js` | Email and push notifications: who gets what and when, the routes, the unsubscribe link, and the sending code with fakes |
+| `game/chat.test.js`, `chatFilter.test.js`, `chatLimits.test.js`, `chatSocket.test.js`, `reports.test.js` | In-game chat, its word filter and flood limits, the settings, reports and blocks, and the admin reports list |
+| `game/notify.test.js`, `notifyHooks.test.js`, `emailText.test.js`, `service/notifyRoutes.test.js`, `push.test.js`, `email.test.js`, `security/unsubToken.test.js` | Email and push notifications: who gets what and when, the routes, the unsubscribe link, and the sending code with fakes |
 | `game/profile.test.js`, `challenge.test.js`, `alternateColor.test.js` | Profiles and the leaderboard, challenge links, and the Alternate start color |
-| `security/csrf.test.js`, `securityHeaders.test.js`, `auth0.test.js`, `service/socket.test.js` | The origin check on writes, the response headers, the Auth0 calls, and socket sessions |
+| `security/csrf.test.js`, `securityHeaders.test.js`, `service/auth0.test.js`, `socket.test.js` | The origin check on writes, the response headers, the Auth0 calls, and socket sessions |
 | `cards/`, `cardGuy/` | Chess Cards: the rules engine in `cards-engine/` (cards, curses, passives, duels, fog, a fuzz run) and Card Guy's choices, plus the `/api/chess/cards` routes |
-| `pages/` | Client modules and the page routes: the site bar, the board menu and navigation, Home, settings, replay, analysis and `/experimental` pages |
+| `pages/` | The page routes (sign in, analysis, replay, friends, `/experimental` and the legal pages), each page's site bar values in the webpack config, and the replay viewer's positions. The client modules' own tests (the site bar, the board menu and navigation, Home) are in `client/test/` |
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the server tests, the data
-service tests, the client tests, the client build, ESLint and `npm audit` on every
+service tests, the client tests, the client build, Oxlint and `npm audit` on every
 pull request and every push to `main`.
 
 ## Auth
@@ -419,7 +417,9 @@ Neither route needs a session. [SETUP.md → Alerts](../SETUP.md#alerts) says wh
 
 ```text
 server/
-  index.js                   Express: serves the client/dist bundles + the page and /api routes, starts Socket.IO
+  index.js                   Starts the Express app (app.js) & Socket.IO on one port
+  app.js                     createApp(): the Express app (headers, cookies, JSON bodies, the client/dist bundles, the page and /api routes, the last error handler), used by index.js and the test server
+  errors.js                  The two errors a request can end on that aren't the player's fault: a service that didn't answer (503) & an access token that ran out mid-request (401)
   utils/clockTimers.js       armClock(): one in-memory timer per timed game that calls the data service's flag route when the flag is due (set again on the next read after a restart)
   utils/matchmaking.js       createQueue(): the in-memory Play online queue, one entry per player, pairs() by clock and a rating window (no sockets, no timers)
   utils/seeks.js             Play online's socket handlers (seek, cancel-seek) and tick(), which pairs the queue every second and asks the data service for each game
@@ -429,8 +429,9 @@ server/
   utils/puzzle.js            Puzzles: publicPuzzle() (the opponent's first move and the number of moves to find, never the solution) and checkMove() (the listed move or any checkmate is right)
   socket.js                  Socket.IO: session check, game & player rooms, emitToGame() / emitToPlayer()
   config.js                  Reads server/.env
-  dataClient.js              Every read and write through the data service: signed calls for the request's player, 503 when it's down (a write that timed out is read back first)
+  dataClient.js              Every read and write through the data service: signed calls for the request's player, 503 when it's down (a write that timed out is read back first). Spreads its parts: dataClient.call.js (the call itself), dataClient.games.js, dataClient.users.js (health, sessions, the requester's row), dataClient.puzzles.js (the explorer cache, puzzles, gauntlets), dataClient.notify.js
   routes/pageRoutes.js       /, /play, /play/:gameId, /replay/:gameId, /analysis, /puzzles (anyone), /analysis/:gameId (signed in, finished games only; a game still going redirects to /play/:gameId), /watch/:gameId, /friends, /live, /experimental, /settings, /u/:username, /leaderboard, /reports, /login, /signup, /privacy, /terms, /licenses, /unsubscribe
+  routes/index.js            /api/* to the api routes, everything else to the page routes; an unknown api route is a 404, an unknown page goes Home
   routes/api/                /api/auth/*, /api/user/*, /api/chess/* (cards under /api/chess/cards), /api/admin/*, /api/notify/*, /api/health, /api/client-errors
   controllers/
     pageController.js        Picks the page (home, guest, play, analysis, settings and the rest) from the session cookie; analysis.html is always sent `Cache-Control: no-store`, so switching `ANALYSIS_ISOLATED` reaches returning visitors, PENDING invites go to /friends, no username yet goes to settings
@@ -442,23 +443,29 @@ server/
     adminController.js       The chat reports list
     chess/                   One file per area (was the chess lambda): chess.games.js (get game, new game, restart, user games, ratings, levels), chess.play.js (move, AI move, analysis, forfeit), chess.offers.js (draw, takeback, rematch), chess.invites.js (invite, challenge, join, accept, decline), chess.watch.js (spectating, live games), chess.chat.js, chess.review.js, chess.explorer.js, chess.puzzle.js, chess.guards.js, chess.shapers.js
     monitorController.js     The health route & browser error reports
+    socketController.js      What a player's socket can ask for over the hub in socket.js (join-game, watch-game and the rest)
+    answers.js               Who the signed in requester is (userPlayerId) & answering with the real HTTP status (reply, httpStatus, relay, refusal), for every controller
   scripts/                   measureLevels.js (the AI levels, above) and cardsBalance.js (a Chess Cards balance report: Card Guy plays both sides, no engine or network)
   middleware/auth.js         Session cookies (checked with the public key), requireAuth, optionalAuth, the guest_game cookie
   middleware/rateLimit.js    The limits per session, IP and site (429)
   middleware/csrf.js         The origin check on writes
   middleware/securityHeaders.js  CSP, no framing, nosniff, Referrer-Policy, HSTS in production, COEP when ANALYSIS_ISOLATED is on
   middleware/logServerErrors.js  A log line for each 5xx answer, an alarm counts them
-  utils/auth0.js             Auth0 requests: login/logout urls, code exchange, getAuth0User
+  middleware/serverError.js  The last error handler: a bad body or a refusal answers its 4xx, anything else is logged & answers 500
+  utils/auth0.js             Auth0 requests: passwordLogin, signup, requestPasswordReset, and the Management API's getAuth0User, deleteAuth0User, getAuth0Email
   utils/health.js            Checks DynamoDB & the engine for GET /api/health, keeps the answer for 15 seconds
   utils/bots.js              The AI levels as bots: name, bio, avatar and lines
   utils/openings.js          Opening names from data/openings/
   utils/pgn.js               The PGN download
-  utils/chatFilter.js        The chat's word filter (chatLimits.js: flood limits, chatWords.js: the word lists)
-  utils/notify/              Email (SES) and push notifications, the unsubscribe token
+  utils/chatFilter.js        The chat's word filter
+  utils/chatLimits.js        The chat's flood limits, per player & in memory (the client's chat holds a send by the same numbers)
+  utils/chatWords.js         The words chat masks
+  utils/notify/              Email (SES) and push notifications: index.js, email.js, emailText.js, push.js, deadlines.js, delays.js (when a turn email goes), unsubToken.js (the unsubscribe token)
   utils/card-guy/            Card Guy, the Chess Cards bot (the rules engine is cards-engine/ at the repo root)
   utils/ai.js                AI levels, the AI's move from the Stockfish engine API (js-chess-engine if it's down), hints & evaluations
   utils/validate.js          Move rules (was the lambda's validate/validate.js)
   utils/rating.js            Elo ratings: the math & which games are rated
+  utils/plainItems.js        The checks the server runs on the data service's plain items, given in the DynamoDB shape the shared games.js & rating.js read
   utils/games.js             Game checks: game state, who's in a game & start settings (the same file as data-service/utils/games.js)
   utils/username.js          Username rules (3 - 20 letters, numbers, _ or -, reserved names) & the username# key
   utils/signature.js         Signs each call to the data service (the same file as data-service/utils/signature.js)

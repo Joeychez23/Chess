@@ -1,6 +1,6 @@
 // Auto Lean: the camera leans in when the pointer goes onto the board and back when it leaves (lean.js)
-import { view } from "../index.js";
-import { monitorIdle } from "../pointer/index.js";
+import { view } from "../three.mount.js";
+import { monitorIdle } from "../three.idle.js";
 import { BOARD_SIZE, NEAR, REDUCE } from "../constants.js";
 import { setLeanCamera, leanSpot } from "./autoLean.js";
 import { dealing, moveDealCamera, landDealEase } from "./camera.glide.js";
@@ -76,14 +76,17 @@ export function leanToHome() {
 	}
 }
 
-setLeanCamera({
-	lean: leanIn,
-	back() {
-		// A piece is dragged off the board: the camera waits for the drop (lean.js asks again)
-		if (view && view.held && view.held.following) { return false; }
-		leanBack(!REDUCE.matches);
-	}
-});
+// Hands Auto Lean (autoLean.js) its two camera moves. three.mount.js calls it at load, once view is declared and the models are in
+export function registerLeanCamera() {
+	setLeanCamera({
+		lean: leanIn,
+		back() {
+			// A piece is dragged off the board: the camera waits for the drop (lean.js asks again)
+			if (view && view.held && view.held.following) { return false; }
+			leanBack(!REDUCE.matches);
+		}
+	});
+}
 
 /**
  * @description A camera gesture is in progress (true from its start until after the click its release fires), piece

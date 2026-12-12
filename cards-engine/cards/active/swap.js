@@ -5,8 +5,8 @@
  */
 
 const statuses = require("../../statuses.js");
-const { pieceById, sqName } = require("../../board.js");
-const { CASTLING_LOST } = require("../../movegen.js");
+const { pieceById, sqName, kingSquare, kingDistance, other } = require("../../board.js");
+const { dropCastling } = require("../../movegen.js");
 const { kingFree } = require("../../hand.js");
 
 const KEY = "swap";
@@ -15,10 +15,10 @@ const KEY = "swap";
  * @description True when the swap of indexes i and j on board is sound: no pawn lands on a back rank, and a swapped king doesn't stand beside the other king (even one that can't capture). Leaving the own king in check is the framework's trial.
  */
 function sound(board, i, j) {
-	const sq = board.sq, k = sq.findIndex((p) => p && p.c !== sq[i].c && p.t === "k");
+	const sq = board.sq, k = kingSquare(board, other(sq[i].c));
 	for (const [from, to] of [[i, j], [j, i]]) {
 		if (sq[from].t === "p" && (to >> 3) % 7 === 0) return false;
-		if (sq[from].t === "k" && k >= 0 && Math.max(Math.abs((to >> 3) - (k >> 3)), Math.abs((to & 7) - (k & 7))) <= 1) return false;
+		if (sq[from].t === "k" && k >= 0 && kingDistance(to, k) <= 1) return false;
 	}
 	return true;
 }
@@ -46,15 +46,12 @@ module.exports = {
 	play(ctx, player, target) {
 		const b = ctx.state.board, [i, j] = target.pieces.map((id) => pieceById(b, id));
 		[b.sq[i], b.sq[j]] = [b.sq[j], b.sq[i]];
-		for (const k of [i, j]) for (const ch of CASTLING_LOST[k] || "") b.castling = b.castling.replace(ch, "");
-		b.castling = b.castling || "-";
+		b.castling = dropCastling(b.castling, [i, j]);
 		if (b.sq[i].t === "p" || b.sq[j].t === "p") ctx.resetHalf = true;
-		ctx.held = []; // EVENTS NOW, TRIGGERS ONCE BOTH PIECES STAND (AS IN turn/index.js resolveMove)
-		ctx.emit({ type: "move", player, card: null, piece: b.sq[j].id, from: sqName(i), to: sqName(j) });
-		ctx.emit({ type: "move", player, card: null, piece: b.sq[i].id, from: sqName(j), to: sqName(i) });
-		const held = ctx.held;
-		ctx.held = null;
-		for (const e of held) ctx.trigger(e);
+		ctx.batch(() => { // EVENTS NOW, TRIGGERS ONCE BOTH PIECES STAND
+			ctx.emit({ type: "move", player, card: null, piece: b.sq[j].id, from: sqName(i), to: sqName(j) });
+			ctx.emit({ type: "move", player, card: null, piece: b.sq[i].id, from: sqName(j), to: sqName(i) });
+		});
 		for (const id of target.mark ? [target.mark] : target.pieces) ctx.giveStatus(id, "marked", 1);
 	},
 	versions: [{

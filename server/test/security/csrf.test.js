@@ -9,11 +9,8 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const config = require("../../config.js");
 
-const { call, send, player } = testServer;
-
-const ours = () => new URL(config.clientUrl).origin;
+const { call, send, logIn, ourOrigin: ours, player } = testServer;
 
 describe("csrf", () => {
 	let server;
@@ -61,7 +58,7 @@ describe("csrf", () => {
 	});
 
 	async function login(someone) {
-		const res = await send("POST", "/api/auth/login", {}, { headers: { "Content-Type": "application/json", Origin: ours() }, body: JSON.stringify({ email: someone.email, password: someone.password }) });
+		const res = await logIn(someone);
 		return { access_token: res.cookies.access_token, refresh_token: res.cookies.refresh_token };
 	}
 });

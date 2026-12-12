@@ -63,6 +63,14 @@ function requireSignedIn(req, res, next) {
 	next();
 }
 
+/**
+ * @description Refuses a request that carries a player (403), for the chess server's own calls (signed, dataClient.js drops the requester's token)
+ */
+function noPlayer(req, res, next) {
+	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
+	next();
+}
+
 /* ---------------------------------------------------------------- */
 // Tokens
 /* ---------------------------------------------------------------- */
@@ -89,4 +97,4 @@ function readGuestToken(token) {
 }
 
 
-module.exports = { readPlayer, requirePlayer, requireSignedIn };
+module.exports = { readPlayer, requirePlayer, requireSignedIn, noPlayer };

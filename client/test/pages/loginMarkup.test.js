@@ -3,9 +3,10 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
 
-const dir = path.join(__dirname, "../../src/js/pages/login");
-const html = fs.readFileSync(path.join(dir, "login.html"), "utf8");
+const dir = path.join(SRC, "js/pages/login");
+const html = readSrc("js/pages/login/login.html");
 const tag = (id) => { const m = new RegExp(`<[a-z]+\\b[^>]*\\bid="${id}"[^>]*>`).exec(html); assert.ok(m, `#${id} exists`); return m[0]; };
 const formBody = (id) => new RegExp(`<form\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</form>`).exec(html)[1];
 

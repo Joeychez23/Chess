@@ -8,36 +8,10 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { rules } = require("../helpers/cssRules.js");
 
-const css = fs.readFileSync(path.join(__dirname, "../../src/css/homeLayout.css"), "utf8");
-
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < plain.length; i++) {
-		if (plain[i] == "{") {
-			const head = plain.slice(start, i).split(";").pop().trim();
-			const close = plain.indexOf("}", i);
-			const next = plain.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) {
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: plain.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (plain[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
+const css = readSrc("css/homeLayout.css");
 
 const all = rules(css);
 const find = (selector, media) => all.filter(r => r.selector == selector && r.media == media);

@@ -5,17 +5,19 @@
  *	Evaluation graph & the lamps. Every reading is real; no card wording in any game
  *	It lays itself out for its window's width (plan): two columns when wide, one column under that, & under SMALL only the meters &
  *	the buttons (the READOUT, the graph & the lamps are left out). Content pixels: (0, 0) is the content's top left
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-screens.test.js)
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-screens-panels.test.js)
  *
  */
 
-import { px, drawText, box, btn, meter, lamp, boxW } from "../kit.js";
+import { px, drawText, box, btn, meter, lamp, boxW, isLit } from "../kit.js";
 import { DEFAULT_THEME, themeFor } from "../themes.js";
-import { plies } from "../events.js";
+import { plies, whoOf } from "../events.js";
+import { insideOf } from "../windows.js";
 import { fitText, textWidth } from "../../pixelFont.js";
 import { t } from "../../../../i18n/index.js";
 
-const W = 278; // THE INSIDE OF THE DEFAULT { 73, 20, 280, 194 } WINDOW: THE TWO COLUMNS NEED IT
+const W = insideOf("systems").w;
+const TWO_COL = 278; // THE WIDTH THE TWO COLUMNS NEED
 const SMALL = 140; // UNDER THIS WIDTH ONLY THE METERS & THE BUTTONS
 const PAD = 6, COL = 119, BTN_H = 12, PITCH = 15;
 const SIDE = 122; // THE READOUT'S & THE GRAPH'S WIDTH BESIDE THE LEFT COLUMN
@@ -52,21 +54,35 @@ function cut(label, width) {
 	return head + fitText(label.slice(at + 2), width - textWidth(head) - 1);
 }
 
+// The READOUT's values by name, so speak() never reads a row by its place
+function readings(v) {
+	const mine = v.playerColor === "b" ? "b" : "w", losses = lost(v.fen);
+	return {
+		session: clock(since(v, v.startedAt)),
+		moves: String(plies(v).length),
+		lostMine: String(losses[mine]),
+		lostOther: String(losses[mine === "w" ? "b" : "w"]),
+		material: v.material ? String(v.material) : t("even"),
+		link: v.offline ? t("down") : t("stable"),
+		record: v.saving ? t("saving") : t("idle"),
+	};
+}
+
 /**
  * @description The READOUT's rows
  * @param {object} v screen data
  * @return {Array[]} [[label, value, tone]]: Session, Moves, Lost: <who>, Lost: unit | remote, Material, Link, Record
  */
 export function readout(v) {
-	const mine = v.playerColor === "b" ? "b" : "w", losses = lost(v.fen);
+	const r = readings(v);
 	return [
-		[t("Session"), clock(since(v, v.startedAt)), "ink"],
-		[t("Moves"), String(plies(v).length), "ink"],
-		[t("Lost: {name}", { name: v.watching ? v.white || t("Player") : v.who || t("GUEST") }), String(losses[mine]), "ink"], // A watcher's board is White's side
-		[v.watching ? t("Lost: {name}", { name: v.black || t("Player") }) : v.ai ? t("Lost: unit") : t("Lost: remote"), String(losses[mine === "w" ? "b" : "w"]), "ink"],
-		[t("Material"), v.material ? String(v.material) : t("even"), "ink"],
-		v.offline ? [t("Link"), t("down"), "hot"] : [t("Link"), t("stable"), "ink"],
-		[t("Record", null, "recording"), v.saving ? t("saving") : t("idle"), "ink"],
+		[t("Session"), r.session, "ink"],
+		[t("Moves"), r.moves, "ink"],
+		[t("Lost: {name}", { name: v.watching ? v.white || t("Player") : whoOf(v) }), r.lostMine, "ink"], // A watcher's board is White's side
+		[v.watching ? t("Lost: {name}", { name: v.black || t("Player") }) : v.ai ? t("Lost: unit") : t("Lost: remote"), r.lostOther, "ink"],
+		[t("Material"), r.material, "ink"],
+		[t("Link"), r.link, v.offline ? "hot" : "ink"],
+		[t("Record", null, "recording"), r.record, "ink"],
 	];
 }
 
@@ -119,7 +135,7 @@ function drawEval(ctx, T, v, g) {
  */
 export function plan(v) {
 	const w = boxW(v, W);
-	if (w >= W) { // TWO COLUMNS
+	if (w >= TWO_COL) { // TWO COLUMNS
 		const x = w - SIDE - 5;
 		const buttons = BUTTONS.map(([id], i) => (id === "diag" ? { id, x: PAD, y: 162, w: 84, h: BTN_H } : { id, x: PAD, y: 60 + i * PITCH, w: COL, h: BTN_H }));
 		return { w, h: 180, cells: 24, buttons, readout: { x, y: 4, w: SIDE, h: 100 }, graph: { x, y: 108, w: SIDE, h: 42 }, lamps: { x: x - 4, y: 166 } };
@@ -173,7 +189,7 @@ export function press(id, handlers) {
  * @return {string}
  */
 export function speak(v) {
-	const [, [, moves], , , [, material], [, link]] = readout(v); // BY PLACE, SINCE THE LABELS ARE TRANSLATED
+	const { moves, material, link } = readings(v);
 	return t("Link {link}, {moves} moves played, material {material}.", { link, moves, material });
 }
 
@@ -194,7 +210,6 @@ export function tick(v) {
  */
 export function draw(ctx, v) {
 	const T = v.T || themeFor(DEFAULT_THEME), now = nowOf(v), p = plan(v);
-	const lit = (id) => v.focus === id || v.hover === id;
 	const right = PAD + p.cells * 5 - 1; // THE METERS' RIGHT EDGE
 
 	// METERS: CORE LOAD MOVES WITH now WHILE BUSY (STILL UNDER reduce), MOVE TIME 1 CELL PER 2.5 S
@@ -206,7 +221,7 @@ export function draw(ctx, v) {
 		meter(ctx, T, PAD, 15 + i * 22, p.cells, Math.min(p.cells, Math.round((filled * p.cells) / 24)));
 	});
 
-	for (const b of buttons(v)) { btn(ctx, T, b, lit(b.id)); }
+	for (const b of buttons(v)) { btn(ctx, T, b, isLit(v, b.id)); }
 
 	// READOUT: EACH LABEL CUT TO THE ROOM ITS VALUE LEAVES
 	if (p.readout) {

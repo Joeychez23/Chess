@@ -4,6 +4,8 @@
  *
  */
 
+const { legalActions } = require("../../turn/index.js"); // WITH multi SET IT LISTS NO ACTIVES, SO targets NEVER RECURSES
+
 const KEY = "double-time";
 const multi = (player) => ({ player, left: 2, moved: [], differ: true });
 
@@ -14,7 +16,6 @@ module.exports = {
 	 * @description No target; only when player has a move to make (the two-move turn's own action list). In check it answers nothing, so the framework's trial drops it.
 	 */
 	targets(state, player) {
-		const { legalActions } = require("../../turn/index.js"); // LAZY: turn/ REQUIRES THE REGISTRY, WHICH WILL REQUIRE THIS FILE; WITH multi SET IT LISTS NO ACTIVES, SO NO RECURSION
 		return legalActions({ ...state, pending: null, multi: multi(player) }, player).length ? [null] : []; // A PENDING CHOICE IS NOT A MOVE
 	},
 	/**

@@ -11,11 +11,13 @@
 /* ---------------------------------------------------------------- */
 
 const { aiAcceptsDraw } = require("../../utils/ai.js");
-const { gameOpen, gamePending, isAiGame, playerName, startParams } = require("../../utils/plainItems.js");
+const { otherColor } = require("../../utils/games.js");
+const { gameOpen, gamePending, isAiGame, aiColor, playerColor, opponentId, playerName, startParams } = require("../../utils/plainItems.js");
 const { latestOpening } = require("../../utils/openings.js");
 const { ifSaved, takeback, declineTakeback, forfeit, offerDraw, declineDraw, answerAiDraw, rematch, cancelRematch } = require("../../dataClient.js");
-const { emitToGame, isInGameRoom, tellTimeout } = require("../../socket.js");
+const { emitToGame, isInGameRoom, tellTimeout, tellHomes } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
+const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
 const chessPlay = require("./chess.play.js");
 
@@ -36,14 +38,10 @@ const AI_DRAW_FREE_MOVES = 2;
  */
 async function takebackGame(req, res) {
 	// Consistent: the latest board
-	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
-	if (!response) { return; }
-
-	const gameData = response.game_data;
+	const game = await chessGuards.loadPlayerGame(req, res, { consistentRead: true });
+	if (!game) { return; }
+	const { gameData, playerId } = game;
 	const gameId = gameData.game_id;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
 	if (gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Invite not accepted yet" }); }
 	if (!gameOpen(gameData)) { return res.status(409).json({ status: 409, message: "Game is over" }); }
 	if (!isAiGame(gameData)) { return chessGuards.reply(res, await friendTakeback(gameData, playerId)); }
@@ -51,7 +49,7 @@ async function takebackGame(req, res) {
 
 	const board = gameData.game_board;
 	const saved = await ifSaved(() => takeback(gameId), () => chessPlay.savedBoardChange(gameId, board));
-	if (saved.status != 200) { return chessGuards.reply(res, { status: saved.status, message: saved.message }); }
+	if (saved.status != 200) { return chessGuards.reply(res, refusal(saved)); }
 	await chessPlay.recordOpening(saved, latestOpening(saved.game_data.moves, startParams(saved.game_data).fen));
 	return res.json(chessShapers.playerGame(saved, playerId));
 }
@@ -67,13 +65,12 @@ async function takebackGame(req, res) {
 async function friendTakeback(gameData, playerId) {
 	const gameId = gameData.game_id;
 	const pressed = await ifSaved(() => takeback(gameId), () => savedTakebackPress(gameData, playerId));
-	if (pressed.status != 200) { return { status: pressed.status, message: pressed.message }; }
+	if (pressed.status != 200) { return refusal(pressed); }
 
 	// Waiting on the opponent
 	if (!pressed.game_data) {
 		emitToGame(gameId, "takeback", { game_id: gameId, player_id: playerId, state: "requested" });
-		const opponentColor = playerId == gameData.white_player_id ? "b" : "w";
-		return { status: 200, requested: true, opponent_name: playerName(gameData, opponentColor), message: pressed.message };
+		return { status: 200, requested: true, opponent_name: playerName(gameData, otherColor(playerColor(playerId, gameData))), message: pressed.message };
 	}
 
 	// Before the opponent & Home are told, they load the game
@@ -81,7 +78,7 @@ async function friendTakeback(gameData, playerId) {
 	// Both boards load the earlier position
 	emitToGame(gameId, "takeback", { game_id: gameId, player_id: playerId, state: "accepted", game_board: pressed.game_data.game_board });
 	// The game's picture on Home
-	chessGuards.notifyHome(pressed.game_data);
+	tellHomes(pressed.game_data);
 	return chessShapers.playerGame(pressed, playerId);
 }
 
@@ -103,28 +100,29 @@ async function savedTakebackPress(gameData, playerId) {
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [{ status, declined: true, message } | { status: 409, message } when the request already ended]
  */
-async function declineTakebackGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
-	if (!response) { return; }
-
-	const gameId = response.game_data.game_id;
-	const playerId = chessGuards.playerInGame(req, response.game_data);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-
-	const declined = await ifSaved(() => declineTakeback(gameId), () => savedTakebackDecline(gameId));
-	if (declined.status != 200) { return chessGuards.reply(res, { status: declined.status, message: declined.message }); }
-	emitToGame(gameId, "takeback", { game_id: gameId, player_id: playerId, state: "declined" });
-	return res.json({ status: 200, declined: true, message: declined.message });
-}
+const declineTakebackGame = declineOffer({ decline: declineTakeback, field: "takeback_player_id", event: "takeback", savedMessage: "Takeback declined" });
 
 /**
- * @description A takeback decline that was too slow, read back: saved if the request is gone
- * @param  {[string]} gameId [game id]
- * @return {[object]} declined [the data service's answer as it would have been, null when nothing saved]
+ * @description A friend game's decline handler (a takeback request or a draw offer): the game goes on & the player who asked is told (event).
+ * A decline that was too slow is read back: saved if the request or offer is gone (field empty)
+ * @param  {[object]} offer [{ decline (dataClient's save), field (the asker's id on the game), event (the socket event), savedMessage (the read-back answer's) }]
+ * @return {[function]} handler [(req, res) => { status, declined: true, message } | { status: 409, message } when it already ended]
  */
-async function savedTakebackDecline(gameId) {
-	const latest = await chessGuards.retrieveGame(gameId, true);
-	return latest.game_data && !latest.game_data.takeback_player_id ? { status: 200, declined: true, message: "Takeback declined" } : null;
+function declineOffer({ decline, field, event, savedMessage }) {
+	return async function (req, res) {
+		const game = await chessGuards.loadPlayerGame(req, res, { consistentRead: true, cards: "any" });
+		if (!game) { return; }
+		const { gameData, playerId } = game;
+		const gameId = gameData.game_id;
+
+		const declined = await ifSaved(() => decline(gameId), async () => {
+			const latest = await chessGuards.retrieveGame(gameId, true);
+			return latest.game_data && !latest.game_data[field] ? { status: 200, declined: true, message: savedMessage } : null;
+		});
+		if (declined.status != 200) { return chessGuards.reply(res, refusal(declined)); }
+		emitToGame(gameId, event, { game_id: gameId, player_id: playerId, state: "declined" });
+		return res.json({ status: 200, declined: true, message: declined.message });
+	};
 }
 
 
@@ -137,12 +135,9 @@ async function savedTakebackDecline(gameId) {
  * @return {[object]} response [{ status, game_id, ai, game_board, w_knight, b_knight, w_piece, b_piece, state, winner, reason, message }]
  */
 async function forfeitGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
+	const game = await chessGuards.loadPlayerGame(req, res, { cards: "any" });
+	if (!game) { return; }
+	const { gameData, playerId } = game;
 	if (gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Invite not accepted yet, decline it instead" }); }
 	if (!gameOpen(gameData)) { return res.status(409).json({ status: 409, message: "Game is already over" }); }
 
@@ -161,7 +156,7 @@ async function forfeitOpenGame(gameData, playerId) {
 	const closed = await ifSaved(() => forfeit(gameData.game_id), () => savedForfeit(gameData.game_id));
 	// Already over
 	if (closed.status != 200) { return { status: 500, message: closed.message }; }
-	tellGameOver(gameData, playerId, playerId == gameData.white_player_id ? "b" : "w");
+	tellGameOver(gameData, playerId, otherColor(playerColor(playerId, gameData)));
 	return closed;
 }
 
@@ -184,7 +179,7 @@ async function savedForfeit(gameId) {
  */
 function tellGameOver(gameData, playerId, winner, reason = "forfeit") {
 	emitToGame(gameData.game_id, "game-over", { game_id: gameData.game_id, player_id: playerId, winner, reason });
-	chessGuards.notifyHome(gameData);
+	tellHomes(gameData);
 }
 
 
@@ -202,19 +197,15 @@ function tellGameOver(gameData, playerId, winner, reason = "forfeit") {
  */
 async function drawGame(req, res) {
 	// Consistent: the AI judges the latest board
-	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
-	if (!response) { return; }
-
-	const gameData = response.game_data;
+	const game = await chessGuards.loadPlayerGame(req, res, { consistentRead: true });
+	if (!game) { return; }
+	const { gameData, playerId } = game;
 	const gameId = gameData.game_id;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
 	if (gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Invite not accepted yet" }); }
 	if (!gameOpen(gameData)) { return res.status(409).json({ status: 409, message: "Game is already over" }); }
 
 	const pressed = await ifSaved(() => offerDraw(gameId), () => savedDraw(gameId, playerId));
-	if (pressed.status != 200) { return chessGuards.reply(res, { status: pressed.status, message: pressed.message }); }
+	if (pressed.status != 200) { return chessGuards.reply(res, refusal(pressed)); }
 	// The side to move's flag fell before the accept: the data service closed it on time, both boards & Homes hear game-over
 	if (pressed.timed_out) {
 		tellTimeout(pressed.game_data);
@@ -228,8 +219,7 @@ async function drawGame(req, res) {
 	if (isAiGame(gameData)) { return chessGuards.reply(res, await aiDrawAnswer(gameData)); }
 
 	emitToGame(gameId, "draw-offer", { game_id: gameId, player_id: playerId, state: "offered" });
-	const opponentColor = playerId == gameData.white_player_id ? "b" : "w";
-	return res.json({ status: 200, offered: true, opponent_name: playerName(gameData, opponentColor), message: pressed.message });
+	return res.json({ status: 200, offered: true, opponent_name: playerName(gameData, otherColor(playerColor(playerId, gameData))), message: pressed.message });
 }
 
 /**
@@ -252,10 +242,9 @@ async function savedDraw(gameId, playerId) {
  */
 async function aiDrawAnswer(gameData) {
 	const gameId = gameData.game_id;
-	const aiColor = gameData.white_player_id == "CHESS_AI" ? "w" : "b";
-	const accept = gameData.moves.length < AI_DRAW_FREE_MOVES || await aiAcceptsDraw(gameData.game_board, aiColor);
+	const accept = gameData.moves.length < AI_DRAW_FREE_MOVES || await aiAcceptsDraw(gameData.game_board, aiColor(gameData));
 	const answer = await ifSaved(() => answerAiDraw(gameId, accept), () => savedAiDrawAnswer(gameId, accept));
-	if (answer.status != 200) { return { status: answer.status, message: answer.message }; }
+	if (answer.status != 200) { return refusal(answer); }
 	return accept ? chessShapers.gameResponse(answer) : { status: 200, declined: true, message: "The AI declined the draw" };
 }
 
@@ -277,29 +266,7 @@ async function savedAiDrawAnswer(gameId, accept) {
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [{ status, declined: true, message } | { status: 409, message } when the offer already ended]
  */
-async function declineDrawGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
-	if (!response) { return; }
-
-	const gameId = response.game_data.game_id;
-	const playerId = chessGuards.playerInGame(req, response.game_data);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-
-	const declined = await ifSaved(() => declineDraw(gameId), () => savedDrawDecline(gameId));
-	if (declined.status != 200) { return chessGuards.reply(res, { status: declined.status, message: declined.message }); }
-	emitToGame(gameId, "draw-offer", { game_id: gameId, player_id: playerId, state: "declined" });
-	return res.json({ status: 200, declined: true, message: declined.message });
-}
-
-/**
- * @description A draw decline that was too slow, read back: saved if the offer is gone
- * @param  {[string]} gameId [game id]
- * @return {[object]} declined [the data service's answer as it would have been, null when nothing saved]
- */
-async function savedDrawDecline(gameId) {
-	const latest = await chessGuards.retrieveGame(gameId, true);
-	return latest.game_data && !latest.game_data.draw_offer_player_id ? { status: 200, declined: true, message: "Draw declined" } : null;
-}
+const declineDrawGame = declineOffer({ decline: declineDraw, field: "draw_offer_player_id", event: "draw-offer", savedMessage: "Draw declined" });
 
 
 /* ---------------------------------------------------------------- */
@@ -313,14 +280,10 @@ async function savedDrawDecline(gameId) {
  * | { status, waiting, expires_in, opponent_name, opponent_here (still on the game page) } while waiting]
  */
 async function rematchGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
+	const game = await chessGuards.loadPlayerGame(req, res);
+	if (!game) { return; }
+	const { gameData, playerId } = game;
 	const gameId = gameData.game_id;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
 	if (isAiGame(gameData)) { return res.status(409).json({ status: 409, message: "AI games restart instead" }); }
 	if (gameOpen(gameData) || gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Game isn't over yet" }); }
 
@@ -330,13 +293,12 @@ async function rematchGame(req, res) {
 	if (pressed.status == 409) { return res.status(409).json({ status: 409, message: pressed.message }); }
 	// The first press
 	if (pressed.waiting) {
-		const opponentIsWhite = playerId != gameData.white_player_id;
 		return res.json({
 			status: 200,
 			waiting: true,
 			expires_in: pressed.expires_in,
-			opponent_name: playerName(gameData, opponentIsWhite ? "w" : "b"),
-			opponent_here: isInGameRoom(gameId, opponentIsWhite ? gameData.white_player_id : gameData.black_player_id),
+			opponent_name: playerName(gameData, otherColor(playerColor(playerId, gameData))),
+			opponent_here: isInGameRoom(gameId, opponentId(playerId, gameData)),
 			message: pressed.message
 		});
 	}
@@ -346,9 +308,9 @@ async function rematchGame(req, res) {
 	if (pressed.game_data) {
 		// Both boards load the new game
 		emitToGame(gameId, "rematch", { game_id: gameId, new_game_id: pressed.new_game_id });
-		chessGuards.notifyHome(pressed.game_data);
+		tellHomes(pressed.game_data);
 		// They're both in a friend game now, their sent invites are cancelled
-		for (let i = 0; i < pressed.dropped_invites.length; i++) { chessGuards.notifyHome(pressed.dropped_invites[i]); }
+		for (let i = 0; i < pressed.dropped_invites.length; i++) { tellHomes(pressed.dropped_invites[i]); }
 	}
 	return res.json({ status: 200, new_game_id: pressed.new_game_id, message: "Rematch started" });
 }

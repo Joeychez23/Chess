@@ -2,7 +2,7 @@
  *  index.js  --  chess frontend
  *	AI Bots (#76)
  *	Each AI level is a bot (server/utils/bots.js, sent by GET /api/chess/levels). This picks a game's bot & when it speaks, from the moves.
- *	& the face the 3D board's monitor makes. No DOM & no process.env here, so the tests load it in Node (client/test/pages/bots.test.js). The page side is say.js
+ *	& the face the 3D board's monitor makes. No DOM & no process.env here, so the tests load it in Node (client/test/gameplay/bots.test.js). The page side is say.js
  *
  */
 

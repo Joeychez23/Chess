@@ -8,17 +8,12 @@
 require("../helpers/env.js");
 const { test, beforeEach, afterEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const { settle } = require("../helpers/testKit.js");
 const { startDeadlineWarnings, pollDeadlines, POLL_EVERY } = require("../../utils/notify/deadlines.js");
 
 const START = 1_700_000_000_000;
 const due = (gameId) => ({ game_id: gameId, player_id: "bob", opponent_id: "alice", opponent_name: "Alice", move_deadline: START / 1000 + 3600 });
 
-/**
- * @description Lets the poll's promises settle (setImmediate isn't mocked)
- */
-async function settle() {
-	for (let i = 0; i < 20; i++) { await new Promise((resolve) => setImmediate(resolve)); }
-}
 
 let timer;
 beforeEach(() => { mock.timers.enable({ apis: ["setInterval", "Date"], now: START }); });
@@ -73,8 +68,8 @@ test("a full page of claims asks again until the list is empty", async () => {
 
 test("the poll waits for a page's notifications before it claims the next page", async () => {
 	const pages = [Array.from({ length: 25 }, (_, i) => due(`a${i}`)), [due("b0")]];
-	let claims = 0, release;
-	const held = new Promise((resolve) => { release = resolve; });
+	let claims = 0;
+	const { promise: held, resolve: release } = Promise.withResolvers();
 	const poll = pollDeadlines({
 		claimDueWarnings: async () => { claims++; return { status: 200, games: pages.shift() || [] }; },
 		notify: () => held,

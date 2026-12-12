@@ -10,7 +10,7 @@ const { newGame, legalActions, applyAction, actionKey, playerView, fromView, Ill
 const { legalMoves, inCheck } = require("../../../../cards-engine/rules.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const { register, reset } = require("../../../../cards-engine/cards/index.js");
-const { other, fresh, game, card, placed, passive, curse, active, ofType, at, kingMove, rookMove } = require("../../helpers/framework.js");
+const { other, fresh, onBoard, card, placed, passive, curse, active, ofType, at, kingMove, rookMove } = require("../../helpers/framework.js");
 
 test("a lost turn: ctx.skipTurn makes the player lose their next turns, ticking and refilling as usual", () => {
 	reset();
@@ -39,7 +39,7 @@ test("a lost turn: ctx.skipTurn makes the player lose their next turns, ticking 
 test("a lost turn arriving in check: with a skull it is void and played; with none it is lost and the king can be taken; out of check it is lost for free", () => {
 	reset();
 	const g = (skulls) => {
-		const st = game("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+		const st = onBoard("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
 		st.players.w.moves = [card("r", "t1"), card("r", "t2")];
 		Object.assign(st.players.b, { lostTurns: 1, kingSkulls: skulls });
 		return st;
@@ -67,7 +67,7 @@ test("a lost turn arriving in check: with a skull it is void and played; with no
 test("a two-move turn whose first move gives check: the checked player's skull ends it; with none the second move may take the king", () => {
 	reset();
 	const g = (skulls) => {
-		const st = game("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
+		const st = onBoard("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
 		st.players.w.moves = [card("r", "t1"), card("r", "t2")];
 		st.multi = { player: "w", left: 2, moved: [], differ: false };
 		st.players.b.kingSkulls = skulls;
@@ -94,7 +94,7 @@ test("capturing a king wins at once; a king left in check by a card is taken onl
 		return true;
 	} } });
 	const start = () => {
-		const s = game("4r2k/8/8/8/8/8/8/3QK3 w - - 0 1");
+		const s = onBoard("4r2k/8/8/8/8/8/8/3QK3 w - - 0 1");
 		s.players.w.moves = [card("q", "t1")];
 		s.enchant = [{ id: "e1", key: "t-trap", owner: "b", pieces: [], left: null, data: { square: "e2" } }];
 		return applyAction(s, "w", { type: "move", card: "t1", from: "d1", to: "e2" }).state;
@@ -205,18 +205,18 @@ test("king skulls: only a king move past its own statuses spends one (status cle
 	const kingActs = (st) => legalActions(st, "w").filter((a) => a.card === "king").map((a) => a.to).sort();
 	const freeze = (st) => { st.statuses = { [kingOf(st, "w").id]: [{ s: "frozen", left: 2, by: "b" }] }; return st; };
 	// A FROZEN KING, NOT IN CHECK
-	let s = freeze(game("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+	let s = freeze(onBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
 	assert.equal(s.players.w.kingSkulls, KING_SKULLS);
 	let r = applyAction(s, "w", kingMove(s, "w", "d1"));
 	assert.deepEqual([r.state.players.w.kingSkulls, r.state.statuses], [KING_SKULLS - 1, {}]);
 	assert.deepEqual(ofType(r.events, "king-skull"), [{ type: "king-skull", player: "w", left: KING_SKULLS - 1, why: "status" }]);
 	assert.deepEqual(ofType(r.events, "status-ended").map((e) => e.s), ["frozen"]);
-	s = freeze(game("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+	s = freeze(onBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
 	s.players.w.kingSkulls = 0;
 	assert.deepEqual(kingActs(s), []); // NO SKULL: THE FROZEN KING STAYS
 	assert.throws(() => applyAction(s, "w", { type: "move", card: "king", from: "e1", to: "d1" }), IllegalAction);
 	// IN CHECK (BLACK'S ROOK ON a1), NO STATUS: FREE, WITH SKULLS OR WITH NONE
-	const checked = (skulls) => { const st = game("4k3/8/8/8/8/5B2/8/r3K3 w - - 0 1"); st.players.w.moves = [card("m", "t1")]; st.players.w.kingSkulls = skulls; return st; };
+	const checked = (skulls) => { const st = onBoard("4k3/8/8/8/8/5B2/8/r3K3 w - - 0 1"); st.players.w.moves = [card("m", "t1")]; st.players.w.kingSkulls = skulls; return st; };
 	for (const n of [KING_SKULLS, 0]) {
 		s = checked(n);
 		assert.deepEqual(kingActs(s), ["d2", "e2", "f2"]);
@@ -231,20 +231,20 @@ test("king skulls: only a king move past its own statuses spends one (status cle
 	assert.deepEqual(kingActs(s), []);
 	assert.ok(legalActions(s, "w").some((a) => a.card === "t1" && a.from === "f3" && a.to === "d1"));
 	// A QUIET KING MOVE, NO STATUSES: FREE
-	s = game("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+	s = onBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
 	r = applyAction(s, "w", kingMove(s, "w", "d2"));
 	assert.deepEqual([r.state.players.w.kingSkulls, ofType(r.events, "king-skull")], [KING_SKULLS, []]);
 	// A SHAKEN KING CAPTURING: ONE SKULL
-	s = game("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1");
+	s = onBoard("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1");
 	s.statuses = { [kingOf(s, "w").id]: [{ s: "shaken", left: 2, by: "b" }] };
 	assert.ok(!legalMoves(s, "w").some((m) => m.t === "k" && m.to === "d2")); // THE HOOKS STILL BIND THE KING
 	r = applyAction(s, "w", kingMove(s, "w", "d2"));
 	assert.equal(r.state.players.w.kingSkulls, KING_SKULLS - 1);
 	// THE TWO KINGS NEVER STAND SIDE BY SIDE, SKULL OR NOT
-	s = freeze(game("8/8/8/8/8/3k4/8/4K3 w - - 0 1"));
+	s = freeze(onBoard("8/8/8/8/8/3k4/8/4K3 w - - 0 1"));
 	assert.ok(!kingActs(s).some((to) => ["d2", "e2"].includes(to)) && kingActs(s).length > 0);
 	// A FROZEN KING IN CHECK, NO SKULL, NO ANSWER IN HAND: THE REDRAW, THEN CHECKMATE BY THE CARDS
-	const mate = (skulls) => { const st = freeze(game("4k3/8/8/8/8/8/1r6/4K3 b - - 0 1")); st.players.b.moves = [card("r", "t2")]; st.players.w.kingSkulls = skulls; return st; };
+	const mate = (skulls) => { const st = freeze(onBoard("4k3/8/8/8/8/8/1r6/4K3 b - - 0 1")); st.players.b.moves = [card("r", "t2")]; st.players.w.kingSkulls = skulls; return st; };
 	r = applyAction(mate(0), "b", rookMove(mate(0), "b", "b2", "b1"));
 	assert.deepEqual(r.state.result, { winner: "b", reason: "checkmate" });
 	assert.equal(ofType(r.events, "redraw").length, 1);
@@ -265,7 +265,7 @@ test("a move that takes the enemy king is legal even if the mover's own king sta
 		if (q && q.t !== "k") ctx.capture(o, q.id);
 		return true;
 	} } });
-	const s = game("4r2k/8/8/7B/8/8/8/4K2R w - - 0 1"); // WHITE IN CHECK FROM e8; Bh5-e2 BLOCKS AND DISCOVERS Rh1 ON h8; BLACK'S TRAP TAKES THE BISHOP
+	const s = onBoard("4r2k/8/8/7B/8/8/8/4K2R w - - 0 1"); // WHITE IN CHECK FROM e8; Bh5-e2 BLOCKS AND DISCOVERS Rh1 ON h8; BLACK'S TRAP TAKES THE BISHOP
 	s.players.w.moves = [card("m", "t1")];
 	s.enchant = [{ id: "e1", key: "t-trap", owner: "b", pieces: [], left: null, data: { square: "e2" } }];
 	s.statuses = { [at(s, "h8").id]: [{ s: "frozen", left: 3, by: "w" }] };
@@ -286,7 +286,7 @@ test("a skull spent on a king move is part of the move: its events come after mo
 		ctx.capture(owner, q.id);
 		return true;
 	} } });
-	const s = game("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1"), king = at(s, "e1").id, pawn = at(s, "d2").id;
+	const s = onBoard("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1"), king = at(s, "e1").id, pawn = at(s, "d2").id;
 	s.statuses = { [king]: [{ s: "shaken", left: 2, by: "b" }] };
 	s.effects = [placed("c90", "t-snatch", "b", 0)];
 	const { state, events } = applyAction(s, "w", kingMove(s, "w", "d2"));
@@ -299,7 +299,7 @@ test("a skull spent on a king move is part of the move: its events come after mo
 
 test("the double-move skull is spent only when the two-move turn would go on", () => {
 	reset();
-	const s = game("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
 	Object.assign(s.players.w, { moves: [card("r", "t1")], king: false }); // NO SECOND MOVE: NO OTHER CARD, NO KING CARD
 	s.multi = { player: "w", left: 2, moved: [], differ: true };
 	const r = applyAction(s, "w", { type: "move", card: "t1", from: "a1", to: "a8" });
@@ -309,7 +309,7 @@ test("the double-move skull is spent only when the two-move turn would go on", (
 
 test("a pawn that takes a king while promoting still emits promote, and the taken king's statuses leave the state", () => {
 	reset();
-	const s = game("k7/1P6/8/8/8/8/8/4K3 w - - 0 1"), king = at(s, "a8").id;
+	const s = onBoard("k7/1P6/8/8/8/8/8/4K3 w - - 0 1"), king = at(s, "a8").id;
 	s.players.w.moves = [card("p", "t1")];
 	s.statuses = { [king]: [{ s: "frozen", left: 2, by: "w" }] };
 	const { state, events } = applyAction(s, "w", { type: "move", card: "t1", from: "b7", to: "a8", promotion: "q" });

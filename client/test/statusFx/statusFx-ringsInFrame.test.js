@@ -1,50 +1,17 @@
-// TASK 22 S4: THE ENCHANTMENT RINGS, HEAVY CAVALRY'S WARD & THE TRAPDOOR IN THE STATUS FRAME (three/statusFx/index.js), ON THE SAME STUBBED BOARD AS statusFx.test.js:
-// A RESOLVE HOOK SWAPS three/index.js FOR test/helpers/threeStub.mjs, A PIECE IS A PLAIN three Object3D, A BADGE'S CANVAS RECORDS ITS fillStyle, THE MODULES ARE SPIES (MODULES MAP)
+// THE ENCHANTMENT RINGS, HEAVY CAVALRY'S WARD & THE TRAPDOOR IN THE STATUS FRAME (three/statusFx/index.js), ON THE SAME STUBBED BOARD AS statusFx.test.js
+// (helpers/statusFxFrame.js), A PIECE IS A PLAIN three Object3D, A BADGE'S CANVAS RECORDS ITS fillStyle, THE MODULES ARE SPIES (MODULES MAP)
 const { test, beforeEach, after } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installFrame, boardOf, meshes } = require("../helpers/statusFxFrame.js");
 
-const media = { matches: false, fns: [], addEventListener(type, fn) { media.fns.push(fn); } };
-global.window = { matchMedia: () => media };
-const reduce = (on) => { media.matches = on; media.fns.forEach((fn) => fn({ matches: on })); };
-const fills = []; // EVERY fillStyle A BADGE'S CANVAS WAS GIVEN
-global.document = {
-	createElement: () => ({ width: 0, height: 0, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() {}, getContext: () => new Proxy({}, { get: () => () => {}, set: (o, k, v) => { if (k === "fillStyle") { fills.push(v); } return true; } }) }),
-	body: { append() {} },
-};
-global.setInterval = () => ({});
-global.clearInterval = () => {};
-const STUB = path.join(__dirname, "../helpers/threeStub.mjs");
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && context.parentURL.includes("/three/statusFx/") && specifier === "../index.js"
-		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
-});
-const { Object3D, Group } = require("three");
+const { reduce, fills, board } = installFrame();
 const fx = require("../../src/js/gameplay/three/statusFx/index.js");
 const realTrapdoor = require("../../src/js/gameplay/three/statusFx/trapdoor.js");
 const realSigils = require("../../src/js/gameplay/three/statusFx/sigils.js");
-const board = require(STUB);
-
-const FILES = "abcdefgh", index = (square) => (8 - Number(square[1])) * 8 + FILES.indexOf(square[0]);
 
 // A CARDS VIEW: pieces { e2: "w:p1:p" }, statuses { p1: [{ s, left, by }] }, enchant [{ id, key, owner, pieces, left, data }]
 function cardsView(pieces, statuses = {}, enchant = [], you = "w", result) {
-	const sq = Array(64).fill(null);
-	for (const [square, code] of Object.entries(pieces)) { const [c, id, t] = code.split(":"); sq[index(square)] = { id, c, t }; }
-	return { you, board: { sq }, statuses, enchant, result };
-}
-function meshes(pieces) {
-	const v = { pieces: new Map(), scene: new Group(), anims: new Set() };
-	board.setView(v);
-	for (const square of Object.keys(pieces)) { v.pieces.set(square, mesh()); }
-	return v;
-}
-function mesh() {
-	const m = new Object3D();
-	m.geometry = { boundingBox: { min: { y: 0 }, max: { y: 0.83 } } };
-	return m;
+	return { you, board: boardOf(pieces), statuses, enchant, result };
 }
 
 let calls, dts, seen, burstMs;
@@ -71,7 +38,7 @@ const HS = (pieces, left = 2) => ({ id: "e2", key: "heretical-subjection", owner
 const OF = (piece) => ({ id: "e3", key: "opposing-finality", owner: "w", pieces: [piece], left: null, data: {} });
 const TRAP = (square) => ({ id: "e4", key: "trapdoor", owner: "b", pieces: [], left: null, data: square ? { square } : {} });
 
-// ---- THE RING LIST (T22-3) ----
+// ---- THE RING LIST ----
 
 test("ringList: Heavy Cavalry on its one enchanted knight, Heretical Subjection on each bishop with its turns left, Opposing Finality on its piece", () => {
 	const pieces = { e4: "w:n1:n", f6: "w:n2:n", c1: "w:b1:b", f1: "w:b2:b", d2: "w:q1:q", a7: "b:n9:n" };
@@ -97,7 +64,7 @@ test("ringList: a subjected bishop handed over (still in pieces, now the other c
 	assert.ok(!rings.has("b2"));
 });
 
-// ---- HEAVY CAVALRY'S WARD (T22-2) ----
+// ---- HEAVY CAVALRY'S WARD ----
 
 test("wardIds: the owner's non-king pieces on the enchanted knight's squares, another knight too, never the king or an enemy; the ward follows the knight", () => {
 	const pieces = { e4: "w:n1:n", f6: "w:n2:n", d6: "w:p1:p", c5: "w:k1:k", g3: "w:r1:r", c3: "b:p9:p", e5: "w:p2:p" };
@@ -149,7 +116,7 @@ test("the owner dropping its Trapdoor (the engine's drop) with its own piece, or
 		assert.ok(r.events.some((e) => e.type === "enchant-ended"));
 		assert.equal(fx.springSquare(engine.playerView(st, "b"), engine.playerView(r.state, "b")), null, piece);
 	}
-	// THE OWNER'S OWN KING FROZEN ON ITS OWN TRAP SQUARE (LAST STAND CAN DO IT), THEN THE DROP: STILL NO SNAP (index.js p.c !== e.owner, RE-REVIEW N2)
+	// THE OWNER'S OWN KING FROZEN ON ITS OWN TRAP SQUARE (LAST STAND CAN DO IT), THEN THE DROP: STILL NO SNAP (index.js p.c !== e.owner)
 	const st = engineState({ e1: "w:w1:k", d5: "b:b1:k" }, [{ id: "e90", key: "trapdoor", owner: "b", pieces: [], left: null, data: { square: "d5" } }], "b");
 	st.statuses = { b1: [{ s: "frozen", left: 3, by: "b" }] };
 	st.players.b.spot = [{ id: "c900", key: "trapdoor" }];
@@ -170,7 +137,7 @@ test("the owner's trap dropped in the same sync as the other player's trap sprin
 
 test("no snap when the last view was a finished game (every trap's square shown) & the next is a new game's first view", () => {
 	const was = cardsView({ a2: "b:q9:q" }, {}, [{ ...TRAP("a2"), owner: "w" }], "b", { winner: "w" });
-	const now = cardsView({ a2: "b:p5:p", e1: "w:k1:k" }, { p5: [{ s: "frozen", left: 3, by: "w" }] }, [], "b"); // THE VIEWER'S PIECE, FROZEN, ON THE OLD TRAP'S SQUARE: ONLY THE was.result CHECK STOPS A SNAP (RE-REVIEW N1)
+	const now = cardsView({ a2: "b:p5:p", e1: "w:k1:k" }, { p5: [{ s: "frozen", left: 3, by: "w" }] }, [], "b"); // THE VIEWER'S PIECE, FROZEN, ON THE OLD TRAP'S SQUARE: ONLY THE was.result CHECK STOPS A SNAP
 	assert.equal(fx.springSquare(was, now), null);
 });
 
@@ -243,7 +210,7 @@ test("badges mode: each ring is a badge in its colour, the ward is the Warded ba
 	for (const c of ["#d78c3c", "#a56ee6", "#46c8be", "#e8c04a"]) { assert.ok(fills.includes(c), `${c} in ${fills}`); }
 });
 
-// ---- THE TRAPDOOR (T22-1) ----
+// ---- THE TRAPDOOR ----
 
 test("trap: an open trap only on a trapdoor entry with data.square, on the square (no piece, no mesh), the same in badges mode", () => {
 	const pieces = { e4: "w:n1:n" };

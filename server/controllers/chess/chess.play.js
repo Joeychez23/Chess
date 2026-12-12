@@ -11,15 +11,17 @@
 /* ---------------------------------------------------------------- */
 
 const { Chess } = require("chess.js");
-const { aiMove, analyzePosition, levelList } = require("../../utils/ai.js");
-const { gameOpen, gamePending, isAiGame, playerName } = require("../../utils/plainItems.js");
+const { aiMove, analyzePosition, levelList, logEngineFailure } = require("../../utils/ai.js");
+const { otherColor } = require("../../utils/games.js");
+const { MAX_FEN_LENGTH } = require("../../utils/validate.js");
+const { gameOpen, gamePending, isAiGame, aiColor } = require("../../utils/plainItems.js");
 const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
-const { emitToGame, tellTimeout, playerLag } = require("../../socket.js");
+const { emitToGame, tellTimeout, playerLag, tellHomes } = require("../../socket.js");
 const { armClock } = require("../../utils/clockTimers.js");
 const chessGuards = require("./chess.guards.js");
+const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
-const notifications = require("../../utils/notify/index.js");
 
 // Game id -> the AI move being picked & saved (a promise), so parallel /ai-move requests ask the engine once
 const aiTurns = new Map();
@@ -42,13 +44,9 @@ async function moveGame(req, res) {
 	if (!Array.isArray(move) || move.length != 2) { return res.status(400).json({ status: 400, message: "Invalid piece movement" }); }
 
 	const gameId = req.params.gameId;
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	const game = await chessGuards.loadPlayerGame(req, res);
+	if (!game) { return; }
+	const { gameData, playerId } = game;
 	if (gamePending(gameData)) { return res.status(409).json({ status: 409, message: "Invite not accepted yet" }); }
 	if (!gameOpen(gameData)) { return res.status(409).json({ status: 409, message: "Game is over" }); }
 
@@ -73,13 +71,10 @@ async function moveGame(req, res) {
 	// The opponent's client loads the new board
 	emitToGame(gameId, "move", { game_id: gameId, player_id: playerId });
 	// A friend game's picture on Home
-	if (!isAiGame(saved.game_data)) { chessGuards.notifyHome(saved.game_data); }
+	if (!isAiGame(saved.game_data)) { tellHomes(saved.game_data); }
 	// The other player's turn: push & email when they're away (never awaited). Not when the move ended the game
 	const after = saved.game_data;
-	if (!isAiGame(after) && gameOpen(after)) {
-		const white = after.white_player_id == playerId;
-		void notifications.notify("turn", { toPlayerId: white ? after.black_player_id : after.white_player_id, fromPlayerId: playerId, gameId, opponentName: playerName(after, white ? "w" : "b"), moveDeadline: after.move_deadline });
-	}
+	if (!isAiGame(after) && gameOpen(after)) { chessGuards.notifyTurn(after, playerId, gameId); }
 	return chessGuards.reply(res, chessShapers.gameResponse(saved));
 }
 
@@ -138,27 +133,17 @@ async function recordOpening(response, opening = findOpening(response.game_data.
  */
 async function aiMoveGame(req, res) {
 	const gameId = req.params.gameId;
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	const game = await chessGuards.loadPlayerGame(req, res);
+	if (!game) { return; }
+	const { response, gameData } = game;
 	if (!isAiGame(gameData)) { return res.status(409).json({ status: 409, message: "Friend games have no AI" }); }
 
-	const aiColor = gameData.white_player_id == "CHESS_AI" ? "w" : "b";
 	// Already moved
-	if (new Chess(gameData.game_board).turn() != aiColor) { return chessGuards.reply(res, savedAiMove(response)); }
+	if (new Chess(gameData.game_board).turn() != aiColor(gameData)) { return chessGuards.reply(res, savedAiMove(response)); }
 	if (!gameOpen(gameData)) { return res.status(409).json({ status: 409, message: "Game is over" }); }
 
 	// No AI move in flight for this game: this request picks it, later ones wait on it & get the same answer
-	let turn = aiTurns.get(gameId);
-	if (!turn) {
-		turn = playAiTurn(gameId, gameData).finally(() => aiTurns.delete(gameId));
-		aiTurns.set(gameId, turn);
-	}
-	return chessGuards.reply(res, await turn);
+	return chessGuards.reply(res, await chessGuards.runOnce(aiTurns, gameId, () => playAiTurn(gameId, gameData)));
 }
 
 /**
@@ -175,7 +160,7 @@ async function playAiTurn(gameId, gameData) {
 	// Another request saved the AI's move first (one that read the game before this turn started). Consistent, so the read sees that move
 	if (response.status == 409) {
 		const latest = await chessGuards.retrieveGame(gameId, true);
-		if (!latest.game_data) { return { status: latest.status, message: latest.message }; }
+		if (!latest.game_data) { return refusal(latest); }
 		return savedAiMove(latest);
 	}
 	if (response.status != 200) { return { status: 500, message: response.message }; }
@@ -215,12 +200,9 @@ function savedAiMove(response) {
  */
 async function analysisGame(req, res) {
 	// Consistent: the client asks right after a move
-	const response = await chessGuards.loadMyGame(req, res, { consistentRead: true });
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	if (!chessGuards.playerInGame(req, gameData)) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	const game = await chessGuards.loadPlayerGame(req, res, { consistentRead: true });
+	if (!game) { return; }
+	const { gameData } = game;
 	if (!isAiGame(gameData) && (gameOpen(gameData) || gamePending(gameData))) {
 		return res.status(403).json({ status: 403, message: "No hints in a friend game" });
 	}
@@ -236,8 +218,7 @@ async function analysisGame(req, res) {
 	try {
 		return res.json({ status: 200, game_board: board, ...await running.answer, message: "Analysis" });
 	} catch (err) {
-		// The line must start with this: an alarm matches it (terraform/modules/monitoring)
-		console.log(`STOCKFISH FAILED, NO ANALYSIS: ${err.message}`);
+		logEngineFailure("NO ANALYSIS", err);
 		return res.status(503).json({ status: 503, message: "The engine isn't answering. Try again in a moment" });
 	}
 }
@@ -246,7 +227,6 @@ async function analysisGame(req, res) {
 /* ---------------------------------------------------------------- */
 // Bot Move (POST)
 /* ---------------------------------------------------------------- */
-const MAX_FEN_LENGTH = 100; // THE LONGEST LEGAL FEN IS UNDER 90 CHARACTERS
 
 /**
  * @description Could a position come from a game? chess.js takes ones that can't, & the engines every game shares shouldn't be
@@ -263,7 +243,7 @@ function fromAGame(chess) {
 	const at = (square, type, color) => { const piece = chess.get(square); return piece?.type == type && piece.color == color; };
 	const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
 	if (fields[2] != "-" && ![...fields[2]].every((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2]))) { return false; }
-	const otherSide = [fields[0], fields[1] == "w" ? "b" : "w", "-", "-", "0", "1"].join(" "); // THE SIDE THAT ISN'T MOVING
+	const otherSide = [fields[0], otherColor(fields[1]), "-", "-", "0", "1"].join(" "); // THE SIDE THAT ISN'T MOVING
 	return !new Chess(otherSide).isCheck();
 }
 

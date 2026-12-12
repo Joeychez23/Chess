@@ -3,6 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { readSrc, cutFunction, functionSource } = require("../helpers/source.js");
 const { peekEvent, idleResult } = require("../../src/js/gameplay/replay/peek.js");
 
 const START = { review: false, saidShown: false };
@@ -73,9 +74,8 @@ test("idle title: the result only for a closed game", () => {
 });
 
 test("the replay sends every step, the review's lines and a stop through peekEvent", () => {
-	const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/replay/index.js"), "utf8");
-	const show = src.slice(src.indexOf("function show(i)"));
-	assert.match(show.slice(0, show.indexOf("\n}\n")), /if \(replayPeek\) \{ applyPeek\(\{ kind: "step" \}\); \}/);
+	const src = readSrc("js/gameplay/replay/index.js");
+	assert.match(functionSource(src, "show"), /if \(replayPeek\) \{ applyPeek\(\{ kind: "step" \}\); \}/);
 	assert.match(src, /onPeek: applyPeek,/);
 	assert.match(src, /onIdle: function \(\) \{ applyPeek\(\{ kind: "idle" \}\); \}/);
 	assert.match(src, /const out = peekEvent\(replayPeek, event\);/);
@@ -83,8 +83,8 @@ test("the replay sends every step, the review's lines and a stop through peekEve
 
 /** The replay's own applyPeek & idlePeek, run on a stub sheet: { apply(event), state, calls } */
 function replayPeekOnStubs(state) {
-	const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/replay/index.js"), "utf8");
-	const cut = (name) => { const start = src.indexOf(`function ${name}(`); assert.notEqual(start, -1, `replay has ${name}`); return src.slice(start, src.indexOf("\n}\n", start) + 2); };
+	const src = readSrc("js/gameplay/replay/index.js");
+	const cut = (name) => cutFunction(src, name);
 	const calls = [];
 	const sheet = { setText: (line) => calls.push(["setText", line]), setAct: (act) => calls.push(["setAct", act]), say: (text) => calls.push(["say", text]) };
 	const { reviewPeek } = require("../../src/js/gameplay/review/view.js");
@@ -132,7 +132,7 @@ test("the idle line on a replay: the result and the move, with Review only when 
 });
 
 test("moves that can't be replayed: the result or Moves with no move and no Review button, and no peek state for later steps", () => {
-	const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/replay/index.js"), "utf8");
+	const src = readSrc("js/gameplay/replay/index.js");
 	const start = src.indexOf("export function startReplay(");
 	const failure = src.slice(src.indexOf("} catch (err) {", start), src.indexOf("\n\t}\n", start));
 	assert.match(failure, /peekSheet\(\)\.setText\(reviewPeek\(\{ kind: "idle", result, move: "" \}, t\)\);/);

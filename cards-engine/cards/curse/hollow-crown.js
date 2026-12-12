@@ -6,6 +6,7 @@
 
 const hand = require("../../hand.js");
 const { baseKey } = require("../index.js");
+const { payAndClear } = require("../kit.js");
 
 module.exports = {
 	key: "hollow-crown", kind: "curse", name: "Hollow Crown", rarity: "epic",
@@ -23,10 +24,7 @@ module.exports = {
 	/**
 	 * @description The clear action: both chosen move cards are discarded (discard events, no replacement draw), then the curse leaves through ctx.clearCurse. Uses the turn.
 	 */
-	act(ctx, player, a, src) {
-		for (const id of a.discard) hand.discard(ctx, player, id);
-		ctx.clearCurse(player, src.card);
-	},
+	act: payAndClear,
 	on: {
 		/**
 		 * @description Its own clearing, by any path (its clear action, Cleanse, ...): a lost King card returns (Player.king), unless another Hollow Crown is still held.

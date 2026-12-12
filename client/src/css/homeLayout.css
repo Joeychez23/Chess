@@ -98,9 +98,8 @@
 	min-height: 0; /* home.css GIVES BOXES 190px FROM 900px; A SHORT INVITES BOX STAYS SHORT */
 }
 
-#friends,
 #puzzlesBox {
-	scroll-margin-top: 16px; /* LIKE home.css'S #soloBox, #games...: /#friends LANDS A GAP BELOW THE SITE BAR */
+	scroll-margin-top: 16px; /* LIKE home.css'S #soloBox, #games...: /#puzzlesBox LANDS A GAP BELOW THE SITE BAR */
 }
 
 @media (min-width: 800px) {
@@ -171,8 +170,7 @@
 	}
 }
 
-.aiBody .boardPicture,
-#friendBox .boardPicture {
+.aiBody .boardPicture {
 	max-width: 320px; /* THE CANVAS IS width: 100%; UNCAPPED IT FILLS A WIDE BOX */
 }
 
@@ -225,41 +223,12 @@
 	}
 }
 
-/* PLAY A FRIEND: USERNAME, COLOR & CLOCK IN A ROW; THE RARE SETTINGS BEHIND "MORE SETTINGS" */
-.friendForm {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 8px;
+#puzzleNote:empty {
+	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS */
 }
 
-@media (min-width: 700px) {
-	.friendForm {
-		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
-	}
-}
-
-.friendForm input,
-.friendForm select {
-	width: 100%;
-}
-
-.friendForm .playerResults .btn {
-	width: auto;
-	text-transform: none; /* A USERNAME'S CAPITALS ARE THE PLAYER'S (home.css'S .fieldStack RULE NO LONGER MATCHES THIS FORM) */
-}
-
-#multiNote:empty, #puzzleNote:empty {
-	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS, LIKE #playerSearchNote */
-}
-
-.friendForm .playerResults,
-.friendForm .note,
-.moreSettings,
-.friendActions {
+.friendActions { /* THE GUEST'S PLAY A FRIEND BOX & THE FRIENDS PAGE'S FORM (THE FORM'S OTHER RULES ARE IN friends.css) */
 	grid-column: 1 / -1;
-}
-
-.friendActions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
@@ -267,42 +236,6 @@
 
 .friendActions .btn {
 	flex: 1 1 160px;
-}
-
-.moreSettings summary {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	font-size: 14.5px;
-	font-weight: 600;
-	color: inherit;
-	cursor: pointer;
-	list-style: none;
-}
-
-.moreSettings summary::-webkit-details-marker {
-	display: none;
-}
-
-.moreSettings summary::after { /* A CHEVRON: DOWN CLOSED, UP OPEN */
-	content: "";
-	width: 7px;
-	height: 7px;
-	border-right: 2px solid var(--gold);
-	border-bottom: 2px solid var(--gold);
-	transform: translateY(-2px) rotate(45deg);
-}
-
-.moreSettings[open] summary::after {
-	transform: translateY(2px) rotate(225deg);
-}
-
-.moreSettings .moreGrid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-	gap: 8px;
-	padding-top: 4px;
 }
 
 /* RECENT GAMES: THE COUNT & "ALL RECENT GAMES" UNDER THE LIST */
@@ -315,7 +248,7 @@
 }
 
 
-/* FRIENDS: ONE LINE PER PERSON, THE NAME LINKS TO THEIR PROFILE, ONE MAIN BUTTON */
+/* THE GUEST HOME'S SIGN IN BOX: WHAT AN ACCOUNT ADDS, ONE LINE EACH (guest.html) */
 .railList {
 	display: flex;
 	flex-direction: column;
@@ -342,39 +275,7 @@
 }
 
 .railList .who .spec {
-	pointer-events: none; /* THE NAME'S 44PX TARGET RUNS UNDER THE STATUS LINE: A PRESS THERE STILL OPENS THE PROFILE */
-}
-
-.railList .who a {
-	display: flex;
-	align-self: flex-start;
-	align-items: center;
-	min-height: 44px;
-	margin-block: -13px; /* A 44px TARGET THAT DOESN'T MAKE THE 52px ROW TALLER */
-	color: inherit;
-	text-decoration: none;
-	font-size: 15px;
-	font-weight: 600;
-}
-
-.railList .btn {
-	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
-	padding: 0 14px 3px;
-}
-
-.dot { /* ONLINE: A GOLD DOT; OFFLINE: AN EMPTY RING */
-	display: inline-block;
-	width: 7px;
-	height: 7px;
-	margin-right: 6px;
-	border-radius: 50%;
-	background-color: var(--gold);
-	vertical-align: 1px;
-}
-
-.dot.off {
-	background-color: transparent;
-	border: 1px solid var(--muted);
+	pointer-events: none; /* A PRESS GOES THROUGH THE STATUS LINE (KEPT FROM THE OLD FRIEND LIST, WHOSE NAMES WERE LINKS) */
 }
 
 /* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, DIFFICULTY, LENGTH & THEME, START GAUNTLET & UNLIMITED */

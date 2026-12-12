@@ -1,14 +1,12 @@
 // HOME IN THE PLAYER'S LANGUAGE: THE PAGE STARTS ITS LANGUAGE BEFORE IT WRITES TEXT, TELLS THE ACCOUNT ITS LANGUAGE, & THE SHARED
 // LINES (pages/utils: TIME LEFT, START SETTINGS, RESULT REASONS) READ IN SPANISH THROUGH t & tn. EACH FUNCTION'S SOURCE IS RUN ON A
-// SPANISH i18n (AS homeCards.test.js RUNS ITS BODIES ON STUBS)
+// SPANISH i18n (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody: body, bracedBody, runFunctions } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
-const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const src = (file) => readSrc(`js/pages/${file}`);
 const es = makeI18n({ lang: "es", words: require("../../src/js/i18n/es/home.json") });
 const en = makeI18n({ lang: "en", words: {} });
 
@@ -21,16 +19,15 @@ test("the page starts its language before it writes text", () => {
 
 test("Home tells the account its language once the player's data is in", () => {
 	const home = src("home/index.js");
-	assert.match(home, /syncLanguage\(gameData\.settings\.language, saveLanguage\)/);
-	const save = body(home, "saveLanguage");
+	assert.match(home, /syncLanguage\(gameData\.settings\.language, \(code\) => saveLanguage\(USER_URL, code\)\)/);
 	const calls = [];
-	new Function("code", "request", "USER_URL", save)("es", (url, options) => calls.push([url, options]), "/api/user");
+	runFunctions(readSrc("js/gameplay/validate/index.js"), ["saveUserSetting", "saveLanguage"], { request: (url, options) => calls.push([url, options]) }).saveLanguage("/api/user", "es");
 	assert.equal(calls[0][0], "/api/user/settings/language");
 	assert.equal(calls[0][1].method, "PUT");
 	assert.deepEqual(JSON.parse(calls[0][1].body), { language: "es" });
 });
 
-const timeLeftBody = /function timeLeftText\(deadline, now = Date\.now\(\)\) \{([\s\S]*?)\n\}/.exec(src("utils/timeLeft.js"))[1]; // A DEFAULT WITH () IN IT
+const timeLeftBody = bracedBody(src("utils/timeLeft.js"), "timeLeftText"); // A DEFAULT WITH () IN IT
 const timeLeftText = (i18n, deadline, now) => new Function("deadline", "now", "t", timeLeftBody)(deadline, now, i18n.t);
 
 test("time left reads in Spanish, and in English as before", () => {

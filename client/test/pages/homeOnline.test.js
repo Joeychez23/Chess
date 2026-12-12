@@ -1,14 +1,13 @@
 // PLAY ONLINE ON HOME: FIVE CLOCK BUTTONS SEEK AN OPPONENT ON HOME'S SOCKET ("seek", "cancel-seek", "matched", "seek-ended"), A TIMER COUNTS
-// THE WAIT & A NOTE SAYS WHY A SEARCH ENDED. HOME NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (AS homeTimeControl.test.js DOES)
-// & THE SOCKET MODULE RUNS ON A FAKE io (AS socketLag.test.js DOES)
+// THE WAIT & A NOTE SAYS WHY A SEARCH ENDED. HOME NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (CUT BY test/helpers/source.js)
+// & THE SOCKET MODULE RUNS ON A FAKE io (AS socket/socketFriendGame.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc, functionBody: body } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
-const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const src = (file) => readSrc(`js/${file}`);
 const esWords = require("../../src/js/i18n/es/home.json");
 const es = makeI18n({ lang: "es", words: esWords });
 const en = makeI18n({ lang: "en", words: {} });
@@ -59,7 +58,7 @@ test("Home starts the box and passes it the open friend game", () => {
 });
 
 // THE SOCKET SIDE
-const socketDir = path.join(__dirname, "../../src/js/socket");
+const socketDir = path.join(SRC, "js/socket");
 function loadSocket() {
 	const fake = {
 		connected: true, listeners: {}, sent: [], acks: [], timedAcks: [],

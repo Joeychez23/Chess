@@ -10,6 +10,7 @@
 /* ---------------------------------------------------------------- */
 
 const { Chess } = require("chess.js");
+const { AI_PLAYER_ID } = require("./games.js");
 const { isAiGame, playerName, startParams } = require("./plainItems.js");
 
 const RESULTS = { w: "1-0", b: "0-1", draw: "1/2-1/2" };
@@ -57,7 +58,7 @@ function pgnResult(gameData) {
 function sideName(gameData, color, { aiLevel, player }) {
 	if (!isAiGame(gameData)) { return playerName(gameData, color) || UNKNOWN_NAME; }
 	const playerId = color == "w" ? gameData.white_player_id : gameData.black_player_id;
-	return playerId == "CHESS_AI" ? `Stockfish level ${aiLevel}` : player;
+	return playerId == AI_PLAYER_ID ? `Stockfish level ${aiLevel}` : player;
 }
 
 /* ---------------------------------------------------------------- */

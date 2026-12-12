@@ -10,30 +10,20 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, send, player, named, listen } = testServer;
+const { call, send, logIn, ourOrigin, player, listen } = testServer;
+const { finishedFriendGame } = require("../helpers/games.js");
+const { raceTimeout } = require("../helpers/testKit.js");
 const keys = require("../../../data-service/test/helpers/keys.js");
-const config = require("../../config");
 
 let server;
 before(async () => { server = await testServer.start(); });
 after(() => { testServer.reset(); server.close(); }); // CLOSES THE LAST TEST'S TABS TOO
 beforeEach(() => testServer.reset());
 
-const ourOrigin = () => new URL(config.clientUrl).origin;
-
-/**
- * @description Logs a player in like the login page does (auth.test.js), the cookies has the refresh_token
- */
-function logIn(someone) {
-	return send("POST", "/api/auth/login", {}, { headers: { "Content-Type": "application/json", Origin: ourOrigin() }, body: JSON.stringify({ email: someone.email, password: someone.password }) });
-}
-
 /**
  * @description Resolves with true when the tab was closed within ms, false when it's still open
  */
-function closedWithin(tab, ms) {
-	return Promise.race([tab.closed.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), ms))]);
-}
+const closedWithin = (tab, ms) => raceTimeout(tab.closed.then(() => true), ms, () => false);
 
 describe("handshake origin", () => {
 	test("the game's own page can connect", async () => {
@@ -53,7 +43,7 @@ describe("session end", () => {
 	test("a socket is closed when its access token runs out", async () => {
 		const alice = player("alice");
 		const tab = await listen(alice, undefined, { cookie: `access_token=${keys.sessionToken(alice.user, { expiresIn: 1 })}` });
-		assert.equal(await Promise.race([tab.closed, new Promise((resolve) => setTimeout(() => resolve("open"), 3000))]), "io server disconnect");
+		assert.equal(await raceTimeout(tab.closed, 3000, () => "open"), "io server disconnect");
 	});
 
 	test("logout closes every socket the player has open, not anyone else's", async () => {
@@ -99,20 +89,10 @@ describe("join-game", () => {
 });
 
 describe("a rematch request & the other player", () => {
-	/**
-	 * @description A friend game Bob forfeited: Alice asks for the rematch
-	 */
-	async function finishedGame() {
-		const alice = player("alice");
-		const bob = player("bob");
-		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-		await call("POST", `/api/chess/game/${invite.game_id}/forfeit`, { as: bob });
-		return { alice, bob, gameId: invite.game_id };
-	}
+	// A FRIEND GAME BOB FORFEITED: ALICE ASKS FOR THE REMATCH
 
 	test("the room hears when a player's last tab leaves, and when they come back", async () => {
-		const { alice, bob, gameId } = await finishedGame();
+		const { white: alice, black: bob, gameId } = await finishedFriendGame();
 		const bobsTab = await listen(bob, gameId);
 		const bobsOtherTab = await listen(bob, gameId);
 		const alicesTab = await listen(alice, gameId);
@@ -128,7 +108,7 @@ describe("a rematch request & the other player", () => {
 	});
 
 	test("the press says who it's waiting for and whether they're still here", async () => {
-		const { alice, bob, gameId } = await finishedGame();
+		const { white: alice, black: bob, gameId } = await finishedFriendGame();
 		const bobsTab = await listen(bob, gameId);
 		const alicesTab = await listen(alice, gameId);
 
@@ -144,7 +124,7 @@ describe("a rematch request & the other player", () => {
 	});
 
 	test("cancel: only a player in the game, and the other press then waits", async () => {
-		const { alice, bob, gameId } = await finishedGame();
+		const { white: alice, black: bob, gameId } = await finishedFriendGame();
 		await call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice });
 		const carol = player("carol");
 		assert.equal((await call("POST", `/api/chess/game/${gameId}/rematch/cancel`, { as: carol })).status, 403);

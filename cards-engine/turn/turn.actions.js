@@ -16,23 +16,37 @@ const { activeActions, canPlacePassive, freeDiscards, dropActions, sourceOf, car
 const BUILT_IN = ["move", "active", "passive", "discard", "drop", "choice", "duel"];
 
 /**
+ * @description The turn's action gates for player, in the order turnActions lists them (move, active, passive,
+ * discard, drop): each type's builder, or false when the type is closed. In a two-move turn only moves. In check no
+ * free discard and no passive. The drops come outside a two-move turn, in check too; the free discard and the drops
+ * stay open after Mulligan (multi.mulled). A builder takes only (isLegal): just the actions like that one. multi: a
+ * two-move turn is player's. turnActions and isLegal both read these, so they agree.
+ */
+function actionGates(state, player, blind) {
+	const multi = !!(state.multi && state.multi.player === player);
+	const open = !multi || state.multi.mulled;
+	const checked = inCheck(state, player);
+	const build = {
+		move: (only) => moveActions(state, player, only),
+		active: !multi && ((only) => activeActions(state, player, only)),
+		passive: !multi && !checked && canPlacePassive(state, player) && (() => [{ type: "passive" }]),
+		// The free discard and the drops come before the play, so they are also open before Mulligan's one move
+		discard: !checked && open && (() => freeDiscards(state, player)),
+		drop: open && ((only) => dropActions(state, player, blind, only && only.card)),
+	};
+	return { multi, build };
+}
+
+/**
  * @description The turn's actions for player, ignoring a pending choice; empty when the game is over or it isn't
- * player's turn. In a two-move turn only moves. In check no free discard and no passive. The drops (dropActions) come
- * outside a two-move turn, in check too; the free discard and the drops stay open after Mulligan. Then the cards in
- * play change the list and what they added is checked (applyCardRules), and the barred action is left out.
+ * player's turn: every open gate's actions (actionGates), then the cards in play change the list and what they added
+ * is checked (applyCardRules), and the barred action is left out.
  */
 function turnActions(state, player, blind) {
 	if (state.result || player !== state.board.turn) return [];
-	const actions = [...moveActions(state, player)];
-	const multi = !!(state.multi && state.multi.player === player);
-	const checked = inCheck(state, player);
-	if (!multi) {
-		actions.push(...activeActions(state, player));
-		if (!checked && canPlacePassive(state, player)) actions.push({ type: "passive" });
-	}
-	// The free discard and the drops come before the play, so they are also open before Mulligan's one move
-	if (!checked && (!multi || state.multi.mulled)) actions.push(...freeDiscards(state, player));
-	if (!multi || state.multi.mulled) actions.push(...dropActions(state, player, blind));
+	const { multi, build } = actionGates(state, player, blind);
+	const actions = [];
+	for (const type of Object.keys(build)) if (build[type]) actions.push(...build[type]());
 	return applyCardRules(state, player, actions, multi);
 }
 
@@ -110,4 +124,4 @@ function survivesTrial(state, player, action) {
 	return !inCheck(ctx.state, player);
 }
 
-module.exports = { turnActions, applyCardRules, isRouted };
+module.exports = { actionGates, turnActions, applyCardRules, isRouted };

@@ -4,6 +4,7 @@
  *
  */
 
+const { ofType, idAt, onBareBoard } = require("./cardsKit.js");
 const { newGame, legalActions, applyAction, KING_SKULLS, playerView, playerEvents } = require("../../../cards-engine/index.js");
 const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
 const { legalMoves, inCheck } = require("../../../cards-engine/rules.js");
@@ -22,8 +23,6 @@ register({ key: "t-pass", kind: "active", name: "t-pass", rarity: "common", text
 register({ key: "t-trap", kind: "active", name: "t-trap", rarity: "common", text: "", on: { move: (ctx, owner, ev, src) => ev.to === src.data.square && ev.player !== owner && ctx.capture(owner, ev.piece) } }); // A REMOVAL TRAP (TRAPDOOR BEFORE 10b): A CARD CAPTURE ON THE MOVER'S OWN TURN
 
 let passes = 0;
-const ofType = (events, type) => events.filter((e) => e.type === type);
-const id = (s, sq) => s.board.sq[sqIndex(sq)].id;
 const sqOf = (s, pid) => { const i = s.board.sq.findIndex((p) => p && p.id === pid); return i < 0 ? null : "abcdefgh"[i % 8] + (8 - (i >> 3)); };
 const has = (s, pid, st) => statuses.has(s, pid, st);
 const actives = (s, c = "w") => legalActions(s, c).filter((a) => a.type === "active");
@@ -32,10 +31,8 @@ const captures = (s, c, from, to) => legalMoves(s, c).some((m) => m.from === fro
 /**
  * @description A game on this FEN with empty hands; White holds the active `key` as card c90.
  */
-function game(fen, key) {
-	const s = newGame({ cardGuy: "b", level: 1300, seed: 1 });
-	s.board = fromFen(fen);
-	for (const c of ["w", "b"]) Object.assign(s.players[c], { moves: [], actives: [], passive: null });
+function onBareBoardHolding(fen, key) {
+	const s = onBareBoard(fen);
 	if (key) s.players.w.actives = [{ id: "c90", key }];
 	return s;
 }
@@ -43,22 +40,19 @@ function game(fen, key) {
 /**
  * @description White plays its held card c90 (with target when given); returns { state, events }.
  */
-function play(s, target, card = "c90") {
+function playHeld(s, target, card = "c90") {
 	return applyAction(s, "w", target === undefined ? { type: "active", card } : { type: "active", card, target });
 }
 
 /**
  * @description color spends its turn on a no-op active; returns the new state.
  */
-function pass(s, color) {
+function passTurn(s, color) {
 	const card = { id: "p" + ++passes, key: "t-pass" };
 	s.players[color].actives = [card];
 	return applyAction(s, color, { type: "active", card: card.id }).state;
 }
 
-/**
- * @description color makes a chess move with a fresh move card for the moving piece's type; returns { state, events }.
- */
 /**
  * @description color plays the active `key` (with target when given) from a fresh card; returns { state, events }.
  */
@@ -68,10 +62,13 @@ function cardPlay(s, color, key, target) {
 	return applyAction(s, color, target === undefined ? { type: "active", card: card.id } : { type: "active", card: card.id, target });
 }
 
+/**
+ * @description color makes a chess move with a fresh move card for the moving piece's type; returns { state, events }.
+ */
 function chess(s, color, from, to) {
 	const card = { id: "m" + ++passes, key: "move", piece: hand.cardOf(s.board.sq[sqIndex(from)].t) }; // THE CARD TYPE THAT MOVES THE PIECE ON from
 	s.players[color].moves = [card];
 	return applyAction(s, color, { type: "move", card: card.piece ? card.id : "king", from, to }); // A KING MOVES BY THE KING CARD
 }
 
-module.exports = { newGame, legalActions, applyAction, KING_SKULLS, playerView, playerEvents, fromFen, sqIndex, legalMoves, inCheck, makeCtx, startTurn, statuses, hand, register, reset, ofType, id, sqOf, has, actives, captures, game, play, pass, cardPlay, chess };
+module.exports = { newGame, legalActions, applyAction, KING_SKULLS, playerView, playerEvents, fromFen, sqIndex, legalMoves, inCheck, makeCtx, startTurn, statuses, hand, register, reset, ofType, idAt, sqOf, has, actives, captures, onBareBoardHolding, playHeld, passTurn, cardPlay, chess };

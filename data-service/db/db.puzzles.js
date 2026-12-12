@@ -1,6 +1,6 @@
 /*
  *  db.puzzles.js  --  data service
- *	Chess Move Engine
+ *	Puzzles
  *  Puzzles on puzzle_db: reading one, and picking a random one of a 200 point range for unlimited play (nothing is saved)
  *
  */
@@ -9,12 +9,11 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { randomBytes, randomInt } = require("node:crypto");
+const { randomBytes } = require("node:crypto");
 const dbClient = require("./db.client.js");
-const { bandKey, rangeBands } = require("../utils/puzzleData.js");
+const { bandKey, rangeBands, shuffle, FIRST_KEY } = require("../utils/puzzleData.js");
 
 const PICK_LIMIT = 10; // CANDIDATES READ PER BAND, SO A FEW DAMAGED ONES DON'T EMPTY IT
-const FIRST_KEY = "00000000";
 
 /* ---------------------------------------------------------------- */
 // Read
@@ -46,8 +45,7 @@ async function retrievePuzzle(id) {
  * @return {[object]} response [{ status: 200, puzzle } | { status: 404, message: "No puzzles found" }]
  */
 async function randomPuzzle(min, theme, skip = new Set()) {
-	const bands = rangeBands(min);
-	for (let i = bands.length - 1; i > 0; i--) { const j = randomInt(i + 1); [bands[i], bands[j]] = [bands[j], bands[i]]; }
+	const bands = shuffle(rangeBands(min));
 	for (const band of bands) {
 		// shortcut: only the first PICK_LIMIT ids from each key are tried, page with ExclusiveStartKey if damaged items ever fill a band
 		for (const from of [randomBytes(4).toString("hex"), FIRST_KEY]) { // THEN WRAP AROUND TO THE BAND'S START

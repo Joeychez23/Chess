@@ -8,8 +8,8 @@
  */
 
 // Square index <-> "e4", the engine's own (index 0 is a8)
-const { sqName } = require("../../../../../cards-engine/board.js");
-const { isCard, handCards } = require("./cards.fog.js");
+const { sqName, other } = require("../../../../../cards-engine/board.js");
+const { isCard, handCards } = require("./cards.hand.js");
 const { t } = require("../../i18n/index.js");
 
 // A piece type's name, and a move card type's (m: the Knight / Bishop card)
@@ -83,7 +83,7 @@ function discardLabel(action, view, catalog) {
 	// A move card: the first is remembered, and its pair draws
 	let back = t("new one at turn end");
 	if (held[0].kind === "move") {
-		back = view.players[view.you].kept ? drawBack(held, view) : t("the next one discarded draws 1");
+		back = view.players[view.you].kept ? drawBack(view) : t("the next one discarded draws 1");
 	}
 	const names = action.cards.map((id) => cardName(view, catalog, id) || t("card"));
 	return t("Discard your {names} ({back})", { names: names.join(" & "), back });
@@ -93,25 +93,12 @@ function discardLabel(action, view, catalog) {
  * @description What the second move card of a free discard's pair draws back (the first is remembered,
  * view.players[you].kept): one random card, or none for a bare king. The player's own pieces are in view.board under
  * fog too.
- * A floor was tried and dropped (the draw-back is random again); its label is kept below for reference. It read: "draw 1"
- * with a pawn in the pair (anything), else the lower card's own type, "draw a Rook or better" (two queens: "draw a
- * Queen"; a floor of 3 "draw a Knight / Bishop or better"). When the player had no piece worth more than that floor
- * (nothing better to draw, or nothing worth it: it drops) it named the most valuable card type they could still draw:
- * "draw a Knight / Bishop" with a knight or a bishop left.
- * @param  {[array]} pair [the 2 move cards, as handCards has them]
  * @param  {[object]} view [cards.view]
  * @return {[string]} words
  */
-function drawBack(pair, view) {
+function drawBack(view) {
 	const best = view.board.sq.some((piece) => piece && piece.c === view.you && piece.t !== "k");
 	return best ? t("draw 1") : t("no card back"); // A bare king draws none
-	// THE DRAW-BACK FLOOR'S LABEL, DROPPED BY THE USER 2026-11-22 AFTER A TRIAL: THE DRAW-BACK IS RANDOM AGAIN. KEPT FOR REFERENCE:
-	// const low = pair.reduce((a, b) => (PIECE_VALUE[b.piece] < PIECE_VALUE[a.piece] ? b : a)).piece, floor = PIECE_VALUE[low];
-	// const own = Object.keys(CARD_MOVES).filter((t) => view.board.sq.some((p) => p && p.c === view.you && CARD_MOVES[t].includes(p.t))), best = Math.max(0, ...own.map((t) => PIECE_VALUE[t])); // THE CARD TYPES THE PLAYER CAN DRAW
-	// if (!best) { return "no card back"; } // A BARE KING DRAWS NONE
-	// if (!(floor > 1)) { return "draw 1"; } // A PAWN (OR A CARD THE VIEW DOESN'T NAME): ANYTHING
-	// if (floor >= best) { return `draw a ${own.filter((t) => PIECE_VALUE[t] === best).map((t) => PIECE_NAMES[t]).join(" or ")}`; }
-	// return `draw a ${PIECE_NAMES[low]} or better`; // TWO QUEENS ARE floor >= best: "draw a Queen"
 }
 
 // A curse paid off: by skipping this move, or with the cards it costs
@@ -178,7 +165,7 @@ function pieceAt(board, id) {
 
 // A card's name, from the player's hand or the opponent's cards shown to them; null when neither holds it
 function cardName(view, catalog, id) {
-	const opp = view.you === "w" ? "b" : "w";
+	const opp = other(view.you);
 	const shown = (view.players[opp] && view.players[opp].hand && view.players[opp].hand.shown) || [];
 	const card = [...handCards(view), ...shown].find((known) => known.id === id);
 	if (!card) { return null; }

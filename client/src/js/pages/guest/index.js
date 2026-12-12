@@ -21,8 +21,9 @@ const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES } = require("../../gameplay/puzzle/themes.js"); // THE PUZZLES BOX'S THEME LIST
 const { fillRangeSelect } = require("../../gameplay/puzzle/card.js"); // THE PUZZLES BOX'S DIFFICULTY LIST
-const { validate, newAiGame } = require("../../gameplay/validate/index.js");
-const { startBoxNav, startDropdowns, showCurrentGame, showNewGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn } = require("../utils/index.js");
+const { newAiGame } = require("../../gameplay/validate/index.js");
+const { startBoxNav, startDropdowns, showCurrentGame, showNewGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks, showPageWhenDrawn, fetchOpenGame, markOpenGame } = require("../utils/index.js");
+const { savedGuestGameId, saveGuestGameId } = require("../utils/guestGame.js"); // THE GUEST'S ONE GAME, SHARED WITH THE PLAY PAGE
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js)
 
@@ -87,16 +88,15 @@ function showLoginFailure() {
 // Guest Game
 /* ---------------------------------------------------------------- */
 /**
- * @description A guest has one AI game, its id is in localStorage (guestGameId() in pages/play/index.js). While it's open
+ * @description A guest has one AI game, its id is in localStorage (utils/guestGame.js). While it's open
  * its board & Continue current game go in Play the AI, & Play AI becomes New game
  */
 async function loadGuestGame() {
-	const gameId = savedGameId();
+	const gameId = savedGuestGameId();
 	if (!gameId) { return; } // NO GAME YET
-	const game = await validate(CHESS_URL, gameId, gameId, false, false, false); // GET THE GAME, A GUEST'S PLAYER ID IS THEIR GAME ID
-	if (game?.status != 200 || game.state != "OPEN") { return; } // EXPIRED OR OVER, PLAY AI STARTS A NEW ONE
-	optNewSoloBtn.innerText = t("New game");
-	optNewSoloBtn.classList.replace("btnCream", "btnLine");
+	const game = await fetchOpenGame(CHESS_URL, gameId, gameId); // A GUEST'S PLAYER ID IS THEIR GAME ID
+	if (!game) { return; } // EXPIRED OR OVER, PLAY AI STARTS A NEW ONE
+	markOpenGame(optNewSoloBtn);
 	await showCurrentGame(soloBox, game, "/play"); // ITS BOARD PICTURE IS DRAWN BEFORE THE PAGE SHOWS
 }
 
@@ -112,18 +112,10 @@ async function handleNewGuestGame(e) {
 	e.stopPropagation();
 	startLoading(optNewSoloBtn); // "Loading" & THE FILL, ONE GAME PER PRESS
 	soloNote.innerText = "";
-	const gameId = savedGameId() || undefined; // LEFT OUT: THE SERVER MAKES A NEW ID
+	const gameId = savedGuestGameId() || undefined; // LEFT OUT: THE SERVER MAKES A NEW ID
 	const response = await newAiGame(CHESS_URL, gameId, aiColorSelect.value, aiLevelSelect.value, false, aiFenInput.value); // CREATE OR RESET THE GUEST'S GAME
 	if (response?.status == 400 || response?.status == 429) { stopLoading(); return soloNote.innerText = tm(response.message); } // THE FEN CAN'T BE PLAYED, OR TOO MANY NEW GAMES: THEIR GAME WASN'T RESET
 	if (response?.status != 200) { stopLoading(); return console.log(response); }
-	try { localStorage.setItem("GUEST_GAME_ID", response.game_id); } catch { } // THE SERVER'S ID (A NEW ONE IF THE SAVED ID WAS ANOTHER BROWSER'S). NOT SAVED (PRIVATE MODE) -> THE PLAY PAGE MAKES ITS OWN GAME
+	saveGuestGameId(response.game_id); // THE SERVER'S ID (A NEW ONE IF THE SAVED ID WAS ANOTHER BROWSER'S). NOT SAVED (PRIVATE MODE) -> THE PLAY PAGE MAKES ITS OWN GAME
 	goToPage("/play"); // ONCE THE IMAGES ARE IN
-}
-
-/**
- * @description The guest's game id from localStorage (also their player id)
- * @return {[string]} gameId [null when there's none or storage is blocked]
- */
-function savedGameId() {
-	try { return localStorage.getItem("GUEST_GAME_ID"); } catch { return null; } // STORAGE BLOCKED (PRIVATE MODE)
 }

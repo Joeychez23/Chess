@@ -21,11 +21,10 @@ const KEY_MAX = 200;
 // Server only
 /* ---------------------------------------------------------------- */
 /**
- * @description Refuses (403) a request that carries a player: the routes on another player's row are the chess server's own calls (dataClient.js
- * drops the requester's token), so a player's request can never read or change someone else's switches or devices
+ * @description Refuses (400) a :playerId that isn't a player id. The routes on another player's row are the chess server's own calls (noPlayer
+ * runs first), so a player's request can never read or change someone else's switches or devices
  */
-function serverOnly(req, res, next) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
+function checkPlayerId(req, res, next) {
 	if (!isId(req.params.playerId)) { return refuse(req, res, 400, "Bad player id"); }
 	next();
 }
@@ -108,11 +107,10 @@ async function unsubscribe(req, res) {
  * @param  {[object]} req.body [{ now: epoch seconds }]
  */
 async function claimDue(req, res) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
 	const now = req.body?.now;
 	if (!Number.isInteger(now) || now <= 0) { return refuse(req, res, 400, "Invalid time"); }
 	return res.json(await claimDueWarnings(now));
 }
 
 
-module.exports = { serverOnly, getTarget, savePush, removePush, checkPush, removeGonePush, unsubscribe, claimDue };
+module.exports = { checkPlayerId, getTarget, savePush, removePush, checkPush, removeGonePush, unsubscribe, claimDue };

@@ -1,5 +1,8 @@
 // Owns 3D board pointer and monitor input
-import { view, setLabels, requestRender, squareUnder, pointer, raycaster } from "../index.js";
+import { view, requestRender } from "../three.mount.js";
+import { monitorIdle } from "../three.idle.js";
+import { setLabels } from "../board/board.js";
+import { squareUnder, aimAt } from "./pointer.ray.js";
 import { setRoomSide } from "../camera/index.js";
 import { liftHeld } from "../board/motion.js";
 import { hoverTile } from "./tileHover.js";
@@ -8,14 +11,14 @@ import { MIN_DISTANCE, MAX_DISTANCE, MAX_TILT, BOARD_SIZE, DRAG_PX, DRAG_HOLD_MS
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { MOUSE, TOUCH } from "three";
 import { dismissHint } from "../hint.js";
-import { isTap } from "../monitor/controls.js";
+import { isTap } from "./tap.js";
 import { tapStatuses } from "../statusFx/index.js";
 import { setBody, lampsFor } from "../monitor/body.js";
-import { monitorIdle, monitorInput, glassHit, onBezel, hoverGlass, setCursor, glassDown, glassDrag, glassUp, glassHeld } from "./pointer.monitor.js";
+import { glassHit, onBezel, hoverGlass, setCursor, glassDown, glassDrag, glassUp, glassHeld } from "./pointer.monitor.js";
 import { PROMOTION_DEAD_ZONE, PROMOTION_DEAD_ZONE_TOUCH, cardAt, tableAt, tableCovers, pickCard, togglePile, inPromotionDeadZone, baizePoint }
 	from "./pointer.cards.js";
 
-export { monitorIdle, monitorInput, onMonitorShow, glassWheel as onWheel } from "./pointer.monitor.js";
+export { onMonitorShow, glassWheel as onWheel } from "./pointer.monitor.js";
 export { PROMOTION_DEAD_ZONE, PROMOTION_DEAD_ZONE_TOUCH, inPromotionDeadZone } from "./pointer.cards.js";
 
 // This press dragged a Chess Cards game's piece (releaseTable) or card (releaseCard): its click isn't a tap
@@ -26,6 +29,15 @@ let cardHeld = false;
 // The prompt plaque the mouse last lit (cardTable.buttons.js hoverButton), so a move over the same one draws nothing new
 let plaqueLit = null;
 
+// The mouse may light what is under it: no card or piece is dragged and the camera controls don't have the pointer
+function mayHover() {
+	return !cardHeld && !(view.held && view.held.dragging) && !view.controlsActive;
+}
+
+// This press has moved past the drag threshold, by distance and time since it went down (constants.js isDrag)
+function draggedFromPress(e, touch) {
+	return isDrag(Math.hypot(e.clientX - view.press.x, e.clientY - view.press.y), performance.now() - view.press.time, touch);
+}
 
 // Lights the plaque under the mouse (null: none)
 function hoverPlaque(id) {
@@ -35,15 +47,12 @@ function hoverPlaque(id) {
 }
 
 /**
- * @description The plaques were laid (three/index.js showTableButtons): another list comes up unlit, so the one under
+ * @description The plaques were laid (three.table.js showTableButtons): another list comes up unlit, so the one under
  * a still mouse lights again
  */
 export function rehoverPlaque() {
 	plaqueLit = undefined; // What the table has lit isn't known now
-	// The same rule as onPointerMove's hover
-	if (view.pointerType !== "mouse" || !view.pointerOver || cardHeld || (view.held && view.held.dragging) || view.controlsActive) {
-		return;
-	}
+	if (view.pointerType !== "mouse" || !view.pointerOver || !mayHover()) { return; } // As onPointerMove's hover
 	const at = tableAt({ clientX: view.pointerAt.x, clientY: view.pointerAt.y });
 	hoverPlaque(at && at.kind === "button" ? at.id : null);
 }
@@ -105,17 +114,6 @@ export function createControls(camera, canvas) {
 		}
 	});
 	return controls;
-}
-
-/**
- * @description Drops the glide a drag let go left in the controls, so a scripted camera move (a flip, a reset, a zoom,
- * placeCamera) isn't pushed off by it. No controls: nothing
- */
-export function stopGlide() {
-	if (!view || !view.controls) { return; }
-	// shortcut: private OrbitControls fields (three 0.187), recheck on a three upgrade
-	view.controls._sphericalDelta.set(0, 0, 0);
-	view.controls._panOffset.set(0, 0, 0);
 }
 
 // The controls own the pointer from here. The first camera move also dismisses the controls hint
@@ -186,15 +184,11 @@ export function onPointerDown(e) {
 function followCard(x, y) {
 	cardHeld = "moving";
 	const zoomed = view.table.zoomed();
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
-	view.table.follow(raycaster);
+	view.table.follow(aimAt(x, y));
 	// The pick-up ended a zoom and the camera jumped back: cast again from where it is now, or the card sits off the pointer
 	if (zoomed && !view.table.zoomed()) {
 		view.camera.updateMatrixWorld();
-		raycaster.setFromCamera(pointer, view.camera);
-		view.table.follow(raycaster);
+		view.table.follow(aimAt(x, y));
 	}
 }
 
@@ -206,7 +200,7 @@ export function onPointerMove(e) {
 	glassDrag(e); // A press held on the zoomed glass drags a terminal window, a finger's too
 	// Touch has no hover, a drag is the camera's. A picked piece that only floats (no press down) leaves the mouse its
 	// hover
-	if (e.pointerType === "mouse" && !cardHeld && !(view.held && view.held.dragging) && !view.controlsActive) {
+	if (e.pointerType === "mouse" && mayHover()) {
 		hoverGlass(e);
 		if (!glassHeld()) { hoverCards(e); } // A drag on the glass keeps the cursor hidden over the cards too
 	}
@@ -218,14 +212,13 @@ export function onPointerMove(e) {
 	// Held and moved as a piece is (isDrag), the card follows the pointer: a quick or shaky click stays a click
 	if (cardHeld && view.table && e.pointerType === "mouse"
 		&& (cardHeld === "moving"
-			|| isDrag(Math.hypot(e.clientX - view.press.x, e.clientY - view.press.y), performance.now() - view.press.time, false))) {
+			|| draggedFromPress(e, false))) {
 		followCard(e.clientX, e.clientY);
 	}
 	const held = view.held;
 	if (!held || !held.dragging || view.cameraGesture) { return; }
 	// A mouse waits DRAG_HOLD_MS as in 2D, touch only goes by distance (gameplay/input)
-	if (!held.following
-		&& isDrag(Math.hypot(e.clientX - view.press.x, e.clientY - view.press.y), performance.now() - view.press.time, e.pointerType === "touch")) {
+	if (!held.following && draggedFromPress(e, e.pointerType === "touch")) {
 		held.following = true;
 	}
 	if (held.following) { liftHeld(); }
@@ -256,8 +249,7 @@ function releaseTable(e) {
 	const held = view.held;
 	if (!view.table || !held || !held.dragging) { return; }
 	// A quick flick that stopped moving before DRAG_HOLD_MS ran out: let go past it and away from the press, it's a drag
-	if (!held.following && e.pointerType === "mouse"
-		&& isDrag(Math.hypot(e.clientX - view.press.x, e.clientY - view.press.y), performance.now() - view.press.time, false)) {
+	if (!held.following && e.pointerType === "mouse" && draggedFromPress(e, false)) {
 		held.following = true;
 	}
 	tableDrag = held.following;
@@ -277,11 +269,8 @@ function releaseCard(e) {
 	}
 	// The place is measured at the release, from the camera as it is now: it may have glided since the last move
 	if (cardHeld === "moving" && e && e.type === "pointerup" && view.table) {
-		const rect = view.renderer.domElement.getBoundingClientRect();
-		pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
 		view.camera.updateMatrixWorld();
-		raycaster.setFromCamera(pointer, view.camera);
-		view.table.follow(raycaster);
+		view.table.follow(aimAt(e.clientX, e.clientY));
 	}
 	cardHeld = false;
 	const drop = view.table ? view.table.release() : null;
@@ -483,7 +472,7 @@ export function onKeyDown(e) {
 export function setMonitor(data) {
 	if (!view) { return; }
 	view.monitorData = data;
-	if (view.monitor) { view.monitor.update(monitorInput(data)); }
+	if (view.monitor) { view.monitor.update(data); }
 	setBody(lampsFor(data)); // The lamps on the monitor's body: nothing before the room is up
 }
 

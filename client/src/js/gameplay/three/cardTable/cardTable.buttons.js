@@ -1,9 +1,9 @@
 /* ---- Chess Cards table: the brass plaque buttons (their sizes, brass and engraving, how they are laid, hovered, focused and
 pressed) and the desk the camera shows (createCardTable, index.js) ---- */
 
-import { CanvasTexture, SRGBColorSpace, MeshStandardMaterial, Mesh, Vector3, Plane, Ray, Matrix4, Shape, ExtrudeGeometry } from "three";
+import { CanvasTexture, SRGBColorSpace, MeshStandardMaterial, MeshBasicMaterial, Mesh, Vector3, Plane, Ray, Matrix4, Shape, ExtrudeGeometry } from "three";
 import { CARD_SIZE, CARD_Y, FONT } from "../cardLayout.js";
-import { frameGeometry, LIFT_MS } from "./promotionCards.js";
+import { frameGeometry, LIFT_MS } from "./cardKit.js";
 import { DESK_Y } from "../constants.js";
 import { buttonLayout, BOARD_RECT, DESK_AVOID, PLAQUE_TEXT, PLAQUE_LINE } from "./tableLayout.js";
 
@@ -37,11 +37,11 @@ const PLAQUE_BEVEL = { size: 0.08, thickness: 0.06 };
 // and reads #B18133 in the bake's game render (bake-out/library/game-opening.png). A plaque moves, so it can't be baked: it's lit
 // by the scene's hemisphere and key light as the pieces are (three/index.js), which give a top face about 0.95, so this albedo
 // reads about the same
-export const BRASS_MATERIAL = { color: 0xB58638, roughness: 0.85, metalness: 0 };
+const BRASS_MATERIAL = { color: 0xB58638, roughness: 0.85, metalness: 0 };
 // A hovered plaque's top: this much brighter brass (as a hovered hand card's face goes from CARD_LIGHT to HOVER_LIGHT)
 const PLAQUE_HOVER = 1.35;
 // The keyboard's frame round a plaque: thin, white-gold
-export const PLAQUE_FOCUS = { color: 0xFFF3C4, gap: 0.12, width: 0.12 };
+const PLAQUE_FOCUS = { color: 0xFFF3C4, gap: 0.12, width: 0.12 };
 
 /**
  * @description The part of the desk the camera shows, for the plaques (tableLayout.js buttonLayout's within): where the screen's
@@ -111,6 +111,20 @@ function drawPlaque(canvas, lines) {
  * @returns {object} the part's functions
  */
 export function buttonsPart(table) {
+	/* The brass plaque buttons (table UI doc, "3D buttons on the table"): bevelled bars of the red deck's brass lit by the room,
+	engraved capitals on each plaque's top, brighter when hovered, a white-gold frame round the keyboard's (tableLayout.js
+	buttonLayout). The bevel and sides' material, shared, and the focus frame's */
+	const plaqueBrass = new MeshStandardMaterial(BRASS_MATERIAL);
+	const plaqueFocus = new MeshBasicMaterial({ color: PLAQUE_FOCUS.color });
+	let buttonsKey = "[]";
+	// The last showButtons' list, anchor, cards under and view (a repeat lays nothing out)
+	let buttonsAsked = null;
+	// The view the prompt withinFor (its list and anchor) came up in: kept until another prompt or relayButtons, so the plaques
+	// don't chase the camera
+	let buttonsWithin = null;
+	let withinFor = null;
+	// The last showButtons' arguments
+	let buttonsArgs = null;
 	// The ids and labels of the list laid, so a rebuild of the same list keeps its hover
 	let buttonsLabels = "[]";
 	// The hovered plaque's id (hoverButton), kept over a rebuild of the same list
@@ -137,12 +151,12 @@ export function buttonsPart(table) {
 			depth, bevelEnabled: true, bevelThickness: PLAQUE_BEVEL.thickness, bevelSize: PLAQUE_BEVEL.size, bevelSegments: 2
 		}).translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
 		// ExtrudeGeometry's groups: the top and bottom faces, then the sides and bevel
-		const mesh = new Mesh(geometry, [top, table.plaqueBrass]);
+		const mesh = new Mesh(geometry, [top, plaqueBrass]);
 		// Its centre
 		const y = restOn(p) + PLAQUE_H / 2;
 		mesh.position.set(p.x, y, p.z);
 		mesh.userData.button = p.id;
-		const ring = new Mesh(frameGeometry(p.w + PLAQUE_FOCUS.gap * 2, p.d + PLAQUE_FOCUS.gap * 2, PLAQUE_FOCUS.width), table.plaqueFocus);
+		const ring = new Mesh(frameGeometry(p.w + PLAQUE_FOCUS.gap * 2, p.d + PLAQUE_FOCUS.gap * 2, PLAQUE_FOCUS.width), plaqueFocus);
 		ring.position.y = RING_Y;
 		ring.visible = false;
 		mesh.add(ring);
@@ -179,33 +193,33 @@ export function buttonsPart(table) {
 		}));
 		// A prompt: its list at its anchor
 		const labels = JSON.stringify([list.map((b) => [b.id, b.label]), list.length ? [anchor.x, anchor.z, anchor.side] : null]);
-		table.buttonsArgs = [list, anchor];
+		buttonsArgs = [list, anchor];
 		// A new prompt takes the view as it is now
-		if (labels !== table.withinFor) {
-			table.withinFor = labels;
-			table.buttonsWithin = list.length ? table.inView() : null;
+		if (labels !== withinFor) {
+			withinFor = labels;
+			buttonsWithin = list.length ? table.inView() : null;
 		}
-		const asked = JSON.stringify([list, list.length ? anchor : null, under, table.buttonsWithin]);
+		const asked = JSON.stringify([list, list.length ? anchor : null, under, buttonsWithin]);
 		// The same ask: no search (a blocked desk's takes tens of ms)
-		if (asked === table.buttonsAsked) { return; }
-		table.buttonsAsked = asked;
-		let laid = list.length ? buttonLayout(list, anchor, [BOARD_RECT, ...DESK_AVOID, ...under], table.buttonsWithin) : [];
+		if (asked === buttonsAsked) { return; }
+		buttonsAsked = asked;
+		let laid = list.length ? buttonLayout(list, anchor, [BOARD_RECT, ...DESK_AVOID, ...under], buttonsWithin) : [];
 		// Whatever the camera (deskInView's shortcut, an orbited view), never a plaque off screen
 		const off = table.camera !== null && !laid.blocked && !onScreen(laid);
 		const blocked = Boolean(laid.blocked) || off;
-		const hidden = off || (blocked && Boolean(table.buttonsWithin));
+		const hidden = off || (blocked && Boolean(buttonsWithin));
 		// No clear place in the view: no plaques, and the prompt keeps its 2D buttons
 		if (hidden) { laid = []; }
 		// Keyed by what's laid, not by what was asked, so a card moving elsewhere rebuilds nothing
 		const key = JSON.stringify(laid.map((p) => [p.id, p.lines, p.x, p.z, p.w, p.d])) + (blocked ? " blocked" : "");
-		if (key === table.buttonsKey) { return; }
+		if (key === buttonsKey) { return; }
 		// Warned once a rebuild, not once a call
 		if (blocked) {
 			console.warn(`Chess Cards: no clear place ${off ? "on screen" : "on the desk"} for the buttons by (${anchor.x}, ${anchor.z}); ${hidden ? "the prompt keeps its 2D buttons" : "they cover something"}`);
 		}
 		// Another prompt comes up unfocused, so a held Enter can't press its first plaque
 		const focused = labels === buttonsLabels ? table.buttons.find((b) => b.ring.visible)?.id : undefined;
-		table.buttonsKey = key;
+		buttonsKey = key;
 		freeButtons();
 		// Another list or anchor (or none) comes up unlit, whatever its ids; the same one laid again keeps its hover
 		if (labels !== buttonsLabels) { hoveredButton = null; }
@@ -220,7 +234,16 @@ export function buttonsPart(table) {
 	}
 
 	return {
-		freeButtons,
+		/**
+		 * @description Frees the plaques and their materials and forgets the last prompt (the table's dispose)
+		 */
+		disposeButtons() {
+			freeButtons();
+			buttonsKey = "[]";
+			buttonsAsked = withinFor = buttonsWithin = buttonsArgs = null;
+			plaqueBrass.dispose();
+			plaqueFocus.dispose();
+		},
 		/**
 		 * @description Lays brass plaque buttons on the baize beside a desk point, clear of every card and the board and inside the desk
 		 * the camera showed when this prompt came up (tableLayout.js buttonLayout, inView), or takes them away. When they'd lie as they
@@ -242,8 +265,8 @@ export function buttonsPart(table) {
 		 * @returns {boolean} plaques are up (showButtons)
 		 */
 		relayButtons() {
-			table.withinFor = null;
-			if (table.buttonsArgs) { layButtons(...table.buttonsArgs); }
+			withinFor = null;
+			if (buttonsArgs) { layButtons(...buttonsArgs); }
 			return table.buttons.length > 0;
 		},
 		/**

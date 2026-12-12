@@ -28,7 +28,7 @@ variable "port" {
   default = 8090 # DATA_SERVICE_PORT
 }
 variable "table_arns" {
-  type = list(string) # chess_db & user_db, THE ROLE & THE ENDPOINT ARE LIMITED TO THEM
+  type = list(string) # chess_db, user_db, report_db & puzzle_db, THE ROLE & THE ENDPOINT ARE LIMITED TO THEM
 }
 variable "maintenance" {
   type    = bool
@@ -36,12 +36,12 @@ variable "maintenance" {
 }
 
 variable "username_index_arn" {
-  description = "The username-search index, the only thing the data service can Query"
+  description = "The username-search index (player search), Queried by the data service"
   type        = string
 }
 
 variable "rating_index_arn" {
-  description = "The rating-board index (the leaderboard), the other thing the data service can Query"
+  description = "The rating-board index (the leaderboard), also Queried by the data service"
   type        = string
 }
 

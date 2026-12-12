@@ -12,9 +12,11 @@
 
 const { checkStartFen } = require("../../utils/validate.js");
 const { checkUsername } = require("../../utils/username.js");
-const { gameOpen, gamePending, inviterId, playerName } = require("../../utils/plainItems.js");
+const { gameOpen, gamePending, inviterId } = require("../../utils/plainItems.js");
 const { ifSaved, invite, challenge, retrieveChallenge, join, accept, decline, findUsername } = require("../../dataClient.js");
 const chessGuards = require("./chess.guards.js");
+const { tellHomes } = require("../../socket.js");
+const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
 const notifications = require("../../utils/notify/index.js");
@@ -53,31 +55,16 @@ async function inviteGame(req, res) {
 	if (theirInvite) { return res.status(409).json({ status: 409, game_id: theirInvite.game_id, message: "They already invited you" }); }
 
 	// One friend game at a time: a new invite forfeits the open one
-	const current = chessShapers.openGame(mine, false);
-	if (current && !replace_current) {
-		return res.status(409).json({ status: 409, game_id: current.game_id, open: true, message: "Friend game already open" });
-	}
-	if (current) { await chessOffers.forfeitOpenGame(current, challengerId); }
-	// One sent invite at a time
-	if (mine.user_data?.sent_invite) { await dropInvite(mine.user_data.sent_invite.game_id); }
+	if (!(await freeFriendSlot(res, mine, replace_current, challengerId))) { return; }
 
 	// The data service makes the id, the game is PENDING until they accept. Random is drawn now, the invite says "You play black (Random)"
-	const params = chessShapers.readStartParams(req.body, position.fen);
-	const response = await invite({
-		opponent_id: opponentId,
-		color: params.color,
-		start_fen: params.fen,
-		takebacks: params.takebacks,
-		days_per_move: params.days_per_move,
-		spectators: params.spectators,
-		time_control: params.time_control,
-	});
+	const response = await invite({ opponent_id: opponentId, ...startDetails(chessShapers.readStartParams(req.body, position.fen)) });
 	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
 
 	// Their Home shows the invite
-	chessGuards.notifyHome(response.game_data);
+	tellHomes(response.game_data);
 	// Push & email when they're away (never awaited)
-	void notifications.notify("invite", { toPlayerId: opponentId, fromPlayerId: challengerId, gameId: response.game_data.game_id, opponentName: nameOf(response.game_data, challengerId) });
+	void notifications.notify("invite", { toPlayerId: opponentId, fromPlayerId: challengerId, gameId: response.game_data.game_id, opponentName: chessGuards.nameOf(response.game_data, challengerId) });
 	return res.json({
 		status: response.status,
 		game_id: response.game_data.game_id,
@@ -106,7 +93,51 @@ async function dropInvite(gameId) {
 	// Already answered
 	if (!response.game_data || !gamePending(response.game_data)) { return; }
 	const deleted = await decline(gameId);
-	if (deleted.status == 200) { chessGuards.notifyHome(response.game_data); }
+	if (deleted.status == 200) { tellHomes(response.game_data); }
+}
+
+/**
+ * @description One friend game at a time, one sent invite at a time: with a friend game open, 409 unless replaceCurrent, which forfeits it.
+ * The player's sent invite is dropped (a new invite or link replaces it)
+ * @param  {[object]} res [answered when the slot isn't free]
+ * @param  {[object]} mine [the requester's myGames read]
+ * @param  {[boolean]} replaceCurrent [true = forfeit the open friend game]
+ * @param  {[string]} playerId [the requester]
+ * @return {[boolean]} free [false once it has answered]
+ */
+async function freeFriendSlot(res, mine, replaceCurrent, playerId) {
+	const current = chessShapers.openGame(mine, false);
+	if (current && !replaceCurrent) {
+		alreadyOpen(res, current.game_id);
+		return false;
+	}
+	if (current) { await chessOffers.forfeitOpenGame(current, playerId); }
+	if (mine.user_data?.sent_invite) { await dropInvite(mine.user_data.sent_invite.game_id); }
+	return true;
+}
+
+/**
+ * @description Answers 409: the requester has a friend game open (Home offers to replace it)
+ * @param  {[string]} gameId [the open game's id]
+ */
+function alreadyOpen(res, gameId) {
+	return res.status(409).json({ status: 409, game_id: gameId, open: true, message: "Friend game already open" });
+}
+
+/**
+ * @description What an invite or a challenge link starts with, from readStartParams
+ * @param  {[object]} params [{ color, fen, takebacks, days_per_move, spectators, time_control }]
+ * @return {[object]} details [the data service's invite & challenge body]
+ */
+function startDetails(params) {
+	return {
+		color: params.color,
+		start_fen: params.fen,
+		takebacks: params.takebacks,
+		days_per_move: params.days_per_move,
+		spectators: params.spectators,
+		time_control: params.time_control,
+	};
 }
 
 
@@ -129,27 +160,13 @@ async function challengeGame(req, res) {
 
 	// One friend game at a time: a new link forfeits the open one
 	const mine = await chessGuards.myGames();
-	const current = chessShapers.openGame(mine, false);
-	if (current && !req.body?.replace_current) {
-		return res.status(409).json({ status: 409, game_id: current.game_id, open: true, message: "Friend game already open" });
-	}
-	if (current) { await chessOffers.forfeitOpenGame(current, chessGuards.userPlayerId(req.user)); }
-	// One sent invite at a time
-	if (mine.user_data?.sent_invite) { await dropInvite(mine.user_data.sent_invite.game_id); }
+	if (!(await freeFriendSlot(res, mine, req.body?.replace_current, chessGuards.userPlayerId(req.user)))) { return; }
 
-	const params = chessShapers.readStartParams(req.body, position.fen);
-	const response = await challenge({
-		color: params.color,
-		start_fen: params.fen,
-		takebacks: params.takebacks,
-		days_per_move: params.days_per_move,
-		spectators: params.spectators,
-		time_control: params.time_control,
-	});
-	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
+	const response = await challenge(startDetails(chessShapers.readStartParams(req.body, position.fen)));
+	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
 
 	// The challenger's other tabs show the link
-	chessGuards.notifyHome(response.game_data);
+	tellHomes(response.game_data);
 	return res.json({ status: response.status, game_id: response.game_data.game_id, state: "PENDING", message: response.message });
 }
 
@@ -173,23 +190,28 @@ async function getChallenge(req, res) {
 async function joinGame(req, res) {
 	const gameId = req.params.gameId;
 	const joined = await ifSaved(() => join(gameId, req.body?.replace_current), () => savedOpenedGame(gameId));
-	if (joined.status == 409 && joined.game_id) {
-		return res.status(409).json({ status: 409, game_id: joined.game_id, open: true, message: "Friend game already open" });
+	if (joined.status == 409 && joined.game_id) { return alreadyOpen(res, joined.game_id); }
+	// The creator's Home shows the game, & when the creator plays first they're told
+	return tellOpened(res, joined, chessGuards.userPlayerId(req.user), joined.game_data, gameId);
+}
+
+/**
+ * @description The ending a join & an accept share once the game is open: a friend game it forfeited ends on both boards, the requester's dropped
+ * invites leave Home, the other player's Home shows the game & the side to move is told it's their turn (push & email when away, never awaited)
+ * @param  {[object]} res
+ * @param  {[object]} answer [the join's or accept's answer: { status, game_data, forfeited, dropped_invites, message }]
+ * @param  {[string]} playerId [the requester]
+ * @param  {[object]} homeGame [the game item the other player's Home is told about]
+ * @param  {[string]} gameId [game id]
+ */
+function tellOpened(res, answer, playerId, homeGame, gameId) {
+	if (answer.forfeited) { chessOffers.tellGameOver(answer.forfeited, playerId, answer.forfeited.winner); }
+	for (let i = 0; i < (answer.dropped_invites || []).length; i++) { tellHomes(answer.dropped_invites[i]); }
+	if (answer.status == 200) {
+		tellHomes(homeGame);
+		chessGuards.notifyTurn(answer.game_data, playerId, gameId);
 	}
-	// Joining forfeited the open one
-	if (joined.forfeited) { chessOffers.tellGameOver(joined.forfeited, chessGuards.userPlayerId(req.user), joined.forfeited.winner); }
-	// Their sent invite was cancelled
-	for (let i = 0; i < (joined.dropped_invites || []).length; i++) { chessGuards.notifyHome(joined.dropped_invites[i]); }
-	// The creator's Home shows the game
-	if (joined.status == 200) { chessGuards.notifyHome(joined.game_data); }
-	// The creator plays first: push & email when they're away (never awaited), as an accepted invite does
-	const opened = joined.game_data;
-	const playerId = chessGuards.userPlayerId(req.user);
-	const creator = opened && (opened.white_player_id == playerId ? opened.black_player_id : opened.white_player_id);
-	if (joined.status == 200 && creator && opened.game_board?.split(" ")[1] == (opened.white_player_id == creator ? "w" : "b")) {
-		void notifications.notify("turn", { toPlayerId: creator, fromPlayerId: playerId, gameId, opponentName: nameOf(opened, playerId), moveDeadline: opened.move_deadline });
-	}
-	return chessGuards.reply(res, chessShapers.gameResponse(joined));
+	return chessGuards.reply(res, chessShapers.gameResponse(answer));
 }
 
 /**
@@ -232,37 +254,14 @@ async function acceptGame(req, res) {
 	// then saves the forfeit, drops their sent invite & accepts
 	const gameId = gameData.game_id;
 	const accepted = await ifSaved(() => accept(gameId, replace_current), () => savedOpenedGame(gameId));
-	if (accepted.status == 409 && accepted.game_id) {
-		return res.status(409).json({ status: 409, game_id: accepted.game_id, open: true, message: "Friend game already open" });
-	}
+	if (accepted.status == 409 && accepted.game_id) { return alreadyOpen(res, accepted.game_id); }
 	// The inviter started another friend game since (a rematch, or they accepted one)
 	if (accepted.message == "They're in another game now") {
 		await dropInvite(gameId);
 		return res.status(409).json({ status: 409, message: "They're in another game now" });
 	}
-	// Accepting forfeited the open one
-	if (accepted.forfeited) { chessOffers.tellGameOver(accepted.forfeited, playerId, accepted.forfeited.winner); }
-	// Their sent invite was cancelled
-	for (let i = 0; i < (accepted.dropped_invites || []).length; i++) { chessGuards.notifyHome(accepted.dropped_invites[i]); }
-	// The inviter's Home shows the game
-	if (accepted.status == 200) { chessGuards.notifyHome(gameData); }
-	// The inviter plays first: push & email when they're away (never awaited)
-	const opened = accepted.game_data;
-	const inviter = inviterId(gameData);
-	if (accepted.status == 200 && opened?.game_board?.split(" ")[1] == (opened.white_player_id == inviter ? "w" : "b")) {
-		void notifications.notify("turn", { toPlayerId: inviter, fromPlayerId: playerId, gameId, opponentName: nameOf(opened, playerId), moveDeadline: opened.move_deadline });
-	}
-	return chessGuards.reply(res, chessShapers.gameResponse(accepted));
-}
-
-/**
- * @description The name a player has in a friend game, what the other player's notification calls them
- * @param  {[object]} gameData [friend game]
- * @param  {[string]} playerId [white or black]
- * @return {[string]} name [null when the game has none]
- */
-function nameOf(gameData, playerId) {
-	return playerName(gameData, gameData.white_player_id == playerId ? "w" : "b");
+	// The inviter's Home shows the game, & when the inviter plays first they're told
+	return tellOpened(res, accepted, playerId, gameData, gameId);
 }
 
 
@@ -286,7 +285,7 @@ async function declineGame(req, res) {
 
 	const deleted = await decline(gameData.game_id);
 	// The other player's Home drops it
-	if (deleted.status == 200) { chessGuards.notifyHome(gameData); }
+	if (deleted.status == 200) { tellHomes(gameData); }
 	const status = chessGuards.httpStatus(deleted);
 	return res.status(status).json({ status, game_id: gameData.game_id, message: deleted.message });
 }

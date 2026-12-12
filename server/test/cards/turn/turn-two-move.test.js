@@ -9,20 +9,11 @@ const assert = require("node:assert/strict");
 const { legalActions, applyAction, actionKey, KING_SKULLS } = require("../../../../cards-engine/index.js");
 const { sqIndex } = require("../../../../cards-engine/board.js");
 const { legalMoves, inCheck } = require("../../../../cards-engine/rules.js");
-const { register, reset } = require("../../../../cards-engine/cards/index.js");
-const { fresh, game, card, first, play, types, pass } = require("../../helpers/turn.js");
-
-reset(); // THE ENGINE ENTRY REGISTERS EVERY CARD: THESE TESTS DRAW FROM ONLY THE CARDS THEY REGISTER
-
-// TEST-ONLY CARDS: AN ACTIVE (PLAYABLE ONLY WHILE activeOn; ITS PLAY RUNS onPlay, ELSE DOES NOTHING) AND A PASSIVE
-let activeOn = false, onPlay = null;
-register({ key: "test-active", kind: "active", name: "Test Active", rarity: "common", text: "", targets: () => (activeOn ? [null] : []), play: (ctx, player, target) => onPlay && onPlay(ctx, player, target) });
-register({ key: "test-passive", kind: "passive", name: "Test Passive", rarity: "common", text: "" });
+const { withUnregisteredCard } = require("../../helpers/cardsKit.js");
+const { fresh, onBoard, card, withActive, first, playFirst, types, placeTestPassive } = require("../../helpers/turn.js");
 
 test("an active that sets state.multi starts a two-move turn", () => {
-	activeOn = true;
-	onPlay = (ctx, player) => { ctx.state.multi = { player, left: 2, moved: [], differ: true }; }; // SHAPED LIKE DOUBLE TIME
-	try {
+	withActive(() => {
 		const s = fresh(), active = { type: "active", card: s.players.w.actives[0].id };
 		s.players.w.moves = [card("m", "t1"), card("m", "t2")];
 		let r = applyAction(s, "w", active);
@@ -55,7 +46,7 @@ test("an active that sets state.multi starts a two-move turn", () => {
 		r = applyAction(u, "w", { type: "active", card: u.players.w.actives[0].id });
 		assert.equal(r.state.board.turn, "b");
 		assert.equal(r.state.multi, null);
-	} finally { activeOn = false; onPlay = null; }
+	}, (ctx, player) => { ctx.state.multi = { player, left: 2, moved: [], differ: true }; }); // SHAPED LIKE DOUBLE TIME
 });
 
 test("two-move turns: history holds only end-of-turn positions, half counts each move, full once per Black turn", () => {
@@ -81,7 +72,7 @@ test("two-move turns: history holds only end-of-turn positions, half counts each
 
 test("a barred second move ends a two-move turn instead of locking it", () => {
 	// KING h1 BOXED (g1 COVERED BY Ba7 ONCE THE KNIGHT LEAVES), THE ONLY SECOND MOVE IS a3-a4
-	const s = game("4k3/b7/8/8/8/P5BB/6PP/6NK w - - 0 1");
+	const s = onBoard("4k3/b7/8/8/8/P5BB/6PP/6NK w - - 0 1");
 	s.players.w.moves = [card("m", "t1"), card("p", "t2")];
 	s.multi = { player: "w", left: 2, moved: [], differ: true };
 	const second = { type: "move", card: "t2", from: "a3", to: "a4" };
@@ -94,19 +85,18 @@ test("a barred second move ends a two-move turn instead of locking it", () => {
 });
 
 test("a chess stalemate with a card action left still ends by the fifty-move rule", () => {
-	activeOn = true;
-	try {
-		const s = game("k7/8/8/8/8/8/8/2Q1K3 w - - 99 80");
+	withActive(() => {
+		const s = onBoard("k7/8/8/8/8/8/8/2Q1K3 w - - 99 80");
 		s.players.w.moves = [card("q", "t1")];
 		const { state } = applyAction(s, "w", { type: "move", card: "t1", from: "c1", to: "c7" });
 		assert.equal(legalMoves(state, "b").length, 0); // NO CHESS MOVE, BUT THE ACTIVE IS PLAYABLE
 		assert.equal(state.board.half, 100);
 		assert.deepEqual(state.result, { winner: null, reason: "fifty" });
-	} finally { activeOn = false; }
+	});
 });
 
 test("promotion with a Pawn card: all four pieces offered, the card spent, a promote event", () => {
-	const s = game("4k2r/P7/8/8/8/8/8/4K3 w - - 0 1"), pawn = s.board.sq[sqIndex("a7")].id;
+	const s = onBoard("4k2r/P7/8/8/8/8/8/4K3 w - - 0 1"), pawn = s.board.sq[sqIndex("a7")].id;
 	s.players.w.moves = [card("p", "t1")];
 	const promos = legalActions(s, "w").filter((a) => a.type === "move" && a.card === "t1");
 	assert.deepEqual(promos.map((a) => a.from + a.to + a.promotion).sort(), ["a7a8b", "a7a8n", "a7a8q", "a7a8r"]);
@@ -117,7 +107,7 @@ test("promotion with a Pawn card: all four pieces offered, the card spent, a pro
 });
 
 test("en passant with a Pawn card", () => {
-	const s = game("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"), victim = s.board.sq[sqIndex("d5")].id;
+	const s = onBoard("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"), victim = s.board.sq[sqIndex("d5")].id;
 	s.players.w.moves = [card("p", "t1")];
 	const { state, events } = applyAction(s, "w", { type: "move", card: "t1", from: "e5", to: "d6" });
 	assert.equal(state.board.sq[sqIndex("d5")], null);
@@ -127,7 +117,7 @@ test("en passant with a Pawn card", () => {
 });
 
 test("a draw by threefold repetition through applyAction", () => {
-	let s = game("r3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+	let s = onBoard("r3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
 	const shuffle = [["w", "e1", "d1"], ["b", "e8", "d8"], ["w", "d1", "e1"], ["b", "d8", "e8"]];
 	for (let i = 0; i < 8; i++) {
 		assert.equal(s.result, null);
@@ -138,7 +128,7 @@ test("a draw by threefold repetition through applyAction", () => {
 });
 
 test("a draw by the fifty-move rule through applyAction", () => {
-	const s = game("4k3/8/8/8/8/8/8/R3K3 w - - 99 80");
+	const s = onBoard("4k3/8/8/8/8/8/8/R3K3 w - - 99 80");
 	s.players.w.moves = [card("r", "t1")];
 	const { state, events } = applyAction(s, "w", { type: "move", card: "t1", from: "a1", to: "a2" });
 	assert.deepEqual(state.result, { winner: null, reason: "fifty" });
@@ -146,22 +136,20 @@ test("a draw by the fifty-move rule through applyAction", () => {
 });
 
 test("statuses tick at the end of the owner's turn", () => {
-	activeOn = true;
 	let pawn;
-	onPlay = (ctx) => { pawn = ctx.state.board.sq[sqIndex("e7")].id; ctx.giveStatus(pawn, "shaken", 1); };
-	try {
+	withActive(() => {
 		const s = fresh();
 		let r = applyAction(s, "w", { type: "active", card: s.players.w.actives[0].id }); // GIVEN ON WHITE'S TURN TO A BLACK PIECE
 		assert.deepEqual(r.state.statuses[pawn], [{ s: "shaken", left: 1, by: "w" }]); // WHITE'S END OF TURN DOESN'T TICK IT
 		r = applyAction(r.state, "b", first(r.state, "b", "move"));
 		assert.equal(r.state.statuses[pawn], undefined); // GONE WHEN BLACK'S NEXT TURN ENDS
 		assert.ok(r.events.some((e) => e.type === "status-ended" && e.piece === pawn));
-	} finally { activeOn = false; onPlay = null; }
+	}, (ctx) => { pawn = ctx.state.board.sq[sqIndex("e7")].id; ctx.giveStatus(pawn, "shaken", 1); });
 });
 
 test("a two-move turn ends when its first move gives check", () => {
 	// BLACK NOT IN CHECK BEFOREHAND; WITH differ: false THE SAME ROOK COULD OTHERWISE TAKE e8
-	const s = game("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
+	const s = onBoard("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
 	s.players.w.moves = [card("r", "t1"), card("r", "t2")];
 	s.multi = { player: "w", left: 2, moved: [], differ: false };
 	assert.equal(inCheck(s, "b"), false);
@@ -176,7 +164,7 @@ test("a two-move turn ends when its first move gives check", () => {
 	assert.equal(state.board.sq.filter((p) => p && p.t === "k").length, 2);
 	assert.ok(legalActions(state, "b").length > 0);
 	// NO CHECK ON THE FIRST MOVE: THE SECOND STILL COMES
-	const t = game("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
+	const t = onBoard("4k3/8/8/8/8/8/8/R2Q1K2 w - - 0 1");
 	t.players.w.moves = [card("r", "t1"), card("q", "t2")];
 	t.multi = { player: "w", left: 2, moved: [], differ: true };
 	const r = applyAction(t, "w", { type: "move", card: "t1", from: "a1", to: "a2" });
@@ -186,11 +174,10 @@ test("a two-move turn ends when its first move gives check", () => {
 
 test("seeded playouts with a two-move active never leave a side without its king", () => {
 	// PLAY THE TWO-MOVE ACTIVE WHENEVER IT'S HELD, ELSE PREFER CAPTURES (A KING CAPTURE INCLUDED), NEVER DISCARD UNLESS FORCED
-	activeOn = true;
-	let twoMove = 0;
-	try {
+	let twoMove = 0, differ;
+	withActive(() => {
 		for (let seed = 1; seed <= 300; seed++) {
-			onPlay = (ctx, player) => { ctx.state.multi = { player, left: 2, moved: [], differ: seed % 2 === 0 }; };
+			differ = seed % 2 === 0;
 			let s = fresh(seed), x = seed;
 			const rand = (n) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % n; }; // 32-BIT LCG, HIGH BITS
 			const prefer = (acts, keep) => (acts.some(keep) ? acts.filter(keep) : acts);
@@ -203,13 +190,13 @@ test("seeded playouts with a two-move active never leave a side without its king
 				for (const k of ["w", "b"]) if (!s.board.sq.some((p) => p && p.c === k && p.t === "k")) assert.equal(s.result && s.result.reason, "king", `seed ${seed} ply ${ply}: ${k} has no king and the game didn't end by "king"`); // BY RULING (05:16): WITH NO SKULLS A TWO-MOVE TURN MAY TAKE A KING
 			}
 		}
-	} finally { activeOn = false; onPlay = null; }
+	}, (ctx, player) => { ctx.state.multi = { player, left: 2, moved: [], differ }; });
 	assert.ok(twoMove > 1000, String(twoMove));
 });
 
 test("an early end after a double pawn push keeps the en passant square for the opponent", () => {
 	// e2-e4 BESIDE THE d4 PAWN; NO SECOND MOVE (g2/h2 BLOCKED, e4 ALREADY MOVED, KING BOXED)
-	const s = game("4k3/8/8/8/3p4/6BB/4P1PP/6NK w - - 0 1");
+	const s = onBoard("4k3/8/8/8/3p4/6BB/4P1PP/6NK w - - 0 1");
 	s.players.w.moves = [card("p", "t1"), card("p", "t2")];
 	s.players.b.moves = [card("p", "t3")];
 	s.multi = { player: "w", left: 2, moved: [], differ: true };
@@ -225,12 +212,12 @@ test("an early end after a double pawn push keeps the en passant square for the 
 
 test("a turn without a move adds 1 to half and records no position", () => {
 	const s = fresh();
-	const r = pass(s, "w");
+	const r = placeTestPassive(s, "w");
 	assert.equal(r.board.half, 1);
 	assert.equal(r.board.history.length, 1); // REPETITION COUNTS POSITIONS REACHED BY MOVES ONLY
 	assert.equal(r.board.ep, null);
 	// THE FIFTY-MOVE DRAW CAN ARRIVE ON A TURN WITHOUT A MOVE
-	const t = game("4k3/8/8/8/8/8/8/R3K3 w - - 99 80");
+	const t = onBoard("4k3/8/8/8/8/8/8/R3K3 w - - 99 80");
 	t.players.w.passive = { id: "tp", key: "test-passive" };
 	const { state, events } = applyAction(t, "w", { type: "passive" });
 	assert.equal(state.board.half, 100);
@@ -241,28 +228,24 @@ test("a turn without a move adds 1 to half and records no position", () => {
 test("turns without a move from the start never draw by repetition", () => {
 	let s = fresh();
 	for (const c of ["w", "b", "w", "b", "w", "b"]) {
-		s = pass(s, c);
+		s = placeTestPassive(s, c);
 		assert.equal(s.result, null);
 	}
 });
 
 test("ctx.resetHalf: a turn without a move that set it ends with half 0", () => {
-	activeOn = true;
-	onPlay = (ctx, player) => { if (player === "w") ctx.resetHalf = true; }; // AS AN ACTIVE THAT CAPTURES OR MOVES A PAWN WOULD
-	try {
+	withActive(() => {
 		const s = fresh();
 		s.board.half = 5;
 		let r = applyAction(s, "w", { type: "active", card: s.players.w.actives[0].id }).state;
 		assert.equal(r.board.half, 0);
 		r = applyAction(r, "b", { type: "active", card: r.players.b.actives[0].id }).state;
 		assert.equal(r.board.half, 1);
-	} finally { activeOn = false; onPlay = null; }
+	}, (ctx, player) => { if (player === "w") ctx.resetHalf = true; }); // AS AN ACTIVE THAT CAPTURES OR MOVES A PAWN WOULD
 });
 
 test("ctx.resetHalf: an active that starts a two-move turn zeroes half before the moves", () => {
-	activeOn = true;
-	onPlay = (ctx, player) => { ctx.resetHalf = true; ctx.state.multi = { player, left: 2, moved: [], differ: true }; };
-	try {
+	withActive(() => {
 		const s = fresh();
 		s.board.half = 5;
 		s.players.w.moves = [card("m", "t1"), card("m", "t2")];
@@ -271,49 +254,49 @@ test("ctx.resetHalf: an active that starts a two-move turn zeroes half before th
 		assert.equal(r.board.half, 0);
 		r = applyAction(r, "w", { type: "move", card: "t1", from: "g1", to: "f3" }).state;
 		assert.equal(r.board.half, 1); // A QUIET MOVE COUNTS FROM THERE
-	} finally { activeOn = false; onPlay = null; }
+	}, (ctx, player) => { ctx.resetHalf = true; ctx.state.multi = { player, left: 2, moved: [], differ: true }; });
 });
 
 test("threefold repetition by moves still counts with turns without a move in between", () => {
-	let s = game("r3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+	let s = onBoard("r3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
 	const shuffle = [["w", "e1", "d1"], ["b", "e8", "d8"], ["w", "d1", "e1"], ["b", "d8", "e8"]];
 	const round = () => { for (const [c, from, to] of shuffle) { assert.equal(s.result, null); s = applyAction(s, c, { type: "move", card: "king", from, to }).state; } };
 	round(); // THE START POSITION A SECOND TIME
-	s = pass(s, "w");
-	s = pass(s, "b"); // SAME BOARD, SAME SIDE TO MOVE, NOTHING RECORDED
+	s = placeTestPassive(s, "w");
+	s = placeTestPassive(s, "b"); // SAME BOARD, SAME SIDE TO MOVE, NOTHING RECORDED
 	assert.equal(s.result, null);
 	round(); // AND A THIRD
 	assert.deepEqual(s.result, { winner: null, reason: "repetition" });
 });
 
 // TEST-ONLY ENCHANTMENT: AN ENEMY PIECE THAT LANDS ON a3 IS REMOVED (A TRAP WITH NO GUARDS); IN CARDS ONLY, SO IT IS NEVER DRAWN
-require("../../../../cards-engine/cards/index.js").CARDS["test-pit"] = { key: "test-pit", kind: "active",
+const PIT = { key: "test-pit", kind: "active",
 	on: { move: (ctx, owner, ev) => { const p = ctx.state.board.sq[sqIndex("a3")]; return ev.to === "a3" && !!p && p.c !== owner && ctx.capture(owner, p.id); } } };
 
-test("a check a trigger leaves on the mover (a shield removed) is announced once, at the next turn start", () => {
-	const s = game("k7/8/8/8/8/7r/8/R3K3 b - - 0 1");
+test("a check a trigger leaves on the mover (a shield removed) is announced once, at the next turn start", () => withUnregisteredCard(PIT, () => {
+	const s = onBoard("k7/8/8/8/8/7r/8/R3K3 b - - 0 1");
 	s.enchant.push({ id: "e900", key: "test-pit", owner: "w", pieces: [], left: null, data: {} });
 	s.players.b.moves = [card("r", "c95")];
 	const { state, events } = applyAction(s, "b", { type: "move", card: "c95", from: "h3", to: "a3" });
 	assert.equal(state.board.sq[sqIndex("a3")], null);
 	assert.ok(inCheck(state, "b"));
 	assert.deepEqual(events.filter((e) => e.type === "check"), [{ type: "check", player: "b" }]);
-});
+}));
 
 test("a check made by a status ending (Shaken) is announced once to the side to move; a chess check still gives exactly one", () => {
-	const s = game("k7/8/8/8/8/8/Q7/4K3 w - - 0 1"), q = s.board.sq[sqIndex("a2")].id;
+	const s = onBoard("k7/8/8/8/8/8/Q7/4K3 w - - 0 1"), q = s.board.sq[sqIndex("a2")].id;
 	s.statuses[q] = [{ s: "shaken", left: 1, by: "b" }];
 	assert.equal(inCheck(s, "b"), false);
 	const { state, events } = applyAction(s, "w", { type: "move", card: "king", from: "e1", to: "d1" });
 	assert.ok(inCheck(state, "b"));
 	assert.deepEqual(events.filter((e) => e.type === "check"), [{ type: "check", player: "b" }]);
-	const m = game("k7/8/8/8/8/8/8/1Q2K3 w - - 0 1");
+	const m = onBoard("k7/8/8/8/8/8/8/1Q2K3 w - - 0 1");
 	m.players.w.moves = [card("q", "c96")];
 	assert.equal(applyAction(m, "w", { type: "move", card: "c96", from: "b1", to: "a1" }).events.filter((e) => e.type === "check").length, 1);
 });
 
 test("a check that stood, was lifted, and comes back before the turn passes is announced (a Shaken checker's status ends on a lost turn)", () => {
-	const s = game("k4r2/8/8/8/1b6/8/8/4K3 w - - 0 1");
+	const s = onBoard("k4r2/8/8/8/1b6/8/8/4K3 w - - 0 1");
 	s.players.b.lostTurns = 1;
 	s.statuses[s.board.sq[sqIndex("f8")].id] = [{ s: "shaken", left: 1, by: "w" }];
 	assert.ok(inCheck(s, "w"));
@@ -349,8 +332,8 @@ test("a Frozen pawn gives no check, so a king may stand in its reach; when the F
 test("under a refill lock a discarded active waits it out: none back at the end of this turn, one at the end of the next", () => {
 	const s = fresh(), id = s.players.w.actives[0].id;
 	s.players.w.refillLock = 1;
-	let r = play(applyAction(s, "w", { type: "discard", cards: [id] }).state, "w", "move");
+	let r = playFirst(applyAction(s, "w", { type: "discard", cards: [id] }).state, "w", "move");
 	assert.deepEqual([r.players.w.actives.length, r.players.w.moves.length, r.players.w.refillLock], [0, 4, 0]); // THE LOCK HELD THE WHOLE REFILL
-	r = play(play(r, "b", "move"), "w", "move");
+	r = playFirst(playFirst(r, "b", "move"), "w", "move");
 	assert.deepEqual([r.players.w.actives.length, r.players.w.moves.length], [1, 5]);
 });

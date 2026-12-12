@@ -8,45 +8,13 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments, rules, selectorList } = require("../helpers/cssRules.js");
 
-const CSS = fs.readFileSync(path.join(__dirname, "../../src/css/boardLeft.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const STYLE = fs.readFileSync(path.join(__dirname, "../../src/css/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const CSS = stripComments(readSrc("css/boardLeft.css"));
+const STYLE = stripComments(readSrc("css/style.css"));
 const { PANEL_MIN, TWO_COLUMNS } = require("../../src/js/gameplay/layout/boardLeft.js");
-const HTML = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
-
-/** Every rule as { selector, body }, @media blocks opened one level */
-function rules(css) {
-	const found = [];
-	const walk = (text) => {
-		let i = 0;
-		while (i < text.length) {
-			const open = text.indexOf("{", i);
-			if (open === -1) { break; }
-			const head = text.slice(i, open).trim();
-			let depth = 1;
-			let j = open + 1;
-			while (depth && j < text.length) { depth += text[j] === "{" ? 1 : text[j] === "}" ? -1 : 0; j++; }
-			const inner = text.slice(open + 1, j - 1);
-			if (head.startsWith("@")) { walk(inner); } else { found.push({ selector: head, body: inner }); }
-			i = j;
-		}
-	};
-	walk(css);
-	return found;
-}
-
-/** A selector list's selectors, split on the commas outside brackets (:has(a, b) is one) */
-function selectors(list) {
-	const parts = [];
-	let depth = 0;
-	let start = 0;
-	for (let i = 0; i < list.length; i++) {
-		if (list[i] === "(") { depth++; } else if (list[i] === ")") { depth--; } else if (list[i] === "," && !depth) { parts.push(list.slice(start, i)); start = i + 1; }
-	}
-	return [...parts, list.slice(start)].map((part) => part.trim());
-}
+const HTML = readSrc("js/pages/play/play.html");
 
 const RULES = rules(CSS);
 const TOOLS = ":has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden]))";
@@ -54,7 +22,7 @@ const CHAT = ":has(#chatTab:not([hidden]), #botAboutTitle:not(:empty))";
 const GRID = `body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu)${TOOLS}`;
 
 /** The declarations of every rule with a selector that is exactly this */
-const bodyOf = (selector) => RULES.filter((rule) => selectors(rule.selector).includes(selector)).map((rule) => rule.body).join("\n");
+const bodyOf = (selector) => RULES.filter((rule) => selectorList(rule.selector).includes(selector)).map((rule) => rule.body).join("\n");
 
 /** grid-template-areas as rows of names */
 const areas = (body) => [...(body.match(/grid-template-areas:([^;]*);/) || ["", ""])[1].matchAll(/"([^"]*)"/g)].map((row) => row[1].trim().split(/\s+/));
@@ -232,6 +200,6 @@ test("the chat & bot-bio grid is as it was", () => {
 	assert.deepEqual(areas(body).map((row) => row.join(" ")), ["top top", "prompts prompts", "head head", "review review", "rows side", "explorer explorer", "status status", "bottom bottom"]);
 	assert.match(body, /grid-template-rows:\s*auto auto auto auto minmax\(0, 1fr\) auto auto auto;/);
 	for (const rule of RULES.filter((r) => r.selector.includes(TOOLS))) {
-		for (const part of selectors(rule.selector)) { assert.ok(!part.includes(CHAT), `"${part}" changes the chat's grid`); }
+		for (const part of selectorList(rule.selector)) { assert.ok(!part.includes(CHAT), `"${part}" changes the chat's grid`); }
 	}
 });

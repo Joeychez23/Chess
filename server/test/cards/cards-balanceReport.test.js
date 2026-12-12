@@ -12,9 +12,7 @@ const { CARDS } = require("../../../cards-engine/cards/index.js");
 const cardGuy = require("../../utils/card-guy/index.js");
 const { playGame, summarize, drawTotals, TURN_BANDS, STRONG_WIN_RATE, STRONG_MIN_GAMES, RARE_MIN_SHARE, DUD_MIN_GAMES, DUD_PLAYED_SHARE } = require("../../utils/card-guy/balance.js");
 
-const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-const material = async (fen) => [...fen.split(" ")[0]].reduce((sum, ch) => sum + (/[a-z]/i.test(ch) ? (ch === ch.toUpperCase() ? 1 : -1) * VALUE[ch.toLowerCase()] : 0), 0); // CENTIPAWNS FROM WHITE'S SIDE
-const firstOf = async (fen, lans) => ({ from: lans[0].slice(0, 2), to: lans[0].slice(2, 4), promotion: lans[0][4] });
+const { material, firstOf } = require("../helpers/cardGuy.js"); // THE STUBBED ENGINE
 
 const keyOf = (kind, rarity) => Object.keys(CARDS).find((k) => CARDS[k].kind === kind && CARDS[k].rarity === rarity);
 const COMMON = keyOf("active", "common"), RARE = keyOf("active", "rare"), EPIC = keyOf("active", "epic");
@@ -135,7 +133,7 @@ test("a game that stops without a result says why: stuck or the action cap, not 
 });
 
 test("the refill after a free discard of an active isn't counted as drawn", async (t) => {
-	const id = engine.newGame({ cardGuy: "b", level: 1500, seed: 2 }).players.w.actives[0].id; // SEED 2 (TASK 20c): IN SEED 3'S GAME THE FALLBACK NOW REACHES A TURN WITH NO MOVE AND PLAYS AN ACTIVE
+	const id = engine.newGame({ cardGuy: "b", level: 1500, seed: 2 }).players.w.actives[0].id; // SEED 2: IN SEED 3'S GAME THE FALLBACK NOW REACHES A TURN WITH NO MOVE AND PLAYS AN ACTIVE
 	let asked = 0;
 	t.mock.method(cardGuy, "cardGuyTurn", async () => { if (!asked++) { return { type: "discard", cards: [id] }; } throw new Error("no action"); }); // WHITE THROWS ITS OPENING ACTIVE OUT, THEN THE FALLBACK MOVES
 	const stats = {}, g = await playGame(2, { evaluate: material, bestOf: firstOf, level: 1500, stats });

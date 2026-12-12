@@ -1,6 +1,6 @@
 /*
  *  validate.js  --  chess server & data service
- *	Chess Move Engine
+ *	Move Validation
  *  Validation Functions (was chess-validation/lambdas/functions/chess/validate/validate.js)
  *  server/utils/validate.js & data-service/utils/validate.js are the same file, data-service/test/service/shared.test.js fails when they differ
  *
@@ -11,7 +11,9 @@
 /* ---------------------------------------------------------------- */
 
 const { Chess, validateFen, DEFAULT_POSITION } = require("chess.js");
+const { gameOpen, startParams, otherColor } = require("./games.js");
 
+const MAX_FEN_LENGTH = 100; // A FEN A REQUEST MAY SEND, AT MOST: THE LONGEST LEGAL FEN IS UNDER 90 CHARACTERS
 const FACING_LISTS = ["w_knight", "b_knight", "w_piece", "b_piece"]; // WHICH WAY EACH KNIGHT, KING, QUEEN, BISHOP & ROOK FACES (JSON STRINGS ON THE GAME)
 
 /* ---------------------------------------------------------------- */
@@ -36,7 +38,7 @@ function checkStartFen(fen) {
 	if (/[pP]/.test(rows[0] + rows[7])) { return { message: "Invalid FEN: pawns can't be on the first or last rank" }; }
 
 	let otherSide = [...fields];
-	otherSide[1] = fields[1] == "w" ? "b" : "w"; // THE SIDE THAT ISN'T MOVING
+	otherSide[1] = otherColor(fields[1]); // THE SIDE THAT ISN'T MOVING
 	otherSide[3] = "-";
 	if (new Chess(otherSide.join(" ")).isCheck()) { return { message: "Invalid FEN: the side that isn't moving is in check" }; }
 
@@ -79,7 +81,7 @@ function startPieces(fen) {
  * @param  {[object]} move [the chess.js move: { color, piece, from, to, captured, promotion }]
  */
 function faceMove(facing, move) {
-	const other = move.color == 'w' ? 'b' : 'w';
+	const other = otherColor(move.color);
 	const knights = facing[`${move.color}_knight`];
 	const pieces = facing[`${move.color}_piece`];
 
@@ -176,8 +178,8 @@ async function validateMove(playerData, gameData) {
  * @return {[string]} fen [games from before start_params started from the standard position]
  */
 function startFen(gameData) {
-	try { return JSON.parse(gameData.start_params?.S || "{}").fen || DEFAULT_POSITION; }
-	catch { return DEFAULT_POSITION; }
+	try { return startParams(gameData).fen || DEFAULT_POSITION; }
+	catch { return DEFAULT_POSITION; } // start_params SAVED AS JSON null MAKES startParams THROW
 }
 
 /* ---------------------------------------------------------------- */
@@ -216,7 +218,7 @@ function replayMoves(gameData, count) {
  */
 function undoMoves(gameData, count) {
 	const moves = gameData.moves.S;
-	if ((gameData.state?.S || "OPEN") != "OPEN") { return { status: 500, message: "Game isn't open" }; } // GAMES FROM BEFORE state ARE OPEN
+	if (!gameOpen(gameData)) { return { status: 500, message: "Game isn't open" }; }
 	if (!Number.isInteger(count) || count < 1) { return { status: 500, message: "Nothing to take back" }; }
 	if (count > moves.length) { return { status: 500, message: "Can't take back past the start" }; }
 
@@ -251,7 +253,7 @@ function undoMoves(gameData, count) {
  */
 function gameResult(gameData) {
 	const Module_chess = new Chess(gameData.game_board.S);
-	if (Module_chess.isCheckmate()) { return { winner: Module_chess.turn() == "w" ? "b" : "w", reason: "checkmate" }; } // THE SIDE TO MOVE IS MATED
+	if (Module_chess.isCheckmate()) { return { winner: otherColor(Module_chess.turn()), reason: "checkmate" }; } // THE SIDE TO MOVE IS MATED
 	if (Module_chess.isStalemate()) { return { winner: "draw", reason: "stalemate" }; }
 	if (Module_chess.isInsufficientMaterial()) { return { winner: "draw", reason: "insufficient material" }; }
 	if (Module_chess.isDrawByFiftyMoves()) { return { winner: "draw", reason: "fifty-move rule" }; }
@@ -277,4 +279,4 @@ function repeatedThreeTimes(gameData) {
 }
 
 
-module.exports = { validateMove, gameResult, checkStartFen, startPieces, faceMove, replayMoves, undoMoves, startFen }
+module.exports = { validateMove, gameResult, checkStartFen, startPieces, faceMove, replayMoves, undoMoves, startFen, MAX_FEN_LENGTH }

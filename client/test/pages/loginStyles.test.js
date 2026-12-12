@@ -7,61 +7,14 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments, rules, selectorList: selectors, body: bodyIn } = require("../helpers/cssRules.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/css/login.css"), "utf8");
-const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(css) {
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < css.length; i++) {
-		if (css[i] == "{") {
-			const head = css.slice(start, i).split(";").pop().trim();
-			const close = css.indexOf("}", i);
-			const next = css.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) { // AN AT-RULE WRAPS MORE RULES
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: css.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (css[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
-
-/** Splits a selector list on its top-level commas only (not the ones inside :has() or :not()) */
-function selectors(list) {
-	const out = [];
-	let depth = 0;
-	let from = 0;
-	for (let i = 0; i < list.length; i++) {
-		if (list[i] == "(") { depth++; } else if (list[i] == ")") { depth--; } else if (list[i] == "," && depth == 0) {
-			out.push(list.slice(from, i).trim());
-			from = i + 1;
-		}
-	}
-	out.push(list.slice(from).trim());
-	return out;
-}
+const source = readSrc("css/login.css");
+const plain = stripComments(source);
 
 const all = rules(plain);
-const find = (selector, media = "") => all.filter((r) => r.media == media && selectors(r.selector).includes(selector));
-
-/** One rule's body, failing when it's missing */
-function body(selector, media = "") {
-	const found = find(selector, media);
-	assert.ok(found.length > 0, `${selector} has a rule${media ? ` in ${media}` : ""}`);
-	return found.map((r) => r.body).join("\n");
-}
+const body = (selector, media = "") => bodyIn(all, selector, media);
 
 const HOVER = "@media (hover: hover)";
 const MOTION = "@media (prefers-reduced-motion: no-preference)";

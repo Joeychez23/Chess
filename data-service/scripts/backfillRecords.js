@@ -12,10 +12,10 @@
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const { countRecords, RECORD_FIELDS } = require("../utils/record.js");
 const { PROVISIONAL_GAMES } = require("../utils/rating.js");
+const { batchGetAll, pages } = require("../utils/dynamo.js");
 
 const USER_TABLE = "user_db";
 const CHESS_TABLE = "chess_db";
-const BATCH_GET_KEYS = 100; // DynamoDB's batch get limit
 const BATCH_READ_TRIES = 6;
 const BATCH_READ_DELAY = 100; // ms, doubled each try
 
@@ -26,27 +26,13 @@ const BATCH_READ_DELAY = 100; // ms, doubled each try
  * @return {[array]} games [game items]
  */
 async function readGames(connection, gameIds) {
-	let games = [];
-	for (let start = 0; start < gameIds.length; start += BATCH_GET_KEYS) {
-		let keys = gameIds.slice(start, start + BATCH_GET_KEYS).map((gameId) => ({ game_id: { S: gameId } }));
-		for (let i = 0; keys.length > 0; i++) {
-			// Every key must be read: a row is marked done once, so a game left unread would never be counted
-			if (i == BATCH_READ_TRIES) { throw new Error(`Batch get throttled: ${keys.length} games unread`); }
-			if (i > 0) { await new Promise((resolve) => setTimeout(resolve, BATCH_READ_DELAY * 2 ** (i - 1))); }
-			const response = await connection.batchGetItem({
-				RequestItems: {
-					[CHESS_TABLE]: {
-						Keys: keys,
-						ProjectionExpression: "game_id, white_player_id, black_player_id, moves, #state, #winner, #mode",
-						ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#mode": "mode" } // DynamoDB reserved words
-					}
-				}
-			});
-			games = games.concat(response.Responses?.[CHESS_TABLE] || []);
-			keys = response.UnprocessedKeys?.[CHESS_TABLE]?.Keys || [];
-		}
-	}
-	return games;
+	const { items, unread } = await batchGetAll(connection, CHESS_TABLE, gameIds.map((gameId) => ({ game_id: { S: gameId } })), {
+		ProjectionExpression: "game_id, white_player_id, black_player_id, moves, #state, #winner, #mode",
+		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#mode": "mode" } // DynamoDB reserved words
+	}, BATCH_READ_TRIES, BATCH_READ_DELAY);
+	// Every key must be read: a row is marked done once, so a game left unread would never be counted
+	if (unread) { throw new Error(`Batch get throttled: ${unread} games unread`); }
+	return items;
 }
 
 /**
@@ -56,15 +42,12 @@ async function readGames(connection, gameIds) {
  */
 async function backfill(connection) {
 	const result = { updated: 0, skipped: 0 };
-	let ExclusiveStartKey;
-	do {
-		const page = await connection.scan({
-			TableName: USER_TABLE,
-			FilterExpression: "NOT begins_with(user_id, :claim)",
-			ProjectionExpression: "user_id, closed_games, rated_games",
-			ExpressionAttributeValues: { ":claim": { S: "username#" } },
-			ExclusiveStartKey
-		});
+	for await (const page of pages(connection, "scan", {
+		TableName: USER_TABLE,
+		FilterExpression: "NOT begins_with(user_id, :claim)",
+		ProjectionExpression: "user_id, closed_games, rated_games",
+		ExpressionAttributeValues: { ":claim": { S: "username#" } }
+	})) {
 		for (const item of page.Items || []) {
 			const userId = item.user_id.S;
 			const gameIds = [...new Set(JSON.parse(item.closed_games?.S || "[]"))]; // A batch get fails on repeated keys
@@ -97,8 +80,7 @@ async function backfill(connection) {
 				result.skipped++;
 			}
 		}
-		ExclusiveStartKey = page.LastEvaluatedKey;
-	} while (ExclusiveStartKey);
+	}
 	return result;
 }
 

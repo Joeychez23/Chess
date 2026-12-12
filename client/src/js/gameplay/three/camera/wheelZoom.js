@@ -1,7 +1,8 @@
 // The eased wheel zoom: a wheel notch's dolly closes on its goal over a few frames (WHEEL_ZOOM_MS) instead of
 // OrbitControls' one-frame jump. The amount is kept in log distance, so notches and trackpad deltas add up
-import { view, requestRender } from "../index.js";
-import { monitorIdle } from "../pointer/index.js";
+import { view, requestRender } from "../three.mount.js";
+import { monitorIdle } from "../three.idle.js";
+import { scriptedMove } from "./camera.glide.js";
 import { WHEEL_ZOOM_MS, REDUCE } from "../constants.js";
 
 const NOTCH = Math.log(1 / 0.95); // ONE 100-DELTA NOTCH: OrbitControls' 5%
@@ -51,7 +52,7 @@ export function stepWheelZoom(now) {
 		if (zoom) { zoom.last = null; }
 		return false;
 	}
-	if (view.zoom || view.cameraTurn || view.dealEase || !monitorIdle()) { // A SCRIPTED MOVE TAKES THE CAMERA
+	if (scriptedMove() || !monitorIdle()) { // A SCRIPTED MOVE TAKES THE CAMERA
 		stopWheelZoom();
 		return false;
 	}

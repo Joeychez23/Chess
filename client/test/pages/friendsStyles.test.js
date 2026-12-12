@@ -1,26 +1,13 @@
 // friends.css AS TEXT: THE GRID, THE ROSTER'S TWO COLUMNS, THE TITLE FONT, HOVER & THE THEME COLOURS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments, blockAt } = require("../helpers/cssRules.js");
 
-const css = fs.readFileSync(path.join(__dirname, "../../src/css/friends.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = stripComments(readSrc("css/friends.css"));
 
-/**
- * @description THE BODY OF THE BLOCK THAT OPENS WITH head (BRACES BALANCED)
- * @param  {[string]} head [the at-rule or selector, as written]
- * @return {[string]}      [what is between its braces]
- */
-function block(head) {
-	const start = css.indexOf(head);
-	assert.ok(start >= 0, head);
-	let i = css.indexOf("{", start) + 1;
-	const from = i;
-	for (let depth = 1; depth > 0; i++) {
-		if (css[i] === "{") { depth++; } else if (css[i] === "}") { depth--; }
-	}
-	return css.slice(from, i - 1);
-}
+/** The body of the block that opens with head, braces balanced */
+const block = (head) => blockAt(css, head);
 
 test("one column, then roster beside a rail from 1100px", () => {
 	assert.match(block(".friendsGrid {"), /grid-template-columns:\s*minmax\(0, 1fr\);/);

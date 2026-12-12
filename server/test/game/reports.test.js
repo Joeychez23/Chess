@@ -9,37 +9,22 @@
 require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const express = require("express");
 const testServer = require("../helpers/server.js");
-const { call, page, player, named, listen } = testServer;
+const { call, callBody: body, page, player, listen } = testServer;
+const { friendGame } = require("../helpers/games.js");
+const { stubPages } = require("../helpers/pages.js");
+const { useConfig } = require("../helpers/testKit.js");
 const config = require("../../config");
 const dataConfig = require("../../../data-service/config");
 
 let server;
-let sentPage; // THE PAGE A ROUTE SENT, THE SERVER TESTS DON'T BUILD client/dist
-const sendFile = express.response.sendFile;
-const saved = { chatEnabled: config.chatEnabled, admins: config.adminPlayerIds, dataAdmins: dataConfig.adminPlayerIds };
-before(async () => {
-	server = await testServer.start();
-	express.response.sendFile = function (file) { sentPage = path.basename(file); return this.status(200).end(); };
-});
-after(() => {
-	express.response.sendFile = sendFile;
-	Object.assign(config, { chatEnabled: saved.chatEnabled, adminPlayerIds: saved.admins });
-	dataConfig.adminPlayerIds = saved.dataAdmins;
-	testServer.reset();
-	server.close();
-});
-beforeEach(() => {
-	testServer.reset();
-	sentPage = null;
-	config.chatEnabled = true;
-	config.adminPlayerIds = ["carol"];
-	dataConfig.adminPlayerIds = ["carol"];
-});
+const pages = stubPages();
+before(async () => { server = await testServer.start(); });
+after(() => { testServer.reset(); server.close(); });
+beforeEach(() => testServer.reset());
+useConfig(config, { chatEnabled: true, adminPlayerIds: ["carol"] });
+useConfig(dataConfig, { adminPlayerIds: ["carol"] });
 
-const body = async (...args) => { const { http, retry_after, ...rest } = await call(...args); return { http, ...rest }; };
 const report = (who, gameId, sent) => body("POST", `/api/chess/game/${gameId}/report`, { as: who, body: sent });
 const SECRETS = ['"alice"', '"bob"', '"carol"', "auth0|", "player_id", "reporter_id", "reported_id", "@test"];
 
@@ -48,15 +33,11 @@ const SECRETS = ['"alice"', '"bob"', '"carol"', "auth0|", "player_id", "reporter
  * @return {[object]} game [{ gameId, alice, bob, at (her message's time) }]
  */
 async function chattedGame() {
-	const alice = player("alice");
-	const bob = player("bob");
-	await named(alice);
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-	assert.equal((await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} })).status, 200);
-	const tab = await listen(alice, invite.game_id);
-	assert.equal((await tab.chat(invite.game_id, "you are bad")).status, 200);
+	const { gameId, white: alice, black: bob } = await friendGame({ nameWhite: true, expectAccepted: true });
+	const tab = await listen(alice, gameId);
+	assert.equal((await tab.chat(gameId, "you are bad")).status, 200);
 	const { at } = await tab.heard("chat");
-	return { gameId: invite.game_id, alice, bob, at };
+	return { gameId, alice, bob, at };
 }
 
 describe("reports", () => {
@@ -94,9 +75,9 @@ describe("reports", () => {
 	test("/reports serves the page to an admin and sends anyone else Home", async () => {
 		assert.equal((await page("/reports")).location, `/api/auth/resume?returnTo=${encodeURIComponent("/reports")}`);
 		assert.equal((await page("/reports", { as: player("bob") })).location, "/");
-		assert.equal(sentPage, null);
+		assert.equal(pages.sent, null);
 		await page("/reports", { as: player("carol") });
-		assert.equal(sentPage, "reports.html");
+		assert.equal(pages.sent, "reports.html");
 	});
 
 	test("no report answer carries a player id", async () => {

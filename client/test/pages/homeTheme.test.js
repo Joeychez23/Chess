@@ -1,17 +1,15 @@
 // HOME & GUEST FOLLOW THE THEME: THE SITE THEME IS SET BEFORE THE PAGE'S TEXT & HOME LINES THE THEME UP WITH THE ACCOUNT. THE SOURCE IS READ (AS homeLanguage.test.js DOES), saveTheme RUNS ON A STUB
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 
-const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const src = (file) => readSrc(`js/pages/${file}`);
 
 test("Home lines up the theme with the account once the player's data is in", () => {
 	const home = src("home/index.js");
-	assert.match(home, /if \(firstLoad && gameData\?\.settings\) \{[^\n]*syncTheme\(gameData\.settings\.theme, saveTheme\)/);
+	assert.match(home, /if \(firstLoad && gameData\?\.settings\) \{[^\n]*syncTheme\(gameData\.settings\.theme, \(id\) => saveTheme\(USER_URL, id\)\)/);
 	const calls = [];
-	new Function("id", "request", "USER_URL", body(home, "saveTheme"))("club", (url, options) => calls.push([url, options]), "/api/user");
+	runFunctions(readSrc("js/gameplay/validate/index.js"), ["saveUserSetting", "saveTheme"], { request: (url, options) => calls.push([url, options]) }).saveTheme("/api/user", "club");
 	assert.equal(calls[0][0], "/api/user/settings/theme");
 	assert.equal(calls[0][1].method, "PUT");
 	assert.equal(calls[0][1].body, JSON.stringify({ theme: "club" }));

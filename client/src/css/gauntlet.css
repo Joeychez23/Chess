@@ -1,8 +1,8 @@
 /*
  *  gauntlet.css  --  chess frontend
- *	Puzzle Gauntlets: the box row, the result card & Recent gauntlets' rows (/puzzles, Home, the profile)
+ *	Puzzle Gauntlets: the box row, the result card & Recent gauntlets' rows (/puzzles, the profile)
  *	Colors are nav.css's variables, apart from the two box colours, the move list's best & blunder. Each element sets its
- *	font-family: style.css's * rule would give it Trirong
+ *	font-family: style.css's * rule (boardFrame.css) would give it the label face
  *
  */
 

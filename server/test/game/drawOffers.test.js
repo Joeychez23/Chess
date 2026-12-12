@@ -10,26 +10,32 @@ const { test, describe, before, after, beforeEach, afterEach, mock } = require("
 const assert = require("node:assert/strict");
 const { aiAcceptsDraw } = require("../../utils/ai.js");
 const testServer = require("../helpers/server.js");
-const { call, player, named, listen, engineWillPlay, engineWillScore, engineCalls, peek } = testServer;
+const { call, player, named, listen, engineWillPlay, engineWillScore, engineCalls, engineBodies, peek } = testServer;
+const { friendGame } = require("../helpers/games.js");
+const { sleep } = require("../helpers/testKit.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const realFetch = globalThis.fetch;
+
+let server;
+before(async () => { server = await testServer.start(); });
+after(() => server.close());
+beforeEach(() => testServer.reset());
 
 describe("aiAcceptsDraw", () => {
-	afterEach(() => { globalThis.fetch = realFetch; mock.restoreAll(); });
+	afterEach(() => mock.restoreAll());
 
-	const engineSays = (answer) => { globalThis.fetch = mock.fn(async () => new Response(JSON.stringify(answer), { status: 200 })); };
+	const engineSays = (answer, asks = 1) => { for (let i = 0; i < asks; i++) { engineWillScore(answer.winChance, answer); } }; // THE STAND-IN ENGINE'S NEXT asks ANSWERS
 
 	test("the AI accepts at 50% or less, winChance is from White's side", async () => {
-		engineSays({ type: "bestmove", winChance: 20 });
+		engineSays({ type: "bestmove", winChance: 20 }, 2);
 		assert.equal(await aiAcceptsDraw(START, "w"), true);
 		assert.equal(await aiAcceptsDraw(START, "b"), false);
 
-		engineSays({ type: "bestmove", winChance: 80 });
+		engineSays({ type: "bestmove", winChance: 80 }, 2);
 		assert.equal(await aiAcceptsDraw(START, "w"), false);
 		assert.equal(await aiAcceptsDraw(START, "b"), true);
 
-		engineSays({ type: "bestmove", winChance: 50 });
+		engineSays({ type: "bestmove", winChance: 50 }, 2);
 		assert.equal(await aiAcceptsDraw(START, "w"), true);
 		assert.equal(await aiAcceptsDraw(START, "b"), true);
 	});
@@ -38,39 +44,24 @@ describe("aiAcceptsDraw", () => {
 		mock.method(console, "log", () => { });
 		engineSays({ type: "bestmove", winChance: 10 });
 		await aiAcceptsDraw(START, "w");
-		const body = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+		const body = engineBodies()[0];
 		assert.equal(body.elo, undefined);
 		assert.equal(body.skillLevel, undefined);
 
 		engineSays({ type: "bestmove", winChance: null });
 		assert.equal(await aiAcceptsDraw(START, "w"), false);
 
-		globalThis.fetch = mock.fn(async () => { throw new Error("connection refused"); });
+		// NOTHING QUEUED: THE STAND-IN ENGINE IS DOWN (ITS fetch THROWS)
 		assert.equal(await aiAcceptsDraw(START, "w"), false);
 		assert.ok(console.log.mock.calls.at(-1).arguments[0].startsWith("STOCKFISH FAILED")); // THE ALARM MATCHES THIS START
 	});
 });
 
-describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BACK THE REAL fetch, start() SETS THE STAND-IN
-	let server;
-	before(async () => { server = await testServer.start(); });
-	after(() => server.close());
-	beforeEach(() => testServer.reset());
-
-	/**
-	 * @description An open friend game, Alice is white
-	 */
-	async function friendGame() {
-		const alice = player("alice");
-		const bob = player("bob");
-		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-		return { alice, bob, gameId: invite.game_id };
-	}
+describe("draw routes", () => {
 
 	describe("friend games", () => {
 		test("one player offers, the other accepts, and both boards show a draw", async () => {
-			const { alice, bob, gameId } = await friendGame();
+			const { white: alice, black: bob, gameId } = await friendGame();
 			const alicesTab = await listen(alice, gameId);
 			const bobsTab = await listen(bob, gameId);
 
@@ -99,7 +90,7 @@ describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BAC
 		});
 
 		test("a declined offer leaves the game going, and that player can't offer again until the next move", async () => {
-			const { alice, bob, gameId } = await friendGame();
+			const { white: alice, black: bob, gameId } = await friendGame();
 			const alicesTab = await listen(alice, gameId);
 			await call("POST", `/api/chess/game/${gameId}/draw`, { as: alice });
 
@@ -107,7 +98,7 @@ describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BAC
 			assert.equal(declined.declined, true);
 			const heard = await alicesTab.heard("draw-offer");
 			assert.equal(heard.player_id, "alice"); // THE OFFER ITSELF COMES FIRST
-			await new Promise((resolve) => setTimeout(resolve, 50));
+			await sleep(50);
 			assert.deepEqual(alicesTab.events.filter(({ event }) => event == "draw-offer").at(-1).data, { game_id: gameId, player_id: "bob", state: "declined" });
 
 			const game = await call("GET", `/api/chess/game/${gameId}`, { as: alice });
@@ -126,7 +117,7 @@ describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BAC
 		});
 
 		test("the next move ends the offer, it can't be accepted after that", async () => {
-			const { alice, bob, gameId } = await friendGame();
+			const { white: alice, black: bob, gameId } = await friendGame();
 			await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob });
 
 			const moved = await call("PUT", `/api/chess/game/${gameId}`, { as: alice, body: { move: ["e2", "e4"] } });
@@ -141,14 +132,14 @@ describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BAC
 		});
 
 		test("pressing again while your own offer stands doesn't accept it", async () => {
-			const { alice, gameId } = await friendGame();
+			const { white: alice, gameId } = await friendGame();
 			await call("POST", `/api/chess/game/${gameId}/draw`, { as: alice });
 			assert.equal((await call("POST", `/api/chess/game/${gameId}/draw`, { as: alice })).offered, true);
 			assert.equal((await call("GET", `/api/chess/game/${gameId}`, { as: alice })).state, "OPEN");
 		});
 
 		test("refused for someone else, a finished game and a pending invite", async () => {
-			const { alice, bob, gameId } = await friendGame();
+			const { white: alice, black: bob, gameId } = await friendGame();
 			const carol = player("carol");
 			assert.equal((await call("POST", `/api/chess/game/${gameId}/draw`, { as: carol })).status, 403);
 			assert.equal((await call("POST", `/api/chess/game/${gameId}/draw/decline`, { as: carol })).status, 403);
@@ -271,10 +262,10 @@ describe("draw routes", () => { // AFTER "aiAcceptsDraw": ITS afterEach PUTS BAC
 
 			test("a move during the engine's search ends the offer", async () => {
 				await pastFirstMoves("guest1", "w");
-				let answer;
-				engineWillPlay("e2", "e4", undefined, new Promise((resolve) => { answer = resolve; }));
+				const { promise: thinking, resolve: answer } = Promise.withResolvers();
+				engineWillPlay("e2", "e4", undefined, thinking);
 				const offer = call("POST", "/api/chess/game/guest1/draw");
-				await new Promise((resolve) => setTimeout(resolve, 200));
+				await sleep(200);
 				assert.equal((await call("PUT", "/api/chess/game/guest1", { body: { move: ["g1", "f3"] } })).status, 200);
 				answer();
 

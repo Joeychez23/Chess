@@ -7,11 +7,12 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { makeI18n } = require("../../src/js/i18n/index.js");
 const path = require("node:path");
+const { SRC } = require("../helpers/source.js");
 const { playerNames, takenFor } = require("../../src/js/gameplay/movelist/players.js");
 
-const t = (text, vars) => text.replace(/\{(\w+)\}/g, (slot, name) => vars?.[name] ?? slot);
-const tn = (one, other, count, vars) => t(count === 1 ? one : other, { ...vars, count });
+const { t, tn } = makeI18n({ lang: "en", words: {} });
 const urlFor = (piece) => `${piece.color}${piece.type}.png`;
 
 test("your own game: the opponent on top, You at the bottom", () => {
@@ -63,8 +64,7 @@ test("takenFor: the label says the count and the lead in words", () => {
 /* ---------------------------------------------------------------- */
 
 // game.wTakenPieces ARE WHITE'S LOST PIECES (draw/index.js), SO WHITE'S ROW SHOWS game.bTakenPieces
-const SRC = path.join(__dirname, "../../src/js");
-const stub = (file, exports) => { const id = path.join(SRC, file); require.cache[id] = { id, filename: id, loaded: true, exports }; };
+const stub = (file, exports) => { const id = path.join(SRC, "js", file); require.cache[id] = { id, filename: id, loaded: true, exports }; };
 
 /** A row with a name, a tray & an avatar slot; the bot's tag in its own box; a fresh players.js & dock.js on them */
 function loadRows({ game, diff = 0 }) {
@@ -92,8 +92,8 @@ function loadRows({ game, diff = 0 }) {
 	stub("gameplay/utils/index.js", { materialDiff: () => diff });
 	stub("i18n/index.js", { t, tn });
 	stub("gameplay/draw/taken.js", { trayImageUrl: urlFor });
-	for (const file of ["gameplay/movelist/players.js", "gameplay/layout/dock.js"]) { delete require.cache[path.join(SRC, file)]; }
-	return { players: require(path.join(SRC, "gameplay/movelist/players.js")), rows, botTag, botDisplay };
+	for (const file of ["gameplay/movelist/players.js", "gameplay/layout/dock.js"]) { delete require.cache[path.join(SRC, "js", file)]; }
+	return { players: require(path.join(SRC, "js/gameplay/movelist/players.js")), rows, botTag, botDisplay };
 }
 
 const frame = () => new Promise((resolve) => setImmediate(resolve)); // syncTaken RUNS AS A MICROTASK AFTER THE FRAME

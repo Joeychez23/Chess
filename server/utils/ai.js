@@ -15,11 +15,12 @@ const { Chess } = require("chess.js");
 const { aiMove: jsChessEngineMove } = require("js-chess-engine");
 const config = require("../config");
 const { BOTS } = require("./bots.js");
+const { AI_LEVELS, DEFAULT_LEVEL } = require("./games.js");
 
 // Extra time (ms) for the engine's queue before we give up on it
 const ENGINE_WAIT = 5000;
 
-// A level is its Elo, 600 to 3200 in steps of 100 (server/README.md, "AI levels"). The level is saved on the game
+// A level is its Elo, 600 to 3200 in steps of 100 (AI_LEVELS in games.js, server/README.md, "AI levels"). The level is saved on the game
 // (ai_level) and the elo text is shown on Home. Each level's settings are one of:
 // - notice (the levels under Stockfish's lowest UCI_Elo): the chance the level sees each legal move. It plays the best
 //   move it saw, so it loses by overlooking moves rather than by playing random ones. Measured with games.
@@ -30,8 +31,6 @@ const ENGINE_WAIT = 5000;
 //   depth 3 for 70% of the moves and depth 2 for the rest (a search stopped before Stockfish's own pick depth), which
 //   evens out the steps.
 // - time: the most time (ms) the engine may think.
-const LEVEL_STEP = 100;
-const LOWEST_LEVEL = 600;
 const FULL_STRENGTH = 3200;
 
 // Skill::LowestElo and HighestElo in stockfish/src/search.h
@@ -54,8 +53,14 @@ const QUICK_THINK_MAX_ELO = 2600;
 // A capture, check or promotion is this many times as likely to be seen
 const STANDS_OUT = 3;
 
+// The alarm matches lines that start with this text (terraform/modules/monitoring)
+const ENGINE_ALARM = "STOCKFISH FAILED";
+
+// Games and settings saved when there were 8 levels map to the closest level now
+const OLD_LEVELS = { 1: 800, 2: 1100, 3: 1300, 4: 1600, 5: 1900, 6: 2200, 7: 2600, 8: 3200 };
+
 const LEVELS = [];
-for (let elo = LOWEST_LEVEL; elo <= FULL_STRENGTH; elo += LEVEL_STEP) {
+for (const elo of AI_LEVELS.filter((level) => !Object.hasOwn(OLD_LEVELS, level))) {
 	if (NOTICE[elo]) {
 		LEVELS.push({ level: elo, elo: `≈${elo}`, notice: NOTICE[elo], depth: 1, time: 1000 });
 	} else if (elo < FULL_STRENGTH) {
@@ -71,11 +76,6 @@ for (const { level } of LEVELS) {
 		throw new Error(`AI level ${level} has no bot (server/utils/bots.js)`);
 	}
 }
-
-const DEFAULT_LEVEL = 1300;
-
-// Games and settings saved when there were 8 levels map to the closest level now
-const OLD_LEVELS = { 1: 800, 2: 1100, 3: 1300, 4: 1600, 5: 1900, 6: 2200, 7: 2600, 8: 3200 };
 
 // A draw offer is judged at full strength whatever the level: a skill level's weaker pick comes without a score
 const DRAW_CHECK = { depth: 12, time: 1000 };
@@ -170,8 +170,7 @@ async function pickMove(fen, settings) {
 	try {
 		return settings.notice ? await noticedMove(fen, settings) : await stockfishMove(fen, settings);
 	} catch (err) {
-		// The line must start with this text: an alarm matches it (terraform/modules/monitoring)
-		console.log(`STOCKFISH FAILED, js-chess-engine PLAYS INSTEAD: ${err.message}`);
+		logEngineFailure("js-chess-engine PLAYS INSTEAD", err);
 		return backupMove(fen);
 	}
 }
@@ -187,7 +186,7 @@ async function noticedMove(fen, settings) {
 	const moves = new Chess(fen).moves({ verbose: true });
 	let seen = moves.filter((move) => {
 		const isStandout = move.captured || move.promotion || /[+#]/.test(move.san);
-		return Math.random() < settings.notice * (isStandout ? STANDS_OUT : 1);
+		return sees(settings.notice, isStandout, Math.random);
 	});
 
 	// It always sees at least one move
@@ -255,6 +254,26 @@ function noticeFor(level) {
 }
 
 /**
+ * @description The overlook rule of the low levels (noticedMove, and Card Guy's pick): whether one move is seen
+ * @param  {[number]} notice [the level's chance to see a move, from noticeFor]
+ * @param  {[boolean]} standsOut [a capture, check or promotion: STANDS_OUT times as likely]
+ * @param  {[function]} random [() => a number in 0 - 1]
+ * @return {[boolean]} seen
+ */
+function sees(notice, standsOut, random) {
+	return random() < notice * (standsOut ? STANDS_OUT : 1);
+}
+
+/**
+ * @description Logs an engine failure on the line the alarm matches: "STOCKFISH FAILED, <consequence>: <error>"
+ * @param  {[string]} consequence [what happens instead]
+ * @param  {[object]} err [the error]
+ */
+function logEngineFailure(consequence, err) {
+	console.log(`${ENGINE_ALARM}, ${consequence}: ${err.message}`);
+}
+
+/**
  * @description The best of these moves at analysis strength, for Card Guy: its hand allows only some moves. Throws
  * when the engine can't answer, and the caller falls back
  * @param  {[string]} fen [game board]
@@ -284,8 +303,7 @@ async function aiAcceptsDraw(fen, aiColor) {
 		// winChance is from White's side
 		return (aiColor == "w" ? winChance : 100 - winChance) <= 50;
 	} catch (err) {
-		// The line must start with this text: an alarm matches it (terraform/modules/monitoring)
-		console.log(`STOCKFISH FAILED, THE AI DECLINES THE DRAW: ${err.message}`);
+		logEngineFailure("THE AI DECLINES THE DRAW", err);
 		return false;
 	}
 }
@@ -384,6 +402,8 @@ module.exports = {
 	clearAnalyses,
 	checkEngine,
 	noticeFor,
+	sees,
 	bestOf,
-	STANDS_OUT,
+	logEngineFailure,
+	ENGINE_ALARM,
 };

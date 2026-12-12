@@ -5,7 +5,7 @@
  */
 
 const { pseudoMoves, applyMove, targets, attacksSquare } = require("./movegen.js");
-const { sqIndex, sqName } = require("./board.js");
+const { sqIndex, sqName, kingSquare } = require("./board.js");
 const { has } = require("./statuses.js");
 const { CARDS } = require("./cards/index.js");
 
@@ -125,13 +125,23 @@ function attacks(state, color, hooks = hooksFor(state)) {
  */
 function inCheck(state, color, hooks = hooksFor(state)) {
 	const board = state.board;
-	const king = board.sq.findIndex((piece) => piece && piece.c === color && piece.t === "k");
+	const king = kingSquare(board, color);
 	if (king < 0) return false;
 	for (let i = 0; i < 64; i++) {
 		const piece = board.sq[i];
 		if (piece && piece.c !== color && attacksSquare(state, i, piece, king, hooks)) return true;
 	}
 	return false;
+}
+
+/**
+ * @description Ids of the pieces checking color's king on state, under hooks, in board order ([] with no king).
+ */
+function checkers(state, color, hooks) {
+	const sq = state.board.sq, king = kingSquare(state.board, color);
+	if (king < 0) return [];
+	return sq.filter((piece, square) => piece && piece.c !== color && attacksSquare(state, square, piece, king, hooks))
+		.map((piece) => piece.id);
 }
 
 /**
@@ -201,4 +211,4 @@ function drawReason(state, hooks = hooksFor(state)) {
 	return boardDraw(state.board);
 }
 
-module.exports = { rulesInPlay, hooksFor, attacks, inCheck, legalMoves, boardDraw, drawReason };
+module.exports = { rulesInPlay, hooksFor, attacks, inCheck, legalMoves, boardDraw, drawReason, checkers };

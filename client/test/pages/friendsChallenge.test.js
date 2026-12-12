@@ -2,13 +2,12 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTION'S SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody, functionSource } = require("../helpers/source.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/friends/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
-const validateUsername = (username) => new Function("username", body("validateUsername"))(username);
-const challengeName = (search) => new Function("search", "validateUsername", body("challengeName"))(search, validateUsername);
+const source = readSrc("js/pages/friends/index.js");
+const body = (name) => functionBody(source, name);
+const { isUsername } = require("../../src/js/pages/utils/username.js"); // THE FRIENDS PAGE'S USERNAME CHECK, SHARED WITH CREATE ACCOUNT
+const challengeName = (search) => new Function("search", "isUsername", body("challengeName"))(search, isUsername);
 
 test("the name comes from ?challenge=, decoded", () => {
 	assert.equal(challengeName("?challenge=Bob"), "Bob");
@@ -26,8 +25,8 @@ test("the Friends page fills the invite form with it once it's drawn", () => {
 	assert.match(source, /friendsDrawn\.then\(\(\) => challengeFriend\(challenged\)\)/);
 });
 
-const inviteSource = fs.readFileSync(path.join(__dirname, "../../src/js/pages/friends/invites.js"), "utf8");
-const spectatorsSetting = (select) => new Function("select", new RegExp(`function spectatorsSetting\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(inviteSource)[1])(select);
+const inviteSource = readSrc("js/pages/friends/invites.js");
+const spectatorsSetting = (select) => new Function("select", functionBody(inviteSource, "spectatorsSetting"))(select);
 
 test("the invite form's spectators setting is sent only when off", () => {
 	assert.equal(spectatorsSetting({ value: "0" }), 0);
@@ -36,7 +35,7 @@ test("the invite form's spectators setting is sent only when off", () => {
 });
 
 test("a forfeit warning goes when its invite is cancelled", () => {
-	const draw = source.slice(source.indexOf("async function drawFriends"), source.indexOf("\n}\n", source.indexOf("async function drawFriends")));
-	assert.match(draw, /if \(confirmAccept && gameData\?\.status == 200 && !\(gameData\.received_invites \|\| \[\]\)\.some\(\(invite\) => invite\.game_id == confirmAccept\)\) \{\s*confirmAccept = null;[^\n]*\n\s*inviteNote\.innerText = "";/);
+	const draw = functionSource(source, "drawFriends");
+	assert.match(draw, /if \(state\.confirmAccept && gameData\?\.status == 200 && !\(gameData\.received_invites \|\| \[\]\)\.some\(\(invite\) => invite\.game_id == state\.confirmAccept\)\) \{\s*state\.confirmAccept = null;[^\n]*\n\s*inviteNote\.innerText = "";/);
 	assert.ok(draw.indexOf("confirmAccept = null") < draw.indexOf("loadInvites(gameData)"), "before the invites are drawn");
 });

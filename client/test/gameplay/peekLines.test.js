@@ -6,28 +6,14 @@
  */
 
 const { describe, test } = require("node:test");
+const assert = require("node:assert/strict");
+const { makeI18n } = require("../../src/js/i18n/index.js");
+const Module = require("node:module");
+const { START, PUZZLE, GAUNTLET, flush, loadPuzzleExports, loadPuzzlePage, startAt } = require("../helpers/puzzlePage.js");
 
 describe("puzzle peek", () => {
-	const assert = require("node:assert/strict");
-	const path = require("node:path");
-	const Module = require("node:module");
-
-	const FILE = path.join(__dirname, "../../src/js/gameplay/puzzle/index.js");
-	const REAL = /[\\/]puzzle[\\/](board|rules)\.js$/; // THE PURE FILES LOAD AS THEY ARE
-
-	// EVERY OTHER MODULE & THE PAGE'S ELEMENTS ARE STUBS THAT DO NOTHING (AS puzzlePanel.test.js)
-	const noop = new Proxy(function () { }, { get: (target, key) => key === "then" ? undefined : noop, apply: () => noop });
-	global.document = { getElementById: () => noop, createElement: () => noop };
-	global.window = { location: { search: "", assign() { } } };
-	global.localStorage = { getItem: () => null, setItem() { } };
-	const origLoad = Module._load;
-	Module._load = function (req, parent, ...rest) {
-		let f; try { f = Module._resolveFilename(req, parent); } catch { f = null; }
-		if (parent?.filename === FILE && !(f && REAL.test(f))) { return noop; }
-		return origLoad.call(this, req, parent, ...rest);
-	};
-	const { puzzlePeek, panelView } = require(FILE);
-	Module._load = origLoad;
+	// EVERY OTHER MODULE & THE PAGE'S ELEMENTS ARE STUBS THAT DO NOTHING (helpers/puzzlePage.js)
+	const { puzzlePeek, panelView } = loadPuzzleExports();
 
 	const t = (text) => text;
 	const labels = { puzzleNext: "Next puzzle", puzzleShow: "See the move", puzzleRetry: "Retry", gauntletNew: "New gauntlet", puzzleStart: "Play" };
@@ -82,64 +68,15 @@ describe("puzzle peek", () => {
 	/* ---------------------------------------------------------------- */
 	// The peek on a page: a failed request's reason shows in the peek
 	/* ---------------------------------------------------------------- */
-	const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-	const PUZZLE = { id: "aaaa", fen: START, first: "e2e4", rating: 1400, url: "https://lichess.org/abc" };
-	const GAUNTLET = { id: "0a1b2c3d", min: 1400, max: 1600, theme: "fork", length: 10, index: 3, boxes: ["solved", "solved", "missed"], decided: false, startedAt: 1 };
-	const flush = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
-
-	/** The file loaded fresh on fake elements (as puzzlePanel.test.js), with the peek sheet recorded */
-	function loadPage({ answers = [], sends = [], actions = [] } = {}) {
-		const elements = {};
-		const element = (id) => elements[id] ||= {
-			id, hidden: false, disabled: false, textContent: "", value: "", tabIndex: 0, on: {}, dataset: {},
-			addEventListener(type, fn) { this.on[type] = fn; }, append() { }, focus() { }, setAttribute(name, value) { this[name] = value; }, querySelectorAll: () => [],
-		};
-		global.document = { getElementById: element, activeElement: null };
-		global.window = { location: { search: "", assign() { }, reload() { } } };
-		global.Option = function () { };
-		const peeked = { text: null, act: undefined, said: [] };
-		const landings = [];
-		const game = {};
-		const stubs = {
-			"../state/index.js": { game },
-			"../utils/index.js": { countStartPieces: () => 32 },
-			"../moves/index.js": { showPosition() { }, playMoveSound() { }, refreshData() { }, startSlide() { }, onReadOnlySlide: (fn) => landings.push(fn) },
-			"../draw/index.js": { handleInitialData() { } },
-			"../movelist/index.js": { setMoves() { }, setPanelTitle() { } },
-			"../movelist/peekSheet.js": { peekSheet: () => ({ setText: (text) => { peeked.text = text; }, setAct: (act) => { peeked.act = act; }, say: (text) => { peeked.said.push(text); } }) },
-			"../validate/index.js": {
-				getNextPuzzle: async () => answers.shift(), sendPuzzleMove: async () => sends.shift(), sendGauntletMove: async () => undefined,
-				gauntletAction: async () => actions.shift(), startGauntlet: async () => undefined, cardAction: async () => undefined,
-			},
-			"../../i18n/index.js": { t: (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, key) => vars[key]), tm: (text) => text },
-			"../../pages/utils/confirm.js": { confirmPress: () => false },
-			"./gauntlet.js": {
-				RANGE_MINS: [1400], LENGTHS: [10], DEFAULT_MIN: 1400, DEFAULT_LENGTH: 10, rangeParam: (min) => `${min}-${min + 200}`, readRangeParam: () => null,
-				cardLine: () => "", rangeLabel: () => "", practiceAnswer: () => ({ status: 200, correct: true, done: true }),
-			},
-			"./card.js": { drawBoxes() { }, drawCard() { }, fillRangeSelect() { }, fillLengthSelect() { } },
-		};
-		delete require.cache[FILE];
-		Module._load = function (req, parent, ...rest) {
-			if (parent?.filename === FILE && stubs[req]) { return stubs[req]; }
-			return origLoad.call(this, req, parent, ...rest);
-		};
-		try { return { panel: require(FILE), elements: element, peeked, landings, game }; } finally { Module._load = origLoad; }
-	}
-
-	/** The puzzle loaded & the opponent's first move landed: the player's turn */
-	async function atPlayersTurn(page, answer, mode) {
-		page.panel.preparePuzzle(answer, mode);
-		page.panel.loadPuzzleBoard();
-		page.panel.startPuzzle();
-		await flush(600);
-		page.landings.shift()();
-		await flush();
-	}
+	/** The file loaded fresh on fake elements (helpers/puzzlePage.js), with the peek sheet recorded & a short gauntlet that always solves */
+	const loadPage = (options) => loadPuzzlePage({
+		...options, peek: true,
+		gauntlet: { LENGTHS: [10], cardLine: () => "", rangeLabel: () => "", practiceAnswer: () => ({ status: 200, correct: true, done: true }) },
+	});
 
 	test("a failed Next puts its reason in the peek's title, not only in the closed sheet", async () => {
 		const page = loadPage({ answers: [{ status: 429, message: "Too many requests. Wait a moment." }], sends: [{ status: 200, correct: true, done: true }] });
-		await atPlayersTurn(page, { status: 200, puzzle: PUZZLE }, "unlimited");
+		await startAt(page, { status: 200, puzzle: PUZZLE }, "unlimited");
 		page.game.moveObj = { from: "e7", to: "e5" };
 		page.panel.puzzleMove();
 		await flush();
@@ -153,7 +90,7 @@ describe("puzzle peek", () => {
 
 	test("a failed See the move on a gauntlet box puts its reason in the peek's title", async () => {
 		const page = loadPage({ actions: [{ status: 500, serverError: true }] });
-		await atPlayersTurn(page, { status: 200, gauntlet: GAUNTLET, puzzle: { ...PUZZLE, url: null } }, "gauntlet");
+		await startAt(page, { status: 200, gauntlet: GAUNTLET, puzzle: { ...PUZZLE, url: null } }, "gauntlet");
 		page.elements("puzzleShow").on.click();
 		await flush();
 		assert.equal(page.peeked.text.title, "The move couldn't be shown. Try again.");
@@ -162,7 +99,7 @@ describe("puzzle peek", () => {
 
 	test("the closed sheet's live line says the puzzle's result and a failed request's reason", async () => {
 		const page = loadPage({ answers: [{ status: 429, message: "Too many requests. Wait a moment." }], sends: [{ status: 200, correct: true, done: true }] });
-		await atPlayersTurn(page, { status: 200, puzzle: PUZZLE }, "unlimited");
+		await startAt(page, { status: 200, puzzle: PUZZLE }, "unlimited");
 		page.game.moveObj = { from: "e7", to: "e5" };
 		page.panel.puzzleMove();
 		await flush();
@@ -180,12 +117,10 @@ describe("puzzle peek", () => {
  */
 
 describe("engine peek", () => {
-	const assert = require("node:assert/strict");
 	const { createEnginePanel, panelView, peekLine } = require("../../src/js/gameplay/freeboard/enginePanel.js");
 	const { newLine } = require("../../src/js/gameplay/freeboard/line.js");
 
-	const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-	const t = (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]);
+	const { t } = makeI18n({ lang: "en", words: {} });
 	const THREE = [
 		{ score: { cp: 34 }, pv: ["e2e4", "e7e5", "g1f3"] },
 		{ score: { cp: 20 }, pv: ["d2d4", "d7d5"] },
@@ -268,7 +203,6 @@ describe("engine peek", () => {
 	});
 
 	test("on the analysis page an empty score peeks Analysis, so the peek's toggle always has a name", () => {
-		const Module = require("node:module");
 		const FILE = require.resolve("../../src/js/gameplay/freeboard/enginePanel.js");
 		const peeked = [];
 		const stubs = {
@@ -304,7 +238,6 @@ describe("engine peek", () => {
  */
 
 describe("bot peek", () => {
-	const assert = require("node:assert/strict");
 	const { botAct } = require("../../src/js/gameplay/freeboard/board.js");
 
 	const t = (text) => `[${text}]`;
@@ -327,7 +260,6 @@ describe("bot peek", () => {
 // ---------------------------------------------------------------- //
 
 describe("moves peek", () => {
-	const assert = require("node:assert/strict");
 	const { movesPeek } = require("../../src/js/gameplay/movelist/peekSheet.js");
 	const t = (s) => s;
 

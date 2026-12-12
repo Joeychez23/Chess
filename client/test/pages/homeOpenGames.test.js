@@ -1,8 +1,7 @@
 // HOME'S OPEN GAMES ROWS: WHOSE MOVE, ORDER, ROW TEXT, COUNT & RENDER, DRAWN INTO A SMALL FAKE DOCUMENT (THE REPO HAS NO DOM LIBRARY)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionSource } = require("../helpers/source.js");
 const { whoseMove, sortOpenGames, gameWho, gameMeta, turnText, countText, openGameRow, renderOpenGames } = require("../../src/js/pages/home/openGames.js");
 
 function el(tag) {
@@ -150,13 +149,13 @@ test("names reach the page as text, never markup", () => {
 	const name = "<img src=x onerror=1>";
 	const { row } = openGameRow(doc, { ...bob, opponent_name: name }, {}, text);
 	assert.equal(find(row, "gameWho").innerText, name);
-	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/openGames.js"), "utf8");
+	const source = readSrc("js/pages/home/openGames.js");
 	assert.ok(!source.includes("innerHTML"));
 });
 
 // HOME/INDEX.JS'S JOIN, READ AS TEXT (IT NEEDS A BROWSER TO RUN): THE LIST GOES THROUGH renderOpenGames WITH THE BOARD PICTURE, AND HOME WAITS FOR IT
-const homeSource = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
-const bodyOf = (name) => { const start = homeSource.indexOf(`function ${name}(`); return homeSource.slice(start, homeSource.indexOf("\n}\n", start)); };
+const homeSource = readSrc("js/pages/home/index.js");
+const bodyOf = (name) => functionSource(homeSource, name);
 
 test("Home lists its open games through renderOpenGames, drawing each board with drawBoardPicture", () => {
 	const body = bodyOf("listGames");

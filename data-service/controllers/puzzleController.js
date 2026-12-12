@@ -9,10 +9,9 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { randomPuzzle, retrievePuzzle } = require("../db/db.puzzles.js");
+const { randomPuzzle, retrievePuzzle, retrieveUser } = require("../db/index.js");
 const { THEMES, PUZZLE_ID, validRange } = require("../utils/puzzleData.js");
 const { refuse } = require("../utils/refuse.js");
-const { retrieveUser } = require("../db/db.users.js");
 
 /* ---------------------------------------------------------------- */
 // Next Puzzle (POST)
@@ -49,7 +48,6 @@ async function gauntletIds(player) {
  * @return {[object]} response [{ status: 200, puzzle } | 404 "Puzzle not found" | 400 "Invalid puzzle" | 403 a player]
  */
 async function getPuzzle(req, res) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
 	if (!PUZZLE_ID.test(req.params.puzzleId)) { return refuse(req, res, 400, "Invalid puzzle"); }
 	const puzzle = await retrievePuzzle(req.params.puzzleId);
 	if (!puzzle) { return res.json({ status: 404, message: "Puzzle not found" }); }

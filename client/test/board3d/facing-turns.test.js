@@ -3,22 +3,14 @@
 // three.mount.js FOR A data: MODULE (NO WebGL); THE REAL animations.js RUNNER STEPS THE TURNS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { registerHooks } = require("node:module");
+const { installFacingStubs } = require("../helpers/motionStubs.js");
 
 const MQ = { matches: false, addEventListener() {} };
 global.window = { matchMedia: () => MQ, addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
-const STUB = `export let view = null;
-	globalThis.__FACING_SET_VIEW = (v) => { view = v; };
-	export function fileOf(square) { return square.charCodeAt(0) - 97; }
-	export function requestRender() {}`;
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/three\.facing\.js$/.test(context.parentURL) && specifier === "./three.mount.js"
-		? { url: "data:text/javascript," + encodeURIComponent(STUB), shortCircuit: true } : next(specifier, context)),
-});
+const setView = installFacingStubs();
 const { turnTo, setYaw, faceTravel, setFacing } = require("../../src/js/gameplay/three/three.facing.js");
 const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
 const { TURN_MS } = require("../../src/js/gameplay/three/constants.js");
-const setView = globalThis.__FACING_SET_VIEW;
 
 const PI = Math.PI;
 function piece(type, square, color = "w", y = 0) { return { userData: { type, square, color }, rotation: { y } }; }

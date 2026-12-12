@@ -10,12 +10,14 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { game, ctx, chessInst } = require("../state/index.js");
+const { game, ctx } = require("../state/index.js");
 const { images } = require("../images/index.js"); // The loaded images by image number
 const { handleKnightHop } = require("../animate/index.js"); // How high a hopping knight is
 const { KNIGHT_PAUSE_MS } = require("../animate/timing.js"); // Not through animate/index.js: it is still loading when this file loads
 const { parseList, facesAway, knightFacesRight } = require("./facing.js");
 const { setPieceSprites, handlePawnDirection, setKnightSide } = require("./pieceSprites.js");
+const { layers, hasSprites } = require("./draw.layers.js");
+const { squareToTile } = require("../utils/squares.js"); // A square's screen column & row // A piece's sprite layers by color & type
 
 /**
  * @description The two squares a sliding piece faces the way of: its move (moveObj), or, stepping back in a replay, the pair that keeps
@@ -93,17 +95,9 @@ export function layer(tile, index, img, layer, slidePos, drawState) {
  */
 function setOverlapSlide(tile, slidePos, drawState) {
 	let y2x2;
-	if (game.viewColor == 'w') {
-		const xPos = slidePos.split("")[0].charCodeAt(0) - 97; // File number of slidePos (a = 0)
-		const yPos = Number(slidePos.split("")[1]); // Rank of slidePos
-		if ((xPos) >= 0 && (xPos) <= 8 && (yPos) >= 0 && (yPos) <= 8) { y2x2 = tile.square; }
-		drawState.overlapSlideObj = { y2x2 };
-	} else if (game.viewColor == 'b') { // Flipped board: slidePos is in white's letters
-		const xPos = (8 - (slidePos.split("")[0].charCodeAt(0) - 97));
-		const yPos = 9 - Number(slidePos.split("")[1]);
-		if ((xPos - 1) >= 0 && (xPos - 1) <= 8 && (yPos) >= 0 && (yPos) <= 8) { y2x2 = tile.square; }
-		drawState.overlapSlideObj = { y2x2 };
-	}
+	const { x, y } = squareToTile(slidePos, game.viewColor); // slidePos can be a step off the board (trackPosition)
+	if (x >= 0 && x <= 8 && y >= 0 && y <= 8) { y2x2 = tile.square; }
+	drawState.overlapSlideObj = { y2x2 };
 }
 
 /**
@@ -287,72 +281,30 @@ function drawPieceBelow(square, slidTile) {
 function drawSlideBox(pieceObj) {
 	const pieceType = pieceObj.type;
 	const pieceColor = pieceObj.color;
+	const side = hasSprites(pieceColor);
 	if (pieceType.match(/[kqbr]/) && pieceColor) {
-		if (pieceColor == "w") {
-			const away = facesAway(parseList("w_piece", game.response.w_piece), pieceObj.square, "w", {
-				viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
-			});
-			if (away !== null) {
-				setPieceSprites("w", away);
-				drawPieceOnTop(pieceObj, pieceType, pieceColor);
-			}
-		} else if (pieceColor == "b") {
-			const away = facesAway(parseList("b_piece", game.response.b_piece), pieceObj.square, "b", {
-				viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
-			});
-			if (away !== null) {
-				setPieceSprites("b", away);
-				drawPieceOnTop(pieceObj, pieceType, pieceColor);
-			}
+		if (!side) { return; }
+		const away = facesAway(parseList(`${pieceColor}_piece`, game.response[`${pieceColor}_piece`]), pieceObj.square, pieceColor, {
+			viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
+		});
+		if (away !== null) {
+			setPieceSprites(pieceColor, away);
+			const sprites = layers(pieceColor, pieceType, pieceObj.square); // A bishop's image goes by the color of its square
+			if (sprites) { drawOnTop(sprites[2], pieceObj, false); }
 		}
 	} else if (pieceType.match(/[n]/) && pieceColor) {
 		handleKnightHop(pieceObj); // How high it is this frame (knightHop), up to half a square up while it's hopping
-		if (pieceColor == "w") {
-			const right = knightFacesRight(parseList("w_knight", game.response.w_knight), pieceObj.square, "w", {
-				viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
-			});
-			if (right !== null) {
-				setKnightSide("w", right ? 'right' : 'left');
-				drawOnTop(game.wKnightImg, pieceObj, pieceObj.isSliding);
-			}
-		} else if (pieceColor == "b") {
-			const right = knightFacesRight(parseList("b_knight", game.response.b_knight), pieceObj.square, "b", {
-				viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
-			});
-			if (right !== null) {
-				setKnightSide("b", right ? 'right' : 'left');
-				drawOnTop(game.bKnightImg, pieceObj, pieceObj.isSliding);
-			}
+		if (!side) { return; }
+		const right = knightFacesRight(parseList(`${pieceColor}_knight`, game.response[`${pieceColor}_knight`]), pieceObj.square, pieceColor, {
+			viewColor: game.viewColor, slide: pieceObj.isSliding ? face() : null, landed: game.moveObj,
+		});
+		if (right !== null) {
+			setKnightSide(pieceColor, right ? 'right' : 'left');
+			drawOnTop(layers(pieceColor, "n")[2], pieceObj, pieceObj.isSliding);
 		}
 	} else if (pieceType.match(/[p]/) && pieceColor) {
 		handlePawnDirection(); // Pawns always face the other side
-		if (pieceColor == "w") { drawOnTop(game.wPawnImg, pieceObj, false); }
-		else if (pieceColor == "b") { drawOnTop(game.bPawnImg, pieceObj, false); }
-	}
-}
-
-/**
- * @description Draws the king, queen, bishop or rook image again with the images the facing above picked. A bishop's image goes by
- * the color of its square
- */
-function drawPieceOnTop(pieceObj, pieceType, pieceColor) {
-	if (pieceType.match(/[k]/) && pieceColor) {
-		if (pieceColor == "w") { drawOnTop(game.wKingImg, pieceObj, false); }
-		else if (pieceColor == "b") { drawOnTop(game.bKingImg, pieceObj, false); }
-	} else if (pieceType.match(/[q]/) && pieceColor) {
-		if (pieceColor == "w") { drawOnTop(game.wQueenImg, pieceObj, false); }
-		else if (pieceColor == "b") { drawOnTop(game.bQueenImg, pieceObj, false); }
-	} else if (pieceType.match(/[b]/) && pieceColor) {
-		if (pieceColor == "w") {
-			if (chessInst.squareColor(pieceObj.square) == 'light') { drawOnTop(game.wBishopWhiteSqImg, pieceObj, false); }
-			else if (chessInst.squareColor(pieceObj.square) == 'dark') { drawOnTop(game.wBishopBlackSqImg, pieceObj, false); }
-		} else if (pieceColor == "b") {
-			if (chessInst.squareColor(pieceObj.square) == 'light') { drawOnTop(game.bBishopWhiteSqImg, pieceObj, false); }
-			else if (chessInst.squareColor(pieceObj.square) == 'dark') { drawOnTop(game.bBishopBlackSqImg, pieceObj, false); }
-		}
-	} else if (pieceType.match(/[r]/) && pieceColor) {
-		if (pieceColor == "w") { drawOnTop(game.wRookImg, pieceObj, false); }
-		else if (pieceColor == "b") { drawOnTop(game.bRookImg, pieceObj, false); }
+		if (side) { drawOnTop(layers(pieceColor, "p")[2], pieceObj, false); }
 	}
 }
 

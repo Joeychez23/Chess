@@ -1,8 +1,8 @@
-// Warded's warm light (Task 24 S2d): a soft gold glow on the piece's square & its neighbours, pulsing with warded.js's pulse. Not a real light (one per piece kills phones):
+// Warded's warm light (Task 24 S2d): a soft gold glow on the piece's square & its neighbours, pulsing with wardedLook.js's pulse. Not a real light (one per piece kills phones):
 // an additive radial-gradient decal on the board. Sits in opts.squareRoot (world units, the board at the square's centre), as marked.js's glow does
 import { PlaneGeometry, MeshBasicMaterial, Mesh, DataTexture, LinearFilter, AdditiveBlending, SRGBColorSpace } from "three";
 import { CELL_SIZE } from "../../constants.js";
-import { pulse } from "./warded.js";
+import { pulse } from "./wardedLook.js";
 
 export const SIZE = CELL_SIZE * 3; // THE SQUARE & ITS NEIGHBOURS, FADING OUT BEFORE THE DECAL'S EDGE
 export const LIGHT = 0.32; // THE DIMMEST OPACITY (THE PULSE'S LOW)
@@ -11,7 +11,7 @@ const ABOVE = 0.015; // JUST OVER THE BOARD, UNDER MARKED'S GLOW (0.02) & THE SI
 const WARM = [255, 196, 96]; // THE GRADIENT'S GOLD
 
 /**
- * @description The decal's opacity at a time: warded.js's pulse between LIGHT & LIGHT + PULSE, steady at the middle under reduced motion, faded with the piece. The same for every Warded piece, Heavy Cavalry's included (ruling T24-R4)
+ * @description The decal's opacity at a time: wardedLook.js's pulse between LIGHT & LIGHT + PULSE, steady at the middle under reduced motion, faded with the piece. The same for every Warded piece, Heavy Cavalry's included (ruling T24-R4)
  * @param  {[number]} t [seconds, the parent's clock]
  * @param  {[object]} opts [the live status's: reduce, mesh]
  * @return {[number]} opacity

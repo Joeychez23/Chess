@@ -12,7 +12,7 @@
 /* ---------------------------------------------------------------- */
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE'S SIDE, NO PLAYER IDS (GET /api/chess/game/:gameId/watch)
-const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
+const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/board.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
 const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)

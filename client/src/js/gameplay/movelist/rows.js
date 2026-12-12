@@ -2,7 +2,7 @@
  *  rows.js  --  chess frontend
  *	Move List Rows
  *	The game's moves in numbered pairs for the move list panel (movelist/index.js) & the 3D room's monitor, with the ply of each move
- *	(the replay highlights it & jumps to it, #102). No page state, the server tests run it
+ *	(the replay highlights it & jumps to it, #102). No page state, the client tests run it
  *
  */
 

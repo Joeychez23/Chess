@@ -4,16 +4,16 @@
  *	The session's fault codes (F) & status codes (S), read from the screen data v. It lays itself out for its window's width: the two header
  *	plates when wide, one FAULT CODES bar under that, & no header at all in a small window
  *	Drawn in content pixels from (0, 0); the desktop draws the frame, fills the background, clips & scrolls
- *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/screens-diagnostics.test.js)
+ *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens-panels.test.js)
  *
  */
 
 import { LINE, px, box, drawText, sentence, boxW } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
+import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
-// THE PART A LAYOUT MOVED TO CONTENT PIXELS: ITS { 26, 26, 268, 180 } WINDOW'S INSIDE STARTED AT (27, 39)
-const W = 266, HEAD = 21, MARGIN = 6; // HEAD: THE HEADER BAR & ITS GAP, WHERE THE FIRST CODE'S ROW STARTS
+const W = insideOf("diag").w, HEAD = 21, MARGIN = 6; // HEAD: THE HEADER BAR & ITS GAP, WHERE THE FIRST CODE'S ROW STARTS
 const CODE_X = 7, TEXT_X = 45; // THE TEXT STOPS 3 PX SHORT OF THE RIGHT EDGE
 const WIDE = 254, SMALL = 120; // UNDER WIDE ONE HEADER BAR, UNDER SMALL NONE
 const headOf = (v) => (boxW(v, W) < SMALL ? MARGIN : HEAD);

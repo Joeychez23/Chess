@@ -161,8 +161,6 @@ test("panelItems lists the panel's shown, enabled controls only while the panel 
 	assert.deepEqual(menuTabs.panelItems(), [shown]);
 	menuTabs.showTab("list");
 	assert.deepEqual(menuTabs.panelItems(), []);
-	assert.equal(menuTabs.isPanel({ inside: panel }), true);
-	assert.equal(menuTabs.isPanel({}), false);
 });
 
 test("reopening in plain mode while the panel is in the menu takes it out", () => {

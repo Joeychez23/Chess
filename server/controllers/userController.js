@@ -9,12 +9,14 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
-const { leaveAllGames, readSettings, isStatusDisplay, userPlayerId, httpStatus } = require("./chess/index.js");
+const { leaveAllGames, readSettings, isStatusDisplay } = require("./chess/index.js");
+const { userPlayerId, httpStatus } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
+const { isDown } = require("../errors.js");
 
 /* ---------------------------------------------------------------- */
 // Get User
@@ -59,23 +61,14 @@ function checkStatusDisplay(req, res, next) {
  * @param  {[object]} req.body [{ status_display: "effects" | "badges" }, checked by checkStatusDisplay]
  * @return {[object]} response [{ status, settings: { status_display } (as saved), message }]
  */
-async function saveStatusDisplay(req, res) {
-	const settings = { status_display: req.body.status_display };
-	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
-}
+const saveStatusDisplay = saveOneSetting({ field: "status_display", echo: "settings" }); // CHECKED BY checkStatusDisplay
 
 /**
  * @description The Chat setting (the settings page's User Experience box): who can chat with the player in their friend games
  * @param  {[object]} req.body [{ chat: "on" | "quick" (quick messages only) | "off" }]
  * @return {[object]} response [{ status, settings: { chat } (as saved), message } | { status: 400, message }]
  */
-async function saveChatSetting(req, res) {
-	if (!isChatSetting(req.body?.chat)) { return res.status(400).json({ status: 400, message: "Invalid chat setting" }); }
-	const settings = { chat: req.body.chat };
-	const response = await updateUserSettings(settings); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
-}
+const saveChatSetting = saveOneSetting({ field: "chat", valid: isChatSetting, invalid: "Invalid chat setting", echo: "settings" });
 
 /**
  * @description The notification switches (the settings page's Notifications box, #124): any of the six NOTIFY_FIELDS, each a boolean
@@ -98,23 +91,31 @@ async function saveNotifySettings(req, res) {
  * @param  {[object]} req.body [{ language: one of LANGUAGES }]
  * @return {[object]} response [{ status, message: "Language saved" } | { status: 400, message: "Invalid language" }]
  */
-async function saveLanguage(req, res) {
-	if (!LANGUAGES.includes(req.body?.language)) { return res.status(400).json({ status: 400, message: "Invalid language" }); }
-	const response = await updateUserSettings({ language: req.body.language }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
-	const message = response.status == 200 ? "Language saved" : response.message;
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), message });
-}
+const saveLanguage = saveOneSetting({ field: "language", valid: (language) => LANGUAGES.includes(language), invalid: "Invalid language", saved: "Language saved" });
 
 /**
  * @description The account's board & piece theme (the settings page's Theme box, #153): a new device starts on it
  * @param  {[object]} req.body [{ theme: an id passing isThemeName }]
  * @return {[object]} response [{ status, theme (as saved), message: "Theme saved" } | { status: 400, message: "Invalid theme" }]
  */
-async function saveTheme(req, res) {
-	if (!isThemeName(req.body?.theme)) { return res.status(400).json({ status: 400, message: "Invalid theme" }); }
-	const response = await updateUserSettings({ theme: req.body.theme }); // ONLY THIS FIELD, THE DATA SERVICE MERGES IT INTO THE SAVED SETTINGS
-	const message = response.status == 200 ? "Theme saved" : response.message;
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), theme: req.body.theme, message });
+const saveTheme = saveOneSetting({ field: "theme", valid: isThemeName, invalid: "Invalid theme", saved: "Theme saved", echo: "field" });
+
+/**
+ * @description A handler that saves one setting: only that field, the data service merges it into the saved settings
+ * @param  {[object]} setting [{ field (the body's & the settings' key), valid (value => boolean, left out = checked before), invalid (the 400's message),
+ * saved (our own message on a 200, left out = the data service's), echo ("settings": { settings: { field } }, "field": { field }, left out = neither) }]
+ * @return {[function]} handler [(req, res) => { status, ..., message } | { status: 400, message: invalid }]
+ */
+function saveOneSetting({ field, valid, invalid, saved, echo }) {
+	return async function (req, res) {
+		if (valid && !valid(req.body?.[field])) { return res.status(400).json({ status: 400, message: invalid }); }
+		const settings = { [field]: req.body[field] };
+		const response = await updateUserSettings(settings);
+		const status = httpStatus(response);
+		const message = saved && response.status == 200 ? saved : response.message; // THE DATA SERVICE'S OWN LINE CAN NAME THE PLAYER ID
+		const echoed = echo == "settings" ? { settings } : echo == "field" ? settings : {};
+		return res.status(status).json({ status, ...echoed, message });
+	};
 }
 
 /* ---------------------------------------------------------------- */
@@ -198,7 +199,7 @@ async function deleteUserData(req, res) {
 	try {
 		await deleteAuth0User(req.user.user_id);
 	} catch (err) {
-		if (err.name == "DataServiceDown") { throw err; } // AUTH0 DIDN'T ANSWER: 503 "Try again in a moment"
+		if (isDown(err)) { throw err; } // AUTH0 DIDN'T ANSWER: 503 "Try again in a moment"
 		console.error(err.message); // A REFUSAL, E.G. A MANAGEMENT TOKEN WITHOUT delete:users
 		return res.status(500).json({ status: 500, message: "Couldn't delete the account" });
 	}

@@ -7,29 +7,24 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { useService, players, call, peek, poke, dynamoError } = service;
 const db = require("../../db/index.js");
+const games = require("../helpers/games.js");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const bob = player("bob");
-const mallory = player("mallory");
+const { alice, bob, mallory } = players;
 
-const friendGame = (gameId, pending) => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bobby" }, pending, start_params: { color: "w" }, inviter_id: "alice" });
+const friendGame = (gameId, pending) => games.friendGame(gameId, "alice", "bob", { names: { w: "Alice", b: "Bobby" }, pending });
 const send = (who, text, gameId = "game1") => call("POST", `/games/${gameId}/chat`, { as: who, body: { text } });
 const read = (who, gameId = "game1") => call("GET", `/games/${gameId}/chat`, { as: who });
 const setChat = (who, chat) => call("POST", "/users/me/settings", { as: who, body: { chat } });
 const stored = (gameId = "game1") => JSON.parse(peek("chess_db", gameId).chat?.S || "[]");
-const seed = (count, gameId = "game1") => fakeDynamo.poke("chess_db", gameId, { chat: { S: JSON.stringify(Array.from({ length: count }, (_, i) => ({ c: i % 2 ? "b" : "w", t: i + 1, m: `m${i}` }))) } });
+const seed = (count, gameId = "game1") => poke("chess_db", gameId, { chat: { S: JSON.stringify(Array.from({ length: count }, (_, i) => ({ c: i % 2 ? "b" : "w", t: i + 1, m: `m${i}` }))) } });
 
 test("a player's message is saved with their color and the time, and read back by both", async () => {
 	await friendGame("game1");
@@ -53,59 +48,53 @@ test("the 201st message drops the oldest", async () => {
 });
 
 // HOLDS EVERY getItem 5 MS, SO TWO REQUESTS SENT TOGETHER BOTH READ THE GAME BEFORE EITHER SAVES
-function slowReads() {
+function slowReads(t) {
 	const getItem = DynamoDB.prototype.getItem;
-	DynamoDB.prototype.getItem = async function (params) {
+	return t.mock.method(DynamoDB.prototype, "getItem", async function (params) {
 		const item = await getItem.call(this, params);
 		await new Promise((resolve) => setTimeout(resolve, 5));
 		return item;
-	};
-	return () => { DynamoDB.prototype.getItem = getItem; };
+	}).mock;
 }
 
-// RUNS write(params) ONCE, JUST BEFORE THE FIRST CHAT SAVE (AFTER ITS READ)
-function beforeFirstChatSave(write) {
+// RUNS write(params) ONCE, JUST BEFORE THE FIRST CHAT SAVE (AFTER ITS READ). KEYED TO db/ SAVING CHAT: ITS "SET chat = :chat" EXPRESSION
+function beforeFirstChatSave(t, write) {
 	const updateItem = DynamoDB.prototype.updateItem;
 	let done = false;
-	DynamoDB.prototype.updateItem = async function (params) {
+	return t.mock.method(DynamoDB.prototype, "updateItem", async function (params) {
 		if (!done && params.UpdateExpression == "SET chat = :chat") { done = true; write(params); }
 		return updateItem.call(this, params);
-	};
-	return () => { DynamoDB.prototype.updateItem = updateItem; };
+	}).mock;
 }
 
-test("two messages posted at once are both saved", async () => {
+test("two messages posted at once are both saved", async (t) => {
 	await friendGame("game1");
-	const restore = slowReads();
-	try {
-		const [a, b] = await Promise.all([send(alice, "hi"), send(bob, "hey")]);
-		assert.deepEqual([a.status, b.status], [200, 200]);
-	} finally { restore(); }
+	const slow = slowReads(t);
+	const [a, b] = await Promise.all([send(alice, "hi"), send(bob, "hey")]);
+	slow.restore();
+	assert.deepEqual([a.status, b.status], [200, 200]);
 	assert.deepEqual(stored().map((message) => message.m).sort(), ["hey", "hi"]);
 });
 
-test("six messages posted at once are each saved or answered 500, none lost silently", async () => {
+test("six messages posted at once are each saved or answered 500, none lost silently", async (t) => {
 	await friendGame("game1");
-	const restore = slowReads();
-	let answers;
-	try {
-		answers = await Promise.all(["a", "b", "c", "d", "e", "f"].map((text, i) => send(i % 2 ? bob : alice, text)));
-	} finally { restore(); }
+	const slow = slowReads(t);
+	const answers = await Promise.all(["a", "b", "c", "d", "e", "f"].map((text, i) => send(i % 2 ? bob : alice, text)));
+	slow.restore();
 	const saved = answers.filter((answer) => answer.status == 200).map((answer) => answer.chat.text);
 	assert.ok(answers.every((answer) => answer.status == 200 || answer.http == 500));
 	assert.deepEqual(stored().map((message) => message.m).sort(), saved.sort());
 });
 
-test("a message and a move saved between a read and its save are both kept", async () => {
+test("a message and a move saved between a read and its save are both kept", async (t) => {
 	await friendGame("game1");
 	await send(alice, "hi");
-	const restore = beforeFirstChatSave(() => fakeDynamo.poke("chess_db", "game1", {
+	const meanwhile = beforeFirstChatSave(t, () => poke("chess_db", "game1", {
 		chat: { S: JSON.stringify([...stored(), { c: "w", t: 1, m: "meanwhile" }]) },
 		moves: { S: JSON.stringify([{ from: "e2", to: "e4" }]) }
 	}));
-	try {
-		assert.equal((await send(bob, "nice")).status, 200);
-	} finally { restore(); }
+	assert.equal((await send(bob, "nice")).status, 200);
+	meanwhile.restore();
 	assert.deepEqual(stored().map((message) => message.m), ["hi", "meanwhile", "nice"]);
 	assert.equal(JSON.parse(peek("chess_db", "game1").moves.S).length, 1);
 });
@@ -135,7 +124,7 @@ test("someone who is not in the game answers 403 and reads nothing", async () =>
 test("an AI game, a card game and a pending invite answer 403", async () => {
 	await db.initializeGame("ai1", "alice", "CHESS_AI", 3, { start_params: { color: "w" } });
 	await friendGame("cards1");
-	fakeDynamo.poke("chess_db", "cards1", { mode: { S: "cards" } });
+	poke("chess_db", "cards1", { mode: { S: "cards" } });
 	await friendGame("invite1", true);
 	for (const gameId of ["ai1", "cards1", "invite1"]) {
 		assert.equal((await send(alice, "hi", gameId)).http, 403, gameId);
@@ -241,19 +230,17 @@ test("deleting a player's data removes their messages from their finished friend
 	assert.equal(peek("chess_db", "game1").white_name.S, "Deleted player");
 });
 
-test("deleting a player's data stops before the row goes when their messages can't be removed", async () => {
+test("deleting a player's data stops before the row goes when their messages can't be removed", async (t) => {
 	await friendGame("game1");
 	await send(alice, "from alice");
 	await call("POST", "/games/game1/forfeit", { as: alice });
 	const updateItem = DynamoDB.prototype.updateItem;
-	DynamoDB.prototype.updateItem = async function (params) { // EVERY CHAT SAVE LOSES ITS RACE
-		if (params.UpdateExpression == "SET chat = :chat") { throw Object.assign(new Error("lost"), { name: "ConditionalCheckFailedException" }); }
+	const chatSavesLose = t.mock.method(DynamoDB.prototype, "updateItem", async function (params) { // EVERY CHAT SAVE LOSES ITS RACE (KEYED TO "SET chat = :chat")
+		if (params.UpdateExpression == "SET chat = :chat") { throw dynamoError("ConditionalCheckFailedException", "lost"); }
 		return updateItem.call(this, params);
-	};
-	let deleted;
-	try {
-		deleted = await call("POST", "/users/me/delete", { as: alice });
-	} finally { DynamoDB.prototype.updateItem = updateItem; }
+	});
+	const deleted = await call("POST", "/users/me/delete", { as: alice });
+	chatSavesLose.mock.restore();
 	assert.notEqual(deleted.status, 200);
 	assert.ok(peek("user_db", "alice"), "the row is kept so Delete my data can run again");
 	assert.deepEqual(stored().map((message) => message.m), ["from alice"]);

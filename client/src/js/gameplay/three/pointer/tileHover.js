@@ -1,6 +1,8 @@
 // Owns the 3D board's hover (Task 20e, segment C1): the box on the tile under the pointer, the slight lift of the piece on it & the fade of the pieces whose body covers the pointer. hoverRules.js decides, this draws
 import { Mesh, MeshBasicMaterial, RingGeometry } from "three";
-import { view, requestRender, squareUnder, raycaster, center, fileOf, rowOf } from "../index.js";
+import { view, requestRender } from "../three.mount.js";
+import { squareUnder, raycaster } from "./pointer.ray.js";
+import { center, fileOf, rowOf } from "../squares.js";
 import { hoverBoard, rehover } from "./index.js";
 import { updateShadow, setOpacity } from "../board/pieces.js";
 import { boardHover } from "../camera/autoLean.js"; // AUTO LEAN (SEGMENT C2) IS TOLD WHEN THE POINTER COMES ONTO THE TILES & GOES OFF THEM
@@ -65,7 +67,7 @@ export function setPickable(squares, playerColor = null) {
 }
 
 /**
- * @description Each frame, before it's drawn (three/index.js frame): while the camera moves by itself (Auto Lean's glide, a framed deal or pile, a Flip Board turn, or gliding on by damping after an orbit or zoom is let go) the box follows
+ * @description Each frame, before it's drawn (three.mount.js frame): while the camera moves by itself (Auto Lean's glide, a framed deal or pile, a Flip Board turn, or gliding on by damping after an orbit or zoom is let go) the box follows
  * the tile under the still pointer, so a click always lands on the tile the box shows. The mouse cursor shows over it
  * @param  {boolean} gliding the camera controls moved the camera this frame (damping)
  */

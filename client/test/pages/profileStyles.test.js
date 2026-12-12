@@ -3,10 +3,10 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { stripComments } = require("../helpers/cssRules.js");
 
-const css = fs.readFileSync(path.join(__dirname, "../../src/css/profile.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = stripComments(readSrc("css/profile.css"));
 const rule = (selector) => new RegExp(`(?:^|[\\n},])\\s*${selector.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}\\s*(?:,[^{]*)?\\{([^}]*)\\}`).exec(css)?.[1] || ""; // ALSO ONE SELECTOR OF A LIST
 
 /** The css with every `@media <header> { ... }` block taken out */

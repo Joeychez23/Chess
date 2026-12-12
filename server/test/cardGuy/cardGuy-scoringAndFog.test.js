@@ -7,7 +7,8 @@
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, fromFen, hand, makeCtx, cardGuy, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, staticScore, cardScore, WEIGHTS, bestOf, material, firstOf, down, opts, isLegal, owes, fogUp, place, notChess, position, ask, play } = require("../helpers/cardGuy.js");
+const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, fromFen, hand, cardGuy, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, staticScore, cardScore, WEIGHTS, bestOf, material, firstOf, down, opts, isLegal, owes, raiseFog, placeWaiting, notChess, position, ask, selfPlay } = require("../helpers/cardGuy.js");
+const { quietCtx } = require("../helpers/cardsKit.js");
 const FOGGED_SWAP = JSON.parse('{"v":2,"rng":{"key":[1003,0,0,0,0,0,0,0],"n":276},"board":{"sq":[{"id":"b10","c":"b","t":"r"},{"id":"b8","c":"b","t":"n"},null,null,null,{"id":"w3","c":"w","t":"n"},null,null,{"id":"b3","c":"b","t":"p"},null,null,{"id":"b9","c":"b","t":"q"},{"id":"b13","c":"b","t":"n"},null,null,null,null,null,null,null,null,{"id":"b7","c":"b","t":"p"},null,{"id":"b2","c":"b","t":"r"},null,{"id":"w11","c":"w","t":"p"},{"id":"b12","c":"b","t":"k"},null,{"id":"w8","c":"w","t":"k"},{"id":"w12","c":"w","t":"p"},null,null,null,null,null,null,null,null,null,{"id":"b11","c":"b","t":"p"},null,null,null,{"id":"w1","c":"w","t":"p"},{"id":"b15","c":"b","t":"p"},{"id":"w16","c":"w","t":"p"},null,null,{"id":"w14","c":"w","t":"r"},null,null,null,null,null,{"id":"w15","c":"w","t":"p"},{"id":"w13","c":"w","t":"p"},null,{"id":"w2","c":"w","t":"n"},{"id":"w4","c":"w","t":"b"},{"id":"w10","c":"w","t":"q"},{"id":"b16","c":"b","t":"b"},{"id":"w6","c":"w","t":"b"},null,{"id":"w7","c":"w","t":"r"}],"turn":"w","castling":"-","ep":null,"half":0,"full":28,"history":[]},"cardGuy":"w","level":1300,"ply":54,"nextId":98,"players":{"w":{"king":true,"moves":[{"id":"c68","key":"move","piece":"p"},{"id":"c69","key":"move","piece":"p"},{"id":"c77","key":"move","piece":"m"},{"id":"c80","key":"move","piece":"p"},{"id":"c83","key":"move","piece":"m"},{"id":"c85","key":"move","piece":"m"}],"actives":[{"id":"c97","key":"swap-epic"}],"passive":null,"curses":[],"used":[],"skips":0,"refillLock":0,"curseWait":0,"lostTurns":0,"kingSkulls":3,"captured":["p","p"],"seen":null},"b":{"king":true,"moves":[{"id":"c12","key":"move","piece":"p"},{"id":"c46","key":"move","piece":"p"},{"id":"c88","key":"move","piece":"p"},{"id":"c92","key":"move","piece":"p"},{"id":"c94","key":"move","piece":"p"},{"id":"c96","key":"move","piece":"p"}],"actives":[{"id":"c61","key":"pickpocket-epic"}],"passive":{"id":"c39","key":"reinforcements"},"curses":[],"used":[],"skips":0,"refillLock":0,"curseWait":0,"lostTurns":0,"kingSkulls":3,"captured":["p","p","p","b","b"],"seen":null}},"statuses":{"w7":[{"s":"warded","left":null,"by":"w"}],"b3":[{"s":"frozen","left":1,"by":"b","veiled":true}]},"effects":[{"id":"c43","owner":"w","card":{"id":"c43","key":"phalanx","denied":false},"placedAt":52}],"enchant":[{"id":"e30","key":"fog-of-war-rare","owner":"b","pieces":[],"left":36,"data":{}},{"id":"e52","key":"stronghold-common","owner":"w","pieces":["w7"],"left":null,"data":{}}],"duel":null,"pending":null,"multi":null,"barred":null,"result":null}'); // A REVIEW FUZZ STATE (tremor, GAME 3, ACTION 66; ITS HISTORY CUT): CARD GUY WHITE, LEVEL 1300, AN EPIC SWAP IN HAND UNDER BLACK'S FOG: 115 CANDIDATES
 
 test("candidates keep bestPlain and the top 5 plain moves by static score, and every card action but the free discard", () => {
@@ -60,21 +61,19 @@ test("the card score weighs what the engine can't see", () => {
 });
 
 test("bestOf asks the engine for the best of the given moves only, and throws when it can't answer", async (t) => {
-	const bodies = [], real = globalThis.fetch;
-	t.after(() => { globalThis.fetch = real; });
-	globalThis.fetch = async (url, init) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ type: "bestmove", from: "e2", to: "e4" }), { status: 200 }); };
+	const bodies = [], fetch = t.mock.method(globalThis, "fetch", async (url, init) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ type: "bestmove", from: "e2", to: "e4" }), { status: 200 }); });
 	const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 	assert.deepEqual(await bestOf(fen, ["e2e4", "d2d4"]), { from: "e2", to: "e4", promotion: undefined });
 	assert.equal(bodies[0].searchmoves, "e2e4 d2d4");
 	assert.equal(bodies[0].fen, fen);
-	globalThis.fetch = async () => new Response(JSON.stringify({ type: "info", text: "busy" }), { status: 503 });
+	fetch.mock.mockImplementation(async () => new Response(JSON.stringify({ type: "info", text: "busy" }), { status: 503 }));
 	await assert.rejects(bestOf(fen, ["e2e4"]), /busy/);
 });
 
 test("the production evaluate turns an analysis into centipawns from White's side", async (t) => {
-	const real = globalThis.fetch, fen = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1";
-	t.after(() => { globalThis.fetch = real; require("../../utils/ai.js").clearAnalyses(); });
-	const answer = (body) => { require("../../utils/ai.js").clearAnalyses(); globalThis.fetch = async () => new Response(JSON.stringify({ type: "bestmove", from: "a1", to: "a8", winChance: 90, ...body }), { status: 200 }); };
+	const fen = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1", fetch = t.mock.method(globalThis, "fetch");
+	t.after(() => { require("../../utils/ai.js").clearAnalyses(); });
+	const answer = (body) => { require("../../utils/ai.js").clearAnalyses(); fetch.mock.mockImplementation(async () => new Response(JSON.stringify({ type: "bestmove", from: "a1", to: "a8", winChance: 90, ...body }), { status: 200 })); };
 	answer({ eval: 4.5 });
 	assert.equal(await cardGuy.evaluate(fen), 450);
 	answer({ eval: 99, mate: 3 });
@@ -87,12 +86,11 @@ test("the production evaluate turns an analysis into centipawns from White's sid
 
 test("Card Guy plays on from a view with a Hollow Crown (King card held or lost) or a waiting Mirage, on either side", async () => {
 	for (const kind of [0, 1, 2, 3]) {
-		const s = newGame({ cardGuy: "b", level: 1300, seed: 20 + kind }), ctx = makeCtx(s);
-		ctx.trigger = () => {};
+		const s = newGame({ cardGuy: "b", level: 1300, seed: 20 + kind }), ctx = quietCtx(s);
 		if (kind < 2) assert.ok(ctx.giveCurse("b", "hollow-crown", "w")); // CARD GUY HOLDS IT
 		if (kind === 1) s.players.b.king = false;
 		if (kind >= 2) assert.ok(ctx.giveCurse(kind === 2 ? "w" : "b", "mirage", kind === 2 ? "b" : "w"));
-		const r = await play(s, 24, { seed: kind });
+		const r = await selfPlay(s, 24, { seed: kind });
 		assert.ok(r.refused <= 2 * r.foggy, r.refused + " refusals over " + r.foggy + " turns under a fog"); // ask FAILS ON ONE WITH NO FOG UP. WAS refused === 0 UNTIL THE RANDOM DRAW-BACK (2026-11-22) CHANGED THESE GAMES: ONE NOW PLAYS A FOG OF WAR
 		assert.ok(r.actions === 24 || r.state.result);
 	}
@@ -117,8 +115,8 @@ async function underFog(seeds) {
 	let turns = 0, refused = 0, worst = 0;
 	for (const seed of seeds) {
 		let s = newGame({ cardGuy: "b", level: 1300, seed: 30 + seed });
-		s = (await play(s, 6, { seed })).state; // A FEW MOVES FIRST, SO LINES ARE OPEN
-		fogUp(s, "w");
+		s = (await selfPlay(s, 6, { seed })).state; // A FEW MOVES FIRST, SO LINES ARE OPEN
+		raiseFog(s, "w");
 		const pawn = s.board.sq.find((q, i) => q && q.c === "w" && q.t === "p" && i >= 32).id;
 		s.statuses[pawn] = [...(s.statuses[pawn] || []), { s: "frozen", left: 3, by: "w", veiled: true }];
 		assert.equal(playerView(s, "b").statuses[pawn], undefined);
@@ -132,11 +130,11 @@ async function underFog(seeds) {
 	return { turns, refused, worst };
 }
 
-test("under the player's Fog of War Card Guy still reaches a legal action, also with a hidden Tremor Frozen on a fogged pawn", async () => {
+test("under the player's Fog of War Card Guy still reaches a legal action, also with a hidden Tremor Frozen on a fogged pawn", async (t) => {
 	const { turns, refused, worst } = await underFog([1, 2, 3]);
 	assert.ok(turns >= 30);
 	assert.ok(refused <= turns && worst <= 6, refused + " refusals in " + turns + " turns, " + worst + " in one"); // A REFUSAL IS A WHOLE TURN THOUGHT AGAIN, AND THE REAL GAME PLAYS A FALLBACK AFTER 8 (cardsController MAX_REFUSALS)
-	console.log("    under the player's fog: " + turns + " Card Guy actions, " + refused + " refused first, at most " + worst + " in one turn");
+	t.diagnostic("under the player's fog: " + turns + " Card Guy actions, " + refused + " refused first, at most " + worst + " in one turn");
 });
 
 test("refusals under the player's Fog of War correct Card Guy's guess of the fogged pieces: checked by a fogged piece, he answers the check inside the real game's limit", async () => {
@@ -150,7 +148,7 @@ test("his own veiled Frozen pawn under the player's Fog of War: one refused move
 	for (const seed of [1, 2, 3, 4, 5]) {
 		let s = newGame({ cardGuy: "b", level: 1300, seed });
 		s.board = fromFen("4k3/pp6/8/8/8/8/1p4P1/4K2R b - - 0 1"); // HIS b2 PAWN PROMOTES: UP TO 12 MOVES, EACH REFUSED IN TURN WITHOUT THE FIX
-		fogUp(s, "w");
+		raiseFog(s, "w");
 		const pawn = s.board.sq[engine.board.sqIndex("b2")].id;
 		s.statuses[pawn] = [{ s: "frozen", left: 3, by: "w", veiled: true }];
 		assert.equal(playerView(s, "b").statuses[pawn], undefined);
@@ -214,7 +212,7 @@ test("when the real game refused every action of its guesses Card Guy plays on t
 	const over = position("3r3k/8/8/8/8/8/PPPPPPPP/RNBQKBNR b - - 0 1", { level: 1300 });
 	over.result = { winner: "w", reason: "resign" };
 	await assert.rejects(cardGuyTurn(playerView(over, "b"), 1300, opts()), /no action/); // THE GAME IS OVER: THE CALLER CATCHES IT
-	fogUp(s, "w");
+	raiseFog(s, "w");
 	const view = playerView(s, "b"), refused = guessed(view);
 	assert.equal(view.board.hidden, 16);
 	const a = await cardGuyTurn(view, 1300, opts({ refused, evaluate: down, bestOf: down })); // THE ENGINE ISN'T ASKED ABOUT A BOARD WITH NO WHITE KING
@@ -224,7 +222,7 @@ test("when the real game refused every action of its guesses Card Guy plays on t
 
 test("with no fog up Card Guy's own Peasant Immunity or Phalanx never leads it to an illegal action", async () => {
 	const s = position("1k6/8/5p2/3p4/3PK3/8/8/2R5 w - - 0 1"); // d5 CHECKS e4 AND IS STOPPED; f6 ATTACKS e5 FOR REAL
-	place(s, "peasant-immunity", "w", { stopping: [s.board.sq[engine.board.sqIndex("d5")].id] });
+	placeWaiting(s, "peasant-immunity", "w", { stopping: [s.board.sq[engine.board.sqIndex("d5")].id] });
 	assert.ok(!legalActions(s, "w").some((a) => a.to === "e5"));
 	const still = toFen(s), stay = async (fen) => (fen === still ? 900 : 0); // AN ENGINE THAT LIKES THE BOARD AS IT STANDS: e4-e5 LEAVES NO CHESS POSITION, SO IT WOULD SCORE AS THAT BOARD
 	const r = await ask(s, "w", { evaluate: stay, bestOf: async () => ({ from: "e4", to: "e5" }) });
@@ -232,12 +230,12 @@ test("with no fog up Card Guy's own Peasant Immunity or Phalanx never leads it t
 	assert.notEqual(r.action.to, "e5");
 	for (const [key, owner] of [["phalanx", "w"], ["phalanx", "b"], ["peasant-immunity", "w"], ["peasant-immunity", "b"]]) {
 		const g = newGame({ cardGuy: "b", level: 1300, seed: 41 });
-		place(g, key, owner);
-		assert.equal((await play(g, 16, { seed: 41 })).refused, 0);
+		placeWaiting(g, key, owner);
+		assert.equal((await selfPlay(g, 16, { seed: 41 })).refused, 0);
 	}
 	let g = position("4k3/8/8/2p5/1PPP4/8/8/4K2N w - - 0 1"), denied = 0; // c5 COULD TAKE b4 OR d4 BUT FOR WHITE'S PHALANX. WHITE HOLDS NO PAWN CARD, SO c5 STAYS
 	Object.assign(g.players.w, { moves: [hand.newCard(g, "move", { piece: "m" })], actives: [], passive: null });
-	place(g, "phalanx", "w");
+	placeWaiting(g, "phalanx", "w");
 	for (let n = 0; n < 6 && !g.result; n++) {
 		const c = owes(g), r = await ask(g, c, { seed: 50 + n });
 		assert.equal(r.refused, 0);
@@ -261,7 +259,7 @@ test("the engine is only asked about chess positions: no en passant square for t
 	assert.equal(sent.filter((fen) => fen === toFen(s).replace(" e3 ", " - ")).length, 2); // THE BOARD NOW IS STILL ASKED ABOUT (bestOf & evaluate), WITHOUT THE SQUARE
 	const p = position("1k6/8/5p2/3p4/3PK3/8/8/2R5 w - - 0 1"); // WHITE'S KING STANDS IN A PAWN'S CHECK ITS PEASANT IMMUNITY STOPS: AFTER A ROOK MOVE THAT IS NO CHESS POSITION
 	Object.assign(p.players.w, { moves: [hand.newCard(p, "move", { piece: "r" })], actives: [], passive: null });
-	place(p, "peasant-immunity", "w", { stopping: [p.board.sq[engine.board.sqIndex("d5")].id] });
+	placeWaiting(p, "peasant-immunity", "w", { stopping: [p.board.sq[engine.board.sqIndex("d5")].id] });
 	const scored = await scoreTurn(playerView(p, "w"), o);
 	assert.ok(scored.some((c) => c.action.from === "c1") && scored.every((c) => Number.isFinite(c.total)));
 	assert.deepEqual(sent.map(notChess).filter(Boolean), []);
@@ -273,7 +271,7 @@ test("when the board as it stands is no chess position (or one chess.js refuses)
 	const o = opts({ evaluate: async (fen) => { sent.push(fen); return material(fen); }, bestOf: async (fen, lans) => { sent.push(fen); return firstOf(fen, lans); } });
 	const s = position("8/4k3/3P4/8/8/8/7P/3QK3 w - - 0 1"); // A QUEEN UP. THE VISITOR'S PEASANT IMMUNITY STOPS d6'S CHECK, WHICH CARD GUY'S VIEW DOESN'T SAY: ITS GUESS HAS THE KING IN CHECK WITH WHITE TO MOVE
 	Object.assign(s.players.w, { moves: [hand.newCard(s, "move", { piece: "p" }), hand.newCard(s, "move", { piece: "q" })], actives: [hand.newCard(s, "all-or-nothing-epic"), hand.newCard(s, "double-time-legendary")], passive: null });
-	place(s, "peasant-immunity", "b", { stopping: [s.board.sq[engine.board.sqIndex("d6")].id] });
+	placeWaiting(s, "peasant-immunity", "b", { stopping: [s.board.sq[engine.board.sqIndex("d6")].id] });
 	const scored = await scoreTurn(playerView(s, "w"), o), cards = scored.filter((c) => c.favourite), moves = scored.filter((c) => c.plain);
 	assert.ok(cards.length === 3 && moves.length > 3);
 	assert.deepEqual(cards.map((c) => c.total).sort(), [0, 62.5, 62.5]); // BOTH DUELS AND DOUBLE TIME

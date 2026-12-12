@@ -26,7 +26,6 @@ const gameShared = require("./game.shared.js");
  * @return {[object]} response [initializeGame's { status, game_data (OPEN), message } | 403 { blocked: true } | 409 { busy: [ids] }]
  */
 async function matchGame(req, res) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
 	const { players, time_control } = req.body || {};
 	if (!Array.isArray(players) || players.length != 2 || !players.every(isId) || players[0] == players[1]) {
 		return refuse(req, res, 400, "Invalid players");

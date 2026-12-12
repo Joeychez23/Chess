@@ -23,7 +23,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { game, chessInst } = require("../state/index.js");
-const { toFen } = require("../../../../../cards-engine/board.js"); // the engine's own; nothing else of it is loaded
+const { toFen, other } = require("../../../../../cards-engine/board.js"); // the engine's own; nothing else of it is loaded
 const { cards, takeResponse } = require("./store.js");
 const { sendAction, cardGuyTurn, getCardGuy } = require("./api.js");
 const { showBot } = require("../bots/say.js");
@@ -33,14 +33,14 @@ const { t } = require("../../i18n/index.js");
 const cardsSelect = require("./select.js");
 const { duelSteps } = require("./duelShow.js");
 const { boardSteps, playSteps } = require("./boardShow.js");
-const { boardStep3D } = require("../renderer/index.js");
 const {
-	setTable3D, onTablePick, toggleTablePile3D, tablePileOpen3D, dealDuel3D, flipDuel3D, endDuel3D,
+	boardStep3D, setTable3D, onTablePick, toggleTablePile3D, tablePileOpen3D, dealDuel3D, flipDuel3D, endDuel3D,
 } = require("../renderer/index.js");
 const cardsNetwork = require("./cards.network.js");
 const cardsState = require("./cards.state.js");
+const { state, calls } = cardsState;
 const cardsPrompts = require("./cards.prompts.js");
-const { promptBox } = require("./cards.prompts.js"); // the prompt box (#cardPrompt)
+const { promptBox } = cardsPrompts; // the prompt box (#cardPrompt)
 const cardsDrag = require("./cards.drag.js");
 export const promote = cardsPrompts.promote; // the promotion card picked, in cards.prompts.js
 
@@ -60,7 +60,7 @@ let zoomed = null;
 // The steps of the answers so far (the card duel's on the table, Overwatch's on the board), one answer's after another's (showSteps)
 let stepShow = Promise.resolve();
 // The sub-files call these back (function declarations: there at load)
-Object.assign(cardsState.calls, { cancelPick, endZoom, refreshTable, send, yourMove });
+Object.assign(calls, { cancelPick, endZoom, refreshTable, send, yourMove });
 
 function wait(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -89,12 +89,10 @@ export function startCards(response) {
 	}
 	if (!response?.view) {
 		console.log(response?.message || "The card game didn't load");
-		if (response?.status === 409 && response.game_id) {
-			// A state from an older engine version: it can't go on
-			cardsNetwork.offerForfeit(promptBox, response.game_id);
-			return false;
+		// A state from an older engine version can't go on (its forfeit is offered); a game gone or not theirs couldn't be loaded
+		if (!cardsNetwork.refused(response, promptBox)) {
+			showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 		}
-		showStatus("server", t("The game couldn't be loaded. Reload the page to try again."));
 		return false;
 	}
 	setSides(response);
@@ -117,7 +115,7 @@ function setSides(response) {
 	game.response = response;
 	game.playerColor = response.you;
 	game.viewColor = response.you;
-	game.opponentColor = response.you === "w" ? "b" : "w";
+	game.opponentColor = other(response.you);
 	game.ai = true;
 	game.opposingMove = true;
 	document.querySelectorAll("[data-chess-only]").forEach((item) => { item.hidden = true; });
@@ -161,7 +159,7 @@ export async function act(action, again = false) {
 		redraw();
 	}
 	// Its steps never play while the camera frames a hand card. A stepless answer leaves a card being read alone
-	if (cardsState.state.showing || cards.result) { endZoom(); }
+	if (state.showing || cards.result) { endZoom(); }
 	// Card Guy's pick was saved first: the player's, still legal, is sent once more, with no message
 	const resendDuelPick = response.stale && !again && action?.type === "duel" && Number.isInteger(action.pick)
 		&& cards.legal.some((legal) => legal.type === "duel" && legal.pick === action.pick);
@@ -200,10 +198,10 @@ async function runCardGuyLoop() {
 			continue;
 		}
 		clearStatus("ai");
-		cardsState.state.keyboard = false; // a prompt Card Guy's play raises doesn't take the focus: an Enter meant for something else would answer it
+		state.keyboard = false; // a prompt Card Guy's play raises doesn't take the focus: an Enter meant for something else would answer it
 		try {
 			show(response);
-			if (cardsState.state.showing || cards.result) { endZoom(); } // as in act: Card Guy's stepless answers don't close a card being read on his turn
+			if (state.showing || cards.result) { endZoom(); } // as in act: Card Guy's stepless answers don't close a card being read on his turn
 			await stepShow;
 		} catch (err) {
 			// The answer is kept (takeResponse ran): the loop goes on from it, it isn't stopped for good. No "trying again":
@@ -242,27 +240,25 @@ function show(response, action = null) {
 	// A finished game shows no duel: its steps end it, and the table gets the view without one (its piles open again)
 	if (cards.view.result && cards.view.duel) { cards.view = { ...cards.view, duel: null }; }
 	if (!(prev && prev.duel) && cards.view.duel) { keyFocus = null; } // a duel starts: a hand stop isn't carried onto its cards
-	cardsState.state.lastPlayed = events
+	state.lastPlayed = events
 		.filter((event) => event && event.type === "card-played" && event.card && event.card.key)
 		.map((event) => event.card)
-		.pop() || cardsState.state.lastPlayed;
-	cardsState.state.lastTaken = events
+		.pop() || state.lastPlayed;
+	state.lastTaken = events
 		.filter((event) => event && event.type === "card-taken" && event.from === cards.you && event.card && typeof event.card === "object")
 		.map((event) => event.card)
-		.pop() || cardsState.state.lastTaken;
+		.pop() || state.lastTaken;
 	// A lost turn (Hunger, Double Time, Unjust Retribution) is told once: each answer is shown once and a re-read has no events
 	for (const event of events) {
 		if (event && event.type === "turn-skipped") {
 			showStatus("action", event.player === cards.you ? t("You lose this turn.") : t("Card Guy loses this turn."), MESSAGE_TIME);
 		}
 	}
-	cardsState.state.sel = null; // the game moved on: a pick in progress starts again
+	cardsState.setPick(null); // the game moved on: a pick in progress starts again
 	// A press still down (the keys played meanwhile): its piece goes down with the pick (hover), its release may never come
-	cardsState.state.dragFrom = null;
-	cardsState.state.squareFocus = null;
-	cardsState.state.confirm = null;
+	state.dragFrom = null;
 	cardsPrompts.endPromotion();
-	if (steps.length || cardsState.state.showing) {
+	if (steps.length || state.showing) {
 		showSteps(steps.length ? steps : [{ op: "set" }]);
 		return events;
 	}
@@ -298,7 +294,7 @@ function loadBoard(view) {
  * @param  {[array]} steps [duelSteps' or boardSteps', or [{ op: "set" }] for an answer without steps]
  */
 function showSteps(steps) {
-	cardsState.state.showing++; // first: only the chain's finally brings it down, also when a step throws
+	state.showing++; // first: only the chain's finally brings it down, also when a step throws
 	const shown = { view: cards.view, legal: cards.legal }; // this answer's, for its set: a later answer's view waits for its own steps
 	stepShow = stepShow
 		.then(() => playSteps(steps, (step, i) => showStep(step, steps[i - 1], shown)))
@@ -307,10 +303,10 @@ function showSteps(steps) {
 			console.warn("The answer's steps couldn't all be shown", err);
 		})
 		.finally(function () {
-			cardsState.state.showing--;
+			state.showing--;
 			// The latest view's board, whatever the chain did: a step that threw before its set, or an answer without steps that
 			// came meanwhile
-			if (!cardsState.state.showing) { loadBoard(cards.view); }
+			if (!state.showing) { loadBoard(cards.view); }
 			refreshTable();
 		});
 }
@@ -355,17 +351,17 @@ onTablePick((hit) => {
 		// A pile tapped: another pile's drop buttons go, and a finger's tap on one of the opened pile's cards (id) offers its own
 		if (cardsPrompts.dropOffer()) { cancelPick(); }
 		if (!hit.id) { return false; }
-		cardsState.state.keyboard = false;
-		cardsState.state.byMouse = false;
+		state.keyboard = false;
+		state.byMouse = false;
 		return cardsDrag.offerDrops(hit.pile, hit.id);
 	}
 	// The bare desk tapped while the promotion cards are out (three/pointer/index.js pickTable): they go back, as a square's tap does
 	if (hit.kind === "desk") {
-		if (yourMove() && cardsState.state.promoting) { cancelPick(); }
+		if (yourMove() && state.promoting) { cancelPick(); }
 		return;
 	}
-	cardsState.state.keyboard = false;
-	cardsState.state.byMouse = !hit.touch;
+	state.keyboard = false;
+	state.byMouse = !hit.touch;
 	if (hit.kind === "hand") { return cardsDrag.clickCard(hit.id); } // true: an ability card, the camera zooms in on it (three/pointer/index.js pickTable)
 	if (hit.kind === "square") { cardsDrag.clickSquare(hit.square); }
 	else if (hit.kind === "duel") { pickDuel(hit.index); }
@@ -374,7 +370,7 @@ onTablePick((hit) => {
 // The player may pick: the game is on, nothing is on its way, no duel card is still flipping nor a board step playing (showSteps),
 // and it's their turn (a play in legal, or under fog nothing owed by Card Guy: the moves aren't listed)
 function yourMove() {
-	return Boolean(cards.view) && !cards.result && !game.gameOver && !sending && !cardsState.state.showing
+	return Boolean(cards.view) && !cards.result && !game.gameOver && !sending && !state.showing
 		&& (cards.legal.length > 0 || (cards.hidden && !cards.cardGuyDue));
 }
 
@@ -384,19 +380,19 @@ function yourMove() {
  * @param  {[object|null]} shown [showSteps' { view, legal }: that answer's own, null for the latest (cards.view)]
  */
 function refreshTable(shown = null) {
-	if (!cards.view || (cardsState.state.showing && !shown)) { return; }
+	if (!cards.view || (state.showing && !shown)) { return; }
 	const view = shown ? shown.view : cards.view;
 	const legal = shown ? shown.legal : cards.legal;
 	// Its play was answered or given up: it goes where the view has it
-	if (cardsState.state.onPlace !== null && !sending && !(cardsState.state.sel && cardsState.state.sel.card === cardsState.state.onPlace)) { cardsState.state.onPlace = null; }
+	if (state.onPlace !== null && !sending && !(state.sel && state.sel.card === state.onPlace)) { state.onPlace = null; }
 	// A choice is picked at once: its pieces glow, its options are buttons
-	if (!cardsState.state.sel && cardsPrompts.choosing() && yourMove()) { cardsState.state.sel = cardsSelect.lift(cards.legal, cards.view, null); }
-	const { glow, ready } = cardsState.state.sel ? cardsSelect.options(cardsState.state.sel, view.board) : { glow: [], ready: [] };
+	if (!state.sel && cardsPrompts.choosing() && yourMove()) { state.sel = cardsSelect.lift(cards.legal, cards.view, null); }
+	const { glow, ready } = state.sel ? cardsSelect.options(state.sel, view.board) : { glow: [], ready: [] };
 	const stops = cardsSelect.focusList(legal, view, cards.hidden);
 	if (keyFocus !== null) { keyFocus = stops.length ? Math.min(keyFocus, stops.length - 1) : null; }
-	if (cardsState.state.squareFocus !== null && cardsState.state.squareFocus >= glow.length) { cardsState.state.squareFocus = null; }
+	if (state.squareFocus !== null && state.squareFocus >= glow.length) { state.squareFocus = null; }
 	const stop = keyFocus === null ? null : stops[keyFocus];
-	const picking = !cardsState.state.promoting && !cardsPrompts.choosing(); // as pressSquare: only then is a piece picked up
+	const picking = !state.promoting && !cardsPrompts.choosing(); // as pressSquare: only then is a piece picked up
 	setTable3D(view, legal, {
 		// The 3D hover fades what covers these and the glowing squares; nothing (null) off the player's turn
 		pickable: yourMove() ? cardsDrag.pickablePieces(view, legal, picking) : null,
@@ -405,9 +401,9 @@ function refreshTable(shown = null) {
 		focusPile: stop?.kind === "pile" ? stop.pile : null,
 		focusDuel: stop?.kind === "duel" ? stop.index : null,
 		dim: cardsSelect.dimmed(legal, view, cards.hidden),
-		lifted: cardsSelect.liftedCard(cardsState.state.sel, cardsState.state.onPlace, cardsState.state.readCard),
+		lifted: cardsSelect.liftedCard(state.sel, state.onPlace, state.readCard),
 		glow,
-		glowFocus: cardsState.state.squareFocus !== null ? glow[cardsState.state.squareFocus] : !glow.length && stop?.kind === "square" ? stop.square : null,
+		glowFocus: state.squareFocus !== null ? glow[state.squareFocus] : !glow.length && stop?.kind === "square" ? stop.square : null,
 	});
 	cardsPrompts.showPrompt(ready, glow);
 	cardsDrag.hover();
@@ -432,9 +428,7 @@ function endZoom() {
 // Puts the pick down, with the skull's question and the promotion cards
 function cancelPick() {
 	cardsDrag.settle();
-	cardsState.state.sel = null;
-	cardsState.state.squareFocus = null;
-	cardsState.state.confirm = null;
+	cardsState.setPick(null);
 	cardsPrompts.endPromotion();
 	refreshTable();
 }
@@ -449,7 +443,7 @@ export function putDown() {
 		cards.view = { ...cards.view, duel: null };
 		showSteps([{ op: "set" }, { op: "end" }]);
 	}
-	if (cardsState.state.sel || cardsState.state.confirm || cardsState.state.promoting) { cancelPick(); }
+	if (state.sel || state.confirm || state.promoting) { cancelPick(); }
 }
 
 /* ---------------------------------------------------------------- */
@@ -463,9 +457,7 @@ export function putDown() {
 async function send(action) {
 	if (sending) { return; }
 	sending = true;
-	cardsState.state.sel = null;
-	cardsState.state.squareFocus = null;
-	cardsState.state.confirm = null;
+	cardsState.setPick(null);
 	cardsPrompts.endPromotion();
 	endZoom(); // a play (the keys', a button's, a drop's): its answer's steps never play while the camera frames a hand card
 	refreshTable();
@@ -473,8 +465,8 @@ async function send(action) {
 	try { await act(action); }
 	finally {
 		sending = false;
-		if (cardsState.state.dropped && cardsDrag.droppedPieceId() === was) { cardsDrag.settle(); } // still on its square: the play wasn't made
-		cardsState.state.dropped = null;
+		if (state.dropped && cardsDrag.droppedPieceId() === was) { cardsDrag.settle(); } // still on its square: the play wasn't made
+		state.dropped = null;
 		refreshTable();
 	}
 }
@@ -502,10 +494,10 @@ async function send(action) {
 export function handKey(key, repeat = false, button = false) {
 	const on = Boolean(cards.view) && !cards.result && !game.gameOver;
 	const yours = on && yourMove();
-	const picked = Boolean(cardsState.state.sel) && !cardsPrompts.choosing();
+	const picked = Boolean(state.sel) && !cardsPrompts.choosing();
 	const pile = tablePileOpen3D();
 	const plan = cardsSelect.keyPlan({
-		key, repeat, on, yours, button, promoting: Boolean(cardsState.state.promoting), picked, pile: Boolean(pile), zoomed: Boolean(zoomed),
+		key, repeat, on, yours, button, promoting: Boolean(state.promoting), picked, pile: Boolean(pile), zoomed: Boolean(zoomed),
 	});
 	if (plan === "page" || plan === "stop") { return plan === "stop"; }
 	if (plan === "blur") { document.activeElement?.blur(); } // an arrow: the button lets go of the focus, so a later Enter is the hand's
@@ -522,27 +514,27 @@ export function handKey(key, repeat = false, button = false) {
 		return true;
 	}
 	cardsDrag.settle(); // the keys take over: a dropped piece goes home
-	cardsState.state.keyboard = true;
-	cardsState.state.byMouse = false;
+	state.keyboard = true;
+	state.byMouse = false;
 	if (key === "Escape") {
 		cancelPick();
 		return true;
 	}
-	const { glow } = cardsState.state.sel ? cardsSelect.options(cardsState.state.sel, cards.view.board) : { glow: [] };
-	if (cardsState.state.promptStart && !glow.length) { cardsState.state.promptStart.focus(); return true; } // its buttons are the way on
+	const { glow } = state.sel ? cardsSelect.options(state.sel, cards.view.board) : { glow: [] };
+	if (state.promptStart && !glow.length) { state.promptStart.focus(); return true; } // its buttons are the way on
 	if (glow.length) {
 		// A play's squares
 		if (key !== "Enter") {
-			cardsState.state.squareFocus = cardsSelect.stepFocus(glow.length, cardsState.state.squareFocus, key);
+			state.squareFocus = cardsSelect.stepFocus(glow.length, state.squareFocus, key);
 			refreshTable();
 			return true;
 		}
-		if (cardsState.state.squareFocus === null) {
-			cardsState.state.squareFocus = 0;
+		if (state.squareFocus === null) {
+			state.squareFocus = 0;
 			refreshTable();
 			return true;
 		}
-		cardsDrag.clickSquare(glow[cardsState.state.squareFocus]);
+		cardsDrag.clickSquare(glow[state.squareFocus]);
 		return true;
 	}
 	const stops = cardsSelect.focusList(cards.legal, cards.view, cards.hidden);

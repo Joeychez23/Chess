@@ -1,7 +1,7 @@
 /*
  *  cards.fog.js  --  chess frontend
  *	Chess Cards Fog
- *	The hand as the table lays it out, and the plays select.js offers under Card Guy's Fog of War (legal_hidden: no moves
+ *	The plays select.js offers under Card Guy's Fog of War (legal_hidden: no moves
  *	listed): a move card's plain moves of its piece type on the board in sight, Last Stand's king lines, and the moves a piece
  *	makes without a card. The server refuses the ones that aren't legal.
  *
@@ -10,37 +10,10 @@
 // Square index <-> "e4", the engine's own (index 0 is a8)
 const { sqName } = require("../../../../../cards-engine/board.js");
 const { pseudoMoves } = require("../../../../../cards-engine/movegen.js");
+const { CARD_MOVES, isCard, handCards, placedPassives } = require("./cards.hand.js");
 
-// The free discard's floor. A copy of the engine's hand.js PIECE_VALUE: importing hand.js would bring the whole card registry
-// into the bundle. cards-clientSelect.test.js keeps the two the same.
-const PIECE_VALUE = { p: 1, n: 3, b: 3, m: 3, r: 5, q: 9 };
-// The piece types each move card type moves. A copy of the engine's hand.js CARD_MOVES too, kept the same by the same test.
-const CARD_MOVES = { p: "p", m: "nb", r: "r", q: "q" };
 // The eight lines a queen moves along, as [rank step, file step]
 const QUEEN_LINES = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-
-// The card or one of its versions (the engine keys a version base-rarity)
-function isCard(key, base) {
-	return key === base || String(key).startsWith(base + "-");
-}
-
-/**
- * @description The player's hand in the order the table lays it out: the King card (while they hold it), the move cards,
- * the actives, the passive, the curses. Each card as the view has it, plus its kind ("king", "move", "active", "passive"
- * or "curse"). Fields it doesn't know (denied, stopping) are kept and never read.
- * @param  {[object]} view [cards.view]
- * @return {[array]} cards
- */
-function handCards(view) {
-	const player = view.players[view.you] || {};
-	return [
-		...(player.king ? [{ id: "king", key: "king", kind: "king" }] : []),
-		...(player.moves || []).map((card) => ({ ...card, kind: "move" })),
-		...(player.actives || []).map((card) => ({ ...card, kind: "active" })),
-		...(player.passive ? [{ ...player.passive, kind: "passive" }] : []),
-		...(player.curses || []).map((card) => ({ ...card, kind: "curse" })),
-	];
-}
 
 /* ---------------------------------------------------------------- */
 // Fog of War
@@ -155,11 +128,6 @@ function isHereticalSubject(view, piece) {
 		&& (enchant.pieces || []).includes(piece.id));
 }
 
-// The player's own passives waiting in Board Effects
-function placedPassives(view) {
-	return (view.effects || []).filter((effect) => effect && effect.owner === view.you && effect.card).map((effect) => effect.card);
-}
-
 // Under fog, the moves of the player's piece on this square: first the moves without a card where cardlessUnderFog
 // allows them, then the blind moves of the first card of its type (the King card for the king). A square can be in
 // both forms: the prompt chooses.
@@ -190,13 +158,8 @@ function hereticSteps(view, piece, square) {
 }
 
 module.exports = {
-	PIECE_VALUE,
-	CARD_MOVES,
-	isCard,
-	handCards,
 	blindMoves,
 	blindLastStand,
 	cardlessUnderFog,
-	placedPassives,
 	blindPieceMoves,
 };

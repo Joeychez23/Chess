@@ -4,9 +4,7 @@
  *
  */
 
-const { pieceById } = require("../../board.js");
-
-const other = (c) => (c === "w" ? "b" : "w");
+const { pieceById, other } = require("../../board.js");
 
 module.exports = {
 	key: "traitors-mark", kind: "curse", name: "Traitor's Mark", rarity: "common",

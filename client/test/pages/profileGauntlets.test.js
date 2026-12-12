@@ -3,8 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
 const { cardButtons, cardFacts, gauntletSections } = require("../../src/js/pages/profile/gauntlets.js");
@@ -47,7 +46,7 @@ test("anyone's profile shows the featured card, only your own lists recent gaunt
 	assert.deepEqual(gauntletSections({ is_me: true }), { featured: false, recent: true });
 });
 
-const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/profile.html"), "utf8");
+const html = readSrc("js/pages/profile/profile.html");
 const tag = (id) => new RegExp(`<[^>]*\\bid="${id}"[^>]*>`).exec(html)?.[0];
 
 test("the gauntlets box, the featured card and your list start hidden", () => {
@@ -67,7 +66,7 @@ test("Record and the chart come before the gauntlets box", () => {
 	assert.ok(html.indexOf('id="historyBox"') < html.indexOf('id="gauntletsBox"'));
 });
 
-const css = fs.readFileSync(path.join(__dirname, "../../src/css/profile.css"), "utf8");
+const css = readSrc("css/profile.css");
 const rule = (selector) => new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] || "";
 
 test("the gauntlet notes set their own font, the quiet line in the label face at 13.5px", () => {
@@ -75,8 +74,8 @@ test("the gauntlet notes set their own font, the quiet line in the label face at
 	assert.match(rule(".gauntletNote"), /font-size:\s*13\.5px/);
 });
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const source = readSrc("js/pages/profile/index.js");
+const body = (name) => functionBody(source, name);
 
 test("a featured row's state word is drawn in gold, and the word stays", () => {
 	assert.match(rule(".featuredWord"), /color:\s*var\(--gold\)/);

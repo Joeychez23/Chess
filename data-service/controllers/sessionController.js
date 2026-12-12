@@ -18,10 +18,11 @@ const { startSession, endSession, retrieveUser } = require("../db/index.js");
 const { readSessionToken } = require("../utils/sessionKeys.js");
 const { sessionTokens } = require("../utils/tokens.js");
 const { refuse } = require("../utils/refuse.js");
+const { seenOnce } = require("../utils/seenOnce.js");
 
 const ID_TOKEN_AGE = 5 * 60; // SECONDS: LOGIN COMES RIGHT AFTER THE CHESS SERVER'S CODE EXCHANGE, AN OLDER id_token WAS KEPT & REPLAYED
 const CLOCK_LEEWAY = 30; // SECONDS OF CLOCK DRIFT BETWEEN AUTH0 & THIS INSTANCE
-const usedIdTokens = new Map(); // SHA-256 OF AN id_token -> WHEN IT CAN BE FORGOTTEN (EPOCH MS): EACH ONE STARTS ONE SESSION, THEN IT'S TOO OLD ANYWAY
+const usedIdTokens = seenOnce(); // SHA-256 OF EACH id_token: EACH ONE STARTS ONE SESSION, THEN IT'S TOO OLD ANYWAY
 
 /* ---------------------------------------------------------------- */
 // Login (POST)
@@ -63,22 +64,9 @@ function readIdToken(idToken) {
 		return { reason: err.message.split(". expected")[0] }; // E.G. "jwt audience invalid", WITHOUT THE VALUE IT WANTED
 	}
 
-	const now = Date.now();
-	forgetOld(now);
 	const hash = crypto.createHash("sha256").update(idToken).digest("base64url");
-	if (usedIdTokens.has(hash)) { return { reason: "already used" }; }
-	usedIdTokens.set(hash, (claims.iat + ID_TOKEN_AGE + CLOCK_LEEWAY) * 1000);
+	if (!usedIdTokens.claim(hash, (claims.iat + ID_TOKEN_AGE + CLOCK_LEEWAY) * 1000, Date.now())) { return { reason: "already used" }; }
 	return claims;
-}
-
-/**
- * @description Drops the used id_tokens that are now too old to be accepted anyway
- * @param  {[number]} now [epoch ms]
- */
-function forgetOld(now) {
-	for (const [hash, until] of usedIdTokens) {
-		if (until < now) { usedIdTokens.delete(hash); }
-	}
 }
 
 /**

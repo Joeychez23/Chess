@@ -215,6 +215,11 @@ const SHADOW_FADE = 1.5;
 const SHADOW_TIP = Math.PI / 8;
 const shadowGeometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
+// How createPiece turns a piece on its square
+export function homeYaw(type, color) {
+	return (color === "w" ? Math.PI : 0) - (type === "n" ? Math.PI / 2 : 0);
+}
+
 /**
  * @description Makes a piece mesh with its blob shadow (a soft dark disc, no shadow maps)
  * @param  {[string]} type ["p", "n", "b", "r", "q" or "k", chess.js letters]
@@ -228,7 +233,7 @@ export function createPiece(type, color, size) {
 	const mesh = new Mesh(geometry, pieceMaterials(type, color));
 	mesh.scale.setScalar(size);
 	// Each side faces the other. Fronts are built facing +Z (towards white's camera), and the knight's nose along +X.
-	mesh.rotation.y = (color === "w" ? Math.PI : 0) - (type === "n" ? Math.PI / 2 : 0);
+	mesh.rotation.y = homeYaw(type, color);
 	mesh.userData.type = type;
 	mesh.userData.color = color;
 	if (!geometry.boundingBox) { geometry.computeBoundingBox(); }
@@ -261,6 +266,13 @@ export function updateShadow(mesh) {
 		MathUtils.clamp(1 - Math.max(lift, 0) / SHADOW_FADE, 0, 1) *
 		MathUtils.clamp(1 - Math.abs(mesh.rotation.z) / SHADOW_TIP, 0, 1) *
 		(mesh.userData.opacity ?? 1);
+}
+
+// Keeps a piece's shadow on the surface under it, mesh.userData.ground (updateShadow() keeps it at board height): a taken
+// pile's on the desk or the baize. Call after updateShadow()
+export function shadeOnGround(mesh) {
+	const shadow = mesh.getObjectByName("shadow");
+	shadow.position.y = (mesh.userData.ground + SHADOW_Y - mesh.position.y) / mesh.scale.y;
 }
 
 // See-through copies of a piece's materials, so it fades on its own. The shader patch and uniforms are carried over to the copies.

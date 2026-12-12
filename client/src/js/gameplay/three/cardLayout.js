@@ -1,5 +1,7 @@
 /* ---- Promotion cards: where they lie, how the keys walk them, how a face is drawn ---- */
 
+import { stepFocus } from "../cards/stepFocus.js"; // NO three.js & NO select.js: input/keys.js LOADS THIS FILE EAGERLY
+
 export const CARD_ORDER = ["q", "r", "b", "n"];
 export const CARD_SIZE = { w: 4.3, h: 6 };
 export const DECK = { x: -24.5, z: 0, y: 0.44 };
@@ -32,11 +34,7 @@ export function cardSpots() {
  * @returns {number} the new index, clamped to the cards; `index` itself for other keys
  */
 export function nextCard(index, key) {
-	const back = key === "ArrowUp" || key === "ArrowLeft";
-	const on = key === "ArrowDown" || key === "ArrowRight";
-	if (!back && !on) return index;
-	if (index === null) return 0;
-	return Math.min(CARD_ORDER.length - 1, Math.max(0, index + (on ? 1 : -1)));
+	return stepFocus(CARD_ORDER.length, index, key);
 }
 
 /**
@@ -62,6 +60,22 @@ export function paintGlyph(ctx, glyph, color, x, y, line) {
 }
 
 /**
+ * @description Draws a card face's base: the cream card and its inset frame (promotion, duel and play cards alike).
+ * @param {CanvasRenderingContext2D} ctx the 2D context to draw on
+ * @param {number} w canvas width
+ * @param {number} h canvas height
+ * @param {string} frame the frame's colour
+ */
+export function drawCardBase(ctx, w, h, frame) {
+	const inset = w * 0.04;
+	ctx.fillStyle = CREAM;
+	ctx.fillRect(0, 0, w, h);
+	ctx.strokeStyle = frame;
+	ctx.lineWidth = w * 0.02;
+	ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+}
+
+/**
  * @description Draws the face of a promotion card.
  * @param {CanvasRenderingContext2D} ctx the 2D context to draw on
  * @param {string} type "q", "r", "b" or "n"
@@ -70,12 +84,7 @@ export function paintGlyph(ctx, glyph, color, x, y, line) {
  * @param {number} h canvas height
  */
 export function drawCardFace(ctx, type, color, w, h) {
-	const inset = w * 0.04;
-	ctx.fillStyle = CREAM;
-	ctx.fillRect(0, 0, w, h);
-	ctx.strokeStyle = GOLD;
-	ctx.lineWidth = w * 0.02;
-	ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+	drawCardBase(ctx, w, h, GOLD);
 
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";

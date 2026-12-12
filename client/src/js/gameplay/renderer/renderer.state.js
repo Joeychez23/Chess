@@ -1,7 +1,6 @@
 /*
  *  renderer.state.js  --  chess frontend
- *	Renderer: what the renderer's files share. state holds the values more than one of them reads or writes; calls holds the
- *	functions a file calls in another that it can't load without a cycle (index.js fills it once at load).
+ *	Renderer: what the renderer's files share. state holds the values more than one of them reads or writes.
  *	It loads nothing from renderer/.
  *
  */
@@ -27,5 +26,3 @@ export const state = {
 	monitorHooks: null, // gameplay/monitor's { handlers, announce, onChange, data } (setMonitorHooks), given to every 3D board
 	shownMonitor: null, // What the monitor's channels were last sent (monitorHooks.data() as JSON)
 };
-
-export const calls = {}; // { syncTaken3D (renderer.draw.js), currentView (index.js) }, filled by index.js

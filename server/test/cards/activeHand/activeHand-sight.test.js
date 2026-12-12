@@ -6,7 +6,7 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { legalActions, applyAction, playerView, playerEvents, fromView, fromFen, hand, CARDS, baseKey, fresh, ofType, ids, byId, holding, play, step, movesOf, varied, notInCheck, sqIndex, at, moveCard, moveFrom } = require("../../helpers/activeHand.js");
+const { legalActions, applyAction, playerView, playerEvents, fromView, fromFen, hand, CARDS, baseKey, fresh, ofType, ids, byId, holding, playActive, step, movesOf, varied, notInCheck, sqIndex, at, moveCard, moveFrom } = require("../../helpers/activeHand.js");
 
 describe("Foresight", () => {
 	test("shows a random half (rounded up) of the opponent's hidden hand, drawn from state.rng", () => {
@@ -15,25 +15,25 @@ describe("Foresight", () => {
 			s.players.b.passive = hand.newCard(s, "t-none");
 			s.players.b.curses = [hand.newCard(s, "t-curse")]; // SHOWN ANYWAY: NOT PART OF THE HALF
 			const hidden = ids([...s.players.b.moves, ...s.players.b.actives, s.players.b.passive]); // 5 + 1 + 1 = 7: ROUNDED UP TO 4
-			const r = play(s, "w", id), seen = r.state.players.w.seen;
+			const r = playActive(s, "w", id), seen = r.state.players.w.seen;
 			assert.equal(seen.ids.length, 4);
 			assert.equal(new Set(seen.ids).size, 4);
 			for (const x of seen.ids) assert.ok(hidden.includes(x), "seen id not a hidden card: " + x);
 			assert.deepEqual(seen.fake, []);
-			assert.deepEqual(play(s, "w", id).state.players.w.seen, seen); // SAME STATE, SAME RNG, SAME PICK
+			assert.deepEqual(playActive(s, "w", id).state.players.w.seen, seen); // SAME STATE, SAME RNG, SAME PICK
 			const v = playerView(r.state, "w");
 			assert.deepEqual(ids(v.players.b.hand.shown), [...seen.ids, ...ids(s.players.b.curses)].sort(byId));
 			assert.ok(!("seen" in v.players.w));
 			assert.ok(!("rng" in v));
 		}
 		const picks = new Set();
-		for (let seed = 1; seed <= 20; seed++) { const { s, id } = holding("foresight", "w", seed); picks.add(play(s, "w", id).state.players.w.seen.ids.join()); }
+		for (let seed = 1; seed <= 20; seed++) { const { s, id } = holding("foresight", "w", seed); picks.add(playActive(s, "w", id).state.players.w.seen.ids.join()); }
 		assert.ok(picks.size > 1, "the half is not random");
 	});
 
 	test("lasts until the end of the player's next turn", () => {
 		const { s, id } = holding("foresight");
-		const r = play(s, "w", id);
+		const r = playActive(s, "w", id);
 		assert.ok(r.state.players.w.seen);
 		assert.deepEqual(ofType(r.events, "enchant").map((e) => e.key), ["foresight"]);
 		let t = step(r.state, "b"); // BLACK'S TURN
@@ -52,7 +52,7 @@ describe("Foresight", () => {
 			s.players.b.passive = hand.newCard(s, "t-none");
 			s.players.b.moves.pop(); // BLACK'S END-OF-TURN REFILL DRAWS A NEW MOVE CARD
 			const whole = (st) => ids([...st.players.b.moves, ...st.players.b.actives, st.players.b.passive, ...st.players.b.curses]).sort(byId);
-			const r = play(s, "w", id);
+			const r = playActive(s, "w", id);
 			assert.deepEqual(ofType(r.events, "enchant").map((e) => e.key), ["foresight"]);
 			assert.deepEqual(ids(playerView(r.state, "w").players.b.hand.shown), whole(r.state), key);
 			let st = r.state, n = 0;
@@ -78,10 +78,10 @@ describe("Foresight", () => {
 
 	test("a rare Foresight ending while a later base one lasts leaves only the base card's half", () => {
 		const { s, id } = holding("foresight-rare");
-		let st = varied(play(s, "w", id).state, "b", 0);
+		let st = varied(playActive(s, "w", id).state, "b", 0);
 		const base = hand.newCard(st, "foresight");
 		st.players.w.actives = [base];
-		st = play(st, "w", base.id).state; // THE RARE ENTRY ENDS AT THE END OF THIS TURN, THE BASE ONE A TURN LATER
+		st = playActive(st, "w", base.id).state; // THE RARE ENTRY ENDS AT THE END OF THIS TURN, THE BASE ONE A TURN LATER
 		assert.deepEqual(st.enchant.filter((e) => e.key === "foresight").map((e) => !!(e.data && e.data.all)), [false]);
 		assert.equal(st.players.w.seen.all, false);
 		const half = st.players.w.seen.ids;
@@ -92,10 +92,10 @@ describe("Foresight", () => {
 	test("a base Foresight played while the epic one lasts keeps the whole-hand sight for the epic's turns", () => {
 		const { s, id } = holding("foresight-epic");
 		const whole = (st) => ids([...st.players.b.moves, ...st.players.b.actives, ...(st.players.b.passive ? [st.players.b.passive] : []), ...st.players.b.curses]).sort(byId);
-		let st = varied(play(s, "w", id).state, "b", 0);
+		let st = varied(playActive(s, "w", id).state, "b", 0);
 		const base = hand.newCard(st, "foresight");
 		st.players.w.actives = [base];
-		st = play(st, "w", base.id).state;
+		st = playActive(st, "w", base.id).state;
 		assert.deepEqual(st.enchant.filter((e) => e.key === "foresight").map((e) => e.left).sort(), [1, 2]);
 		for (let i = 1; st.enchant.some((e) => e.key === "foresight" && e.data && e.data.all); i++) {
 			assert.deepEqual(ids(playerView(st, "w").players.b.hand.shown).sort(byId), whole(st), "turn " + i);
@@ -109,13 +109,13 @@ describe("Foresight", () => {
 
 describe("Fog of War", () => {
 	const FOGS = { "fog-of-war": { turns: 3, hand: true }, "fog-of-war-rare": { turns: 3, hand: false }, "fog-of-war-epic": { turns: 5, hand: false } };
-	const fogUp = (s) => s.enchant.some((e) => e.owner === "w" && baseKey(e.key) === "fog-of-war");
+	const fogIsUp = (s) => s.enchant.some((e) => e.owner === "w" && baseKey(e.key) === "fog-of-war");
 
 	test("puts a fog-of-war enchantment up: the opponent sees none of the player's pieces on the player's half; the hand shows for the base card only", () => {
 		for (const [key, { turns, hand: open }] of Object.entries(FOGS)) {
 			const { s, id } = holding(key);
 			s.players.w.moves.pop(); // THE END-OF-TURN REFILL DRAWS A MOVE CARD
-			const r = play(s, "w", id);
+			const r = playActive(s, "w", id);
 			const fog = r.state.enchant.filter((e) => baseKey(e.key) === "fog-of-war");
 			assert.equal(fog.length, 1);
 			const { fresh: f, ...entry } = fog[0];
@@ -142,16 +142,16 @@ describe("Fog of War", () => {
 	test("lasts 3 of the player's turns (the epic version 5), the hand open (base card) or hidden (versions) throughout", () => {
 		for (const [key, { turns, hand: open }] of Object.entries(FOGS)) {
 			const { s, id } = holding(key);
-			let st = play(s, "w", id).state, n = 0;
-			for (let i = 0; fogUp(st) && i < 20; i++) {
+			let st = playActive(s, "w", id).state, n = 0;
+			for (let i = 0; fogIsUp(st) && i < 20; i++) {
 				st = varied(st, "b", i);
-				assert.ok(fogUp(st), key + ": fog ended before the player's turn");
+				assert.ok(fogIsUp(st), key + ": fog ended before the player's turn");
 				assert.ok(playerView(st, "b").board.hidden > 0, key);
 				assert.equal(playerView(st, "b").players.w.hand.shown.length > 0, open, key);
 				const r = applyAction(st, "w", movesOf(st, "w")[i % movesOf(st, "w").length]);
 				st = r.state;
 				n++;
-				if (!fogUp(st)) assert.deepEqual(ofType(r.events, "enchant-ended").map((e) => e.key), [key]);
+				if (!fogIsUp(st)) assert.deepEqual(ofType(r.events, "enchant-ended").map((e) => e.key), [key]);
 			}
 			assert.equal(st.result, null);
 			assert.equal(n, turns, key);
@@ -165,7 +165,7 @@ describe("Fog of War", () => {
 		const { s, id } = holding("fog-of-war", "w", 1, "4k3/8/8/8/R7/8/8/4K3 w - - 0 1"); // THE ROOK ON a4 STANDS ON WHITE'S HALF
 		const rook = at(s, "a4").id;
 		s.players.w.moves = [moveCard(s, "r"), moveCard(s, "r")];
-		const r = play(s, "w", id), seen = (st, sq) => playerView(st, "b").board.sq[sqIndex(sq)];
+		const r = playActive(s, "w", id), seen = (st, sq) => playerView(st, "b").board.sq[sqIndex(sq)];
 		assert.equal(seen(r.state, "a4"), null);
 		assert.equal(seen(r.state, "e1"), null);
 		assert.ok(!JSON.stringify(playerView(r.state, "b")).includes("\"" + rook + "\""));
@@ -174,7 +174,7 @@ describe("Fog of War", () => {
 		assert.equal(seen(up.state, "e1"), null);
 		assert.deepEqual(playerEvents(up.state, up.events, "b").filter((e) => e.type === "move"), [{ type: "move", player: "w", piece: rook, to: "a5" }]); // WHERE IT STOOD IN THE FOG ISN'T TOLD
 		const t = step(up.state, "b"), back = applyAction(t, "w", moveFrom(t, "w", "a5", "a4"));
-		assert.ok(fogUp(back.state));
+		assert.ok(fogIsUp(back.state));
 		assert.equal(seen(back.state, "a4"), null); // BACK ON WHITE'S HALF: HIDDEN
 		assert.deepEqual(playerEvents(back.state, back.events, "b").filter((e) => e.type === "move"), [{ type: "move", player: "w" }]); // A HIDDEN PIECE'S MOVE: NO PIECE, NO SQUARES
 		assert.ok(!JSON.stringify(playerEvents(back.state, back.events, "b")).includes("\"" + rook + "\""));

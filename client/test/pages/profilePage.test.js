@@ -1,15 +1,15 @@
-// THE PROFILE PAGE ITSELF (client/src/js/pages/profile/index.js), RUN ON STUB ELEMENTS: THE FRIEND LINE, A GAME ROW, SHOW ALL,
+// THE PROFILE PAGE ITSELF (client/src/js/pages/profile/index.js), RUN ON STUB ELEMENTS: THE FRIEND LINE & BUTTON, A GAME ROW, SHOW ALL,
 // AN EMPTY RECORD & WHEN THE GAUNTLETS BOX SHOWS
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
 const { resultWord, recordScore, recordCounts, resultMark, formLabel } = require("../../src/js/pages/profile/text.js");
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const { reasonTail } = require("../../src/js/pages/utils/gameText.js"); // reasonText's shared tail, as Home's
+const source = readSrc("js/pages/profile/index.js");
+const body = (name) => functionBody(source, name);
 
 /** A stand-in element: text, children, attributes, classes & style */
 function element(tag = "div") {
@@ -42,7 +42,9 @@ test("the friend line names a friend and says when they are online", () => {
 	assert.equal(friendStatus(undefined, "Bob"), "");
 });
 
-const gameRow = (game) => new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"))(
+/** gameRow's source, run with its globals & arguments by name */
+const gameRowFn = new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
+const gameRow = (game) => gameRowFn(
 	document, t, resultMark, resultWord, (reason) => (reason == "checkmate" ? " · By Checkmate" : ""), () => "vs Ada", game, {}).children[0];
 
 test("a row is a mark, the opponent, the colour and how it ended", () => {
@@ -172,4 +174,121 @@ test("the signed-in line shows on your own profile only", () => {
 
 test("boxes are no longer numbered", () => {
 	assert.doesNotMatch(source, /numberBoxes/);
+});
+
+/* ---------------------------------------------------------------- */
+// the friend button, watch link, card rows & reasons
+/* ---------------------------------------------------------------- */
+
+const friendButton = (friends, username) => new Function("friends", "username", "t", body("friendButton"))(friends, username, t);
+
+const friends = { friends: [{ username: "Bob" }], sent: [{ username: "Cara" }], received: [{ username: "Dan" }] };
+
+test("the friend button says what pressing it would do", () => {
+	assert.deepEqual(friendButton(friends, "bob"), { text: "Remove friend", action: "remove" });
+	assert.deepEqual(friendButton(friends, "BOB"), { text: "Remove friend", action: "remove" });
+	assert.deepEqual(friendButton(friends, "Cara"), { text: "Request sent", action: null });
+	assert.deepEqual(friendButton(friends, "DAN"), { text: "Accept request", action: "accept" });
+	assert.deepEqual(friendButton(friends, "Eve"), { text: "Add friend", action: "request" });
+	assert.deepEqual(friendButton(undefined, "Eve"), { text: "Add friend", action: "request" });
+});
+
+// THE FRIEND BUTTON'S OWN FUNCTIONS, RUN TOGETHER ON STUBS SO THEY SHARE THE PAGE'S STATE
+function friendButtonPage(friendsList) {
+	const friendBtn = { innerText: "", hidden: false, disabled: false, focused: 0, focus() { this.focused++; } };
+	const friendStatusLine = { textContent: "", hidden: true };
+	const profileNote = { innerText: "" };
+	const sent = [];
+	const friendAction = async (url, action, username) => { sent.push([url, action, username]); return { status: 200 }; };
+	const getFriends = async () => ({ status: 200, ...friendsList() });
+	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", "friendStatusLine", `
+		const USER_URL = "/api/user"; const USERNAME = "Bob"; const BLOCKED = false;
+		let FRIEND_ACTION = null; let confirmRemove = false;
+		function friendButton(friends, username) {${body("friendButton")}
+}
+		function friendStatus(friends, username) {${body("friendStatus")}
+}
+		async function drawFriendButton() {${body("drawFriendButton")}
+}
+		async function handleFriendButton() {${body("handleFriendButton")}
+}
+		return { drawFriendButton, handleFriendButton };`)(t, (m) => m, friendAction, getFriends, friendBtn, profileNote, friendStatusLine);
+	return { ...page, friendBtn, profileNote, friendStatusLine, sent };
+}
+
+test("Remove friend asks for a second press before it sends", async () => {
+	let list = { friends: [{ username: "bob" }], sent: [], received: [] };
+	const page = friendButtonPage(() => list);
+	await page.drawFriendButton();
+	assert.equal(page.friendBtn.innerText, "Remove friend");
+	assert.equal(page.friendStatusLine.textContent, "Your friend");
+	assert.equal(page.friendStatusLine.hidden, false);
+	await page.handleFriendButton();
+	assert.equal(page.friendBtn.innerText, "Press again to remove");
+	assert.equal(page.profileNote.innerText, "This removes Bob from your friends. Press again to remove them."); // A SCREEN READER HEARS THE FIRST PRESS
+	assert.deepEqual(page.sent, []);
+	list = { friends: [], sent: [], received: [] };
+	await page.handleFriendButton();
+	assert.deepEqual(page.sent, [["/api/user", "remove", "Bob"]]);
+	assert.equal(page.profileNote.innerText, "You and Bob are no longer friends.");
+	assert.equal(page.friendBtn.innerText, "Add friend");
+	assert.ok(page.friendBtn.focused > 0); // THE KEYBOARD STAYS ON THE BUTTON
+});
+
+test("a redraw puts an unconfirmed Remove friend back", async () => {
+	const page = friendButtonPage(() => ({ friends: [{ username: "Bob" }], sent: [], received: [] }));
+	await page.drawFriendButton();
+	await page.handleFriendButton();
+	await page.drawFriendButton();
+	assert.equal(page.friendBtn.innerText, "Remove friend");
+	await page.handleFriendButton();
+	assert.deepEqual(page.sent, []); // THE FIRST PRESS AFTER A REDRAW ASKS AGAIN
+});
+
+test("a profile's watch link", () => {
+	const watchLink = new Function("gameId", body("watchLink"));
+	assert.equal(watchLink("abc"), "/watch/abc");
+	assert.equal(watchLink(null), null);
+});
+
+test("a card game you played in links to its final board", () => {
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
+	const { resultMark } = require("../../src/js/pages/profile/text.js");
+	const gameRow = gameRowFn;
+	const row = (game) => {
+		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "Chess Cards", game, {}).children[0];
+	};
+	const game = { game_id: "g 1", mode: "cards", opponent_name: "Bob", can_open: true, can_replay: false };
+	const link = row(game);
+	assert.equal(link.tag, "a");
+	assert.equal(link.href, "/play/g%201");
+	const plain = row({ ...game, can_open: false });
+	assert.equal(plain.tag, "div");
+	assert.equal(plain.className, "gameRow");
+	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
+	assert.ok(!plain.children.some(links));
+});
+
+test("an aborted game's row says so only in its result word, the reason tail is left off", () => {
+	const reasonText = (r) => new Function("t", "reason", "reasonTail", body("reasonText"))(t, r, reasonTail);
+	assert.equal(reasonText("abort"), "");
+	assert.equal(reasonText("checkmate"), " · By Checkmate");
+});
+
+test("the page never writes server text as HTML", () => {
+	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+});
+
+test("an opponent who was deleted or has no name left is not linked", () => {
+	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
+	const { resultMark } = require("../../src/js/pages/profile/text.js");
+	const gameRow = gameRowFn;
+	const row = (game) => {
+		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "vs Friend", game, {}).children[0];
+	};
+	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
+	const game = { game_id: "g1", mode: "chess", ai: false, can_open: false, can_replay: false };
+	assert.ok(row({ ...game, opponent_name: "Bob" }).children.some(links)); // A NAMED FRIEND IS LINKED
+	assert.ok(!row({ ...game, opponent_name: null }).children.some(links));
+	assert.ok(!row({ ...game, opponent_name: "Deleted player" }).children.some(links));
 });

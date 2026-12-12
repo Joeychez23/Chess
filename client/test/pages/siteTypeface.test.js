@@ -10,12 +10,12 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
+const { stripComments } = require("../helpers/cssRules.js");
 
-const SRC = path.join(__dirname, "../../src");
-const read = (file) => fs.readFileSync(path.join(SRC, file), "utf8");
-const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const read = readSrc;
 const cssFiles = fs.readdirSync(path.join(SRC, "css")).filter((f) => f.endsWith(".css"));
-const nav = strip(read("css/nav.css"));
+const nav = stripComments(read("css/nav.css"));
 const faces = [...nav.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
 const face = (family) => faces.find((body) => body.includes(`font-family: "${family}"`));
 const templates = fs.readdirSync(path.join(SRC, "js/pages"), { recursive: true }).filter((f) => f.endsWith(".html"));
@@ -44,7 +44,7 @@ test("the three font variables resolve to Ortica, and html fakes no bold or slan
 test("each clock keeps a width in em and starts its time at the left, so only the last digit moves", () => {
 	const rules = { "style.css": [".clock"], "boardLeft.css": ["body.boardLeft .playerClock .clock", "body.boardLeft.boardSheet #panelPeekClocks .clock"] };
 	for (const [file, selectors] of Object.entries(rules)) {
-		const css = strip(read(`css/${file}`));
+		const css = stripComments(read(`css/${file}`));
 		for (const selector of selectors) {
 			const found = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === selector);
 			assert.ok(found, selector);
@@ -58,7 +58,7 @@ test("each clock keeps a width in em and starts its time at the left, so only th
 
 test("no stylesheet sets italics, tracking, a clock face or another font by name", () => {
 	for (const file of cssFiles) {
-		const css = strip(read(`css/${file}`));
+		const css = stripComments(read(`css/${file}`));
 		assert.doesNotMatch(css, /font-style:\s*italic/, file);
 		assert.doesNotMatch(css, /letter-spacing/, file);
 		assert.doesNotMatch(css, /Archivo|Instrument Serif|IBM Plex Mono|--font-clock/, file);
@@ -66,7 +66,7 @@ test("no stylesheet sets italics, tracking, a clock face or another font by name
 });
 
 test("the slab heading is 27px", () => {
-	const head = /\.boxHead \.label\s*\{([^}]*)\}/.exec(strip(read("css/home.css")))[1];
+	const head = /\.boxHead \.label\s*\{([^}]*)\}/.exec(stripComments(read("css/home.css")))[1];
 	assert.match(head, /font-size:\s*27px;/);
 });
 

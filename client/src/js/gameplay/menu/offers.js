@@ -1,25 +1,25 @@
 // Owns takeback & draw offers (their flags, buttons, prompts & socket events) and showGameOver, which clears those flags
 const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED STATE
-const { validate, takeback, declineTakeback, offerDraw, declineDraw } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
-const { getRestartPieces } = require("../animate/index.js"); // THE PIECES SLIDING HOME AFTER RESTART & REMATCH
+const { getGame, takeback, declineTakeback, offerDraw, declineDraw } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { clearTouch } = require("../input/index.js"); // REMOTE-ONLY MODE: SELECTS A MENU BUTTON, LETS GO OF A TOUCH
 const { handleRemoteMenuEnter } = require("../input/keys.js"); // REMOTE-ONLY MODE: SELECTS A MENU BUTTON
 const { revertUnfinishedMove } = require("../moves/index.js"); // LOADS THE GAME, A FRIEND'S MOVE FROM THE SOCKET, RESETS THE BOARD, TAKES BACK A MOVE THAT ISN'T FINISHED
 const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { syncAnalysis } = require("../analysis/index.js"); // THE HINT, WHAT A GAME FROM THE SERVER MEANS FOR THE HINT & THE EVALUATION BAR
 const { disarmConfirm } = require("../../pages/utils/confirm.js"); // FORFEIT & LOGOUT NEED A SECOND PRESS
-const { setUnavailable, setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE MENU ITEMS' STATES, LIKE THE OTHER PAGES
+const { stopFill } = require("../../pages/utils/menuItem.js"); // THE MENU ITEMS' STATES, LIKE THE OTHER PAGES
 const { offerFrom } = require("../monitor/data.js"); // PURE, NO DOM
 const { endMomentFor } = require("../bots/index.js"); // WHAT THE AI'S BOT SAYS WHEN THE GAME ENDS (#76)
 const { sayLine } = require("../bots/say.js"); // & SAYS IT BESIDE THE BOARD
 const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PREMOVE AWAY
+const { giveAiTurn, cancelAiTurn } = require("../ai/turn.js"); // THE AI'S TURN, STOPPED WHILE THE TAKEBACK IS ASKED FOR
 const { syncClocks, stopClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
-import { moveInFlight, optBtn, syncDeadline, optRestartBtn, optResumeBtn, openMenu } from "./index.js";
-import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, optReplayBtn, optReviewBtn, resultAnnouncement, resultDisplay, resultReason } from "./endGame.js";
+const { createOffer } = require("./createOffer.js"); // A DRAW OFFER'S OR A TAKEBACK REQUEST'S STATE, ITEM, PROMPT & DECLINE
+import { optRestartBtn, optResumeBtn, optTakebackBtn, optDrawBtn, optReplayBtn, optReviewBtn, resultAnnouncement, resultDisplay, resultReason } from "./shared.js"; // THE MENU'S ELEMENTS
+import { moveInFlight, syncDeadline, openMenu } from "./index.js";
+import { loadNewBoard, monitorHoldsMenu, placeEndGroup, showResult, holdBoard, releaseBoard } from "./endGame.js";
 
-export const optTakebackBtn = document.getElementById("optTakeback"); // MENU: TAKEBACK, WHILE THE GAME IS GOING
-export const optDrawBtn = document.getElementById("optDraw"); // MENU: OFFER DRAW, WHILE THE GAME IS GOING
 const drawPrompt = document.getElementById("drawPrompt"); // ACCEPT & DECLINE, WHILE THE OPPONENT'S OFFER STANDS
 const takebackPrompt = document.getElementById("takebackPrompt"); // ACCEPT & DECLINE, WHILE THE OPPONENT'S TAKEBACK REQUEST STANDS
 /**
@@ -27,7 +27,7 @@ const takebackPrompt = document.getElementById("takebackPrompt"); // ACCEPT & DE
  * @return {[string|null]} ["sent" | "incoming" | null]
  */
 export function drawOffer() {
-	return offerFrom(drawSent, drawIncoming);
+	return offerFrom(drawItem.sent, drawItem.incoming);
 }
 
 /**
@@ -35,18 +35,31 @@ export function drawOffer() {
  * @return {[string|null]} ["sent" | "incoming" | null]
  */
 export function takebackOffer() {
-	return offerFrom(takebackSent, takebackIncoming);
+	return offerFrom(takebackItem.sent, takebackItem.incoming);
 }
 
-let drawBoard = null; // THE BOARD drawSent & drawIncoming ARE ABOUT, A MOVE ENDS THEM
-let drawSent = false; // THIS PLAYER USED THEIR OFFER FOR THIS MOVE
-let drawIncoming = false; // THE OPPONENT'S OFFER IS STANDING
-let drawLoading = false; // THE AI CAN TAKE A FEW SECONDS TO ANSWER
 let drawOpponent = t("Your opponent"); // THE NAME THE MESSAGES USE
-let takebackBoard = null; // THE BOARD takebackSent & takebackIncoming ARE ABOUT, A MOVE ENDS THEM
-let takebackSent = false; // FRIEND GAMES: THIS PLAYER ASKED FOR THIS MOVE
-let takebackIncoming = false; // THE OPPONENT'S REQUEST IS STANDING
-let takebackLoading = false; // THE REQUEST IS SAVING
+const drawItem = createOffer({ // THE DRAW OFFER
+	button: optDrawBtn, prompt: drawPrompt, slot: "draw", field: "draw_offer", asked: "offered",
+	label: (offer) => (offer.loading ? t("Offering") : offer.incoming ? t("Accept Draw") : offer.sent ? t("Draw Offered") : t("Offer Draw")), // ACCEPT: THE SAME PRESS ACCEPTS, REMOTE-ONLY MODE CAN ONLY REACH THE MENU
+	incomingText: () => t("{name} offers a draw", { name: drawOpponent }),
+	declinedText: () => t("{name} declined the draw.", { name: drawOpponent }),
+	decline: declineDraw, declineLog: "Draw decline failed: no answer from the server",
+	declineFailedText: () => t("The draw couldn't be declined. Try again."),
+});
+const takebackItem = createOffer({ // FRIEND GAMES' TAKEBACK REQUEST, AN AI GAME'S TAKEBACK ONLY LOADS
+	button: optTakebackBtn, prompt: takebackPrompt, slot: "takeback", field: "takeback_request", asked: "requested",
+	label: function (offer) {
+		if (offer.loading) { return game.ai || offer.incoming ? t("Taking Back") : t("Asking"); }
+		if (offer.incoming) { return t("Accept Takeback"); } // THE SAME PRESS ACCEPTS, REMOTE-ONLY MODE CAN ONLY REACH THE MENU
+		if (offer.sent) { return t("Takeback Asked"); }
+		return takebacksLeft === null ? t("Takeback") : tn("Takeback ({count} left)", "Takeback ({count} left)", takebacksLeft);
+	},
+	incomingText: () => t("{name} asks for a takeback", { name: drawOpponent }),
+	declinedText: () => t("{name} declined the takeback.", { name: drawOpponent }),
+	decline: declineTakeback, declineLog: "Takeback decline failed: no answer from the server",
+	declineFailedText: () => t("The takeback couldn't be declined. Try again."),
+});
 let takebacksLeft = null; // FRIEND GAMES' TAKEBACKS LEFT, AI GAMES HAVE NO LIMIT: null
 const TAKEBACK_RETRY_TIME = 500; // LOADS THE EARLIER BOARD AGAIN AFTER THIS WHEN IT WASN'T READY (ms)
 const TAKEBACK_RETRIES = 6;
@@ -63,27 +76,23 @@ export async function handleTakeback(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	if (game.boardReset || game.gameOver) { return; }
-	if (!game.ai && !takebackIncoming) { return await askTakeback(); }
+	if (!game.ai && !takebackItem.incoming) { return await askTakeback(); }
 	if (game.aiTurn || moveInFlight()) { return showStatus("action", game.ai ? t("Wait for the AI's move to finish.") : t("Wait for the move to finish."), MESSAGE_TIME); }
-	const fromPieces = getRestartPieces(true); // WHERE THE PIECES ARE NOW, THEY SLIDE BACK FROM HERE
-	clearTimeout(game.aiTimer);
-	game.boardReset = true; // STOP DRAWING, THE BOARD STAYS ON SCREEN UNDER THE MENU
-	game.refresh = false;
-	optBtn.style.display = "none";
-	takebackLoading = true;
-	showTakebackButtons();
+	cancelAiTurn();
+	const fromPieces = holdBoard(); // THE PIECES SLIDE BACK FROM WHERE THEY ARE NOW
+	takebackItem.loading = true;
+	takebackItem.render();
 	const response = await takeback(game.GAME_URL, game.GAME_ID);
-	takebackLoading = false;
+	takebackItem.loading = false;
 	if (response?.status == 409 && !game.ai) { // THE REQUEST ENDED, A MOVE LANDED FIRST
-		takebackIncoming = false;
+		takebackItem.incoming = false;
 		clearStatus("takeback");
 	}
-	showTakebackButtons();
+	takebackItem.render();
 	if (response?.status != 200 || !response.game_board) { // THE GAME GOES ON AS IT WAS (THE MENU STAYS OPEN)
-		game.boardReset = false;
-		optBtn.style.display = "flex";
-		game.refresh = true;
-		if (game.ai && chessInst.turn() != game.playerColor) { game.aiTurn = true; } // THE TIMER STOPPED ABOVE WOULD HAVE ASKED FOR THE AI'S MOVE
+		releaseBoard();
+		// THE TIMER STOPPED ABOVE WOULD HAVE ASKED FOR THE AI'S MOVE (refresh IS ALREADY ON: releaseBoard). NOT forfeit's CHECK: A CARD GAME & A GAME THAT'S OVER AREN'T LEFT OUT HERE, KEPT AS IT WAS
+		if (game.ai && chessInst.turn() != game.playerColor) { giveAiTurn(); }
 		console.log(response?.message || "Takeback failed: no answer from the server");
 		showStatus("action", response?.status == 409 ? tm(response.message) : t("The takeback didn't go through. Try again."), MESSAGE_TIME);
 		return;
@@ -95,20 +104,20 @@ export async function handleTakeback(e) {
  * @description Friend games: asks the opponent for a takeback, the menu stays open. Their answer comes over the socket. The server refuses a second request at the same move
  */
 async function askTakeback() {
-	if (takebackLoading || takebackSent) { return; }
+	if (takebackItem.loading || takebackItem.sent) { return; }
 	if (moveInFlight()) { return showStatus("action", t("Wait for the move to finish."), MESSAGE_TIME); }
-	takebackLoading = true;
-	showTakebackButtons();
+	takebackItem.loading = true;
+	takebackItem.render();
 	const response = await takeback(game.GAME_URL, game.GAME_ID);
-	takebackLoading = false;
+	takebackItem.loading = false;
 	if (response?.game_board) { return await loadTakeback(response); } // THE OPPONENT'S REQUEST LANDED FIRST, THIS PRESS ACCEPTED IT
 	if (response?.requested) {
-		takebackSent = true;
-		showTakebackButtons();
+		takebackItem.sent = true;
+		takebackItem.render();
 		showStatus("takeback", t("Takeback asked of {name}.", { name: response.opponent_name || drawOpponent }), MESSAGE_TIME);
 		return;
 	}
-	showTakebackButtons();
+	takebackItem.render();
 	console.log(response?.message || "Takeback request failed: no answer from the server");
 	showStatus("action", response?.status == 409 ? tm(response.message) : t("The takeback request didn't go through. Try again."), MESSAGE_TIME);
 }
@@ -116,38 +125,12 @@ async function askTakeback() {
 /**
  * @description Decline: the game goes on & the opponent is told. When it fails the request stands, a move turns it down too
  */
-export async function handleDeclineTakeback(e) {
-	e.preventDefault();
-	e.stopPropagation();
-	if (!takebackIncoming) { return; }
-	const response = await declineTakeback(game.GAME_URL, game.GAME_ID);
-	if (response?.status == 200 || response?.status == 409) { // 409: IT ALREADY ENDED
-		takebackIncoming = false;
-		clearStatus("takeback");
-		showTakebackButtons();
-		return;
-	}
-	console.log(response?.message || "Takeback decline failed: no answer from the server");
-	showStatus("action", t("The takeback couldn't be declined. Try again."), MESSAGE_TIME);
+export function handleDeclineTakeback(e) {
+	return takebackItem.decline(e);
 }
 
 /**
- * @description Sets the words & state on Takeback & shows Accept / Decline while the opponent's request stands. Asked already: nothing to press until a move
- */
-function showTakebackButtons() {
-	takebackPrompt.hidden = !takebackIncoming;
-	setUnavailable(optTakebackBtn, takebackSent && !takebackIncoming && !takebackLoading);
-	if (takebackLoading) { setFill(optTakebackBtn); }
-	else { stopFill(optTakebackBtn); }
-	if (takebackLoading) { optTakebackBtn.innerText = game.ai || takebackIncoming ? t("Taking Back") : t("Asking"); }
-	else if (takebackIncoming) { optTakebackBtn.innerText = t("Accept Takeback"); } // THE SAME PRESS ACCEPTS, REMOTE-ONLY MODE CAN ONLY REACH THE MENU
-	else if (takebackSent) { optTakebackBtn.innerText = t("Takeback Asked"); }
-	else { optTakebackBtn.innerText = takebacksLeft === null ? t("Takeback") : tn("Takeback ({count} left)", "Takeback ({count} left)", takebacksLeft); }
-}
-
-/**
- * @description Brings the takeback request up to date with a game from the server. A new board means a move or a takeback, which ends any request.
- * On the same board this only adds what it finds, a read can be from before the request the socket just told about
+ * @description Brings the takeback request up to date with a game from the server (createOffer.js sync), with the takebacks left
  * @param  {[object]} response [game from the server]
  */
 function syncTakeback(response) {
@@ -155,23 +138,7 @@ function syncTakeback(response) {
 	syncClocks(response);
 	takebacksLeft = response.ai ? null : response.takebacks_left ?? null;
 	optTakebackBtn.parentElement.hidden = response.state != "OPEN" || takebacksLeft === 0;
-	if (response.game_board != takebackBoard) {
-		takebackBoard = response.game_board;
-		takebackSent = false;
-		takebackIncoming = false;
-		clearStatus("takeback");
-	}
-	if (response.takeback_request == game.playerColor) { takebackSent = true; }
-	else if (response.takeback_request) { showIncomingTakeback(); }
-	showTakebackButtons();
-}
-
-/**
- * @description The opponent's request is standing, the message area reads it out
- */
-function showIncomingTakeback() {
-	takebackIncoming = true;
-	showStatus("takeback", t("{name} asks for a takeback", { name: drawOpponent }));
+	takebackItem.sync(response);
 }
 
 /**
@@ -180,14 +147,7 @@ function showIncomingTakeback() {
  */
 export function handleTakebackEvent({ state, mine, board }) {
 	if (state == "accepted") { return loadTakeback(undefined, board); }
-	if (state == "requested" && mine) { takebackSent = true; }
-	else if (state == "requested") { showIncomingTakeback(); }
-	else if (mine) { takebackIncoming = false; clearStatus("takeback"); }
-	else {
-		takebackSent = true;
-		showStatus("takeback", t("{name} declined the takeback.", { name: drawOpponent }), MESSAGE_TIME);
-	}
-	showTakebackButtons();
+	takebackItem.event(state, mine);
 }
 
 /**
@@ -202,7 +162,7 @@ export async function loadTakeback(read, board, tries = 0) {
 	if (game.gameOver || game.boardReset) { return; }
 	if (board && board == game.response?.game_board) { return; }
 	if (moveInFlight()) { setTimeout(function () { loadTakeback(undefined, board, tries); }, TAKEBACK_RETRY_TIME); return; }
-	const response = read || await validate(game.GAME_URL, game.GAME_ID, game.PLAYER_ID, false, false, false);
+	const response = read || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 	if (game.gameOver || game.boardReset) { return; }
 	if (moveInFlight()) { setTimeout(function () { loadTakeback(undefined, board, tries); }, TAKEBACK_RETRY_TIME); return; }
 	if (response?.status != 200 || !response.game_board) {
@@ -213,29 +173,13 @@ export async function loadTakeback(read, board, tries = 0) {
 	if (board && response.game_board != board && tries < TAKEBACK_RETRIES) { return again(); } // NOT THERE YET, AFTER THE LAST TRY A NEW MOVE MOVED IT ON
 	clearTouch();
 	revertUnfinishedMove();
-	const fromPieces = getRestartPieces(true); // WHERE THE PIECES ARE NOW, THEY SLIDE BACK FROM HERE
-	game.boardReset = true; // STOP DRAWING, THE BOARD STAYS ON SCREEN WHILE IT LOADS
-	game.refresh = false;
-	optBtn.style.display = "none";
+	const fromPieces = holdBoard(); // THE PIECES SLIDE BACK FROM WHERE THEY ARE NOW
 	await loadNewBoard(fromPieces, response);
 }
 
 /* ---------------------------------------------------------------- */
 // Draw Offers (Menu)
 /* ---------------------------------------------------------------- */
-/**
- * @description Sets the words & state on Offer Draw & shows Accept / Decline while the opponent's offer stands. Offered already: nothing to press until a move
- */
-function showDrawButtons() {
-	drawPrompt.hidden = !drawIncoming;
-	setUnavailable(optDrawBtn, drawSent && !drawIncoming && !drawLoading);
-	if (drawLoading) { setFill(optDrawBtn); }
-	else { stopFill(optDrawBtn); }
-	if (drawLoading) { optDrawBtn.innerText = t("Offering"); }
-	else if (drawIncoming) { optDrawBtn.innerText = t("Accept Draw"); } // THE SAME PRESS ACCEPTS, REMOTE-ONLY MODE CAN ONLY REACH THE MENU
-	else { optDrawBtn.innerText = drawSent ? t("Draw Offered") : t("Offer Draw"); }
-}
-
 /**
  * @description Brings the draw offer & the takeback request up to date with a game from the server. A new board means a move was made, which ends any offer & gives both players theirs back.
  * On the same board this only adds what it finds, a read can be from before the offer the socket just told about
@@ -247,23 +191,7 @@ export function syncDrawOffer(response) {
 	syncTakeback(response);
 	syncAnalysis(response);
 	if (response.opponent_name) { drawOpponent = response.opponent_name; }
-	if (response.game_board != drawBoard) {
-		drawBoard = response.game_board;
-		drawSent = false;
-		drawIncoming = false;
-		clearStatus("draw");
-	}
-	if (response.draw_offer == game.playerColor) { drawSent = true; }
-	else if (response.draw_offer) { showIncomingDraw(); }
-	showDrawButtons();
-}
-
-/**
- * @description The opponent's offer is standing, the message area reads it out
- */
-function showIncomingDraw() {
-	drawIncoming = true;
-	showStatus("draw", t("{name} offers a draw", { name: drawOpponent }));
+	drawItem.sync(response);
 }
 
 /**
@@ -271,14 +199,7 @@ function showIncomingDraw() {
  * @param  {[object]} event [{ state: "offered" | "declined", mine: this player did it }]
  */
 export function handleDrawEvent({ state, mine }) {
-	if (state == "offered" && mine) { drawSent = true; }
-	else if (state == "offered") { showIncomingDraw(); }
-	else if (mine) { drawIncoming = false; clearStatus("draw"); }
-	else {
-		drawSent = true;
-		showStatus("draw", t("{name} declined the draw.", { name: drawOpponent }), MESSAGE_TIME);
-	}
-	showDrawButtons();
+	drawItem.event(state, mine);
 }
 
 /**
@@ -287,20 +208,20 @@ export function handleDrawEvent({ state, mine }) {
 export async function handleOfferDraw(e) {
 	e.preventDefault();
 	e.stopPropagation();
-	if (drawLoading || game.gameOver || (drawSent && !drawIncoming)) { return; }
-	drawLoading = true;
-	showDrawButtons();
+	if (drawItem.loading || game.gameOver || (drawItem.sent && !drawItem.incoming)) { return; }
+	drawItem.loading = true;
+	drawItem.render();
 	const response = await offerDraw(game.GAME_URL, game.GAME_ID);
-	drawLoading = false;
+	drawItem.loading = false;
 	if (response?.state == "CLOSED") { return showGameOver(response); }
 	if (response?.offered || response?.declined) {
-		drawSent = true;
-		showDrawButtons();
+		drawItem.sent = true;
+		drawItem.render();
 		const name = response.opponent_name || drawOpponent;
 		showStatus("draw", response.declined ? t("The AI declined the draw.") : t("Draw offered to {name}.", { name }), MESSAGE_TIME);
 		return;
 	}
-	showDrawButtons();
+	drawItem.render();
 	console.log(response?.message || "Draw offer failed: no answer from the server");
 	showStatus("action", response?.status == 409 ? tm(response.message) : t("The draw offer didn't go through. Try again."), MESSAGE_TIME);
 }
@@ -308,19 +229,8 @@ export async function handleOfferDraw(e) {
 /**
  * @description Decline: the game goes on & the opponent is told. When it fails the offer stands, a move turns it down too
  */
-export async function handleDeclineDraw(e) {
-	e.preventDefault();
-	e.stopPropagation();
-	if (!drawIncoming) { return; }
-	const response = await declineDraw(game.GAME_URL, game.GAME_ID);
-	if (response?.status == 200 || response?.status == 409) { // 409: IT ALREADY ENDED
-		drawIncoming = false;
-		clearStatus("draw");
-		showDrawButtons();
-		return;
-	}
-	console.log(response?.message || "Draw decline failed: no answer from the server");
-	showStatus("action", t("The draw couldn't be declined. Try again."), MESSAGE_TIME);
+export function handleDeclineDraw(e) {
+	return drawItem.decline(e);
 }
 
 /**
@@ -350,14 +260,8 @@ export function showGameOver(result, onLoad) {
 	optDrawBtn.parentElement.hidden = true;
 	optTakebackBtn.parentElement.hidden = true;
 	syncAnalysis({ ...game.response, state: "CLOSED" }); // A FORFEIT COMES OVER THE SOCKET WITHOUT A GAME
-	drawSent = false;
-	drawIncoming = false;
-	clearStatus("draw");
-	showDrawButtons();
-	takebackSent = false;
-	takebackIncoming = false;
-	clearStatus("takeback");
-	showTakebackButtons();
+	drawItem.reset();
+	takebackItem.reset();
 	showResult(result);
 	optRestartBtn.textContent = game.ai ? t("Restart") : t("Rematch");
 	optReplayBtn.href = `/replay/${encodeURIComponent(game.GAME_ID)}`; // STEP THROUGH THE GAME THAT JUST ENDED (#78)

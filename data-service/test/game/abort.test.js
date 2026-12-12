@@ -6,33 +6,21 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signIn } = service;
+const { useService, players, call, peek } = service;
 const db = require("../../db/index.js");
 const { ABORT_MS } = require("../../utils/games.js");
+const { BLITZ, mockTime } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); signIn("alice"); signIn("bob"); });
+useService({ signedIn: ["alice", "bob"] });
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
-const BLITZ = { initial: 180, increment: 2 };
 const onlineGame = (gameId = "game1", online = true) => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bob" }, start_params: { color: "w", takebacks: 0, time_control: BLITZ }, online });
 const move = (who, from, to) => call("POST", "/games/game1/move", { as: who, body: { from, to } });
 const stored = (gameId = "game1") => peek("chess_db", gameId);
-
-/** Mocks Date.now from the real time now: at(ms) moves it that many ms past the start */
-function mockTime(t) {
-	const T = Date.now();
-	let now = T;
-	t.mock.method(Date, "now", () => now);
-	return { T, at: (offset) => { now = T + offset; } };
-}
 
 test("an online game starts with abort_at 30 s out", async () => {
 	const now = Date.now();

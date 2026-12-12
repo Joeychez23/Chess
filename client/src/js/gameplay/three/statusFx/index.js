@@ -2,7 +2,8 @@
 // per status) or as badges (badges.js), the hover text naming them, and the effects following their piece through the pick,
 // the drag and the drop (children of its mesh)
 import { Group } from "three";
-import { view, requestRender, center, fileOf, rowOf } from "../index.js";
+import { view, requestRender } from "../three.mount.js";
+import { center, fileOf, rowOf } from "../squares.js";
 import * as warded from "./warded/warded.js";
 import * as frozen from "./frozen/frozen.js";
 import * as shaken from "./shaken/shaken.js";
@@ -12,11 +13,13 @@ import * as badges from "./badges.js";
 import * as sigils from "./sigils.js";
 import * as trapdoor from "./trapdoor.js";
 import * as statusFxLists from "./statusFx.lists.js";
+import * as statusFxText from "./statusFx.text.js";
+import * as statusFxCheap from "./statusFx.cheap.js";
 import { REDUCE } from "../constants.js";
 import { setBloom } from "../bloom.js";
-import { t, tn } from "../../../i18n/index.js";
-import { localCard } from "../../../i18n/cards.js";
 export { ringList, wardIds, springSquare, statusList, diffStatuses } from "./statusFx.lists.js";
+export { statusText, hoverStatuses, pickStatuses, tapStatuses, focusStatuses } from "./statusFx.text.js";
+export { SLOW_MS, decideCheap } from "./statusFx.cheap.js";
 
 /**
  * @description The effect module of each status, for the "effects" mode. Every module exports
@@ -53,20 +56,12 @@ export { ringList, wardIds, springSquare, statusList, diffStatuses } from "./sta
  */
 export const MODULES = {
 	warded, frozen, shaken, marked, hexed: hex,
-	// The enchantments' rings (statusList adds them from view.enchant, RINGS below holds their text) and the trapdoor (a square's,
+	// The enchantments' rings (statusList adds them from view.enchant, RINGS in statusFx.text.js holds their text) and the trapdoor (a square's,
 	// not a piece's: no mesh, all in squareRoot, the same in either mode). A new status still needs its module here, its row in
 	// STATUSES in statusFx.lists.js (statusList shows no other) and its [fill, ring] in badges.js COLORS (else a white badge)
 	"heavy-cavalry": sigils, "heretical-subjection": sigils, "opposing-finality": sigils, trapdoor,
 };
 
-// The rings' hover text, shortened from the cards' text (cards-engine/cards/active/*.js: the client doesn't load the catalog)
-const RINGS = {
-	// One knight, no partner (the two-knight card was removed 2026-11-25): its other knight is Warded
-	"heavy-cavalry": ["Heavy Cavalry", t("the friendly pieces this knight could move to are Warded, except the king.")],
-	"heretical-subjection": ["Heretical Subjection", t("moves without a card, like a bishop or like a king.")],
-	"opposing-finality": ["Opposing Finality", t("if it's captured, the opponent hands its owner a piece one stage below it.")],
-};
-const STATUS_TEXT = { ...statusFxLists.STATUSES, ...RINGS };
 // Frames asked for while an effect animates (the board only draws on demand)
 const FX_FPS = 30;
 // Seconds: the first frame after a hidden tab or an idle spell doesn't jump an effect ahead
@@ -76,16 +71,8 @@ const MAX_DT = 0.1;
 const live = new Map();
 // Bursting: { fx, opts, until (ms, performance.now's clock) }
 const ending = new Set();
-// Square -> the statuses shown there at the last sync, for the hover text
-let shown = new Map();
 let timer = null;
 let lastNow = null;
-let hoverSquare = null;
-let pickSquare = null;
-// The latest tapped or keyboard-focused square
-let pointSquare = null;
-let focusSquare = null;
-let hoverBox = null;
 // The view the board's steps moved past (holdStatuses)
 let stale = null;
 // The last sync put off: [cardsView, mode]
@@ -97,59 +84,16 @@ let seen = null;
 // The last sync's pieces: id -> true when its veiled statuses were hidden (the viewer's own, game on). A status coming out of the
 // fog or from under a lifted veil is not a fresh gain
 let seenOn = null;
-// A median frame slower than this (under 20 fps while the frame asks for FX_FPS) is a collapse
-export const SLOW_MS = 50;
-// How long a collapse must last
-const WINDOW_MS = 2000;
-// A window decides from at least 8 gaps; a gap over 1 s is a hidden tab or a stall, not a frame rate
-const MIN_GAPS = 8;
-const MAX_GAP_MS = 1000;
-// The window's frame gaps, preallocated: no per-frame allocation
-const gaps = new Float64Array(512);
-// null until the first status of a mount decides it
-let cheap = null;
-let gapCount = 0;
-let gapStart = null;
-
-/**
- * @description Whether the effects use their cheap look: on the phone profile, or when the median frame of a timed window is slower
- * than SLOW_MS
- * @param  {[object]} o [{ coarse: (pointer: coarse) matches, frameMs: the median frame in ms, null/undefined: not timed }]
- * @return {[boolean]}
- */
-export function decideCheap({ coarse, frameMs }) {
-	return Boolean(coarse) || (frameMs != null && frameMs > SLOW_MS);
-}
 
 // The switch changed (or was first decided): every status hears it in place, the bloom follows
 function setCheap(on) {
-	if (on === cheap) { return; }
-	cheap = on;
+	if (!statusFxCheap.switchCheap(on)) { return; }
 	for (const l of live.values()) {
 		l.opts.cheap = on;
 		l.fx.update(0);
 	}
 	for (const e of ending) { e.opts.cheap = on; }
 	setBloom(!on);
-}
-
-// One frame gap while the effects ask for frames; a window of 2 s and 8 gaps (or a full buffer) decides. It only ever turns cheap on:
-// it backs off only on the next mount (no flip-flopping)
-function timeFrame(gap, now) {
-	if (cheap) { return; }
-	// A hidden tab or a stall: start a fresh window, so a few janky frames on return can't decide it
-	if (gap > MAX_GAP_MS) {
-		gapCount = 0;
-		gapStart = null;
-		return;
-	}
-	if (gapStart === null) { gapStart = now; }
-	gaps[gapCount++] = gap;
-	if ((now - gapStart < WINDOW_MS || gapCount < MIN_GAPS) && gapCount < gaps.length) { return; }
-	const sorted = gaps.subarray(0, gapCount).sort();
-	setCheap(decideCheap({ coarse: false, frameMs: sorted[gapCount >> 1] }));
-	gapCount = 0;
-	gapStart = null;
 }
 
 function atSquare(root, square) {
@@ -170,8 +114,8 @@ function make(key, w, mode, fresh = false) {
 	const mesh = trap ? null : view.pieces.get(w.square);
 	root.name = squareRoot.name = "statusFx";
 	// Once a mount, as three/index.js mount decides the phone
-	if (cheap === null) { setCheap(decideCheap({ coarse: window.matchMedia("(pointer: coarse)").matches })); }
-	const opts = { ...w, mode, mesh, root, squareRoot, reduce: REDUCE.matches, cheap, fresh };
+	if (statusFxCheap.cheapNow() === null) { setCheap(statusFxCheap.decideCheap({ coarse: window.matchMedia("(pointer: coarse)").matches })); }
+	const opts = { ...w, mode, mesh, root, squareRoot, reduce: REDUCE.matches, cheap: statusFxCheap.cheapNow(), fresh };
 	// The trap is the square's: no piece, all in squareRoot, the same in either mode
 	if (!trap) { onMesh(opts, mesh); }
 	atSquare(squareRoot, w.square);
@@ -227,8 +171,7 @@ function pump() {
 		timer = null;
 		lastNow = null;
 		// The window counts only while the effects animate
-		gapCount = 0;
-		gapStart = null;
+		statusFxCheap.resetWindow();
 	}
 }
 
@@ -338,11 +281,7 @@ export function syncStatuses(cardsView, mode) {
 		}
 	}
 	new Set(plan.update).forEach((key) => live.get(key).fx.update(0));
-	shown = new Map();
-	for (const w of want.values()) {
-		if (w.s !== "trapdoor") { shown.set(w.square, [...(shown.get(w.square) || []), w]); }
-	}
-	showText();
+	statusFxText.setShown(want);
 	pump();
 	requestRender();
 }
@@ -355,7 +294,7 @@ export function stepStatuses(now) {
 	if (pending && !view.anims.size) { syncStatuses(...pending); }
 	const dt = lastNow === null ? 0 : Math.min(MAX_DT, Math.max(0, now - lastNow) / 1000);
 	// Only while the effects ask for frames: on demand, a gap is idle time, not a slow frame
-	if (timer && lastNow !== null) { timeFrame(now - lastNow, now); }
+	if (timer && lastNow !== null) { statusFxCheap.timeFrame(now - lastNow, now, setCheap); }
 	lastNow = now;
 	for (const l of live.values()) { l.fx.update(dt); }
 	for (const e of ending) {
@@ -377,17 +316,11 @@ export function clearStatuses() {
 	for (const e of ending) { free(e); }
 	live.clear();
 	ending.clear();
-	shown = new Map();
 	pump();
-	hoverSquare = pickSquare = pointSquare = focusSquare = null;
 	stale = pending = last = seen = seenOn = null;
 	// The next mount decides cheap again
-	cheap = gapStart = null;
-	gapCount = 0;
-	if (hoverBox) {
-		hoverBox.remove();
-		hoverBox = null;
-	}
+	statusFxCheap.resetCheap();
+	statusFxText.clearText();
 }
 
 /**
@@ -396,81 +329,4 @@ export function clearStatuses() {
  */
 export function liveStatuses() {
 	return [...live].map(([key, l]) => ({ key, mode: l.mode, opts: l.opts }));
-}
-
-/**
- * @description The hover text of a square: each status shown there, its name, its turns left (none for a permanent one) and what it
- * does, a line each. "" for none
- * @param  {[string|null]} square ["e4"]
- * @return {[string]}
- */
-export function statusText(square) {
-	return (shown.get(square) || [])
-		.map((w) => {
-			const [name, text] = STATUS_TEXT[w.s];
-			// A ring is a card's: its name in the page's language from the card dictionary (i18n/cards.js)
-			const shownName = RINGS[w.s] ? localCard(w.s, { name }).name : name;
-			return `${shownName}${w.left === null ? "" : ` (${tn("{count} turn left", "{count} turns left", w.left)})`}: ${text}`;
-		})
-		.join("\n");
-}
-
-/**
- * @description The pointer is over this square (three/pointer/tileHover.js), null off the board: the status text shows its piece's statuses
- * (showText)
- * @param  {[string|null]} square
- */
-export function hoverStatuses(square) {
-	hoverSquare = square;
-	showText();
-}
-
-/**
- * @description The picked piece's square (renderer/index.js holdTablePiece3D: a pick by the keys, a tap or a click), null when none
- * is: the status text shows its statuses while the pointer isn't over a piece with some
- * @param  {[string|null]} square
- */
-export function pickStatuses(square) {
-	if (square === pickSquare) { return; }
-	pickSquare = square;
-	showText();
-}
-
-/**
- * @description A finger's tap on a square (three/pointer/index.js pickTable), any piece's, the opponent's too (touch has no hover): the
- * status text shows its statuses until the next tap or keyboard focus. An empty square or one with none takes it away
- * @param  {[string|null]} square
- */
-export function tapStatuses(square) {
-	pointSquare = square;
-	showText();
-}
-
-/**
- * @description The keyboard's square on the table (three/index.js highlightSquares, on every table refresh), null for none: when it
- * moves, the status text shows its statuses
- * @param  {[string|null]} square
- */
-export function focusStatuses(square) {
-	// A refresh with the same focus leaves a later tap's text
-	if (square === focusSquare) { return; }
-	focusSquare = pointSquare = square;
-	showText();
-}
-
-// The status text, in either mode: the hovered piece's, else the tapped or keyboard-focused one's, else the picked one's. On the right
-// of the screen (the lifted card's preview is on the left), as a live region a screen reader reads out
-function showText() {
-	const text = statusText(hoverSquare) || statusText(pointSquare) || statusText(pickSquare);
-	if (!text && !hoverBox) { return; }
-	if (!hoverBox) {
-		hoverBox = document.createElement("div");
-		// Styled in board3D.css
-		hoverBox.className = "statusHover";
-		hoverBox.setAttribute("role", "status");
-		hoverBox.setAttribute("aria-live", "polite");
-		document.body.append(hoverBox);
-	}
-	if (hoverBox.textContent !== text) { hoverBox.textContent = text; }
-	hoverBox.hidden = !text;
 }

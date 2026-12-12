@@ -7,7 +7,7 @@
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, hand, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, duelValue, WEIGHTS, opts, owes, fogUp, position, ask } = require("../helpers/cardGuy.js");
+const { engine, newGame, legalActions, applyAction, playerView, actionKey, toFen, hand, cardGuyTurn, scoreTurn, MAX_EVALS, candidates, duelValue, WEIGHTS, opts, owes, raiseFog, position, ask } = require("../helpers/cardGuy.js");
 
 test("the card duel's stake is the whole hand: every card held counts against the next hand, with no cap", () => {
 	const s = newGame({ cardGuy: "w", level: 2400, seed: 1 }), knight = s.board.sq.find((q) => q && q.c === "w" && q.t === "n").id, card = () => hand.newCard(s, "move", { piece: "p" });
@@ -38,12 +38,19 @@ test("Card Guy goes on with a card duel while the next hand is worth its risk", 
 	assert.ok(went >= 3, went + " decisions");
 });
 
-test("a chance outcome is scored by its mean over 8 guessed states", async (t) => {
+/**
+ * @description Register the test Coin: a coin flip, half the time it wards a pawn (it stays registered for the rest of the file).
+ */
+function registerCoin() {
 	const { register } = require("../../../cards-engine/cards/index.js"), statuses = require("../../../cards-engine/statuses.js");
-	register({ // A COIN FLIP: HALF THE TIME IT WARDS A PAWN (LAST IN THE FILE: THE CARD STAYS REGISTERED)
+	register({
 		key: "card-guy-test-coin", kind: "active", name: "Coin", skulls: 0, rarity: "common", text: "", targets: () => [null],
 		play(ctx, player) { if (ctx.rng.next() < 0.5) statuses.give(ctx, ctx.state.board.sq.find((q) => q && q.c === player && q.t === "p").id, "warded", 3); },
 	});
+}
+
+test("a chance outcome is scored by its mean over 8 guessed states", async (t) => {
+	registerCoin();
 	const s = newGame({ cardGuy: "w", level: 2400, seed: 12 });
 	s.players.w.actives = [hand.newCard(s, "card-guy-test-coin")];
 	const spy = t.mock.method(engine, "fromView");
@@ -60,9 +67,10 @@ test("a chance outcome is scored by its mean over 8 guessed states", async (t) =
 });
 
 test("under the player's Fog of War a sampled card is scored on the same guessed board as the plain moves (the first guess), only its card score is averaged", async () => {
+	registerCoin();
 	const s = newGame({ cardGuy: "w", level: 2400, seed: 12 }); // THE Coin OF THE TEST ABOVE
 	s.players.w.actives = [hand.newCard(s, "card-guy-test-coin")];
-	fogUp(s, "b");
+	raiseFog(s, "b");
 	const view = playerView(s, "w");
 	assert.ok(view.board.hidden > 0);
 	const worth = (fen) => [...fen.split(" ")[0]].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 1), 0); // EVERY GUESSED PLACING HAS ITS OWN
@@ -113,7 +121,7 @@ test("a refused free discard with nothing else to do on Card Guy's guess: no oth
 	const s = position("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // WHITE'S KING BOXED IN BY ITS OWN HEXED PIECES: 5 DEAD MOVE CARDS, 10 PAIRS
 	for (const sq of ["a2", "b2", "b1"]) s.statuses[s.board.sq[engine.board.sqIndex(sq)].id] = [{ s: "hexed", left: 2, by: "b" }];
 	Object.assign(s.players.w, { moves: ["p", "m", "p", "m", "p"].map((piece) => hand.newCard(s, "move", { piece })), actives: [], passive: null });
-	fogUp(s, "b");
+	raiseFog(s, "b");
 	const view = playerView(s, "w"), refused = [];
 	let discards = 0, error = null;
 	while (!error && refused.length <= 8) { // AS cardsController AND balance.js ASK: AGAIN WITH EACH REFUSED KEY, 8 TIMES
@@ -198,7 +206,7 @@ test("Card Guy skips the swap on a turn where his search's move mates or wins ma
 
 test("Card Guy drops for the swap only when the list he is told holds the placing: checked by a fogged piece he keeps his passives", async () => {
 	const { s } = waiting([["witness", 0], ["hex", 1], ["patience", 2]], "underdog", { fen: "k7/8/4r3/8/8/8/8/4K3 w - - 0 1" });
-	fogUp(s, "b");
+	raiseFog(s, "b");
 	const legal = engine.playerLegal(s, "w");
 	assert.ok(legal.some((a) => a.type === "drop") && !legal.some((a) => a.type === "passive"));
 	const { action } = await ask(s, "w", {});

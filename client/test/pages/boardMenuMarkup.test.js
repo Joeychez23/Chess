@@ -10,8 +10,10 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
+const { stripComments } = require("../helpers/cssRules.js");
 
-const play = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+const play = readSrc("js/pages/play/play.html");
 const game = require("../../src/js/i18n/es/game.json");
 const menu = play.match(/<nav id="menuContainer"[\s\S]*?<\/nav>/)[0];
 const list = menu.match(/<div id="menuButtonList">[\s\S]*<\/div>/)[0];
@@ -61,7 +63,7 @@ test("every new string has a Spanish entry", () => {
 		"Sound", "On", "Off", "Auto lean", "Eval bar", "Status display", "Effects", "Badges", "2D", "3D"];
 	assert.deepEqual(strings.filter((text) => typeof game[text] !== "string" || !game[text]), []);
 	// game.json MERGES LAST (i18n/index.js): A DIFFERENT VALUE FOR A KEY ANOTHER es FILE HAS WOULD CHANGE THAT PAGE'S WORDING TOO
-	const dir = path.join(__dirname, "../../src/js/i18n/es");
+	const dir = path.join(SRC, "js/i18n/es");
 	for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json") && name != "game.json")) {
 		const other = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
 		for (const text of strings) { if (typeof other[text] == "string") { assert.equal(game[text], other[text], `${text} in ${file}`); } }
@@ -112,7 +114,7 @@ test("the Account group has a name, the language button and Exit, in that order"
 test("the menu button fades in with the page in 3D too, where its bar is not a box", () => {
 	// IN 3D THE BAR IS display: contents, SO ITS OPACITY HIDES NOTHING: THE BUTTON NEEDS ITS OWN. NOT ONLY WITH #board3D:
 	// IT IS ADDED AFTER THE FIRST PAINT, AND THE BUTTON'S OWN TRANSITION WOULD SHOW IT FADING OUT THEN
-	const style = play.match(/<head>[\s\S]*?<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, "");
+	const style = stripComments(play.match(/<head>[\s\S]*?<style>([\s\S]*?)<\/style>/)[1]);
 	const hide = style.match(/([^{}]*)\{\s*opacity:\s*0;\s*\}/);
 	assert.ok(hide, "the loading rule sets opacity 0");
 	const selectors = hide[1].split(",").map((selector) => selector.trim());

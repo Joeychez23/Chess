@@ -15,8 +15,7 @@ const config = require("../../config");
 const { createExplorer, DATABASES } = require("../../utils/explorer.js");
 const { findOpening } = require("../../utils/openings.js");
 const { loadExplorer, saveExplorer } = require("../../dataClient.js");
-
-const MAX_FEN_LENGTH = 100;
+const { MAX_FEN_LENGTH } = require("../../utils/validate.js");
 
 const explorer = createExplorer({
 	fetch: globalThis.fetch,

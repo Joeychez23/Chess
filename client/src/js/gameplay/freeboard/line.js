@@ -152,4 +152,4 @@ function isOver(line) {
 	return chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial();
 }
 
-module.exports = { MAX_INPUT, newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver };
+module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver };

@@ -1,13 +1,13 @@
 /*
  *  prefs.js  --  chess frontend
  *	The CRT Monitor's Settings
- *	Which colour theme the terminal shows. Kept in localStorage under KEY; this is the only file that touches it, & every access is in a try,
- *	since storage can be blocked or full.
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/monitorPrefs.test.js)
+ *	Which colour theme the terminal shows. Kept in localStorage under KEY (keep.js reads & writes it).
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-state.test.js)
  *
  */
 
 import { THEME_IDS, DEFAULT_THEME } from "./themes.js";
+import { kept } from "./keep.js";
 
 const KEY = "MONITOR";
 
@@ -37,34 +37,7 @@ export function clean(raw) {
 // Storage
 /* ---------------------------------------------------------------- */
 
-/**
- * @description Read the settings from storage
- * @param {object} [storage] anything with getItem, localStorage by default
- * @return {object} settings; the defaults when storage is blocked, empty or broken
- */
-export function loadPrefs(storage) {
-	try {
-		const store = storage || globalThis.localStorage; // READ INSIDE THE TRY, THE ACCESSOR CAN THROW
-		return clean(JSON.parse(store.getItem(KEY)));
-	} catch {
-		return defaults();
-	}
-}
-
-/**
- * @description Write the settings to storage
- * @param {object} prefs the settings
- * @param {object} [storage] anything with setItem, localStorage by default
- * @return {boolean} whether it was saved
- */
-export function savePrefs(prefs, storage) {
-	try {
-		const store = storage || globalThis.localStorage; // READ INSIDE THE TRY, THE ACCESSOR CAN THROW
-		store.setItem(KEY, JSON.stringify(clean(prefs)));
-		return true;
-	} catch {
-		return false;
-	}
-}
+// loadPrefs(storage): the settings, the defaults when storage is blocked, empty or broken. savePrefs(prefs, storage): whether they were saved
+export const { load: loadPrefs, save: savePrefs } = kept(KEY, clean, defaults);
 
 export { KEY };

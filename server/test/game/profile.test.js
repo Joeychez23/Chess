@@ -9,40 +9,27 @@
 require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const express = require("express");
 const testServer = require("../helpers/server.js");
-const { call, page, player, named, poke, engineWillPlay } = testServer;
+const { call, callBody, page, player, named, poke, engineWillPlay } = testServer;
+const { finishedFriendGame } = require("../helpers/games.js");
+const { stubPages } = require("../helpers/pages.js");
 
 let server;
-let sentPage; // THE PAGE A ROUTE SENT, THE SERVER TESTS DON'T BUILD client/dist
-const sendFile = express.response.sendFile;
-before(async () => {
-	server = await testServer.start();
-	express.response.sendFile = function (file) { sentPage = path.basename(file); return this.status(200).end(); };
-});
-after(() => { express.response.sendFile = sendFile; testServer.reset(); server.close(); });
-beforeEach(() => { testServer.reset(); sentPage = null; });
+const pages = stubPages();
+before(async () => { server = await testServer.start(); });
+after(() => { testServer.reset(); server.close(); });
+beforeEach(() => testServer.reset());
 
-const profile = async (who, username) => {
-	const { retry_after, ...body } = await call("GET", `/api/user/profile/${username}`, { as: who });
-	return body;
-};
+const profile = (who, username) => callBody("GET", `/api/user/profile/${username}`, { as: who });
 
 /**
  * @description Alice invites Bob (Alice plays white), Bob accepts, one move each, then Bob forfeits: a rated friend game Alice won
  * @return {[object]} game [{ gameId, alice, bob }, both have a username ("Alice", "Bob")]
  */
 async function aliceBeatsBob() {
-	const alice = player("alice");
-	const bob = player("bob");
-	await named(alice);
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-	assert.equal((await call("PUT", `/api/chess/game/${invite.game_id}`, { as: alice, body: { move: ["e2", "e4"] } })).status, 200);
-	assert.equal((await call("PUT", `/api/chess/game/${invite.game_id}`, { as: bob, body: { move: ["e7", "e5"] } })).status, 200);
-	assert.equal((await call("POST", `/api/chess/game/${invite.game_id}/forfeit`, { as: bob })).state, "CLOSED");
-	return { gameId: invite.game_id, alice, bob };
+	const { gameId, white: alice, black: bob, forfeit } = await finishedFriendGame({ nameWhite: true, moves: [["e2", "e4"], ["e7", "e5"]] });
+	assert.equal(forfeit.state, "CLOSED");
+	return { gameId, alice, bob };
 }
 
 /* ---------------------------------------------------------------- */
@@ -208,7 +195,7 @@ describe("the leaderboard", () => {
 		poke("user_db", "alice", { rating: { N: "1480" }, rated_games: { N: "12" }, board: { S: "rating" } });
 		poke("user_db", "bob", { rating: { N: "1612" }, rated_games: { N: "14" }, board: { S: "rating" } });
 		poke("user_db", "carol", { rating: { N: "1700" }, rated_games: { N: "3" } }); // STILL PROVISIONAL: NOT ON THE BOARD
-		const { retry_after, ...body } = await call("GET", "/api/user/leaderboard", { as: carol });
+		const body = await callBody("GET", "/api/user/leaderboard", { as: carol });
 		assert.deepEqual(body, { http: 200, status: 200, players: [
 			{ rank: 1, username: "Bob", rating: 1612, rated_games: 14 },
 			{ rank: 2, username: "Alice", rating: 1480, rated_games: 12 },
@@ -250,8 +237,8 @@ describe("the profile and leaderboard pages", () => {
 	test("signed in gets profile.html and leaderboard.html", async () => {
 		const alice = player("alice");
 		await page("/u/Bob", { as: alice });
-		assert.equal(sentPage, "profile.html");
+		assert.equal(pages.sent, "profile.html");
 		await page("/leaderboard", { as: alice });
-		assert.equal(sentPage, "leaderboard.html");
+		assert.equal(pages.sent, "leaderboard.html");
 	});
 });

@@ -2,8 +2,8 @@
  *  chess.guards.js  --  chess server
  *	Chess Routes: who the request is & what they get back
  *  Reading a game or the requester's lists (a read that finds a game out of time closes it, both players are told here),
- *  the opening most handlers share (loadMyGame), who the requester is in a game, and answering with the real HTTP status.
- *  A data service message wrapped here as status: 500 (a lost save) gets its real status back, in the body & the HTTP status (httpStatus)
+ *  the opening every game handler shares (loadMyGame, loadPlayerGame), who the requester is in a game, telling the side to move (notifyTurn)
+ *  & one run at a time per game (runOnce). reply, httpStatus & userPlayerId live in ../answers.js & are re-exported here
  *
  */
 
@@ -11,22 +11,20 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { isAiGame } = require("../../utils/plainItems.js");
-const { readGuestGame } = require("../../middleware/auth.js");
+const { isAiGame, playerColor, playerName } = require("../../utils/plainItems.js");
+const notifications = require("../../utils/notify/index.js"); // CALLED THROUGH THE MODULE, SO THE TESTS CAN SWAP notify
+const { readGuestCookie } = require("../../middleware/auth.js");
 const { retrieveGame: readGame, myGames: readMyGames } = require("../../dataClient.js");
-const { emitToPlayer, tellTimeout, tellReadTimeout } = require("../../socket.js");
+const { tellTimeout, tellReadTimeout } = require("../../socket.js");
 const { armClock } = require("../../utils/clockTimers.js");
-
-// A status: 500 in the body that isn't the server breaking (data-service/db/). Any other 500 is
-const NOT_FOUND = /^(Game data not found|User data not found)/;
-const CONFLICT = /^(Board changed|Game is already over|Game lists changed|Invite was already answered|It's not the AI's turn)/;
+const { userPlayerId, reply, refusal, httpStatus } = require("../answers.js"); // RE-EXPORTED BELOW, SO chess/index.js KEEPS ITS KEYS
 
 /* ---------------------------------------------------------------- */
 // Reading Games
 /* ---------------------------------------------------------------- */
 /**
  * @description The opening a game handler shares: reads the game & answers when the requester can't see it or it isn't there.
- * Each handler checks the player & the game's mode itself, below this one line
+ * loadPlayerGame adds the player & mode checks
  * @param  {[object]} req [express request, req.params.gameId is the game]
  * @param  {[object]} res [express response]
  * @param  {[object]} options [{ consistentRead (true = sees every finished save) }]
@@ -41,10 +39,39 @@ async function loadMyGame(req, res, { consistentRead } = {}) {
 	}
 	// Game not found
 	if (!response.game_data) {
-		reply(res, { status: response.status, message: response.message });
+		reply(res, refusal(response));
 		return null;
 	}
 	return response;
+}
+
+/**
+ * @description The opening every game handler shares: loadMyGame, then the requester must be a player in it, then the game's mode.
+ * Each answer is sent here, in that order
+ * @param  {[object]} req [express request, req.params.gameId is the game]
+ * @param  {[object]} res [express response]
+ * @param  {[object]} options [{ consistentRead (true = sees every finished save), cards ("refuse" (default): a card game answers 400 "Use the Chess Cards routes",
+ * "only": any other game answers 400 "Not a card game" (cardsController.js), "any": both modes) }]
+ * @return {[object]} game [{ response (the data service's read), gameData, playerId }, null once it has answered]
+ */
+async function loadPlayerGame(req, res, { consistentRead, cards = "refuse" } = {}) {
+	const response = await loadMyGame(req, res, { consistentRead });
+	if (!response) { return null; }
+	const gameData = response.game_data;
+	const playerId = playerInGame(req, gameData);
+	if (!playerId) {
+		notInGame(req, res);
+		return null;
+	}
+	if (cards == "refuse" && gameData.mode == "cards") {
+		useCardsRoutes(res);
+		return null;
+	}
+	if (cards == "only" && gameData.mode != "cards") {
+		res.status(400).json({ status: 400, message: "Not a card game" });
+		return null;
+	}
+	return { response, gameData, playerId };
 }
 
 /**
@@ -84,20 +111,11 @@ async function myGames() {
 function playerInGame(req, gameData) {
 	if (!req.user && !isAiGame(gameData)) { return null; }
 	// A guest without the cookie (another browser) isn't in it
-	const playerId = req.user ? userPlayerId(req.user) : readGuestGame(req);
+	const playerId = req.user ? userPlayerId(req.user) : (readGuestCookie(req)?.gameId || null);
 	// Only their own game, not every game with their id on one side ("CHESS_AI" is on every AI game)
 	if (!req.user && playerId != gameData.game_id) { return null; }
 	if (playerId && (playerId == gameData.white_player_id || playerId == gameData.black_player_id)) { return playerId; }
 	return null;
-}
-
-/**
- * @description Player id for a signed in user
- * @param  {[object]} user [session user]
- * @return {[string]} playerId [auth0 user id without "auth0|", same as the client]
- */
-function userPlayerId(user) {
-	return user.user_id.split("auth0|")[1];
 }
 
 /**
@@ -120,6 +138,43 @@ function notInGame(req, res) {
 }
 
 /**
+ * @description A friend game's side to move is told it's their turn (push & email when they're away, never awaited), unless they made the change
+ * themselves: after a move, a join or an accept
+ * @param  {[object]} gameData [the game as saved]
+ * @param  {[string]} actorId [the requester's player id]
+ * @param  {[string]} gameId [game id]
+ */
+function notifyTurn(gameData, actorId, gameId) {
+	const turn = gameData.game_board?.split(" ")[1];
+	const toPlayerId = turn == "w" ? gameData.white_player_id : turn == "b" ? gameData.black_player_id : null;
+	if (!toPlayerId || toPlayerId == actorId) { return; }
+	void notifications.notify("turn", { toPlayerId, fromPlayerId: actorId, gameId, opponentName: nameOf(gameData, actorId), moveDeadline: gameData.move_deadline });
+}
+
+/**
+ * @description The name a player has in a friend game, what the other player's notification calls them
+ * @param  {[object]} gameData [friend game]
+ * @param  {[string]} playerId [white or black]
+ * @return {[string]} name [null when the game has none]
+ */
+function nameOf(gameData, playerId) {
+	return playerName(gameData, playerColor(playerId, gameData));
+}
+
+/**
+ * @description One run at a time per key: the first call starts it, calls while it runs share its promise, & it's forgotten once it settles
+ * (the AI's turn in chess.play.js, Card Guy's in cardsController.js)
+ * @param  {[object]} map [key -> the running promise, declared by the caller]
+ * @param  {[string]} key [game id]
+ * @param  {[function]} start [() => promise]
+ * @return {[object]} promise
+ */
+function runOnce(map, key, start) {
+	if (!map.has(key)) { map.set(key, start().finally(() => map.delete(key))); }
+	return map.get(key);
+}
+
+/**
  * @description Answers a chess route asked about a Chess Cards game: those are played & read through /api/chess/cards (cardsController.js).
  * Forfeit is the one shared route
  * @param  {[object]} res [express response]
@@ -129,45 +184,9 @@ function useCardsRoutes(res) {
 	return res.status(400).json({ status: 400, message: "Use the Chess Cards routes" });
 }
 
-/* ---------------------------------------------------------------- */
-// Answers
-/* ---------------------------------------------------------------- */
-/**
- * @description Sends a body with its real status (httpStatus) as both the HTTP status & the body's status, for answers that can be a game or a refusal
- * @param  {[object]} res [express response]
- * @param  {[object]} body [{ status, ..., message }]
- */
-function reply(res, body) {
-	const status = httpStatus(body);
-	return res.status(status).json({ ...body, status });
-}
-
-/**
- * @description The real HTTP status of an answer that may say status: 500 for a refusal: the data service answers 404 & 409 itself, but
- * some handlers here wrap its message as a 500 (reply sends the real one as the body's status too).
- * A 500 nothing here recognizes stays a 500: those are what the 5xx alarm is for (terraform/modules/monitoring)
- * @param  {[object]} response [an answer with { status, message }]
- * @return {[number]} status [404 not found, 409 conflict, otherwise the answer's own status]
- */
-function httpStatus(response) {
-	if (response.status != 500) { return response.status; }
-	if (NOT_FOUND.test(response.message)) { return 404; }
-	if (CONFLICT.test(response.message)) { return 409; }
-	return 500;
-}
-
-/**
- * @description Tells both players' Homes a friend game or invite changed (socket "games"), Home redraws Play a friend, Invites & Your games
- * @param  {[object]} gameData [game item]
- */
-function notifyHome(gameData) {
-	emitToPlayer(gameData.white_player_id, "games", { game_id: gameData.game_id });
-	emitToPlayer(gameData.black_player_id, "games", { game_id: gameData.game_id });
-}
-
 
 module.exports = {
-	loadMyGame, retrieveGame, myGames,
+	loadMyGame, loadPlayerGame, retrieveGame, myGames,
 	playerInGame, userPlayerId, notYours, notInGame, useCardsRoutes,
-	reply, httpStatus, notifyHome,
+	reply, httpStatus, notifyTurn, nameOf, runOnce,
 };

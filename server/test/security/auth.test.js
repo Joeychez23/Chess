@@ -10,9 +10,8 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, send, page, player, peek, auth0WillSign, auth0WillBlock, auth0WillStall, auth0Logins, auth0Signups, auth0Resets, dataServiceWillAnswer } = testServer;
+const { call, send, ourOrigin, player, peek, auth0WillSign, auth0WillBlock, auth0WillStall, auth0Logins, auth0Signups, auth0Resets, dataServiceWillAnswer } = testServer;
 const keys = require("../../../data-service/test/helpers/keys.js");
-const config = require("../../config");
 const { readSessionUser } = require("../../middleware/auth.js");
 const { LOGIN_LIMITS, SIGNUP_LIMITS, FORGOT_LIMITS } = require("../../middleware/rateLimit.js");
 
@@ -21,7 +20,8 @@ before(async () => { server = await testServer.start(); });
 after(() => server.close());
 beforeEach(() => testServer.reset());
 
-const alice = player("alice");
+let alice;
+beforeEach(() => { alice = player("alice"); }); // reset() FORGETS WHO CAN SIGN IN
 
 /* ---------------------------------------------------------------- */
 // Helpers
@@ -29,8 +29,8 @@ const alice = player("alice");
 
 const me = (accessToken) => send("GET", "/api/user", { access_token: accessToken });
 const refresh = (refreshToken) => send("POST", "/api/auth/refresh", { refresh_token: refreshToken });
-const loginHeaders = (ip = "203.0.113.5", origin = new URL(config.clientUrl).origin) => ({ "Content-Type": "application/json", Origin: origin, "X-Forwarded-For": ip });
-const logOut = (refreshToken, headers = { Origin: new URL(config.clientUrl).origin, "Sec-Fetch-Site": "same-origin" }) => send("POST", "/api/auth/logout", { refresh_token: refreshToken }, { headers });
+const loginHeaders = (ip = "203.0.113.5", origin = ourOrigin()) => ({ "Content-Type": "application/json", Origin: origin, "X-Forwarded-For": ip });
+const logOut = (refreshToken, headers = { Origin: ourOrigin(), "Sec-Fetch-Site": "same-origin" }) => send("POST", "/api/auth/logout", { refresh_token: refreshToken }, { headers });
 const passwordLogin = (body, options = {}) => send("POST", "/api/auth/login", {}, { headers: loginHeaders(options.ip, options.origin), body: options.rawBody ?? JSON.stringify(body) });
 const logIn = (someone) => passwordLogin({ email: someone.email, password: someone.password }); // response.cookies HAS access_token & refresh_token WHEN IT WORKED
 
@@ -55,7 +55,6 @@ describe("login", () => {
 	});
 
 	test("a login sets the session the data service signed & answers the page", async () => {
-		player("alice");
 		const login = await passwordLogin({ email: alice.email, password: alice.password, returnTo: "/play/game1" });
 		assert.equal(login.http, 200);
 		assert.equal(login.body.returnTo, "/play/game1");
@@ -68,7 +67,6 @@ describe("login", () => {
 	});
 
 	test("a forged id_token gets no session", async () => {
-		player("alice");
 		auth0WillSign((claims) => keys.idToken(claims, { forged: true }));
 		auth0WillSign((claims) => keys.idToken({ ...claims, aud: "another-client" }));
 		auth0WillSign((claims) => keys.idToken({ ...claims, iss: "https://another.auth0.test/" }));
@@ -81,7 +79,6 @@ describe("login", () => {
 	});
 
 	test("a login with the data service down says try again & logs an error", async (t) => {
-		player("alice");
 		const errors = t.mock.method(console, "error", () => {});
 		dataServiceWillAnswer("/session/login", 503, "Down");
 		const login = await logIn(alice);
@@ -92,7 +89,6 @@ describe("login", () => {
 	});
 
 	test("an id_token with a key the data service doesn't know is refused & logs an error", async (t) => {
-		player("alice");
 		const errors = t.mock.method(console, "error", () => {});
 		auth0WillSign((claims) => keys.idToken(claims, { kid: "another-key" }));
 		const login = await logIn(alice);
@@ -344,39 +340,8 @@ describe("forgot password", () => {
 	});
 });
 
-describe("login page", () => {
-	test("sends a signed in player to returnTo or Home, only on this site", async () => {
-		const signedIn = { as: player("alice") };
-		assert.equal((await page("/login?returnTo=%2Fplay%2Fgame1", signedIn)).location, "/play/game1");
-		assert.equal((await page("/login", signedIn)).location, "/");
-		assert.equal((await page("/login?returnTo=%2F%2Fother.site", signedIn)).location, "/");
-		assert.equal((await page("/login?returnTo=%2F%09%2Fother.site", signedIn)).location, "/");
-		assert.equal((await page("/login?returnTo=%2F%0A%2Fother.site", signedIn)).location, "/");
-	});
-
-	test("stays on the page for a signed out player", async () => {
-		assert.equal((await page("/login?returnTo=%2Fplay%2Fgame1")).location, null);
-	});
-});
-
-describe("signup page", () => {
-	test("sends a signed in player to returnTo or Home, only on this site", async () => {
-		const signedIn = { as: player("alice") };
-		assert.equal((await page("/signup?returnTo=%2Fplay%2Fgame1", signedIn)).location, "/play/game1");
-		assert.equal((await page("/signup", signedIn)).location, "/");
-		assert.equal((await page("/signup?returnTo=%2F%2Fother.site", signedIn)).location, "/");
-		assert.equal((await page("/signup?returnTo=%2F%09%2Fother.site", signedIn)).location, "/");
-		assert.equal((await page("/signup?returnTo=%2F%0A%2Fother.site", signedIn)).location, "/");
-	});
-
-	test("stays on the page for a signed out player", async () => {
-		assert.equal((await page("/signup?returnTo=%2Fplay%2Fgame1")).location, null);
-	});
-});
-
 describe("refresh, resume & logout", () => {
 	test("refresh re-ups the session from the refresh cookie", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		const response = await refresh(login.cookies.refresh_token);
 		assert.equal(response.http, 200);
@@ -385,7 +350,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("resume re-ups the session & goes back, or sends a signed out player to login", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		const resumed = await send("GET", "/api/auth/resume?returnTo=%2Fplay%2Fgame1", { refresh_token: login.cookies.refresh_token });
 		assert.equal(resumed.location, "/play/game1");
@@ -394,7 +358,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("after logout, refresh fails on every device", async () => {
-		player("alice");
 		const phone = await logIn(alice);
 		const laptop = await logIn(alice);
 		const logout = await logOut(phone.cookies.refresh_token);
@@ -411,9 +374,8 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("logout from another site, or by a link, is refused & the session stays on every device", async () => {
-		player("alice");
 		const login = await logIn(alice);
-		const ours = new URL(config.clientUrl).origin;
+		const ours = ourOrigin();
 		for (const headers of [{}, { Origin: "https://evil.test" }, { Origin: "https://evil.test", "Sec-Fetch-Site": "cross-site" }, { Origin: ours, "Sec-Fetch-Site": "cross-site" }]) {
 			const logout = await logOut(login.cookies.refresh_token, headers);
 			assert.equal(logout.http, 403);
@@ -424,7 +386,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("a 404 or 400 from the data service's refresh answers 503 & keeps both cookies", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		for (const [status, message] of [[404, "No such action"], [400, "Bad request"]]) {
 			dataServiceWillAnswer("/session/refresh", status, message);
@@ -438,7 +399,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("resume answers 503 on a 404 from the data service, not the login page", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		dataServiceWillAnswer("/session/refresh", 404, "No such action");
 		const resumed = await send("GET", "/api/auth/resume?returnTo=%2Fplay%2Fgame1", { refresh_token: login.cookies.refresh_token });
@@ -447,7 +407,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("a 401 from the data service's refresh still clears the cookies", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		dataServiceWillAnswer("/session/refresh", 401, "Session ended");
 		const response = await refresh(login.cookies.refresh_token);
@@ -456,7 +415,6 @@ describe("refresh, resume & logout", () => {
 	});
 
 	test("Delete my data ends the session", async () => {
-		player("alice");
 		const login = await logIn(alice);
 		assert.equal((await send("DELETE", "/api/user", { access_token: login.cookies.access_token })).body.status, 200);
 		assert.equal((await refresh(login.cookies.refresh_token)).http, 401);

@@ -2,13 +2,11 @@
 // & A TIMED GAME'S START SETTINGS SAY IT. THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (friendsMarkup.test.js CHECKS THE SELECT'S OPTIONS)
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody: body } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const { initMultiplayerGame, createChallenge } = require("../../src/js/gameplay/validate/index.js");
 
-const src = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const src = (file) => readSrc(`js/pages/${file}`);
 const invites = src("friends/invites.js");
 const { readTimeSelect } = require("../../src/js/pages/utils/timeSelect.js"); // SHARED WITH HOME'S PLAY ONLINE
 const friendLimits = (time, takebacks, days) => new Function("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", "readTimeSelect", body(invites, "friendLimits"))({ value: time }, { value: takebacks }, { value: days }, readTimeSelect);

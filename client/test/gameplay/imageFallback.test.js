@@ -11,9 +11,11 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { registerHooks } = require("node:module");
+const { SRC } = require("../helpers/source.js");
+const { memoryStorage } = require("../helpers/browserStubs.js");
 const { THEMES, STORAGE_KEY } = require("../../src/js/gameplay/themes/index.js");
 
-const target = pathToFileURL(path.join(__dirname, "../../src/js/gameplay/images/index.js")).href;
+const target = pathToFileURL(path.join(SRC, "js/gameplay/images/index.js")).href;
 const isImagesFile = (url) => url && url.split("?")[0] === target;
 const SPRITES = Array.from({ length: 8 }, (_, n) => `https://cdn.test/images/white-pieces/piece-${n}.png`);
 const SPRITES_STUB = "data:text/javascript," + encodeURIComponent(`export const SPRITES = ${JSON.stringify(SPRITES)};`);
@@ -34,7 +36,7 @@ registerHooks({
 /* ---- browser stubs ---- */
 
 const store = {};
-globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+globalThis.localStorage = memoryStorage(store);
 const requested = [];
 let onloadCalls = 0;
 globalThis.Image = class {

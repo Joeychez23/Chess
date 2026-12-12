@@ -8,9 +8,7 @@ const { isAiGame, gameOpen, watchable, overdue } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 
 const LIVE_INDEX = "live-games"; // Games with live = "friend" by live_at, matches terraform/modules/dynamodb
-const LIVE_VALUE = "friend"; // What live holds on a watchable friend game that's going
 const LIVE_SIZE = 50; // Games the live list shows
-const BATCH_GET_KEYS = 100; // The most keys one DynamoDB batch get takes
 // What the live list reads: the names it shows & what overdue needs, must match the index's non_key_attributes in terraform/modules/dynamodb
 const LIVE_FIELDS = ["game_id", "white_name", "black_name", "game_board", "move_deadline", "turn_started_at", "white_ms", "black_ms", "abort_at"];
 
@@ -28,7 +26,7 @@ async function retrieveLiveGames() {
 		TableName: dbClient.CHESS_TABLE,
 		IndexName: LIVE_INDEX,
 		KeyConditionExpression: "live = :live",
-		ExpressionAttributeValues: { ":live": { S: LIVE_VALUE } },
+		ExpressionAttributeValues: { ":live": { S: dbClient.LIVE_VALUE } },
 		ProjectionExpression: LIVE_FIELDS.join(", "),
 		ScanIndexForward: false,
 		Limit: LIVE_SIZE
@@ -57,13 +55,9 @@ async function retrieveLiveGames() {
 async function watchGameIds(userRows, viewerId) {
 	const listOf = (row) => JSON.parse(row.open_games?.S || "[]");
 	const gameIds = [...new Set(userRows.flatMap(listOf))]; // A batch get fails on duplicate keys
-	// Required here: db.prune.js needs db.games.js, which needs this file's LIVE_VALUE
-	const { batchReadGames } = require("./db.prune.js");
 	const games = new Map();
 	try {
-		for (let i = 0; i < gameIds.length; i += BATCH_GET_KEYS) {
-			for (const game of await batchReadGames(gameIds.slice(i, i + BATCH_GET_KEYS), "open_games")) { games.set(game.game_id.S, game); }
-		}
+		for (const game of await dbClient.readListGames(gameIds, "open_games")) { games.set(game.game_id.S, game); }
 	} catch (err) {
 		console.log(`Watch buttons hidden: ${err.message}`);
 		games.clear(); // Half the games would show some buttons & wrongly hide others
@@ -80,6 +74,4 @@ async function watchGameIds(userRows, viewerId) {
 	return ids;
 }
 
-
-
-module.exports = { retrieveLiveGames, watchGameIds, LIVE_INDEX, LIVE_VALUE, LIVE_SIZE, LIVE_FIELDS };
+module.exports = { retrieveLiveGames, watchGameIds, LIVE_FIELDS };

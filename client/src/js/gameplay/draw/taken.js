@@ -8,7 +8,7 @@ const {
 	bFrontKingImg, bFrontQueenImg, bFrontBishopWhiteSqImg, bRightKnightImg, bFrontRookImg, bFrontPawnImg, // BLACK IMAGES
 	bFrontKingShdw, bFrontQueenShdw, bFrontBishopShdw, bRightKnightShdw, bFrontRookShdw, bFrontPawnShdw // BLACK SHADOW
 } = require("../sprites/index.js"); // IMAGE NUMBERS, images[number].image IS THE IMAGE
-const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
+const { trayNudge } = require("./trays.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
 const { pickerRowShift } = require("../input/pickerHit.js"); // HOW MANY ROWS THE PROMOTION PICKER MOVES DOWN TO CLEAR THE MENU BUTTON
 const WIDE_TRAY = -2; // A WIDE SCREEN'S TRAY COLUMN NEXT TO THE BOARD, ITS ROWS RUN OUT TO -4 (THE SIDE PANEL HAS THE BOARD'S RIGHT)
 

@@ -3,21 +3,17 @@
  *	The Meridian Terminal's Drawing Kit
  *	What every screen shares: the 426 x 240 grid, its layout, pixel text, the wall, the top bar, the footer tabs, windows (the desktop's
  *	chrome drawn from windows.js parts), buttons,
- *	scroll bars, meters, lamps & the pointer. Every part takes the theme T it draws in; nothing reads a global theme
- *	Everything draws on a 2D context handed in, so no DOM & no three.js here: the tests load it in Node (client/test/monitor/kit.test.js)
+ *	meters, lamps & the pointer. Every part takes the theme T it draws in; nothing reads a global theme
+ *	Everything draws on a 2D context handed in, so no DOM & no three.js here: the tests load it in Node (client/test/monitor/terminal-kit.test.js)
  *
  */
 
 import { HEIGHT as FONT_HEIGHT, textWidth, textCells, fitText } from "../pixelFont.js";
-import { t } from "../../../i18n/index.js";
 
 const W = 426, H = 240; // THE SCREEN'S GRID
 const LINE = 9; // THE LINE PITCH
 const BAR = { x: 16, y: 4, w: 394, h: 11 }; // THE TOP BAR
 const FOOT = { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 350, y: 219, w: 60, h: 12 } }; // TAB i SITS AT x + i * pitch; THE MAKER'S BLOCK AT THE RIGHT
-const LOG_WIN = { x: 73, y: 20, w: 280, h: 194 };
-const WIN = { session: { x: 93, y: 38, w: 252, h: 172 }, log: LOG_WIN, mail: { ...LOG_WIN }, systems: { ...LOG_WIN }, diag: { x: 79, y: 26, w: 268, h: 180 } };
-const TAB_NAMES = { session: t("SESSION"), log: t("LOG"), mail: t("MAIL"), systems: t("SYSTEMS") };
 const POINTER = ["XX........", "XoXXX.....", ".XoooXXX..", ".XooooooXX", ".XooooXXX.", "..XooX....", "..XoX.....", "..XoX.....", "...XX.....", "...X......"]; // A DART: X THE THIN WHITE EDGE, o THE BLACK FILL
 
 /* ---------------------------------------------------------------- */
@@ -110,12 +106,11 @@ function station(ctx, T, label) {
  * @param  {[CanvasRenderingContext2D]} ctx
  * @param  {[object]} T
  * @param  {[object[]]} tabs [{ id: "tab:<screen>", x, y, w, h, label, lit }, in grid pixels; lit optional]
- * @param  {[string]} litId [optional, the old way: "tab:<screen>", a tab to light as well]
  */
-function footer(ctx, T, tabs, litId) {
+function footer(ctx, T, tabs) {
 	const was = ctx.fillStyle;
-	for (const { id, x, y, w, h, label, lit: on } of tabs) {
-		const lit = (on === true || (litId !== undefined && id === litId)), mark = lit ? T.bg : T.bar;
+	for (const { x, y, w, h, label, lit: on } of tabs) {
+		const lit = on === true, mark = lit ? T.bg : T.bar;
 		px(ctx, x, y, w, h, lit ? T.bar : T.bg);
 		box(ctx, x, y, w, h, T.bar);
 		px(ctx, x + 3, y + 3, 1, h - 6, mark);
@@ -131,38 +126,6 @@ function footer(ctx, T, tabs, litId) {
 /* ---------------------------------------------------------------- */
 // Windows & controls
 /* ---------------------------------------------------------------- */
-
-/**
- * @description Where a window's close box is
- * @param  {[object]} rect [{ x, y, w, h }, the window]
- * @return {[object]} box [{ x, y, w, h }, in grid pixels]
- */
-function closeBox(rect) {
-	return { x: rect.x + rect.w - 13, y: rect.y + 2, w: 10, h: 10 };
-}
-
-/**
- * @description A window: a T.faint shadow 3 px down & right, a T.bg body, a T.ink frame & a T.dim inner frame, a lined title bar with the
- * title in a gap, a shrink box & a close box (closeBox(rect)) with its cross
- * @param  {[CanvasRenderingContext2D]} ctx
- * @param  {[object]} T
- * @param  {[object]} rect [{ x, y, w, h }, in grid pixels]
- * @param  {[string]} title
- */
-function win(ctx, T, rect, title) {
-	const { x, y, w, h } = rect;
-	px(ctx, x + 3, y + 3, w, h, T.faint);
-	px(ctx, x, y, w, h, T.bg);
-	box(ctx, x, y, w, h, T.ink);
-	box(ctx, x + 2, y + 14, w - 4, h - 16, T.dim);
-	for (let r = 3; r < 12; r += 2) { px(ctx, x + 3, y + r, w - 29, 1, T.ink); }
-	const name = fitText(title, w - 44), t = textWidth(name);
-	px(ctx, x + Math.round((w - 26 - t) / 2) - 2, y + 2, t + 8, 10, T.bg);
-	drawText(ctx, name, x + (w - 26) / 2 + 2, y + 3, T.ink, 0);
-	box(ctx, x + w - 24, y + 2, 10, 10, T.ink);
-	px(ctx, x + w - 22, y + 9, 6, 1, T.ink);
-	crossBox(ctx, closeBox(rect), T.ink);
-}
 
 /**
  * @description An X in a box: a 1 px frame & a cross corner to corner inside it, 2 px in from the frame
@@ -251,26 +214,6 @@ function boxW(v, def, min = 58) {
 }
 
 /**
- * @description A scroll bar 8 px wide: a T.dim frame, T.ink arrows at both ends & a T.ink thumb, kept inside the track
- * @param  {[CanvasRenderingContext2D]} ctx
- * @param  {[object]} T
- * @param  {[number]} x
- * @param  {[number]} y
- * @param  {[number]} h [the bar's height]
- * @param  {[number]} pos [the thumb's offset down the track, grid pixels; the track is h - 14 long, starting at y + 7]
- * @param  {[number]} size [the thumb's length, grid pixels]
- */
-function scroll(ctx, T, x, y, h, pos, size) {
-	const track = Math.max(0, h - 14), len = Math.min(size, track), at = Math.max(0, Math.min(pos, track - len));
-	box(ctx, x, y, 8, h, T.dim);
-	px(ctx, x + 3, y + 2, 2, 1, T.ink);
-	px(ctx, x + 2, y + 3, 4, 1, T.ink);
-	px(ctx, x + 2, y + h - 4, 4, 1, T.ink);
-	px(ctx, x + 3, y + h - 3, 2, 1, T.ink);
-	if (len > 0) { px(ctx, x + 2, y + 7 + at, 4, len, T.ink); }
-}
-
-/**
  * @description A meter: n cells 4 x 7, 5 px apart; the first `filled` solid T.ink, the rest boxed in T.dim
  * @param  {[CanvasRenderingContext2D]} ctx
  * @param  {[object]} T
@@ -309,6 +252,19 @@ function drawPointer(ctx, x, y) {
 	});
 }
 
+/**
+ * @description A line's colour: only the three tones are colours, anything else is ink
+ * @param  {[object]} T
+ * @param  {[string]} tone ["ink" | "dim" | "hot"]
+ * @return {[string]}
+ */
+function toneColor(T, tone) {
+	return tone === "dim" || tone === "hot" ? T[tone] : T.ink;
+}
+
+/** @description Whether a button is lit: focused or hovered */
+const isLit = (v, id) => id === v.focus || id === v.hover;
+
 /* ---------------------------------------------------------------- */
 // Speech
 /* ---------------------------------------------------------------- */
@@ -322,4 +278,4 @@ function sentence(text) {
 	return String(text || "").replace(/[◀▶]/g, "").trim().toLowerCase().replace(/(^|[.!?]\s+)([¡¿]?\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase()); // "¡" & "¿" LEAD, SO THE LETTER AFTER THEM IS RAISED
 }
 
-export { W, H, LINE, BAR, FOOT, WIN, TAB_NAMES, px, drawText, box, wall, station, footer, win, closeBox, chrome, grip, btn, boxW, scroll, meter, lamp, drawPointer, sentence };
+export { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, crossBox, chrome, grip, btn, boxW, meter, lamp, toneColor, isLit, drawPointer, sentence };

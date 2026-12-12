@@ -10,6 +10,7 @@ require("../helpers/env.js");
 const { test, describe, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { getExplorer, explorer } = require("../../controllers/chess/chess.explorer.js");
+const { callHandler } = require("../helpers/handler.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const SICILIAN = "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"; // 1. e4 c5
@@ -34,18 +35,8 @@ afterEach(() => { explorer.lookup = realLookup; });
 /**
  * @description Calls the handler with a fake request & response
  * @param  {[object]} query [req.query, as Express parses it]
- * @return {[object]} result [{ status, body, headers }]
  */
-async function ask(query, user) {
-	const result = { status: 200, body: undefined, headers: {} };
-	const res = {
-		status(code) { result.status = code; return res; },
-		set(name, value) { result.headers[name.toLowerCase()] = String(value); return res; },
-		json(body) { result.body = body; return res; },
-	};
-	await getExplorer({ query, user }, res);
-	return result;
-}
+const ask = (query, user) => callHandler(getExplorer, { query, user });
 
 /* ---------------------------------------------------------------- */
 // Tests

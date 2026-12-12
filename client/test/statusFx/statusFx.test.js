@@ -1,53 +1,18 @@
-// THE STATUS EFFECT FRAME (three/statusFx, TASK 21 S4) ON A STUBBED BOARD: A RESOLVE HOOK SWAPS three/index.js FOR test/helpers/threeStub.mjs (ITS view, center, fileOf, rowOf, requestRender),
+// THE STATUS EFFECT FRAME (three/statusFx) ON A STUBBED BOARD (helpers/statusFxFrame.js: three/index.js IS test/helpers/threeStub.mjs, ITS view, center, fileOf, rowOf, requestRender),
 // A PIECE IS A PLAIN three Object3D, A BADGE'S CANVAS IS A RECORDING STUB, & THE EFFECT MODULES ARE SWAPPED FOR SPIES THROUGH THE MODULES MAP
 const { test, beforeEach, after } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { readSrc } = require("../helpers/source.js");
+const { installFrame, boardOf, meshes, mesh } = require("../helpers/statusFxFrame.js");
 
-const media = { matches: false, fns: [], addEventListener(type, fn) { media.fns.push(fn); } }; // REDUCE MOTION (constants.js READS IT AS IT LOADS): A TEST FLIPS matches & CALLS fns
-global.window = { matchMedia: () => media };
-const reduce = (on) => { media.matches = on; media.fns.forEach((fn) => fn({ matches: on })); };
-const drawn = []; // EVERY fillText A BADGE'S CANVAS WAS ASKED FOR
-const appended = []; // WHAT WAS PUT IN document.body (THE HOVER BOX)
-global.document = {
-	createElement: () => ({ width: 0, height: 0, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() {}, getContext: () => new Proxy({ fillText: (t) => drawn.push(String(t)) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true }) }),
-	body: { append: (el) => appended.push(el) },
-};
-const timers = new Set(); // THE FRAME TIMERS RUNNING (statusFx pump)
-global.setInterval = (fn, ms) => { const t = { fn, ms }; timers.add(t); return t; };
-global.clearInterval = (t) => timers.delete(t);
-const STUB = path.join(__dirname, "../helpers/threeStub.mjs");
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && context.parentURL.includes("/three/statusFx/") && specifier === "../index.js"
-		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
-});
-const { Object3D, Group, Sprite } = require("three");
+const { reduce, drawn, appended, timers, board } = installFrame();
+const { Sprite } = require("three");
 const fx = require("../../src/js/gameplay/three/statusFx/index.js");
 const { badgeText } = require("../../src/js/gameplay/three/statusFx/badges.js");
-const board = require(STUB);
-
-const FILES = "abcdefgh", index = (square) => (8 - Number(square[1])) * 8 + FILES.indexOf(square[0]);
 
 // A CARDS VIEW: pieces { e2: "w:p1:p" }, statuses { p1: [{ s, left, by }] }
 function cardsView(pieces, statuses, you = "w") {
-	const sq = Array(64).fill(null);
-	for (const [square, code] of Object.entries(pieces)) { const [c, id, t] = code.split(":"); sq[index(square)] = { id, c, t }; }
-	return { you, board: { sq }, statuses };
-}
-
-// THE 3D BOARD: A MESH ON EACH SQUARE OF pieces
-function meshes(pieces) {
-	const v = { pieces: new Map(), scene: new Group(), anims: new Set() };
-	board.setView(v);
-	for (const square of Object.keys(pieces)) { v.pieces.set(square, mesh()); }
-	return v;
-}
-function mesh() {
-	const m = new Object3D();
-	m.geometry = { boundingBox: { min: { y: 0 }, max: { y: 0.83 } } };
-	return m;
+	return { you, board: boardOf(pieces), statuses };
 }
 
 // A SPY MODULE: WHAT WAS MADE & ENDED, IN ORDER
@@ -148,7 +113,7 @@ test("a piece's mesh disposed (removePiece) disposes its effects with it", () =>
 test("veil: a veiled Frozen is not drawn for its owner, and is drawn for its caster", () => {
 	const pieces = { e2: "w:p1:p" };
 	meshes(pieces);
-	fx.syncStatuses(cardsView(pieces, { p1: [{ s: "frozen", left: 3, veiled: true }] }, "w"), "effects"); // THE OWNER'S VIEW: NO by (S2b STRIPS IT)
+	fx.syncStatuses(cardsView(pieces, { p1: [{ s: "frozen", left: 3, veiled: true }] }, "w"), "effects"); // THE OWNER'S VIEW: NO by (THE SERVER STRIPS IT)
 	assert.deepEqual(made(), []);
 	fx.syncStatuses(cardsView(pieces, { p1: [{ s: "frozen", left: 3, by: "b", veiled: true }] }, "w"), "effects");
 	assert.deepEqual(made(), [], "the owner (w) never sees another's veiled Frozen");
@@ -160,8 +125,8 @@ test("veil: a veiled Frozen the server sends is drawn in a finished game and aft
 	const veiled = { p1: [{ s: "frozen", left: 3, by: "b", veiled: true }] };
 	const list = (pieces, statuses, you, result) => fx.statusList({ ...cardsView(pieces, statuses, you), result }).want.has("p1:frozen");
 	assert.equal(list({ e2: "w:p1:p" }, veiled, "w"), false, "live game, the owner: hidden");
-	assert.equal(list({ e2: "w:p1:p" }, veiled, "w", { winner: "b", reason: "checkmate" }), true, "finished game (ruling M1): the owner sees it");
-	assert.equal(list({ a6: "b:p1:p" }, { p1: [{ s: "frozen", left: 3, veiled: true }] }, "w"), true, "after a handover (ruling M2): the old owner, by stripped, sees it");
+	assert.equal(list({ e2: "w:p1:p" }, veiled, "w", { winner: "b", reason: "checkmate" }), true, "finished game: the owner sees it");
+	assert.equal(list({ a6: "b:p1:p" }, { p1: [{ s: "frozen", left: 3, veiled: true }] }, "w"), true, "after a handover: the old owner, by stripped, sees it");
 	assert.equal(list({ a6: "b:p1:p" }, veiled, "b"), false, "after a handover: the new owner, live game, hidden");
 });
 
@@ -203,7 +168,7 @@ test("hover text: each status's name, its turns and what it does; nothing for a 
 	assert.equal(fx.statusText(null), "");
 });
 
-// FIX ROUND 1 (task-21-S4-review.md I1, I2, M1, M5, RULING R4)
+// SYNCS HELD IN FLIGHT, THE FRAME TIMER, REDUCED MOTION, dt, THE STATUS TEXT & ITS WIRING
 
 test("no sync while a piece is in flight (view.anims): the old view against a moved mesh disposes & re-parents nothing; the sync lands once the flight ends", () => {
 	const pieces = { e2: "w:p1:p", e4: "b:p9:p" }, v = meshes(pieces);
@@ -331,7 +296,7 @@ test("a tap or the keyboard's focus on any piece, an enemy's too, shows its stat
 });
 
 test("wiring: a finger's tap on a square (pointer.js pickTable) & the keyboard's square (three/index.js highlightSquares) reach the status text", () => {
-	const fs = require("node:fs"), src = (f) => fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/three", f), "utf8");
+	const src = (f) => readSrc(`js/gameplay/three/${f}`);
 	const pick = /function pickTable\(e, stop\) \{[\s\S]*?\n\}/.exec(src("pointer/index.js"))[0];
 	assert.match(pick, /if \(hit\.kind === "square" && view\.pointerType !== "mouse"\) \{ tapStatuses\(hit\.square\); \}/);
 	assert.ok(pick.indexOf("tapStatuses") < pick.indexOf("view.cardOptions.onTable({ ...hit"), "before the pick: it can't stop a pick");
@@ -343,7 +308,7 @@ test("wiring: a finger's tap on a square (pointer.js pickTable) & the keyboard's
 });
 
 test("wiring: renderer/index.js syncs the statuses to the table's view after the pieces stand, shows a pick's status text & clears it at the drop, & holds them while the board's steps play", () => {
-	const src = ["renderer.draw.js", "renderer.table.js"].map((f) => require("node:fs").readFileSync(path.join(__dirname, "../../src/js/gameplay/renderer", f), "utf8")).join("\n");
+	const src = ["renderer.draw.js", "renderer.table.js"].map((f) => readSrc(`js/gameplay/renderer/${f}`)).join("\n");
 	assert.match(src, /if \(rendererState\.state\.table && game\.cardGame\) \{ rendererState\.state\.board3D\.syncStatuses\(rendererState\.state\.table\.view, statusPref\.current\(\)\); \}/);
 	assert.match(src, /rendererState\.state\.board3D\.setHeld\(square \|\| null, Boolean\(dragging\)\); rendererState\.state\.board3D\.pickStatuses\(square \|\| null\);/);
 	assert.match(src, /rendererState\.state\.board3D\.dropHeld\(square\); rendererState\.state\.board3D\.pickStatuses\(null\);/);

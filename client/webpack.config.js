@@ -23,6 +23,40 @@ const boardPage = (filename, chunk, current = null) => new HtmlWebpackPlugin({
 	template: './src/js/pages/play/play.html', filename, chunks: [chunk], templateParameters: { boardBar, current },
 });
 
+// EVERY PAGE ONCE, IN BUILD ORDER: ITS BUNDLE (chunk: ./src/js/pages/<chunk>/index.js), ITS .html (A REGULAR PAGE'S TEMPLATE IS <chunk>/<chunk>.html,
+// board: play.html; legal: ONE TEMPLATE PER NAME, EACH BUILT SIGNED OUT & SIGNED IN) & THE PATHS npm run dev SENDS TO THE SERVER, WHICH PICKS THE PAGE
+// (server/routes/pageRoutes.js; A PATH ENDING IN * IS EVERYTHING STARTING WITH WHAT'S BEFORE IT)
+const PAGES = [
+	{ chunk: 'home', signedIn: true, current: 'home', paths: ['/'] }, // /              SIGNED IN
+	{ chunk: 'guest', signedIn: false, current: 'home' }, // /              GUEST
+	{ chunk: 'play', board: true, paths: ['/play', '/play/*', '/replay/*', '/watch/*'] }, // /play GUEST GAME, /play/:gameId SIGNED IN GAME
+	{ chunk: 'join', signedIn: true }, // /play/:gameId  A CHALLENGE LINK, SIGNED IN
+	{ chunk: 'settings', signedIn: true, current: 'settings', paths: ['/settings'] }, // /settings  SIGNED IN
+	{ chunk: 'profile', signedIn: true, paths: ['/u/*'] }, // /u/:username SIGNED IN
+	{ chunk: 'leaderboard', signedIn: true, current: 'leaderboard', paths: ['/leaderboard'] }, // /leaderboard SIGNED IN
+	{ chunk: 'friends', signedIn: true, current: 'friends', paths: ['/friends'] }, // /friends SIGNED IN
+	{ chunk: 'live', signedIn: true, current: 'live', paths: ['/live'] }, // /live          SIGNED IN
+	{ chunk: 'experimental', signedIn: true, paths: ['/experimental'] }, // /experimental SIGNED IN (CHESS CARDS)
+	{ chunk: 'reports', signedIn: true, paths: ['/reports'] }, // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
+	{ chunk: 'login', signedIn: false, current: 'login', paths: ['/login', '/signup'] }, // /login, /signup SIGNED OUT
+	{ chunk: 'analysis', board: true, current: 'analysis', paths: ['/analysis', '/analysis/*'] }, // /analysis ANYONE, /analysis/:gameId SIGNED IN
+	{ chunk: 'puzzles', board: true, current: 'puzzles', paths: ['/puzzles'] }, // /puzzles ANYONE
+	{ chunk: 'legal', legal: ['privacy', 'terms', 'licenses'], paths: ['/privacy', '/terms', '/licenses'] }, // ANYONE; THE SERVER SENDS THE COPY THAT MATCHES THE SESSION (pageController.js)
+	{ chunk: 'unsubscribe', signedIn: false, paths: ['/unsubscribe'] }, // /unsubscribe AN EMAIL'S LINK, ANYONE; SIGNED OUT ONLY: THE PAGE MAKES NO SIGNED IN CALLS
+];
+
+// A PAGE'S .html PAGES
+const pageHtml = ({ chunk, signedIn, current, board, legal }) => board ? [boardPage(`${chunk}.html`, chunk, current)]
+	: legal ? legal.flatMap((name) => [
+		sitePage(`./src/js/pages/legal/${name}.html`, `${name}.html`, chunk, false),
+		sitePage(`./src/js/pages/legal/${name}.html`, `${name}-signed-in.html`, chunk, true),
+	])
+	: [sitePage(`./src/js/pages/${chunk}/${chunk}.html`, `${chunk}.html`, chunk, signedIn, current)];
+
+// npm run dev: WHETHER A PATH IS ONE OF THE PAGES' PATHS
+const PAGE_PATHS = PAGES.flatMap((page) => page.paths || []);
+const isPagePath = (pathname) => PAGE_PATHS.some((page) => page.endsWith('*') ? pathname.startsWith(page.slice(0, -1)) : pathname == page);
+
 // CHESS_ASSESTS_URL WAS RENAMED: AN OLD client/.env WOULD BUILD EVERY ASSET URL AS "undefined/images/..."
 const envFile = fs.existsSync('./.env') ? fs.readFileSync('./.env', 'utf8') : '';
 if (/^CHESS_ASSESTS_URL=/m.test(envFile) && !/^CHESS_ASSETS_URL=/m.test(envFile)) {
@@ -37,22 +71,7 @@ module.exports = (env, argv) => {
 		mode,
 		devtool: dev ? 'source-map' : false, // NEVER AN eval DEVTOOL: THE CSP HAS NO 'unsafe-eval' IN ANY ENVIRONMENT (server/middleware/securityHeaders.js), PRODUCTION SHIPS NO READABLE SOURCE
 		entry: { // ONE BUNDLE PER PAGE, THE SERVER PICKS THE PAGE (server/routes/pageRoutes.js)
-			home: './src/js/pages/home/index.js',    // /              SIGNED IN
-			guest: './src/js/pages/guest/index.js',  // /              GUEST
-			play: './src/js/pages/play/index.js',    // /play          GUEST GAME, /play/:gameId SIGNED IN GAME
-			join: './src/js/pages/join/index.js',    // /play/:gameId  A CHALLENGE LINK, SIGNED IN
-			settings: './src/js/pages/settings/index.js', // /settings  SIGNED IN
-			profile: './src/js/pages/profile/index.js', // /u/:username SIGNED IN
-			leaderboard: './src/js/pages/leaderboard/index.js', // /leaderboard SIGNED IN
-			friends: './src/js/pages/friends/index.js', // /friends SIGNED IN
-			live: './src/js/pages/live/index.js',    // /live          SIGNED IN
-			experimental: './src/js/pages/experimental/index.js', // /experimental SIGNED IN (CHESS CARDS)
-			reports: './src/js/pages/reports/index.js', // /reports    ADMINS (THE SERVER SENDS ANYONE ELSE HOME)
-			login: './src/js/pages/login/index.js',  // /login, /signup SIGNED OUT
-			analysis: './src/js/pages/analysis/index.js', // /analysis ANYONE, /analysis/:gameId SIGNED IN
-			puzzles: './src/js/pages/puzzles/index.js', // /puzzles ANYONE
-			legal: './src/js/pages/legal/index.js',  // /privacy, /terms, /licenses ANYONE
-			unsubscribe: './src/js/pages/unsubscribe/index.js', // /unsubscribe AN EMAIL'S LINK, ANYONE
+			...Object.fromEntries(PAGES.map(({ chunk }) => [chunk, `./src/js/pages/${chunk}/index.js`])),
 			sw: './src/sw.js'                        // /sw.js         THE SERVICE WORKER (PUSH ONLY, #122), IN NO PAGE
 		},
 		output: {
@@ -63,25 +82,7 @@ module.exports = (env, argv) => {
 			publicPath: '/', // BUNDLES LOAD FROM THE ROOT, SO /play/:gameId DOESN'T ASK FOR /play/play.bundle.js
 		},
 		plugins: [
-			sitePage('./src/js/pages/home/home.html', 'home.html', 'home', true, 'home'),
-			sitePage('./src/js/pages/guest/guest.html', 'guest.html', 'guest', false, 'home'),
-			boardPage('play.html', 'play'),
-			sitePage('./src/js/pages/join/join.html', 'join.html', 'join', true),
-			sitePage('./src/js/pages/settings/settings.html', 'settings.html', 'settings', true, 'settings'),
-			sitePage('./src/js/pages/profile/profile.html', 'profile.html', 'profile', true),
-			sitePage('./src/js/pages/leaderboard/leaderboard.html', 'leaderboard.html', 'leaderboard', true, 'leaderboard'),
-			sitePage('./src/js/pages/friends/friends.html', 'friends.html', 'friends', true, 'friends'),
-			sitePage('./src/js/pages/live/live.html', 'live.html', 'live', true, 'live'),
-			sitePage('./src/js/pages/experimental/experimental.html', 'experimental.html', 'experimental', true),
-			sitePage('./src/js/pages/reports/reports.html', 'reports.html', 'reports', true),
-			sitePage('./src/js/pages/login/login.html', 'login.html', 'login', false, 'login'),
-			...['privacy', 'terms', 'licenses'].flatMap((name) => [ // A SIGNED IN COPY OF EACH, THE SERVER SENDS THE ONE THAT MATCHES THE SESSION (pageController.js)
-				sitePage(`./src/js/pages/legal/${name}.html`, `${name}.html`, 'legal', false),
-				sitePage(`./src/js/pages/legal/${name}.html`, `${name}-signed-in.html`, 'legal', true),
-			]),
-			boardPage('analysis.html', 'analysis', 'analysis'),
-			boardPage('puzzles.html', 'puzzles', 'puzzles'),
-			sitePage('./src/js/pages/unsubscribe/unsubscribe.html', 'unsubscribe.html', 'unsubscribe', false), // SIGNED OUT ONLY: THE PAGE MAKES NO SIGNED IN CALLS
+			...PAGES.flatMap(pageHtml),
 
 			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
 				filename: 'manifest.json',
@@ -151,7 +152,7 @@ module.exports = (env, argv) => {
 				{ context: ['/api'], target: 'http://localhost:3001' }, // npm run dev: AUTH ROUTES LIVE ON THE EXPRESS SERVER (API_PORT)
 				{ context: ['/images', '/audio'], target: 'http://localhost:3001' }, // CHESS_ASSETS_URL=".": LOCAL ASSETS FROM client/dist, WHICH THE EXPRESS SERVER SERVES
 				{ context: ['/socket.io'], target: 'http://localhost:3001', ws: true }, // FRIEND GAME SOCKET (server/socket.js)
-				{ context: (pathname) => pathname == '/' || pathname == '/play' || pathname.startsWith('/play/') || pathname.startsWith('/replay/') || pathname.startsWith('/watch/') || pathname.startsWith('/u/') || pathname == '/leaderboard' || pathname == '/friends' || pathname == '/live' || pathname == '/experimental' || pathname == '/reports' || pathname == '/settings' || pathname == '/login' || pathname == '/signup' || pathname == '/analysis' || pathname.startsWith('/analysis/') || pathname == '/puzzles' || pathname == '/privacy' || pathname == '/terms' || pathname == '/licenses' || pathname == '/unsubscribe', target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
+				{ context: isPagePath, target: 'http://localhost:3001' }, // PAGES: THE SERVER PICKS WHICH ONE TO SEND
 			],
 		}
 	};

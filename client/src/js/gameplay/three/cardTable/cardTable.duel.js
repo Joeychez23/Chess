@@ -1,14 +1,12 @@
 /* ---- Chess Cards table: the card duel's deck, its way to and from the rows, its faces, and its deal, flips and end
 (createCardTable, index.js) ---- */
 
-import { CanvasTexture, SRGBColorSpace, MeshBasicMaterial, Mesh } from "three";
+import { Mesh } from "three";
 import { CARD_SIZE, GREEN_DECK, CARD_Y } from "../cardLayout.js";
-import { lerp, CARD_LIGHT, FRAME_DROP, DEAL_MS, DEAL_STAGGER_MS, STACK_STEP, FACE_W, FACE_H } from "./promotionCards.js";
+import { lerp, FRAME_DROP, DEAL_MS, DEAL_STAGGER_MS, STACK_STEP, FACE_W, FACE_H, giveFace } from "./cardKit.js";
 import { drawDuelFace } from "./cardFaces.js";
 import { duelLayout, HAND_Z } from "./tableLayout.js";
 
-// The duel cards' backs, as the baked green deck's
-export const GREEN_BACK = 0x0E3B22;
 // A duel card dealt from (and going back to) the green deck lies on its top, as the promotion cards do on the red one's (promotionCards.js)
 const GREEN_TOP = GREEN_DECK.y;
 
@@ -49,20 +47,6 @@ export function duelPath(from, to, k, rise = 0) {
 
 // A flipping duel card turns on its long axis: it rises half its width, so its edge clears the baize
 const FLIP_LIFT = CARD_SIZE.w / 2 + 0.2;
-
-// A card's own face: its canvas, texture and material. A face-down duel card gets one only when it flips (paintDuel), not 12
-// blank ones per deal
-export function giveFace(c) {
-	c.canvas = document.createElement("canvas");
-	c.canvas.width = FACE_W;
-	c.canvas.height = FACE_H;
-	c.texture = new CanvasTexture(c.canvas);
-	c.texture.colorSpace = SRGBColorSpace;
-	// As in promotionCards.js: the face quad's UVs run from the card's top edge at v = 0
-	c.texture.flipY = false;
-	c.faceMaterial = new MeshBasicMaterial({ map: c.texture, color: CARD_LIGHT });
-	c.face.material = c.faceMaterial;
-}
 
 function paintDuel(c) {
 	// Dealt face down: its face is made now

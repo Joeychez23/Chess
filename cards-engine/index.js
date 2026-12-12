@@ -9,15 +9,14 @@ const board = require("./board.js");
 const hand = require("./hand.js");
 const turn = require("./turn/index.js");
 const { makeCtx } = require("./ctx.js");
-const { inCheck } = require("./rules.js");
 const view = require("./view.js");
-const { baseKey } = require("./cards/index.js");
+const { CARDS } = require("./cards/index.js");
 
 // Version 2: the Knight / Bishop card (a version 1 game holds Knight and Bishop cards nothing moves now).
 // Version 3: one Insidious Nullification (a version 2 game can hold insidious-nullification-rare or its forfeit choice),
 // Hunger loses a turn, one one-knight Heavy Cavalry (a version 2 game can hold heavy-cavalry-epic or a two-knight entry).
 const ENGINE_VERSION = 3;
-const KING_SKULLS = 3; // the King card's skulls at the start: the one place to tune them
+const { KING_SKULLS } = hand;
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 class IllegalAction extends Error {
@@ -106,46 +105,10 @@ function applyAction(state, player, action) {
 	turn.act(ctx, player, JSON.parse(key));
 	const result = ctx.state.result;
 	const isMate = result && result.reason === "checkmate" && result.winner === player;
-	const grace = isMate && ctx.state.effects.find((entry) => entry.owner !== player && baseKey(entry.card.key) === "grace");
-	if (grace) return graceUndo(state, player, JSON.parse(key), ctx, grace.id);
+	// A placed passive of the mated side that takes a mate back (Grace)
+	const undo = isMate && ctx.state.effects.find((entry) => entry.owner !== player && CARDS[entry.card.key] && CARDS[entry.card.key].undoMate);
+	if (undo) return CARDS[undo.card.key].undoMate(state, player, JSON.parse(key), ctx, undo.id);
 	return { state: ctx.state, events: ctx.events };
-}
-
-/**
- * @description Grace (cards/passive/grace.js): player's action checkmated the owner of a placed Grace (after the
- * owner's redraw). Returns the state from before the action (state) with the rng and nextId kept advanced (done: the
- * action's ctx), Grace fired (passive-fired; its key in the owner's used), player drawing 1 active card (the normal
- * draw; over the cap it is lost), the action barred for the rest of player's turn (state.barred = turn.barKey(action):
- * a move is barred whatever card plays it), and the events: the action's move events (a spent move card shown only as
- * "move": it is back in player's hand), passive-fired, the draws, move-undone { player }. With no action left, the
- * no-legal-action rule: a two-move turn ends; else, and in Mulligan's one-move turn (the free discard doesn't count as
- * an action left), turn.noAction (redraw, then checkmate by the cards or stalemate). Out of scope: a mate completed by
- * the owner's own action (a duel pick, an answer to a choice).
- */
-function graceUndo(state, player, action, done, graceId) {
-	const before = JSON.parse(JSON.stringify(state));
-	const ctx = makeCtx(before);
-	// As turn.act does: a check standing before the undone action was already announced
-	ctx.stood = ["w", "b"].filter((color) => inCheck(before, color));
-	Object.assign(before, { rng: done.state.rng, nextId: done.state.nextId, barred: turn.barKey(action) });
-	ctx.passiveFired(before.effects.find((entry) => entry.id === graceId));
-	hand.drawCard(ctx, player, "active");
-	ctx.emit({ type: "move-undone", player });
-	// Mulligan's one move: no move left is the automatic redraw, as right after Mulligan (turn.act), whether or not
-	// the free discard is still open
-	const isMulled = !!before.multi && !!before.multi.mulled;
-	if (before.multi && !isMulled && before.multi.player === player && !turn.legalActions(before, player).length) {
-		// No other second move: the two-move turn ends
-		turn.endTurn(ctx, player);
-	} else if ((!before.multi || isMulled) && !before.pending && !before.duel) {
-		// An open choice or duel is its own action: no redraw, no stalemate
-		turn.noAction(ctx, player);
-	}
-	// The spent card went back to the hand: don't show it
-	const moves = done.events
-		.filter((event) => event.type === "move" && event.player === player)
-		.map((event) => (event.card && typeof event.card === "object" ? { ...event, card: "move" } : event));
-	return { state: before, events: [...moves, ...ctx.events] };
 }
 
 module.exports = {

@@ -1,4 +1,4 @@
-// TASK 24: SHAKEN'S BRANCHING BOLTS, GLOW, HALO & CAGES (shaken.js) AND ITS STRIKE_SECONDS FLASH_SECONDS (shakenFlash.js), ALONE AND DRIVEN BY SHAKEN'S STRIKES, WITHOUT WebGL
+// SHAKEN'S BRANCHING BOLTS, GLOW, HALO & CAGES (shaken.js) AND ITS STRIKE_SECONDS FLASH_SECONDS (shakenFlash.js), ALONE AND DRIVEN BY SHAKEN'S STRIKES, WITHOUT WebGL
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -6,6 +6,7 @@ global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) 
 const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); // EVERY 2D CALL IS A NO-OP (createRadialGradient HANDS BACK A GRADIENT)
 global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 const { Object3D, Group, Texture, Vector3 } = require("three");
+const { boxPiece, effectOpts } = require("../helpers/effectOpts.js");
 const shaken = require("../../src/js/gameplay/three/statusFx/shaken/shaken.js");
 const flashFx = require("../../src/js/gameplay/three/statusFx/shaken/shakenFlash.js");
 const { BLOOM_LAYER, FOV, CELL_SIZE } = require("../../src/js/gameplay/three/constants.js");
@@ -21,12 +22,7 @@ function track(fx) {
 	return fx;
 }
 function shakenOpts(left, extra) {
-	const mesh = new Object3D();
-	mesh.geometry = { boundingBox: { min: { y: 0 }, max: { y: 0.83 } } };
-	mesh.userData.opacity = 1;
-	const root = new Group();
-	mesh.add(root);
-	return { s: "shaken", id: "p1", left, by: "b", square: "e4", mode: "effects", slot: 0, slots: 1, siblings: [], mesh, root, squareRoot: new Group(), reduce: false, ...extra };
+	return effectOpts(boxPiece({ min: { y: 0 }, max: { y: 0.83 } }), { s: "shaken", left, by: "b", siblings: [], ...extra });
 }
 function setup(left, extra = {}) {
 	const opts = shakenOpts(left, extra);

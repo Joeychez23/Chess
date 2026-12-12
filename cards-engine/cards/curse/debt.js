@@ -4,6 +4,8 @@
  *
  */
 
+const { paidByCapture } = require("../kit.js");
+
 module.exports = {
 	key: "debt", kind: "curse", name: "Debt", rarity: "uncommon",
 	text: "After 3 turns, discard 2 cards unless you've captured since. Clear: capture a piece.",
@@ -15,11 +17,7 @@ module.exports = {
 		/**
 		 * @description Its holder captures an enemy piece (a chess move or a card; ev.player !== ev.c: a removal is not a capture): it is paid and leaves through ctx.clearCurse. Fires.
 		 */
-		capture(ctx, owner, ev, src) {
-			if (ev.player !== owner || ev.c === owner) return false;
-			ctx.clearCurse(owner, src.card);
-			return true;
-		},
+		capture: paidByCapture,
 		/**
 		 * @description At each start of its holder's turn one of the 3 turns passes (left counts down); at the start of the 4th it comes due: 2 random cards discarded (ctx.discardRandom: move, active or passive, never a curse; the King card only under Hollow Crown), then it leaves through ctx.clearCurse. Fires then.
 		 */

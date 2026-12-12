@@ -20,16 +20,14 @@ const statusPref = require("../cards/statusPref.js"); // How a Chess Cards piece
 statusPref.onChange(handleStatusPrefChange);
 // What moved out, answered from here by the same names. The lifecycle goes first: it loads the draw and the table, so every module
 // is first loaded in the order it was when this was one file
-export { VIEWS, setView, can3D, onViewChange } from "./renderer.lifecycle.js";
-export { drawBoard } from "./renderer.draw.js";
+export { VIEWS, setView, can3D, onViewChange, currentView } from "./renderer.lifecycle.js";
+export { drawBoard, boardStep3D } from "./renderer.draw.js";
 export {
-	onCardPick, onTablePick, holdTablePiece3D, dropTablePiece3D, setTable3D, dealDuel3D, flipDuel3D, endDuel3D, boardStep3D, toggleTablePile3D,
+	onCardPick, onTablePick, holdTablePiece3D, dropTablePiece3D, setTable3D, dealDuel3D, flipDuel3D, endDuel3D, toggleTablePile3D,
 	tablePileOpen3D, showTableButtons3D, focusTableButton3D, pressTableButton3D,
 } from "./renderer.table.js";
 const rendererState = require("./renderer.state.js");
-const { VIEWS, boardListeners } = require("./renderer.lifecycle.js");
-const { syncTaken3D } = require("./renderer.draw.js");
-Object.assign(rendererState.calls, { syncTaken3D, currentView }); // Before anything can run: both are only called after load
+const { boardListeners } = require("./renderer.lifecycle.js");
 
 // The next frame swaps the statuses. init() calls no listener: drawBoard reads current()
 function handleStatusPrefChange() {
@@ -123,14 +121,6 @@ export function whenDrawn3D() {
 /* ---------------------------------------------------------------- */
 // Camera
 /* ---------------------------------------------------------------- */
-/**
- * @description Which board is on
- * @return {[string]} [VIEWS.TWO_D or VIEWS.THREE_D]
- */
-export function currentView() {
-	return rendererState.state.board3D ? VIEWS.THREE_D : VIEWS.TWO_D;
-}
-
 /**
  * @description Reset View: the 3D camera back to its default for the side the player looks from. Does nothing on 2D
  */

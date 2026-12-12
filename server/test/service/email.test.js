@@ -7,6 +7,7 @@
 
 require("../helpers/env.js");
 const { test, beforeEach, afterEach } = require("node:test");
+const { useConfig } = require("../helpers/testKit.js");
 const assert = require("node:assert/strict");
 const { SendEmailCommand } = require("@aws-sdk/client-sesv2");
 const config = require("../../config");
@@ -16,15 +17,10 @@ const FROM = "Chess <notify@chess.test>";
 const TO = "bob@player.test";
 const message = { to: TO, subject: "It's your move against Alice", text: "text part", html: "<p>html part</p>", unsubscribeUrl: "https://chess.test/unsubscribe?t=abc.def" };
 
-let saved;
-beforeEach(() => {
-	saved = { emailFrom: config.emailFrom, notifySecret: config.notifySecret, emailEnabled: config.emailEnabled, send: email.timeouts.send };
-	Object.assign(config, { emailFrom: FROM, notifySecret: "test-notify-secret-0123456789abcdef0123456789", emailEnabled: true });
-});
-afterEach(() => {
-	Object.assign(config, { emailFrom: saved.emailFrom, notifySecret: saved.notifySecret, emailEnabled: saved.emailEnabled });
-	email.timeouts.send = saved.send;
-});
+useConfig(config, { emailFrom: FROM, notifySecret: "test-notify-secret-0123456789abcdef0123456789", emailEnabled: true });
+let saved; // A TEST MAY SHORTEN THE SEND TIMEOUT, PUT BACK AFTER EACH
+beforeEach(() => { saved = { send: email.timeouts.send }; });
+afterEach(() => { email.timeouts.send = saved.send; });
 
 /**
  * @description A stand-in SES client that records each command and answers with answer()

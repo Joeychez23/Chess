@@ -5,13 +5,12 @@ import { Plane, Vector3 } from "three";
 import { CARD_Y, DECK } from "../cardLayout.js";
 import {
 	findParts, lerp, CARD_LIGHT, CARD_BACK, HOVER_LIGHT, FRAME_DROP, LIFT, LIFT_MS, DEAL_MS, DEAL_STAGGER_MS, STACK_STEP, FACE_W,
-	FACE_H
-} from "./promotionCards.js";
+	FACE_H, CARD_LAYER, PILE_BASE_LIFT, giveFace
+} from "./cardKit.js";
 import { DESK_Y } from "../constants.js";
 import { faceOf, drawPlayFace, drawBackFace } from "./cardFaces.js";
-import { tableSpots, pileCards, placeAt, deskPoint, PILES, HAND_Z } from "./tableLayout.js";
-import { CARD_LAYER, PILE_BASE_LIFT } from "./cardTable.piles.js";
-import { duelPath, giveFace } from "./cardTable.duel.js";
+import { tableSpots, pileCards, placeAt, deskPoint, handCardKey, PILES, HAND_Z } from "./tableLayout.js";
+import { duelPath } from "./cardTable.duel.js";
 
 // A hand card with no play but a discard this turn (select.js dimmed): its face under less light
 const DIM_LIGHT = 0x6E6654;
@@ -118,7 +117,7 @@ export function handPart(table) {
 	// The keyboard's card: a hand card, a pile's newest, or one of the player's duel cards of the current set
 	function focusedCard() {
 		return table.current.focus
-			? table.cards.get(`${table.current.view.you}:${table.current.focus}`) || null
+			? table.cards.get(handCardKey(table.current.view, table.current.focus)) || null
 			: table.current.focusPile
 				? table.pileTop(table.current.focusPile)
 				: table.current.focusDuel !== null && table.duelDeal
@@ -191,7 +190,7 @@ export function handPart(table) {
 			open: table.openPile, base: DESK_Y + PILE_BASE_LIFT, layer: CARD_LAYER, stage: table.stage, stacked: Boolean(table.duelDeal)
 		});
 		// Its card left the hand (or was never in it), or the hands lie stacked for a duel
-		if (table.zoomId && (table.duelDeal || !(want.get(`${table.current.view.you}:${table.zoomId}`) || {}).hand)) { table.zoomId = null; }
+		if (table.zoomId && (table.duelDeal || !(want.get(handCardKey(table.current.view, table.zoomId)) || {}).hand)) { table.zoomId = null; }
 		for (const [key, c] of [...table.cards]) {
 			const w = want.get(key);
 			if (w && w.faceDown === c.spot.faceDown) { continue; }
@@ -252,7 +251,7 @@ export function handPart(table) {
 	let preview = null;
 	let previewKey = null;
 	function showPreview() {
-		const c = table.lifted && table.current.view ? table.cards.get(`${table.current.view.you}:${table.lifted}`) : null;
+		const c = table.lifted && table.current.view ? table.cards.get(handCardKey(table.current.view, table.lifted)) : null;
 		const face = c && c.spot.card ? faceOf(c.spot.card, table.current.catalog) : null;
 		const key = face && face.text ? JSON.stringify(face) : null;
 		if (key === previewKey) { return; }
@@ -327,7 +326,7 @@ export function handPart(table) {
 		 * @returns {boolean} held
 		 */
 		grab(hit, places) {
-			const c = table.current.view && hit.id && places ? table.cards.get(`${table.current.view.you}:${hit.id}`) : null;
+			const c = table.current.view && hit.id && places ? table.cards.get(handCardKey(table.current.view, hit.id)) : null;
 			// A pile's card of the player's, open or not (closed: its top card, the one the ray meets)
 			if (!c || !(c.spot.hand || (c.spot.pile && PILES[c.spot.pile].side === "mine"))) { return false; }
 			table.drag = { c, id: hit.id, from: c.spot.hand ? "hand" : "pile", places, moved: false, desk: null };

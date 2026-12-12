@@ -13,13 +13,12 @@ const testServer = require("../helpers/server.js");
 const { call, peek, engineWillPlay, engineCalls } = testServer;
 
 const START = new Chess().fen();
-const realFetch = globalThis.fetch;
 
 /**
  * @description Makes the engine API answer with this body (or fail when it's an Error)
  */
 function engineAnswers(answer) {
-	globalThis.fetch = mock.fn(async () => {
+	mock.method(globalThis, "fetch", async () => { // PUT BACK BY THE describe's mock.restoreAll
 		if (answer instanceof Error) { throw answer; }
 		return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
 	});
@@ -84,7 +83,7 @@ describe("levels", () => {
 });
 
 describe("aiMove", () => {
-	afterEach(() => { globalThis.fetch = realFetch; mock.restoreAll(); });
+	afterEach(() => { mock.restoreAll(); });
 
 	test("plays the engine's move", async () => {
 		engineAnswers({ type: "bestmove", from: "e2", to: "e4" });
@@ -139,7 +138,7 @@ describe("aiMove", () => {
 
 describe("the levels under 1300 overlook moves", () => {
 	const TAKES = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"; // 7 MOVES, exd5 IS THE ONLY CAPTURE
-	afterEach(() => { globalThis.fetch = realFetch; mock.restoreAll(); });
+	afterEach(() => { mock.restoreAll(); });
 
 	test("the engine only searches the moves the level saw, at full skill", async () => {
 		const seen = [0, 0.9, 0, 0.9, 0.9, 0, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]; // ONE ROLL PER LEGAL MOVE, UNDER THE CHANCE = SEEN
@@ -179,12 +178,12 @@ describe("the levels under 1300 overlook moves", () => {
 	});
 
 	test("every low level plays legal moves through a whole game when the engine picks from what it was sent", async () => {
+		mock.method(globalThis, "fetch", async (url, options) => { // STAND-IN ENGINE: THE FIRST MOVE IT WAS TOLD TO SEARCH
+			const lan = JSON.parse(options.body).searchmoves.split(" ")[0];
+			return new Response(JSON.stringify({ type: "bestmove", from: lan.slice(0, 2), to: lan.slice(2, 4), promotion: lan[4] }), { status: 200 });
+		});
 		for (const level of [600, 900, 1200]) {
 			const board = new Chess();
-			globalThis.fetch = mock.fn(async (url, options) => { // STAND-IN ENGINE: THE FIRST MOVE IT WAS TOLD TO SEARCH
-				const lan = JSON.parse(options.body).searchmoves.split(" ")[0];
-				return new Response(JSON.stringify({ type: "bestmove", from: lan.slice(0, 2), to: lan.slice(2, 4), promotion: lan[4] }), { status: 200 });
-			});
 			for (let ply = 0; ply < 80 && !board.isGameOver(); ply++) {
 				const move = await aiMove(board.fen(), level);
 				assert.ok(isLegal(board.fen(), move), `level ${level}: ${move.from}-${move.to} is legal`);

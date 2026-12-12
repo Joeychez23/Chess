@@ -16,7 +16,13 @@ const { t } = require("../../i18n/index.js");
 const cardsSelect = require("./select.js");
 const { holdTablePiece3D, dropTablePiece3D } = require("../renderer/index.js");
 const cardsState = require("./cards.state.js");
+const { state, calls } = cardsState;
 const cardsPrompts = require("./cards.prompts.js");
+
+// The table lets the player pick now: their move, no promotion cards out, no choice asked
+function free() {
+	return calls.yourMove() && !state.promoting && !cardsPrompts.choosing();
+}
 
 // This press picked a piece that wasn't picked yet (pressSquare), so its click keeps it. A click on the piece already picked puts it down
 let pressedNew = false;
@@ -38,8 +44,8 @@ export function pickablePieces(view, legal, picking) {
 // The picked piece floats over its square while it's picked, as a normal game's clicked piece does, and
 // comes down with the pick. Not while the mouse drags one or a dropped one waits
 export function hover() {
-	if (cardsState.state.dragFrom || cardsState.state.dropped) { return; }
-	const square = cardsState.state.sel && cardsState.state.sel.picks.length ? cardsState.state.sel.picks[0] : null;
+	if (state.dragFrom || state.dropped) { return; }
+	const square = state.sel && state.sel.picks.length ? state.sel.picks[0] : null;
 	const piece = square && cards.view.board.sq[sqIndex(square)];
 	holdTablePiece3D(piece && piece.c === cards.you ? square : null, false);
 }
@@ -62,31 +68,30 @@ export function clickCard(id) {
 	const kind = cards.view && cardsSelect.handCards(cards.view).find((card) => card.id === id)?.kind;
 	// Before endPromotion: the click that puts the promotion cards away doesn't zoom, the camera couldn't frame it
 	const { read, zoom } = cardsSelect.handRead({
-		kind, keys: cardsState.state.keyboard, showing: cardsState.state.showing > 0, duel: Boolean(cards.view?.duel), promoting: Boolean(cardsState.state.promoting),
+		kind, keys: state.keyboard, showing: state.showing > 0, duel: Boolean(cards.view?.duel), promoting: Boolean(state.promoting),
 	});
 	// Nothing is picked (a duel is on: no hand card lifts nor zooms). An ability card is still read, off the turn too
-	if (!cardsState.calls.yourMove() || cardsPrompts.choosing() || cards.view.duel) { return zoom; }
+	if (!calls.yourMove() || cardsPrompts.choosing() || cards.view.duel) { return zoom; }
 	settle();
-	cardsState.state.confirm = null; // a click elsewhere: the skull's question and the promotion cards go
+	state.confirm = null; // a click elsewhere: the skull's question and the promotion cards go
 	cardsPrompts.endPromotion();
-	if (cardsState.state.sel && cardsState.state.sel.card === id) {
-		const { glow, ready } = cardsSelect.options(cardsState.state.sel, cards.view.board);
+	if (state.sel && state.sel.card === id) {
+		const { glow, ready } = cardsSelect.options(state.sel, cards.view.board);
 		const play = ready.filter((action) => action.type === "active" && !action.target);
 		// One more tap or Enter confirms, also with its discard on the prompt. The mouse drags it to the active spot instead
-		if (!cardsState.state.byMouse && !glow.length && play.length === 1) {
+		if (!state.byMouse && !glow.length && play.length === 1) {
 			cardsPrompts.choose(play[0]);
 			return;
 		}
-		cardsState.calls.cancelPick();
+		calls.cancelPick();
 		return;
 	}
 	const next = cardsSelect.lift(cards.legal, cards.view, id, cards.hidden);
-	cardsState.state.readCard = read ? id : null;
+	state.readCard = read ? id : null;
 	// The mouse's click only zooms an active or the passive: it's played by dragging (dropCard). The pick before it goes down
-	cardsState.state.sel = cardsState.state.byMouse && (kind === "active" || kind === "passive") ? null : next.actions.length ? next : null;
-	if (!cardsState.state.sel && !read) { showStatus("action", t("That card can't be played now."), MESSAGE_TIME); } // not for a card being read
-	cardsState.state.squareFocus = null;
-	cardsState.calls.refreshTable();
+	cardsState.setPick(state.byMouse && (kind === "active" || kind === "passive") ? null : next.actions.length ? next : null);
+	if (!state.sel && !read) { showStatus("action", t("That card can't be played now."), MESSAGE_TIME); } // not for a card being read
+	calls.refreshTable();
 	return zoom;
 }
 
@@ -99,7 +104,7 @@ export function clickCard(id) {
  * the promotion cards out, a placed card the game doesn't let them drop)]
  */
 export function landings({ from, id }) {
-	if (!cardsState.calls.yourMove() || cardsState.state.promoting || cardsPrompts.choosing() || cards.view.duel) { return null; } // a duel is on: no card is dragged
+	if (!free() || cards.view.duel) { return null; } // a duel is on: no card is dragged
 	const places = ["spot", "passive", "discard"]
 		.filter((place) => cardsSelect.dropPlay(cards.legal, cards.view, { from, id }, { side: "mine", place }, cards.hidden));
 	return from === "pile" && !places.length ? null : places;
@@ -114,23 +119,22 @@ export function landings({ from, id }) {
  * @return {[boolean]} taken [the card stays on the place: its play was sent or is being picked]
  */
 export function dropCard({ from, id, place }) {
-	if (!cardsState.calls.yourMove() || cardsState.state.promoting || cardsPrompts.choosing()) { return false; }
+	if (!free()) { return false; }
 	const play = cardsSelect.dropPlay(cards.legal, cards.view, { from, id }, place, cards.hidden);
-	cardsState.state.keyboard = false;
-	cardsState.state.byMouse = true;
+	state.keyboard = false;
+	state.byMouse = true;
 	settle();
-	cardsState.state.confirm = null;
+	state.confirm = null;
 	if (!play) {
 		// Its own pick goes down with it: dragged back before the last target. So does the pick of a card lying on the active
 		// spot: the table sends that card back when another's drop is refused
-		if (cardsState.state.sel && cardsState.state.sel.card !== null && (cardsState.state.sel.card === id || cardsState.state.sel.card === cardsState.state.onPlace)) { cardsState.calls.cancelPick(); }
+		if (state.sel && state.sel.card !== null && (state.sel.card === id || state.sel.card === state.onPlace)) { calls.cancelPick(); }
 		return false;
 	}
-	cardsState.state.onPlace = id;
+	state.onPlace = id;
 	if (play.pick) {
-		cardsState.state.sel = play.pick;
-		cardsState.state.squareFocus = null;
-		cardsState.calls.refreshTable();
+		cardsState.setPick(play.pick);
+		calls.refreshTable();
 		return true;
 	}
 	cardsPrompts.choose(play.action);
@@ -146,14 +150,12 @@ export function dropCard({ from, id, place }) {
  * @return {[boolean]} offered [false: nothing to drop there now]
  */
 export function offerDrops(pile, id = null) {
-	if (!cardsState.calls.yourMove() || cardsState.state.promoting || cardsPrompts.choosing()) { return false; }
+	if (!free()) { return false; }
 	const drops = cardsSelect.pileDrops(cards.legal, cards.view, pile, id);
 	if (!drops.length) { return false; }
 	settle();
-	cardsState.state.confirm = null;
-	cardsState.state.sel = { card: null, actions: drops, picks: [] };
-	cardsState.state.squareFocus = null;
-	cardsState.calls.refreshTable();
+	cardsState.setPick({ card: null, actions: drops, picks: [] });
+	calls.refreshTable();
 	return true;
 }
 
@@ -169,30 +171,29 @@ export function offerDrops(pile, id = null) {
  * @param  {[boolean]} drop [a dragged piece let go on its target (releaseSquare)]
  */
 export function clickSquare(square, drop = false) {
-	if (!cardsState.calls.yourMove()) { return; }
+	if (!calls.yourMove()) { return; }
 	if (!drop) { settle(); } // a click elsewhere gives the dropped piece's play up
-	if (cardsState.state.promoting) { cardsState.calls.cancelPick(); return; } // a click away from the promotion cards puts the move down
-	const again = !drop && !pressedNew && !cardsPrompts.choosing() && cardsState.state.sel && cardsState.state.sel.picks.length === 1 && cardsState.state.sel.picks[0] === square;
+	if (state.promoting) { calls.cancelPick(); return; } // a click away from the promotion cards puts the move down
+	const again = !drop && !pressedNew && !cardsPrompts.choosing() && cardsState.pickedOnly(square);
 	pressedNew = false;
 	// The picked piece clicked again: it and its card go down, as in a normal game
-	if (again) { cardsState.calls.cancelPick(); return; }
-	cardsState.state.confirm = null;
+	if (again) { calls.cancelPick(); return; }
+	state.confirm = null;
 	const board = cards.view.board;
-	let next = cardsState.state.sel && cardsSelect.pick(cardsState.state.sel, board, square);
+	let next = state.sel && cardsSelect.pick(state.sel, board, square);
 	// Another of the lifted card's pieces
-	if (!next && cardsState.state.sel && cardsState.state.sel.card !== null && cardsState.state.sel.picks.length) { next = cardsSelect.pick({ ...cardsState.state.sel, picks: [] }, board, square); }
+	if (!next && state.sel && state.sel.card !== null && state.sel.picks.length) { next = cardsSelect.pick({ ...state.sel, picks: [] }, board, square); }
 	// A piece picked directly, a card of its type spent
 	if (!next && !cardsPrompts.choosing()) { next = cardsSelect.pickPiece(cards.legal, cards.view, square, cards.hidden); }
 	if (!next) {
-		if (cardsState.state.sel && !cardsPrompts.choosing()) { cardsState.calls.cancelPick(); }
+		if (state.sel && !cardsPrompts.choosing()) { calls.cancelPick(); }
 		return;
 	}
-	cardsState.state.sel = next;
-	cardsState.state.squareFocus = null;
-	const { ready } = cardsSelect.options(cardsState.state.sel, board);
-	if (cardsState.state.sel.picks.length && cardsSelect.promotionPick(ready)) { cardsPrompts.startPromotion(ready); return; }
-	if (ready.length === 1 && cardsState.state.sel.picks.length) { cardsPrompts.choose(ready[0]); return; }
-	cardsState.calls.refreshTable();
+	cardsState.setPick(next);
+	const { ready } = cardsSelect.options(state.sel, board);
+	if (state.sel.picks.length && cardsSelect.promotionPick(ready)) { cardsPrompts.startPromotion(ready); return; }
+	if (ready.length === 1 && state.sel.picks.length) { cardsPrompts.choose(ready[0]); return; }
+	calls.refreshTable();
 }
 
 /**
@@ -204,19 +205,17 @@ export function clickSquare(square, drop = false) {
  * @param  {[string]} square ["e2"]
  */
 export function pressSquare(square) {
-	if (!cardsState.calls.yourMove() || cardsState.state.promoting || cardsPrompts.choosing()) { return; }
-	const next = cardsSelect.pressPick(cardsState.state.sel, cards.legal, cards.view, square, cards.hidden);
+	if (!free()) { return; }
+	const next = cardsSelect.pressPick(state.sel, cards.legal, cards.view, square, cards.hidden);
 	if (!next) { return; }
-	pressedNew = !(cardsState.state.sel && cardsState.state.sel.picks.length === 1 && cardsState.state.sel.picks[0] === square);
+	pressedNew = !cardsState.pickedOnly(square);
 	settle();
-	cardsState.state.keyboard = false;
-	cardsState.state.byMouse = true;
-	cardsState.state.confirm = null; // as a click elsewhere: the skull's question goes
-	cardsState.state.sel = next;
-	cardsState.state.squareFocus = null;
-	cardsState.state.dragFrom = square;
+	state.keyboard = false;
+	state.byMouse = true;
+	cardsState.setPick(next); // as a click elsewhere: the skull's question goes
+	state.dragFrom = square;
 	holdTablePiece3D(square, true);
-	cardsState.calls.refreshTable();
+	calls.refreshTable();
 }
 
 /**
@@ -229,37 +228,37 @@ export function pressSquare(square) {
  * @param  {[boolean]} dragged [the piece followed the pointer]
  */
 export function releaseSquare(square, dragged = false) {
-	const from = cardsState.state.dragFrom;
-	cardsState.state.dragFrom = null;
+	const from = state.dragFrom;
+	state.dragFrom = null;
 	// sel.picks: not a pick the keys made meanwhile
-	const onTarget = square && cardsState.state.sel && cardsState.state.sel.picks.length === 1 && cardsState.state.sel.picks[0] === from && cardsState.calls.yourMove() && !cardsState.state.promoting
-		&& cardsSelect.pick(cardsState.state.sel, cards.view.board, square);
+	const onTarget = square && cardsState.pickedOnly(from) && calls.yourMove() && !state.promoting
+		&& cardsSelect.pick(state.sel, cards.view.board, square);
 	if (!onTarget) {
 		// Dragged and let go off its targets, its own square too: the piece and its card go down.
 		// A press that never dragged keeps the pick, floating: its click follows
 		if (dragged && from) {
 			pressedNew = false;
-			cardsState.calls.cancelPick();
+			calls.cancelPick();
 		}
 		else { hover(); }
 		return;
 	}
 	dropTablePiece3D(square); // it lands on the target at once
-	cardsState.state.keyboard = false;
-	cardsState.state.dropped = from; // send's answer, or a pick given up, sends it home (settle)
+	state.keyboard = false;
+	state.dropped = from; // send's answer, or a pick given up, sends it home (settle)
 	clickSquare(square, true);
 }
 
 // A dropped piece whose play wasn't made goes back to its square (given up, refused, no answer). A made move left its square:
 // nothing there to put down, its slide ends it
 export function settle() {
-	if (!cardsState.state.dropped) { return; }
-	holdTablePiece3D(cardsState.state.dropped, false);
+	if (!state.dropped) { return; }
+	holdTablePiece3D(state.dropped, false);
 	holdTablePiece3D(null);
-	cardsState.state.dropped = null;
+	state.dropped = null;
 }
 
 // The id of the piece on the dropped piece's square
 export function droppedPieceId() {
-	return cardsState.state.dropped && cards.view?.board.sq[sqIndex(cardsState.state.dropped)]?.id;
+	return state.dropped && cards.view?.board.sq[sqIndex(state.dropped)]?.id;
 }

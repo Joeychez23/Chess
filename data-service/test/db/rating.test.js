@@ -1,7 +1,7 @@
 /*
  *  rating.test.js  --  data service tests
- *	Elo Ratings (utils/rating.js, rateGame in db/)
- *  The rating math, which games count, and two games ending at once. The ratings Home & the game menu show are in the server's rating.test.js
+ *	Elo Ratings (rateGame in db/)
+ *  Rating finished games on the rows: two games ending at once, the rating board, a row that's gone (the math & which games count are in ratingRules.test.js). The ratings Home & the game menu show are in the server's rating.test.js
  *
  */
 
@@ -12,62 +12,11 @@ const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const fakeDynamo = require("../helpers/fakeDynamo.js");
 fakeDynamo.install();
 const db = require("../../db/index.js");
-const { expectedScore, newRating, isRated, PROVISIONAL_GAMES } = require("../../utils/rating.js");
+const { PROVISIONAL_GAMES } = require("../../utils/rating.js");
 
 beforeEach(() => fakeDynamo.reset());
 
 const rating = (userId) => { const item = fakeDynamo.peek("user_db", userId); return item?.rating ? { rating: Number(item.rating.N), rated_games: Number(item.rated_games.N) } : null; };
-const friendGame = (moves, startParams) => ({
-	white_player_id: { S: "alice" },
-	black_player_id: { S: "bob" },
-	moves: { S: moves },
-	start_params: { S: JSON.stringify(startParams || { color: "w" }) },
-});
-
-/* ---------------------------------------------------------------- */
-// Elo
-/* ---------------------------------------------------------------- */
-
-describe("Elo", () => {
-	const newPlayer = { rating: 1500, rated_games: 0 };
-	const settled = { rating: 1500, rated_games: PROVISIONAL_GAMES };
-
-	test("between equal ratings a win or loss moves half of K, a draw nothing", () => {
-		assert.equal(newRating(newPlayer, { rating: 1500 }, 1), 1520);
-		assert.equal(newRating(newPlayer, { rating: 1500 }, 0), 1480);
-		assert.equal(newRating(newPlayer, { rating: 1500 }, 0.5), 1500);
-		assert.equal(newRating(settled, { rating: 1500 }, 1), 1510);
-	});
-
-	test("K is 40 for the first 10 rated games, then 20", () => {
-		assert.equal(newRating({ rating: 1500, rated_games: PROVISIONAL_GAMES - 1 }, { rating: 1500 }, 1), 1520);
-		assert.equal(newRating({ rating: 1500, rated_games: PROVISIONAL_GAMES }, { rating: 1500 }, 1), 1510);
-	});
-
-	test("beating a stronger player is worth more than beating a weaker one", () => {
-		assert.ok(Math.abs(expectedScore(1700, 1500) - 0.76) < 0.01);
-		assert.equal(expectedScore(1500, 1700) + expectedScore(1700, 1500), 1);
-		assert.equal(newRating(newPlayer, { rating: 1700 }, 1), 1530); // 1500 + 40 x (1 - 0.24)
-		assert.equal(newRating({ rating: 1700, rated_games: 0 }, { rating: 1500 }, 1), 1710); // 1700 + 40 x (1 - 0.76)
-	});
-
-	test("a rating never goes below 100", () => {
-		assert.equal(newRating({ rating: 100, rated_games: 50 }, { rating: 100 }, 0), 100);
-	});
-});
-
-describe("which games are rated", () => {
-	test("friend games from the standard position, once both sides moved", () => {
-		assert.equal(isRated(friendGame(["e4", "e5"])), true);
-		assert.equal(isRated(friendGame(["e4"])), false); // BLACK NEVER MOVED
-		assert.equal(isRated(friendGame([])), false);
-		assert.equal(isRated(friendGame(["Ra2", "Kd8"], { color: "w", fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1" })), false); // A SET POSITION
-		assert.equal(isRated({ ...friendGame(["e4", "e5"]), black_player_id: { S: "CHESS_AI" } }), false);
-		const old = friendGame(["e4", "e5"]);
-		delete old.start_params; // GAMES FROM BEFORE start_params STARTED FROM THE STANDARD POSITION
-		assert.equal(isRated(old), true);
-	});
-});
 
 /* ---------------------------------------------------------------- */
 // rateGame
@@ -150,7 +99,7 @@ describe("rateGame", () => {
 	test("a game list save that meets a rating transaction on the row reads it again, it doesn't throw", async () => {
 		fakeDynamo.signIn("alice");
 		const row = fakeDynamo.peek("user_db", "alice");
-		const conflict = mock.method(DynamoDB.prototype, "updateItem", async () => { throw Object.assign(new Error("Transaction is ongoing for the item"), { name: "TransactionConflictException" }); });
+		const conflict = mock.method(DynamoDB.prototype, "updateItem", async () => { throw fakeDynamo.dynamoError("TransactionConflictException", "Transaction is ongoing for the item"); });
 		const saved = await db.updateUser(row, { requested_games: [], open_games: ["game1"], closed_games: [] });
 		conflict.mock.restore();
 		assert.equal(saved.status, 409);

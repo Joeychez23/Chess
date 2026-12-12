@@ -1,7 +1,7 @@
 # DYNAMODB MODULE OUTPUTS: WHAT THE ROOT MODULE CAN READ BACK
 
 output "username_index_arn" {
-  value = "${aws_dynamodb_table.user_table.arn}/index/username-search" # THE SERVER MODULE CAN ONLY Query THIS
+  value = "${aws_dynamodb_table.user_table.arn}/index/username-search" # PLAYER SEARCH, THE DATA SERVICE CAN Query THIS
 }
 
 output "rating_index_arn" {

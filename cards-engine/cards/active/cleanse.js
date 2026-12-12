@@ -7,6 +7,7 @@
 const statuses = require("../../statuses.js");
 const { pieceById } = require("../../board.js");
 const { baseKey } = require("../index.js");
+const { enchantsOf } = require("../kit.js");
 
 /**
  * @description [piece id, status] for each status on player's pieces on the board, in statuses order.
@@ -24,7 +25,7 @@ const cleanable = (state, player) => state.players[player].curses.filter((c) => 
 /**
  * @description player's one-knight Heavy Cavalry entries: no Mark to remove, so Cleanse ends them itself.
  */
-const lone = (state, player) => state.enchant.filter((e) => e.key === "heavy-cavalry" && e.owner === player);
+const lone = (state, player) => enchantsOf(state, player, "heavy-cavalry");
 
 module.exports = {
 	key: "cleanse", kind: "active", name: "Cleanse", skulls: 0, rarity: "common",

@@ -3,19 +3,22 @@
  *	Chess Cards Select
  *	What the table lets the player pick, from the server's legal list (store.js cards.legal): the moves a lifted card
  *	allows, an active's targets, the move a piece picked directly spends a card on and the squares that glow while a play is
- *	picked. What a prompt's buttons say is in cards.labels.js, and the fog's blind moves are in cards.fog.js.
+ *	picked. The hand is in cards.hand.js, what a prompt's buttons say is in cards.labels.js, and the fog's blind moves are in cards.fog.js.
  *	It never decides what's legal: every play it offers is one of legal's. The one exception is Card Guy's Fog of War
  *	(legal_hidden: no moves listed), when a move card offers the engine's plain moves of its piece type on the board in
  *	sight (blindMoves) and the server refuses the ones that aren't legal.
- *	No DOM: the server tests require it (server/test/cards/cards-clientSelect.test.js).
+ *	No DOM: the client tests require it (client/test/cards/cards-clientSelect.test.js).
  *
  */
 
 // Square index <-> "e4", the engine's own (index 0 is a8)
-const { sqName, sqIndex } = require("../../../../../cards-engine/board.js");
+const { sqName, sqIndex, other } = require("../../../../../cards-engine/board.js");
 // The hand, the fog's blind moves, and the prompts' words, beside this file
-const { PIECE_VALUE, CARD_MOVES, isCard, handCards, blindMoves, blindLastStand, cardlessUnderFog, placedPassives, blindPieceMoves } = require("./cards.fog.js");
+const { PIECE_VALUE, CARD_MOVES, isCard, handCards, placedPassives } = require("./cards.hand.js");
+const { blindMoves, blindLastStand, cardlessUnderFog, blindPieceMoves } = require("./cards.fog.js");
 const { PIECE_NAMES, promptPlays, label, promptFocus, promptButtons, plaquePrompt, asking, askedBy } = require("./cards.labels.js");
+// The arrows' walk through a list, shared with the promotion cards (three/cardLayout.js nextCard)
+const { stepFocus } = require("./stepFocus.js");
 
 /* ---------------------------------------------------------------- */
 // Cards
@@ -418,7 +421,7 @@ function cardlessSquares(legal, view, hidden) {
 // discard pile)
 function focusPiles(view) {
 	const me = view.you;
-	const opp = me === "w" ? "b" : "w";
+	const opp = other(me);
 	const piles = [];
 	for (const [pile, owner] of [["mine", me], ["his", opp]]) {
 		if ((view.effects || []).some((effect) => effect && effect.owner === owner && effect.card)) { piles.push(pile); }
@@ -428,23 +431,6 @@ function focusPiles(view) {
 	}
 	if ((view.piled || []).length) { piles.push("discard"); }
 	return piles;
-}
-
-/**
- * @description The arrows step through a list (the hand, or the squares that glow) and stop at its ends. Nothing
- * focused yet: the first.
- * @param  {[number]} count [the list's length]
- * @param  {[number|null]} index [the focused one]
- * @param  {[string]} key [a KeyboardEvent.key]
- * @return {[number|null]} index [null for an empty list; index itself for other keys]
- */
-function stepFocus(count, index, key) {
-	if (!count) { return null; }
-	const isBack = key === "ArrowUp" || key === "ArrowLeft";
-	const isOn = key === "ArrowDown" || key === "ArrowRight";
-	if (!isBack && !isOn) { return index; }
-	if (index === null || index === undefined) { return 0; }
-	return Math.min(count - 1, Math.max(0, index + (isOn ? 1 : -1)));
 }
 
 /**

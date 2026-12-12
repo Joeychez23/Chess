@@ -5,13 +5,13 @@
  */
 
 const { describe, test } = require("node:test");
+const { stripComments, rules, selectorList } = require("../helpers/cssRules.js");
+const { readSrc, functionSource } = require("../helpers/source.js");
 
 describe("peek sheet markup", () => {
 	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
 
-	const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+	const html = readSrc("js/pages/play/play.html");
 	const tagOf = (id) => {
 		const found = html.match(new RegExp(`<[a-z]+ id="${id}"[^>]*>`));
 		assert.ok(found, `#${id} is in play.html`);
@@ -57,53 +57,14 @@ describe("peek sheet markup", () => {
 
 describe("peek sheet styles", () => {
 	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
 
-	const ROOT = path.join(__dirname, "../../..");
-	const read = (file) => fs.readFileSync(path.join(ROOT, "client/src/css", file), "utf8");
-	const sheetCss = (() => { try { return read("peekSheet.css"); } catch { return ""; } })();
+	const read = (file) => readSrc(`css/${file}`);
+	const sheetCss = read("peekSheet.css");
 	const nav = read("nav.css");
 	const style = read("style.css");
 
-	/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level (boardBarStyles.test.js) */
-	function rules(source) {
-		const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-		const out = [];
-		const stack = [];
-		let start = 0;
-		for (let i = 0; i < plain.length; i++) {
-			if (plain[i] == "{") {
-				const head = plain.slice(start, i).split(";").pop().trim();
-				const close = plain.indexOf("}", i);
-				const next = plain.indexOf("{", i + 1);
-				if (head.startsWith("@") || (next >= 0 && next < close)) {
-					stack.push(head);
-				} else {
-					out.push({ selector: head, body: plain.slice(i + 1, close), media: stack.join(" ") });
-					i = close;
-				}
-				start = i + 1;
-			} else if (plain[i] == "}") {
-				stack.pop();
-				start = i + 1;
-			}
-		}
-		return out;
-	}
-
-	/** A rule's selectors, split on the commas between them (not the ones inside :not(...) or :has(...)) */
-	function selectors(r) {
-		const out = [];
-		let depth = 0;
-		let start = 0;
-		for (let i = 0; i <= r.selector.length; i++) {
-			const c = r.selector[i];
-			if (c == "(") { depth++; } else if (c == ")") { depth--; }
-			if (c === undefined || (c == "," && depth == 0)) { out.push(r.selector.slice(start, i).trim()); start = i + 1; }
-		}
-		return out;
-	}
+	/** A rule's selectors, split on its top-level commas */
+	const selectors = (r) => selectorList(r.selector);
 
 	const sheet = rules(sheetCss);
 	const decl = (r, prop) => {
@@ -190,7 +151,7 @@ describe("peek sheet styles", () => {
 	});
 
 	test("the peek row comes first in the sheet, before any part the panel orders forward", () => {
-		const orders = [...fs.readFileSync(path.join(__dirname, "../../src/css/panel.css"), "utf8").matchAll(/order:\s*(-?\d+)/g)].map((m) => Number(m[1]));
+		const orders = [...readSrc("css/panel.css").matchAll(/order:\s*(-?\d+)/g)].map((m) => Number(m[1]));
 		assert.ok(Number(value("#moveList.peek > #panelPeek", "order")) < Math.min(0, ...orders));
 	});
 
@@ -236,7 +197,7 @@ describe("peek sheet styles", () => {
 
 	test("theme tokens only: no hex colours", () => {
 		assert.ok(sheetCss.length > 0);
-		assert.doesNotMatch(sheetCss.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-fA-F]{3,8}\b(?![\w-])/);
+		assert.doesNotMatch(stripComments(sheetCss), /#[0-9a-fA-F]{3,8}\b(?![\w-])/);
 	});
 });
 
@@ -248,10 +209,8 @@ describe("peek sheet styles", () => {
 
 describe("peek sheet wiring", () => {
 	const assert = require("node:assert/strict");
-	const fs = require("node:fs");
-	const path = require("node:path");
 
-	const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+	const read = (file) => readSrc(`js/${file}`);
 	const PAGES = { analysis: read("pages/analysis/index.js"), puzzles: read("pages/puzzles/index.js") };
 	const freeboard = read("gameplay/freeboard/index.js");
 
@@ -277,10 +236,7 @@ describe("peek sheet wiring", () => {
 	}
 
 	/** onBot's text, from the file */
-	const onBot = (() => {
-		const start = at(freeboard, "function onBot(", "freeboard");
-		return freeboard.slice(start, freeboard.indexOf("\n}", start));
-	})();
+	const onBot = functionSource(freeboard, "onBot");
 
 	const play = read("pages/play/index.js");
 
@@ -301,8 +257,8 @@ describe("peek sheet wiring", () => {
 
 	test("a friend game's unread count reaches the peek, and goes when the chat stops", () => {
 		const chat = read("gameplay/chat/index.js");
-		const fn = (name) => { const start = at(chat, `function ${name}(`, "chat"); return chat.slice(start, chat.indexOf("\n}", start)); };
-		assert.match(fn("showUnread"), /peekSheet\(\)\.setUnread\(count \? tn\("Chat, \{count\} unread", "Chat, \{count\} unread", count\) : ""\);/);
+		const fn = (name) => functionSource(chat, name);
+		assert.match(fn("showUnread"), /const unreadLabel = count \? tn\("Chat, \{count\} unread", "Chat, \{count\} unread", count\) : "";[\s\S]*peekSheet\(\)\.setUnread\(unreadLabel\);/);
 		assert.match(fn("stopChat"), /peekSheet\(\)\.setUnread\(""\);/);
 	});
 

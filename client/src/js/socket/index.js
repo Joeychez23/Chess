@@ -24,6 +24,28 @@ const CHAT_ACK_TIME = 10000; // HOW LONG A CHAT MESSAGE WAITS FOR THE SERVER'S A
 const SEEK_ACK_TIME = 5000; // HOW LONG A SEEK WAITS FOR THE SERVER'S ANSWER (ms)
 const CANCEL_MATCH_TIME = 3000; // HOW LONG AFTER CANCEL A "matched" STILL OPENS THE GAME: THE SERVER HAD PAIRED THEM ALREADY (ms)
 
+// A friend game's room events: [event, othersOnly (a player skips their own, othersEvent), what it calls (handlers, data, playerId)]
+const ROOM_EVENTS = [
+	["move", true, (handlers) => handlers.move()],
+	["game-over", true, (handlers, data) => handlers.gameOver(data)],
+	["draw-offer", false, (handlers, data, playerId) => handlers.drawOffer({ state: data.state, mine: data.player_id == playerId })], // Another of this player's tabs stays in step
+	["takeback", false, (handlers, data, playerId) => handlers.takeback({ state: data.state, mine: data.player_id == playerId, board: data.game_board })], // Another of this player's tabs stays in step
+	["rematch", false, (handlers, data) => handlers.rematch(data.new_game_id)],
+	["chat", false, (handlers, data) => handlers.chat?.({ color: data.color, at: data.at, text: data.text }, data.game_id)], // Both players' tabs, the sender's too: it's drawn from here, not when it's sent
+	["watchers", false, (handlers, data) => handlers.watchers?.(data.count)],
+	["player-left", true, (handlers) => handlers.opponentLeft()],
+	["player-back", true, (handlers) => handlers.opponentBack()],
+];
+
+/**
+ * @description Re-ups the session (a socket's access token ran out), for both sockets
+ * @return {[boolean]} ok [false when the session ended or the server didn't answer]
+ */
+async function refreshSession() {
+	const res = await fetch("/api/auth/refresh", { method: "POST" }).catch(() => null);
+	return !!res?.ok;
+}
+
 /* ---------------------------------------------------------------- */
 // Join Game
 /* ---------------------------------------------------------------- */
@@ -79,52 +101,20 @@ export function joinGame(gameId, playerId, handlers, event = "join-game") {
 
 	gameSocket.on("rtt", (ack) => { if (typeof ack == "function") { ack(); } }); // The server measures the round trip of a timed game's moves (#128)
 
-	gameSocket.on("move", function (data) {
-		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.move(); }
-	});
-
-	gameSocket.on("game-over", function (data) {
-		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.gameOver(data); }
-	});
-
-	gameSocket.on("draw-offer", function (data) { // Another of this player's tabs stays in step
-		if (data?.game_id == `${gameId}`) { handlers.drawOffer({ state: data.state, mine: data.player_id == playerId }); }
-	});
-
-	gameSocket.on("takeback", function (data) { // Another of this player's tabs stays in step
-		if (data?.game_id == `${gameId}`) {
-			handlers.takeback({ state: data.state, mine: data.player_id == playerId, board: data.game_board });
-		}
-	});
-
-	gameSocket.on("rematch", function (data) {
-		if (data?.game_id == `${gameId}`) { handlers.rematch(data.new_game_id); }
-	});
-
-	gameSocket.on("chat", function (data) { // Both players' tabs, the sender's too: it's drawn from here, not when it's sent
-		if (data?.game_id == `${gameId}`) { handlers.chat?.({ color: data.color, at: data.at, text: data.text }, data.game_id); }
-	});
-
-	gameSocket.on("watchers", function (data) {
-		if (data?.game_id == `${gameId}`) { handlers.watchers?.(data.count); }
-	});
-
-	gameSocket.on("player-left", function (data) {
-		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentLeft(); }
-	});
-
-	gameSocket.on("player-back", function (data) {
-		if (data?.game_id == `${gameId}` && othersEvent(data, playerId)) { handlers.opponentBack(); }
-	});
+	for (const [roomEvent, othersOnly, handle] of ROOM_EVENTS) {
+		gameSocket.on(roomEvent, function (data) {
+			if (data?.game_id == `${gameId}` && (!othersOnly || othersEvent(data, playerId))) { handle(handlers, data, playerId); }
+		});
+	}
 
 	/**
 	 * @description Re-ups the session once & opens a new handshake with the new cookie
 	 */
 	async function refreshAndReconnect() {
 		refreshed = true;
-		const res = await fetch("/api/auth/refresh", { method: "POST" }).catch(() => null);
+		const ok = await refreshSession();
 		if (socket != gameSocket) { return; }
-		if (!res?.ok) { return handlers.connectionFailed(); } // The session ended
+		if (!ok) { return handlers.connectionFailed(); } // The session ended
 		if (gameSocket.connected) { gameSocket.disconnect(); }
 		gameSocket.connect();
 	}
@@ -239,8 +229,7 @@ export function watchGames(handler) {
 
 	async function refreshAndReconnect() { // Re-up once & try again
 		refreshed = true;
-		const res = await fetch("/api/auth/refresh", { method: "POST" }).catch(() => null);
-		if (res?.ok && homeSocket == gamesSocket) { gamesSocket.connect(); }
+		if (await refreshSession() && homeSocket == gamesSocket) { gamesSocket.connect(); }
 	}
 
 	gamesSocket.on("connect_error", function () {

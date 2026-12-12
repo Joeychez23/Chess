@@ -1,11 +1,13 @@
-// TASK 25 F6: cards/flow.js, CARD GUY'S LOOP & act ON ANSWERS THAT THROW, FINAL REFUSALS & LOST ANSWERS (RD-I1, RD-M1, RD-M2), A LOST TURN TOLD (RA-I1),
-// A FINISHED GAME OF AN OLDER ENGINE VERSION OPENED READ-ONLY (CONTRACT c) & THE BARE DESK'S TAP (T25-M5). flow.js IS AN ES MODULE THAT ALSO require()s: ITS SOURCE IS
-// COMPILED AS CommonJS WITH ITS export KEYWORDS STRIPPED, ITS IMPORTS STUBBED (THE REAL store.js, select.js, duelShow.js & boardShow.js), ITS TIMERS AT 0 MS (scratch-t25-RD/harness.js)
+// cards/flow.js, CARD GUY'S LOOP & act ON ANSWERS THAT THROW, FINAL REFUSALS & LOST ANSWERS, A LOST TURN TOLD,
+// A FINISHED GAME OF AN OLDER ENGINE VERSION OPENED READ-ONLY & THE BARE DESK'S TAP. flow.js IS AN ES MODULE THAT ALSO require()s: ITS SOURCE IS
+// COMPILED AS CommonJS WITH ITS export KEYWORDS STRIPPED, ITS IMPORTS STUBBED (THE REAL store.js, select.js, duelShow.js & boardShow.js), ITS TIMERS AT 0 MS
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path"), Module = require("node:module");
 
-const G = path.join(__dirname, "../../src/js/gameplay");
+const { SRC, readSrc } = require("../helpers/source.js");
+
+const G = path.join(SRC, "js/gameplay");
 const realTimeout = global.setTimeout;
 global.setTimeout = (fn) => realTimeout(fn, 0); // CARD_GUY_WAIT & RETRY_WAIT AT ONCE
 global.document = { getElementById: () => null, querySelectorAll: () => [], activeElement: null };
@@ -48,7 +50,7 @@ Module._load = function (req, parent, ...rest) {
 	return f && stubs[f] ? stubs[f] : origLoad.call(this, req, parent, ...rest);
 };
 const FILE = path.join(G, "cards/flow.js");
-const src = fs.readFileSync(FILE, "utf8").replace(/^export (async )?function /gm, (m, a) => `${a || ""}function `).replace(/^export const /gm, "const ") + "\nmodule.exports = { startCards, act, playCardGuy };";
+const src = readSrc("js/gameplay/cards/flow.js").replace(/^export (async )?function /gm, (m, a) => `${a || ""}function `).replace(/^export const /gm, "const ") + "\nmodule.exports = { startCards, act, playCardGuy };";
 const m = new Module(FILE, module); m.filename = FILE; m.paths = Module._nodeModulePaths(path.dirname(FILE));
 m._compile(src, FILE);
 Module._load = origLoad;
@@ -73,7 +75,7 @@ beforeEach(async () => {
 	log.length = 0;
 });
 
-/* ---- A5 (RD-I1): an answer whose show throws doesn't stop Card Guy for good ---- */
+/* ---- an answer whose show throws doesn't stop Card Guy for good ---- */
 
 test("a throw showing Card Guy's answer tells the player & he is asked again", async () => {
 	let n = 0;
@@ -96,7 +98,7 @@ test("a throw showing the player's own answer still starts Card Guy's loop", asy
 	assert.ok(statuses().some((s) => /couldn't be shown/.test(s)));
 });
 
-/* ---- D13 (RD-M1): a final refusal with no view stops the loop & act ---- */
+/* ---- a final refusal with no view stops the loop & act ---- */
 
 test("the older-version 409 from /card-guy is asked once & offers the forfeit", async () => {
 	api.cardGuyAnswers = [{ status: 409, game_id: "g1", message: "This game is from an older version" }];
@@ -142,7 +144,7 @@ test("act on a 404 says the game couldn't be loaded, no re-read", async () => {
 	assert.equal(api.calls.get, 0);
 });
 
-/* ---- D14 (RD-M2): a lost answer re-reads the game & goes on from it ---- */
+/* ---- a lost answer re-reads the game & goes on from it ---- */
 
 test("an action's lost answer re-reads the game once & asks Card Guy when he is owed", async () => {
 	flow.startCards(answer({ view: view("w") }));
@@ -153,7 +155,7 @@ test("an action's lost answer re-reads the game once & asks Card Guy when he is 
 	await settle();
 	assert.equal(api.calls.get, 1);
 	assert.equal(api.calls.cardGuy, 1);
-	assert.ok(!statuses().includes("That didn't go through. Try again.")); // THE RE-READ SHOWS THE GAME MOVED ON: THE PLAY WAS SAVED (F6-M3)
+	assert.ok(!statuses().includes("That didn't go through. Try again.")); // THE RE-READ SHOWS THE GAME MOVED ON: THE PLAY WAS SAVED
 });
 
 test("a lost answer whose re-read is lost too changes nothing & asks nothing more", async () => {
@@ -174,7 +176,7 @@ test("a lost answer whose re-read is the older-version 409 offers the forfeit", 
 	assert.ok(statuses().includes(OLDER));
 });
 
-/* ---- A7 (RA-I1): a lost turn is told, contract (f) ---- */
+/* ---- a lost turn is told ---- */
 
 test("a turn-skipped event tells whose turn was lost, once per event", async () => {
 	flow.startCards(answer({ view: view("w") }));
@@ -190,7 +192,7 @@ test("a turn-skipped event tells whose turn was lost, once per event", async () 
 	assert.ok(log.some((l) => l[0] === "status" && l[1] === "action" && l[2] === "You lose this turn."));
 });
 
-/* ---- A2 / contract (c): a finished game of an older version opens read-only ---- */
+/* ---- a finished game of an older version opens read-only ---- */
 
 test("a finished older-version game opens read-only: sides, the board from fen, the result, no forfeit, no table, no Card Guy", async () => {
 	const fen = "4k3/8/8/8/8/8/8/4K3 w - - 0 1", result = { winner: "w", reason: "king" };
@@ -211,7 +213,7 @@ test("an open older-version game (the 409, no result) still offers the forfeit",
 	assert.ok(statuses().includes(OLDER));
 });
 
-/* ---- T25-M5: flow.js:231's desk branch, kept as it is ---- */
+/* ---- flow.js's desk branch, kept as it is ---- */
 
 test("the bare desk tapped while the promotion cards are out puts them back; with none out it does nothing", () => {
 	const promos = ["q", "r", "b", "n"].map((p) => ({ type: "move", from: "e7", to: "e8", promotion: p }));
@@ -226,7 +228,7 @@ test("the bare desk tapped while the promotion cards are out puts them back; wit
 	assert.equal(game.currPromotion, false);
 });
 
-/* ---- the F6 review's Minors ---- */
+/* ---- a throw while showing, a saved play re-read, 401 & 400 answers, an older game with no board ---- */
 
 test("after a throw showing an answer the board is drawn once more from the answer's view (the turn may be the player's again)", async () => {
 	flow.startCards(answer({ view: view("w") }));

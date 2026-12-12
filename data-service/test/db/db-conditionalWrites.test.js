@@ -142,8 +142,7 @@ describe("updateGame", () => {
 
 	test("a game from before state can still be moved on", async () => {
 		const read = await mateFriendGame();
-		const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-		await DynamoDB.prototype.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "REMOVE #state", ExpressionAttributeNames: { "#state": "state" } });
+		await fakeDynamo.client.updateItem({ TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "REMOVE #state", ExpressionAttributeNames: { "#state": "state" } });
 		const moved = (await validateMove({ player_id: "alice", move: ["a1", "a2"] }, read)).game_data;
 
 		assert.equal((await db.updateGame(moved, MATE_IN_ONE)).status, 200);
@@ -509,19 +508,16 @@ describe("game lists", () => {
 		assert.deepEqual(list(fakeDynamo.peek("user_db", "alice"), "open_games"), ["game1"]);
 	});
 
-	test("a game list save that fails every try throws, after the game is closed", async () => {
+	test("a game list save that fails every try throws, after the game is closed", async (t) => {
 		const gameData = await newGame();
 		const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 		const updateItem = DynamoDB.prototype.updateItem;
-		DynamoDB.prototype.updateItem = async (params) => {
-			if (params.TableName == "user_db") { throw Object.assign(new Error("The conditional request failed"), { name: "ConditionalCheckFailedException" }); }
+		const failing = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
+			if (params.TableName == "user_db") { throw fakeDynamo.dynamoError("ConditionalCheckFailedException", "The conditional request failed"); }
 			return updateItem(params);
-		};
-		try {
-			await assert.rejects(db.closeGame(gameData, "b", "forfeit"), /failed to update/);
-		} finally {
-			DynamoDB.prototype.updateItem = updateItem;
-		}
+		});
+		await assert.rejects(db.closeGame(gameData, "b", "forfeit"), /failed to update/);
+		failing.mock.restore();
 		assert.equal(fakeDynamo.peek("chess_db", "game1").state.S, "CLOSED");
 	});
 

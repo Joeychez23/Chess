@@ -1,46 +1,22 @@
-// Task 21a B: a hand ability card clicked or tapped zooms (the camera frames it as an opened pile), the keys' pick & a move card lift (an ability card with its readable copy), a hold past the threshold drags,
-// & a left press on any card (the table's, both decks, the promotion cards) keeps the camera still. createCardTable with real three.js in node, the harness of discardList.test.js (a stub DOM, a stand-in
-// card template, the animations stepped by hand), & the pure decisions pointer/ & flow.js take (select.js handRead, liftedCard, keyPlan; hoverRules.js cameraFree). Their wiring is untested here
+// a hand ability card clicked or tapped zooms (the camera frames it as an opened pile), the keys' pick & a move card lift (an ability card with its readable copy), a hold past the threshold drags,
+// & a left press on any card (the table's, both decks, the promotion cards) keeps the camera still. createCardTable with real three.js in node (helpers/cardTableHarness.js: a stub DOM, a stand-in
+// card template, the animations stepped by hand). The pure decisions pointer/ & flow.js take are in cards/select-handAndKeys.test.js & board3d/hoverRules.test.js
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
 const appended = []; // WHAT THE TABLE PUT ON THE PAGE: ITS SCREEN READER LINE & THE LIFTED CARD'S READABLE COPY (showPreview)
-global.document = {
-	createElement(tag) {
-		const el = { tag, width: 0, height: 0, textContent: "", setAttribute(k, v) { this[k] = v; }, remove() { this.removed = true; } };
-		if (tag === "canvas") { const ctx = new Proxy({}, { get: (o, k) => (k === "measureText" ? (t) => ({ width: String(t).length }) : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); el.getContext = () => ctx; }
-		return el;
-	},
-	body: { append(el) { appended.push(el); } },
-};
+const { THREE, installDocument, mountTable, rayDown } = require("../helpers/cardTableHarness.js");
+installDocument({ appended });
 const copies = () => appended.filter((el) => el.className === "cardPreview" && !el.removed).map((el) => el["aria-label"]); // THE READABLE COPIES ON THE PAGE
 const CATALOG = { stronghold: { name: "Stronghold", kind: "active", text: "Shields a piece" }, veto: { name: "Veto", kind: "passive", text: "Stops a card" }, shackles: { name: "Shackles", kind: "curse", text: "Binds a piece" } };
-const THREE = require("../../../node_modules/three/build/three.module.js"); // THE SAME COPY cardTable/ IMPORTS
-const { createCardTable } = require("../../src/js/gameplay/three/cardTable/index.js");
-const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
 const { tableSpots, duelSpot, columnBox, PILES, DISCARD, DUEL_STACK } = require("../../src/js/gameplay/three/cardTable/tableLayout.js");
 const { CARD_SIZE, DECK } = require("../../src/js/gameplay/three/cardLayout.js");
-const { isDrag, DRAG_PX, TOUCH_DRAG_PX, DRAG_HOLD_MS } = require("../../src/js/gameplay/three/constants.js");
-const { cameraFree } = require("../../src/js/gameplay/three/pointer/hoverRules.js");
-const S = require("../../src/js/gameplay/cards/select.js");
 
-function template() { // A CARD: ITS FACE ON TOP LOOKING UP, ITS BACK UNDER IT LOOKING DOWN
-	const g = new THREE.Group();
-	const face = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardFace" }));
-	face.position.y = 0.03;
-	const back = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardBack" }));
-	g.add(face, back);
-	return g;
+function setup() { // THE TABLE & WHAT IT ASKED THE CAMERA TO FRAME
+	const framed = [], told = [], snaps = [];
+	return { framed, told, snaps, ...mountTable({ frame: (box, zoom = null, snap = false) => { framed.push(box); told.push(zoom); snaps.push(snap); } }) };
 }
-function setup() {
-	const room = new THREE.Group(), animations = createAnimations(() => {}), framed = [], told = [], snaps = [];
-	let now = 0;
-	const table = createCardTable({ template: template(), room, animations, requestRender() {}, frame: (box, zoom = null, snap = false) => { framed.push(box); told.push(zoom); snaps.push(snap); } });
-	const run = () => { while (animations.step((now += 16))) { /* TO THE END */ } room.updateMatrixWorld(true); };
-	return { room, table, framed, told, snaps, run };
-}
-const rayDown = (x, z) => { const r = new THREE.Raycaster(); r.set(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0)); return r; };
 const move = (id) => ({ id, key: "move", piece: "p" });
 // YOUR HAND: THE KING CARD, A MOVE CARD, AN ACTIVE, THE PASSIVE, A CURSE. CARD GUY'S: 2 FACE DOWN. A PLACED PASSIVE EACH, AN ACTIVE IN EFFECT EACH, BOTH DISCARD PILES
 const view = (w = {}) => ({
@@ -53,19 +29,6 @@ const view = (w = {}) => ({
 const spots = (v) => tableSpots(v, { base: 0, layer: 0 });
 const footprint = (s) => ({ x0: s.x - CARD_SIZE.w / 2, x1: s.x + CARD_SIZE.w / 2, z0: s.z - CARD_SIZE.h / 2, z1: s.z + CARD_SIZE.h / 2 });
 const rootAt = (room, s) => room.children.find((o) => o.type === "Group" && Math.abs(o.position.x - s.x) < 1e-6 && Math.abs(o.position.z - s.z) < 1e-6);
-
-test("a press is a drag once it moved past the threshold & a mouse held it DRAG_HOLD_MS; a finger goes by distance only (the pieces' rule, now the cards' too)", () => {
-	assert.equal(isDrag(1, 500, false), false, "a mouse that jitters a pixel, however long: a click");
-	assert.equal(isDrag(DRAG_PX + 2, DRAG_HOLD_MS - 20, false), false, "a quick click that jitters past the threshold: still a click");
-	assert.equal(isDrag(DRAG_PX + 2, DRAG_HOLD_MS + 10, false), true, "held & moved: a drag");
-	assert.equal(isDrag(DRAG_PX, DRAG_HOLD_MS + 10, false), false, "on the threshold: not past it");
-	assert.equal(isDrag(TOUCH_DRAG_PX - 2, 1000, true), false, "a finger's wobble: a tap");
-	assert.equal(isDrag(TOUCH_DRAG_PX + 1, 0, true), true, "a finger past its threshold drags at once");
-});
-
-test("a click on an ability card (an active, the passive, a curse) zooms in on it; a move card & the King card lift", () => {
-	assert.deepEqual(["active", "passive", "curse", "move", "king"].map(S.zooms), [true, true, true, false, false]);
-});
 
 test("a lifted card floats high, an ability card too, & one with rules text shows its readable copy beside the board (the keys' pick, unchanged); a move card shows none", () => {
 	const { room, table, run } = setup(), v = view(), at = spots(v);
@@ -208,41 +171,6 @@ test("covers: a ray over any card on the table, the ones hit() leaves out too, b
 	table.dispose();
 });
 
-test("an ability card clicked or tapped is zoomed in on to be read & never lifted; the keys' pick & a move card or the King card lift", () => {
-	const at = (kind, keys) => S.handRead({ kind, keys, showing: false, duel: false, promoting: false });
-	for (const kind of ["active", "passive", "curse"]) {
-		assert.deepEqual(at(kind, false), { read: true, zoom: true }, `${kind}, a click or a tap`);
-		assert.deepEqual(at(kind, true), { read: false, zoom: false }, `${kind}, the keys`);
-	}
-	for (const kind of ["move", "king"]) { for (const keys of [false, true]) { assert.deepEqual(at(kind, keys), { read: false, zoom: false }, `${kind}, keys ${keys}`); } }
-});
-
-test("the zoom reads a card whoever's turn it is (the turn isn't asked), not while an answer's steps play, a card duel is on or the promotion cards are out", () => {
-	const free = { kind: "active", keys: false, showing: false, duel: false, promoting: false };
-	assert.deepEqual(S.handRead(free), { read: true, zoom: true });
-	for (const busy of ["showing", "duel", "promoting"]) { assert.deepEqual(S.handRead({ ...free, [busy]: true }), { read: true, zoom: false }, busy); } // STILL READ: NOT LIFTED, NO "CAN'T BE PLAYED"
-});
-
-test("the card the table lifts: the one being played, unless a click or tap picked it to be read; dropped on its place for its targets it's lifted (its readable copy shows)", () => {
-	const pick = (card) => ({ card, actions: [], picks: [] });
-	assert.equal(S.liftedCard(pick("a1"), null, null), "a1", "the keys' pick");
-	assert.equal(S.liftedCard(pick("a1"), null, "a1"), null, "a click or a tap: zoomed in on, not lifted");
-	assert.equal(S.liftedCard(pick("m1"), null, "a1"), "m1", "a move card picked since");
-	assert.equal(S.liftedCard(pick("a1"), "a1", "a1"), "a1", "then dragged to the active spot: its targets are picked");
-	assert.equal(S.liftedCard(null, "a1", null), "a1", "its play on its way");
-	assert.equal(S.liftedCard(pick(null), null, null), null, "a choice, the drop buttons");
-	assert.equal(S.liftedCard(null, null, "a1"), null);
-});
-
-test("the camera: a left mouse press on a piece or on any card never moves it; a right press, scroll & a finger do over them; at the monitor nothing does", () => {
-	const free = (p) => cameraFree({ idle: true, left: true, piece: false, card: false, ...p });
-	assert.equal(free({}), true, "a left press on the bare desk or board pans");
-	assert.equal(free({ card: true }), false, "on a card: the table's, a deck, a promotion card");
-	assert.equal(free({ piece: true }), false, "on a piece");
-	assert.equal(free({ left: false, card: true }), true, "a right press or a finger over a card");
-	assert.equal(free({ idle: false }), false, "at the monitor");
-});
-
 test("covers: both decks are table cards for the camera, the green deck & the red one baked into the room; neither is picked", () => {
 	const { table, run } = setup(), v = view();
 	table.set(v, {});
@@ -253,17 +181,9 @@ test("covers: both decks are table cards for the camera, the green deck & the re
 	}
 	const side = new THREE.Raycaster(new THREE.Vector3(DECK.x - 20, DECK.y - 0.3, DECK.z), new THREE.Vector3(1, 0, 0)); // LOW ACROSS THE DESK: THE RED DECK'S SIDE, UNDER ITS TOP
 	assert.equal(table.covers(side), true, "the red deck's side");
-	const greenSide = new THREE.Raycaster(new THREE.Vector3(-DECK.x - 10, DECK.y - 0.3, DECK.z), new THREE.Vector3(1, 0, 0)); // THE GREEN DECK IS BAKED TOO (TASK 23): ITS SIDE, UNDER ITS TOP, FROM THE BOARD'S SIDE (AWAY FROM THE RED DECK)
+	const greenSide = new THREE.Raycaster(new THREE.Vector3(-DECK.x - 10, DECK.y - 0.3, DECK.z), new THREE.Vector3(1, 0, 0)); // THE GREEN DECK IS BAKED TOO: ITS SIDE, UNDER ITS TOP, FROM THE BOARD'S SIDE (AWAY FROM THE RED DECK)
 	assert.equal(table.covers(greenSide), true, "the green deck's side");
 	table.dispose();
-});
-
-test("Escape ends a zoom before it opens the menu, as it closes a pile; a pick goes down first", () => {
-	const plan = (k = {}) => S.keyPlan({ key: "Escape", on: true, yours: true, ...k });
-	assert.equal(plan({ zoomed: true }), "hand", "zoomed: the hand ends it");
-	assert.equal(plan({ zoomed: true, yours: false }), "hand", "off the turn too");
-	assert.equal(plan({ zoomed: true, picked: true }), "hand");
-	assert.equal(plan(), "page", "nothing to end: the menu");
 });
 
 test("the table tells its framer which hand card is zoomed in on, & null when the zoom ends (flow.js: Escape, a prompt button & a play end it)", () => {

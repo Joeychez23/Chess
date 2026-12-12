@@ -13,7 +13,8 @@ const testServer = require("../helpers/server.js");
 const { clock, gameState } = require("../../controllers/chess/chess.shapers.js");
 const { saveMove } = require("../../dataClient.js");
 const notifications = require("../../utils/notify/index.js");
-const { call, player, named, peek, listen, dataServiceWillAnswer } = testServer;
+const { call, player, named, peek, listen, dataServiceWillAnswer, recordDataService } = testServer;
+const { friendGame, move } = require("../helpers/games.js");
 
 const BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
 const BLITZ = { initial: 180, increment: 2 };
@@ -63,12 +64,7 @@ describe("timed friend games", () => {
 	beforeEach(async () => { alice = player("alice"); bob = player("bob"); await named(alice); });
 
 	const invite = async (body = {}) => call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", time_control: BLITZ, ...body } });
-	async function timedGame(body) { // ALICE IS WHITE
-		const sent = await invite(body);
-		assert.equal((await call("POST", `/api/chess/game/${sent.game_id}/accept`, { as: bob, body: {} })).status, 200);
-		return sent.game_id;
-	}
-	const move = (gameId, as, ...squares) => call("PUT", `/api/chess/game/${gameId}`, { as, body: { move: squares } });
+	const timedGame = async (white = alice, black = bob, inviteBody = { time_control: BLITZ }) => (await friendGame({ white, black, invite: inviteBody, expectAccepted: true })).gameId; // SAME ARGUMENTS AS clockLag's, ALICE IS WHITE
 
 	test("GET /game/:id, the move response and the watch response all carry clock", async () => {
 		const gameId = await timedGame();
@@ -128,13 +124,10 @@ describe("timed friend games", () => {
 });
 
 test("saveMove sends lag_ms only when there is some", async () => {
-	const bodies = [];
-	const fetch = globalThis.fetch;
-	globalThis.fetch = (url, options) => { if (String(url).endsWith("/move")) { bodies.push(JSON.parse(options.body)); } return fetch(url, options); };
-	try {
+	const bodies = await recordDataService("/move", async () => {
 		await saveMove("no-such-game", ["e2", "e4"], undefined, 0);
 		await saveMove("no-such-game", ["e2", "e4"], undefined, 120);
-	} finally { globalThis.fetch = fetch; }
+	});
 	assert.equal("lag_ms" in bodies[0], false);
 	assert.equal(bodies[1].lag_ms, 120);
 });

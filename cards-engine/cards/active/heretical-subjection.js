@@ -6,9 +6,10 @@
 
 const { pieceById, sqName } = require("../../board.js");
 const { legalMoves } = require("../../rules.js");
+const { targets } = require("../../movegen.js");
+const { enchantsOf } = require("../kit.js");
 
 const KEY = "heretical-subjection";
-const STEPS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 const own = (state, owner, id) => { const i = pieceById(state.board, id); return i >= 0 && state.board.sq[i].c === owner && state.board.sq[i].t === "b"; }; // STILL owner'S BISHOP (NOT HANDED OVER, NOT UPGRADED)
 const bishops = (state, player) => state.board.sq.filter((p) => p && p.c === player && p.t === "b").map((p) => p.id);
 
@@ -18,7 +19,7 @@ module.exports = {
 	/**
 	 * @description No target; needs a bishop, and none while player's own Heretical Subjection lasts (no refresh).
 	 */
-	targets: (state, player) => (bishops(state, player).length && !state.enchant.some((e) => e.key === KEY && e.owner === player) ? [null] : []),
+	targets: (state, player) => (bishops(state, player).length && !enchantsOf(state, player, KEY).length ? [null] : []),
 	/**
 	 * @description A 3-turn enchantment on player's bishops: given on player's own turn it is fresh, so it covers player's next 3 turns.
 	 */
@@ -37,15 +38,11 @@ module.exports = {
 		 */
 		extraMoves(state, p, src) {
 			if (p.c !== src.owner || p.t !== "b" || !src.pieces.includes(p.id)) return [];
-			const b = state.board, i = pieceById(b, p.id), r = i >> 3, f = i & 7, out = [];
-			for (const [dr, df] of STEPS) {
-				const rr = r + dr, ff = f + df;
-				if (rr < 0 || rr > 7 || ff < 0 || ff > 7) continue;
-				const v = b.sq[rr * 8 + ff];
-				const m = { from: sqName(i), to: sqName(rr * 8 + ff), piece: p.id, t: p.t };
-				out.push(v && v.c !== p.c ? { ...m, capture: v.id } : m);
-			}
-			return out;
+			const b = state.board, i = pieceById(b, p.id);
+			return targets(b, i, { t: "k" }).map((to) => { // A KING'S STEPS, IN movegen's KING ORDER
+				const v = b.sq[to], m = { from: sqName(i), to: sqName(to), piece: p.id, t: p.t };
+				return v && v.c !== p.c ? { ...m, capture: v.id } : m;
+			});
 		},
 		/**
 		 * @description The owner's enchanted bishops (still bishops) get a cardless move action for each legal move, a Hexed bishop's included: Hex stops card moves only, and the engine design names Heretical Subjection as a way a Hexed piece still moves (these moves are cardless).

@@ -1,7 +1,7 @@
 // The brass plaque buttons on the table: their placement beside the duel & hand cards (tableLayout.js buttonLayout), createCardTable's showButtons, hit, focusButton & dispose, & staying clear of the desk's taken pieces & decks, with real three.js in node, as cardTable-duel.test.js
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { THREE, buttonLayout, duelLayout, DUEL_STACK, BOARD_RECT, HAND_Z, CARD_SIZE, DECK, GREEN_DECK, setup, view, rayDown, plaques, cardRect, overlaps, box, clear, LIST, watchFree, DESK_THINGS, laidBoxes } = require("../helpers/cardButtons.js");
+const { THREE, buttonLayout, duelLayout, DUEL_STACK, BOARD_RECT, HAND_Z, CARD_SIZE, DECK, GREEN_DECK, mountTable, view, rayDown, plaques, cardRect, overlaps, box, clear, LIST, watchFree, DESK_THINGS, laidBoxes } = require("../helpers/cardButtons.js");
 
 test("placement beside the duel cards: clear of the board, the duel cards & the stacked hands", () => {
 	const duel = { player: "w", piece: "w12", step: "decide", round: 1, hands: { w: [null, null, null], b: [null, null, null] }, picked: { w: [], b: [] }, spades: null };
@@ -28,7 +28,7 @@ test("a long label: two lines on a wider plaque, the text no smaller", () => {
 	assert.deepEqual(short.lines, ["STOP"]);
 	assert.deepEqual(long.lines, ["DISCARD BOTH", "(DRAW 1)"]);
 	assert.ok(long.w > short.w && long.d > short.d);
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons([{ id: "a", label: "Stop" }, { id: "b", label: "Discard both (draw 1)" }], { x: 0, z: 25, side: "below" });
 	const fonts = plaques(room).map((m) => m.material[0].map.image.getContext("2d").font);
 	assert.equal(fonts.length, 2);
@@ -36,7 +36,7 @@ test("a long label: two lines on a wider plaque, the text no smaller", () => {
 });
 
 test("a ray on a plaque reports its button, in front of a card under it; between plaques it doesn't", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	table.showButtons(LIST, { x: 0, z: HAND_Z, side: "below" }); // AN EMPTY TABLE: NOTHING TO AVOID BUT THE BOARD
 	const laid = buttonLayout(LIST, { x: 0, z: HAND_Z, side: "below" }, [BOARD_RECT]);
 	table.set(view(), {}); // THE HAND CARD m1 COMES TO x 0, UNDER THE PLAQUES
@@ -50,7 +50,7 @@ test("a ray on a plaque reports its button, in front of a card under it; between
 });
 
 test("the same list twice rebuilds nothing; a new list frees the old plaques", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	const anchor = { x: 0, z: 25, side: "below" };
 	table.showButtons(LIST, anchor);
 	const before = plaques(room);
@@ -68,7 +68,7 @@ test("the same list twice rebuilds nothing; a new list frees the old plaques", (
 });
 
 test("the focus frame on exactly one plaque; null clears it; hover & press keep the plaque", () => {
-	const { room, run, step, table } = setup();
+	const { room, run, step, table } = mountTable();
 	table.showButtons([...LIST, { id: "x", label: "Cancel" }], { x: 0, z: 25, side: "below" });
 	const framed = () => plaques(room).filter((m) => m.children.some((f) => f.visible)).map((m) => m.userData.button);
 	assert.deepEqual(framed(), []);
@@ -96,7 +96,7 @@ test("the focus frame on exactly one plaque; null clears it; hover & press keep 
 });
 
 test("under reduced motion a press doesn't move the plaque", () => {
-	const { room, step, table } = setup(() => true);
+	const { room, step, table } = mountTable({ still: () => true });
 	table.showButtons(LIST, { x: 0, z: 25, side: "below" });
 	const m = plaques(room)[0], y = m.position.y;
 	table.pressButton("stop");
@@ -105,7 +105,7 @@ test("under reduced motion a press doesn't move the plaque", () => {
 });
 
 test("dispose frees the plaques' textures, top materials & geometries", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons(LIST, { x: 0, z: 25, side: "below" });
 	const freed = watchFree(plaques(room));
 	table.dispose();
@@ -114,7 +114,7 @@ test("dispose frees the plaques' textures, top materials & geometries", () => {
 });
 
 test("covers: a ray on a plaque with no card under it", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons(LIST, { x: 0, z: 25, side: "below" }); // AN EMPTY TABLE: NO CARD ANYWHERE
 	const m = plaques(room)[0];
 	room.updateMatrixWorld(true); // AS A RENDER DOES
@@ -123,7 +123,7 @@ test("covers: a ray on a plaque with no card under it", () => {
 });
 
 test("the plaques are lit brass with a real bevel, the engraving on the top face, few polygons", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons([{ id: "a", label: "Stop" }], { x: 0, z: 25, side: "below" });
 	const [m] = plaques(room), [p] = buttonLayout([{ id: "a", label: "Stop" }], { x: 0, z: 25, side: "below" }, [BOARD_RECT]);
 	assert.ok(m.material.every((x) => x.isMeshStandardMaterial), "lit by the room's lights");
@@ -151,14 +151,14 @@ test("the plaques are lit brass with a real bevel, the engraving on the top face
 const clearOfDesk = (room) => { for (const b of laidBoxes(room)) { for (const r of DESK_THINGS) { assert.ok(!overlaps(b, r), `${JSON.stringify(b)} clear of ${JSON.stringify(r)}`); } } };
 
 test("plaques 'right' of a piece on the right half stay clear of the desk's things", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons(LIST, { x: 10.5, z: -7.5, side: "right" });
 	assert.equal(table.buttonCount(), 2);
 	clearOfDesk(room);
 });
 
 test("plaques 'right' of a mid-row card of a 9-card hand stay off the near taken pieces", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const v = view();
 	v.players.w.moves = Array.from({ length: 9 }, (_, i) => ({ id: `m${i}`, key: "move", piece: "n" }));
 	table.set(v, {});
@@ -169,7 +169,7 @@ test("plaques 'right' of a mid-row card of a 9-card hand stay off the near taken
 });
 
 test("a row 'below' a point just beyond either deck stays off the deck", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	for (const x of [DECK.x, GREEN_DECK.x]) {
 		table.showButtons([{ id: "k", label: "Knight" }, { id: "x", label: "Cancel" }], { x, z: -4.5, side: "below" });
 		clearOfDesk(room);
@@ -177,7 +177,7 @@ test("a row 'below' a point just beyond either deck stays off the deck", () => {
 });
 
 test("a second call after the cards moved under the plaques lays them out again, clear of the cards", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const anchor = { x: 0, z: HAND_Z, side: "below" };
 	table.showButtons(LIST, anchor); // AN EMPTY TABLE
 	const before = plaques(room);

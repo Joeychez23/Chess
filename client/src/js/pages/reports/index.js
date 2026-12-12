@@ -14,9 +14,8 @@ import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 import "../../../css/home.css"; // THE SAME BOXES AS HOME
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
-const { InternalAuth } = require("../../auth/index.js");
-const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
-const { request } = require("../../gameplay/validate/index.js");
+const { startSession, signedIn } = require("../utils/sitePage.js"); // THE SESSION CHECK, THE LOGIN REDIRECT & THE BAR'S PROFILE LINK
+const { getReports } = require("../../gameplay/validate/index.js");
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn } = require("../utils/index.js");
 
 const ADMIN_URL = "/api/admin"; // ADMIN ROUTES (server/controllers/adminController.js): THE REPORTS
@@ -25,8 +24,7 @@ const signedInAs = document.getElementById("signedInAs"); // "SIGNED IN // EMAIL
 const noReports = document.getElementById("noReports"); // "LOADING...", THE EMPTY TEXT OR THE NO-ANSWER TEXT
 const reportList = document.getElementById("reportList");
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
+const { auth, sessionCheck } = startSession(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 startBoxNav();
 startLogoutButtons(auth); // LOGOUT IN THE MENU IS A POST (#332)
@@ -41,8 +39,7 @@ startReports();
  */
 async function startReports() {
 	const sessionUser = await sessionCheck;
-	if (!sessionUser) { return auth.login("/reports"); } // THE SERVER ONLY SENDS THIS PAGE TO ADMINS, THIS CATCHES A SESSION THAT ENDED SINCE
-	fillSiteBar(sessionUser);
+	if (!signedIn(sessionUser, auth, "/reports")) { return; } // THE SERVER ONLY SENDS THIS PAGE TO ADMINS, THIS CATCHES A SESSION THAT ENDED SINCE
 	if (sessionUser.email) { signedInAs.innerText = `Signed in // ${sessionUser.email}`; }
 	showPageWhenDrawn([loadReports()]);
 }
@@ -51,7 +48,7 @@ async function startReports() {
  * @description GETs the reports & lists them. A 403 (no longer an admin) goes Home
  */
 async function loadReports() {
-	const response = await request(`${ADMIN_URL}/reports`, { method: "GET" });
+	const response = await getReports(ADMIN_URL);
 	if (response?.status == 403) { return window.location.href = "/"; }
 	if (response?.status != 200) {
 		noReports.innerText = "Couldn't load the reports. Try again.";

@@ -1,6 +1,8 @@
 // The status lists: what a Chess Cards view shows on the 3D board (statuses, rings, wards, a sprung trap) and the diff against the live ones
-import { fileOf, rowOf } from "../index.js";
 import { t } from "../../../i18n/index.js";
+import { sqName, sqIndex } from "../../../../../../cards-engine/board.js"; // 0 = a8, the engine's order
+import { targets } from "../../../../../../cards-engine/movegen.js";
+import { RARITY_WEIGHTS } from "../../../../../../cards-engine/cards/index.js"; // only its rarity names: the client registers no cards
 
 // The hover text: no client file describes a status (the catalog describes cards), so a fixed table from the engine's rules
 // (cards-engine/rules.js, turn/, ctx.js capture)
@@ -14,18 +16,14 @@ export const STATUSES = {
 // A change to one of these is an update, not a re-create (compared as strings: siblings is a new list each sync)
 const UPDATE_FIELDS = ["left", "by", "square", "slot", "slots", "siblings", "ringSlot", "ringSlots"];
 
-// 0 = a8, the engine's order (cards-engine/board.js sqName)
-function squareName(i) {
-	return "abcdefgh"[i % 8] + (8 - Math.floor(i / 8));
-}
-
 function idOf(key) {
 	return key.slice(0, key.lastIndexOf(":"));
 }
 
-// A version's key to its card's (cards-engine/cards/index.js baseKey)
+// A version's key ("<base>-<rarity>", cards-engine/cards/index.js register) to its card's, as the engine's baseKey without its registry
+const VERSION = new RegExp(`-(${Object.keys(RARITY_WEIGHTS).join("|")})$`);
 export function baseOf(key) {
-	return key.replace(/-epic$/, "");
+	return key.replace(VERSION, "");
 }
 
 // A Heavy Cavalry the fog cut its knight from (view.js scrub): it has none (pieces [] would read as a8), so no ring and no ward
@@ -33,17 +31,8 @@ export function cut(enchant) {
 	return enchant.pieces.length !== 1;
 }
 
-const KNIGHT_JUMPS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
-
-function knightSquares(i) {
-	return KNIGHT_JUMPS
-		.map(([dr, df]) => [(i >> 3) + dr, (i & 7) + df])
-		.filter(([r, f]) => r >= 0 && r < 8 && f >= 0 && f < 8)
-		.map(([r, f]) => r * 8 + f);
-}
-
 /**
- * @description The enchantment rings a view shows, by piece id, in view.enchant's order: Heavy Cavalry (either version) on its
+ * @description The enchantment rings a view shows, by piece id, in view.enchant's order: Heavy Cavalry on its
  * enchanted knight (pieces[0]), Heretical Subjection on each of its bishops still its owner's bishop (one handed over loses it: the
  * engine stops moving it), Opposing Finality on its piece; only on the view's board (fog)
  * @param  {[object]} cardsView [the server's view: board.sq, enchant]
@@ -73,9 +62,8 @@ export function ringList(cardsView) {
 }
 
 /**
- * @description The pieces Heavy Cavalry wards in a view (the engine's canCapture rule): the owner's non-king pieces on the squares the
- * enchanted knight could move to, never the partner, while both knights are the owner's, on the board and a knight's move apart (the
- * epic version has no partner)
+ * @description The pieces Heavy Cavalry wards in a view (cards-engine/cards/active/heavy-cavalry.js canCapture): the owner's non-king
+ * pieces on the squares the enchanted knight could move to, while that knight is the owner's knight on the board
  * @param  {[object]} cardsView [the server's view: board.sq, enchant]
  * @return {[Set]} piece ids
  */
@@ -84,12 +72,11 @@ export function wardIds(cardsView) {
 	const sq = cardsView.board.sq;
 	for (const e of cardsView.enchant || []) {
 		if (baseOf(e.key) !== "heavy-cavalry" || cut(e)) { continue; }
-		const at = e.pieces.map((id) => sq.findIndex((p) => p && p.id === id));
-		const knightsStand = at.every((i) => i >= 0 && sq[i].c === e.owner && sq[i].t === "n");
-		if (!knightsStand || (at.length > 1 && !knightSquares(at[0]).includes(at[1]))) { continue; }
-		for (const i of knightSquares(at[0])) {
+		const at = sq.findIndex((p) => p && p.id === e.pieces[0]);
+		if (at < 0 || sq[at].c !== e.owner || sq[at].t !== "n") { continue; }
+		for (const i of targets(cardsView.board, at, { t: "n" })) {
 			const p = sq[i];
-			if (p && p.c === e.owner && p.t !== "k" && p.id !== e.pieces[1]) { ids.add(p.id); }
+			if (p && p.c === e.owner && p.t !== "k") { ids.add(p.id); }
 		}
 	}
 	return ids;
@@ -119,13 +106,13 @@ export function springSquare(was, now) {
 		return ((v.statuses || {})[id] || []).some((e) => e.s === "frozen");
 	}
 	for (const e of gone.filter((e) => e.data && e.data.square)) {
-		const p = now.board.sq[rowOf(e.data.square) * 8 + fileOf(e.data.square)];
+		const p = now.board.sq[sqIndex(e.data.square)];
 		if (p && p.c !== e.owner && isFrozen(now, p.id)) { return e.data.square; }
 	}
 	// Only the owner's own traps ended, none sprang: not the other player's either
 	if (!gone.some((e) => !(e.data && e.data.square))) { return null; }
 	const i = now.board.sq.findIndex((p) => p && p.c === now.you && isFrozen(now, p.id) && !isFrozen(was, p.id));
-	return i < 0 ? null : squareName(i);
+	return i < 0 ? null : sqName(i);
 }
 
 /**
@@ -152,7 +139,7 @@ export function statusList(cardsView) {
 		// Concentric rings, 0 the inner
 		ring.forEach((r, ringSlot) => list.push({ ...r, ringSlot, ringSlots: ring.length }));
 		list.forEach((e, slot) => want.set(`${p.id}:${e.s}`, {
-			id: p.id, s: e.s, left: e.left ?? null, by: e.by, square: squareName(i), slot, slots: list.length,
+			id: p.id, s: e.s, left: e.left ?? null, by: e.by, square: sqName(i), slot, slots: list.length,
 			siblings: list.filter((o) => o !== e).map((o) => o.s), ringSlot: e.ringSlot, ringSlots: e.ringSlots,
 		}));
 	});

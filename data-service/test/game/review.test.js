@@ -5,23 +5,31 @@
  */
 
 require("../helpers/env.js");
-const { test, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
+const service = require("../helpers/service.js");
 const fakeDynamo = require("../helpers/fakeDynamo.js");
-fakeDynamo.install();
 const db = require("../../db/index.js");
 const { saveReview } = require("../../db/db.review.js");
-const { saveReviewGame } = require("../../controllers/game/game.review.js");
+
+service.useService();
 
 const MOVES = ["e4", "e5", "Nf3"];
-let sent = []; // THE REVIEW SAVES (UpdateItems THAT SET review) THE TEST SAW
-const update = DynamoDB.prototype.updateItem;
-DynamoDB.prototype.updateItem = async (params) => {
-	if (/\breview\b/.test(params.UpdateExpression)) { sent.push(params); }
-	return update(params);
-};
-beforeEach(() => { fakeDynamo.reset(); sent = []; });
+
+/**
+ * @description Records the review saves (UpdateItems that set review) for one test. Keyed to db/db.review.js saveReview's UpdateExpression naming review
+ * @return {[array]} sent [the saves' params, as they happen]
+ */
+function spyReviewSaves(t) {
+	const sent = [];
+	const update = DynamoDB.prototype.updateItem;
+	t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
+		if (/\breview\b/.test(params.UpdateExpression)) { sent.push(params); }
+		return update(params);
+	});
+	return sent;
+}
 
 const reviewOf = (plies, extra = {}) => ({
 	version: 1,
@@ -38,15 +46,13 @@ async function game(gameId, white, black, { open, cards } = {}) {
 	fakeDynamo.poke("chess_db", gameId, { moves: { S: JSON.stringify(MOVES) }, ...(open ? {} : { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "forfeit" } }) });
 }
 
-// The controller called the way express calls it, the status set like index.js's res.json
+/**
+ * @description POST /games/:gameId/review through the running service, as a player when one is given ({ id })
+ * @return {[object]} res [{ http: the HTTP status, body: the JSON answer }]
+ */
 async function post(gameId, body, player) {
-	const res = {
-		http: 200,
-		status(code) { this.http = code; return this; },
-		json(answer) { if (Number.isInteger(answer?.status)) { this.http = answer.status; } this.body = answer; return this; },
-	};
-	await saveReviewGame({ method: "POST", baseUrl: "/games", path: `/${gameId}/review`, params: { gameId }, body, player }, res);
-	return res;
+	const { http, ...answer } = await service.call("POST", `/games/${gameId}/review`, { body, as: player && service.player(player.id) });
+	return { http, body: answer };
 }
 
 test("a player is refused", async () => {
@@ -57,7 +63,8 @@ test("a player is refused", async () => {
 	assert.equal(fakeDynamo.peek("chess_db", "game1").review, undefined);
 });
 
-test("an open game, a missing game and a cards game are refused", async () => {
+test("an open game, a missing game and a cards game are refused", async (t) => {
+	const sent = spyReviewSaves(t);
 	await game("open1", "alice", "CHESS_AI", { open: true });
 	await game("cards1", "alice", "CHESS_AI", { cards: true });
 	assert.equal((await post("open1", { review: reviewOf(MOVES.length) })).http, 409);
@@ -66,7 +73,8 @@ test("an open game, a missing game and a cards game are refused", async () => {
 	assert.equal(sent.length, 0);
 });
 
-test("a review whose positions don't match the moves is refused", async () => {
+test("a review whose positions don't match the moves is refused", async (t) => {
+	const sent = spyReviewSaves(t);
 	await game("game1", "alice", "CHESS_AI");
 	const long = reviewOf(MOVES.length);
 	long.positions[0].best = "x".repeat(100000);
@@ -81,7 +89,8 @@ test("a review whose positions don't match the moves is refused", async () => {
 	assert.equal(sent.length, 0);
 });
 
-test("a review is saved as a JSON string and never touches expireAt, a signed-in player's game or a guest's", async () => {
+test("a review is saved as a JSON string and never touches expireAt, a signed-in player's game or a guest's", async (t) => {
+	const sent = spyReviewSaves(t);
 	await game("game1", "alice", "CHESS_AI");
 	await game("guest1", "guest1", "CHESS_AI");
 	const expiries = ["game1", "guest1"].map((id) => fakeDynamo.peek("chess_db", id).expireAt);
@@ -104,7 +113,8 @@ test("a review is saved as a JSON string and never touches expireAt, a signed-in
 	});
 });
 
-test("a second save answers 200 with the first review", async () => {
+test("a second save answers 200 with the first review", async (t) => {
+	const sent = spyReviewSaves(t);
 	await game("game1", "alice", "CHESS_AI");
 	const first = reviewOf(MOVES.length);
 	await post("game1", { review: first });

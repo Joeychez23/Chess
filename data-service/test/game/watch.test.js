@@ -6,29 +6,21 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { useService, players, call, peek, poke } = service;
 const db = require("../../db/index.js");
+const { friendGame } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const bob = player("bob");
-const carol = player("carol");
+const { alice, bob, carol } = players;
 
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
 
-const friendGame = (gameId, options = {}) => db.initializeGame(gameId, "alice", "bob", false, {
-	names: { w: "alice", b: "bob" }, pending: options.pending, start_params: { color: "w", ...options.params }, inviter_id: "alice",
-});
 const watch = (gameId) => call("GET", `/games/${gameId}/watch`, { as: carol });
 const savedParams = (gameId) => JSON.parse(peek("chess_db", gameId).start_params.S);
 
@@ -55,7 +47,7 @@ describe("watching a game", () => {
 		assert.equal(justOver.http, 200); // A SPECTATOR WHO WAS WATCHING STILL SEES THE RESULT
 		assert.equal(justOver.game_data.state, "CLOSED");
 
-		fakeDynamo.poke("chess_db", "game1", { ended_at: { N: `${Math.floor(Date.now() / 1000) - 11 * 60}` } });
+		poke("chess_db", "game1", { ended_at: { N: `${Math.floor(Date.now() / 1000) - 11 * 60}` } });
 		const later = await watch("game1");
 		assert.equal(later.http, 403);
 		assert.equal(later.message, "This game can't be watched");
@@ -70,8 +62,8 @@ describe("watching a game", () => {
 	test("an AI game, a card game, an invite and a game with spectators off answer the same refusal", async () => {
 		await db.initializeGame("ai1", "alice", "CHESS_AI", 3, { start_params: { color: "w" } });
 		await db.initializeGame("cards1", "alice", "CHESS_AI", 3, { start_params: { color: "w" }, cards: { state: "{}" } });
-		await friendGame("invite1", { pending: true });
-		await friendGame("off1", { params: { spectators: 0 } });
+		await friendGame("invite1", "alice", "bob", { pending: true });
+		await friendGame("off1", "alice", "bob", { params: { spectators: 0 } });
 		for (const gameId of ["ai1", "cards1", "invite1", "off1"]) {
 			const response = await watch(gameId);
 			assert.equal(response.http, 403, gameId);
@@ -110,7 +102,7 @@ describe("the spectators setting", () => {
 	});
 
 	test("a rematch of a game with spectators off is off too", async () => {
-		const created = (await friendGame("game1", { params: { spectators: 0 } })).game_data;
+		const created = (await friendGame("game1", "alice", "bob", { params: { spectators: 0 } })).game_data;
 		await db.closeGame(created, "w", "forfeit");
 		await call("POST", "/games/game1/rematch", { as: alice });
 		const second = await call("POST", "/games/game1/rematch", { as: bob });

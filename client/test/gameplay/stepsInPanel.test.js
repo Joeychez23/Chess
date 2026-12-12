@@ -8,50 +8,18 @@
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
-
-/** A parent that keeps its children in order, like the DOM: adding a node takes it out of its old parent */
-function parent(name) {
-	const node = { name, children: [] };
-	const take = (el) => {
-		if (el.parentNode) {
-			const old = el.parentNode.children;
-			old.splice(old.indexOf(el), 1);
-			el.parentNode.relink();
-		}
-	};
-	node.relink = () => node.children.forEach((child, i) => { child.parentNode = node; child.nextSibling = node.children[i + 1] || null; });
-	node.append = (el) => { take(el); node.children.push(el); node.relink(); };
-	node.insertBefore = (el, ref) => {
-		take(el);
-		const at = ref ? node.children.indexOf(ref) : -1;
-		node.children.splice(at === -1 ? node.children.length : at, 0, el);
-		node.relink();
-	};
-	return node;
-}
-
-/** An element with an inline style */
-const element = (name) => ({ name, parentNode: null, nextSibling: null, style: { left: "", right: "", top: "", bottom: "" } });
+const { readSrc, cutFunction, functionSource } = require("../helpers/source.js");
+const { panelKey } = require("../helpers/movelistRig.js");
+const { parent, element, attrNode, freshDock } = require("../helpers/fakeTree.js");
 
 let dockModule, page, slots, classes, bar, after;
 beforeEach(() => {
-	delete require.cache[require.resolve("../../src/js/gameplay/layout/dock.js")];
 	page = parent("body");
 	bar = element("replayBar");
 	after = element("afterBar");
 	[bar, after].forEach((el) => page.append(el));
 	slots = { "#panelSteps": parent("panelSteps"), "#panelPeekClocks": parent("peekClocks") };
-	classes = new Set();
-	globalThis.document = {
-		querySelector: (selector) => slots[selector] || null,
-		getElementById: (id) => ({ replayBar: bar })[id] || null,
-		body: { classList: { contains: (name) => classes.has(name), add: (name) => classes.add(name), remove: (name) => classes.delete(name) } },
-	};
-	dockModule = require("../../src/js/gameplay/layout/dock.js");
+	({ dock: dockModule, classes } = freshDock({ slots, byId: { replayBar: bar } }));
 });
 
 test("the step bar docks into the panel's steps slot in the left layout with body.stepsInPanel", () => {
@@ -103,23 +71,16 @@ test("the step bar goes home when the layout ends or body.stepsInPanel goes", ()
 
 /** The panel's lists & tabs with attributes, the chat tab hidden & no bot: the analysis & puzzle pages */
 function columnsPage() {
-	const node = (attrs = {}, extra = {}) => ({
-		attrs: { ...attrs }, hidden: false,
-		getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; },
-		setAttribute(name, value) { this.attrs[name] = String(value); },
-		removeAttribute(name) { delete this.attrs[name]; },
-		...extra,
-	});
 	const listClasses = new Set(["twoColumns"]);
 	const els = {
-		moveList: node({}, { classList: { contains: (name) => listClasses.has(name) } }),
-		moveListRows: node({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
-		moveListToggle: node({}, { childNodes: [{ nodeType: 3, textContent: "Moves" }] }),
-		chatPane: node({ role: "tabpanel", "aria-labelledby": "chatTab" }),
-		chatTab: node({}, { hidden: true, childNodes: [{ nodeType: 3, textContent: "Chat" }] }),
-		botAboutTitle: node({}, { textContent: "" }),
-		analysisPanel: node({}, { hidden: true }),
-		puzzlePanel: node({}, { hidden: true }),
+		moveList: attrNode({}, { classList: { contains: (name) => listClasses.has(name) } }),
+		moveListRows: attrNode({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
+		moveListToggle: attrNode({}, { childNodes: [{ nodeType: 3, textContent: "Moves" }] }),
+		chatPane: attrNode({ role: "tabpanel", "aria-labelledby": "chatTab" }),
+		chatTab: attrNode({}, { hidden: true, childNodes: [{ nodeType: 3, textContent: "Chat" }] }),
+		botAboutTitle: attrNode({}, { textContent: "" }),
+		analysisPanel: attrNode({}, { hidden: true }),
+		puzzlePanel: attrNode({}, { hidden: true }),
 	};
 	globalThis.document.getElementById = (id) => els[id] || null;
 	return { els, listClasses };
@@ -154,7 +115,7 @@ test("a shown analysis panel under 500px (no #moveList.twoColumns) keeps one col
 
 /** renderBoard's opening lines up to the usable area, run with stand-ins */
 function usableArea({ layout, stepsInPanel, replayBar }) {
-	const source = read("js/gameplay/layout/index.js");
+	const source = readSrc("js/gameplay/layout/index.js");
 	const start = source.indexOf("\tconst safe = safeArea();");
 	const end = source.indexOf("\tconst ch = game.ch - safe.top - safe.bottom;", start);
 	assert.ok(start !== -1 && end > start, "renderBoard reads the safe area, then the usable height");
@@ -179,26 +140,18 @@ test("renderBoard gives the step bar's strip back to the board in the left layou
 });
 
 test("pickMode still counts the strip, so docking the bar can't flip the mode", () => {
-	const source = read("js/gameplay/layout/index.js");
-	const pick = source.slice(source.indexOf("function pickMode("), source.indexOf("\n}", source.indexOf("function pickMode(")));
+	const source = readSrc("js/gameplay/layout/index.js");
+	const pick = functionSource(source, "pickMode");
 	assert.doesNotMatch(pick, /stepsInPanel/);
 });
 
 test("the analysis page sets body.stepsInPanel next to body.panelPeek, before the first layout", () => {
-	const source = read("js/pages/analysis/index.js");
+	const source = readSrc("js/pages/analysis/index.js");
 	const peek = source.indexOf('document.body.classList.add("panelPeek")');
 	const steps = source.indexOf('document.body.classList.add("stepsInPanel")');
 	assert.notEqual(steps, -1);
 	assert.ok(Math.abs(source.slice(0, steps).split("\n").length - source.slice(0, peek).split("\n").length) <= 1, "next to the panelPeek line");
 });
-
-/** One function cut from a source file, up to its closing brace at the start of a line */
-function cutFrom(file, name) {
-	const source = read(file);
-	const start = source.indexOf(`function ${name}(`);
-	assert.notEqual(start, -1, `${file} has ${name}`);
-	return source.slice(start, source.indexOf("\n}\n", start) + 2);
-}
 
 /** handleReplayKey with the bar docked inside #moveList & focus on one of its keys; returns where it went, or null */
 function replayKey(key, focusedInBar) {
@@ -208,7 +161,7 @@ function replayKey(key, focusedInBar) {
 	const moveListPanel = { contains: (el) => el === stepKey || el === row }; // THE BAR SITS IN #panelSteps, INSIDE #moveList
 	let went = null;
 	const handle = new Function("document", "replayKeyAction", "arrowKey", "game", "moveListPanel", "bar", "monitorState3D", "at", "positions", "go",
-		`return ${cutFrom("js/gameplay/replay/index.js", "handleReplayKey")}`)(
+		`return ${cutFunction(readSrc("js/gameplay/replay/index.js"), "handleReplayKey")}`)(
 		{ activeElement: focusedInBar ? stepKey : row }, require("../../src/js/gameplay/replay/keys.js").replayKeyAction, (e) => e.key,
 		{ menuOpen: false }, moveListPanel, bar, () => "idle", () => 3, new Array(10), (to) => { went = to; });
 	handle({ key, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() { }, stopPropagation() { } });
@@ -225,11 +178,9 @@ test("a focused step key in the docked bar still steps: Left & Right step, Home 
 
 test("the move list's own keys leave a focused step key in the docked bar alone", () => {
 	const acted = [];
-	const handle = new Function("rowList", "toggleBtn", "typedIn", "inMenu", "MOVE_KEYS", "arrowKey", "itemForKey", "saveCollapsed", "document", "peekSheet",
-		`return ${cutFrom("js/gameplay/movelist/index.js", "handlePanelKey")}`)(
-		{ hidden: false, children: [], contains: () => false }, { focus: () => acted.push("toggle focus") }, () => false, false,
-		["ArrowUp", "ArrowDown", "Home", "End"], (e) => e.key, () => ({ focus: () => acted.push("row focus") }), () => acted.push("collapsed"),
-		{ activeElement: null }, () => ({ isActive: () => false }));
+	const handle = panelKey(acted, {
+		rowList: { hidden: false, children: [], contains: () => false }, itemForKey: () => ({ focus: () => acted.push("row focus") }), saveCollapsed: () => acted.push("collapsed"),
+	});
 	for (const key of ["Home", "End", "ArrowUp", "Escape"]) {
 		const e = { key, target: { closest: (selector) => (selector === "#replayBar" ? {} : null) }, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false,
 			preventDefault() { acted.push("prevented"); }, stopPropagation() { acted.push("stopped"); } };

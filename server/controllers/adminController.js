@@ -12,9 +12,9 @@
 
 const config = require("../config");
 const { readSessionUser } = require("../middleware/auth.js");
-const { sendPage } = require("./pageController.js");
+const { sendPage, toSignIn } = require("./pageController.js");
 const { retrieveReports } = require("../dataClient.js");
-const { userPlayerId, reply } = require("./chess/index.js");
+const { userPlayerId, reply, refusal } = require("./answers.js");
 
 
 /**
@@ -37,7 +37,7 @@ function isAdmin(user) {
 async function getReports(req, res) {
 	if (!isAdmin(req.user)) { return res.status(403).json({ status: 403, message: "Not allowed" }); }
 	const response = await retrieveReports();
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 	return res.json({
 		status: 200,
 		reports: response.reports.map(({ report_id, created_at, reason, note, game_id, reporter, reported, reported_color, message_at, messages }) => ({
@@ -55,7 +55,7 @@ async function getReports(req, res) {
  */
 function reportsPage(req, res) {
 	const user = readSessionUser(req);
-	if (!user) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/reports")}`); }
+	if (!user) { return toSignIn(res, "/reports"); }
 	if (!isAdmin(user)) { return res.redirect("/"); }
 	return sendPage(res, "reports.html");
 }

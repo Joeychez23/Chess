@@ -5,8 +5,10 @@ const { boardHover, leftBoard, setAutoLean, setLeanCamera, retryLean, leanSpot, 
 const calls = [];
 let dragging = false; // camera.lean.js'S back() ANSWERS false WHILE A PIECE IS DRAGGED
 setLeanCamera({ lean: () => calls.push("lean"), back: () => (dragging ? false : calls.push("back")) });
-const fresh = function (t) {
+// autoLean: THE OPTION A TEST STARTS FROM (LEFT AS IT IS WHEN NOT GIVEN). TURNING IT OFF CAN ASK FOR A WAY BACK, SO calls IS EMPTIED AFTER
+const fresh = function (t, { autoLean } = {}) {
 	t.mock.timers.enable({ apis: ["setTimeout"] });
+	if (autoLean !== undefined) { setAutoLean(autoLean); }
 	calls.length = 0;
 };
 
@@ -32,7 +34,7 @@ test("on: leans as the pointer goes onto the board, back about 0.4 s after it le
 });
 
 test("on: back on the board inside the wait keeps the lean", (t) => {
-	fresh(t);
+	fresh(t, { autoLean: true });
 	boardHover(true);
 	boardHover(false);
 	t.mock.timers.tick(LEAN_BACK_MS - 50);
@@ -42,7 +44,7 @@ test("on: back on the board inside the wait keeps the lean", (t) => {
 });
 
 test("turned off: goes back at once, a waiting way back is dropped, later hovers do nothing", (t) => {
-	fresh(t);
+	fresh(t, { autoLean: true });
 	boardHover(true);
 	boardHover(false);
 	setAutoLean(false);

@@ -6,13 +6,13 @@
 
 const statuses = require("../../statuses.js");
 const { pieceById, sqIndex, sqName } = require("../../board.js");
-const { CASTLING_LOST } = require("../../movegen.js");
+const { KING, dropCastling } = require("../../movegen.js");
 const { legalMoves, hooksFor } = require("../../rules.js");
-const { capture } = require("../../ctx.js");
+const { afterCapture } = require("../../ctx.js");
 const { kingFree } = require("../../hand.js");
 
 const KEY = "last-stand";
-const RAYS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const RAYS = KING; // A QUEEN'S RAYS IN THE KING'S STEP ORDER (NOT movegen's QUEEN ORDER: THE OFFERED TARGETS KEEP THEIR ORDER)
 
 /**
  * @description Queen moves of the king with this id on board, stopping at the first piece (a capture when it is an enemy, never a king).
@@ -59,14 +59,11 @@ module.exports = {
 		const from = sqIndex(mv.from), to = sqIndex(mv.to), victim = b.sq[to];
 		b.sq[to] = b.sq[from];
 		b.sq[from] = null;
-		for (const i of [from, to]) for (const ch of CASTLING_LOST[i] || "") b.castling = b.castling.replace(ch, "");
-		b.castling = b.castling || "-";
-		ctx.held = []; // EVENTS NOW, TRIGGERS ONCE THE MOVE IS WHOLE (AS IN turn/index.js resolveMove)
-		ctx.emit({ type: "move", player, card: null, piece: mv.piece, from: mv.from, to: mv.to });
-		if (victim) capture(ctx, player, victim, mv.piece, mv.to);
-		const held = ctx.held;
-		ctx.held = null;
-		for (const e of held) ctx.trigger(e);
+		b.castling = dropCastling(b.castling, [from, to]);
+		ctx.batch(() => { // EVENTS NOW, TRIGGERS ONCE THE MOVE IS WHOLE
+			ctx.emit({ type: "move", player, card: null, piece: mv.piece, from: mv.from, to: mv.to });
+			if (victim) afterCapture(ctx, player, victim, mv.piece, mv.to);
+		});
 		ctx.giveStatus(mv.piece, "frozen", 2);
 	},
 };

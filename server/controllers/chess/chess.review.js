@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { analyzePosition } = require("../../utils/ai.js");
+const { analyzePosition, logEngineFailure } = require("../../utils/ai.js");
 const { startParams } = require("../../utils/plainItems.js");
 const { gamePositions, MAX_REVIEW_PLIES } = require("../../utils/review.js");
 const { createReviewQueue } = require("../../utils/reviewQueue.js");
@@ -19,7 +19,7 @@ const chessGuards = require("./chess.guards.js");
 
 const reviewQueue = createReviewQueue({
 	analyze: (fen) => analyzePosition(fen).catch(function (err) {
-		console.log(`STOCKFISH FAILED, NO REVIEW: ${err.message}`); // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), THE QUEUE TRIES THE POSITION ONCE MORE
+		logEngineFailure("NO REVIEW", err); // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), THE QUEUE TRIES THE POSITION ONCE MORE
 		throw err;
 	}),
 	save: saveReview,

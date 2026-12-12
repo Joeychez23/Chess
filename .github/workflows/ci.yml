@@ -89,7 +89,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm run lint # RULES ARE WARNINGS FOR NOW (.oxlintrc.json), ONLY ERRORS FAIL THE JOB
+      - run: npm run lint # FIVE RULES WARN (eqeqeq, no-var, prefer-const, no-unused-vars, no-empty), THE REST ARE ERRORS (.oxlintrc.json); ONLY ERRORS FAIL THE JOB
 
   audit:
     name: npm audit (${{ matrix.package }})

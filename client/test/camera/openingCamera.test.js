@@ -1,30 +1,23 @@
-// TASK 23 S2: A CHESS CARDS GAME'S OPENING CAMERA (three/camera/openingCamera.js): THE WHOLE HAND IN VIEW, THE BOTTOM OF THE SCREEN ON THE DESK AT z 26.6, THE BOARD CLEAR OF THE LIFTED CARD'S PREVIEW
-// (board3D.css .cardPreview). THEN camera/'S WIRING ON A STUBBED BOARD: A RESOLVE HOOK SWAPS ITS index.js, pointer/index.js, room.js, monitor.js & autoLean.js FOR test/helpers/cameraStub.mjs
+// A CHESS CARDS GAME'S OPENING CAMERA (three/camera/openingCamera.js): THE WHOLE HAND IN VIEW, THE BOTTOM OF THE SCREEN ON THE DESK AT z 26.6, THE BOARD CLEAR OF THE LIFTED CARD'S PREVIEW
+// (board3D.css .cardPreview). THEN camera/'S WIRING ON A STUBBED BOARD (helpers/cameraStubHook.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
 global.getComputedStyle = () => ({ paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" });
-const STUB = path.join(__dirname, "../helpers/cameraStub.mjs");
-const SWAPPED = new Set(["../index.js", "../pointer/index.js", "../room/room.js", "../monitor/monitor.js", "./autoLean.js"]);
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean|wheelZoom)\.js$/.test(context.parentURL) && SWAPPED.has(specifier)
-		? { url: pathToFileURL(STUB).href, shortCircuit: true } : next(specifier, context)),
-});
+const { installCameraStubs } = require("../helpers/cameraStubHook.js");
+const board = installCameraStubs();
 const THREE = require("../../../node_modules/three/build/three.module.js");
 const { openingCamera, OPENING_TILT } = require("../../src/js/gameplay/three/camera/openingCamera.js");
 const { tableSpots } = require("../../src/js/gameplay/three/cardTable/tableLayout.js");
 const { CARD_SIZE } = require("../../src/js/gameplay/three/cardLayout.js");
 const { BOARD_SIZE, PIECE_TOP, DESK_Y, FOV, SMALL_FOV, FIT_NDC, MAX_DISTANCE } = require("../../src/js/gameplay/three/constants.js");
 const camera = require("../../src/js/gameplay/three/camera/index.js");
-const board = require(STUB);
+const { installDocument, template, plaqueCorners } = require("../helpers/cardTableHarness.js");
 
 const BOTTOM_Z = 21.6, TOLERANCE = 0.05; // ON THE LEATHER EDGE, JUST PAST THE GREEN (THE USER'S PICKED VIEW, 2026-11-25; WAS 26.6)
-const DESK_EDGE = 32, CEILING = 96, SOUTH_WALL = 115 - 2.6; // RULINGS T23-8 & T23-10. _dep/generator/build_library.py: DESK y0 -32 -> z 32, CEIL 96, ROOM y0 -115 -> z 115 LESS ITS WAINSCOT RAIL (2.6)
-// pinned: THE BOTTOM ON THE DESK AT BOTTOM_Z (null: EITHER, BY FOV: A WIDE WINDOW AT FOV 45 HOLDS THE HAND CLOSER THAN THE PIN SINCE THE USER'S PICKED VIEW). NOT AT A PORTRAIT WINDOW: THERE THE PIN WOULD LOOK FAR PAST THE BOARD (RULING T23-5), SO THE CAMERA COMES AS CLOSE AS THE HAND, THE DESK'S EDGE & THE ROOM LET IT (T23-7)
+const DESK_EDGE = 32, CEILING = 96, SOUTH_WALL = 115 - 2.6; // _dep/generator/build_library.py: DESK y0 -32 -> z 32, CEIL 96, ROOM y0 -115 -> z 115 LESS ITS WAINSCOT RAIL (2.6)
+// pinned: THE BOTTOM ON THE DESK AT BOTTOM_Z (null: EITHER, BY FOV: A WIDE WINDOW AT FOV 45 HOLDS THE HAND CLOSER THAN THE PIN SINCE THE USER'S PICKED VIEW). NOT AT A PORTRAIT WINDOW: THERE THE PIN WOULD LOOK FAR PAST THE BOARD, SO THE CAMERA COMES AS CLOSE AS THE HAND, THE DESK'S EDGE & THE ROOM LET IT
 const SIZES = [["desktop 16:10", 1440, 900, null], ["desktop 16:9", 1600, 900, null], ["narrow 4:3", 1024, 768, null], ["portrait 700x1000", 700, 1000, false], ["portrait 650x1000", 650, 1000, false]]; // FINE-POINTER WINDOWS (renderer can3D)
 const FOVS = [FOV, SMALL_FOV]; // SMALL_FOV: A SMALL SCREEN'S (camera/index.js resize), FOR WHEN PHONES GET 3D
 const fitsRoom = (spot) => spot.position.y < CEILING && Math.abs(spot.position.z) < SOUTH_WALL; // THE ROOM TURNS WITH THE PLAYER'S SIDE: BLACK'S SOUTH WALL IS AT z -115
@@ -59,7 +52,7 @@ function bottomZ(c) { // WHERE THE MIDDLE OF THE SCREEN'S BOTTOM EDGE MEETS THE 
 // EVERY CARD OF BOTH HANDS, THE BOARD IN VIEW & CLEAR OF THE PREVIEW, THE CAMERA IN THE ROOM & THE BOTTOM NO FURTHER OUT THAN THE DESK'S EDGE. WHAT ELSE THE TESTS NEED
 function checkSpot(spot, w, h, fov, angle) {
 	assert.ok(spot, "a spot");
-	assert.ok(fitsRoom(spot), `the camera at y ${spot.position.y.toFixed(1)}, z ${spot.position.z.toFixed(1)}: inside the room (T23-10)`);
+	assert.ok(fitsRoom(spot), `the camera at y ${spot.position.y.toFixed(1)}, z ${spot.position.z.toFixed(1)}: inside the room`);
 	const c = lens(spot, w, h, fov);
 	let widest = 0, tallest = 0;
 	for (const underdog of [false, true]) {
@@ -76,20 +69,20 @@ function checkSpot(spot, w, h, fov, angle) {
 	const left = Math.min(...pts.map((q) => q.x)), low = Math.min(...pts.map((q) => q.y)), high = Math.max(...pts.map((q) => q.y));
 	assert.ok(left >= right - 1e-6 || low > band || high < -band, `the board (left ${left.toFixed(3)}) clear of the preview (right ${right.toFixed(3)})`);
 	const bottom = angle ? -bottomZ(c) : bottomZ(c);
-	assert.ok(bottom <= DESK_EDGE + TOLERANCE, `the bottom at z ${bottom.toFixed(2)}: no further out than the desk's edge (T23-8)`);
+	assert.ok(bottom <= DESK_EDGE + TOLERANCE, `the bottom at z ${bottom.toFixed(2)}: no further out than the desk's edge`);
 	return { widest, tallest, bottom, tz: angle ? -spot.target.z : spot.target.z, left, right, high, band };
 }
 
 for (const fov of FOVS) {
 	for (const [name, w, h, pinned] of SIZES) {
 		for (const angle of [0, Math.PI]) {
-			const pin = pinned === null ? fov === SMALL_FOV : pinned; // T25-M3: THE DESKTOP & NARROW ROWS ARE PINNED AT FOV 30 & NOT AT FOV 45 (THE HAND IS HELD CLOSER), EACH BRANCH NOW REQUIRED
+			const pin = pinned === null ? fov === SMALL_FOV : pinned; // THE DESKTOP & NARROW ROWS ARE PINNED AT FOV 30 & NOT AT FOV 45 (THE HAND IS HELD CLOSER), EACH BRANCH NOW REQUIRED
 			const where = pinned === null ? "pinned where the hand allows, else the camera as close as it can come" : pinned ? `the bottom on the desk at z ${BOTTOM_Z} ± ${TOLERANCE}` : "the camera as close as the hand, the desk's edge & the room allow";
 			test(`opening camera, fov ${fov}, ${name}, ${angle ? "black" : "white"}: every card of a 10 & a 12 card hand in view, ${where}, the board in view & clear of the preview`, () => {
 				const spot = openingCamera({ fov, width: w, height: h, angle });
-				const { widest, tallest, bottom } = checkSpot(spot, w, h, fov, angle); // AT FOV 30 THESE TWO PORTRAIT SIZES TAKE A SHALLOWER TILT (T23-11): 40 DEGREES WOULD NEED A CAMERA PAST THE CEILING
+				const { widest, tallest, bottom } = checkSpot(spot, w, h, fov, angle); // AT FOV 30 THESE TWO PORTRAIT SIZES TAKE A SHALLOWER TILT: 40 DEGREES WOULD NEED A CAMERA PAST THE CEILING
 				if (pin) { assert.ok(Math.abs(bottom - BOTTOM_Z) <= TOLERANCE, `bottom at ${bottom}`); assert.equal(spot.tilt, OPENING_TILT, "at OPENING_TILT"); return; }
-				// RULING T23-7: THE PIN DROPPED, THE CAMERA AS CLOSE AS IT CAN COME: THE HAND'S OUTER CORNER AT THE FIT'S SIDE, ITS NEAR EDGE AT THE FIT'S BOTTOM OR THE VIEW'S BOTTOM AT THE DESK'S EDGE (ANY CLOSER BREAKS ONE)
+				// THE PIN DROPPED, THE CAMERA AS CLOSE AS IT CAN COME: THE HAND'S OUTER CORNER AT THE FIT'S SIDE, ITS NEAR EDGE AT THE FIT'S BOTTOM OR THE VIEW'S BOTTOM AT THE DESK'S EDGE (ANY CLOSER BREAKS ONE)
 				assert.ok(widest >= FIT_NDC - 0.01 || tallest >= FIT_NDC - 0.01 || bottom >= DESK_EDGE - 0.1, `the hand's outer corner at ${widest.toFixed(3)}, its near edge at ${tallest.toFixed(3)}, the bottom at ${bottom.toFixed(2)}: the camera could come closer`);
 				assert.ok(Math.abs(bottom - BOTTOM_Z) > TOLERANCE, "the pin let go");
 			});
@@ -97,7 +90,7 @@ for (const fov of FOVS) {
 	}
 }
 
-// RULING T23-11 (WITH T23-7, T23-8 & T23-10): WHERE NO CAMERA INSIDE THE ROOM HOLDS THE HAND AT 40 DEGREES, THE FIRST SHALLOWER TILT THAT DOES, IN 1 DEGREE STEPS: EVERY STEEPER ONE FROM 40 GIVES
+// WHERE NO CAMERA INSIDE THE ROOM HOLDS THE HAND AT 40 DEGREES, THE FIRST SHALLOWER TILT THAT DOES, IN 1 DEGREE STEPS: EVERY STEEPER ONE FROM 40 GIVES
 // null. AT IT THE BIGGEST BOARD: THE CAMERA AS CLOSE AS THE HAND LETS IT (ITS OUTER CORNER AT FIT_NDC), THE TARGET PAST THE BOARD AS FAR AS THAT NEEDS
 const DEG = Math.PI / 180;
 test("390x844, 520x1000 & 540x1000 at fov 45 open at the first tilt past 40 degrees that holds the whole hand inside the room, the bottom inside the desk, the camera as close as it can come", () => {
@@ -113,8 +106,8 @@ test("390x844, 520x1000 & 540x1000 at fov 45 open at the first tilt past 40 degr
 	}
 });
 
-// RULING T23-12: WHERE NO TILT FROM 40 TO MAX_TILT HOLDS THE HAND INSIDE THE ROOM (ASPECT ABOUT 0.41 OR NARROWER AT FOV 45, ABOUT 0.63 AT FOV 30): null, & camera/index.js KEEPS THE LIBRARY'S VIEW (BELOW).
-// AT THE OPENING TILT ITSELF THE ROOM STILL CAPS THE CAMERA (T23-10): THE NARROW PORTRAIT SIZES GIVE null THERE, NOT A CAMERA PAST THE CEILING OR THE SOUTH WALL
+// WHERE NO TILT FROM 40 TO MAX_TILT HOLDS THE HAND INSIDE THE ROOM (ASPECT ABOUT 0.41 OR NARROWER AT FOV 45, ABOUT 0.63 AT FOV 30): null, & camera/index.js KEEPS THE LIBRARY'S VIEW (BELOW).
+// AT THE OPENING TILT ITSELF THE ROOM STILL CAPS THE CAMERA: THE NARROW PORTRAIT SIZES GIVE null THERE, NOT A CAMERA PAST THE CEILING OR THE SOUTH WALL
 test("300x1000, 250x1000 & 150x1000 at both fovs & 390x844 & 540x1000 at fov 30 give null; at 40 degrees 540, 520 & 390 wide give null at both fovs", () => {
 	for (const fov of FOVS) {
 		for (const [w, h] of [[300, 1000], [250, 1000], [150, 1000]]) { assert.equal(openingCamera({ fov, width: w, height: h }), null, `${w}x${h} fov ${fov}`); }
@@ -123,7 +116,7 @@ test("300x1000, 250x1000 & 150x1000 at both fovs & 390x844 & 540x1000 at fov 30 
 	for (const [w, h] of [[390, 844], [540, 1000]]) { assert.equal(openingCamera({ fov: SMALL_FOV, width: w, height: h }), null, `${w}x${h} fov ${SMALL_FOV}`); }
 });
 
-// I1, T23-8 & T23-10 OVER A FUZZ: NO THROW; A SPOT HOLDS THE WHOLE HAND & THE BOARD, INSIDE THE ROOM, THE BOTTOM INSIDE THE DESK; null ONLY ON A PORTRAIT WINDOW
+// OVER A FUZZ: NO THROW; A SPOT HOLDS THE WHOLE HAND & THE BOARD, INSIDE THE ROOM, THE BOTTOM INSIDE THE DESK; null ONLY ON A PORTRAIT WINDOW
 test("opening camera: every size from a fuzz either fits the whole hand, the camera in the room & the bottom inside the desk's edge, or is null (portrait only)", () => {
 	let seed = 7;
 	const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -131,7 +124,7 @@ test("opening camera: every size from a fuzz either fits the whole hand, the cam
 		const fov = FOVS[i % 2], w = Math.round(100 + rand() * 2500), h = Math.round(300 + rand() * 1400), angle = i % 4 < 2 ? 0 : Math.PI, spot = openingCamera({ fov, width: w, height: h, angle });
 		if (!spot) { assert.ok(w / h < 1, `${w}x${h} fov ${fov}: null on a landscape window`); continue; }
 		checkSpot(spot, w, h, fov, angle);
-		if (spot.tilt !== OPENING_TILT) { assert.equal(openingCamera({ fov, width: w, height: h, angle, tilt: spot.tilt - DEG }), null, `${w}x${h} fov ${fov}: a degree steeper fits too (T23-11)`); }
+		if (spot.tilt !== OPENING_TILT) { assert.equal(openingCamera({ fov, width: w, height: h, angle, tilt: spot.tilt - DEG }), null, `${w}x${h} fov ${fov}: a degree steeper fits too`); }
 	}
 });
 
@@ -173,7 +166,7 @@ test("a game without cards opens exactly where it did: the library's view, the s
 });
 
 test("a Chess Cards game opens at openingCamera for its size, its limits let the camera stay there, & a framed deal's end restores them", () => {
-	for (const [w, h] of [...SIZES.map(([, w, h]) => [w, h]), [390, 844], [540, 1000]]) { // THE LAST TWO AT A SHALLOWER TILT (T23-11)
+	for (const [w, h] of [...SIZES.map(([, w, h]) => [w, h]), [390, 844], [540, 1000]]) { // THE LAST TWO AT A SHALLOWER TILT
 		const v = mounted(w, h, true), spot = openingCamera({ fov: FOV, width: w, height: h, angle: 0 });
 		assert.deepEqual(at(v.camera.position), at(spot.position));
 		assert.deepEqual(at(v.controls.target), at(spot.target));
@@ -240,11 +233,11 @@ test("the card state arriving on a mounted board opens the hand's view only when
 	assert.deepEqual(at(v.controls.target), at(spot.target));
 });
 
-// FINAL RE-REVIEW 1, N1: A WINDOW DRAG FROM NARROW TO WIDE. camera/index.js's SETTLE (resize(true), CARD_SETTLE_MS AFTER THE LAST EVENT) SETS THE WIDE SIZE'S LIMITS & THE CONTROLS PULL THE CAMERA IN
+// A WINDOW DRAG FROM NARROW TO WIDE. camera/index.js's SETTLE (applySize(true), CARD_SETTLE_MS AFTER THE LAST EVENT) SETS THE WIDE SIZE'S LIMITS & THE CONTROLS PULL THE CAMERA IN
 // (AS OrbitControls' update, three 0.187: THE OFFSET'S TILT & DISTANCE CLAMPED, THE TARGET WITHIN maxTargetRadius). THE PLAQUES ARE LAID AGAIN ONLY ONCE IT HAS: ON SCREEN, OR NONE UP (THE 2D BUTTONS)
 test("a narrow-to-wide resize lays the plaques again after the settle moves the camera: on screen, or none up", async (t) => {
 	t.mock.method(console, "warn", () => {});
-	global.document = { createElement: (tag) => (tag === "canvas" ? { width: 0, height: 0, getContext: () => new Proxy({}, { get: (o, k) => (k === "measureText" ? (x) => ({ width: String(x).length }) : k in o ? o[k] : () => {}), set: (o, k, val) => { o[k] = val; return true; } }) } : { setAttribute() {}, remove() {}, textContent: "" }), body: { append() {} } }; // AS helpers/cardButtons.js's
+	installDocument();
 	const { createCardTable, deskInView } = require("../../src/js/gameplay/three/cardTable/index.js");
 	const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
 	const { plaqueAnchor } = require("../../src/js/gameplay/three/cardTable/tableLayout.js");
@@ -257,7 +250,6 @@ test("a narrow-to-wide resize lays the plaques again after the settle moves the 
 	const duel = game({ duel: { round: 1, player: "w", piece: "w12", card: "all-or-nothing", step: "decide", hands: { w: [{ r: 9, s: "h" }, { r: 4, s: "d" }, null], b: [{ r: 3, s: "c" }, null, null] }, picked: { w: [0], b: [0] }, spades: null } });
 	const PROMPTS = [["duel", duel, { duel: true }, { pick: [{ type: "duel", stop: true }, { type: "duel", stop: false }], choosing: true }], ["passive", game(), { card: "p1" }, { pick: [{ type: "passive" }, { type: "discard", cards: ["p1"] }] }],
 		["active", game(), { card: "a1" }, { pick: [{ type: "discard", cards: ["a1"] }] }], ["pair", game(), { card: "m0" }, { pick: [{ type: "discard", cards: ["m0", "m1"] }, { type: "discard", cards: ["m0"] }] }]];
-	const template = () => { const g = new THREE.Group(); const face = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardFace" })); face.position.y = 0.03; g.add(face, new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardBack" }))); return g; };
 	let upBefore = 0, moved = 0;
 	for (const [[w0, h0], [w1, h1]] of [[[540, 1000], [1440, 900]], [[600, 1100], [1600, 900]], [[700, 1000], [1920, 1080]], [[650, 1250], [2200, 800]]]) {
 		for (const [what, v, at, ask] of PROMPTS) {
@@ -285,10 +277,7 @@ test("a narrow-to-wide resize lays the plaques again after the settle moves the 
 			assert.ok(relays > 0, `${where}: laid again`);
 			room.updateMatrixWorld(true);
 			for (const m of room.children.filter((o) => o.userData.button !== undefined)) {
-				m.geometry.computeBoundingBox();
-				const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); // THE PLAQUE, BEVEL INCLUDED (NOT ITS HIDDEN FOCUS FRAME: REVIEW N4)
-				for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-					const q = new THREE.Vector3(x, y, z).project(cam);
+				for (const q of plaqueCorners(m, cam)) {
 					assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
 				}
 			}
@@ -299,12 +288,12 @@ test("a narrow-to-wide resize lays the plaques again after the settle moves the 
 	assert.ok(upBefore >= 4 && moved >= 8, `plaques up before ${upBefore}, camera moved by the settle ${moved}`);
 });
 
-// FINAL RE-REVIEW 2, R2-1 (CALL T23-30): FLIP BOARD WITH A SQUARE-ANCHORED PROMPT UP. flow.js LAYS IT ON THE NEW SIDE AS THE TURN BEGINS (renderer drawBoard: setSide, THEN tableUp),
+// FLIP BOARD WITH A SQUARE-ANCHORED PROMPT UP. flow.js LAYS IT ON THE NEW SIDE AS THE TURN BEGINS (renderer drawBoard: setSide, THEN tableUp),
 // AGAINST THE CAMERA BEFORE THE TURN. FROM AN ORBITED CAMERA THE TURN LANDS ELSEWHERE, SO THE PLAQUES ARE LAID AGAIN ONCE IT LANDS (stepCamera'S END, OR landTurn): ON SCREEN, OR NONE UP & THE 2D BUTTONS SHOWN.
-// THE CASES ARE THE REVIEW'S fuzz3.cjs FAILURES, EACH ALSO FLIPPED STRAIGHT
+// THE CASES ARE A FUZZ'S FAILURES, EACH ALSO FLIPPED STRAIGHT
 test("a Flip Board turn from an orbited camera lays the plaques again where it lands: on screen, or none up & the 2D buttons shown; a straight flip keeps them", (t) => {
 	t.mock.method(console, "warn", () => {});
-	global.document = { createElement: (tag) => (tag === "canvas" ? { width: 0, height: 0, getContext: () => new Proxy({}, { get: (o, k) => (k === "measureText" ? (x) => ({ width: String(x).length }) : k in o ? o[k] : () => {}), set: (o, k, val) => { o[k] = val; return true; } }) } : { setAttribute() {}, remove() {}, textContent: "" }), body: { append() {} } }; // AS helpers/cardButtons.js's
+	installDocument();
 	const { createCardTable, deskInView } = require("../../src/js/gameplay/three/cardTable/index.js");
 	const { createAnimations } = require("../../src/js/gameplay/three/animations.js");
 	const { plaqueAnchor } = require("../../src/js/gameplay/three/cardTable/tableLayout.js");
@@ -317,7 +306,6 @@ test("a Flip Board turn from an orbited camera lays the plaques again where it l
 			b: { king: true, hand: { count: 9, shown: [] }, spot: [], pile: { n: 0, top: null }, kept: null } } };
 	const prompt = (kind, sq) => (kind === "skull" ? [{ square: sq }, { skull: { type: "move", card: "king", from: sq, to: sq } }]
 		: [S.plaquePrompt({ pick: [{ type: "move", card: "m0", from: sq, to: "e4" }, { type: "move", card: null, from: sq, to: "e4" }], hidden: true }), { pick: [{ type: "move", card: "m0", from: sq, to: "e4" }, { type: "move", card: null, from: sq, to: "e4" }] }]);
-	const template = () => { const g = new THREE.Group(); const face = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardFace" })); face.position.y = 0.03; g.add(face, new THREE.Mesh(new THREE.PlaneGeometry(4.3, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ name: "cardBack" }))); return g; };
 	const CASES = [["skull", "d2", 2577, 863, "b", 60], ["skull", "c5", 2592, 694, "b", 60], ["fog", "a6", 1955, 733, "w", -45], ["skull", "c2", 604, 1226, "b", 60], ["skull", "f7", 1831, 711, "w", 60], ["fog", "f7", 445, 1165, "b", 30], ["fog", "c4", 3093, 818, "b", 60], ["skull", "f1", 376, 1223, "w", -30]];
 	let straightUp = 0;
 	for (const [kind, sq, w, h, from, deg] of CASES) {
@@ -329,8 +317,7 @@ test("a Flip Board turn from an orbited camera lays the plaques again where it l
 				s.side = from;
 				const table = createCardTable({ template: template(), room, animations: createAnimations(() => {}), requestRender() {}, inView: () => deskInView(cam, room), camera: cam });
 				s.table = table;
-				s.cardSpotFor = table;
-				camera.resize(true);
+				camera.resize(); // A NEW TABLE (s.cardSpotFor IS THE MOUNT'S): ITS OPENING SPOT IS SOLVED AT ONCE, AS openCardCamera's resize() DOES
 				camera.placeCamera(from === "b" ? Math.PI : 0);
 				camera.setRoomSide(from);
 				cam.position.sub(s.controls.target).applyAxisAngle(UP, az * Math.PI / 180).add(s.controls.target); // ORBITED ABOUT ITS TARGET
@@ -349,10 +336,7 @@ test("a Flip Board turn from an orbited camera lays the plaques again where it l
 				assert.equal(shown2D, up.length === 0, `${where}: the 2D buttons show exactly when no plaque is up (${up.length} up)`);
 				room.updateMatrixWorld(true);
 				for (const m of up) {
-					m.geometry.computeBoundingBox();
-					const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
-					for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-						const q = new THREE.Vector3(x, y, z).project(cam);
+					for (const q of plaqueCorners(m, cam)) {
 						assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
 					}
 				}

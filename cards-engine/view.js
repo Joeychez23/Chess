@@ -10,12 +10,14 @@
 
 const rng = require("./rng.js");
 const board = require("./board.js");
+const { other } = board;
 const hand = require("./hand.js");
 const { inCheck } = require("./rules.js");
 const { makeCtx } = require("./ctx.js");
-const { CARDS, baseKey } = require("./cards/index.js");
+const { CARDS, SECRET_FIELDS, baseKey } = require("./cards/index.js");
 const duel = require("./duel.js");
 const { isSight } = require("./cards/sight.js");
+const turn = require("./turn/index.js");
 
 /* ---------------------------------------------------------------- */
 // Global
@@ -29,10 +31,6 @@ const SQUARE_KEYS = ["square", "from", "to", "ep", "sq", "through"];
 
 // Under the opponent's Fog of War these are told as if the hidden pieces were not there, and refused on play
 const BLIND_CARDS = ["trapdoor", "swap", "all-or-nothing"];
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 function copy(value) {
 	return JSON.parse(JSON.stringify(value));
@@ -173,8 +171,7 @@ function playerView(state, player) {
 	// fog hides a piece: fromView needs it to play as the real game
 	for (const effect of view.effects) {
 		if (fog || effect.owner !== player) {
-			delete effect.card.denied;
-			delete effect.card.stopping;
+			for (const field of SECRET_FIELDS) delete effect.card[field];
 		}
 	}
 	if (!state.result) hideStatuses(view, state, player);
@@ -315,8 +312,7 @@ function eventAsSeen(telling, event, index) {
 	const card = event.card && typeof event.card === "object" ? event.card : null;
 	// As in the view: this bookkeeping names a fogged pawn
 	if (card) {
-		delete card.denied;
-		delete card.stopping;
+		for (const field of SECRET_FIELDS) delete card[field];
 	}
 	if (card && baseKey(card.key) === "mirage") {
 		// A curse-given names the giver, any other event the holder
@@ -463,8 +459,6 @@ function isBlindPlay(action, blind) {
  * ones only a veiled status makes legal
  */
 function tellable(state, player, fog, ids) {
-	// Lazy: turn/ loads the cards, which load this file's neighbours
-	const turn = require("./turn/index.js");
 	// Under the fog this holds every drop of the player's own placed cards: leaving out the one that gives check would
 	// tell where a hidden king stands
 	const all = turn.legalActions(state, player, fog);
@@ -533,8 +527,7 @@ function fromView(view, seed) {
 		state.players[color].seen = null;
 		// A view from before the field
 		state.players[color].lostTurns = state.players[color].lostTurns || 0;
-		// Lazy: index.js requires this file
-		if (state.players[color].kingSkulls === undefined) state.players[color].kingSkulls = require("./index.js").KING_SKULLS;
+		if (state.players[color].kingSkulls === undefined) state.players[color].kingSkulls = hand.KING_SKULLS;
 	}
 	// The duel's hidden cards and deck, dealt again from the seed
 	if (state.duel) duel.fill(ctx, state.duel);
@@ -597,4 +590,4 @@ function toFen(stateOrView) {
 	return board.toFen(stateOrView.board);
 }
 
-module.exports = { playerView, playerEvents, fromView, toFen, shownTo, playerLegal, fogged };
+module.exports = { playerView, playerEvents, fromView, toFen, shownTo, playerLegal, fogged, hiddenIds };

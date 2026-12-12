@@ -13,7 +13,7 @@ import {
 	PointsMaterial, DataTexture, RepeatWrapping, LinearFilter, Mesh, Points, Group
 } from "three";
 // The same soft round dot and point size as Warded's motes.
-import { dotTexture, pointSize } from "../warded/warded.js";
+import { dotTexture, pointSize, pieceTop, pieceHalf } from "../fxKit.js";
 // The frost and cold mist on the piece's square (opts.squareRoot).
 import * as frostGround from "./frostGround.js";
 
@@ -192,7 +192,7 @@ export function create(pieceMesh, opts) {
 	// where they sit. A new mesh comes with update(0).
 	function fit() {
 		const geo = opts.mesh.geometry, box = geo.boundingBox, pos = geo.attributes.position;
-		const top = box ? box.max.y : 1, half = box ? (box.max.x - box.min.x) / 2 : 0.35;
+		const top = pieceTop(box), half = pieceHalf(box);
 		crust.geometry = geo;
 		yLo = top * 0.2;
 		yHi = top * 0.55;

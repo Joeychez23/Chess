@@ -11,6 +11,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { premoveTargets } = require("./rules.js");
+const { squareToTile } = require("../utils/index.js"); // THE SCREEN COLUMN & ROW OF A BOARD SQUARE
 
 /**
  * @description What a piece let go on another square does while a premove may be queued
@@ -45,18 +46,14 @@ function premoveMoves(tile) {
 }
 
 /**
- * @description The screen squares the queued premove is drawn on, the same math as the hint (draw/index.js drawHint)
+ * @description The screen squares the queued premove is drawn on (flipped board: h1 is 0, 0)
  * @param  {[object]} premove [game.premove: { from, to } or null]
  * @param  {[string]} viewColor [the side at the bottom, "b" flips the board]
  * @return {[array]} [{ x: screen column, y: screen row }], from first
  */
 function premoveTiles(premove, viewColor) {
 	if (!premove) { return []; }
-	return [premove.from, premove.to].map((square) => {
-		const column = square.charCodeAt(0) - 97; // The a file is 0
-		const rank = Number(square[1]);
-		return viewColor === "b" ? { x: 7 - column, y: rank - 1 } : { x: column, y: 8 - rank }; // Flipped board: h1 is 0, 0
-	});
+	return [premove.from, premove.to].map((square) => squareToTile(square, viewColor));
 }
 
 /**

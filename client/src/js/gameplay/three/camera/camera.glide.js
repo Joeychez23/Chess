@@ -1,5 +1,6 @@
-// The camera's glide (a deal's or an opened pile's frame, Auto Lean's lean and its way back) and its near plane
-import { view, requestRender } from "../index.js";
+// The camera's glide (a deal's or an opened pile's frame, Auto Lean's lean and its way back), its near plane, and the
+// orbit controls' own glide
+import { view, requestRender } from "../three.mount.js";
 import { ZOOM_MS } from "../constants.js";
 
 // The promotion cards are out
@@ -57,4 +58,21 @@ export function setNear(near) {
 	if (view.camera.near === near) { return; }
 	view.camera.near = near;
 	view.camera.updateProjectionMatrix();
+}
+
+// A scripted camera move owns the camera: a monitor zoom, a Flip Board turn or Reset View glide, or a deal's or lean's
+// glide. Callers add their own terms (frame(), wheelZoom.js)
+export function scriptedMove() {
+	return view.zoom || view.cameraTurn || view.dealEase;
+}
+
+/**
+ * @description Drops the glide a drag let go left in the controls, so a scripted camera move (a flip, a reset, a zoom,
+ * placeCamera) isn't pushed off by it. No controls: nothing
+ */
+export function stopGlide() {
+	if (!view || !view.controls) { return; }
+	// shortcut: private OrbitControls fields (three 0.187), recheck on a three upgrade
+	view.controls._sphericalDelta.set(0, 0, 0);
+	view.controls._panOffset.set(0, 0, 0);
 }

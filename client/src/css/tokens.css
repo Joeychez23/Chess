@@ -1,0 +1,129 @@
+@import "./themes.css"; /* EACH THEME'S COLORS, OVER :root BELOW (html[data-theme] IS MORE SPECIFIC) */
+
+/* ---------------------------------------------------------------- */
+/* Colors & Fonts */
+/* ---------------------------------------------------------------- */
+
+/* ORTICA LINEAR (COLLLETTTIVO, SIL OPEN FONT LICENSE 1.1, fonts/ortica/OFL.txt): THE SITE'S ONE FACE, ONE REGULAR FILE FOR EVERY WEIGHT */
+@font-face {
+	font-family: "Ortica Linear";
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fonts/ortica/OrticaLinear-Regular.woff2") format("woff2");
+}
+
+@font-face { /* THE SAME FILE FOR NAMES & TITLES, SCALED DOWN SO THEIR WIDTH STAYS IN CHECK */
+	font-family: "Ortica Title";
+	font-weight: 100 900;
+	font-display: swap;
+	size-adjust: 85.7%;
+	src: url("../fonts/ortica/OrticaLinear-Regular.woff2") format("woff2");
+}
+
+html { /* NOTHING FAKED BOLD OR SLANTED: EVERY WEIGHT IS THE REGULAR */
+	font-synthesis: none;
+}
+
+:root {
+	--baize: #0c2a1f;        /* PAGE, THE TABLE'S GREEN */
+	--baize-2: #143f2f;      /* GREEN BOX */
+	--baize-3: #1a4d3a;      /* GREEN BOX HOVER */
+	--walnut: #23160e;       /* NAV & BROWN BOX, THE BOARD'S BORDER */
+	--walnut-2: #2f1e13;     /* NAV BUTTONS */
+	--walnut-3: #422b1b;     /* NAV BUTTON HOVER */
+	--maple: #ecd9b4;        /* TEXT & CREAM BOX, THE LIGHT SQUARES */
+	--maple-2: #f6ead2;      /* CREAM HOVER */
+	--muted: #a99a7c;        /* QUIET TEXT */
+	--gold: #c9a35a;         /* TRIM, LIKE THE PIECES' GOLD */
+	--line: rgba(236, 217, 180, 0.16); /* RULES & BORDERS */
+
+	--font-title: "Ortica Title", Georgia, serif; /* NAMES & TITLES: THE SAME FACE A LITTLE SMALLER, IT RUNS WIDE */
+	--font-label: "Ortica Linear", Georgia, serif;
+	--font-mono: "Ortica Linear", Georgia, serif; /* NUMBERS & MOVES: THE ONE FACE TOO */
+
+	--r: 3px;                /* THE ONE CORNER: SLABS, KEYS, WELLS */
+	--r-pic: 2px;            /* PICTURES: BOARD PICTURES & THUMBNAILS */
+
+	--menu-btn-top: 6px;     /* BOARD PAGES: WHERE THE MENU BUTTON SITS, TOP LEFT LIKE THE SITE BAR'S */
+	--menu-btn-left: 8px;
+	--menu-head: 56px;       /* THE OVERLAY'S TITLE ROW BESIDE THE X & ITS TABS: #moveList.inMenu (style.css) IS PINNED UNDER THEM */
+	--menu-tabs: 48px;
+}
+
+:root { /* THE WOOD RECIPES, ONE COPY EACH FOR EVERY PAGE (THE BOARD PAGES DON'T LOAD home.css). THEIR var()s RESOLVE HERE ON html, WHERE THE THEMES SET THEM */
+	--well-fill: rgba(0, 0, 0, 0.28); /* A WELL: A FIELD OR A CLOCK SUNK INTO THE SLAB */
+	--well-lip: inset 0 2px 0 rgba(0, 0, 0, 0.32);
+	--well-shadow: var(--well-lip), inset 0 0 0 1px var(--line);
+	--key-edge: inset 0 -3px 0 rgba(0, 0, 0, 0.45); /* A WALNUT KEY'S EDGE, 1PX WHEN PRESSED */
+	--key-edge-down: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+	--cream-edge: inset 0 -3px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple)), 0 2px 0 rgba(0, 0, 0, 0.4); /* THE CREAM KEY'S EDGE & DROP, 1PX & NO DROP WHEN PRESSED */
+	--cream-edge-down: inset 0 -1px 0 color-mix(in srgb, var(--walnut) 30%, var(--maple));
+	--quiet-ring: inset 0 0 0 1px color-mix(in srgb, var(--maple) 42%, transparent); /* THE QUIET KEY: A HAIRLINE, NO EDGE */
+	--caret: /* A DROPDOWN'S CARET: home.css'S 7PX GOLD CHEVRON (2PX STROKES, TURNED 45DEG) AS TWO 5PX HALVES */
+		linear-gradient(45deg, transparent calc(50% - 1px), var(--gold) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+		linear-gradient(-45deg, transparent calc(50% - 1px), var(--gold) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+}
+
+/* ---------------------------------------------------------------- */
+/* Scrollbar (Every Page & Panel) */
+/* ---------------------------------------------------------------- */
+
+@supports not selector(::-webkit-scrollbar) { /* FIREFOX. CHROME & SAFARI USE THE RULES BELOW, scrollbar-color WOULD TURN THEM OFF */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--gold) transparent;
+	}
+}
+
+::-webkit-scrollbar { /* A 5PX GOLD BAR, THE WIDTH OF A SLAB'S CORNER KEYS */
+	width: 5px;
+	height: 5px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background-color: transparent; /* SHOWS THE PAGE OR PANEL BEHIND IT */
+}
+
+body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TAKES IT FROM body, NOT html): THE SITE BAR & ITS RULE CARRY ON UNDER IT TO THE EDGE */
+	--bar: calc(env(safe-area-inset-top, 0px) + 56px);
+	background: linear-gradient(transparent var(--bar), var(--line) var(--bar) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+		linear-gradient(var(--walnut) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px));
+}
+
+::-webkit-scrollbar-thumb {
+	border-radius: 1px;
+	background-color: var(--gold);
+	background-clip: padding-box;
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar, /* A SLAB THAT SCROLLS: THE THUMB RIDES ITS STRINGING LINE (6-7PX IN), 4-9PX IN LIKE THE KEYS */
+.dropdownList::-webkit-scrollbar {
+	width: 9px;
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar-track,
+.dropdownList::-webkit-scrollbar-track {
+	margin-block: 11px; /* STOPS SHORT OF THE KEYS (4-9PX IN) & THE LINE'S CORNERS */
+}
+
+#moveList:not(.sheet)::-webkit-scrollbar-thumb,
+.dropdownList::-webkit-scrollbar-thumb {
+	border-right: 4px solid transparent;
+}
+
+@media (hover: hover) {
+	::-webkit-scrollbar-thumb:hover {
+		background-color: var(--maple);
+	}
+}
+
+.srOnly { /* HEARD BY A SCREEN READER, NOT SEEN ON EVERY PAGE (A REVIEWED MOVE'S LABEL, A MENU KEY'S STATE WORD, A PROFILE ROW'S RESULT) */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+

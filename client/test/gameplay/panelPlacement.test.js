@@ -2,30 +2,18 @@
  *  panelPlacement.test.js  --  chess frontend tests
  *	The side panel's room & head (gameplay/movelist/index.js): MIN_WIDTH is 260, under it the panel has no spot & goes into the
  *	menu (menu/tabs.js); leaving the menu after a resize places it again at the new width; showOpening mirrors into #panelOpening;
- *	setPanelTitle names the panel; boardBeside moves the board left from 1000px wide so the panel keeps its column on the right. The functions are cut from the file & run with stand-ins, like movelistInMenu.test.js
+ *	setPanelTitle names the panel; boardBeside moves the board left from 1000px wide so the panel keeps its column on the right. The functions are cut from the file & run with stand-ins (helpers/movelistRig.js).
+ *	The panel as the board menu's first tab: setInMenu shows a panel that had no room, & Escape on a move row reaches the menu while the panel is in it
  *
  */
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, cutFunction } = require("../helpers/source.js");
+const { MOVELIST, constant, loadMovelist, panelKey, pressEscape } = require("../helpers/movelistRig.js");
 
-const SOURCE = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/movelist/index.js"), "utf8");
-
-/** One function's text, from the file */
-function cut(name) {
-	const start = SOURCE.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
-	assert.notEqual(start, -1, `${name} is in movelist/index.js`);
-	return SOURCE.slice(start, SOURCE.indexOf("\n}", start) + 2).replace(/^export /, "");
-}
-
-/** A const's value, from the file */
-function constant(name) {
-	const match = SOURCE.match(new RegExp(`^const ${name} = (\\d+);`, "m"));
-	assert.ok(match, `${name} is in movelist/index.js`);
-	return Number(match[1]);
-}
+const SOURCE = readSrc(MOVELIST);
+const cut = (name) => cutFunction(SOURCE, name);
 
 const LEFT = 16; // #gameInfo's left edge
 const GAP = constant("GAP");
@@ -37,23 +25,15 @@ function boardEndFor(width, cw = 1000) {
 
 /** setInMenu, placeMoveList, panelOutOfRoom & the real findSpot sharing the file's state. No room below the board */
 function load(over = {}) {
-	const classes = new Set();
-	const panel = { hidden: false, style: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) } };
-	const scope = {
-		panel, game: { cw: 1000, ch: 600, evalBarShown: false, refresh: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false },
-		placedFor: null, placedWidth: null, sheet: false, inMenu: false, hiddenBeforeMenu: true, outOfRoom: false,
-		replayBarHeight: () => 0, document: { activeElement: null, body: { classList: { contains: () => false, add() { }, remove() { } } } }, chatInput: {}, scrollToNewest() { },
-		peekWanted: () => false, peekSheet: () => ({ setActive() { } }), // NO PEEK SHEET (peekSheet.test.js)
-		standInFor: null, leftPlaced: false, relayout() { }, innerWidth: 1280, innerHeight: 800, // A PAGE THAT ISN'T /puzzles OR /analysis: NO STAND-IN SHEET
+	const { scope, ...fns } = loadMovelist(["setInMenu", "placeMoveList", "panelOutOfRoom", "findSpot"], {
+		game: { cw: 1000, ch: 600, evalBarShown: false, refresh: false, yPieceOffset: 0, yBoardOff: 0, tileHeight: 60, widthGreater: true, portraitBoard: false },
 		gameInfo: { getBoundingClientRect: () => ({ left: LEFT, right: LEFT, top: 600 }) },
 		opponentDisplay: { hidden: true }, botDisplay: { hidden: true }, openingDisplay: { hidden: true },
 		barInsets: () => ({ top: 0, bottom: 0, safeBottom: 0 }), // NO BAR (3D, OR A PAGE WITHOUT ONE)
 		trayNudge: () => 0, EVAL_BAR_ROOM: 0, GAP, STATUS_HEIGHT: constant("STATUS_HEIGHT"), MIN_WIDTH: constant("MIN_WIDTH"), MIN_HEIGHT: constant("MIN_HEIGHT"),
 		...over,
-	};
-	const fns = new Function(...Object.keys(scope), `${cut("setInMenu")} ${cut("placeMoveList")} ${cut("panelOutOfRoom")} ${cut("findSpot")}
-		return { setInMenu, placeMoveList, panelOutOfRoom, findSpot };`)(...Object.values(scope));
-	return { ...fns, panel, game: scope.game };
+	});
+	return { ...fns, panel: scope.panel, game: scope.game };
 }
 
 test("MIN_WIDTH is 260", () => {
@@ -257,4 +237,84 @@ test("the eval bar is on the board's left: the side spot starts GAP past the boa
 
 test("a switch between 2D and 3D places the panel again: the bars come and go without the window changing size", () => {
 	assert.match(SOURCE, /document\.addEventListener\("boardview", function \(\) \{ placedFor = null; \}\);/);
+});
+
+/* ---------------------------------------------------------------- */
+// The panel in the menu: the side panel as the board menu's first tab (setInMenu & panelOutOfRoom), with a stand-in findSpot
+/* ---------------------------------------------------------------- */
+
+/** setInMenu, placeMoveList & panelOutOfRoom sharing the file's state on a 400 x 800 game. state.spot: what findSpot finds next */
+function loadInMenu() {
+	const state = { spot: { left: 16, top: 72, width: 200, maxHeight: 300, below: false }, finds: 0 };
+	const { scope, ...fns } = loadMovelist(["setInMenu", "placeMoveList", "panelOutOfRoom"], { findSpot: () => { state.finds++; return state.spot; } });
+	return { ...fns, panel: scope.panel, state, game: scope.game };
+}
+
+/** Escape on a move row with the panel in or out of the menu (peekSheet.test.js has it with the peek sheet). Records what it did */
+function escapeInMenu(inMenu) {
+	const acted = [];
+	const e = pressEscape(panelKey(acted, { inMenu }));
+	return { e, acted };
+}
+
+test("setInMenu shows a panel that had no room and puts it back hidden", () => {
+	const { setInMenu, panel } = loadInMenu();
+	panel.hidden = true;
+	setInMenu(true);
+	assert.equal(panel.hidden, false);
+	assert.ok(panel.classList.contains("inMenu"));
+	setInMenu(false);
+	assert.equal(panel.hidden, true);
+	assert.ok(!panel.classList.contains("inMenu"));
+});
+
+test("placing the panel is skipped while it is in the menu", () => {
+	const { setInMenu, placeMoveList, panel, state, game } = loadInMenu();
+	setInMenu(true);
+	game.cw = 500; // A NEW SIZE WOULD PLACE IT AGAIN
+	placeMoveList(0, 0, 300);
+	assert.equal(state.finds, 0);
+	assert.equal(panel.style.left, undefined);
+});
+
+test("leaving the menu clears the last placement so the next frame places it again", () => {
+	const { setInMenu, placeMoveList, placedFor, state, game } = loadInMenu();
+	placeMoveList(0, 0, 300);
+	placeMoveList(0, 0, 300);
+	assert.equal(state.finds, 1);
+	setInMenu(true);
+	setInMenu(false);
+	assert.equal(placedFor(), null);
+	assert.equal(game.refresh, true);
+	placeMoveList(0, 0, 300);
+	assert.equal(state.finds, 2);
+});
+
+test("panelOutOfRoom is true only after findSpot found no spot", () => {
+	const { placeMoveList, panelOutOfRoom, panel, state } = loadInMenu();
+	assert.equal(panelOutOfRoom(), false);
+	placeMoveList(0, 0, 300);
+	assert.equal(panelOutOfRoom(), false);
+	state.spot = null;
+	placeMoveList(0, 0, 200);
+	assert.equal(panelOutOfRoom(), true);
+	assert.equal(panel.hidden, true);
+	state.spot = { left: 16, top: 72, width: 200, maxHeight: 300, below: true };
+	placeMoveList(0, 0, 100);
+	assert.equal(panelOutOfRoom(), false);
+});
+
+test("the panel lines up with #gameInfo's left edge", () => {
+	const findSpot = cut("findSpot");
+	assert.match(findSpot, /const left = gameInfo\.getBoundingClientRect\(\)\.left;/);
+	assert.doesNotMatch(findSpot, /statusArea/);
+});
+
+test("Escape on a move row reaches the menu while the panel is in it, and collapses the rows beside the board", () => {
+	const inside = escapeInMenu(true);
+	assert.equal(inside.e.stopped, false); // nav.js's own Escape closes the menu & focuses its button
+	assert.deepEqual(inside.acted, []);
+	const beside = escapeInMenu(false);
+	assert.equal(beside.e.stopped, true);
+	assert.deepEqual(beside.acted, ["toggle focus", "collapsed true"]);
 });

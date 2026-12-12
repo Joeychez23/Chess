@@ -1,7 +1,8 @@
 // The brass plaque buttons on the table: lying inside the desk the camera shows (deskInView), wrapping when too wide, on screen in the opening & orbited views or not up at all, & resting on the baize or the desk, with real three.js in node, as cardTable-duel.test.js
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { THREE, deskInView, buttonLayout, plaqueAnchor, tableSpots, duelLayout, DUEL_STACK, BOARD_RECT, DESK_AVOID, HAND_Z, CARD_SIZE, CARD_Y, openingCamera, DESK_Y, S, fromFen, setup, plaques, cardRect, box, clear, LIST, laidBoxes, laidAt, handRows } = require("../helpers/cardButtons.js");
+const { THREE, deskInView, buttonLayout, plaqueAnchor, tableSpots, duelLayout, DUEL_STACK, BOARD_RECT, DESK_AVOID, HAND_Z, CARD_SIZE, CARD_Y, openingCamera, DESK_Y, S, fromFen, mountTable, plaques, cardRect, box, clear, LIST, laidBoxes, laidAt, handRows } = require("../helpers/cardButtons.js");
+const { plaqueCorners } = require("../helpers/cardTableHarness.js");
 
 // THE PLAQUES LIE INSIDE THE DESK THE CAMERA SHOWS (buttonLayout's within: cardTable.buttons.js deskInView), SHIFTED ALONG
 // & WRAPPED TO MORE ROWS WHEN TOO WIDE. THE END-TO-END CHECK CHAINS openingCamera -> deskInView -> plaqueAnchor -> buttonLayout WITH THE REAL LABELS (select.js promptButtons) & THE VIEW'S
@@ -93,7 +94,7 @@ test("in the opening view at desktop, 4:3 & narrow portrait sizes (FOV 45 & 30) 
 					const list = S.promptButtons(ask, v, CATALOG).map(({ id, label }) => ({ id, label })), avoid = [BOARD_RECT, ...DESK_AVOID, ...footprints(v)];
 					const where = `${what} @${w}x${h} fov ${fov}${black ? " black" : ""}`;
 					if (at.card && noRoom(within)) { // THE TABLE ITSELF, ITS CARDS SET: NO PLAQUES, & showButtons false KEEPS flow.js's data-plaques OFF (THE 2D BUTTONS SHOW)
-						const { room: r, table } = setup(undefined, () => within);
+						const { room: r, table } = mountTable({ inView: () => within });
 						table.set(v, { catalog: CATALOG });
 						assert.equal(table.showButtons(list, plaqueAnchor(at, v, turned)), false, `${where}: plaques said up`);
 						assert.equal(plaques(r).length, 0, `${where}: plaques laid`);
@@ -119,7 +120,7 @@ test("in the opening view at desktop, 4:3 & narrow portrait sizes (FOV 45 & 30) 
 
 test("the plaques keep their place when the camera moves; a new prompt, or relayButtons (a resize), lays them inside the view then", () => {
 	let rect = { x0: -12, x1: 12, z0: -40, z1: 30 };
-	const { room, table } = setup(undefined, () => rect);
+	const { room, table } = mountTable({ inView: () => rect });
 	const anchor = { x: -16, z: HAND_Z + CARD_SIZE.h / 2, side: "below" }; // AN EMPTY TABLE
 	table.showButtons(LONG, anchor);
 	assert.ok(inside(laidAt(room), rect), `inside the view: ${JSON.stringify(laidBoxes(room))}`);
@@ -142,7 +143,7 @@ test("no clear place inside the view lays no plaques & says so (showButtons fals
 	const warn = t.mock.method(console, "warn", () => {});
 	const TINY = { x0: -2, x1: 2, z0: 24, z1: 25 }, ROOMY = { x0: -30, x1: 30, z0: -40, z1: 32 };
 	let rect = TINY;
-	const { room, table } = setup(undefined, () => rect);
+	const { room, table } = mountTable({ inView: () => rect });
 	const anchor = { x: 0, z: 25, side: "below" };
 	assert.equal(table.showButtons(LIST, anchor), false, "blocked in the view: none up");
 	assert.equal(table.buttonCount(), 0);
@@ -150,7 +151,7 @@ test("no clear place inside the view lays no plaques & says so (showButtons fals
 	assert.equal(table.showButtons(LIST, { ...anchor }), false);
 	assert.equal(warn.mock.callCount(), 1, "warned once per rebuild");
 	rect = ROOMY;
-	assert.equal(table.showButtons(LIST, { ...anchor }), false, "the same prompt keeps its view (T23-24)");
+	assert.equal(table.showButtons(LIST, { ...anchor }), false, "the same prompt keeps its view");
 	assert.equal(table.relayButtons(), true, "a resize with room: up");
 	assert.equal(table.buttonCount(), 2);
 	rect = TINY;
@@ -177,7 +178,7 @@ test("in the opening view & orbited about its target, a prompt's plaques lie on 
 		cam.position.set(spot.position.x, spot.position.y, spot.position.z).sub(target).applyAxisAngle(UP, az).add(target);
 		cam.lookAt(target);
 		const [what, v, at, , ask] = one(cases.filter((c) => !c[2].square || c[3] === black));
-		const s = setup(undefined, () => deskInView(cam, s.room), cam);
+		const s = mountTable({ inView: () => deskInView(cam, s.room), camera: cam });
 		s.room.rotation.y = black ? Math.PI : 0; // room.js turnRoom
 		s.table.set(v, { catalog: CATALOG });
 		const said = s.table.showButtons(S.promptButtons(ask, v, CATALOG).map(({ id, label }) => ({ id, label })), plaqueAnchor(at, v, black));
@@ -188,10 +189,7 @@ test("in the opening view & orbited about its target, a prompt's plaques lie on 
 		if (az) { orbitedUp++; }
 		s.room.updateMatrixWorld(true);
 		for (const m of plaques(s.room)) {
-			m.geometry.computeBoundingBox();
-			const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
-			for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-				const q = new THREE.Vector3(x, y, z).project(cam);
+			for (const q of plaqueCorners(m, cam)) {
 				assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} at ndc (${q.x.toFixed(3)}, ${q.y.toFixed(3)})`);
 			}
 		}
@@ -202,7 +200,7 @@ test("in the opening view & orbited about its target, a prompt's plaques lie on 
 
 // onScreen'S |z| <= 1 (IN FRONT OF THE CAMERA). A CAMERA LOOKING STRAIGHT AWAY FROM THE PLAQUES SEES THEIR CORNERS MIRRORED INSIDE |x|, |y| <= 1, BUT BEHIND IT
 test("a camera looking away from where the plaques would lie lays none (the 2D buttons show); turned toward them, they're up", () => {
-	const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 1000), s = setup(undefined, () => ({ x0: -100, x1: 100, z0: -100, z1: 100 }), cam); // A VIEW THAT ALLOWS ANY LAYOUT: ONLY THE PROJECTION DECIDES
+	const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 1000), s = mountTable({ inView: () => ({ x0: -100, x1: 100, z0: -100, z1: 100 }), camera: cam }); // A VIEW THAT ALLOWS ANY LAYOUT: ONLY THE PROJECTION DECIDES
 	cam.position.set(12, 2, 40);
 	cam.lookAt(12, 2, 100); // AWAY FROM THE BOARD, THE PLAQUES ABOUT 48 BEHIND
 	assert.equal(s.table.showButtons(LIST, { x: 10.5, z: -7.5, side: "right" }), false, "behind the camera: not up");
@@ -212,7 +210,7 @@ test("a camera looking away from where the plaques would lie lays none (the 2D b
 });
 
 test("a plaque on the baize lies on it; one off the baize lies on the desk, not floating", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	const bottom = (m) => { m.geometry.computeBoundingBox(); return m.position.y + m.geometry.boundingBox.min.y; };
 	table.showButtons(LIST, { x: 10.5, z: -7.5, side: "right" }); // BESIDE THE BOARD, ON THE BAIZE (x, z INSIDE ±21.2)
 	for (const m of plaques(room)) { assert.ok(Math.abs(bottom(m) - (CARD_Y - 0.02)) < 1e-9, `on the baize: ${bottom(m)}`); }

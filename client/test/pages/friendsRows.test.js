@@ -1,13 +1,12 @@
 // THE FRIENDS PAGE'S LISTS: REQUESTS TO THE PLAYER (WAITING ON YOU), THE ONES THEY SENT, & THEIR FRIENDS SPLIT ONLINE / OFFLINE, EACH HIDDEN WHEN EMPTY, "No friends yet" WHEN THEY HAVE NO FRIENDS.
 // THE ROWS: ONE LINE EACH, THE NAME LINKS TO THE PROFILE, ONLINE, IN A GAME OR OFFLINE WITH A DOT, WATCH & CHALLENGE. NO PROFILE OR REMOVE (REMOVE IS ON THE PROFILE PAGE).
-// friends.js IMPORTS ITS ELEMENTS FROM index.js, WHICH STARTS THE PAGE, SO ITS SOURCE IS RUN ON STUBS
+// friends.js IMPORTS ITS ELEMENTS FROM page.js, WHICH READS THEM FROM THE PAGE AS IT LOADS, SO ITS SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/friends/friends.js"), "utf8")
+const source = readSrc("js/pages/friends/friends.js")
 	.replace(/^import [\s\S]*?;$/gm, "").replace(/^const \{[^}]*\} = require\(.*\);$/gm, "").replace(/^export /gm, "");
 
 class El { // JUST ENOUGH DOM FOR friends.js: innerHTML IS KEPT AS A STRING, ONLY ITS EMPTY <span class=...> SLOTS BECOME CHILDREN (A REQUEST ROW FILLS THEM)
@@ -38,7 +37,7 @@ function loadRows({ answer = { status: 200 }, confirm = null } = {}) {
 	const calls = [];
 	const document = { createElement: (tag) => new El(tag) };
 	const { t, tm } = makeI18n({ lang: "en", words: {} });
-	const deps = { ...els, document, t, tm, confirmAccept: confirm, USER_URL: "", refreshFriends: async () => calls.push("refresh"), syncWaiting: () => calls.push("sync"), validateUsername: () => true, clearPlayerSearch: () => {}, resetInviteBtn: () => {}, friendAction: async () => answer };
+	const deps = { ...els, document, t, tm, state: { confirmAccept: confirm }, USER_URL: "", refreshFriends: async () => calls.push("refresh"), syncWaiting: () => calls.push("sync"), isUsername: () => true, clearPlayerSearch: () => {}, resetInviteBtn: () => {}, friendAction: async () => answer };
 	const module = new Function(...Object.keys(deps), `${source}\nreturn { loadFriends, friendLine, handleAddFriend };`)(...Object.values(deps));
 	return { ...module, ...els, calls };
 }
@@ -176,4 +175,10 @@ test("Add friend's error stays in the roster", async () => {
 	await box.handleAddFriend({ preventDefault() {}, stopPropagation() {} });
 	assert.equal(box.friendNote.innerText, "No player has that username");
 	assert.equal(box.inviteNote.innerText, "");
+});
+
+test("the page hands its row drawer to the shared redraw before it first loads the lists", () => {
+	const entry = readSrc("js/pages/friends/index.js");
+	const hand = entry.search(/^drawFriendsWith\(drawFriends\);/m), start = entry.search(/^startFriends\(\);/m);
+	assert.ok(hand !== -1 && start !== -1 && hand < start); // WITHOUT THE HAND-OFF refreshFriends (page.js) HAS NOTHING TO DRAW WITH: THE LISTS STAY EMPTY
 });

@@ -7,11 +7,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
-const SRC = path.join(__dirname, "../../src/js/gameplay");
-const read = (file) => fs.readFileSync(path.join(SRC, file), "utf8");
+const read = (file) => readSrc(`js/gameplay/${file}`);
 
 /** A fake element: what setToggleLabel touches */
 function element(tag) {
@@ -78,7 +76,7 @@ test("the state word is never HTML", () => {
 
 test("where 3D can't run yet, View keeps its plain not-yet words, with no state", () => {
 	const menu = read("menu/index.js");
-	const words = /function setViewWords\(on\) \{([\s\S]*?)\n\}/.exec(menu)[1];
+	const words = functionBody(menu, "setViewWords");
 	assert.match(words, /if \(no3D\) \{ optViewBtn\.textContent = notYet; \} else \{ setToggleLabel\(optViewBtn,/); // textContent DROPS THE STATE SPAN
 	assert.match(words, /t\("3D remote in progress\.\.\."\) : t\("3D touch in progress\.\.\."\)/);
 });

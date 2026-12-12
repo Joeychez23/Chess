@@ -15,9 +15,7 @@ module.exports = {
 		 */
 		"card-played"(ctx, owner, ev) {
 			if (ev.player === owner || ctx.cancelled) return false;
-			const p = ctx.state.players[owner], card = hand.newCard(ctx.state, ev.card.key), lost = p.actives.length >= hand.ACTIVE_CAP;
-			if (!lost) p.actives.push(card);
-			ctx.emit(lost ? { type: "draw", player: owner, card, lost: true } : { type: "draw", player: owner, card });
+			hand.put(ctx, owner, "actives", { key: ev.card.key });
 			return true;
 		},
 	},

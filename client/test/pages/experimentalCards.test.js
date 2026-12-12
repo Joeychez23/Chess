@@ -2,14 +2,14 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS settingsUx.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/experimental/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const source = readSrc("js/pages/experimental/index.js");
+const body = (name) => functionBody(source, name);
 const NO_3D = "Chess Cards needs 3D, which this device can't show.";
 const NOT_CLOSED = "Your other game couldn't be closed. Try again.";
+const markOpenGame = (btn) => new Function("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
 
 function blocked(webgl, coarse) {
 	const window = { matchMedia: (q) => ({ matches: q === "(pointer: coarse)" && coarse }) };
@@ -58,9 +58,9 @@ test("a 503 with no replace asked (the data service is down) is not the forfeit'
 test("an open card game shows in the box; a plain AI game only turns Start into New game", async () => {
 	const run = async (mode) => {
 		const btn = { innerText: "Start", classList: { replace(a, b) { btn.swap = [a, b]; } } }, shown = [];
-		const scope = new Function("openGame", "t", "optNewCardsBtn", "showCurrentGame", "cardsBox", "encodeURIComponent",
+		const scope = new Function("fetchOpenGame", "CHESS_URL", "PLAYER_ID", "t", "markOpenGame", "optNewCardsBtn", "showCurrentGame", "cardsBox", "encodeURIComponent",
 			`let CURRENT_GAME_ID = null; return (async (gameId) => {${body("loadCurrentGame")}\n})("g1").then(() => CURRENT_GAME_ID);`);
-		const current = await scope(async () => (mode ? { mode } : null), t, btn, async (box, game, href) => shown.push(href), {}, encodeURIComponent);
+		const current = await scope(async () => (mode ? { mode } : null), "/api/chess", "p1", t, markOpenGame, btn, async (box, game, href) => shown.push(href), {}, encodeURIComponent);
 		return { current, text: btn.innerText, swap: btn.swap, shown };
 	};
 	assert.deepEqual(await run("cards"), { current: "g1", text: "New game", swap: ["btnCream", "btnLine"], shown: ["/play/g1"] });

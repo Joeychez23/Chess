@@ -2,9 +2,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Group, Object3D } = require("three");
-require("../helpers/statusFxWarded.js");
+require("../helpers/effectOpts.js").stubWindow(); // THE window constants.js READS
 const { BLOOM_LAYER } = require("../../src/js/gameplay/three/constants.js");
-require("../../src/js/gameplay/three/statusFx/warded/warded.js"); // first, as the game loads it: the motes, flare and light files import it back
+require("../../src/js/gameplay/three/statusFx/warded/warded.js"); // first, as the game loads it
 const wm = require("../../src/js/gameplay/three/statusFx/warded/wardedMotes.js");
 const flare = require("../../src/js/gameplay/three/statusFx/warded/wardedFlare.js");
 
@@ -21,7 +21,7 @@ const byName = (fx, name) => points(fx).find((p) => p.name === name);
 test("moteCount: full is MOTES, cheap halves it (round up, at least 1)", () => {
 	assert.equal(wm.moteCount(false), wm.MOTES);
 	assert.equal(wm.moteCount(true), Math.max(1, Math.ceil(wm.MOTES / 2)));
-	assert.ok(wm.MOTES >= 10, "more motes than Task 22's 8");
+	assert.ok(wm.MOTES >= 10, "more motes than the first build's 8");
 });
 
 test("moteAt: each mote climbs foot to top, fades in & out, and spirals (its angle turns as it rises)", () => {
@@ -284,12 +284,11 @@ test("no materials until the first play; dispose of a never-played flare is harm
 });
 
 test("an update after dispose on a playing flare does nothing", () => {
-	const { Object3D } = require("three");
 	const m = new Object3D();
 	m.geometry = { boundingBox: { min: { x: -0.3, y: 0 }, max: { x: 0.3, y: 0.83 } } };
 	m.userData = {};
 	const opts = { mesh: m, cheap: false, reduce: false };
-	const f = require("../../src/js/gameplay/three/statusFx/warded/wardedFlare.js").make(m, opts);
+	const f = flare.make(m, opts);
 	f.play("gain"); f.update(0, opts); f.update(0.1, opts);
 	f.dispose();
 	assert.doesNotThrow(() => f.update(0.2, opts));

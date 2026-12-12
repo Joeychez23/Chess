@@ -8,38 +8,16 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { rulesNested: rules, stripComments: noComments } = require("../helpers/cssRules.js"); // rulesNested: EVERY @ BLOCK OPENED, SELECTORS' WHITESPACE SQUASHED
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
+const read = readSrc;
 const play = read("js/pages/play/play.html");
 const game = require("../../src/js/i18n/es/game.json");
-const noComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const STYLE = noComments(read("css/style.css"));
 const LEFT = noComments(read("css/boardLeft.css"));
 const PEEK = noComments(read("css/peekSheet.css"));
 const REPLAY = "body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden]))";
-
-/** Every rule as { media, selector, body }, @media blocks opened one level */
-function rules(css) {
-	const found = [];
-	const walk = (text, media) => {
-		let i = 0;
-		while (i < text.length) {
-			const open = text.indexOf("{", i);
-			if (open === -1) { break; }
-			const head = text.slice(i, open).trim();
-			let depth = 1;
-			let j = open + 1;
-			while (depth && j < text.length) { depth += text[j] === "{" ? 1 : text[j] === "}" ? -1 : 0; j++; }
-			const inner = text.slice(open + 1, j - 1);
-			if (head.startsWith("@")) { walk(inner, head); } else { found.push({ media, selector: head.replace(/\s+/g, " "), body: inner }); }
-			i = j;
-		}
-	};
-	walk(css, "");
-	return found;
-}
 
 /** The body of the rule whose selector list holds this selector (outside any @media unless one is named) */
 function bodyOf(css, selector, media = "") {

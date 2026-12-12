@@ -11,11 +11,10 @@ const hand = require("../../../cards-engine/hand.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
 const { inCheck } = require("../../../cards-engine/rules.js");
 
-const other = (c) => (c === "w" ? "b" : "w");
-const handOf = (p) => [...p.moves, ...p.actives, ...(p.passive ? [p.passive] : []), ...p.curses];
+const { other, fresh } = require("../helpers/cardsKit.js");
+const { handOf, keyLike } = require("../helpers/viewOracle.js"); // THE FULL ORACLE THE SOAK RUNS; THIS FILE KEEPS ITS OWN SIMPLER CHECKS (checkViewBasic, checkEventsBasic)
 const fogBy = (s, c) => s.enchant.some((e) => e.key === "fog-of-war" && e.owner === c);
-const fresh = (seed = 1) => newGame({ cardGuy: "b", level: 1300, seed });
-const noSquares = (json) => json.replace(/"(square|from|to|ep)":"[a-h][1-8]"/g, ""); // SQUARES c1..c8 LOOK LIKE CARD IDS
+const noSquares = (json) => json.replace(/"(square|from|to|ep)":"[a-h][1-8]"/g, ""); // SQUARES c1..c8 LOOK LIKE CARD IDS (NOT "sq", UNLIKE THE ORACLE'S)
 
 /**
  * @description Test-only: add owner's enchant entry with this key through ctx.enchant, or remove it when owner already has one.
@@ -52,7 +51,7 @@ register(require("../../../cards-engine/cards/curse/mirage.js"));
 /**
  * @description Oracle: true when viewer may see this card of the opponent's (face up, a curse, the opponent fogged, or revealed by viewer's seen).
  */
-function visibleTo(s, viewer, card) {
+function visibleToBasic(s, viewer, card) {
 	const o = s.players[other(viewer)], seen = s.players[viewer].seen;
 	return !!card.faceUp || fogBy(s, other(viewer)) || o.curses.some((c) => c.id === card.id) || !!(seen && seen.ids.includes(card.id));
 }
@@ -60,27 +59,18 @@ function visibleTo(s, viewer, card) {
 /**
  * @description Card keys viewer may legitimately see in this view (own hand, shown, Board Effects, used, enchantments).
  */
-function allowedKeys(v, viewer) {
+function allowedKeysBasic(v, viewer) {
 	const vo = v.players[other(viewer)];
 	return new Set([...handOf(v.players[viewer]).map((c) => c.key), ...vo.hand.shown.map((c) => c.key), ...v.effects.map((e) => e.card.key),
 		...v.players.w.used, ...v.players.b.used, ...v.enchant.map((e) => e.key),
-		...["w", "b"].flatMap((c) => [...v.players[c].spot, v.players[c].pile.top, v.players[c].kept]).filter(Boolean).map((c) => c.key), ...v.players[viewer].gone, // TASK 20e: THE ACTIVE SPOTS, THE PILES AS THE VIEW SHOWS THEM, viewer'S OWN PASSIVES THAT LEFT
-		...v.piled.map((e) => e.card.key)]); // TASK 21a: THE DISCARD LIST AS THE VIEW SHOWS IT (checkView PINS EACH ENTRY)
-}
-
-/**
- * @description Every rng field and every array of 8 integers (the generator key's shape) anywhere in x.
- */
-function keyLike(x, found = []) {
-	if (Array.isArray(x) && x.length === 8 && x.every(Number.isInteger)) found.push(x);
-	if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { if (k === "rng") found.push(k); keyLike(v, found); }
-	return found;
+		...["w", "b"].flatMap((c) => [...v.players[c].spot, v.players[c].pile.top, v.players[c].kept]).filter(Boolean).map((c) => c.key), ...v.players[viewer].gone, // THE ACTIVE SPOTS, THE PILES AS THE VIEW SHOWS THEM, viewer'S OWN PASSIVES THAT LEFT
+		...v.piled.map((e) => e.card.key)]); // THE DISCARD LIST AS THE VIEW SHOWS IT (checkViewBasic PINS EACH ENTRY)
 }
 
 /**
  * @description Every hiding rule of playerView for viewer on state s.
  */
-function checkView(s, viewer) {
+function checkViewBasic(s, viewer) {
 	const v = playerView(s, viewer), json = JSON.stringify(v), opp = other(viewer), o = s.players[opp], vo = v.players[opp];
 	assert.ok(!json.includes("\"rng\""), "seed in view");
 	assert.deepEqual(keyLike(v), [], "generator key in view");
@@ -88,15 +78,15 @@ function checkView(s, viewer) {
 	assert.equal(vo.hand.count, handOf(o).length);
 	for (const k of ["moves", "actives", "passive", "curses", "seen"]) assert.ok(!(k in vo), "opponent " + k + " in view");
 	assert.ok(!("seen" in v.players[viewer]), "own seen in view (it tells the fakes apart)");
-	const shown = vo.hand.shown.map((c) => c.id), seen = s.players[viewer].seen, allowed = allowedKeys(v, viewer);
+	const shown = vo.hand.shown.map((c) => c.id), seen = s.players[viewer].seen, allowed = allowedKeysBasic(v, viewer);
 	if (s.result) assert.deepEqual([...shown].sort(), handOf(o).map((c) => c.id).sort(), "a finished game shows the whole hand, no fakes"); // USER RULING 2026-11-21 03:12
 	else if (seen) for (const f of seen.fake) assert.ok(shown.includes(f.id), "fake card not shown");
 	for (const c of s.result ? [] : handOf(o)) {
-		if (visibleTo(s, viewer, c)) { assert.ok(shown.includes(c.id), "visible card " + c.id + " not in shown"); continue; }
+		if (visibleToBasic(s, viewer, c)) { assert.ok(shown.includes(c.id), "visible card " + c.id + " not in shown"); continue; }
 		assert.ok(!noSquares(json).includes("\"" + c.id + "\""), "hidden card id " + c.id + " in view");
 		if (!allowed.has(c.key)) assert.ok(!json.includes("\"" + c.key + "\""), "hidden key " + c.key + " in view");
 	}
-	(s.piled || []).forEach(({ player, card: { down, ...c } }, i) => assert.deepEqual(v.piled[i], { player, card: down && player === opp && !s.result ? { down } : c }, "discard list entry " + i)); // TASK 21a: A BACK ONLY FOR THE OPPONENT'S FACE-DOWN CARD
+	(s.piled || []).forEach(({ player, card: { down, ...c } }, i) => assert.deepEqual(v.piled[i], { player, card: down && player === opp && !s.result ? { down } : c }, "discard list entry " + i)); // A BACK ONLY FOR THE OPPONENT'S FACE-DOWN CARD
 	assert.equal(v.piled.length, (s.piled || []).length);
 	for (const e of v.enchant) if (e.key === "trapdoor") assert.equal("square" in e.data, e.owner === viewer || !!s.result, "trapdoor square"); // OVER: SHOWN
 	if (fogBy(s, opp)) {
@@ -126,7 +116,7 @@ function checkView(s, viewer) {
 /**
  * @description Every hiding rule of playerEvents for viewer, on the events of one action and the state after it; also that neither input changes.
  */
-function checkEvents(next, events, viewer) {
+function checkEventsBasic(next, events, viewer) {
 	const rawEvents = JSON.stringify(events), rawState = JSON.stringify(next), opp = other(viewer);
 	const ev = playerEvents(next, events, viewer), json = JSON.stringify(ev);
 	assert.equal(JSON.stringify(events), rawEvents, "events mutated");
@@ -136,11 +126,11 @@ function checkEvents(next, events, viewer) {
 	events = events.filter((e) => !given(e));
 	assert.equal(ev.length, events.length);
 	assert.ok(!json.includes("\"rng\""));
-	const allowed = allowedKeys(playerView(next, viewer), viewer), fog = fogBy(next, opp);
+	const allowed = allowedKeysBasic(playerView(next, viewer), viewer), fog = fogBy(next, opp);
 	for (const e of events) if (e.type === "card-played" || e.type === "passive-placed") allowed.add(e.card.key); // PLAYED CARDS ARE PUBLIC
 	events.forEach((e, i) => {
 		const one = JSON.stringify(ev[i]);
-		if (e.player === opp && (e.type === "draw" || e.type === "discard") && e.card.key !== "mirage" && !visibleTo(next, viewer, e.card)) { // A MIRAGE OF THE OPPONENT'S IS ONE viewer GAVE: KNOWN, ALSO ONCE IT IS GONE
+		if (e.player === opp && (e.type === "draw" || e.type === "discard") && e.card.key !== "mirage" && !visibleToBasic(next, viewer, e.card)) { // A MIRAGE OF THE OPPONENT'S IS ONE viewer GAVE: KNOWN, ALSO ONCE IT IS GONE
 			assert.ok(!noSquares(json).includes("\"" + e.card.id + "\""), "hidden card id " + e.card.id + " in events");
 			if (!allowed.has(e.card.key)) assert.ok(!json.includes("\"" + e.card.key + "\""), "hidden key " + e.card.key + " in events");
 		}
@@ -176,8 +166,8 @@ test("the view never contains the seed or the opponent's hidden cards", { timeou
 	for (let g = 1; g <= 200; g++) {
 		randomGame(g, 30, (s, events, i) => {
 			for (const viewer of ["w", "b"]) {
-				const v = checkView(s, viewer);
-				checkEvents(s, events, viewer);
+				const v = checkViewBasic(s, viewer);
+				checkEventsBasic(s, events, viewer);
 				if (i % 10 === 0) assert.ok(Array.isArray(legalActions(fromView(v, g), s.board.turn)));
 			}
 			if (s.enchant.some((e) => e.key === "fog-of-war")) hits.fog++;
@@ -367,7 +357,7 @@ test("the opponent's player shows only the fields the view is meant to show", ()
 	s.players.w.secret = "y";
 	const w = playerView(s, "w");
 	assert.ok(!("secret" in w.players.b));
-	assert.deepEqual(Object.keys(w.players.b).sort(), ["captured", "curseWait", "hand", "kept", "king", "kingSkulls", "lostTurns", "pile", "refillLock", "spot", "used"]); // TASK 20e: THE PLACES (kept, pile, spot), NEVER gone
+	assert.deepEqual(Object.keys(w.players.b).sort(), ["captured", "curseWait", "hand", "kept", "king", "kingSkulls", "lostTurns", "pile", "refillLock", "spot", "used"]); // THE PLACES (kept, pile, spot), NEVER gone
 	assert.equal(w.players.w.secret, "y"); // THE VIEWER'S OWN PLAYER KEEPS EVERY FIELD BUT seen
 	assert.equal(playerView(s, "b").players.b.secret, "x");
 });

@@ -7,9 +7,10 @@
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { newGame, legalActions, applyAction, actionKey, playerView, playerEvents, fromView, IllegalAction } = require("../../../cards-engine/index.js");
-const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
+const { fromFen } = require("../../../cards-engine/board.js");
 const hand = require("../../../cards-engine/hand.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
+const { ofType, at, roundTrip, onBoard } = require("../helpers/cardsKit.js");
 
 reset();
 register(require("../../../cards-engine/cards/active/all-or-nothing.js"));
@@ -18,21 +19,17 @@ register(require("../../../cards-engine/cards/passive/grace.js")); // A DUEL ACT
 const { makeCtx } = require("../../../cards-engine/ctx.js");
 const statuses = require("../../../cards-engine/statuses.js");
 
-const ofType = (events, type) => events.filter((e) => e.type === type);
-const at = (s, sq) => s.board.sq[sqIndex(sq)];
 const RANKS = "23456789TJQKA";
 const C = (x) => ({ r: RANKS.indexOf(x[0]) + 2, s: x[1] }); // "As" -> { r: 14, s: "s" }
 const PICK = (pick) => ({ type: "duel", pick });
 const STOP = { type: "duel", stop: true }, GO = { type: "duel", stop: false };
-const roundTrip = (s) => JSON.parse(JSON.stringify(s));
 const held = (p) => hand.moveCards(p).length + p.actives.length + (p.passive ? 1 : 0); // THE DUEL'S STAKE: THE WHOLE HAND (USER RULING 2026-11-22)
 
 /**
  * @description A fresh game on fen where White holds All or Nothing (or the version key) as its only active; returns { s, id }.
  */
 function holding(fen, seed = 1, key = "all-or-nothing") {
-	const s = newGame({ cardGuy: "b", level: 1300, seed });
-	s.board = fromFen(fen);
+	const s = onBoard(fen, seed);
 	const c = hand.newCard(s, key);
 	s.players.w.actives = [c];
 	return { s, id: c.id };

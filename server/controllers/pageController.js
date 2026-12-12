@@ -60,7 +60,7 @@ function playPage(req, res) {
  * A challenge link opened by anyone not in its game -> the join screen, which joins it or says it's taken
  */
 async function gamePage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
+	if (!readSessionUser(req)) { return toSignIn(res, req.originalUrl); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null); // A FAILED CHECK STILL SENDS THE PAGE
 	if (response?.game_data?.state == "PENDING") { return res.redirect("/friends"); }
 	if (response && !response.game_data) {
@@ -85,7 +85,7 @@ function replayPage(req, res) { return finishedGamePage(req, res, "play.html"); 
  * a game still going -> its live board; otherwise the page
  */
 async function finishedGamePage(req, res, page) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
+	if (!readSessionUser(req)) { return toSignIn(res, req.originalUrl); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null);
 	const gameData = response?.game_data;
 	if (gameData?.state == "PENDING") { return res.redirect("/friends"); }
@@ -124,7 +124,7 @@ function puzzlesPage(req, res) { return sendPage(res, "puzzles.html"); }
  * Whether it can be watched gets checked by the chess routes, a failed lookup still sends the page
  */
 async function watchPage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
+	if (!readSessionUser(req)) { return toSignIn(res, req.originalUrl); }
 	const response = await retrieveGame(req.params.gameId).catch(() => null); // THE PLAYERS' READ: ONLY A PLAYER OF THE GAME GETS IT, SPECTATORS OFF INCLUDED
 	if (response?.game_data) { return res.redirect(`/play/${encodeURIComponent(req.params.gameId)}`); }
 	return sendPage(res, "play.html");
@@ -136,10 +136,7 @@ async function watchPage(req, res) {
 /**
  * @description /friends -> friends.html, friends, their requests, game invites & the Challenge form. Signed out players sign in first
  */
-function friendsPage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); } // ?challenge=<name> COMES BACK WITH THEM
-	return sendPage(res, "friends.html");
-}
+const friendsPage = signedInPage("friends.html"); // ?challenge=<name> COMES BACK WITH THEM
 
 /* ---------------------------------------------------------------- */
 // Live Page
@@ -147,18 +144,12 @@ function friendsPage(req, res) {
 /**
  * @description /live -> live.html, the friend games being played. Signed out players sign in first
  */
-function livePage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/live")}`); }
-	return sendPage(res, "live.html");
-}
+const livePage = signedInPage("live.html", "/live");
 
 /**
  * @description /experimental -> experimental.html, the modes still being built (Chess Cards). Signed out players sign in first
  */
-function experimentalPage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/experimental")}`); }
-	return sendPage(res, "experimental.html");
-}
+const experimentalPage = signedInPage("experimental.html", "/experimental");
 
 /* ---------------------------------------------------------------- */
 // Settings Page
@@ -167,10 +158,7 @@ function experimentalPage(req, res) {
  * @description /settings -> a signed in player's account settings. Signed out (or the access token expired) -> /api/auth/resume,
  * which re-ups the session or logs in, then comes back here
  */
-function settingsPage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent("/settings")}`); }
-	return sendPage(res, "settings.html");
-}
+const settingsPage = signedInPage("settings.html", "/settings");
 
 /* ---------------------------------------------------------------- */
 // Login Page
@@ -205,6 +193,28 @@ const legalPage = (req, name) => (readSessionUser(req) ? `${name}-signed-in.html
 function unsubscribePage(req, res) { return sendPage(res, "unsubscribe.html"); } // SIGNED OUT TOO: AN EMAIL'S LINK, ITS TOKEN IS IN ?t= (#123)
 
 /**
+ * @description Sends a signed out player to sign in (/api/auth/resume re-ups the session or logs in), then back to returnTo
+ * @param  {[object]} res
+ * @param  {[string]} returnTo [a path on this site]
+ */
+function toSignIn(res, returnTo) {
+	return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
+/**
+ * @description A page only for a signed in player: signed out players sign in first (toSignIn) & come back to returnTo
+ * @param  {[string]} page [the .html file in client/dist]
+ * @param  {[string]} returnTo [a fixed path, left out = the URL they asked for (req.originalUrl, its query included)]
+ * @return {[function]} handler [(req, res)]
+ */
+function signedInPage(page, returnTo) {
+	return function (req, res) {
+		if (!readSessionUser(req)) { return toSignIn(res, returnTo ?? req.originalUrl); }
+		return sendPage(res, page);
+	};
+}
+
+/**
  * @description Sends a page from client/dist (max-age 0, so a new build shows up on the next load). The analysis page is never
  * stored or revalidated: a 304 would keep a cached copy's COEP after ANALYSIS_ISOLATED is turned off
  */
@@ -215,4 +225,4 @@ function sendPage(res, page) {
 }
 
 
-module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, friendsPage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage };
+module.exports = { homePage, playPage, gamePage, replayPage, analysisPage, puzzlesPage, watchPage, livePage, friendsPage, experimentalPage, settingsPage, loginPage, signupPage, privacyPage, termsPage, licensesPage, unsubscribePage, sendPage, toSignIn, signedInPage };

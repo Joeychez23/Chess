@@ -7,52 +7,18 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { rules, naiveList, finder } = require("../helpers/cssRules.js");
+const { withRecipes } = require("../helpers/colour.js");
 
-const nav = fs.readFileSync(path.join(__dirname, "../../src/css/nav.css"), "utf8");
-const style = fs.readFileSync(path.join(__dirname, "../../src/css/style.css"), "utf8");
+const nav = readSrc("css/nav.css");
+const style = readSrc("css/style.css");
 
 const BOARD = "body:not(:has(.siteBar))"; // THE BOARD PAGES: play.html HAS NO SITE BAR
 
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < plain.length; i++) {
-		if (plain[i] == "{") {
-			const head = plain.slice(start, i).split(";").pop().trim(); // NOT AN @import BEFORE IT
-			const close = plain.indexOf("}", i);
-			const next = plain.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) { // AN AT-RULE WRAPS MORE RULES
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: plain.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (plain[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
-
 const navRules = rules(nav);
 const styleRules = rules(style);
-
-/** The rules whose selector list holds exactly `selector` */
-const find = (all, selector, media = "") => all.filter((r) => r.media == media && r.selector.split(",").map((s) => s.trim()).includes(selector));
-
-/** One rule's body, failing when it's missing */
-function body(all, selector, media = "") {
-	const found = find(all, selector, media);
-	assert.ok(found.length > 0, `${selector} has a rule${media ? ` in ${media}` : ""}`);
-	return found.map((r) => r.body).join("\n");
-}
+const { body } = finder(naiveList); // EVERY COMMA SPLITS A LIST, EVEN ONE INSIDE :not(...): HOW THIS FILE HAS ALWAYS READ IT
 
 const zIndex = (text) => Number((text.match(/z-index:\s*(\d+)/) || [])[1]);
 
@@ -191,7 +157,7 @@ test("group names, the state word, the cream key and the quiet keys", () => {
 	assert.match(resume, /background-color:\s*var\(--maple\)/);
 	assert.match(resume, /color:\s*var\(--walnut\)/);
 	const line = body(navRules, `${BOARD} #menuContainer #optReview`);
-	assert.match(line, /box-shadow:\s*inset 0 0 0 1px color-mix\(in srgb, var\(--maple\) 42%, transparent\)/); // A QUIET KEY
+	assert.match(withRecipes(line), /box-shadow:\s*inset 0 0 0 1px color-mix\(in srgb, var\(--maple\) 42%, transparent\)/); // A QUIET KEY
 	assert.match(line, /background-color:\s*color-mix\(in srgb, var\(--walnut\) 70%, transparent\)/);
 });
 

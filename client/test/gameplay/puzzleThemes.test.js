@@ -31,7 +31,7 @@ test("the twelve themes keep their order", () => {
 });
 
 test("the puzzles page takes its theme list from the shared module", () => {
-	const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/puzzle/index.js"), "utf8");
+	const source = require("../helpers/source.js").readSrc("js/gameplay/puzzle/index.js");
 	assert.match(source, /require\("\.\/themes\.js"\)/);
 	assert.doesNotMatch(source, /const THEMES = \[/);
 });
