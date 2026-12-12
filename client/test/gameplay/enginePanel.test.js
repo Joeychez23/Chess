@@ -18,7 +18,7 @@ const focused = { at: null }; // THE STUB DOCUMENT'S activeElement
 function element(children = {}) {
 	const listeners = [];
 	return {
-		textContent: "", hidden: false, disabled: false, style: {},
+		textContent: "", hidden: false, disabled: false, style: {}, dataset: {},
 		classList: { names: new Set(), toggle(name, on) { if (on) { this.names.add(name); } else { this.names.delete(name); } }, contains(name) { return this.names.has(name); } },
 		querySelector: (selector) => children[selector] || null,
 		addEventListener(type, fn) { listeners.push(fn); },
@@ -27,9 +27,9 @@ function element(children = {}) {
 	};
 }
 
-/** A panel on a fake engine that records analyze / stop & lets the test send its updates */
-function panel(line = newLine()) {
-	const calls = { analyze: [], limits: [], stop: 0, played: [], eval: [], barHidden: 0 };
+/** A panel on a fake engine that records analyze / stop & lets the test send its updates; sealed.name is the bot to move (null: the player's turn) */
+function panel(line = newLine(), sealed = { name: null }) {
+	const calls = { analyze: [], limits: [], stop: 0, played: [], eval: [], barHidden: 0, peeks: [] };
 	let onUpdate = null;
 	const handlers = [];
 	const visibility = [];
@@ -38,10 +38,10 @@ function panel(line = newLine()) {
 	const lineButton = () => element({ ".lineScore": element(), ".lineMoves": element() });
 	const els = {
 		score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(),
-		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()],
+		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()], linesBox: element(),
 	};
 	let current = line;
-	createEnginePanel({
+	const { refresh } = createEnginePanel({
 		makeEngine(options) {
 			onUpdate = options.onUpdate;
 			return { analyze(fen, max) { calls.analyze.push(fen); calls.limits.push(max); }, stop() { calls.stop++; } };
@@ -51,12 +51,14 @@ function panel(line = newLine()) {
 		playLineMove(move) { calls.played.push(move); return true; },
 		showLocalEval(chance) { calls.eval.push(chance); },
 		hideBar() { calls.barHidden++; },
+		onPeek(text) { calls.peeks.push(text); },
+		sealedBy: () => sealed.name,
 		game, els, doc, t: (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]),
 	});
 	const change = (next) => { current = next; handlers.forEach((fn) => fn(next)); };
 	const send = (update) => onUpdate({ max: 20, ...update }); // THE ENGINE'S DEFAULT LIMIT UNLESS THE TEST GIVES ONE
 	const setHidden = (hidden) => { doc.hidden = hidden; visibility.forEach((fn) => fn()); };
-	return { calls, game, els, change, send, setHidden, fen: () => current.positions[current.index].fen };
+	return { calls, game, els, change, send, setHidden, refresh, sealed, fen: () => current.positions[current.index].fen };
 }
 
 const THREE = [
@@ -348,4 +350,72 @@ test("a depth past the max fills the meter to 100% and no further", () => {
 	const { els, send } = panel();
 	send({ status: "thinking", fen: START, depth: 25, max: 20, lines: THREE });
 	assert.equal(els.meter.querySelector("i").style.width, "100%");
+});
+
+/* ---------------------------------------------------------------- */
+// The bot's turn: no arrow & no lines
+/* ---------------------------------------------------------------- */
+
+test("on the bot's turn an answer shows the score but no arrow and no lines", () => {
+	const { calls, game, els, send, sealed } = panel();
+	sealed.name = "Pip";
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	assert.equal(els.score.textContent, "+0.34");
+	assert.equal(calls.eval.at(-1), 53);
+	assert.equal(game.engineArrow, null);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	assert.equal(els.linesBox.classList.contains("sealed"), true);
+	assert.equal(els.linesBox.dataset.sealed, "Lines are hidden while Pip moves.");
+});
+
+test("the player's turn again brings back the arrow and lines", () => {
+	const { game, els, send, sealed, refresh } = panel(newLine(), { name: "Pip" });
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	sealed.name = null;
+	refresh();
+	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [false, false, false]);
+	assert.equal(els.linesBox.classList.contains("sealed"), false);
+	assert.equal(els.linesBox.dataset.sealed, "");
+});
+
+test("sealing after the answer hides them at once", () => {
+	const { game, els, send, sealed, refresh } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	els.lines[0].focus(); // THE BEST LINE HAD FOCUS
+	sealed.name = "Pip";
+	refresh();
+	assert.equal(game.engineArrow, null);
+	assert.deepEqual(els.lines.map((b) => b.hidden), [true, true, true]);
+	assert.equal(focused.at, els.toggle, "its button hid: focus goes to the toggle");
+});
+
+test("Stop while the engine loads, then the bot's turn: refresh doesn't bring back the loading message", () => {
+	const { els, send, sealed, refresh } = panel();
+	send({ status: "loading", fen: START });
+	els.toggle.click(); // STOP
+	sealed.name = "Pip";
+	refresh();
+	assert.equal(els.score.textContent, "");
+	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("the phone's peek shows no best line on the bot's turn", () => {
+	const { calls, send } = panel(newLine(), { name: "Pip" });
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	assert.deepEqual(calls.peeks.at(-1), { title: "+0.34", detail: "" });
+});
+
+test("a new position on the bot's turn marks the lines sealed before any answer", () => {
+	const { els, change, sealed } = panel();
+	sealed.name = "Pip";
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(els.linesBox.classList.contains("sealed"), true);
+});
+
+test("refresh before any answer only sets the seal", () => {
+	const { els, sealed, refresh } = panel();
+	sealed.name = "Pip";
+	assert.doesNotThrow(refresh);
+	assert.equal(els.linesBox.classList.contains("sealed"), true);
 });

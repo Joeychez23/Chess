@@ -21,11 +21,12 @@ const { premoveOpen, premoveNow } = require("./rules.js");
 function createPremove({ game, chessInst, startSlide }) {
 	/**
 	 * @description Whether a move made now is queued, not played: premoveOpen() for this board, with the menu closed. Never on a
-	 * puzzle: its opponent's moves land on onReadOnlySlide, which never plays a premove
+	 * puzzle: its opponent's moves land on onReadOnlySlide, which never plays a premove. Never on the analysis board: its bot's moves land
+	 * on onReadOnlySlide too
 	 * @return {[boolean]} open
 	 */
 	function canPremoveNow() {
-		return !game.menuToggled && !game.puzzle && premoveOpen({
+		return !game.menuToggled && !game.puzzle && !game.freeBoard && premoveOpen({
 			turn: chessInst.turn(),
 			playerColor: game.playerColor,
 			over: over(),

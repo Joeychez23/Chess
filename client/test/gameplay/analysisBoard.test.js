@@ -209,17 +209,20 @@ test("the free board never joins a game's socket room", () => {
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const tick = () => new Promise((resolve) => setTimeout(resolve));
 
-/** A free board with a bot: bot.level is the menu's pick, bot.answers what the server answers next, bot.landed() lands the reply's slide */
-function botBoard(level = 600) {
-	const bot = { level, asked: [], answers: [], slides: [], states: [], landed: null, dropped: 0 };
+/** A free board with a bot: bot.level is the menu's pick, bot.side the "You play" pick (the player's side), bot.answers what the server
+ * answers next, bot.landed() lands the reply's slide */
+function botBoard(level = 600, side = "w") {
+	const bot = { level, side, asked: [], answers: [], slides: [], states: [], landed: null, dropped: 0 };
 	const made = board({
 		botLevel: () => bot.level,
+		userSide: () => bot.side,
 		askBot: async (fen, asked) => { bot.asked.push([fen, asked]); return bot.answers.shift(); },
 		slide(move, onLanded) { bot.slides.push(move); bot.landed = onLanded; },
 		dropSlide() { bot.dropped++; },
 		onBot(state) { bot.states.push(state.kind); },
 	});
 	const move = (from, to, promotion) => { made.state.moveObj = { from, to, promotion }; made.free.freeMove(); };
+	bot.states.length = 0; // THE START POSITION'S OWN NOTE: THE TESTS CHECK WHAT COMES AFTER IT
 	return { ...made, bot, move };
 }
 
@@ -282,8 +285,8 @@ test("a loaded position while the bot thinks drops its answer", async () => {
 	await tick();
 	assert.deepEqual(bot.slides, []);
 	assert.deepEqual(sans(free.currentLine()), []);
-	assert.equal(state.opposingMove, false);
-	assert.equal(bot.states.at(-1), "waiting"); // BLACK, THE BOT'S SIDE, IS TO MOVE IN THE LOADED POSITION
+	assert.equal(state.opposingMove, true); // BLACK, THE BOT'S SIDE, IS TO MOVE IN THE LOADED POSITION: ITS PIECES STAY LOCKED
+	assert.equal(bot.states.at(-1), "waiting");
 });
 
 test("switching the bot while it thinks drops its answer and unlocks the board", async () => {
@@ -308,14 +311,14 @@ test("picking a bot while nothing is in flight only says so", () => {
 	assert.deepEqual(bot.asked, []);
 });
 
-test("no answer, a 429 or a move that isn't legal there unlock the board and say the bot couldn't move", async () => {
+test("no answer, a 429 or a move that isn't legal there keep the bot's pieces locked and say the bot couldn't move", async () => {
 	for (const answer of [undefined, { status: 429, message: "Too many bot move requests." }, { status: 400, message: "Not a position" }, { status: 200 }, { status: 200, move: { from: "e2", to: "e4" } }]) {
 		const { free, bot, move, state } = botBoard();
 		bot.answers.push(answer);
 		move("e2", "e4");
 		await tick();
-		assert.equal(state.opposingMove, false, JSON.stringify(answer));
-		assert.equal(state.playerColor, "b");
+		assert.equal(state.opposingMove, true, JSON.stringify(answer));
+		assert.equal(state.playerColor, "w");
 		assert.deepEqual(bot.states, ["thinking", "failed"]);
 		assert.deepEqual(bot.slides, []);
 		assert.deepEqual(sans(free.currentLine()), ["e4"]);
@@ -329,8 +332,8 @@ test("a request that throws is a bot that couldn't move", async () => {
 	state.moveObj = { from: "e2", to: "e4" };
 	free.freeMove();
 	await tick();
-	assert.deepEqual(bot.states, ["thinking", "failed"]);
-	assert.equal(state.opposingMove, false);
+	assert.deepEqual(bot.states, ["idle", "thinking", "failed"]); // "idle": THE START POSITION'S NOTE
+	assert.equal(state.opposingMove, true);
 });
 
 test("a promotion reply is played with the server's piece", async () => {
@@ -345,13 +348,14 @@ test("a promotion reply is played with the server's piece", async () => {
 });
 
 test("a move that ends the game sends nothing", async () => {
-	const { free, bot, move, state } = botBoard();
+	const { free, bot, move, state } = botBoard(600, "b");
 	assert.equal(free.loadText("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"), true);
 	move("d8", "h4"); // FOOL'S MATE
 	await tick();
 	assert.deepEqual(bot.asked, []);
-	assert.deepEqual(bot.states, []);
-	assert.equal(state.opposingMove, false);
+	assert.deepEqual(bot.states, ["idle"]); // THE LOAD'S NOTE, NOTHING AFTER THE MATE
+	assert.deepEqual(sans(free.currentLine()), ["Qh4#"]);
+	assert.equal(state.opposingMove, true); // WHITE, THE BOT'S SIDE, IS MATED: NOTHING TO PICK UP
 });
 
 test("a clicked engine line, a loaded position and a step send nothing", async () => {
@@ -361,7 +365,7 @@ test("a clicked engine line, a loaded position and a step send nothing", async (
 	step(0);
 	await tick();
 	assert.deepEqual(bot.asked, []);
-	assert.deepEqual(bot.states, []);
+	assert.deepEqual(bot.states, ["waiting", "waiting", "waiting"]); // ONLY NOTES: EACH POSITION HAS BLACK, THE BOT, TO MOVE (THE LOADED LINE STARTS AFTER e4)
 });
 
 test("the bot's reply is the player's cue to move again: their next move asks again", async () => {
@@ -380,19 +384,13 @@ test("the note under the menu says what the bot is doing", () => {
 	const t = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, key) => vars[key]);
 	assert.equal(botNoteText({ kind: "idle", name: null }, t), "You move both sides.");
 	assert.equal(botNoteText({ kind: "failed", name: null }, t), "You move both sides.");
-	assert.equal(botNoteText({ kind: "idle", name: "Pip" }, t), "Pip replies to each move you make.");
+	assert.equal(botNoteText({ kind: "idle", name: "Pip", side: "b" }, t), "Pip plays Black and replies to each of your moves.");
+	assert.equal(botNoteText({ kind: "idle", name: "Pip", side: "w" }, t), "Pip plays White and replies to each of your moves.");
 	assert.equal(botNoteText({ kind: "thinking", name: "Pip" }, t), "Pip is thinking");
 	assert.equal(botNoteText({ kind: "played", name: "Pip" }, t), "Your move.");
 	assert.equal(botNoteText({ kind: "over", name: "Pip" }, t), "Game over");
-	assert.equal(botNoteText({ kind: "failed", name: "Pip" }, t), "Pip couldn't move. Try again, or play its move yourself.");
+	assert.equal(botNoteText({ kind: "failed", name: "Pip" }, t), "Pip couldn't move. Try again.");
 	assert.equal(botNoteText({ kind: "waiting", name: "Pip" }, t), "Pip to move.");
-});
-
-test("the analysis board never queues a premove: the side to move is always the one picked up", () => {
-	const { premoveOpen } = require("../../src/js/gameplay/premove/rules.js");
-	const { state, move } = botBoard();
-	move("e2", "e4"); // THE BOT THINKS: BLACK IS TO MOVE & IS "THE PLAYER"
-	assert.equal(premoveOpen({ turn: "b", playerColor: state.playerColor, over: false, readOnly: false, cards: false, loading: false, playerSliding: false }), false);
 });
 
 test("a reply that is dropped gives the slide's landing back to the stepper", async () => {
@@ -424,7 +422,7 @@ test("a step already sliding when the bot answers wins: the reply is dropped, no
 	state.stepSlide = true; // BACK WAS PRESSED: ITS SLIDE LANDS ON THE STEPPER LATER
 	await tick();
 	assert.deepEqual(bot.slides, []);
-	assert.deepEqual(bot.states, ["thinking", "idle"]);
+	assert.deepEqual(bot.states, ["thinking", "waiting"]); // THE NOTE SAYS WHOSE TURN IT IS UNTIL THE STEP LANDS (stepped SAYS IT AGAIN)
 	assert.deepEqual(sans(free.currentLine()), ["e4"]);
 });
 
@@ -437,7 +435,7 @@ test("switching the bot while its reply slides puts the board back on the line's
 	free.botChanged();
 	assert.equal(calls.shown.length, shown + 1, "the position is drawn again: the piece that was sliding goes back");
 	assert.equal(calls.shown.at(-1), 1);
-	assert.equal(state.opposingMove, false);
+	assert.equal(state.opposingMove, true); // BLACK, THE BOT'S SIDE, IS TO MOVE: ITS PIECES STAY LOCKED
 	bot.landed();
 	assert.deepEqual(sans(free.currentLine()), ["e4"]);
 });
@@ -449,27 +447,24 @@ test("a reply that ends the game doesn't say it's your move", async () => {
 	move("g2", "g4");
 	await tick();
 	bot.landed();
-	assert.deepEqual(bot.states, ["thinking", "over"]);
+	assert.deepEqual(bot.states, ["idle", "thinking", "over"]); // "idle": THE LOAD'S NOTE
 });
 
 /* ---------------------------------------------------------------- */
 // The Bot Keeps Its Side
 /* ---------------------------------------------------------------- */
-test("the bot keeps its side: playing its move yourself after a failed reply doesn't make it switch", async () => {
-	const { bot, move, state } = botBoard();
-	bot.answers.push(undefined, { status: 200, move: { from: "b8", to: "c6" } });
+test("after a failed reply the bot's pieces stay locked and a hand-played move for it is refused", async () => {
+	const { free, bot, move, state, calls } = botBoard();
+	bot.answers.push(undefined);
 	move("e2", "e4");
 	await tick();
-	assert.equal(bot.states.at(-1), "failed");
-	move("e7", "e5"); // ITS MOVE, PLAYED BY HAND
-	await tick();
-	assert.equal(bot.asked.length, 1, "it doesn't answer as white");
-	assert.equal(state.opposingMove, false);
+	assert.equal(state.opposingMove, true);
 	assert.equal(state.playerColor, "w");
-	assert.equal(bot.states.at(-1), "played"); // "Your move."
-	move("g1", "f3");
-	assert.equal(bot.asked.length, 2);
-	assert.match(bot.asked[1][0], / b KQkq - 1 2$/, "still black");
+	const refreshed = calls.refreshData;
+	move("e7", "e5"); // ITS MOVE, PLAYED BY HAND
+	assert.equal(calls.refreshData, refreshed + 1, "the board is put back");
+	assert.deepEqual(sans(free.currentLine()), ["e4"]);
+	assert.equal(bot.asked.length, 1);
 });
 
 test("Try again asks for the same position after a failed reply", async () => {
@@ -494,7 +489,7 @@ test("stepping back to the bot's turn waits for it, and Move makes it play", asy
 	step(1); // BACK: THE BOT'S REPLY IS UNDONE, ITS SIDE IS TO MOVE
 	assert.equal(bot.states.at(-1), "waiting");
 	assert.equal(bot.asked.length, 1, "a step never makes it move on its own");
-	assert.equal(state.opposingMove, false);
+	assert.equal(state.opposingMove, true, "its pieces stay locked");
 	free.botMoveNow();
 	await tick();
 	bot.landed();
@@ -503,13 +498,10 @@ test("stepping back to the bot's turn waits for it, and Move makes it play", asy
 	assert.equal(bot.states.at(-1), "idle"); // THE PLAYER'S TURN
 });
 
-test("Move does nothing with the bot off, on the player's turn, while it thinks or before it has a side", async () => {
+test("Move does nothing with the bot off, on the player's turn or while it thinks", async () => {
 	const off = botBoard(null);
 	off.free.botMoveNow();
 	assert.deepEqual(off.bot.asked, []);
-	const fresh = botBoard();
-	fresh.free.botMoveNow(); // NO SIDE YET: IT TAKES THE ONE THE PLAYER DOESN'T MOVE FIRST
-	assert.deepEqual(fresh.bot.asked, []);
 	const { free, bot, move } = botBoard();
 	bot.answers.push({ status: 200, move: { from: "e7", to: "e5" } });
 	move("e2", "e4");
@@ -521,16 +513,49 @@ test("Move does nothing with the bot off, on the player's turn, while it thinks 
 	assert.equal(bot.asked.length, 1);
 });
 
-test("changing the menu frees the bot's side: it takes the other side of the next move", async () => {
-	const { free, bot, move, step } = botBoard();
-	bot.answers.push({ status: 200, move: { from: "e7", to: "e5" } }, { status: 200, move: { from: "g1", to: "f3" } });
+test("Move plays the bot's White from the start when the player picked Black", () => {
+	const { free, bot } = botBoard(600, "b");
+	free.botMoveNow();
+	assert.deepEqual(bot.asked, [[newLine().positions[0].fen, 600]]);
+});
+
+test("switching You play to Black makes the bot White", () => {
+	const { free, bot, state } = botBoard();
+	bot.side = "b";
+	free.botChanged();
+	assert.equal(bot.states.at(-1), "waiting");
+	assert.equal(state.opposingMove, true);
+	assert.equal(state.playerColor, "b");
+});
+
+test("picking a bot on its own turn waits and locks the board", () => {
+	const { free, bot, move, state } = botBoard(null);
+	move("e2", "e4");
+	bot.level = 600;
+	free.botChanged();
+	assert.equal(bot.states.at(-1), "waiting");
+	assert.equal(state.opposingMove, true);
+	assert.equal(free.botToMove(), true);
+});
+
+test("switching You play while the reply slides drops it", async () => {
+	const { free, bot, move, state } = botBoard();
+	bot.answers.push({ status: 200, move: { from: "e7", to: "e5" } });
 	move("e2", "e4");
 	await tick();
-	bot.landed();
+	bot.side = "b";
 	free.botChanged();
-	step(1);
-	assert.equal(bot.states.at(-1), "idle", "no side, so it isn't waiting to move");
-	move("e7", "e6"); // NOW THE PLAYER HAS BLACK
-	assert.equal(bot.asked.length, 2);
-	assert.match(bot.asked[1][0], / w KQkq - 0 2$/);
+	assert.equal(bot.dropped, 1);
+	bot.landed();
+	assert.deepEqual(sans(free.currentLine()), ["e4"]);
+	assert.equal(bot.states.at(-1), "idle"); // THE BOT (WHITE) ISN'T TO MOVE
+	assert.equal(state.playerColor, "b");
+});
+
+test("with the bot off both sides move as before", () => {
+	const { free, move, state } = botBoard(null);
+	move("e2", "e4");
+	assert.equal(state.playerColor, "b");
+	assert.equal(state.opposingMove, false);
+	assert.equal(free.botToMove(), false);
 });

@@ -46,6 +46,10 @@ test("nothing is queued on a puzzle: the opponent's move there never plays a pre
 	assert.equal(page(["e4"], { puzzle: false }).canPremoveNow(), true);
 });
 
+test("the analysis board never queues a premove", () => {
+	assert.equal(page(["e4"], { freeBoard: true }).canPremoveNow(), false);
+});
+
 test("it fires when the opponent's move made it the player's turn", () => {
 	const { game, slides, queuePremove, firePremove } = page(["e4", "e5"]);
 	queuePremove({ from: "g1", to: "f3" });

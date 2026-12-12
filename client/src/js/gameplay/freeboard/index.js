@@ -3,7 +3,8 @@
  *	Free Board (#145)
  *	The analysis board (/analysis): freeboard/board.js on this page's modules. The replay's stepper steps its line, the board's own
  *	input moves either side (validateMove hands the move here) & the load form reads a pasted FEN or PGN.
- *	Nothing is saved; only a picked bot's reply is asked for (Play against)
+ *	Nothing is saved; only a picked bot's reply is asked for (Play against). With a bot picked, "You play" picks the player's side: the bot
+ *	plays the other, & the engine panel hides its lines on the bot's turn (botTurn, onBotChange)
  *
  */
 
@@ -32,7 +33,10 @@ const botBox = document.getElementById("analysisBot"); // "PLAY AGAINST": THE BO
 const botSelect = document.getElementById("analysisBotSelect"); // Off, THEN THE BOTS. NEVER SAVED: EVERY VISIT STARTS ON Off
 const botNote = document.getElementById("analysisBotNote"); // WHAT THE BOT IS DOING
 const botMoveBtn = document.getElementById("analysisBotMove"); // MAKES THE BOT PLAY: AFTER A REPLY THAT FAILED, OR WHEN A STEP LEFT ITS SIDE TO MOVE
+const sideField = document.getElementById("analysisSideField"); // "YOU PLAY": SHOWN WHILE A BOT IS PICKED
+const sideSelect = document.getElementById("analysisSideSelect"); // w OR b: THE PLAYER'S SIDE, THE BOT PLAYS THE OTHER. NEVER SAVED
 const botNames = {}; // LEVEL -> THE BOT'S NAME, FOR THE NOTE
+const changeHandlers = []; // onBotChange: TOLD EACH TIME THE BOT'S STATE CHANGES
 
 let stepLanding = null; // THE STEPPER'S LANDING (replay/index.js landStep) WHILE THE BOT'S SLIDE HAS ITS PLACE: moves/index.js KEEPS ONE
 
@@ -66,11 +70,11 @@ function slide(move, onLanded) { // puzzle/index.js slide plus giving the landin
 }
 
 /**
- * @description Writes what the bot is doing under the menu (board.js botNoteText), with the dots while it thinks
+ * @description Writes what the bot is doing under the menu (board.js botNoteText), with the dots while it thinks, then tells onBotChange's handlers
  * @param  {[object]} state [{ kind: "idle" | "thinking" | "played" | "over" | "failed" | "waiting" }]
  */
 function onBot({ kind }) {
-	botNote.textContent = botNoteText({ kind, name: botNames[botSelect.value] || null }, t);
+	botNote.textContent = botNoteText({ kind, name: botNames[botSelect.value] || null, side: sideSelect.value == "w" ? "b" : "w" }, t); // side: THE BOT'S
 	botNote.classList.toggle("busy", kind == "thinking");
 	botNote.classList.toggle("failed", kind == "failed");
 	const act = botAct({ kind }, t); // "Try again" OR "Move now" (board.js), NULL: NO BUTTON
@@ -78,12 +82,32 @@ function onBot({ kind }) {
 	if (act) { botMoveBtn.textContent = act.label; }
 	peekSheet().setAct(act); // A PHONE'S PEEK SHOWS IT TOO: THE BUTTON ITSELF IS IN THE CLOSED SHEET
 	if (kind == "failed") { peekSheet().say(botNote.textContent); } // THE NOTE IS HIDDEN IN THE CLOSED SHEET
-	if (kind != "thinking") { return; }
-	const dots = document.createElement("span");
-	dots.className = "dots";
-	dots.setAttribute("aria-hidden", "true");
-	dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
-	botNote.append(dots);
+	if (kind == "thinking") {
+		const dots = document.createElement("span");
+		dots.className = "dots";
+		dots.setAttribute("aria-hidden", "true");
+		dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+		botNote.append(dots);
+	}
+	for (const handler of changeHandlers) { handler(); }
+}
+
+/**
+ * @description Runs a handler each time the bot's state changes (onBot): a pick, a side, a step, a reply
+ * @param  {[function]} handler [called with nothing: it asks botTurn]
+ */
+function onBotChange(handler) {
+	changeHandlers.push(handler);
+}
+
+/**
+ * @description The bot menu changed: picked from Off, "You play" starts on the side at the bottom (Flip Board after that doesn't change it).
+ * "You play" shows only while a bot is picked
+ */
+function pickChanged() {
+	if (botSelect.value && sideField.hidden) { sideSelect.value = game.viewColor; }
+	sideField.hidden = !botSelect.value;
+	botChanged();
 }
 
 /**
@@ -96,21 +120,26 @@ async function startBotMenu() {
 		botNames[level.level] = level.name;
 		botSelect.append(new Option(`${level.name} · ${level.elo} Elo`, level.level)); // AS HOME'S LEVEL DROPDOWN (pages/utils loadLevels). NONE IS SELECTED: Off STAYS
 	}
-	botSelect.addEventListener("change", botChanged);
+	botSelect.addEventListener("change", pickChanged);
+	sideSelect.addEventListener("change", botChanged); // THE BOARD DROPS A REPLY ON ITS WAY & TAKES THE NEW SIDE
 	botMoveBtn.addEventListener("click", botMoveNow);
 	botBox.hidden = false;
 	onBot({ kind: "idle" });
 }
 
-const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine, onLineChange, freeMove, playLineMove, loadText, botChanged, botMoveNow } = createFreeBoard({
+const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine, onLineChange, freeMove, playLineMove, loadText, botChanged, botMoveNow, botToMove } = createFreeBoard({
 	game, playMoveSound, refreshData, setMoves, startSteps, setLine, onStep, showPosition, countStartPieces,
 	say: function (text) { loadMessage.textContent = text ? t(text) : ""; },
 	botLevel: function () { return botSelect.value ? Number(botSelect.value) : null; }, // null: Off
+	userSide: function () { return sideSelect.value; }, // "w" OR "b", READ ONLY WHILE A BOT IS PICKED
 	askBot: function (fen, level) { return botMove(game.GAME_URL, fen, level); }, // ONLY THE POSITION & THE LEVEL: NOTHING THE ENGINE SHOWS
 	slide,
 	dropSlide: giveBackLanding,
 	onBot,
 });
+
+/** The bot's name while its side is to move & the line isn't over, else null (THE ENGINE PANEL HIDES ITS LINES THEN) */
+const botTurn = () => botToMove() ? botNames[botSelect.value] : null;
 
 /**
  * @description Starts the board on a line once renderCanvas has started the game (pages/analysis/index.js), & the load form
@@ -131,4 +160,4 @@ function startFreeBoard({ line }) {
 
 
 // Named one by one: a file that imports these by name only finds names it can read here
-module.exports = { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove };
+module.exports = { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove, botTurn, onBotChange };
