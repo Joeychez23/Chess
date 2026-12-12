@@ -347,13 +347,13 @@ test("a promotion reply is played with the server's piece", async () => {
 	assert.match(line.positions[line.index].fen, /^Q7\/7k\/8\/8\/8\/8\/8\/K6q w /);
 });
 
-test("a move that ends the game sends nothing", async () => {
+test("a move that ends the game sends nothing and says the game is over", async () => {
 	const { free, bot, move, state } = botBoard(600, "b");
 	assert.equal(free.loadText("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"), true);
 	move("d8", "h4"); // FOOL'S MATE
 	await tick();
 	assert.deepEqual(bot.asked, []);
-	assert.deepEqual(bot.states, ["idle"]); // THE LOAD'S NOTE, NOTHING AFTER THE MATE
+	assert.deepEqual(bot.states, ["idle", "over"]); // THE LOAD'S NOTE, THEN "Game over", NOT THE LAST REPLY'S "Your move."
 	assert.deepEqual(sans(free.currentLine()), ["Qh4#"]);
 	assert.equal(state.opposingMove, true); // WHITE, THE BOT'S SIDE, IS MATED: NOTHING TO PICK UP
 });

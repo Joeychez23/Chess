@@ -225,7 +225,8 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		quiet = true;
 		useLine(next);
 		quiet = false;
-		if (botLevel() === null || isOver(line)) { return; }
+		if (botLevel() === null) { return; }
+		if (isOver(line)) { return onBot({ kind: "over" }); } // THE PLAYER MATED OR STALEMATED IT: THE NOTE STOPS SAYING "Your move."
 		if (turn() == botSide()) { return botReply(); }
 		onBot({ kind: "played" });
 	}
