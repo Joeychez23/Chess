@@ -38,7 +38,7 @@ ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>
 deploy/deploy.sh
 ```
 
-It logs in to Chess-Stockfish with your key forwarded and deploys `main` from GitHub: the data service first, then the chess server's copy, `npm ci`, client build and restart. Each instance keeps its `.env` files, `auth0-jwks.json`, images and audio. It checks the data service's `/health`, the chess server's `/api/chess/levels`, then `https://chess.aws-prac-route53.com/api/chess/levels`.
+It logs in to Chess-Stockfish with your key forwarded and deploys `main` from GitHub: `npm ci`, the client build and the server's install in a fresh clone first, so a failed install or build changes nothing; then the data service, then the chess server's copy and restart. Each instance keeps its `.env` files, `auth0-jwks.json`, images and audio. It checks the data service's `/health`, the chess server's `/api/chess/levels`, then `https://chess.aws-prac-route53.com/api/chess/levels`.
 
 A restart waits for running requests to finish, so a game closing during a deploy still gets its lists and rating. See [deploy/README.md → Updating, logs and fixes](deploy/README.md#updating-logs-and-fixes).
 

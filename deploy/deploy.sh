@@ -2,8 +2,8 @@
 #
 #  deploy.sh  --  chess frontend
 #	One command deploy of main from GitHub (#195), run from any machine with the SSH key loaded (ssh-add). It logs in to
-#	Chess-Stockfish with the key forwarded and pipes itself over, so the steps below --on-server run there: data service
-#	first, then the chess server's copy, install, client build and restart, checking each one comes back up.
+#	Chess-Stockfish with the key forwarded and pipes itself over, so the steps below --on-server run there: the client build
+#	& the server's install in a fresh clone, then the data service, then the chess server's copy & restart, checking each one comes back up.
 #	It keeps the running version in ~/chess-previous & ~/data-service-previous on each instance, so a rollback is one command.
 #
 #	deploy/deploy.sh                          deploy main
@@ -81,7 +81,7 @@ SYSTEMD_DIR=/etc/systemd/system
 UNFINISHED="$HOME/.chess-deploy-unfinished"
 
 # LEFT ALONE IN /opt/chess BY EVERY COPY: SECRETS, ASSETS, & WHAT DOESN'T RUN THERE
-CHESS_KEEP=(--exclude .env --exclude /.git --exclude /stockfish --exclude /terraform --exclude /data-service --exclude /client/src/images --exclude /client/src/audio)
+CHESS_KEEP=(--exclude .env --exclude /.git --exclude /stockfish --exclude /terraform --exclude /data-service --exclude /client/src/images --exclude /client/src/audio --exclude /client/dist/images --exclude /client/dist/audio)
 DATA_KEEP="--exclude .env --exclude auth0-jwks.json"
 
 step="starting"
@@ -206,6 +206,16 @@ deploy() {
 
 	load_node
 
+	# BUILT & INSTALLED IN THE CLONE: A FAILED npm ci OR BUILD STOPS HERE, BEFORE EITHER INSTANCE CHANGES (#642)
+	say "Building the client"
+	[[ -f "$CHESS_DIR/client/.env" ]] || die "No $CHESS_DIR/client/.env: the client build reads it (deploy/README.md)"
+	cp "$CHESS_DIR/client/.env" "$NEW/client/.env"
+	(cd "$NEW" && npm ci && npm run build)
+
+	say "Installing the server's packages"
+	(cd "$NEW/server" && npm ci --omit=dev)
+	echo "$commit" > "$NEW/.deployed-commit"
+
 	say "Saving the running version"
 	save_previous
 	touched=yes
@@ -221,15 +231,9 @@ deploy() {
 	say "Checking the data service came back"
 	check_data_service
 
+	# WITH client/dist & server/node_modules, SO THE RESTART FOLLOWS THE DATA SERVICE'S IN SECONDS. NOT THE ROOT node_modules, THAT ONLY BUILDS
 	say "Copying the chess server"
-	rsync -a --delete "${CHESS_KEEP[@]}" --exclude node_modules --exclude dist "$NEW/" "$CHESS_DIR/"
-
-	say "Building the client"
-	(cd "$CHESS_DIR" && npm ci && npm run build)
-
-	say "Installing the server's packages"
-	(cd "$CHESS_DIR/server" && npm ci --omit=dev)
-	echo "$commit" > "$CHESS_DIR/.deployed-commit"
+	rsync -a --delete "${CHESS_KEEP[@]}" --exclude /node_modules "$NEW/" "$CHESS_DIR/"
 
 	say "Restarting the chess server"
 	sudo systemctl restart chess
