@@ -9,7 +9,7 @@
 require("../../helpers/env.js");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { useService, players, call, peek, dynamoError } = require("../../helpers/service.js");
+const { useService, players, call, peek, poke, dynamoError } = require("../../helpers/service.js");
 const db = require("../../../db/index.js");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const { list, friendGame, refused } = require("../../helpers/games.js");
@@ -249,5 +249,75 @@ describe("accept with an open friend game", () => {
 		await friendGame("game2", "alice", "erin"); // ALICE IS BUSY
 		const busy = await refused([["chess_db", "invite1"], ["chess_db", "game1"]], "POST", "/games/invite1/accept", { as: bob, body: { replace_current: true } }, 409);
 		assert.equal(busy.message, "They're in another game now");
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Inviting Or Making A Link With An Open Friend Game
+/* ---------------------------------------------------------------- */
+
+describe("invite or link with an open friend game", () => {
+	const routes = [["invite", "/games/invite", { opponent_id: "carol", color: "w" }], ["link", "/games/challenge", { color: "w" }]];
+
+	for (const [name, route, body] of routes) {
+		test(`${name} without replace_current: 409 with the open game, nothing made or forfeited`, async () => {
+			await friendGame("game1", "alice", "bob");
+			const open = await refused([["chess_db", "game1"], ["user_db", "alice"]], "POST", route, { as: alice, body }, 409);
+			assert.deepEqual([open.status, open.open, open.game_id, open.message], [409, true, "game1", "Friend game already open"]);
+			assert.deepEqual(list("carol", "requested_games"), []);
+		});
+
+		test(`${name} with replace_current: the open game is forfeited & the earlier sent invite dropped, then the new one is made`, async () => {
+			await friendGame("game1", "alice", "bob");
+			await friendGame("invite1", "alice", "dave", { pending: true }); // ALICE'S EARLIER SENT INVITE
+			const made = await call("POST", route, { as: alice, body: { ...body, replace_current: true } });
+			assert.equal(made.status, 200, made.message);
+			assert.equal(made.game_data.state, "PENDING");
+			assert.equal(made.forfeited.game_id, "game1");
+			assert.equal(made.forfeited.state, "CLOSED"); // PLAIN, LIKE ACCEPT'S
+			assert.equal(made.forfeited.winner, "b"); // BOB WINS
+			assert.deepEqual(made.dropped_invites.map((invite) => invite.game_id), ["invite1"]);
+			assert.equal(peek("chess_db", "game1").state.S, "CLOSED");
+			assert.equal(peek("chess_db", "invite1"), undefined);
+			assert.deepEqual(list("alice", "requested_games"), [made.game_data.game_id]);
+		});
+
+		test(`${name} with replace_current and no open game: nothing forfeited`, async () => {
+			const made = await call("POST", route, { as: alice, body: { ...body, replace_current: true } });
+			assert.equal(made.status, 200, made.message);
+			assert.deepEqual([made.forfeited, made.dropped_invites], [null, []]);
+		});
+
+		test(`${name} refused for its start position, with replace_current: nothing forfeited or dropped`, async () => {
+			await friendGame("game1", "alice", "bob");
+			await friendGame("invite1", "alice", "dave", { pending: true });
+			const items = [["chess_db", "game1"], ["chess_db", "invite1"], ["user_db", "alice"]];
+			await refused(items, "POST", route, { as: alice, body: { ...body, start_fen: "not a fen", replace_current: true } }, 400);
+		});
+	}
+
+	test("a blocked invite with replace_current forfeits nothing and drops nothing", async () => {
+		await friendGame("game1", "alice", "bob");
+		await friendGame("invite1", "alice", "dave", { pending: true });
+		poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: ["carol"] }) } });
+		const items = [["chess_db", "game1"], ["chess_db", "invite1"], ["user_db", "alice"]];
+		const blocked = await refused(items, "POST", "/games/invite", { as: alice, body: { opponent_id: "carol", replace_current: true } }, 403);
+		assert.equal(blocked.message, "You can't invite this player");
+		assert.deepEqual(list("carol", "requested_games"), []);
+	});
+
+	test("a failed forfeit makes no invite and leaves the open game open", async (t) => {
+		await friendGame("game1", "alice", "bob");
+		const updateItem = DynamoDB.prototype.updateItem;
+		t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
+			if (params.Key.game_id?.S == "game1" && params.ExpressionAttributeValues?.[":closed"]) { throw dynamoError("InternalServerError", "Write failed"); }
+			return updateItem(params);
+		});
+		const failed = await call("POST", "/games/invite", { as: alice, body: { opponent_id: "carol", color: "w", replace_current: true } });
+		t.mock.restoreAll();
+		assert.equal(failed.http, 500);
+		assert.equal(peek("chess_db", "game1").state.S, "OPEN");
+		assert.deepEqual(list("carol", "requested_games"), []);
+		assert.deepEqual(list("alice", "requested_games"), []);
 	});
 });

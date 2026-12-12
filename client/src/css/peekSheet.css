@@ -70,7 +70,7 @@ body.wants3D:has(.boardBar) { /* 3D: NO TAB BAR, NO SHEET. nav.css'S OWN SELECTO
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	#moveList.peek:not(.dragging) { /* WHILE DRAGGED IT FOLLOWS THE FINGER, NO LAG */
+	#moveList.peek:not(.dragging):not(.arriving) { /* WHILE DRAGGED IT FOLLOWS THE FINGER, NO LAG. .arriving: THE PANEL BECOMING THE SHEET TAKES ITS HEIGHT AT ONCE (movelist/peekSheet.js setActive) */
 		transition: height 320ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
 }

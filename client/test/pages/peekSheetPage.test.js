@@ -162,7 +162,7 @@ describe("peek sheet styles", () => {
 
 	test("the height moves only for people who allow motion, and hover only where there is a hover", () => {
 		for (const r of sheet.filter((r) => /transition/.test(r.body))) assert.match(r.media, /prefers-reduced-motion: no-preference/);
-		assert.equal(squash(value("#moveList.peek:not(.dragging)", "transition", "@media (prefers-reduced-motion: no-preference)")), "height 320ms cubic-bezier(0.16, 1, 0.3, 1)");
+		assert.equal(squash(value("#moveList.peek:not(.dragging):not(.arriving)", "transition", "@media (prefers-reduced-motion: no-preference)")), "height 320ms cubic-bezier(0.16, 1, 0.3, 1)");
 		const hovers = sheet.filter((r) => /:hover/.test(r.selector));
 		assert.ok(hovers.length > 0);
 		for (const r of hovers) assert.match(r.media, /\(hover: hover\)/);

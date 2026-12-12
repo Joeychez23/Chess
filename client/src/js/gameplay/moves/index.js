@@ -28,7 +28,7 @@ const { carriedPick } = require("../premove/clicks.js");
 const { trackMove } = require("./facing.js"); // Keeps the knight & piece lists in step with a move until the server's come back
 // The move sound, resetting the board, a read-only board's position & its landing: shared with opponent.js & the boards that step a line
 import { playMoveSound, refreshData, showPosition, facingLists, landReadOnly } from "./board.js";
-import { setLastOpponentMove, updateOpponentStateSlide } from "./opponent.js";
+import { setLastOpponentMove, updateOpponentStateSlide, checkOpponentMove } from "./opponent.js";
 
 /* ---------------------------------------------------------------- */
 // Set Initial Board Data
@@ -274,7 +274,7 @@ function keepPick(held) {
 
 /**
  * @description The server turned a move down or didn't answer: says so & goes back to the board from before the move,
- * ready for the next try
+ * ready for the next try, then checks the server's game in case this board is behind it
  * @param  {[object]} response [from validate/index.js]
  * @return {[object]} the old game
  */
@@ -289,7 +289,9 @@ function moveFailed(response) {
 	game.opposingMove = false;
 	game.mousedownTile = false;
 	game.clickedTile = false;
-	return refreshData(game.revert);
+	const reset = refreshData(game.revert);
+	checkOpponentMove(); // A lost answer may hide a saved move, & a refusal can mean this board is behind the server's: catch up on its game (#640)
+	return reset;
 }
 
 /* ---------------------------------------------------------------- */

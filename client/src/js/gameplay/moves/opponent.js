@@ -4,16 +4,13 @@ const { getGame } = require("../validate/index.js"); // REQUESTS TO THE CHESS SE
 const { lastMoveBy } = require("../utils/index.js"); // A SIDE'S LAST MOVE
 const { showGameOver, syncDrawOffer, loadTakeback } = require("../menu/offers.js"); // THE GAME OVER SCREEN (CHECKMATE, DRAW OR FORFEIT), THE DRAW OFFER'S BUTTONS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, showRetry, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { noAnswer } = require("../status/answer.js"); // NO USABLE ANSWER: THE NETWORK OR A 5xx
 const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
 const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMOVE'S OPEN PROMOTION PICKER WHEN THEIR MOVE STARTS TO SLIDE IN
 const { trackMove } = require("./facing.js"); // KEEPS THE KNIGHT & PIECE LISTS IN STEP WITH A MOVE UNTIL THE SERVER'S COME BACK
-import { startSlide, playMoveSound, refreshData } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
-
-const OPPONENT_RETRY_TIME = 5000; // ASKS FOR A FRIEND'S MOVE AGAIN AFTER THIS WHEN THE SERVER DIDN'T ANSWER (ms)
-let opponentRetry = null; // THE TIMER FOR THAT
+import { startSlide, playMoveSound, refreshData, moveInFlight } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
 
 /**
  * @description Finds the opponent's last move for its highlight when a game loads (a new game has none, so Restart & Rematch clear it).
@@ -34,31 +31,36 @@ export function setLastOpponentMove() {
  */
 export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THROWS INVALID MOVE
 	try {
-		game.revert = game.response
+		const asked = game.revert = game.response; // THE GAME THIS READ IS CHECKED AGAINST
 		const updatedResponse = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); // GET THE GAME
 		if (updatedResponse?.status != 200) { return opponentMoveFailed(updatedResponse); }
+		// A MOVE WENT OUT OR LANDED WHILE THIS READ WAS ON ITS WAY: THE PLAYER'S OWN MOVE WOULD READ AS THE OPPONENT'S. THAT MOVE'S ANSWER BRINGS THE BOARD (moveFailed CHECKS AGAIN)
+		if (moveInFlight() || game.response !== asked) { return; }
 		clearStatus("server");
 		if (updatedResponse.takebacks_left < game.revert.takebacks_left) { return await loadTakeback(updatedResponse); } // A RECONNECT MISSED AN ACCEPTED TAKEBACK. ONLY GOES DOWN ON ONE, AN OLD READ HAS A HIGHER COUNT
 		syncDrawOffer(updatedResponse); // THEIR MOVE ENDS ANY OFFER, A RECONNECT CATCHES UP ON ONE
-		if (updatedResponse.game_board != game.revert.game_board && game.opposingMove) { // THE BOARD CHANGED ON THE OPPONENT'S TURN
-			validateState.load(updatedResponse.game_board);
-			const serverPiece = validateState.get(updatedResponse.prev_move[1]) // PIECE RETURNED FROM THE SERVER GAME BOARD
-
-			validateState.load(game.revert.game_board);
-			const clientPiece = validateState.get(updatedResponse.prev_move[0]); // PIECE RETURNED FROM LOCAL/CLIENT GAME BOARD
-
-			if ((serverPiece.color == clientPiece.color) && (serverPiece.type != 'p' && clientPiece.type == 'p')) { // PROMOTION
-				game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1], promotion: serverPiece.type }
-			} else {
-				game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1] }
-			}
-
-			validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
-			dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
-			startSlide(game.moveObj.from, game.moveObj.to);
-		} else if (updatedResponse.state == "CLOSED" && updatedResponse.game_board == game.revert.game_board && !game.gameOver) {
-			showGameOver(updatedResponse); // ENDED WITHOUT A MOVE (OUT OF TIME, A FORFEIT, A DRAW) & THE SOCKET'S "game-over" NEVER CAME (IT WAS DOWN)
+		if (updatedResponse.game_board == game.revert.game_board) { // NO MOVE
+			if (updatedResponse.state == "CLOSED" && !game.gameOver) { showGameOver(updatedResponse); } // ENDED WITHOUT ONE (OUT OF TIME, A FORFEIT, A DRAW) & THE SOCKET'S "game-over" NEVER CAME (IT WAS DOWN)
+			return;
 		}
+		if (!game.opposingMove) { return await loadTakeback(updatedResponse); } // THE PLAYER'S OWN MOVE WAS SAVED BUT ITS ANSWER WAS LOST (moveFailed): LOAD THE SAVED GAME (#640)
+
+		// THE BOARD CHANGED ON THE OPPONENT'S TURN
+		validateState.load(updatedResponse.game_board);
+		const serverPiece = validateState.get(updatedResponse.prev_move[1]) // PIECE RETURNED FROM THE SERVER GAME BOARD
+
+		validateState.load(game.revert.game_board);
+		const clientPiece = validateState.get(updatedResponse.prev_move[0]); // PIECE RETURNED FROM LOCAL/CLIENT GAME BOARD
+
+		if ((serverPiece.color == clientPiece.color) && (serverPiece.type != 'p' && clientPiece.type == 'p')) { // PROMOTION
+			game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1], promotion: serverPiece.type }
+		} else {
+			game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1] }
+		}
+
+		validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
+		dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
+		startSlide(game.moveObj.from, game.moveObj.to);
 	} catch (err) { console.log(err); }
 }
 
@@ -70,9 +72,7 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 function opponentMoveFailed(response) {
 	console.log(response?.message || "Opponent move failed: no answer from the server");
 	if (!noAnswer(response)) { return showStatus("server", t("Your opponent's move couldn't be loaded. Reload the page to try again.")); }
-	showStatus("server", t("The server isn't answering. Trying again…"));
-	clearTimeout(opponentRetry);
-	opponentRetry = setTimeout(checkOpponentMove, OPPONENT_RETRY_TIME);
+	showRetry("server", t("The server isn't answering. Trying again…"), checkOpponentMove);
 }
 
 /* ---------------------------------------------------------------- */

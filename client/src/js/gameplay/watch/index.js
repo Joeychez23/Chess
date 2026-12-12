@@ -14,7 +14,7 @@ const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE'S SIDE, NO PLAYER IDS (GET /api/chess/game/:gameId/watch)
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/board.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
 const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
-const { showStatus, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, showRetry, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
 const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
@@ -23,12 +23,10 @@ const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM
 const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { watchStep, refetchOutcome, slideStarted, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN & WHETHER A SLIDE STARTED
 
-const RETRY_TIME = 5000; // A FAILED FETCH TRIES AGAIN AFTER THIS (ms)
 let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
 let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
 let busy = false; // A FETCH OR A SLIDE IS GOING: ANOTHER EVENT ONLY MARKS again, SO THE BOARD ENDS ON THE NEWEST GAME & NEVER A HALF-APPLIED ONE
 let again = false;
-let retry = null;
 let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
 
 /* ---------------------------------------------------------------- */
@@ -74,7 +72,7 @@ function shownOf(response) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Fetches the game again & brings the board to it: one new move slides, anything else is set at once. While a fetch or a slide
- * is going it only marks again, & runs once more when that's done. A fetch with no answer says so & tries again in 5 seconds; a
+ * is going it only marks again, & runs once more when that's done. A fetch with no answer says so & tries again (showRetry); a
  * refusal (403, 404) says the game can't be watched & stops
  */
 async function refresh() {
@@ -84,7 +82,6 @@ async function refresh() {
 	}
 	busy = true;
 	again = false;
-	clearTimeout(retry);
 	const fetched = await getWatchGame(game.GAME_URL, game.GAME_ID);
 	const outcome = refetchOutcome(fetched);
 	if (outcome == "stop") { // THE SERVER SAID NO (403, 404): ASKING AGAIN WON'T CHANGE THAT, busy STAYS SET SO LATER EVENTS DON'T FETCH
@@ -93,9 +90,8 @@ async function refresh() {
 	}
 	if (outcome == "retry") {
 		console.log(fetched?.message || "The game didn't load");
-		showStatus("server", t("The game couldn't be loaded. Trying again…"));
 		busy = false;
-		retry = setTimeout(refresh, RETRY_TIME);
+		showRetry("server", t("The game couldn't be loaded. Trying again…"), refresh);
 		return;
 	}
 	clearStatus("server");

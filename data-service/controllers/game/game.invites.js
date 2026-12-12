@@ -29,13 +29,14 @@ const BLOCKED_GAME = "This game isn't open to you";
 /* ---------------------------------------------------------------- */
 /**
  * @description A signed in player invites a friend: a PENDING game with the requester as the inviter. The chess server found the friend
- * (opponent_id) & answers the rules around it (one sent invite, their invite to you, one friend game at a time) before this.
+ * (opponent_id) & answers their invite to you before this. One friend game at a time (replaceFriendGame, after every refusal).
  * The names are each player's username, or their Auth0 screenname until they pick one (the requester's comes from their token)
  * @param  {[object]} req.body [{ opponent_id, opponent_screenname (optional), color (the requester's pick), start_fen (optional),
  * takebacks (optional, 0 = off, 3 or left out = up to 3), days_per_move (optional, 1, 3 or 7, left out = no limit),
  * spectators (optional, 0 = nobody can watch, 1 or left out = signed in players can), time_control (optional, one of TIME_CONTROLS,
- * not with days_per_move) }]. The game id is made here
- * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
+ * not with days_per_move), replace_current (optional, true = forfeit the requester's open friend game) }]. The game id is made here
+ * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message } plus forfeited &
+ * dropped_invites (see acceptGame) | { status: 409, game_id (the open one), open: true, message: "Friend game already open" }]
  */
 async function inviteGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't invite"); }
@@ -50,6 +51,8 @@ async function inviteGame(req, res) {
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
 	if (await blockedEither(req.player.id, opponent_id)) { return refuse(req, res, 403, BLOCKED_INVITE); }
+	const replaced = await replaceFriendGame(req, res);
+	if (!replaced) { return; }
 
 	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators, time_control);
 	// Random is drawn now, the invite says "You play black (random)"
@@ -64,7 +67,7 @@ async function inviteGame(req, res) {
 		start_params: params,
 		inviter_id: req.player.id,
 	});
-	return gameShared.created(req, res, response);
+	return gameShared.created(req, res, { ...response, ...replaced });
 }
 
 /**
@@ -88,12 +91,13 @@ function friendStartError(body) {
 /* ---------------------------------------------------------------- */
 /**
  * @description A signed in player makes a challenge link: a PENDING game like an invite, with the other side's seat empty (OPEN_SEAT) &
- * only on the requester's requested_games. The chess server answers the rules around it (one sent invite, one friend game at a time)
- * before this
+ * only on the requester's requested_games. One friend game at a time (replaceFriendGame, after every refusal)
  * @param  {[object]} req.body [{ color (the requester's pick), start_fen (optional), takebacks (optional, 0 = off, 3 or left out = up to 3),
  * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off, 1 or left out = on), time_control (optional,
- * one of TIME_CONTROLS, not with days_per_move) }]. The game id is made here
- * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message }]
+ * one of TIME_CONTROLS, not with days_per_move), replace_current (optional, true = forfeit the requester's open friend game) }].
+ * The game id is made here
+ * @return {[object]} response [initializeGame's { status, game_data (PENDING, game_id is the new id), message } plus forfeited &
+ * dropped_invites (see acceptGame) | { status: 409, game_id (the open one), open: true, message: "Friend game already open" }]
  */
 async function challengeGame(req, res) {
 	if (req.player.guest) { return refuse(req, res, 403, "Guests can't make a challenge link"); }
@@ -102,6 +106,8 @@ async function challengeGame(req, res) {
 	if (startError) { return refuse(req, res, 400, startError); }
 	const position = gameShared.readStartFen(start_fen);
 	if (position.message) { return refuse(req, res, 400, position.message); }
+	const replaced = await replaceFriendGame(req, res);
+	if (!replaced) { return; }
 
 	const params = newStartParams(color, position.fen, takebacks, days_per_move, spectators, time_control);
 	// Random is drawn now, the link says "You play black (random)"
@@ -115,7 +121,7 @@ async function challengeGame(req, res) {
 		inviter_id: req.player.id,
 		challenge: true,
 	});
-	return gameShared.created(req, res, response);
+	return gameShared.created(req, res, { ...response, ...replaced });
 }
 
 /**
@@ -213,30 +219,54 @@ async function acceptGame(req, res) {
 async function startFriendGame(req, res, gameData, playerId, replaceCurrent, start, lost) {
 	// One friend game at a time
 	const current = await gameShared.currentGame(playerId, false);
-	if (current && replaceCurrent !== true) {
-		return res.json({ status: 409, game_id: current.game_id.S, open: true, message: "Friend game already open" });
-	}
+	if (current && replaceCurrent !== true) { return friendGameOpen(res, current); }
 	if (await gameShared.currentGame(inviterId(gameData), false)) { return refuse(req, res, 409, "They're in another game now"); }
 
 	const started = await start();
 	if (started.status != 200) { return lost(started); }
 	// Only now: an invite or a link that's never played doesn't count as a game
 	await gameShared.saveFriendColors(started.game_data);
-	const forfeited = await forfeitCurrentGame(current, playerId);
-	const dropped = await gameShared.dropSentInvite(playerId);
-	return res.json({ ...started, forfeited, dropped_invites: dropped ? [dropped] : [] });
+	return res.json({ ...started, ...(await leaveFriendGame(current, playerId)) });
 }
 
 /**
- * @description Starting a friend game forfeits the player's open one, the other side wins
+ * @description One friend game at a time for a new invite or link, called after every refusal & before the game is made, so a refused one
+ * forfeits nothing & the new one never exists while its inviter is still in another game: with an open friend game & no replace_current
+ * this answers 409, with it the open game is forfeited & the requester's earlier sent invite cancelled (one at a time). A failed write
+ * throws before anything is made
+ * @return {[object]} replaced [{ forfeited, dropped_invites } (see acceptGame), null once it has answered]
+ */
+async function replaceFriendGame(req, res) {
+	const current = await gameShared.currentGame(req.player.id, false);
+	if (current && req.body?.replace_current !== true) {
+		friendGameOpen(res, current);
+		return null;
+	}
+	return leaveFriendGame(current, req.player.id);
+}
+
+/**
+ * @description The answer to a new friend game while the requester's is still open (unless replace_current)
+ * @param  {[object]} current [the requester's open friend game]
+ */
+function friendGameOpen(res, current) {
+	return res.json({ status: 409, game_id: current.game_id.S, open: true, message: "Friend game already open" });
+}
+
+/**
+ * @description Starting a friend game forfeits the player's open one (the other side wins) & cancels their sent invite (one at a time)
  * @param  {[object]} current [the player's open friend game, null when there's none]
  * @param  {[string]} playerId [the player starting the new game]
- * @return {[object]} forfeited [the closed game, null when there was none or it didn't close]
+ * @return {[object]} left [{ forfeited (the closed game, null when there was none or it didn't close), dropped_invites }]
  */
-async function forfeitCurrentGame(current, playerId) {
-	if (!current) { return null; }
-	const closed = await closeGame(current, otherColor(playerColor(playerId, current)), "forfeit");
-	return closed.status == 200 ? closed.game_data : null;
+async function leaveFriendGame(current, playerId) {
+	let forfeited = null;
+	if (current) {
+		const closed = await closeGame(current, otherColor(playerColor(playerId, current)), "forfeit");
+		forfeited = closed.status == 200 ? closed.game_data : null;
+	}
+	const dropped = await gameShared.dropSentInvite(playerId);
+	return { forfeited, dropped_invites: dropped ? [dropped] : [] };
 }
 
 /**

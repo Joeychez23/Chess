@@ -37,3 +37,6 @@ lichess_db_puzzle.csv
 DESIGN.md
 .impeccable/
 .agents
+
+# Finder & iCloud duplicate copies ("board 2.js"), never part of the app
+* 2.*

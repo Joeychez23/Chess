@@ -127,6 +127,17 @@ export function playMoveSound() {
 }
 
 /* ---------------------------------------------------------------- */
+// Move In Flight
+/* ---------------------------------------------------------------- */
+/**
+ * @description Is a piece sliding or the player's move saving? Its tile's place in tiles is held by the code finishing the move
+ * & game.response doesn't have a move that's saving, so the board can't flip until it's done
+ */
+export function moveInFlight() {
+	return game.moveSaving || game.currSlide || game.tiles.some(function (tile) { return tile.isSliding; });
+}
+
+/* ---------------------------------------------------------------- */
 // Refresh Game Data
 /* ---------------------------------------------------------------- */
 /**

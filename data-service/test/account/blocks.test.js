@@ -126,14 +126,17 @@ describe("block routes", () => {
 
 	test("accepting an invite, opening and joining a challenge link answer 403 This game isn't open to you when either blocked the other", async () => {
 		await friendGame("invite1", "alice", "bob", { pending: true });
-		const link = await call("POST", "/games/challenge", { as: alice, body: { color: "w" } });
-		const linkId = link.game_data.game_id;
 		await call("POST", "/users/me/friends/block", { as: alice, body: { username: "Bobby" } });
-		for (const [method, path] of [["POST", "/games/invite1/accept"], ["GET", `/games/${linkId}/challenge`], ["POST", `/games/${linkId}/join`]]) {
+		const refused = async (method, path) => {
 			const refusal = await call(method, path, { as: bob });
 			assert.deepEqual([refusal.http, refusal.message], [403, "This game isn't open to you"], path);
-		}
+		};
+		await refused("POST", "/games/invite1/accept");
 		assert.equal(peek("chess_db", "invite1").state.S, "PENDING");
+		const link = await call("POST", "/games/challenge", { as: alice, body: { color: "w" } }); // HER ONE SENT INVITE NOW: invite1 IS DROPPED
+		const linkId = link.game_data.game_id;
+		await refused("GET", `/games/${linkId}/challenge`);
+		await refused("POST", `/games/${linkId}/join`);
 		assert.equal(peek("chess_db", linkId).black_player_id.S, "OPEN_SEAT");
 		assert.equal((await call("GET", `/games/${linkId}/challenge`, { as: alice })).status, 200); // THE MAKER STILL SEES THEIR OWN LINK
 	});

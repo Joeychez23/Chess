@@ -28,7 +28,7 @@ const { cards, takeResponse } = require("./store.js");
 const { sendAction, cardGuyTurn, getCardGuy } = require("./api.js");
 const { showBot } = require("../bots/say.js");
 const { showGameOver } = require("../menu/offers.js");
-const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js");
+const { showStatus, showRetry, clearStatus, MESSAGE_TIME } = require("../status/index.js");
 const { t } = require("../../i18n/index.js");
 const cardsSelect = require("./select.js");
 const { duelSteps } = require("./duelShow.js");
@@ -46,7 +46,7 @@ export const promote = cardsPrompts.promote; // the promotion card picked, in ca
 
 // ms after an answer before Card Guy's next action is asked for, like the AI's move (game.aiTimer in gameplay/moves/index.js)
 const CARD_GUY_WAIT = 500;
-const RETRY_WAIT = 5000; // no answer: asked again this much later, like the AI (AI_RETRY_TIME in gameplay/index.js)
+const RETRY_WAIT = 5000; // an answer that could not be shown: the loop goes on this much later
 // A duel card's steps get a short wait after them, as between Card Guy's actions. A board step ends with its animation, no wait
 const PAUSED_STEPS = ["deal", "flip"];
 
@@ -175,7 +175,7 @@ export async function act(action, again = false) {
 /* ---------------------------------------------------------------- */
 /**
  * @description While Card Guy owes an action, asks the server for it half a second after the last answer and shows each one.
- * No answer: says so and asks again after RETRY_WAIT. Ends when he owes nothing or the game is over (a forfeit too).
+ * No answer: says so and asks again after a wait or a press of Retry Now (showRetry). Ends when he owes nothing or the game is over (a forfeit too).
  * A second call while it runs joins it
  * @return {[Promise]} loop [done when Card Guy owes nothing]
  */
@@ -193,8 +193,7 @@ async function runCardGuyLoop() {
 		if (!response?.view) {
 			console.log(response?.message || "Card Guy's turn: no answer from the server");
 			if (cardsNetwork.refused(response, promptBox, true)) { break; }
-			showStatus("ai", t("Card Guy isn't answering. Trying again…"));
-			await wait(RETRY_WAIT);
+			await showRetry("ai", t("Card Guy isn't answering. Trying again…")); // until it asks again or the message goes
 			continue;
 		}
 		clearStatus("ai");

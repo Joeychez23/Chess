@@ -218,8 +218,11 @@ function saveCardsState(gameId, version, state, extra) {
 
 /**
  * @description The requester invites a friend, a PENDING game. The names come from the usernames, else the screennames.
- * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators, time_control }], the data service makes the
- * game id
+ * With replace_current their open friend game is forfeited & their sent invite dropped, after every refusal check & before the invite is made.
+ * @param  {[object]} details [{ opponent_id, color, start_fen, takebacks, days_per_move, spectators, time_control, replace_current }], the
+ * data service makes the game id
+ * @return {[object]} response [{ status, game_data, forfeited, dropped_invites } | { status: 409, game_id } (a friend
+ * game is open)]
  */
 function invite(details) {
 	return call("POST", "/games/invite", details);
@@ -236,8 +239,12 @@ function accept(gameId, replaceCurrent) {
 }
 
 /**
- * @description The requester makes a challenge link, a PENDING game with the other seat empty
- * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators, time_control }], the data service makes the game id
+ * @description The requester makes a challenge link, a PENDING game with the other seat empty. With replace_current their open friend game
+ * is forfeited & their sent invite dropped, after every refusal check & before the link is made.
+ * @param  {[object]} details [{ color, start_fen, takebacks, days_per_move, spectators, time_control, replace_current }], the data service
+ * makes the game id
+ * @return {[object]} response [{ status, game_data, forfeited, dropped_invites } | { status: 409, game_id } (a friend
+ * game is open)]
  */
 function challenge(details) {
 	return call("POST", "/games/challenge", details);
