@@ -25,11 +25,11 @@ router.route('/cards').post(onlyFields(["color", "level", "state", "fen"]), newC
 // POST /games/invite -> a PENDING friend game, the requester is the inviter
 router.route('/invite').post(
 	requirePlayer,
-	onlyFields(["opponent_id", "opponent_screenname", "color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control"]),
+	onlyFields(["opponent_id", "opponent_screenname", "color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control", "replace_current"]),
 	inviteGame,
 );
 // POST /games/challenge -> a challenge link's PENDING game, the other seat is empty
-router.route('/challenge').post(requirePlayer, onlyFields(["color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control"]), challengeGame);
+router.route('/challenge').post(requirePlayer, onlyFields(["color", "start_fen", "takebacks", "days_per_move", "spectators", "time_control", "replace_current"]), challengeGame);
 // POST /games/match -> the chess server's matched pair (signed, no player): an OPEN online timed game. Before /:gameId
 router.route('/match').post(onlyFields(["players", "time_control"]), noPlayer, matchGame);
 // GET /games/live -> the friend games being played that can be watched, newest move first (names & game ids). Before /:gameId

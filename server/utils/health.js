@@ -14,7 +14,7 @@ const { checkEngine } = require("./ai.js");
 const { checkTables } = require("../dataClient.js");
 
 const CHECK_MS = 1500; // ROUTE 53 ONLY WAITS 2 SECONDS FOR THE ANSWER, A CHECK THAT TAKES LONGER COUNTS AS DOWN
-const KEEP_MS = 15 * 1000; // HOW LONG AN ANSWER IS KEPT
+const KEEP_MS = 15 * 1000; // HOW LONG AN ANSWER IS KEPT. deploy/deploy.sh WAITS THIS LONG TOO (HEALTH_KEEP_S)
 
 let kept = null; // { at (ms), health }
 let running = null; // THE CHECK IN PROGRESS, CALLS THAT ARRIVE DURING IT SHARE IT

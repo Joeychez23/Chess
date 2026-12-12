@@ -2,7 +2,8 @@
  *  chess.invites.js  --  chess server
  *	Chess Routes: invites & challenge links
  *  A friend game starts PENDING, from an invite by username or a challenge link, and opens when the other player accepts or joins.
- *  A player has one friend game open & one sent invite at a time: replace_current forfeits the open game first
+ *  A player has one friend game open & one sent invite at a time: the data service checks it, & with replace_current forfeits the open game
+ *  & drops the sent invite after every refusal check, before the new invite or link is made
  *
  */
 
@@ -28,7 +29,8 @@ const notifications = require("../../utils/notify/index.js");
  * @description Invites a friend by username (never by email, so this can't tell anyone which emails have accounts) & creates a PENDING game,
  * they accept or decline it on the Friends page. The challenger (signed in user) picks their color, the sides are drawn now so the invite shows them.
  * One sent invite at a time: a new one deletes the last one.
- * Signed in players have one friend game open at a time: while one is open this answers 409, unless replace_current forfeits it first
+ * Signed in players have one friend game open at a time: while one is open this answers 409, unless replace_current, which forfeits it
+ * (the data service, in the same request): a refused invite (a block either way: 403) leaves the open game & the sent invite as they were
  * @param  {[object]} req.body [{ opponent_username, start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random),
  * start_fen (optional, a set position to start from), takebacks (optional, 0 = off, left out = up to 3 per game),
  * days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = nobody can watch, left out = anyone signed in),
@@ -54,12 +56,12 @@ async function inviteGame(req, res) {
 	const theirInvite = chessShapers.receivedInvites(mine).find((invite) => invite.player_id == opponentId);
 	if (theirInvite) { return res.status(409).json({ status: 409, game_id: theirInvite.game_id, message: "They already invited you" }); }
 
-	// One friend game at a time: a new invite forfeits the open one
-	if (!(await freeFriendSlot(res, mine, replace_current, challengerId))) { return; }
-
-	// The data service makes the id, the game is PENDING until they accept. Random is drawn now, the invite says "You play black (Random)"
-	const response = await invite({ opponent_id: opponentId, ...startDetails(chessShapers.readStartParams(req.body, position.fen)) });
-	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, open: response.open, message: response.message }); } // open: A FRIEND GAME OPENED (Home's invite form)
+	// The data service makes the id, the game is PENDING until they accept. Random is drawn now, the invite says "You play black (Random)".
+	// One friend game at a time: it answers 409, or with replace_current forfeits the open one only once nothing refuses the invite (#641)
+	const response = await invite({ opponent_id: opponentId, ...startDetails(chessShapers.readStartParams(req.body, position.fen), replace_current) });
+	if (response.status == 409 && response.game_id) { return alreadyOpen(res, response.game_id); }
+	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
+	tellReplaced(response, challengerId);
 
 	// Their Home shows the invite
 	tellHomes(response.game_data);
@@ -97,26 +99,6 @@ async function dropInvite(gameId) {
 }
 
 /**
- * @description One friend game at a time, one sent invite at a time: with a friend game open, 409 unless replaceCurrent, which forfeits it.
- * The player's sent invite is dropped (a new invite or link replaces it)
- * @param  {[object]} res [answered when the slot isn't free]
- * @param  {[object]} mine [the requester's myGames read]
- * @param  {[boolean]} replaceCurrent [true = forfeit the open friend game]
- * @param  {[string]} playerId [the requester]
- * @return {[boolean]} free [false once it has answered]
- */
-async function freeFriendSlot(res, mine, replaceCurrent, playerId) {
-	const current = chessShapers.openGame(mine, false);
-	if (current && !replaceCurrent) {
-		alreadyOpen(res, current.game_id);
-		return false;
-	}
-	if (current) { await chessOffers.forfeitOpenGame(current, playerId); }
-	if (mine.user_data?.sent_invite) { await dropInvite(mine.user_data.sent_invite.game_id); }
-	return true;
-}
-
-/**
  * @description Answers 409: the requester has a friend game open (Home offers to replace it)
  * @param  {[string]} gameId [the open game's id]
  */
@@ -127,9 +109,10 @@ function alreadyOpen(res, gameId) {
 /**
  * @description What an invite or a challenge link starts with, from readStartParams
  * @param  {[object]} params [{ color, fen, takebacks, days_per_move, spectators, time_control }]
+ * @param  {[boolean]} replaceCurrent [the body's replace_current, true = the data service forfeits the open friend game]
  * @return {[object]} details [the data service's invite & challenge body]
  */
-function startDetails(params) {
+function startDetails(params, replaceCurrent) {
 	return {
 		color: params.color,
 		start_fen: params.fen,
@@ -137,6 +120,7 @@ function startDetails(params) {
 		days_per_move: params.days_per_move,
 		spectators: params.spectators,
 		time_control: params.time_control,
+		...(replaceCurrent && { replace_current: true }),
 	};
 }
 
@@ -147,7 +131,7 @@ function startDetails(params) {
 /**
  * @description Makes a challenge link: a PENDING game like an invite with the other seat empty, the first signed in player to open the link
  * & join takes it. It's the challenger's one sent invite: a new one deletes the last one. While a friend game is open this answers 409,
- * unless replace_current forfeits it first
+ * unless replace_current, which forfeits it (the data service, in the same request: a refused link forfeits nothing)
  * @param  {[object]} req.body [{ start_color ("alternate" | "random" | "w" | "b", the challenger's color, left out = Random), start_fen (optional),
  * takebacks (optional, 0 = off), days_per_move (optional, 1, 3 or 7, left out = no limit), spectators (optional, 0 = off), replace_current (optional) }]
  * @return {[object]} response [{ status, game_id, state: "PENDING", message } | { status: 409, game_id (the open one), open: true, message }
@@ -158,12 +142,10 @@ async function challengeGame(req, res) {
 	const position = checkStartFen(req.body?.start_fen);
 	if (position.message) { return res.status(400).json({ status: 400, message: position.message }); }
 
-	// One friend game at a time: a new link forfeits the open one
-	const mine = await chessGuards.myGames();
-	if (!(await freeFriendSlot(res, mine, req.body?.replace_current, chessGuards.userPlayerId(req.user)))) { return; }
-
-	const response = await challenge(startDetails(chessShapers.readStartParams(req.body, position.fen)));
+	const response = await challenge(startDetails(chessShapers.readStartParams(req.body, position.fen), req.body?.replace_current));
+	if (response.status == 409 && response.game_id) { return alreadyOpen(res, response.game_id); }
 	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
+	tellReplaced(response, chessGuards.userPlayerId(req.user));
 
 	// The challenger's other tabs show the link
 	tellHomes(response.game_data);
@@ -205,13 +187,22 @@ async function joinGame(req, res) {
  * @param  {[string]} gameId [game id]
  */
 function tellOpened(res, answer, playerId, homeGame, gameId) {
-	if (answer.forfeited) { chessOffers.tellGameOver(answer.forfeited, playerId, answer.forfeited.winner); }
-	for (let i = 0; i < (answer.dropped_invites || []).length; i++) { tellHomes(answer.dropped_invites[i]); }
+	tellReplaced(answer, playerId);
 	if (answer.status == 200) {
 		tellHomes(homeGame);
 		chessGuards.notifyTurn(answer.game_data, playerId, gameId);
 	}
 	return chessGuards.reply(res, chessShapers.gameResponse(answer));
+}
+
+/**
+ * @description A friend game the data service forfeited for the requester's new one ends on both boards, & the invites it dropped leave Home
+ * @param  {[object]} answer [the data service's answer: { forfeited, dropped_invites, ... }]
+ * @param  {[string]} playerId [the requester]
+ */
+function tellReplaced(answer, playerId) {
+	if (answer.forfeited) { chessOffers.tellGameOver(answer.forfeited, playerId, answer.forfeited.winner); }
+	for (let i = 0; i < (answer.dropped_invites || []).length; i++) { tellHomes(answer.dropped_invites[i]); }
 }
 
 /**

@@ -19,6 +19,7 @@ describe("peek sheet controller", () => {
 		return {
 			hidden: false, textContent: "", dataset: {}, focused: 0, listeners: {},
 			focus() { this.focused++; },
+			getBoundingClientRect() {},
 			addEventListener(type, fn) { this.listeners[type] = fn; },
 			setAttribute: (name, value) => { attrs[name] = String(value); },
 			getAttribute: (name) => (name in attrs ? attrs[name] : null),
@@ -49,6 +50,17 @@ describe("peek sheet controller", () => {
 		assert.equal(row.hidden, true);
 		assert.equal(sheet.isActive(), false);
 		assert.equal(sheet.isOpen(), false);
+	});
+
+	test("the sheet arrives at its peek height at once: its height transition is off while its first height is read", () => {
+		const { sheet, panel } = make();
+		const seen = [];
+		panel.getBoundingClientRect = () => { seen.push([...["peek", "arriving"].filter((c) => panel.classList.contains(c))]); };
+		sheet.setActive(true);
+		assert.deepEqual(seen, [["peek", "arriving"]], "read once, with .peek on and its transition off");
+		assert.ok(!panel.classList.contains("arriving"), "on again for opening and closing");
+		sheet.setActive(true);
+		assert.equal(seen.length, 1, "already the sheet: nothing to settle");
 	});
 
 	test("setOpen does nothing while inactive", () => {
@@ -397,6 +409,7 @@ describe("dragging the peek sheet", () => {
 		return {
 			hidden: false, textContent: "", dataset: {}, style: { height: "" }, handlers: {},
 			classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+			getBoundingClientRect() {},
 			setAttribute: (k, v) => { attrs[k] = String(v); }, getAttribute: (k) => attrs[k],
 			addEventListener(type, fn) { this.handlers[type] = fn; },
 			focus() {},

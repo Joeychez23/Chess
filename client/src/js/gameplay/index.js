@@ -18,7 +18,7 @@
 // The game's shared state (game.tiles, game.moveObj, ...), the canvas & the chess.js boards
 const { game, canvas, chessInst, validateState, startFrames, requestFrame, OVERRIDE_REMOTE_ONLY } = require("./state/index.js");
 const { playAi } = require("./ai/index.js"); // Asks the server for the AI's move
-const { aiTurnAfter } = require("./ai/turn.js"); // & its turn again after a wait
+const { giveAiTurn } = require("./ai/turn.js"); // & its turn again after no answer
 // What the AI's bot says about its move & the face the 3D room's monitor makes at it
 const { momentFor } = require("./bots/index.js");
 const { sayLine } = require("./bots/say.js"); // & says it beside the board
@@ -48,7 +48,7 @@ const {
 	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu, handleWatchLink
 } = require("./menu/index.js"); // The menu buttons' handlers & the friend game socket's handlers
 const { joinGame } = require("../socket/index.js"); // Friend games: the server pushes moves, forfeits & rematches
-const { showStatus, clearStatus, MESSAGE_TIME } = require("./status/index.js"); // The message area on the play page
+const { showStatus, showRetry, clearStatus, MESSAGE_TIME } = require("./status/index.js"); // The message area on the play page
 const { t } = require("../i18n/index.js"); // The player's language (i18n/es/game.json)
 const { loadMoveList, addMoveListListeners } = require("./movelist/index.js");
 const { addMoveBoxListeners } = require("./movebox/index.js"); // The box for typed moves
@@ -69,7 +69,6 @@ const optHomepageBtn = document.getElementById("optHome");
 const optSettingsBtn = document.getElementById("optSettings");
 const optExitBtn = document.getElementById("optExit");
 let aiThinking = false; // True while the server picks the AI's move
-const AI_RETRY_TIME = 5000; // Asks for the AI's move again after this when it didn't answer (ms)
 
 /* ---------------------------------------------------------------- */
 // Render Canvas
@@ -310,9 +309,9 @@ async function startAiSlide() {
 	} catch (err) {
 		console.log(err);
 		game.aiTurn = false; // playAi already tried again: wait before asking again, not a new request every frame
-		showStatus("ai", t("The AI isn't answering. Trying again…"));
-		game.aiTimer = aiTurnAfter(AI_RETRY_TIME, function () {
-			return game.ai && !game.gameOver && chessInst.turn() != game.playerColor; // Still its turn (not restarted since)
+		showRetry("ai", t("The AI isn't answering. Trying again…"), function () {
+			if (game.ai && !game.gameOver && chessInst.turn() != game.playerColor) { giveAiTurn(); } // Still its turn (not restarted since)
+			else { clearStatus("ai"); }
 		});
 	} finally { aiThinking = false; }
 }

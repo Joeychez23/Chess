@@ -23,8 +23,14 @@ function createPeekSheet({ panel, row, toggle, title, detail, act, live, unread 
 	}
 	function setActive(on) {
 		if (!on) { setOpen(false); }
+		const arriving = !!on && !active;
 		active = !!on;
 		panel.classList.toggle("peek", active);
+		if (arriving) {
+			panel.classList.add("arriving"); // css/peekSheet.css: NO HEIGHT TRANSITION WHILE IT BECOMES THE SHEET, IT WOULD SHRINK FROM THE SIDE PANEL'S HEIGHT OVER THE STEP KEYS
+			panel.getBoundingClientRect(); // ITS STYLE IS WORKED OUT NOW, AT THE PEEK HEIGHT: THE TRANSITION ONLY SEES OPEN & CLOSE
+			panel.classList.remove("arriving");
+		}
 		row.hidden = !active;
 	}
 	return {

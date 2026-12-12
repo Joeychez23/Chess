@@ -83,9 +83,10 @@ terraform import module.server_module.aws_iam_instance_profile.server_profile EC
 ```
 
 The DynamoDB tables are made by Terraform
-([Moving the tables](#moving-the-tables-to-us-west-2)). Both have
+([Moving the tables](#moving-the-tables-to-us-west-2)). All four have
 `prevent_destroy` set, so Terraform refuses any plan that would delete or
-replace them.
+replace them, and `deletion_protection_enabled`, so AWS refuses `delete-table`
+from anywhere until it is turned off.
 
 ### Restoring a table
 
@@ -127,10 +128,12 @@ games.
    aws dynamodb describe-backup --region us-west-2 --backup-arn <BackupArn> --query BackupDescription.BackupDetails.BackupStatus
    ```
 
-4. Delete the original table. With point-in-time recovery on, DynamoDB keeps
-   a system backup of it for 35 days, so this can still be undone:
+4. Delete the original table. Deletion protection has to come off first. With
+   point-in-time recovery on, DynamoDB keeps a system backup of the table for
+   35 days, so this can still be undone:
 
    ```bash
+   aws dynamodb update-table --region us-west-2 --table-name chess_db --no-deletion-protection-enabled
    aws dynamodb delete-table --region us-west-2 --table-name chess_db
    aws dynamodb wait table-not-exists --region us-west-2 --table-name chess_db
    ```
@@ -144,10 +147,12 @@ games.
 
 6. Run `terraform apply` in `terraform/aws-enviroment`. A restore doesn't copy
    the TTL or point-in-time recovery settings, so the plan shows both being
-   turned back on. The table's ARN doesn't change, so the IAM policy still
+   turned back on, along with deletion protection if the restore dropped it. The table's ARN doesn't change, so the IAM policy still
    covers it.
 
-7. Start the server, then delete the copy and the backup:
+7. Start the server, then delete the copy and the backup. If `delete-table`
+   is refused, the copy kept deletion protection: turn it off with the
+   `update-table` line from step 4, on `chess_db_restore`.
 
    ```bash
    sudo systemctl start chess

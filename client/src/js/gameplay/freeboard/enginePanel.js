@@ -114,6 +114,10 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		return Boolean(name);
 	}
 
+	function holdRoom(on) { // WHILE THE ENGINE WORKS THE LINES' BOX KEEPS ITS 3 LINES' HEIGHT (CSS: #engineLines.thinking): EMPTIED ON EACH STEP IT WOULD SHRINK FOR A FRAME, & A PANEL SCROLLED TO ITS END SNAPS BACK TO THE TOP
+		els.linesBox.classList.toggle("thinking", on);
+	}
+
 	function apply(full) {
 		last = full;
 		const view = seal() ? { ...full, arrow: null, lines: [] } : full; // NO PREVIEW OF THE BOT'S MOVE: THE PEEK GETS NO LINE EITHER
@@ -131,6 +135,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		els.toggle.hidden = view.toggle === null;
 		if (view.toggle) { els.toggle.textContent = view.toggle; }
 		thinking = view.thinking;
+		holdRoom(thinking);
 		showLocalEval(view.chance);
 		setArrow(view.arrow);
 		onPeek(peekLine(view));
@@ -162,6 +167,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		}
 		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
 		els.lines.forEach(function (button) { button.hidden = true; });
+		holdRoom(Boolean(step.analyze)); // THE ENGINE'S ANSWER REFILLS THEM
 		const waiting = loading && Boolean(step.analyze); // ASKED, BUT A LOADING ENGINE SENDS NOTHING UNTIL IT IS READY
 		els.score.textContent = waiting ? t("Loading engine…") : "";
 		els.score.classList.toggle("message", waiting);
@@ -187,6 +193,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 				last = null; // ITS "Loading engine…" VIEW IS OVER: A refresh() MUSTN'T BRING IT BACK
 			}
 			thinking = false;
+			holdRoom(false);
 			return;
 		}
 		on = true;
