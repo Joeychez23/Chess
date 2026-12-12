@@ -122,11 +122,23 @@ test("the row goes with its message: a newer one hides it, & it comes back", () 
 	assert.equal(area.children.length, 1);
 });
 
-test("a message that goes tells a waiting loop, so it isn't left hanging", () => {
-	let stopped = 0;
-	showRetry("ai", "No answer", () => {}, () => { stopped++; });
+test("a message that goes tells a waiting loop, so it isn't left hanging", async () => {
+	let went = false;
+	showRetry("ai", "No answer").then(() => { went = true; });
+	await Promise.resolve();
+	assert.equal(went, false);
 	clearStatus("ai");
-	assert.equal(stopped, 1);
+	await Promise.resolve();
+	assert.equal(went, true);
+});
+
+test("a waiting loop is told when it's time to ask again", async () => {
+	let asked = false;
+	showRetry("ai", "No answer").then(() => { asked = true; });
+	mock.timers.tick(5000);
+	await Promise.resolve();
+	assert.equal(asked, true);
+	clearStatus("ai");
 });
 
 test("back online asks at once & starts the waits over", () => {

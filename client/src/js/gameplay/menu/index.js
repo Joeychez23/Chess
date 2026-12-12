@@ -16,7 +16,7 @@ const { getPgn } = require("../validate/index.js"); // REQUESTS TO THE CHESS SER
 const { handleInitialData } = require("../draw/index.js"); // NEW drawScreen FOR THE PLAYER'S COLOR
 const { clearTouch } = require("../input/index.js"); // REMOTE-ONLY MODE: SELECTS A MENU BUTTON, LETS GO OF A TOUCH
 const { clearRemoteSelection } = require("../input/keys.js"); // NOT VIA input/index.js: A RE-EXPORT IS UNSET WHILE keys.js LOADS (THE CYCLE GOES THROUGH HERE)
-const { refreshData } = require("../moves/board.js"); // RESETS THE BOARD
+const { refreshData, moveInFlight } = require("../moves/board.js"); // RESETS THE BOARD, A MOVE BEING SLID OR SAVED
 const { revertUnfinishedMove } = require("../moves/index.js"); // TAKES BACK A MOVE THAT ISN'T FINISHED
 const { checkOpponentMove } = require("../moves/opponent.js"); // A FRIEND'S MOVE FROM THE SOCKET
 const { showStatus, retrying, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
@@ -35,6 +35,7 @@ import { setAutoLean } from "../three/camera/autoLean.js"; // NO three.js IN IT:
 import { loadRematch, showOpponentLeft } from "./endGame.js";
 export { handleTakeback, handleDeclineTakeback, loadTakeback, syncDrawOffer, handleOfferDraw, handleDeclineDraw, showGameOver } from "./offers.js";
 export { handleRestart, setRestartLoading, handleCancelRematch, showReadOnlyMenu, handleLeave, handleExit } from "./endGame.js";
+export { moveInFlight } from "../moves/board.js"; // offers.js & endGame.js IMPORT IT FROM HERE
 
 const optPgnBtn = document.getElementById("optPgn"); // MENU: DOWNLOAD PGN
 const optWatchLinkBtn = document.getElementById("optWatchLink"); // MENU: COPY WATCH LINK, A PLAYER'S FRIEND GAME THAT CAN BE WATCHED (#104)
@@ -298,14 +299,6 @@ export function handleResetView(e) {
 /* ---------------------------------------------------------------- */
 // Flip Board Button (Menu)
 /* ---------------------------------------------------------------- */
-/**
- * @description Is a piece sliding or the player's move saving? Its tile's place in tiles is held by the code finishing the move
- * & game.response doesn't have a move that's saving, so the board can't flip until it's done
- */
-export function moveInFlight() {
-	return game.moveSaving || game.currSlide || game.tiles.some(function (tile) { return tile.isSliding; });
-}
-
 /**
  * @description Draws the board from the other side. refreshData rebuilds the tiles, they're in screen order
  */

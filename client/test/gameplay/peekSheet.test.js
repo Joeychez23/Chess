@@ -19,6 +19,7 @@ describe("peek sheet controller", () => {
 		return {
 			hidden: false, textContent: "", dataset: {}, focused: 0, listeners: {},
 			focus() { this.focused++; },
+			getBoundingClientRect() {},
 			addEventListener(type, fn) { this.listeners[type] = fn; },
 			setAttribute: (name, value) => { attrs[name] = String(value); },
 			getAttribute: (name) => (name in attrs ? attrs[name] : null),
@@ -408,6 +409,7 @@ describe("dragging the peek sheet", () => {
 		return {
 			hidden: false, textContent: "", dataset: {}, style: { height: "" }, handlers: {},
 			classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+			getBoundingClientRect() {},
 			setAttribute: (k, v) => { attrs[k] = String(v); }, getAttribute: (k) => attrs[k],
 			addEventListener(type, fn) { this.handlers[type] = fn; },
 			focus() {},

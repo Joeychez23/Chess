@@ -11,13 +11,12 @@ const { readSrc, functionSource } = require("../helpers/source.js");
 
 /* ---- opponent.js on stubs ---- */
 
-const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], retries: [], inFlight: false, duringRead: null };
+const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], retries: [], over: [], inFlight: false, duringRead: null };
 const STUBS = {
 	"../state/index.js": "const S = globalThis.__LOST_MOVE; export const game = S.game, chessInst = {}, validateState = { load() {}, get: () => ({ color: 'b', type: 'p' }), move() {} };",
 	"../validate/index.js": "const S = globalThis.__LOST_MOVE; export async function getGame() { S.duringRead?.(); return S.reads.shift(); }",
-	"../menu/index.js": "const S = globalThis.__LOST_MOVE; export function moveInFlight() { return S.inFlight; }",
 	"../utils/index.js": "export function lastMoveBy() {}",
-	"../menu/offers.js": "const S = globalThis.__LOST_MOVE; export function showGameOver() {} export function syncDrawOffer() {} export async function loadTakeback(read) { S.loaded.push(read); }",
+	"../menu/offers.js": "const S = globalThis.__LOST_MOVE; export function showGameOver(read) { S.over.push(read); } export function syncDrawOffer() {} export async function loadTakeback(read) { S.loaded.push(read); }",
 	"../../i18n/index.js": "export const t = (text) => text;",
 	"../status/index.js": "export const MESSAGE_TIME = 1; export function showStatus() {} export function clearStatus() {} export function showRetry(...args) { globalThis.__LOST_MOVE.retries.push(args); }",
 	"../status/answer.js": "export function noAnswer(r) { return !r; }",
@@ -25,7 +24,7 @@ const STUBS = {
 	"../premove/index.js": "export function firePremove() {}",
 	"../premove/clicks.js": "export function dropPremovePicker() {}",
 	"./facing.js": "export function trackMove() {}",
-	"./board.js": "const S = globalThis.__LOST_MOVE; export function startSlide(from, to) { S.slides.push([from, to]); } export function playMoveSound() {} export function refreshData() {}",
+	"./board.js": "const S = globalThis.__LOST_MOVE; export function startSlide(from, to) { S.slides.push([from, to]); } export function playMoveSound() {} export function refreshData() {} export function moveInFlight() { return S.inFlight; }",
 };
 const IS_OPPONENT = (url) => url && url.endsWith("/gameplay/moves/opponent.js");
 registerHooks({
@@ -47,7 +46,7 @@ const read = (board) => ({ status: 200, state: "OPEN", game_board: board, prev_m
 beforeEach(() => {
 	for (const key of Object.keys(S.game)) { delete S.game[key]; }
 	Object.assign(S.game, { response: read(OLD), opposingMove: false, gameOver: false });
-	S.retries = []; S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
+	S.retries = []; S.over = []; S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
 });
 
 test("the player's own move was saved but its answer was lost: the saved game is loaded", async () => {
@@ -61,6 +60,17 @@ test("the player's own move was saved but its answer was lost: the saved game is
 test("the server has the same board: nothing is loaded", async () => {
 	S.reads.push(read(OLD));
 	await checkOpponentMove();
+	assert.deepEqual(S.loaded, []);
+});
+
+test("a game that ended without a move shows its result once, & not again once it's over", async () => {
+	const ended = { ...read(OLD), state: "CLOSED" };
+	S.reads.push(ended, ended);
+	await checkOpponentMove();
+	assert.deepEqual(S.over, [ended]);
+	S.game.gameOver = true;
+	await checkOpponentMove();
+	assert.deepEqual(S.over, [ended]);
 	assert.deepEqual(S.loaded, []);
 });
 

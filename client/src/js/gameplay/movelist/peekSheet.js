@@ -25,11 +25,11 @@ function createPeekSheet({ panel, row, toggle, title, detail, act, live, unread 
 		if (!on) { setOpen(false); }
 		const arriving = !!on && !active;
 		active = !!on;
-		panel.classList.toggle("arriving", arriving); // css/peekSheet.css: NO HEIGHT TRANSITION WHILE IT BECOMES THE SHEET, IT WOULD SHRINK FROM THE SIDE PANEL'S HEIGHT OVER THE STEP KEYS
 		panel.classList.toggle("peek", active);
 		if (arriving) {
-			panel.getBoundingClientRect?.(); // ITS STYLE IS WORKED OUT NOW, AT THE PEEK HEIGHT: THE TRANSITION ONLY SEES OPEN & CLOSE
-			panel.classList.toggle("arriving", false);
+			panel.classList.add("arriving"); // css/peekSheet.css: NO HEIGHT TRANSITION WHILE IT BECOMES THE SHEET, IT WOULD SHRINK FROM THE SIDE PANEL'S HEIGHT OVER THE STEP KEYS
+			panel.getBoundingClientRect(); // ITS STYLE IS WORKED OUT NOW, AT THE PEEK HEIGHT: THE TRANSITION ONLY SEES OPEN & CLOSE
+			panel.classList.remove("arriving");
 		}
 		row.hidden = !active;
 	}

@@ -193,8 +193,7 @@ async function runCardGuyLoop() {
 		if (!response?.view) {
 			console.log(response?.message || "Card Guy's turn: no answer from the server");
 			if (cardsNetwork.refused(response, promptBox, true)) { break; }
-			const text = t("Card Guy isn't answering. Trying again…");
-			await new Promise((resolve) => showRetry("ai", text, resolve, resolve)); // resolved too when the message goes: the loop never hangs
+			await showRetry("ai", t("Card Guy isn't answering. Trying again…")); // until it asks again or the message goes
 			continue;
 		}
 		clearStatus("ai");

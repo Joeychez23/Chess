@@ -75,6 +75,7 @@ DATA_DIR=/opt/data-service
 DATA_URL=http://172.31.64.10:8090/health
 CHESS_URL=http://127.0.0.1:8080/api/chess/levels
 HEALTH_URL=http://127.0.0.1:8080/api/health
+HEALTH_KEEP_S=15 # KEEP_MS IN server/utils/health.js: /api/health REPEATS ITS ANSWER THIS LONG
 SYSTEMD_DIR=/etc/systemd/system
 
 # SET WHEN A DEPLOY STARTS CHANGING THINGS, REMOVED ONCE IT'S HEALTHY. WHILE IT'S THERE THE LIVE COPY MAY BE BROKEN,
@@ -115,9 +116,10 @@ die() {
 	exit 1
 }
 
-wait_for() {
-	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-		if curl -fsS -m 3 -o /dev/null "$1" 2>/dev/null; then
+# RUNS A COMMAND UNTIL IT PASSES: 15 TRIES, 2 SECONDS APART
+retry() {
+	for _ in {1..15}; do
+		if "$@"; then
 			return 0
 		fi
 		sleep 2
@@ -125,31 +127,36 @@ wait_for() {
 	return 1
 }
 
+answers() {
+	curl -fsS -m 3 -o /dev/null "$1" 2>/dev/null
+}
+
+# NO -f: THE ROUTE ANSWERS 503 WHEN ONLY THE ENGINE IS DOWN, WHICH ISN'T THIS DEPLOY'S
+signed_calls_ok() {
+	curl -sS -m 3 "$HEALTH_URL" 2>/dev/null | grep -q '"dynamodb":"ok"'
+}
+
 check_data_service() {
-	if ! wait_for "$DATA_URL"; then
+	if ! retry answers "$DATA_URL"; then
 		on_data journalctl -u data-service -n 20 --no-pager || true
 		die "The data service isn't answering $DATA_URL"
 	fi
 }
 
 check_chess() {
-	if ! wait_for "$CHESS_URL"; then
+	if ! retry answers "$CHESS_URL"; then
 		journalctl -u chess -n 20 --no-pager || true
 		die "The chess server isn't answering $CHESS_URL"
 	fi
 }
 
-# THE SIGNED CALL FROM THE CHESS SERVER TO THE DATA SERVICE, & DYNAMODB BEHIND IT (#643). NO -f: THE ROUTE ANSWERS 503 WHEN
-# ONLY THE ENGINE IS DOWN, WHICH ISN'T THIS DEPLOY'S. IT KEEPS AN ANSWER FOR 15 SECONDS, SO THE TRIES MUST LAST LONGER THAN THAT
+# THE SIGNED CALL FROM THE CHESS SERVER TO THE DATA SERVICE, & DYNAMODB BEHIND IT (#643). THE RETRIES MUST LAST LONGER THAN
+# HEALTH_KEEP_S, OR A KEPT "DOWN" ANSWER FAILS A DEPLOY THAT WORKED
 check_signed_calls() {
-	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-		if curl -sS -m 3 "$HEALTH_URL" 2>/dev/null | grep -q '"dynamodb":"ok"'; then
-			return 0
-		fi
-		sleep 2
-	done
-	journalctl -u chess -n 20 --no-pager || true
-	die "The chess server can't read DynamoDB through the data service ($HEALTH_URL). Check that DATA_SERVICE_SECRET is the same on both"
+	if ! retry signed_calls_ok; then
+		journalctl -u chess -n 20 --no-pager || true
+		die "The chess server can't read DynamoDB through the data service ($HEALTH_URL). Check that DATA_SERVICE_SECRET is the same on both"
+	fi
 }
 
 commit_in() {
@@ -288,7 +295,7 @@ rollback() {
 	say "Checking the data service came back"
 	check_data_service
 	say "Checking the chess server can use the data service"
-	sleep 16 # /api/health MAY STILL HOLD AN ANSWER FROM BEFORE THE DATA SERVICE WENT BACK
+	sleep $((HEALTH_KEEP_S + 1)) # /api/health MAY STILL HOLD AN "OK" FROM BEFORE THE DATA SERVICE WENT BACK
 	check_signed_calls
 
 	rm -f "$UNFINISHED"

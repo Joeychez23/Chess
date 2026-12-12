@@ -9,11 +9,11 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, named, engineWillPlay, peek, auth0WillStall, dataServiceWillAnswer, dataServiceWillWait } = testServer;
+const { call, player, named, engineWillPlay, peek, auth0WillStall, dataServiceWillAnswer, dataServiceWillHandle, listen } = testServer;
 
 let server;
 before(async () => { server = await testServer.start(); });
-after(() => server.close());
+after(() => { testServer.reset(); server.close(); });
 beforeEach(() => testServer.reset());
 
 const list = (item, name) => JSON.parse(item[name].S);
@@ -354,28 +354,91 @@ describe("friend games", () => {
 		assert.deepEqual(list(peek("user_db", "dave"), "requested_games"), [made.game_id]);
 	});
 
-	test("accepting an invite while its inviter's open game is still being forfeited: try again, the invite stays and the game goes", async () => {
+	test("an invite with replace_current closes the open game, and accepting the new invite opens it", async () => {
 		const alice = player("alice");
 		const bob = player("bob");
 		const carol = player("carol");
-		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
+		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
 		await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: bob, body: {} });
 
-		const hold = dataServiceWillWait(`/games/${open.game_id}/forfeit`); // THE INVITE IS MADE, THE FORFEIT WAITS
-		const inviting = call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(carol), replace_current: true } });
-		await hold.reached;
-		const [inviteId] = list(peek("user_db", "carol"), "requested_games");
-		let early;
-		try { early = await call("POST", `/api/chess/game/${inviteId}/accept`, { as: carol, body: {} }); }
-		finally { hold.release(); }
-		const made = await inviting;
-		assert.equal(early.status, 409);
-		assert.equal(early.message, "Try again in a moment");
+		const made = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(carol), replace_current: true } });
 		assert.equal(made.status, 200);
-		assert.equal(made.game_id, inviteId);
 		assert.equal(peek("chess_db", open.game_id).state.S, "CLOSED");
-		const accepted = await call("POST", `/api/chess/game/${inviteId}/accept`, { as: carol, body: {} });
+		assert.equal(peek("chess_db", open.game_id).winner.S, "b"); // BOB WINS
+		const accepted = await call("POST", `/api/chess/game/${made.game_id}/accept`, { as: carol, body: {} });
 		assert.equal(accepted.state, "OPEN");
+	});
+
+	const replacing = [
+		["an invite", (alice, daveName) => call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: daveName, replace_current: true } })],
+		["a link", (alice) => call("POST", "/api/chess/challenge", { as: alice, body: { replace_current: true } })],
+	];
+	for (const [name, replace] of replacing) {
+		test(`${name} with replace_current tells the dropped invite's Home to redraw and the forfeited game's board it's over`, { timeout: 5000 }, async () => {
+			const [alice, bob, carol, dave] = [player("alice"), player("bob"), player("carol"), player("dave")];
+			const daveName = await named(dave);
+
+			// ALICE'S EARLIER SENT INVITE IS DROPPED: CAROL'S HOME HEARS
+			const sent = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(carol) } });
+			const carolsHome = await listen(carol);
+			const redraw = carolsHome.heard("games");
+			assert.equal((await replace(alice, daveName)).status, 200);
+			assert.equal((await redraw).game_id, sent.game_id);
+
+			// ALICE'S OPEN GAME IS FORFEITED: BOB'S BOARD HEARS
+			const open = await call("POST", "/api/chess/invite", { as: bob, body: { opponent_username: await named(alice), start_color: "w" } });
+			await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: alice, body: {} });
+			const bobsBoard = await listen(bob, open.game_id);
+			const over = bobsBoard.heard("game-over");
+			assert.equal((await replace(alice, daveName)).status, 200);
+			assert.deepEqual(await over, { game_id: open.game_id, player_id: alice.id, winner: "w", reason: "forfeit" }); // BOB WINS
+		});
+	}
+
+	test("a second, refused invite sent while the first one replaces the open game doesn't lose the first invite", async () => {
+		const [alice, bob, carol, erin] = [player("alice"), player("bob"), player("carol"), player("erin")];
+		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
+		await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: bob, body: {} });
+		await call("POST", "/api/user/friends/block", { as: erin, body: { username: await named(alice) } });
+		const [carolName, erinName] = [await named(carol), await named(erin)];
+
+		// ONCE CAROL'S INVITE IS SAVED, BEFORE THE SERVER HAS ITS ANSWER: ALICE'S OTHER TAB SENDS A REFUSED INVITE, THEN CAROL ACCEPTS
+		let second;
+		let early;
+		dataServiceWillHandle(/^\/games\/invite$/, async (url, options, pass) => {
+			const res = await pass();
+			if (JSON.parse(options.body).opponent_id != carol.id) { return res; }
+			const saved = await res.clone().json();
+			second = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: erinName, replace_current: true } });
+			early = await call("POST", `/api/chess/game/${saved.game_data.game_id}/accept`, { as: carol, body: {} });
+			return res;
+		});
+		const made = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: carolName, replace_current: true } });
+		assert.equal(second.status, 403);
+		assert.equal(made.status, 200);
+		assert.equal(early.status, 200, early.message);
+		assert.equal(peek("chess_db", made.game_id).state.S, "OPEN");
+		assert.equal(peek("chess_db", open.game_id).state.S, "CLOSED");
+	});
+
+	test("a data service failure while an invite replaces the open game leaves the open game open and no invite", async (t) => {
+		const [alice, bob, carol] = [player("alice"), player("bob"), player("carol")];
+		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
+		await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: bob, body: {} });
+		const carolName = await named(carol);
+
+		const { DynamoDB } = require("../../../data-service/node_modules/@aws-sdk/client-dynamodb");
+		const updateItem = DynamoDB.prototype.updateItem;
+		t.mock.method(DynamoDB.prototype, "updateItem", async function (params) { // THE OPEN GAME'S CLOSE FAILS
+			if (params.Key.game_id?.S == open.game_id && params.UpdateExpression?.includes(":closed")) { throw new Error("Write failed"); }
+			return updateItem.call(this, params);
+		});
+		const failed = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: carolName, replace_current: true } });
+		t.mock.restoreAll();
+		assert.equal(failed.http, 503);
+		assert.equal(peek("chess_db", open.game_id).state.S, "OPEN");
+		assert.deepEqual(list(peek("user_db", "carol"), "requested_games"), [], "no invite made");
+		assert.deepEqual(list(peek("user_db", "alice"), "open_games"), [open.game_id]);
 	});
 
 	test("the user_db lists follow the game: requested, then open, then closed", async () => {
@@ -549,12 +612,12 @@ describe("refusals answer their real HTTP status, the body says the same", () =>
 		assert.deepEqual([back.http, back.game_id, back.message, back.open], [409, invite.game_id, "They already invited you", undefined]);
 	});
 
-	test("a friend game the data service finds open as the invite is saved still says so to Home's invite form", async () => {
+	test("a friend game the data service finds open as the invite is saved says so to Home's invite form, with its id", async () => {
 		const alice = player("alice");
 		const bobName = await named(player("bob"));
-		// THE SERVER'S OWN CHECK SAW NO OPEN GAME: ONE OPENED BEFORE THE SAVE (ANOTHER TAB), THE DATA SERVICE REFUSES
-		dataServiceWillAnswer("/games/invite", 409, "Friend game already open", { open: true });
+		// ONE OPENED IN ANOTHER TAB: THE DATA SERVICE'S ONE FRIEND GAME CHECK REFUSES
+		dataServiceWillAnswer("/games/invite", 409, "Friend game already open", { open: true, game_id: "game1" });
 		const late = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: bobName } });
-		assert.deepEqual([late.http, late.status, late.open, late.message], [409, 409, true, "Friend game already open"]);
+		assert.deepEqual([late.http, late.status, late.open, late.game_id, late.message], [409, 409, true, "game1", "Friend game already open"]);
 	});
 });

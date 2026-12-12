@@ -7,7 +7,7 @@
  *
  */
 
-import { retryWait, drawRetry, PRESS_GAP } from "./retry.js"; // THE BUTTON, THE COUNTDOWN & THE WAITS
+import { createRetry, drawRetry } from "./retry.js"; // THE TRIES, THE BUTTON, THE COUNTDOWN & THE WAITS
 
 const statusArea = document.getElementById("gameStatus");
 let messages = []; // [{ kind, text, timer, retry }], THE LAST ONE SHOWS
@@ -26,7 +26,7 @@ function showNewest() {
 		shownText = text;
 		statusArea.textContent = text; // TAKES THE ROW OUT TOO, drawRetry PUTS IT BACK
 	}
-	drawRetry(statusArea, retry, function () { pressRetry(retry); });
+	drawRetry(statusArea, retry);
 }
 
 /**
@@ -37,8 +37,7 @@ function removeMessage(kind) {
 	messages = messages.filter(function (message) {
 		if (message.kind == kind) {
 			clearTimeout(message.timer);
-			clearTimeout(message.retry?.timer);
-			message.retry?.stopped?.();
+			message.retry?.stop();
 		}
 		return message.kind != kind;
 	});
@@ -66,56 +65,21 @@ export function showStatus(kind, text, clearAfter) {
  * a row. Any other message of this kind, or clearStatus(kind), stops it & starts the waits over
  * @param  {[string]} kind ["server" or "ai"]
  * @param  {[string]} text [what the player reads]
- * @param  {[function]} again [asks again. When it returns a promise & this message is still up after it, the wait starts again]
- * @param  {[function]} stopped [called when the message goes, left out = none]
+ * @param  {[function]} again [asks again, left out = the caller waits on what's returned. When it returns a promise & this message is still up after it, the wait starts again]
+ * @return {[Promise]} done [settles when it asks again or its message goes, whichever is first: a loop waiting on it never hangs]
  */
-export function showRetry(kind, text, again, stopped) {
-	const last = messages.find((message) => message.kind === kind)?.retry;
-	const tries = last ? last.tries + (last.pressed ? 0 : 1) : 1; // A PRESS DOESN'T MAKE THE NEXT AUTOMATIC TRY WAIT LONGER
-	const retry = { again, stopped, tries, lockedUntil: last?.lockedUntil || 0 };
+export function showRetry(kind, text, again = () => {}) {
+	let settle;
+	const done = new Promise((resolve) => { settle = resolve; });
+	const retry = createRetry(() => { settle(); return again(); }, settle, messages.find((message) => message.kind === kind)?.retry, showNewest);
 	removeMessage(kind);
 	messages.push({ kind, text, retry });
-	waitToRetry(retry);
-}
-
-/**
- * @description Starts a retry's wait & its countdown
- */
-function waitToRetry(retry) {
-	const wait = retryWait(retry.tries);
-	retry.at = Date.now() + wait;
-	retry.timer = setTimeout(function () { askAgain(retry); }, wait);
-	showNewest();
-}
-
-/**
- * @description Asks again now. The message stays until there's an answer
- */
-async function askAgain(retry) {
-	clearTimeout(retry.timer);
-	retry.at = null;
-	showNewest();
-	const asked = retry.again();
-	if (!asked?.then) { return; }
-	try { await asked; } catch (err) { console.log(err); }
-	if (!retry.at && messages.some((message) => message.retry === retry)) { waitToRetry(retry); } // IT GAVE UP WITHOUT AN ANSWER (A MOVE WAS IN FLIGHT)
-}
-
-/**
- * @description The Retry Now button
- */
-function pressRetry(retry) {
-	retry.pressed = true;
-	retry.lockedUntil = Date.now() + PRESS_GAP;
-	askAgain(retry);
+	retry.start();
+	return done;
 }
 
 window.addEventListener("online", function () { // THE DEVICE IS BACK ON A NETWORK: NO REASON TO WAIT OUT A MINUTE
-	for (const { retry } of messages) {
-		if (!retry) { continue; }
-		retry.tries = 0;
-		askAgain(retry);
-	}
+	for (const { retry } of messages) { retry?.restart(); }
 });
 
 /**

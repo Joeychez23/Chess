@@ -73,6 +73,10 @@ button {
 	pointer-events: none;
 }
 
+:root {
+	--retry-row: 52px; /* THE RETRY ROW'S HEIGHT: ITS 8PX MARGIN + THE 44PX KEY. THE OFFERS MOVE DOWN BY IT */
+}
+
 .statusRetry { /* NO ANSWER: RETRY NOW & THE COUNTDOWN, UNDER THE MESSAGE (status/retry.js) */
 	display: flex;
 	align-items: center;
@@ -83,7 +87,7 @@ button {
 
 .statusRetry button { /* THE QUIET KEY */
 	flex: none;
-	min-height: 44px;
+	min-height: calc(var(--retry-row) - 8px); /* 44PX, UNDER THE ROW'S 8PX MARGIN */
 	padding: 0 14px;
 	border: 0;
 	border-radius: var(--r);
@@ -115,7 +119,7 @@ button {
 }
 
 #gameStatus:has(.statusRetry) ~ :is(#drawPrompt, #takebackPrompt, #cardPrompt) { /* THE MESSAGE IS TALLER, THE OFFERS STAY UNDER IT */
-	margin-top: 52px;
+	margin-top: var(--retry-row);
 }
 
 body:has(#moveBox:not([hidden])) #gameStatus { /* THE OPEN MOVE BOX IS AT THE TOP RIGHT, THE MESSAGE STOPS SHORT OF IT */

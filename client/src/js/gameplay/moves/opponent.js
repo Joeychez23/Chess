@@ -10,8 +10,7 @@ const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LI
 const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
 const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMOVE'S OPEN PROMOTION PICKER WHEN THEIR MOVE STARTS TO SLIDE IN
 const { trackMove } = require("./facing.js"); // KEEPS THE KNIGHT & PIECE LISTS IN STEP WITH A MOVE UNTIL THE SERVER'S COME BACK
-import { startSlide, playMoveSound, refreshData } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
-import { moveInFlight } from "../menu/index.js"; // A MOVE BEING SLID OR SAVED (menu/index.js REQUIRES THIS FILE, THE BINDING IS READ AT CALL TIME)
+import { startSlide, playMoveSound, refreshData, moveInFlight } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
 
 /**
  * @description Finds the opponent's last move for its highlight when a game loads (a new game has none, so Restart & Rematch clear it).
@@ -40,26 +39,28 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 		clearStatus("server");
 		if (updatedResponse.takebacks_left < game.revert.takebacks_left) { return await loadTakeback(updatedResponse); } // A RECONNECT MISSED AN ACCEPTED TAKEBACK. ONLY GOES DOWN ON ONE, AN OLD READ HAS A HIGHER COUNT
 		syncDrawOffer(updatedResponse); // THEIR MOVE ENDS ANY OFFER, A RECONNECT CATCHES UP ON ONE
-		if (updatedResponse.game_board != game.revert.game_board && !game.opposingMove) { return await loadTakeback(updatedResponse); } // THE PLAYER'S OWN MOVE WAS SAVED BUT ITS ANSWER WAS LOST (moveFailed): LOAD THE SAVED GAME (#640)
-		if (updatedResponse.game_board != game.revert.game_board && game.opposingMove) { // THE BOARD CHANGED ON THE OPPONENT'S TURN
-			validateState.load(updatedResponse.game_board);
-			const serverPiece = validateState.get(updatedResponse.prev_move[1]) // PIECE RETURNED FROM THE SERVER GAME BOARD
-
-			validateState.load(game.revert.game_board);
-			const clientPiece = validateState.get(updatedResponse.prev_move[0]); // PIECE RETURNED FROM LOCAL/CLIENT GAME BOARD
-
-			if ((serverPiece.color == clientPiece.color) && (serverPiece.type != 'p' && clientPiece.type == 'p')) { // PROMOTION
-				game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1], promotion: serverPiece.type }
-			} else {
-				game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1] }
-			}
-
-			validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
-			dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
-			startSlide(game.moveObj.from, game.moveObj.to);
-		} else if (updatedResponse.state == "CLOSED" && updatedResponse.game_board == game.revert.game_board && !game.gameOver) {
-			showGameOver(updatedResponse); // ENDED WITHOUT A MOVE (OUT OF TIME, A FORFEIT, A DRAW) & THE SOCKET'S "game-over" NEVER CAME (IT WAS DOWN)
+		if (updatedResponse.game_board == game.revert.game_board) { // NO MOVE
+			if (updatedResponse.state == "CLOSED" && !game.gameOver) { showGameOver(updatedResponse); } // ENDED WITHOUT ONE (OUT OF TIME, A FORFEIT, A DRAW) & THE SOCKET'S "game-over" NEVER CAME (IT WAS DOWN)
+			return;
 		}
+		if (!game.opposingMove) { return await loadTakeback(updatedResponse); } // THE PLAYER'S OWN MOVE WAS SAVED BUT ITS ANSWER WAS LOST (moveFailed): LOAD THE SAVED GAME (#640)
+
+		// THE BOARD CHANGED ON THE OPPONENT'S TURN
+		validateState.load(updatedResponse.game_board);
+		const serverPiece = validateState.get(updatedResponse.prev_move[1]) // PIECE RETURNED FROM THE SERVER GAME BOARD
+
+		validateState.load(game.revert.game_board);
+		const clientPiece = validateState.get(updatedResponse.prev_move[0]); // PIECE RETURNED FROM LOCAL/CLIENT GAME BOARD
+
+		if ((serverPiece.color == clientPiece.color) && (serverPiece.type != 'p' && clientPiece.type == 'p')) { // PROMOTION
+			game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1], promotion: serverPiece.type }
+		} else {
+			game.moveObj = { from: updatedResponse.prev_move[0], to: updatedResponse.prev_move[1] }
+		}
+
+		validateState.move(game.moveObj); // CHECK IT ON THE SCRATCH BOARD (THROWS IF IT'S NOT LEGAL)
+		dropPremovePicker(game); // A PREMOVE'S OPEN PICKER CLOSES SO THE SLIDE DRAWS & LANDS (DECISION 4)
+		startSlide(game.moveObj.from, game.moveObj.to);
 	} catch (err) { console.log(err); }
 }
 
