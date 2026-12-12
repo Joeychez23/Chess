@@ -329,6 +329,31 @@ describe("friend games", () => {
 		assert.equal((await call("POST", `/api/chess/game/${invite.game_id}/ai-move`, { as: alice })).message, "Friend games have no AI");
 	});
 
+	test("an invite refused for a block, sent with replace_current, leaves the open game open", async () => {
+		const alice = player("alice");
+		const bob = player("bob");
+		const carol = player("carol");
+		const open = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob) } });
+		await call("POST", `/api/chess/game/${open.game_id}/accept`, { as: bob, body: {} });
+		const blocked = await call("POST", "/api/user/friends/block", { as: carol, body: { username: await named(alice) } });
+		assert.equal(blocked.status, 200);
+
+		const refused = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(carol), replace_current: true } });
+		assert.equal(refused.status, 403);
+		assert.equal(refused.message, "You can't invite this player");
+		const game = await call("GET", `/api/chess/game/${open.game_id}`, { as: alice });
+		assert.equal(game.state, "OPEN", "not forfeited");
+		assert.equal(peek("chess_db", open.game_id).winner, undefined);
+		assert.deepEqual(list(peek("user_db", "alice"), "open_games"), [open.game_id]);
+		assert.deepEqual(list(peek("user_db", "carol"), "requested_games"), [], "no invite made");
+
+		const dave = player("dave");
+		const made = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(dave), replace_current: true } });
+		assert.equal(made.status, 200, "an invite that is made still replaces the open game");
+		assert.equal((await call("GET", `/api/chess/game/${open.game_id}`, { as: alice })).state, "CLOSED");
+		assert.deepEqual(list(peek("user_db", "dave"), "requested_games"), [made.game_id]);
+	});
+
 	test("the user_db lists follow the game: requested, then open, then closed", async () => {
 		const alice = player("alice");
 		const bob = player("bob");

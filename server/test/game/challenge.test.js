@@ -10,7 +10,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const fakeDynamo = require("../../../data-service/test/helpers/fakeDynamo.js");
-const { call, page, player, named, peek, listen } = testServer;
+const { call, page, player, named, peek, listen, dataServiceWillAnswer } = testServer;
 const { home } = require("../helpers/games.js");
 const { stubPages } = require("../helpers/pages.js");
 
@@ -143,6 +143,16 @@ describe("a challenge link", () => {
 		assert.equal(busy.open, true);
 		assert.equal((await makeLink(alice, { replace_current: true })).status, 200);
 		assert.equal(peek("chess_db", invite.game_id).state.S, "CLOSED");
+	});
+
+	test("a link the data service refuses, made with replace_current, leaves the open friend game open", async () => {
+		const [alice, bob] = [player("alice"), player("bob")];
+		const invite = await call("POST", "/api/chess/invite", { as: bob, body: { opponent_username: await named(alice) } });
+		await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: alice });
+		dataServiceWillAnswer("/games/challenge", 503, "Down");
+		const refused = await makeLink(alice, { replace_current: true });
+		assert.equal(refused.http, 503);
+		assert.equal(peek("chess_db", invite.game_id).state.S, "OPEN");
 	});
 
 	test("the creator's Home hears when someone joins", async () => {
