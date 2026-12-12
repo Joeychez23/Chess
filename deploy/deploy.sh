@@ -74,6 +74,7 @@ DATA_HOST=ubuntu@172.31.64.10
 DATA_DIR=/opt/data-service
 DATA_URL=http://172.31.64.10:8090/health
 CHESS_URL=http://127.0.0.1:8080/api/chess/levels
+HEALTH_URL=http://127.0.0.1:8080/api/health
 SYSTEMD_DIR=/etc/systemd/system
 
 # SET WHEN A DEPLOY STARTS CHANGING THINGS, REMOVED ONCE IT'S HEALTHY. WHILE IT'S THERE THE LIVE COPY MAY BE BROKEN,
@@ -136,6 +137,19 @@ check_chess() {
 		journalctl -u chess -n 20 --no-pager || true
 		die "The chess server isn't answering $CHESS_URL"
 	fi
+}
+
+# THE SIGNED CALL FROM THE CHESS SERVER TO THE DATA SERVICE, & DYNAMODB BEHIND IT (#643). NO -f: THE ROUTE ANSWERS 503 WHEN
+# ONLY THE ENGINE IS DOWN, WHICH ISN'T THIS DEPLOY'S. IT KEEPS AN ANSWER FOR 15 SECONDS, SO THE TRIES MUST LAST LONGER THAN THAT
+check_signed_calls() {
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+		if curl -sS -m 3 "$HEALTH_URL" 2>/dev/null | grep -q '"dynamodb":"ok"'; then
+			return 0
+		fi
+		sleep 2
+	done
+	journalctl -u chess -n 20 --no-pager || true
+	die "The chess server can't read DynamoDB through the data service ($HEALTH_URL). Check that DATA_SERVICE_SECRET is the same on both"
 }
 
 commit_in() {
@@ -239,6 +253,8 @@ deploy() {
 	sudo systemctl restart chess
 	say "Checking the chess server came back"
 	check_chess
+	say "Checking the chess server can use the data service"
+	check_signed_calls
 
 	rm -f "$UNFINISHED"
 
@@ -271,6 +287,9 @@ rollback() {
 	on_data "rsync -a --delete $DATA_KEEP ~/data-service-previous/ $DATA_DIR/ && sudo systemctl restart data-service"
 	say "Checking the data service came back"
 	check_data_service
+	say "Checking the chess server can use the data service"
+	sleep 16 # /api/health MAY STILL HOLD AN ANSWER FROM BEFORE THE DATA SERVICE WENT BACK
+	check_signed_calls
 
 	rm -f "$UNFINISHED"
 	echo "    Rolled back to $target (was $before)"

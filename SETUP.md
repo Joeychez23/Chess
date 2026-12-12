@@ -38,7 +38,7 @@ ssh -J ubuntu@<chess-ip> ubuntu@<data-service-ip>
 deploy/deploy.sh
 ```
 
-It logs in to Chess-Stockfish with your key forwarded and deploys `main` from GitHub: `npm ci`, the client build and the server's install in a fresh clone first, so a failed install or build changes nothing; then the data service, then the chess server's copy and restart. Each instance keeps its `.env` files, `auth0-jwks.json`, images and audio. It checks the data service's `/health`, the chess server's `/api/chess/levels`, then `https://chess.aws-prac-route53.com/api/chess/levels`.
+It logs in to Chess-Stockfish with your key forwarded and deploys `main` from GitHub: `npm ci`, the client build and the server's install in a fresh clone first, so a failed install or build changes nothing; then the data service, then the chess server's copy and restart. Each instance keeps its `.env` files, `auth0-jwks.json`, images and audio. It checks the data service's `/health`, the chess server's `/api/chess/levels`, that `/api/health` says `"dynamodb":"ok"` (the chess server's signed calls to the data service work), then `https://chess.aws-prac-route53.com/api/chess/levels`.
 
 A restart waits for running requests to finish, so a game closing during a deploy still gets its lists and rating. See [deploy/README.md → Updating, logs and fixes](deploy/README.md#updating-logs-and-fixes).
 
@@ -122,7 +122,7 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/data-service/.env; ls -l /opt/data-service/aut
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional: all three set turns browser push on; make the pair once with `npx web-push generate-vapid-keys`) | |
 | **No** `JWT_SECRET` | **No** `JWT_SECRET` |
 
-**Chat needs the `report_db` table first.** Run `terraform apply` before deploying a version with chat (1.22.0 on): the data service's health check reads `report_db`, so without the table `/api/health` answers 503 (the `chess-site-down` alarm) and every report answers 500.
+**Chat needs the `report_db` table first.** Run `terraform apply` before deploying a version with chat (1.22.0 on): the data service's health check reads `report_db`, so without the table `/api/health` answers 503 (the `chess-site-down` alarm), the deploy fails its last check and every report answers 500.
 
 **Notifications need Terraform first too.** Run `terraform apply` before deploying 1.23.0 on: the data service puts timed friend games on the `due-games` index and the chess server asks for it every 10 minutes, and email needs the SES identity, its DKIM records and the server role's `ses:SendEmail`. Then add the five values above to the chess server's `.env` (they are not in Terraform) and deploy the data service before the server. A new AWS account is in the SES sandbox and only mails verified addresses until AWS moves it out (terraform/README.md -> Email). Without the values, email and push stay off and nothing else changes.
 
