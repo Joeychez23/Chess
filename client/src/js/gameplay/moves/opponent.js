@@ -40,6 +40,7 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 		clearStatus("server");
 		if (updatedResponse.takebacks_left < game.revert.takebacks_left) { return await loadTakeback(updatedResponse); } // A RECONNECT MISSED AN ACCEPTED TAKEBACK. ONLY GOES DOWN ON ONE, AN OLD READ HAS A HIGHER COUNT
 		syncDrawOffer(updatedResponse); // THEIR MOVE ENDS ANY OFFER, A RECONNECT CATCHES UP ON ONE
+		if (updatedResponse.game_board != game.revert.game_board && !game.opposingMove) { return await loadTakeback(updatedResponse); } // THE PLAYER'S OWN MOVE WAS SAVED BUT ITS ANSWER WAS LOST (moveFailed): LOAD THE SAVED GAME (#640)
 		if (updatedResponse.game_board != game.revert.game_board && game.opposingMove) { // THE BOARD CHANGED ON THE OPPONENT'S TURN
 			validateState.load(updatedResponse.game_board);
 			const serverPiece = validateState.get(updatedResponse.prev_move[1]) // PIECE RETURNED FROM THE SERVER GAME BOARD
