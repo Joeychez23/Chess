@@ -4,7 +4,7 @@ const { getGame } = require("../validate/index.js"); // REQUESTS TO THE CHESS SE
 const { lastMoveBy } = require("../utils/index.js"); // A SIDE'S LAST MOVE
 const { showGameOver, syncDrawOffer, loadTakeback } = require("../menu/offers.js"); // THE GAME OVER SCREEN (CHECKMATE, DRAW OR FORFEIT), THE DRAW OFFER'S BUTTONS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
-const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, showRetry, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { noAnswer } = require("../status/answer.js"); // NO USABLE ANSWER: THE NETWORK OR A 5xx
 const { addMove, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
 const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREMOVE, OR DROPS IT IF THE NEW POSITION DOESN'T ALLOW IT
@@ -12,9 +12,6 @@ const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMO
 const { trackMove } = require("./facing.js"); // KEEPS THE KNIGHT & PIECE LISTS IN STEP WITH A MOVE UNTIL THE SERVER'S COME BACK
 import { startSlide, playMoveSound, refreshData } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
 import { moveInFlight } from "../menu/index.js"; // A MOVE BEING SLID OR SAVED (menu/index.js REQUIRES THIS FILE, THE BINDING IS READ AT CALL TIME)
-
-const OPPONENT_RETRY_TIME = 5000; // ASKS FOR A FRIEND'S MOVE AGAIN AFTER THIS WHEN THE SERVER DIDN'T ANSWER (ms)
-let opponentRetry = null; // THE TIMER FOR THAT
 
 /**
  * @description Finds the opponent's last move for its highlight when a game loads (a new game has none, so Restart & Rematch clear it).
@@ -74,9 +71,7 @@ export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THR
 function opponentMoveFailed(response) {
 	console.log(response?.message || "Opponent move failed: no answer from the server");
 	if (!noAnswer(response)) { return showStatus("server", t("Your opponent's move couldn't be loaded. Reload the page to try again.")); }
-	showStatus("server", t("The server isn't answering. Trying again…"));
-	clearTimeout(opponentRetry);
-	opponentRetry = setTimeout(checkOpponentMove, OPPONENT_RETRY_TIME);
+	showRetry("server", t("The server isn't answering. Trying again…"), checkOpponentMove);
 }
 
 /* ---------------------------------------------------------------- */

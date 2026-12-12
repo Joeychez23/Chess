@@ -28,7 +28,7 @@ const stubs = {
 	},
 	[path.join(G, "bots/say.js")]: { showBot() {} },
 	[path.join(G, "menu/offers.js")]: { showGameOver(r) { log.push(["gameOver", r]); game.gameOver = true; } },
-	[path.join(G, "status/index.js")]: { showStatus: (k, m) => log.push(["status", k, m]), clearStatus: (k) => log.push(["clear", k]), MESSAGE_TIME: 1 },
+	[path.join(G, "status/index.js")]: { showStatus: (k, m) => log.push(["status", k, m]), showRetry: (k, m, again) => { log.push(["status", k, m]); realTimeout(again, 0); }, clearStatus: (k) => log.push(["clear", k]), MESSAGE_TIME: 1 },
 	[path.join(G, "renderer/index.js")]: new Proxy({}, { get: (o, k) => k === "onTablePick" ? (fn) => { tablePick = fn; } : k === "boardStep3D" ? async () => {} : () => { log.push(["renderer", k]); return false; } }),
 	[path.join(G, "three/cardTable/tableLayout.js")]: { plaqueAnchor: () => null },
 	[path.join(G, "three/cardTable/cardFaces.js")]: { rarityColor: () => "" },

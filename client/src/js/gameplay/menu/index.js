@@ -19,7 +19,7 @@ const { clearRemoteSelection } = require("../input/keys.js"); // NOT VIA input/i
 const { refreshData } = require("../moves/board.js"); // RESETS THE BOARD
 const { revertUnfinishedMove } = require("../moves/index.js"); // TAKES BACK A MOVE THAT ISN'T FINISHED
 const { checkOpponentMove } = require("../moves/opponent.js"); // A FRIEND'S MOVE FROM THE SOCKET
-const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, retrying, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { showHint } = require("../analysis/index.js"); // THE HINT, WHAT A GAME FROM THE SERVER MEANS FOR THE HINT & THE EVALUATION BAR
 const { createNav, placeBefore } = require("../../pages/utils/nav.js"); // OPENS & CLOSES THE MENU, LIKE THE OTHER PAGES
 const { setUnavailable, setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE MENU ITEMS' STATES, LIKE THE OTHER PAGES
@@ -94,7 +94,7 @@ function setOffline(lost) {
 	game.offline = lost;
 	game.refresh = true;
 	clearInterval(offlinePoll); // WITH THE SOCKET DOWN NOTHING SAYS THE OPPONENT MOVED, FORFEITED OR RAN OUT OF TIME: THE GAME IS READ INSTEAD
-	offlinePoll = lost && !game.watching ? setInterval(() => { if (!game.gameOver && !moveInFlight()) { checkOpponentMove(); } }, OFFLINE_POLL) : null; // NOT MID MOVE OR SLIDE: THE PLAYER'S OWN MOVE WOULD READ AS THEIRS
+	offlinePoll = lost && !game.watching ? setInterval(() => { if (!game.gameOver && !moveInFlight() && !retrying("server")) { checkOpponentMove(); } }, OFFLINE_POLL) : null; // NOT MID MOVE OR SLIDE: THE PLAYER'S OWN MOVE WOULD READ AS THEIRS. NOT WHILE A FAILED READ WAITS FOR ITS OWN NEXT TRY
 }
 
 /* ---------------------------------------------------------------- */

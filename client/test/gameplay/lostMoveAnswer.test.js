@@ -11,7 +11,7 @@ const { readSrc, functionSource } = require("../helpers/source.js");
 
 /* ---- opponent.js on stubs ---- */
 
-const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], inFlight: false, duringRead: null };
+const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], retries: [], inFlight: false, duringRead: null };
 const STUBS = {
 	"../state/index.js": "const S = globalThis.__LOST_MOVE; export const game = S.game, chessInst = {}, validateState = { load() {}, get: () => ({ color: 'b', type: 'p' }), move() {} };",
 	"../validate/index.js": "const S = globalThis.__LOST_MOVE; export async function getGame() { S.duringRead?.(); return S.reads.shift(); }",
@@ -19,7 +19,7 @@ const STUBS = {
 	"../utils/index.js": "export function lastMoveBy() {}",
 	"../menu/offers.js": "const S = globalThis.__LOST_MOVE; export function showGameOver() {} export function syncDrawOffer() {} export async function loadTakeback(read) { S.loaded.push(read); }",
 	"../../i18n/index.js": "export const t = (text) => text;",
-	"../status/index.js": "export const MESSAGE_TIME = 1; export function showStatus() {} export function clearStatus() {}",
+	"../status/index.js": "export const MESSAGE_TIME = 1; export function showStatus() {} export function clearStatus() {} export function showRetry(...args) { globalThis.__LOST_MOVE.retries.push(args); }",
 	"../status/answer.js": "export function noAnswer(r) { return !r; }",
 	"../movelist/index.js": "export function addMove() {} export function showOpening() {}",
 	"../premove/index.js": "export function firePremove() {}",
@@ -47,7 +47,7 @@ const read = (board) => ({ status: 200, state: "OPEN", game_board: board, prev_m
 beforeEach(() => {
 	for (const key of Object.keys(S.game)) { delete S.game[key]; }
 	Object.assign(S.game, { response: read(OLD), opposingMove: false, gameOver: false });
-	S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
+	S.retries = []; S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
 });
 
 test("the player's own move was saved but its answer was lost: the saved game is loaded", async () => {
@@ -88,6 +88,17 @@ test("a read that started before the game changed is dropped", async () => {
 	await checkOpponentMove();
 	assert.deepEqual(S.slides, []);
 	assert.deepEqual(S.loaded, []);
+});
+
+test("no answer asks again through the retry row, a refusal doesn't", async () => {
+	S.reads.push(undefined);
+	await checkOpponentMove();
+	assert.equal(S.retries.length, 1);
+	assert.equal(S.retries[0][0], "server");
+	assert.equal(S.retries[0][2], checkOpponentMove);
+	S.reads.push({ status: 404 });
+	await checkOpponentMove();
+	assert.equal(S.retries.length, 1);
 });
 
 /* ---- moves/index.js: a failed move checks the server ---- */

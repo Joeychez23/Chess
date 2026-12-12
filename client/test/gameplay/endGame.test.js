@@ -62,9 +62,9 @@ const STUBS = {
 	"./shared.js": "const S = globalThis.__END_GAME; export const optRestartBtn = S.restartBtn, optBtn = { style: {} }, optResumeBtn = { parentElement: {} }, optHomepageBtn = { closest: () => ({}) }, optHintBtn = {}, optTypeMoveBtn = {}, optEvalBarBtn = {}, optExitBtn = {}, optTakebackBtn = {}, optDrawBtn = {}; const el = (id) => document.getElementById(id); export const resultDisplay = el('resultDisplay'), resultReason = el('resultReason'), resultAnnouncement = el('resultAnnouncement'), optReviewBtn = el('optReview'), optReplayBtn = el('optReplay');",
 };
 const IS_END_GAME = (url) => url && url.endsWith("/gameplay/menu/endGame.js");
-const IS_AI_TURN = (url) => url && url.endsWith("/gameplay/ai/turn.js"); // THE REAL ai/turn.js RUNS, ON THE SAME STUBBED STATE
+const IS_AI_TURN = (url) => url && url.endsWith("/gameplay/ai/turn.js"); // THE REAL ai/turn.js RUNS, ON THE SAME STUBBED STATE & MESSAGE AREA
 registerHooks({
-	resolve: (specifier, context, next) => ((IS_END_GAME(context.parentURL) || (IS_AI_TURN(context.parentURL) && specifier === "../state/index.js")) && STUBS[specifier]
+	resolve: (specifier, context, next) => ((IS_END_GAME(context.parentURL) || (IS_AI_TURN(context.parentURL) && ["../state/index.js", "../status/index.js"].includes(specifier))) && STUBS[specifier]
 		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
 	load: (url, context, next) => {
 		const out = next(url, context);

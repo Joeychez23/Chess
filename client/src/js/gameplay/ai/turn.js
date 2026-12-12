@@ -9,6 +9,7 @@
  */
 
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
+const { clearStatus } = require("../status/index.js"); // THE MESSAGE AREA, WHICH HOLDS THE RETRY WHEN THE AI DIDN'T ANSWER
 
 /**
  * @description The AI moves on the next frame
@@ -21,20 +22,18 @@ function giveAiTurn() {
 /**
  * @description The AI moves after a wait, kept as game.aiTimer by the caller (cancelAiTurn stops it)
  * @param  {[number]} ms [the wait]
- * @param  {[function]} stillDue [asked when the wait is over: false gives no turn. Left out: always due]
  * @return {[number]} the timer
  */
-function aiTurnAfter(ms, stillDue = () => true) {
-	return setTimeout(function () {
-		if (stillDue()) { giveAiTurn(); }
-	}, ms);
+function aiTurnAfter(ms) {
+	return setTimeout(giveAiTurn, ms);
 }
 
 /**
- * @description Stops the AI's waiting turn (a takeback or a forfeit is asked for first)
+ * @description Stops the AI's waiting turn, a retry's too (a takeback or a forfeit is asked for first)
  */
 function cancelAiTurn() {
 	clearTimeout(game.aiTimer);
+	clearStatus("ai");
 }
 
 module.exports = { giveAiTurn, aiTurnAfter, cancelAiTurn };
