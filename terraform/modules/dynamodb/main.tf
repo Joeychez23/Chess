@@ -12,9 +12,10 @@ provider "aws" {
 # ---------------------------------------------------------------- #
 # MADE BY TERRAFORM IN us-west-2 (terraform/README.md -> Moving the tables to us-west-2)
 resource "aws_dynamodb_table" "chess_table" {
-  name         = var.chess_table_name
-  billing_mode = "PAY_PER_REQUEST" # NOTHING TO RUN OUT OF, BUT NO CAP ON THE BILL (#361). THE BUDGET IS IN modules/monitoring
-  hash_key     = "game_id"         # SEARCH KEY
+  name                        = var.chess_table_name
+  billing_mode                = "PAY_PER_REQUEST" # NOTHING TO RUN OUT OF, BUT NO CAP ON THE BILL (#361). THE BUDGET IS IN modules/monitoring
+  hash_key                    = "game_id"         # SEARCH KEY
+  deletion_protection_enabled = true              # AWS REFUSES delete-table (CONSOLE, CLI, SDK) UNTIL IT IS TURNED OFF (#648)
 
   attribute {
     name = "game_id"
@@ -43,10 +44,10 @@ resource "aws_dynamodb_table" "chess_table" {
 
   # LIVE GAMES (#106): ONLY GAMES WITH live = "friend" (A WATCHABLE FRIEND GAME THAT'S GOING, updateGame IN data-service/db). NO PLAYER ID IS PROJECTED
   global_secondary_index {
-    name               = "live-games"
-    hash_key           = "live" # ALWAYS "friend"
-    range_key          = "live_at"
-    projection_type    = "INCLUDE"
+    name            = "live-games"
+    hash_key        = "live" # ALWAYS "friend"
+    range_key       = "live_at"
+    projection_type = "INCLUDE"
     # MUST MATCH LIVE_FIELDS IN data-service/db/db.watch.js (LESS game_id, THE TABLE KEY IS ALWAYS PROJECTED): THE NAMES & WHAT overdue READS
     non_key_attributes = ["white_name", "black_name", "game_board", "move_deadline", "turn_started_at", "white_ms", "black_ms", "abort_at"]
   }
@@ -79,9 +80,10 @@ resource "aws_dynamodb_table" "chess_table" {
 # ---------------------------------------------------------------- #
 # MADE BY TERRAFORM IN us-west-2 (terraform/README.md -> Moving the tables to us-west-2)
 resource "aws_dynamodb_table" "user_table" {
-  name         = var.user_table_name
-  billing_mode = "PAY_PER_REQUEST" # NOTHING TO RUN OUT OF, BUT NO CAP ON THE BILL (#361). THE BUDGET IS IN modules/monitoring
-  hash_key     = "user_id"         # SEARCH KEY (AUTH0 USER ID)
+  name                        = var.user_table_name
+  billing_mode                = "PAY_PER_REQUEST" # NOTHING TO RUN OUT OF, BUT NO CAP ON THE BILL (#361). THE BUDGET IS IN modules/monitoring
+  hash_key                    = "user_id"         # SEARCH KEY (AUTH0 USER ID)
+  deletion_protection_enabled = true              # AWS REFUSES delete-table (CONSOLE, CLI, SDK) UNTIL IT IS TURNED OFF (#648)
 
   attribute {
     name = "user_id"
@@ -141,9 +143,10 @@ resource "aws_dynamodb_table" "user_table" {
 # ---------------------------------------------------------------- #
 # A REPORTED CHAT MESSAGE OR PLAYER, WITH THE MESSAGES AROUND IT. ONLY THE DATA SERVICE READS IT (GET /reports, ADMINS)
 resource "aws_dynamodb_table" "report_table" {
-  name         = "report_db"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "report_id" # <game_id>#<reporter's color>#<message time | "player">: ONE REPORT PER PLAYER PER MESSAGE
+  name                        = "report_db"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "report_id" # <game_id>#<reporter's color>#<message time | "player">: ONE REPORT PER PLAYER PER MESSAGE
+  deletion_protection_enabled = true        # AWS REFUSES delete-table (CONSOLE, CLI, SDK) UNTIL IT IS TURNED OFF (#648)
 
   attribute {
     name = "report_id"
@@ -158,6 +161,10 @@ resource "aws_dynamodb_table" "report_table" {
   point_in_time_recovery {
     enabled = true
   }
+
+  lifecycle {
+    prevent_destroy = true # HOLDS OPEN REPORTS, TERRAFORM WILL REFUSE TO DELETE OR REPLACE IT
+  }
 }
 
 # ---------------------------------------------------------------- #
@@ -166,10 +173,11 @@ resource "aws_dynamodb_table" "report_table" {
 # p#<id> / p: A PUZZLE. b#<band>[#<theme>] / <8 hex>: A POINTER TO PICK ONE IN A RANGE. u#<user_id> / <puzzle id>: AN OLD RATED ATTEMPT (UNREAD)
 # u#<user_id> / a#<puzzle id>: A PUZZLE MET IN A GAUNTLET. u#<user_id> / g#<ms>#<8 hex>: A FINISHED GAUNTLET'S CARD, EXPIRES 21 DAYS ON UNLESS SAVED
 resource "aws_dynamodb_table" "puzzle_table" {
-  name         = "puzzle_db"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "pk"
-  range_key    = "sk"
+  name                        = "puzzle_db"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "pk"
+  range_key                   = "sk"
+  deletion_protection_enabled = true # AWS REFUSES delete-table (CONSOLE, CLI, SDK) UNTIL IT IS TURNED OFF (#648)
 
   attribute {
     name = "pk"
