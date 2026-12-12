@@ -32,12 +32,13 @@ const { panelOutOfRoom } = require("../../gameplay/movelist/index.js"); // NO RO
 const { openMenuOn } = require("../../gameplay/menu/index.js"); // THE MENU ON ITS PUZZLE TAB
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { InternalAuth } = require("../../auth/index.js");
-const { startNav, startLogoutButtons, showTable, showPage } = require("../utils/index.js");
+const { playerIdOf } = require("../utils/sitePage.js"); // THE PLAYER'S ID AS THE CHESS ROUTES TAKE IT
+const { showPage } = require("../utils/index.js");
+const { openRefusalMenu } = require("../utils/boardRefusal.js"); // THE MENU WHEN THE BOARD NEVER STARTS
 const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
 
-const resultDisplay = document.getElementById("resultDisplay");
 const optSettingsBtn = document.getElementById("optSettings");
 const optExitBtn = document.getElementById("optExit");
 
@@ -62,7 +63,7 @@ window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
 	optSettingsBtn.parentElement.hidden = !sessionUser;
 	optExitBtn.textContent = sessionUser ? t("Logout") : t("Login/Signup");
-	const playerId = sessionUser ? sessionUser.userId.split("auth0|")[1] : null;
+	const playerId = sessionUser ? playerIdOf(sessionUser) : null;
 
 	const open = sessionUser ? await getGauntlet(CHESS_URL) : null; // AFTER THE SESSION CHECK: IT MAY HAVE REFRESHED THE SESSION
 	const resume = open?.status == 200 && !open.serverError;
@@ -99,20 +100,5 @@ window.addEventListener("load", async function () {
 function refuse(title, sessionUser) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
-	showTable();
-	resultDisplay.innerText = title;
-	for (const id of ["optResume", "optSound", "optFlip", "optView", "optTypeMove", "optPgn", "optRestart"]) {
-		document.getElementById(id).parentElement.hidden = true;
-	}
-	if (sessionUser) {
-		optExitBtn.textContent = t("Logout");
-		optExitBtn.classList.add("logoutBtn");
-		startLogoutButtons(auth); // THE SAME SECOND PRESS AS HOME & SETTINGS
-	} else {
-		optExitBtn.addEventListener("click", function () { auth.login(window.location.pathname + window.location.search); }); // BACK HERE AFTER
-	}
-	const toggleNav = startNav();
-	toggleNav(true); // OPEN, THE TITLE SAYS WHAT HAPPENED
-	resultDisplay.tabIndex = -1; // A SCREEN READER READS IT FIRST, THE TAB KEY STILL SKIPS IT
-	resultDisplay.focus();
+	openRefusalMenu(title, auth, !sessionUser); // A GUEST'S EXIT SIGNS IN
 }

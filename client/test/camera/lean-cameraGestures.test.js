@@ -1,49 +1,25 @@
-// TASK 25 (RB-I1, CONTRACT b): AUTO LEAN & THE PLAYER'S OWN CAMERA GESTURES. pointer/index.js SETS view.leanMoved (F7), camera/camera.lean.js READS & CLEARS IT (F8).
-// TWO TEST GROUPS MERGED BY FEATURE, EACH IN ITS OWN SCOPE WITH ITS OWN STUBS; THE TESTS & THEIR NAMES ARE UNCHANGED
-
-/* ================================================================ */
-// F7: pointer/index.js SETS THE FLAG
-/* ================================================================ */
-(() => {
-// TASK 25 F7 (CONTRACT b, RB-I1'S SETTER SIDE): pointer/index.js SETS view.leanMoved ONLY WHEN THE PLAYER REALLY MOVES THE CAMERA: A DRAG PAST DRAG_PX, ANY TWO-FINGER TOUCH,
-// A WHEEL OR TRACKPAD ZOOM. createControls ON THE REAL OrbitControls OVER A FAKE CANVAS; A RESOLVE HOOK SWAPS THE pointer/ FILES' IMPORTS FOR data: MODULES (NO WebGL), AS pointer-T25-A4
-const { test } = require("node:test");
+// AUTO LEAN & THE PLAYER'S OWN CAMERA GESTURES: pointer/index.js SETS view.leanMoved, camera/camera.lean.js READS & CLEARS IT.
+// TWO TEST GROUPS MERGED BY FEATURE, EACH IN ITS OWN BLOCK WITH ITS OWN STUBS (TWO DIFFERENT view OBJECTS); THE TESTS & THEIR NAMES ARE UNCHANGED
+const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installPointerStubs } = require("../helpers/pointerStubs.js");
+const { installCameraStubs } = require("../helpers/cameraStubHook.js");
+const { ORBIT_STATE, fakeCanvas } = require("../helpers/orbitControls.js");
 
 global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
-const THREE_URL = pathToFileURL(path.join(__dirname, "../../../node_modules/three/build/three.module.js")).href;
-const STUBS = {
-	"../index.js": `import { Raycaster, Vector2, Vector3 } from "${THREE_URL}";
-		export const view = globalThis.__T25F7_VIEW = {};
-		export const raycaster = new Raycaster(), pointer = new Vector2(), forward = new Vector3(), offset = new Vector3();
-		export function squareUnder() { return null; }
-		export function setLabels() {}
-		export function requestRender() {}`,
-	"../camera/index.js": "export function setRoomSide() {} export function zoomTo() {} export function setCameraAt() {} export function zoomSpot() {} export function landHome() {} export function landTurn() {} export function landDealEase() {}",
-	"../board/motion.js": "export function liftHeld() {}",
-	"./tileHover.js": "export function hoverTile() {}",
-	"../hint.js": "export function dismissHint() {}",
-	"../monitor/screen.js": "export function redrawScreen() {}",
-	"../statusFx/index.js": "export function tapStatuses() {}",
-};
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/pointer\/(index|pointer\.cards|pointer\.monitor)\.js$/.test(context.parentURL) && STUBS[specifier]
-		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
-});
+global.getComputedStyle = () => ({ paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" });
 const THREE = require("../../../node_modules/three/build/three.module.js");
+
+/* ================================================================ */
+// pointer/index.js SETS THE FLAG
+/* ================================================================ */
+{
+// pointer/index.js SETS view.leanMoved ONLY WHEN THE PLAYER REALLY MOVES THE CAMERA: A DRAG PAST DRAG_PX, ANY TWO-FINGER TOUCH, A WHEEL OR TRACKPAD ZOOM.
+// createControls ON THE REAL OrbitControls OVER A FAKE CANVAS, THE pointer/ FILES' WebGL IMPORTS STUBBED (helpers/pointerStubs.js)
+const view = installPointerStubs();
 const { DRAG_PX } = require("../../src/js/gameplay/three/constants.js");
 const { createControls } = require("../../src/js/gameplay/three/pointer/index.js");
-const view = global.__T25F7_VIEW;
 
-// A FAKE CANVAS THAT KEEPS ITS LISTENERS, SO A TEST FIRES THE CONTROLS' OWN WHEEL HANDLER
-function fakeCanvas() {
-	const on = {}, add = (type, fn) => { (on[type] = on[type] || []).push(fn); };
-	return { on, style: {}, addEventListener: add, removeEventListener() {}, ownerDocument: { addEventListener() {}, removeEventListener() {} }, getRootNode() { return { addEventListener() {}, removeEventListener() {} }; },
-		getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), clientWidth: 800, clientHeight: 600, setPointerCapture() {}, releasePointerCapture() {} };
-}
 function setup() {
 	for (const k of Object.keys(view)) { delete view[k]; }
 	const camera = new THREE.PerspectiveCamera(50, 4 / 3, 0.1, 500);
@@ -78,7 +54,7 @@ test("a wheel while the controls are off (zoomed on the monitor) sets nothing", 
 
 test("a mouse press whose camera moves 1 px (a wobbling click-to-move) leaves view.leanMoved unset", () => {
 	const { controls } = setup();
-	controls.state = 2; // _STATE.PAN: A LEFT PRESS THE CONTROLS TOOK
+	controls.state = ORBIT_STATE.PAN; // A LEFT PRESS THE CONTROLS TOOK
 	controls.dispatchEvent({ type: "start" });
 	view.pointerAt = { x: 101, y: 100 };
 	controls.dispatchEvent({ type: "change" });
@@ -89,7 +65,7 @@ test("a mouse press whose camera moves 1 px (a wobbling click-to-move) leaves vi
 
 test("a mouse drag past DRAG_PX sets view.leanMoved, with cameraGesture", () => {
 	const { controls } = setup();
-	controls.state = 2;
+	controls.state = ORBIT_STATE.PAN;
 	controls.dispatchEvent({ type: "start" });
 	assert.equal(Boolean(view.leanMoved), false);
 	view.pointerAt = { x: 100 + DRAG_PX + 1, y: 100 };
@@ -101,7 +77,7 @@ test("a mouse drag past DRAG_PX sets view.leanMoved, with cameraGesture", () => 
 test("a two-finger touch sets view.leanMoved as it starts", () => {
 	const { controls } = setup();
 	view.pointerType = "touch";
-	controls.state = 6; // _STATE.TOUCH_DOLLY_ROTATE
+	controls.state = ORBIT_STATE.TOUCH_DOLLY_ROTATE;
 	controls.dispatchEvent({ type: "start" });
 	assert.equal(view.cameraGesture, true);
 	assert.equal(view.leanMoved, true);
@@ -110,53 +86,31 @@ test("a two-finger touch sets view.leanMoved as it starts", () => {
 test("pointer.js never clears the flag (camera.js's leanIn does)", () => {
 	const { controls } = setup();
 	view.leanMoved = true;
-	controls.state = 2;
+	controls.state = ORBIT_STATE.PAN;
 	controls.dispatchEvent({ type: "start" });
 	controls.dispatchEvent({ type: "change" });
 	controls.dispatchEvent({ type: "end" });
 	assert.equal(view.leanMoved, true);
 });
-})();
+}
 
 /* ================================================================ */
-// F8: camera/camera.lean.js READS & CLEARS IT
+// camera/camera.lean.js READS & CLEARS IT
 /* ================================================================ */
-(() => {
-// TASK 25 F8 (RB-I1, CONTRACT b): AUTO LEAN'S WAY BACK IS FORGOTTEN ONLY WHEN THE PLAYER REALLY MOVED THE CAMERA (view.leanMoved, SET BY pointer/index.js),
-// NOT WHEN A CLICK'S 1 px WOBBLE PANNED IT. camera/ ON A STUBBED BOARD: index.js, pointer/index.js, room.js & monitor.js GO TO test/helpers/cameraStub.mjs,
-// lean.js TO A VIRTUAL MODULE THAT HANDS THE TEST camera.lean.js'S lean & back CALLBACKS
-const { test, beforeEach } = require("node:test");
-const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
-
-global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
-global.getComputedStyle = () => ({ paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" });
-const STUB = path.join(__dirname, "../helpers/cameraStub.mjs");
-const LEAN = "virtual:lean-T25-F8";
-const SWAPPED = new Set(["../index.js", "../pointer/index.js", "../room/room.js", "../monitor/monitor.js"]);
-registerHooks({
-	resolve(specifier, context, next) {
-		if (context.parentURL && /\/three\/camera\/(index|camera\.glide|camera\.lean|wheelZoom)\.js$/.test(context.parentURL)) {
-			if (specifier === "./autoLean.js") { return { url: LEAN, shortCircuit: true }; }
-			if (SWAPPED.has(specifier)) { return { url: pathToFileURL(STUB).href, shortCircuit: true }; }
-		}
-		return next(specifier, context);
-	},
-	load: (url, context, next) => (url === LEAN ? { format: "module", shortCircuit: true, source: `
-		export function setLeanCamera(c) { globalThis.leanCameraF8 = c; }
-		export const leanSpot = ({ home }) => globalThis.leanSpotF8(home);
-		export function retryLean() {}
-	` } : next(url, context)),
-});
-const THREE = require("../../../node_modules/three/build/three.module.js");
+{
+// AUTO LEAN'S WAY BACK IS FORGOTTEN ONLY WHEN THE PLAYER REALLY MOVED THE CAMERA (view.leanMoved, SET BY pointer/index.js), NOT WHEN A CLICK'S 1 px WOBBLE PANNED IT.
+// camera/ ON A STUBBED BOARD (helpers/cameraStubHook.js), autoLean.js A MODULE THAT HANDS THE TEST camera.lean.js'S lean & back CALLBACKS
+const board = installCameraStubs({ autoLean: `
+	export function setLeanCamera(c) { globalThis.leanCamera = c; }
+	export const leanSpot = ({ home }) => globalThis.leanSpot(home);
+	export function retryLean() {}
+` });
 require("../../src/js/gameplay/three/camera/index.js");
-const board = require(STUB);
+require("../../src/js/gameplay/three/camera/camera.lean.js").registerLeanCamera(); // three.mount.js DOES THIS AT LOAD; IT IS STUBBED HERE
 
 const HOME = new THREE.Vector3(0, 40, 30), LEANED = new THREE.Vector3(0, 20, 15);
-globalThis.leanSpotF8 = () => ({ position: LEANED.clone(), target: new THREE.Vector3(0, 0, 0) });
-const lean = () => globalThis.leanCameraF8;
+globalThis.leanSpot = () => ({ position: LEANED.clone(), target: new THREE.Vector3(0, 0, 0) });
+const lean = () => globalThis.leanCamera;
 let animations, view;
 
 beforeEach(() => {
@@ -173,7 +127,7 @@ function leanedIn() {
 	land();
 	assert.ok(view.camera.position.distanceTo(LEANED) < 1e-9, "leaned in");
 }
-const wobble = () => { view.camera.position.x += 0.05; }; // ABOUT 2 px OF PAN AT 1280x720 (RB-I1: 1 px IS 0.024 TO 0.043)
+const wobble = () => { view.camera.position.x += 0.05; }; // ABOUT 2 px OF PAN AT 1280x720 (1 px IS 0.024 TO 0.043)
 
 test("a click's tiny pan with leanMoved false still goes back to where the player had it", () => {
 	leanedIn();
@@ -241,4 +195,10 @@ test("the way back asked mid glide in goes home whatever the flag says (the deal
 	land();
 	assert.ok(view.camera.position.distanceTo(HOME) < 1e-9, "back home");
 });
-})();
+}
+
+test("the scene hands Auto Lean its camera once, at three.mount.js's top level, after the view is declared", () => {
+	const mount = require("../helpers/source.js").readSrc("js/gameplay/three/three.mount.js");
+	assert.equal(mount.match(/^registerLeanCamera\(\);/gm).length, 1); // TOP LEVEL, SO IT RUNS AFTER pieces.js's MODELS ARE AWAITED: A CLICK BEFORE THAT MOVES NO CAMERA
+	assert.ok(mount.indexOf("export let view = null;") < mount.search(/^registerLeanCamera\(\);/m));
+});

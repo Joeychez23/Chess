@@ -12,7 +12,7 @@
 
 const { retrieveGame, retrieveUser, saveLastColor, pruneOpenGames, pruneInvites, deleteInvite } = require("../../db/index.js");
 const { checkStartFen } = require("../../utils/validate.js");
-const { gameOpen, gamePending } = require("../../utils/games.js");
+const { gameOpen, gamePending, playerInGame } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 
 // A card game's engine state (JSON) in UTF-8 bytes, under DynamoDB's 400 KB item limit. data-service/index.js sets CARDS_BODY_LIMIT from it
@@ -121,4 +121,38 @@ async function username(playerId) {
 }
 
 
-module.exports = { created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, dropSentInvite, username };
+/* ---------------------------------------------------------------- */
+// Load Game
+/* ---------------------------------------------------------------- */
+/**
+ * @description Reads the game a route acts on & checks the requester plays in it, in this order: a missing game answers the read as it is, a
+ * requester who isn't in it is refused (403), then, when their message is given, a PENDING game (409 pending) & a game that isn't open (409 open)
+ * @param  {[object]} options [{ consistent (true by default, false = an eventually consistent read), pending (message), open (message) }]
+ * @return {[object]} game [{ response (retrieveGame's), gameData, playerId } | null when it answered]
+ */
+async function loadGame(req, res, { consistent = true, pending, open } = {}) {
+	const response = await retrieveGame(req.params.gameId, consistent);
+	// Game not found
+	if (!response.game_data) {
+		res.json(response);
+		return null;
+	}
+	const gameData = response.game_data;
+	const playerId = playerInGame(req.player, gameData);
+	if (!playerId) {
+		refuse(req, res, 403, "Player is not in this game");
+		return null;
+	}
+	if (pending && gamePending(gameData)) {
+		refuse(req, res, 409, pending);
+		return null;
+	}
+	if (open && !gameOpen(gameData)) {
+		refuse(req, res, 409, open);
+		return null;
+	}
+	return { response, gameData, playerId };
+}
+
+
+module.exports = { loadGame, created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, dropSentInvite, username };

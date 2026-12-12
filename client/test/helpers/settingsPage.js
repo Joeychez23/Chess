@@ -6,25 +6,17 @@
  *
  */
 
-const fs = require("node:fs");
-const path = require("node:path");
 const { t, tm } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
+const { readSrc, functionBody, runFunctions } = require("./source.js");
 
-const PAGES = path.join(__dirname, "../../src/js/pages");
-const read = (file) => fs.readFileSync(path.join(PAGES, file), "utf8");
+const read = (file) => readSrc(`js/pages/${file}`);
 const source = read("settings/index.js");
 const html = read("settings/settings.html");
+const sitePage = read("utils/sitePage.js"); // THE SIGNED-IN START startSettings CALLS (signedIn, playerIdOf)
+const api = readSrc("js/gameplay/validate/index.js"); // THE SETTING SAVES THE PAGE CALLS (saveUserSetting, saveLanguage, saveTheme)
 
-/**
- * @description One function's body from the page's source (its closing brace at the line's start)
- * @param  {[string]} name [the function's name]
- * @return {[string]} body
- */
-function body(name) {
-	const match = new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source);
-	if (!match) { throw new Error(`no function ${name} in settings/index.js`); }
-	return match[1];
-}
+/** One function's body from the page's source (its closing brace at the line's start) */
+const body = (name) => functionBody(source, name);
 
 /**
  * @description Runs a page function on stubs
@@ -108,8 +100,10 @@ function pageScope(over = {}) {
 	scope.checkedValue = (name) => run("checkedValue", scope, { name });
 	scope.setRadio = (name, value) => run("setRadio", scope, { name, value });
 	scope.chatValue = (chat) => run("chatValue", scope, { chat });
-	scope.saveTheme = (theme) => run("saveTheme", scope, { theme });
+	Object.assign(scope, runFunctions(api, ["saveUserSetting", "saveLanguage", "saveTheme"], { request: (...args) => scope.request(...args) })); // THE REAL ONES, ON THE SCOPE'S request
 	scope.sendTheme = (theme) => run("sendTheme", scope, { theme });
+	scope.signedIn ??= (...args) => runFunctions(sitePage, ["signedIn"], { fillSiteBar: scope.fillSiteBar }).signedIn(...args); // THE REAL ONE, ON THE SCOPE'S fillSiteBar
+	scope.playerIdOf ??= (...args) => runFunctions(sitePage, ["playerIdOf"], {}).playerIdOf(...args);
 	return scope;
 }
 
@@ -136,4 +130,4 @@ function savingRig(over = {}) {
 	return { scope, saves, options, changed, send };
 }
 
-module.exports = { source, html, read, body, run, el, radios, pageScope, savingRig, COLOURS, NOTIFY_FIELDS, t, tm };
+module.exports = { source, html, body, run, el, pageScope, savingRig, t };

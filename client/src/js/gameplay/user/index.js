@@ -1,27 +1,21 @@
+import { tileToSquare } from "../utils/index.js"; // THE BOARD SQUARE AT A SCREEN COLUMN & ROW
+
 /* ---------------------------------------------------------------- */
 // Player Move
 /* ---------------------------------------------------------------- */
 /**
- * @description calculates user promotions, and positons of next move
+ * @description The move of a piece let go on a screen square: { from, to }, plus a placeholder promotion for a pawn reaching the last rank
+ * @param  {[string]} playerColor ['w' | 'b']
+ * @param  {[string]} viewColor ['w' | 'b', the side at the bottom of the screen]
+ * @param  {[object]} tile [the piece: { square, type, x, y }, x & y the screen column & row it was let go on]
  * @return {[object]} An object of move params
  */
 export function playerMove(playerColor, viewColor, tile) {
-	let xLet
-	let endPos
-	if (viewColor == 'w') {
-		xLet = String.fromCharCode(97 + tile.x); // CONEVERT TILE X POSITION TO ASSOICATED LETTER
-		endPos = `${xLet}${8 - tile.y}`
+	const to = tileToSquare(tile.x, tile.y, viewColor);
+	const last = playerColor == 'w' ? '8' : '1';
+	const before = playerColor == 'w' ? '7' : '2';
+	if (tile.type == 'p' && tile.square[1] == before && to[1] == last) {
+		return { from: tile.square, to, promotion: 'n' }; // PLACEHOLDER PIECE UNTIL THE PICKER CHOOSES
 	}
-	if (viewColor == 'b') {
-		xLet = String.fromCharCode(97 + (7 - tile.x)); // CONEVERT TILE X POSITION TO ASSOICATED LETTER
-		endPos = `${xLet}${tile.y + 1}`
-	}
-	let startPos = tile.square;
-	let promotion = false
-	if ((tile.type == 'p') && ((playerColor == 'b' && Number(startPos.split("")[1]) == 2 && Number(endPos.split("")[1]) == 1) || (playerColor == 'w' && Number(startPos.split("")[1]) == 7 && Number(endPos.split("")[1]) == 8))) {
-		promotion = 'n' // STATIC PROMOTION OF QUEEN
-		return { from: startPos, to: endPos, promotion: promotion }
-	} else {
-		return { from: startPos, to: endPos }
-	}
+	return { from: tile.square, to };
 }

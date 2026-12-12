@@ -10,6 +10,7 @@
 const { Chess } = require("chess.js");
 const engine = require("../../../cards-engine/index.js");
 const { inCheck } = require("../../../cards-engine/rules.js");
+const { other: otherColor } = require("../../../cards-engine/board.js");
 const { baseKey } = require("../../../cards-engine/cards/index.js");
 const ai = require("../ai.js");
 const { candidates, plainMoves, allowed, staticScore, isPlain, shape, PASSIVES } = require("./candidates.js");
@@ -26,10 +27,6 @@ const WIN_SCORE = 100000;
 const MATE_SCORE = 10000;
 // The dealer's gambles: pick.js plays them when they are close to the best
 const FAVOURITES = ["all-or-nothing", "double-time"];
-
-function otherColor(color) {
-	return color === "w" ? "b" : "w";
-}
 
 /**
  * @description The legal list a player is told (engine.playerLegal), by key. Under a Fog of War that list leaves the
@@ -117,12 +114,9 @@ function decidedScore(state, me) {
  * @return {[array]} scored [{ action, total, plain, standsOut, favourite, samples: how many guessed states the total is
  * the mean of }, totals in centipawns from Card Guy's side]
  */
-async function scoreTurn(
-	view,
-	{ evaluate, bestOf, seed, refused = [], legal },
-	world = simulate(view, seed, refused, toldOf(view, legal)),
-) {
+async function scoreTurn(view, { evaluate, bestOf, seed, refused = [], legal }, world) {
 	const told = toldOf(view, legal);
+	world ??= simulate(view, seed, refused, told);
 	const turn = startScoring(view, world);
 
 	const plain = plainMoves(turn.sim, turn.me, refused, told);
@@ -163,11 +157,10 @@ function startScoring(view, world) {
 	};
 }
 
-// The line must start with this text: an alarm matches it (terraform/modules/monitoring). It is logged once a turn,
-// and Card Guy then plays by his static and card scores
+// Logged once a turn on the line the alarm matches, and Card Guy then plays by his static and card scores
 function engineDown(turn, err) {
 	if (!turn.alarmed) {
-		console.log(`STOCKFISH FAILED, js-chess-engine PLAYS INSTEAD: ${err.message}`);
+		ai.logEngineFailure("js-chess-engine PLAYS INSTEAD", err);
 	}
 	turn.alarmed = true;
 }

@@ -8,10 +8,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+const read = (file) => readSrc(`js/${file}`);
 
 test("the safe area the board is placed in leaves room for the bars", () => {
 	const probe = read("gameplay/layout/index.js").match(/insetProbe\.style\.cssText = "([^"]+)"/)[1];

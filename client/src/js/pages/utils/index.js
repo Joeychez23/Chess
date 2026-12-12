@@ -12,12 +12,12 @@
 /* ---------------------------------------------------------------- */
 
 const { drawBoardPicture, START_PICTURE_GAME } = require("./boardPicture.js");
-const { getLevels } = require("../../gameplay/validate/index.js");
+const { getLevels, getGame } = require("../../gameplay/validate/index.js");
 const { botFor } = require("../../gameplay/bots/index.js"); // The bot that plays at a level
 const { imageProgress } = require("../../gameplay/images/index.js");
 const { tableBackground } = require("../../gameplay/themes/index.js"); // THE THEME'S TABLE, OVER CLASSIC'S
 const { confirmPress } = require("./confirm.js"); // Logout in the menu needs a second press
-const { setFill } = require("./menuItem.js"); // Logout in the menu fills while it waits
+const { setFill, stopFill, leave } = require("./menuItem.js"); // Logout in the menu fills while it waits; the .loading fill's one owner
 const { timeLeftText } = require("./timeLeft.js");
 const { removeThisDevice } = require("../../notify/push.js"); // Sign-out unsubscribes this device first, for the next player on it
 const { t, tn } = require("../../i18n/index.js"); // The text the player reads, in the page's language
@@ -75,7 +75,7 @@ async function handleLogout(e, button, auth) {
 /**
  * @description The table behind the board, as the page background (the play page draws it on the canvas instead)
  */
-export function showTable() {
+export function showTableBackground() {
 	const main = document.querySelector("#main");
 	main.style.backgroundRepeat = "repeat-y";
 	main.style.backgroundImage = tableBackground(`${process.env.CHESS_ASSETS_URL}/images/board/table.webp`);
@@ -86,6 +86,29 @@ export function showTable() {
 /* ---------------------------------------------------------------- */
 // Show Current Game
 /* ---------------------------------------------------------------- */
+/**
+ * @description GET a game, only if it's still going (Home, Experimental, Friends & guest)
+ * @param  {[string]} chessUrl [/api/chess]
+ * @param  {[string]} gameId [ai_game_id or friend_game_id from the server, a guest's saved id]
+ * @param  {[string]} playerId [the player, a guest's is their game id]
+ * @return {[object]} game [GET /api/chess/game/:gameId response, null when there's no id or it ended since]
+ */
+export async function fetchOpenGame(chessUrl, gameId, playerId) {
+	if (!gameId) { return null; }
+	const game = await getGame(chessUrl, gameId, playerId);
+	if (game?.status != 200 || game.state != "OPEN") { return null; }
+	return game;
+}
+
+/**
+ * @description An open game's box button (Home's Play AI, Experimental's Start, guest's Play AI) reads New game & turns into a line button
+ * @param  {[element]} btn [the box's new-game button]
+ */
+export function markOpenGame(btn) {
+	btn.innerText = t("New game");
+	btn.classList.replace("btnCream", "btnLine");
+}
+
 /**
  * @description Play the AI (Home & guest) & Play a friend (Home): swaps the box's text for a picture of the player's open game,
  * a line about it (level or opponent, color, whose move) & Continue current game. If the picture can't be drawn Continue still shows
@@ -244,7 +267,7 @@ export function colorText(playerColor, startParams) {
  */
 export function startLoading(btn) {
 	if (loadingBtn) { stopLoading(); } // One at a time
-	const label = btn.querySelector(".gameOpen, .gameTurn") || btn; // A game row: only its "Open" or "Your move" says Loading, its board stays
+	const label = loadingLabel(btn);
 	loadingBtn = btn;
 	loadingText = label.innerText;
 	label.innerText = t("Loading");
@@ -253,6 +276,15 @@ export function startLoading(btn) {
 	loadingStartTime = Date.now();
 	// From empty (the fill is drawn first)
 	loadingCheck = setInterval(function () { btn.style.setProperty("--load", Math.min(imageProgress(), 0.9)); }, 50);
+}
+
+/**
+ * @description What says Loading: a game row's "Open" or "Your move" only, so its board stays; any other button or link as a whole
+ * @param  {[object]} btn [the button or link pressed]
+ * @return {[object]} label
+ */
+function loadingLabel(btn) {
+	return btn.querySelector(".gameOpen, .gameTurn") || btn;
 }
 
 /**
@@ -267,18 +299,8 @@ export function goToPage(href, replace) {
 		clearInterval(openCheck);
 		clearInterval(loadingCheck);
 		if (loadingBtn) { loadingBtn.style.setProperty("--load", 1); }
-		setTimeout(function () { openPage(href, replace); }, 200); // The fill reaches the end first (200ms in nav.css)
+		setTimeout(function () { leave(href, replace); }, 200); // The fill reaches the end first (200ms in nav.css)
 	}, 50);
-}
-
-/**
- * @description Opens the page, in place of this one when Back should skip it
- * @param  {[string]} href [where to go]
- * @param  {[boolean]} replace [true: Back skips this page]
- */
-function openPage(href, replace) {
-	if (replace) { window.location.replace(href); }
-	else { window.location.href = href; }
 }
 
 /**
@@ -287,9 +309,8 @@ function openPage(href, replace) {
 export function stopLoading() {
 	if (!loadingBtn) { return; }
 	clearInterval(loadingCheck);
-	(loadingBtn.querySelector(".gameOpen, .gameTurn") || loadingBtn).innerText = loadingText;
-	loadingBtn.classList.remove("loading");
-	loadingBtn.style.removeProperty("--load");
+	loadingLabel(loadingBtn).innerText = loadingText;
+	stopFill(loadingBtn);
 	loadingBtn.disabled = false;
 	loadingBtn = null;
 }
@@ -308,6 +329,17 @@ export function startGameLinks() {
 		goToPage(link.href);
 	});
 	window.addEventListener("pageshow", function (e) { if (e.persisted) { stopLoading(); } });
+}
+
+/**
+ * @description Home & Friends: keeps the page at least as tall as it is now until the returned function is called. A redraw swaps boxes & lists
+ * part by part (some wait on the server or a board picture), & a page that got shorter for a moment moved the scroll
+ * @return {[function]} release [puts the page's height back to its CSS (body min-height 100dvh)]
+ */
+export function holdPageHeight() {
+	const body = document.body;
+	body.style.minHeight = `${body.offsetHeight}px`;
+	return function () { body.style.removeProperty("min-height"); };
 }
 
 /* ---------------------------------------------------------------- */

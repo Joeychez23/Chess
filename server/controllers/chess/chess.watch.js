@@ -15,6 +15,7 @@ const { tellReadTimeout } = require("../../socket.js");
 const { playerName } = require("../../utils/plainItems.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
+const { refusal } = require("../answers.js");
 
 /* ---------------------------------------------------------------- */
 // Watch Game (GET)
@@ -27,7 +28,7 @@ const chessGuards = require("./chess.guards.js");
 async function getWatchGame(req, res) {
 	const response = await retrieveWatchGame(req.params.gameId);
 	tellReadTimeout(response); // A REFUSED READ STILL TELLS THEM, ITS closed_game NEVER REACHES THE BROWSER
-	if (!response.game_data) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
+	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
 	return res.json(spectatorGame(response));
 }
 
@@ -59,7 +60,7 @@ function spectatorGame(response) {
  */
 async function getLiveGames(req, res) {
 	const response = await retrieveLiveGames();
-	if (response.status != 200) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return chessGuards.reply(res, refusal(response)); }
 	return res.json({
 		status: 200,
 		games: response.games.map(({ game_id, white_name, black_name }) => ({ game_id, white_name, black_name })),

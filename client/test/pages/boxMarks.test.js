@@ -7,10 +7,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
+const read = readSrc;
 const home = read("js/pages/home/home.html");
 const guest = read("js/pages/guest/guest.html");
 const layout = read("css/homeLayout.css");

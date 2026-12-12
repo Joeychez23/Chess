@@ -1,6 +1,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { tileAt, canAct, pickable, hoverOn, fadeList, fadeMs, REST_MS, FADE_OPACITY, FADE_OUT_MS, FADE_IN_MS } = require("../../src/js/gameplay/three/pointer/hoverRules.js");
+const { tileAt } = require("../../src/js/gameplay/three/squares.js");
+const { canAct, pickable, hoverOn, fadeList, fadeMs, cameraFree, REST_MS, FADE_OPACITY, FADE_OUT_MS, FADE_IN_MS } = require("../../src/js/gameplay/three/pointer/hoverRules.js");
+global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
+const { isDrag, DRAG_PX, TOUCH_DRAG_PX, DRAG_HOLD_MS } = require("../../src/js/gameplay/three/constants.js");
 
 test("a point on the board is its tile: a1 at White's left, h8 across", () => {
 	assert.equal(tileAt(-11.9, 11.9, 24), "a1");
@@ -74,4 +77,22 @@ test("the player's pieces can be picked up on the opponent's turn while a premov
 	assert.equal(pickable({ board, player: "w", turn: "b", open: true, premove: false }), null);
 	assert.equal(pickable({ board, player: "w", turn: "b", open: false, premove: true }), null);
 	assert.equal(pickable({ board, player: "w", turn: "b", open: false, premove: false }), null);
+});
+
+test("a press is a drag once it moved past the threshold & a mouse held it DRAG_HOLD_MS; a finger goes by distance only (the pieces' rule, now the cards' too)", () => {
+	assert.equal(isDrag(1, 500, false), false, "a mouse that jitters a pixel, however long: a click");
+	assert.equal(isDrag(DRAG_PX + 2, DRAG_HOLD_MS - 20, false), false, "a quick click that jitters past the threshold: still a click");
+	assert.equal(isDrag(DRAG_PX + 2, DRAG_HOLD_MS + 10, false), true, "held & moved: a drag");
+	assert.equal(isDrag(DRAG_PX, DRAG_HOLD_MS + 10, false), false, "on the threshold: not past it");
+	assert.equal(isDrag(TOUCH_DRAG_PX - 2, 1000, true), false, "a finger's wobble: a tap");
+	assert.equal(isDrag(TOUCH_DRAG_PX + 1, 0, true), true, "a finger past its threshold drags at once");
+});
+
+test("the camera: a left mouse press on a piece or on any card never moves it; a right press, scroll & a finger do over them; at the monitor nothing does", () => {
+	const free = (p) => cameraFree({ idle: true, left: true, piece: false, card: false, ...p });
+	assert.equal(free({}), true, "a left press on the bare desk or board pans");
+	assert.equal(free({ card: true }), false, "on a card: the table's, a deck, a promotion card");
+	assert.equal(free({ piece: true }), false, "on a piece");
+	assert.equal(free({ left: false, card: true }), true, "a right press or a finger over a card");
+	assert.equal(free({ idle: false }), false, "at the monitor");
 });

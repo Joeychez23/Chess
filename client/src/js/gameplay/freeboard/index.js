@@ -12,7 +12,7 @@
 /* ---------------------------------------------------------------- */
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH
-const { showPosition, playMoveSound, refreshData, startSlide, onReadOnlySlide } = require("../moves/index.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
+const { showPosition, playMoveSound, refreshData, slideStep, onReadOnlySlide } = require("../moves/board.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
 const { botMove } = require("../validate/index.js"); // THE BOT'S REPLY (POST /bot-move)
 const { botLevels } = require("../../pages/utils/index.js"); // THE LEVELS, EACH ONE A BOT (GET /levels, ONCE A PAGE)
 const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS HEAD
@@ -51,11 +51,9 @@ function giveBackLanding() {
  * @param  {[object]} move [{ from, to, promotion? }]
  * @param  {[function]} onLanded [called a tick after it lands, once its frame is drawn]
  */
-function slide(move, onLanded) { // shortcut: puzzle/index.js slide plus giving the landing back (a puzzle has no stepper), move both to moves/index.js when a third board needs it
-	game.moveObj = { from: move.from, to: move.to, promotion: move.promotion };
-	game.stepSlide = true; // IT LANDS ON THE HANDLER BELOW (moves/index.js landSlide)
-	game.opposingMove = true; // NOTHING IS PICKED UP WHILE IT SLIDES
+function slide(move, onLanded) { // puzzle/index.js slide plus giving the landing back (a puzzle has no stepper)
 	giveBackLanding(); // NEVER KEEP A BOT'S OWN OLD HANDLER AS "THE STEPPER'S"
+	// IT LANDS HERE (moves/index.js landSlide), NOT AS A MOVE
 	stepLanding = onReadOnlySlide(function () {
 		giveBackLanding();
 		playMoveSound();
@@ -64,7 +62,7 @@ function slide(move, onLanded) { // shortcut: puzzle/index.js slide plus giving 
 			onLanded();
 		});
 	});
-	startSlide(move.from, move.to);
+	slideStep({ from: move.from, to: move.to, promotion: move.promotion });
 }
 
 /**

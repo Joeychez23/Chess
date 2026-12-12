@@ -8,16 +8,12 @@
 const rng = require("./rng.js");
 const hand = require("./hand.js");
 const statuses = require("./statuses.js");
-const { pieceById, sqName } = require("./board.js");
-const { CASTLING_LOST } = require("./movegen.js");
+const { pieceById, sqName, other } = require("./board.js");
+const { dropCastling } = require("./movegen.js");
 const { CARDS, CURSE_KEYS, RARITY_WEIGHTS, baseKey } = require("./cards/index.js");
 
 const CURSE_LIMIT = 2; // curses a player may hold
 const CURSE_WAIT = 5; // own turns a giver waits after giving one
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 /**
  * @description The one curse-limit test: true when `by` may give `to` a curse now: `to` holds fewer than opts.max
@@ -38,7 +34,7 @@ function canCurse(state, to, by, opts = {}) {
  * to its owner's captured list, ctx.resetHalf set (for a capture made outside a chess move); a Marked piece makes the
  * capturer draw a move card and its owner discard 2 random cards.
  */
-function capture(ctx, player, victim, by = null, sq, from) {
+function afterCapture(ctx, player, victim, by = null, sq, from) {
 	const state = ctx.state;
 	const isMarked = statuses.has(state, victim.id, "marked");
 	ctx.resetHalf = true;
@@ -114,7 +110,7 @@ function curseWeight(key) {
  * @description A ctx over state (changed in place). ctx.turn is the colour whose turn is in progress, set before the
  * action applies (board.turn flips inside makeMove). ctx.resetHalf: set by a capture or a pawn move made outside a
  * chess move, so a turn without a move ends with half 0. Every emit runs ctx.trigger, except while ctx.held is an
- * array (a move being applied): then the event waits there and turn/index.js resolveMove triggers it once the move is whole.
+ * array (inside ctx.batch: a move being applied): then the event waits there and batch triggers it once the move is whole.
  * ctx.ticked: the colour whose end-of-turn tick has run in this ctx (what is given to it afterwards is not fresh).
  * ctx.cancelled: set by ctx.cancel() during card-played. ctx.trial: true on the copies turn/ plays to test an
  * action's legality (activeActions, a card-defined action's trial): a hidden effect (Trapdoor) does not fire there, so
@@ -141,6 +137,18 @@ function makeCtx(state) {
 		},
 		trigger(ev) {
 			triggerCards(ctx, ev);
+		},
+		/**
+		 * @description Run fn with every event it emits held (emitted now, not triggered), then trigger the held events in
+		 * order: a piece moved outside a chess move (or the move itself) is whole before any card handler sees it. Not
+		 * nested: held is null again afterwards.
+		 */
+		batch(fn) {
+			ctx.held = [];
+			fn();
+			const held = ctx.held;
+			ctx.held = null;
+			for (const ev of held) ctx.trigger(ev);
 		},
 		rng: {
 			next() {
@@ -181,9 +189,8 @@ function makeCtx(state) {
 			// A card effect never takes a king
 			if (victim.t === "k") return false;
 			board.sq[square] = null;
-			for (const right of CASTLING_LOST[square] || "") board.castling = board.castling.replace(right, "");
-			board.castling = board.castling || "-";
-			capture(ctx, player, victim, null, sqName(square), from);
+			board.castling = dropCastling(board.castling, [square]);
+			afterCapture(ctx, player, victim, null, sqName(square), from);
 			return true;
 		},
 		/**
@@ -330,4 +337,4 @@ function makeCtx(state) {
 	return ctx;
 }
 
-module.exports = { makeCtx, capture, canCurse, CURSE_LIMIT, CURSE_WAIT };
+module.exports = { makeCtx, afterCapture, canCurse };

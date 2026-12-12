@@ -1,50 +1,16 @@
 // THE FRIENDS PAGE'S MARKUP: THE IDS friends/{index,friends,invites}.js LOOK UP, THE BOX ORDER, THE CLOCKS & THE MENU
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const template = require("lodash/template");
-const { siteBar, siteMenuFoot } = require("../../src/js/pages/utils/siteBar.js");
-const FRIENDS = path.join(__dirname, "../../src/js/pages/friends");
+const { renderPage, parseTree, allNodes, classes, inside, idLookups } = require("../helpers/html.js");
+
 // THE PAGE AS WEBPACK BUILDS IT (THE SITE BAR IS GENERATED: siteBar.js)
-const html = template(fs.readFileSync(path.join(FRIENDS, "friends.html"), "utf8"))({ process, siteBar, siteMenuFoot, signedIn: true, current: "friends" });
+const html = renderPage("js/pages/friends/friends.html", "friends");
+const els = allNodes(parseTree(html));
+const { byId, one } = idLookups(els);
 
-// A SMALL TREE FROM THE PAGE'S OWN WELL-FORMED MARKUP: COMMENTS, <style> & <head> DROPPED, VOID TAGS CLOSE THEMSELVES (AS homeMarkup.test.js)
-const VOID = new Set(["meta", "link", "input", "br", "img", "hr"]);
-function parse(source) {
-	let text = source;
-	let previous;
-	do { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!--
-		previous = text;
-		text = text.replace(/<!--[\s\S]*?-->/g, "");
-	} while (text !== previous);
-	text = text.replace(/<head>[\s\S]*?<\/head>/, "");
-	const root = { tag: "#root", attrs: {}, children: [], parent: null };
-	let node = root;
-	for (const [, close, tag, rest] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>/g)) {
-		const name = tag.toLowerCase();
-		if (close) {
-			while (node !== root && node.tag !== name) { node = node.parent; }
-			if (node !== root) { node = node.parent; }
-			continue;
-		}
-		const attrs = {};
-		for (const [, key, , value] of rest.matchAll(/([\w:-]+)(="([^"]*)")?/g)) { attrs[key] = value ?? ""; }
-		const el = { tag: name, attrs, children: [], parent: node };
-		node.children.push(el);
-		if (!VOID.has(name) && !rest.trim().endsWith("/")) { node = el; }
-	}
-	return root;
-}
-const all = (node, out = []) => { for (const c of node.children) { out.push(c); all(c, out); } return out; };
-const classes = (el) => (el.attrs.class || "").split(/\s+/);
-const els = all(parse(html));
-const byId = (id) => els.filter((el) => el.attrs.id === id);
-const one = (id) => { const found = byId(id); assert.equal(found.length, 1, id); return found[0]; };
-const inside = (el, ancestor) => { for (let p = el.parent; p; p = p.parent) { if (p === ancestor) { return true; } } return false; };
-
-// THE SHARED BRIEF'S IDS (friends/index.js READS THEM); THE SCRIPTS' OWN getElementById CALLS ARE ADDED ONCE THE FILES EXIST
+// THE IDS THE FRIENDS SCRIPTS READ (page.js HOLDS THEM), AS WELL AS THE SCRIPTS' OWN getElementById CALLS
 const BRIEF = ["menuContainer", "menuButtonList", "resultDisplay", "langBtn",
 	"onlineFact", "waitingFact",
 	"waiting", "waitCount", "inviteGroup", "inviteCount", "inviteList", "requestGroup", "requestCount", "friendRequests", "inviteNote",
@@ -56,10 +22,8 @@ const BRIEF = ["menuContainer", "menuButtonList", "resultDisplay", "langBtn",
 
 function scriptIds() {
 	const ids = [];
-	for (const name of ["index.js", "friends.js", "invites.js"]) {
-		const file = path.join(FRIENDS, name);
-		if (!fs.existsSync(file)) { continue; } // TASK B WRITES index.js: UNTIL THE JOIN THE BRIEF'S LIST STANDS IN
-		for (const [, id] of fs.readFileSync(file, "utf8").matchAll(/getElementById\(\s*["'`]([^"'`]+)["'`]\s*\)/g)) { ids.push(id); }
+	for (const name of ["index.js", "page.js", "friends.js", "invites.js", "search.js"]) {
+		for (const [, id] of readSrc(`js/pages/friends/${name}`).matchAll(/getElementById\(\s*["'`]([^"'`]+)["'`]\s*\)/g)) { ids.push(id); }
 	}
 	return ids;
 }
@@ -106,7 +70,7 @@ test("the clock select keeps Home's options", () => {
 test("the menu lists Waiting on you, Your friends, Challenge", () => {
 	const group = els.find((el) => el.tag === "ul" && el.attrs["aria-label"] === "On this page");
 	assert.ok(group, "an On this page group");
-	const links = all(group).filter((el) => el.tag === "a").map((el) => el.attrs.href);
+	const links = allNodes(group).filter((el) => el.tag === "a").map((el) => el.attrs.href);
 	assert.deepEqual(links, ["#waiting", "#roster", "#challenge"]);
 	assert.match(html, /<a class="menuButton" href="#waiting">Waiting on you<\/a>/);
 	assert.match(html, /<a class="menuButton" href="#roster">Your friends<\/a>/);

@@ -29,9 +29,12 @@ const { readLevel, bestOf } = require("../utils/ai.js");
 // Called through the module, not destructured, so tests can swap cardGuy.cardGuyTurn.
 const cardGuy = require("../utils/card-guy/index.js");
 const { isColor } = require("../utils/games.js");
-const { gameOpen } = require("../utils/plainItems.js");
-const { ifSaved, forfeit, newCardsGame: createCardsGame, saveCardsState } = require("../dataClient.js");
-const { retrieveGame, currentGame, playerInGame, notYours, notInGame, reply, aiLevel } = require("./chess/index.js");
+const { gameOpen, aiColor } = require("../utils/plainItems.js"); // aiColor: CARD GUY PLAYS AS THE AI'S SIDE
+const { ifSaved, newCardsGame: createCardsGame, saveCardsState } = require("../dataClient.js");
+const { retrieveGame, aiLevel } = require("./chess/index.js");
+const { loadPlayerGame, runOnce } = require("./chess/chess.guards.js");
+const { reply, refusal } = require("./answers.js");
+const { freeAiSlot } = require("./chess/chess.games.js");
 
 // Longest action body accepted, as JSON. The longest legal action is under 100 characters.
 const ACTION_CHARS = 2000;
@@ -67,50 +70,18 @@ async function newCardsGame(req, res) {
 	// Nothing is made and no cookie is set, so a guest's other game stays as it is.
 	if (!req.user) { return res.status(401).json({ status: 401, message: "Sign in to play Chess Cards" }); }
 
-	const current = await currentGame(true);
-	if (current && !replace_current) {
-		return res.status(409).json({ status: 409, game_id: current.game_id, message: "AI game already open" });
-	}
-	// The new game goes on only once the open one is closed: two open AI games would break the one-game limit.
-	if (current && !(await closeOpenGame(current.game_id))) {
-		return res.status(503).json({ status: 503, message: "Your other game couldn't be closed. Try again." });
-	}
+	// One AI or card game open at a time (chess.games.js)
+	if (!(await freeAiSlot(res, replace_current))) { return; }
 
 	const color = isColor(start_color) ? start_color : "random";
 	const level = readLevel(ai_level);
 	// The data service picks the sides, so the cardGuy set here is a guess: loadCardsGame sets it from the game on every read.
 	const state = newGame({ cardGuy: color == "b" ? "w" : "b", level, seed: newSeed() });
 	const response = await createCardsGame({ color, level, state: JSON.stringify(state), fen: toFen(state) });
-	if (!response.game_data) { return reply(res, { status: response.status, message: response.message }); }
+	if (!response.game_data) { return reply(res, refusal(response)); }
 
-	state.cardGuy = cardGuyOf(response.game_data);
+	state.cardGuy = aiColor(response.game_data);
 	return res.json(cardsResponse(response.game_data, state));
-}
-
-/**
- * @description Forfeits the player's open game so a new one can start. A forfeit that times out may still have landed,
- * and one refused because the game was already over is fine, so when it doesn't answer 200 the stored game decides.
- * When that re-read fails too, the game isn't known to be closed.
- * @param  {[string]} gameId [the open game's id]
- * @return {[boolean]} closed [true when the game is known to be closed]
- */
-async function closeOpenGame(gameId) {
-	const closed = await forfeit(gameId).catch(nullIfDataServiceDown);
-	if (closed?.status == 200) { return true; }
-
-	const stored = await retrieveGame(gameId, true).catch(nullIfDataServiceDown);
-	const latest = stored?.game_data;
-	return Boolean(latest) && !gameOpen(latest);
-}
-
-/**
- * @description Turns a data service 5xx or timeout into null (the answer is unknown); any other error is rethrown
- * @param  {[Error]} err [the data client's error]
- * @return {[null]}
- */
-function nullIfDataServiceDown(err) {
-	if (err.name != "DataServiceDown") { throw err; }
-	return null;
 }
 
 /**
@@ -161,7 +132,7 @@ async function playCardsAction(req, res) {
 	const game = await loadCardsGame(req, res);
 	if (!game) { return; }
 	const { gameData, state } = game;
-	const you = cardGuy.otherColor(cardGuyOf(gameData));
+	const you = cardGuy.otherColor(aiColor(gameData));
 	if (!gameOpen(gameData)) {
 		return res.status(409).json({ ...cardsResponse(gameData, state), status: 409, message: "Game is already over" });
 	}
@@ -182,7 +153,7 @@ async function playCardsAction(req, res) {
 		const body = cardsResponse(latest.gameData, latest.state);
 		return res.status(409).json({ ...body, status: 409, stale: true, message: saved.message });
 	}
-	if (saved.status != 200) { return reply(res, { status: saved.status, message: saved.message }); }
+	if (saved.status != 200) { return reply(res, refusal(saved)); }
 	return res.json(cardsResponse(saved.game_data, next.state, next.events));
 }
 
@@ -203,17 +174,12 @@ async function cardGuyCardsTurn(req, res) {
 	const { gameData, state } = game;
 	const gameId = gameData.game_id;
 	// Nothing owed: Card Guy isn't asked, since he throws when he has no action.
-	if (!gameOpen(gameData) || !legalActions(state, cardGuyOf(gameData)).length) {
+	if (!gameOpen(gameData) || !legalActions(state, aiColor(gameData)).length) {
 		return res.json(cardsResponse(gameData, state));
 	}
 
 	// The game has one player, so the first request picks the action and later ones wait on it and get the same answer.
-	let turn = cardGuyTurns.get(gameId);
-	if (!turn) {
-		turn = playCardGuyTurn(gameData, state).finally(() => cardGuyTurns.delete(gameId));
-		cardGuyTurns.set(gameId, turn);
-	}
-	return reply(res, await turn);
+	return reply(res, await runOnce(cardGuyTurns, gameId, () => playCardGuyTurn(gameData, state)));
 }
 
 /**
@@ -227,7 +193,7 @@ async function cardGuyCardsTurn(req, res) {
  * landed first: a forfeit) | { status, message }]
  */
 async function playCardGuyTurn(gameData, state) {
-	const cardGuyColor = cardGuyOf(gameData);
+	const cardGuyColor = aiColor(gameData);
 	const gameId = gameData.game_id;
 	const view = playerView(state, cardGuyColor);
 	const fogged = view.board.hidden > 0;
@@ -263,11 +229,11 @@ async function playCardGuyTurn(gameData, state) {
 	// answer with the game as it is now.
 	if (saved.status == 409) {
 		const latest = await retrieveGame(gameId, true);
-		if (!latest.game_data) { return { status: latest.status, message: latest.message }; }
+		if (!latest.game_data) { return refusal(latest); }
 		const latestState = JSON.parse(latest.game_data.cards_state);
 		return cardsResponse(latest.game_data, { ...latestState, cardGuy: cardGuyColor });
 	}
-	if (saved.status != 200) { return { status: saved.status, message: saved.message }; }
+	if (saved.status != 200) { return refusal(saved); }
 	return cardsResponse(saved.game_data, next.state, next.events);
 }
 
@@ -306,28 +272,10 @@ function getCardGuy(req, res) {
  * @return {[object]} game [{ gameData, state }, null when it answered]
  */
 async function loadCardsGame(req, res) {
-	const response = await retrieveGame(req.params.gameId, true);
-	// The data service only shows a game to a player in it.
-	if (notYours(response)) {
-		notInGame(req, res);
-		return null;
-	}
-	// Game not found.
-	if (!response.game_data) {
-		reply(res, { status: response.status, message: response.message });
-		return null;
-	}
+	const game = await loadPlayerGame(req, res, { consistentRead: true, cards: "only" });
+	if (!game) { return null; }
 
-	const gameData = response.game_data;
-	if (!playerInGame(req, gameData)) {
-		notInGame(req, res);
-		return null;
-	}
-	if (gameData.mode != "cards") {
-		res.status(400).json({ status: 400, message: "Not a card game" });
-		return null;
-	}
-
+	const { gameData } = game;
 	const state = JSON.parse(gameData.cards_state);
 	// A state from another engine version may not fit this engine.
 	if (state.v !== ENGINE_VERSION) {
@@ -340,7 +288,7 @@ async function loadCardsGame(req, res) {
 		return null;
 	}
 	// newCardsGame made the state before the data service picked the sides.
-	state.cardGuy = cardGuyOf(gameData);
+	state.cardGuy = aiColor(gameData);
 	return { gameData, state };
 }
 
@@ -357,7 +305,7 @@ function olderResponse(gameData) {
 		status: 200,
 		game_id: gameData.game_id,
 		older: true,
-		you: cardGuy.otherColor(cardGuyOf(gameData)),
+		you: cardGuy.otherColor(aiColor(gameData)),
 		// With no stored board the result still opens.
 		fen: gameData.game_board ?? null,
 		// The data service's "draw" is the engine's null.
@@ -398,7 +346,7 @@ function saveState(gameData, state) {
  * @return {[string]} fen
  */
 function boardFen(gameData, state) {
-	const fogged = isCardGuyFogUp(state, cardGuyOf(gameData));
+	const fogged = isCardGuyFogUp(state, aiColor(gameData));
 	if (!fogged || state.result) return toFen(state);
 	if (!gameData.game_board) return gameData.game_board;
 	// Whose turn it is stays current (Home's caption reads it); the stored en passant square was the old side's
@@ -420,7 +368,7 @@ function boardFen(gameData, state) {
  * table's card faces show (a version: its base card's name) }]
  */
 function cardsResponse(gameData, state, events = []) {
-	const cardGuyColor = cardGuyOf(gameData);
+	const cardGuyColor = aiColor(gameData);
 	const you = cardGuy.otherColor(cardGuyColor);
 	const open = gameOpen(gameData);
 	const result = state.result || (open ? null : { winner: gameData.winner || null, reason: gameData.reason || null });
@@ -472,15 +420,6 @@ function catalogOf(shown) {
  */
 function isCardGuyFogUp(state, cardGuyColor) {
 	return state.enchant.some((enchant) => baseKey(enchant.key) === "fog-of-war" && enchant.owner === cardGuyColor);
-}
-
-/**
- * @description Card Guy's colour: he plays as CHESS_AI
- * @param  {[object]} gameData [the stored card game]
- * @return {[string]} color ["w" | "b"]
- */
-function cardGuyOf(gameData) {
-	return gameData.white_player_id == "CHESS_AI" ? "w" : "b";
 }
 
 

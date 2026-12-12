@@ -9,9 +9,11 @@
 require("../../helpers/env.js");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { call, peek } = require("../../helpers/service.js");
+const { useService, players, call, peek } = require("../../helpers/service.js");
 const db = require("../../../db/index.js");
-const { alice, bob, carol, list, refused } = require("../../helpers/lifecycle.js");
+const { list, refused } = require("../../helpers/games.js");
+const { alice, bob, carol } = players;
+useService();
 
 const SET_POSITION = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1";
 

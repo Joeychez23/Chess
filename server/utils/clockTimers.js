@@ -12,13 +12,15 @@
 
 const { flagAt, abortAt } = require("./plainItems.js");
 const { LAG_CAP_MS } = require("./games.js");
+const dataClient = require("../dataClient.js");
+const socket = require("../socket.js");
 
 const timers = new Map(); // game_id -> TIMEOUT
 
-// REQUIRED ON FIRST USE: socket.js REQUIRES THIS FILE, SO A TOP-LEVEL REQUIRE WOULD BE CIRCULAR
+// LOOKED UP ON EACH CALL, SO A TEST'S SWAP OF flagGame OR tellTimeout IS SEEN
 const realDeps = {
-	flagGame: (...args) => require("../dataClient.js").flagGame(...args),
-	tellTimeout: (...args) => require("../socket.js").tellTimeout(...args),
+	flagGame: (...args) => dataClient.flagGame(...args),
+	tellTimeout: (...args) => socket.tellTimeout(...args),
 };
 
 /* ---------------------------------------------------------------- */

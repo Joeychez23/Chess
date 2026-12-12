@@ -11,7 +11,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { game, chessInst } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE BOARD THAT'S DRAWN
-const { showPosition, startSlide, onReadOnlySlide, playMoveSound } = require("../moves/index.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A STEP & ITS SOUND
+const { showPosition, slideStep, onReadOnlySlide, playMoveSound } = require("../moves/board.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A STEP & ITS SOUND
 const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
@@ -253,10 +253,7 @@ function go(target, { repeat = false } = {}) {
 	if (!plan) { return; }
 	if (plan.kind === "forward") { // THE MOVE SLIDES LIKE THE OPPONENT'S IN A GAME (knights hop), IT'S PLAYED WHEN IT LANDS
 		pending = from + 1;
-		game.moveObj = { from: plan.move.from, to: plan.move.to, promotion: plan.move.promotion };
-		game.stepSlide = true; // IT LANDS ON landStep, NOT AS A MOVE (moves/index.js landSlide)
-		game.opposingMove = true; // NOTHING IS PICKED UP WHILE IT SLIDES
-		return startSlide(plan.move.from, plan.move.to);
+		return slideStep({ from: plan.move.from, to: plan.move.to, promotion: plan.move.promotion }); // IT LANDS ON landStep, NOT AS A MOVE
 	}
 	if (plan.kind === "back") { // THE MOVE SLIDES IN REVERSE, to -> from, FACING THE WAY IT DID BEFORE (KNIGHTS HOP BACKWARDS). THE POSITION BEFORE IT
 		// IS SET WHEN IT LANDS: THE TAKEN PIECE COMES BACK (EN PASSANT BESIDE IT) & CASTLING'S ROOK GOES HOME
@@ -266,10 +263,7 @@ function go(target, { repeat = false } = {}) {
 			chessInst.put({ type: "p", color: move.color }, move.to); // put() TAKES A PAWN ON THE LAST RANK, load() WOULD REFUSE THE FEN
 		}
 		pending = from - 1;
-		game.moveObj = { from: move.to, to: move.from, face: plan.face || undefined };
-		game.stepSlide = true;
-		game.opposingMove = true;
-		return startSlide(move.to, move.from);
+		return slideStep({ from: move.to, to: move.from, face: plan.face || undefined });
 	}
 	pending = null;
 	skipNextAnimation3D(); // A JUMP IS SET AT ONCE ON 3D TOO

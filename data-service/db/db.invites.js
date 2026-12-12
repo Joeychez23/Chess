@@ -1,7 +1,7 @@
 /*
  *  db.invites.js  --  data service
- *	Chess Move Engine
- *  Friend invites and challenge links: accept, take the open seat, delete, and moving a game between the players' game lists
+ *	Friend Invites & Challenge Links
+ *  Accept, take the open seat, and delete (the game lists move in db.users.js movePlayersGame)
  *
  */
 
@@ -29,8 +29,6 @@ async function acceptInvite(gameData) {
 		Key: {
 			game_id: { S: gameId }
 		},
-		// The 25 days start from the accept
-		UpdateExpression: `SET #state = :open, expireAt = :expireAt${deadline ? ", move_deadline = :move_deadline" : ""}`,
 		ConditionExpression: '#state = :pending', // Only one accept wins, a decline may have gotten there first
 		ExpressionAttributeNames: { "#state": "state" }, // "state" is a DynamoDB reserved word
 		ExpressionAttributeValues: {
@@ -39,13 +37,18 @@ async function acceptInvite(gameData) {
 			":expireAt": { N: dbClient.expireTime() }
 		}
 	}
-	if (deadline) { params.ExpressionAttributeValues[":move_deadline"] = { N: deadline }; }
-	const due = addToDueList(params, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
+	const set = ["#state = :open", "expireAt = :expireAt"]; // The 25 days start from the accept
+	if (deadline) {
+		set.push("move_deadline = :move_deadline");
+		params.ExpressionAttributeValues[":move_deadline"] = { N: deadline };
+	}
+	const due = addToDueList(params, set, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
+	params.UpdateExpression = `SET ${set.join(", ")}`;
 
 	const saved = await dbClient.updateOrConflict(params, `Invite was already answered: ${gameId}`);
 	if (saved.status != 200) { return saved; }
 
-	const listError = await movePlayersGame(gameData, gameId, "requested_games", "open_games");
+	const listError = await dbUsers.movePlayersGame(gameData, gameId, "requested_games", "open_games");
 	if (listError) { throw listError; }
 
 	gameData.state = { S: "OPEN" };
@@ -78,8 +81,6 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 		Key: {
 			game_id: { S: gameId }
 		},
-		// The 25 days start from the join
-		UpdateExpression: `SET #state = :open, expireAt = :expireAt, ${side}_player_id = :player${name ? `, ${side}_name = :name` : ""}${deadline ? ", move_deadline = :move_deadline" : ""}`,
 		ConditionExpression: `#state = :pending AND ${side}_player_id = :seat`, // Only one player wins the seat, a cancel may have gotten there first
 		ExpressionAttributeNames: { "#state": "state" },
 		ExpressionAttributeValues: {
@@ -90,22 +91,25 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 			":seat": { S: OPEN_SEAT }
 		}
 	}
-	if (name) { params.ExpressionAttributeValues[":name"] = { S: name }; }
-	if (deadline) { params.ExpressionAttributeValues[":move_deadline"] = { N: deadline }; }
-	const due = addToDueList(params, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
-
-	// Not updateOrConflict: losing the seat is a 409, not a 500
-	try {
-		await dbClient.connection.updateItem(params);
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return { status: 409, message: "Game is taken" }; }
-		throw err;
+	const set = ["#state = :open", "expireAt = :expireAt", `${side}_player_id = :player`]; // The 25 days start from the join
+	if (name) {
+		set.push(`${side}_name = :name`);
+		params.ExpressionAttributeValues[":name"] = { S: name };
 	}
+	if (deadline) {
+		set.push("move_deadline = :move_deadline");
+		params.ExpressionAttributeValues[":move_deadline"] = { N: deadline };
+	}
+	const due = addToDueList(params, set, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
+	params.UpdateExpression = `SET ${set.join(", ")}`;
+
+	const taken = await dbClient.updateOrConflict(params, "Game is taken");
+	if (taken.status != 200) { return taken; }
 
 	const game = { ...gameData, ...due, state: { S: "OPEN" }, [`${side}_player_id`]: { S: playerId } };
 	if (name) { game[`${side}_name`] = { S: name }; }
 	if (deadline) { game.move_deadline = { N: deadline }; }
-	const listError = await movePlayersGame(game, gameId, "requested_games", "open_games");
+	const listError = await dbUsers.movePlayersGame(game, gameId, "requested_games", "open_games");
 	if (listError) { throw listError; }
 
 	return {
@@ -116,18 +120,18 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 }
 
 /**
- * @description Puts a game that just started on the due list (db.games.js DUE_VALUE) when it has a deadline warning: adds due & warn_at to the
+ * @description Puts a game that just started on the due list (db.client.js DUE_VALUE) when it has a deadline warning: adds due & warn_at to the
  * accept's or the join's update
- * @param  {[object]} params [the updateItem params, changed in place]
+ * @param  {[object]} params [the updateItem params, its names & values changed in place]
+ * @param  {[array]} set [the UpdateExpression's SET terms so far, added to]
  * @param  {[object]} started [the game as it'll be saved: OPEN, with its new move_deadline]
  * @return {[object]} attributes [{ due, warn_at } as saved, {} when it has no warning]
  */
-function addToDueList(params, started) {
+function addToDueList(params, set, started) {
 	const warnAt = deadlineWarnAt(started);
 	if (!warnAt) { return {}; }
-	const { DUE_VALUE } = require("./db.games.js"); // Required here: db.games.js needs this file
-	const attributes = { due: { S: DUE_VALUE }, warn_at: { N: `${warnAt}` } };
-	params.UpdateExpression += ", #due = :due, warn_at = :warn_at";
+	const attributes = { due: { S: dbClient.DUE_VALUE }, warn_at: { N: `${warnAt}` } };
+	set.push("#due = :due", "warn_at = :warn_at");
 	params.ExpressionAttributeNames["#due"] = "due";
 	Object.assign(params.ExpressionAttributeValues, { ":due": attributes.due, ":warn_at": attributes.warn_at });
 	return attributes;
@@ -155,15 +159,9 @@ async function deleteInvite(gameData) {
 		}
 	}
 
-	// Not updateOrConflict: this is a delete
-	try {
-		await dbClient.connection.deleteItem(params);
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return { status: 409, message: `Invite was already answered: ${gameId}` }; }
-		throw err;
-	}
+	if (await dbClient.conditional("deleteItem", params) === null) { return { status: 409, message: `Invite was already answered: ${gameId}` }; }
 
-	const listError = await movePlayersGame(gameData, gameId, "requested_games", null);
+	const listError = await dbUsers.movePlayersGame(gameData, gameId, "requested_games", null);
 	if (listError) { throw listError; }
 
 	return {
@@ -172,46 +170,8 @@ async function deleteInvite(gameData) {
 	}
 }
 
-/* ---------------------------------------------------------------- */
-// Move a game between game lists
-/* ---------------------------------------------------------------- */
-/**
- * @description moveUserGame for both players. Both are tried even when the first fails,
- * so one player's failed save doesn't leave the other's stale too
- * @param  {[object]} gameData [game item]
- * @param  {[string]} gameId [game id]
- * @param  {[string]} fromList [moveUserGame's fromList]
- * @param  {[string]} toList [moveUserGame's toList]
- * @return {[object]} error [the first failed save's error, for the caller to throw, null when both saved]
- */
-async function movePlayersGame(gameData, gameId, fromList, toList) {
-	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
-	const results = await Promise.allSettled(players.map((userId) => moveUserGame(userId, gameId, fromList, toList)));
-	return results.find((result) => result.status == "rejected")?.reason || null;
-}
-
-/**
- * @description Moves a game id between a user's game lists: open_games -> closed_games (closed), requested_games -> open_games (accepted),
- * requested_games -> nowhere (declined or cancelled). Home only lists open games & invites
- * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @param  {[string]} gameId [game id]
- * @param  {[string]} fromList ["requested_games" or "open_games"]
- * @param  {[string]} toList ["open_games" or "closed_games", null just drops it]
- * @throws when the lists couldn't be saved (changeUserGames' 500 after LIST_SAVE_TRIES), so the route never answers 200 with stale lists
- */
-async function moveUserGame(userId, gameId, fromList, toList) {
-	if (userId == "CHESS_AI" || userId == "GUEST_USER" || userId == OPEN_SEAT || userId == gameId) { return; } // A guest's player id is their game id
-
-	const response = await dbUsers.changeUserGames(userId, function moveGame(gameLists) {
-		gameLists[fromList] = gameLists[fromList].filter((listGameId) => listGameId != gameId);
-		if (toList && !gameLists[toList].includes(gameId)) { gameLists[toList][gameLists[toList].length] = gameId; }
-	});
-	if (response.status != 200) { throw new Error(response.message); }
-}
-
 module.exports = {
 	acceptInvite,
 	takeOpenSeat,
-	deleteInvite,
-	movePlayersGame
+	deleteInvite
 };

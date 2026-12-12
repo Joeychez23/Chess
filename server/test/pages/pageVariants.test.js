@@ -1,17 +1,12 @@
 /*
  *  pageVariants.test.js  --  chess server tests
- *	The site bar's build values per page (client/webpack.config.js) & the signed in copies of the legal pages:
- *	/privacy, /terms & /licenses send the -signed-in.html copy to a signed in player, the plain one to a guest
+ *	The site bar's build values per page (client/webpack.config.js). The legal pages' signed in copies are in pageRoutes.test.js
  *
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const express = require("express");
-const testServer = require("../helpers/server.js");
-const { page, player } = testServer;
 const { siteBar, siteMenuFoot, boardBar } = require("../../../client/src/js/pages/utils/siteBar.js");
 
 describe("each page's site bar values in the webpack config", () => {
@@ -48,36 +43,5 @@ describe("each page's site bar values in the webpack config", () => {
 	test("the board pages get their own bar & their current page, not the site bar", () => {
 		const current = { "play.html": null, "analysis.html": "analysis", "puzzles.html": "puzzles" };
 		for (const [filename, page] of Object.entries(current)) { assert.deepEqual(options(filename).templateParameters, { boardBar, current: page }); }
-	});
-});
-
-describe("the legal pages pick their copy by session", () => {
-	let server;
-	let sentPage; // THE SERVER TESTS DON'T BUILD client/dist
-	const sendFile = express.response.sendFile;
-	before(async () => {
-		server = await testServer.start();
-		express.response.sendFile = function (file) { sentPage = path.basename(file); return this.status(200).end(); };
-	});
-	after(() => { express.response.sendFile = sendFile; testServer.reset(); server.close(); });
-	beforeEach(() => { testServer.reset(); sentPage = null; });
-
-	for (const name of ["privacy", "terms", "licenses"]) {
-		test(`/${name} sends ${name}.html to a guest`, async () => {
-			assert.equal((await page(`/${name}`)).http, 200);
-			assert.equal(sentPage, `${name}.html`);
-		});
-
-		test(`/${name} sends ${name}-signed-in.html to a signed in player`, async () => {
-			assert.equal((await page(`/${name}`, { as: player("alice") })).http, 200);
-			assert.equal(sentPage, `${name}-signed-in.html`);
-		});
-	}
-
-	test("/unsubscribe sends unsubscribe.html signed in or out", async () => {
-		await page("/unsubscribe");
-		assert.equal(sentPage, "unsubscribe.html");
-		await page("/unsubscribe", { as: player("alice") });
-		assert.equal(sentPage, "unsubscribe.html");
 	});
 });

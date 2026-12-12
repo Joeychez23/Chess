@@ -1,29 +1,18 @@
-// THE WARDED & FROZEN EFFECTS (three/statusFx/warded/warded.js, frozen.js, TASK 21 S5) ON A PLAIN three Object3D PIECE: WHAT THEY ADD & FREE, THEIR PULSE, MOTES, MIST & SHARD FALL
+// THE WARDED & FROZEN EFFECTS (three/statusFx/warded/warded.js, frozen.js) ON A PLAIN three Object3D PIECE: WHAT THEY ADD & FREE, THEIR PULSE, MOTES, MIST & SHARD FALL
 // AS PURE FUNCTIONS OF TIME, & THE STILL LOOK UNDER REDUCED MOTION. NO WebGL: NOTHING IS DRAWN
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Group, Mesh, CylinderGeometry, MeshBasicMaterial, MathUtils } = require("three");
-global.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }) }; // constants.js READS IT AS IT LOADS
+const { MathUtils } = require("three");
+const { cylinderPiece, effectOpts } = require("../helpers/effectOpts.js");
 const { FOV } = require("../../src/js/gameplay/three/constants.js");
 const warded = require("../../src/js/gameplay/three/statusFx/warded/warded.js");
 const frozen = require("../../src/js/gameplay/three/statusFx/frozen/frozen.js");
 
 // A PIECE LIKE createPiece()'S: FOOT AT y 0, A BOUNDING BOX, NARROWER AT THE TOP (A PAWN'S NECK)
-function piece(top = 0.83, rTop = 0.12, rFoot = 0.34) {
-	const g = new CylinderGeometry(rTop, rFoot, top, 12, 8);
-	g.translate(0, top / 2, 0);
-	g.computeBoundingBox();
-	const mesh = new Mesh(g, new MeshBasicMaterial());
-	mesh.userData.opacity = 1;
-	return mesh;
-}
-
 // opts AS statusFx/index.js make() GIVES IT: root A CHILD OF THE MESH, squareRoot APART
 function setup(s, extra = {}) {
-	const mesh = piece();
-	const root = new Group(), squareRoot = new Group();
-	mesh.add(root);
-	const opts = { s, id: "p1", left: 2, by: "w", square: "e4", mode: "effects", slot: 0, slots: 1, mesh, root, squareRoot, reduce: false, ...extra };
+	const mesh = cylinderPiece();
+	const opts = effectOpts(mesh, { s, ...extra });
 	return { mesh, opts };
 }
 
@@ -44,10 +33,10 @@ for (const [name, mod] of [["warded", warded], ["frozen", frozen]]) {
 		const { opts } = setup(name);
 		const fx = mod.create(opts.mesh, opts);
 		assert.ok(opts.root.children.length > 0);
-		// T24 J2: FROZEN'S FROST GROUND IS ON squareRoot (statusFx-frozen.test.js); T24 J1: SO IS WARDED'S LIGHT (statusFx-wardedLightJoined.test.js)
+		// FROZEN'S FROST GROUND IS ON squareRoot (statusFx-frozen.test.js); SO IS WARDED'S LIGHT (statusFx-wardedLightJoined.test.js)
 		const { made, freed } = watch(opts.root, opts.mesh.geometry);
 		assert.ok(made.size > 0);
-		// T24 J1: WARDED'S MOTE & GLINT TEXTURES ARE SHARED BY EVERY WARDED PIECE (wardedMotes.js), NEVER FREED
+		// WARDED'S MOTE & GLINT TEXTURES ARE SHARED BY EVERY WARDED PIECE (wardedMotes.js), NEVER FREED
 		const sharedMaps = name === "warded" ? ["wardedMotes", "wardedGlints"].map((n) => opts.root.getObjectByName(n).material.map) : [];
 		let sharedFreed = false;
 		opts.mesh.geometry.dispose = () => { sharedFreed = true; };
@@ -67,7 +56,7 @@ for (const [name, mod] of [["warded", warded], ["frozen", frozen]]) {
 		assert.equal(layer.material.transparent, true);
 		assert.equal(layer.material.depthWrite, false);
 		assert.ok(layer.material.opacity > 0 && layer.material.opacity < 1);
-		const next = piece(1.2, 0.2, 0.4);
+		const next = cylinderPiece(1.2, 0.2, 0.4);
 		next.add(opts.root);
 		opts.mesh = next;
 		fx.update(0);
@@ -86,9 +75,9 @@ for (const [name, mod] of [["warded", warded], ["frozen", frozen]]) {
 	});
 
 	test(`${name}: animating only while it moves, still & not animating under opts.reduce (update(0) follows a change to it)`, () => {
-		const { opts } = setup(name, { fresh: true }); // A REAL GAIN: FROZEN'S FROST SPREADS (T24-R15: A LOAD STARTS SETTLED)
+		const { opts } = setup(name, { fresh: true }); // A REAL GAIN: FROZEN'S FROST SPREADS (A LOAD STARTS SETTLED)
 		const fx = mod.create(opts.mesh, opts);
-		assert.equal(fx.animating(), true, "Warded pulses; Frozen's frost spreads on its square (T24 S3b; its ice is still, the next test)");
+		assert.equal(fx.animating(), true, "Warded pulses; Frozen's frost spreads on its square (its ice is still, the next test)");
 		opts.reduce = true;
 		fx.update(0);
 		assert.equal(fx.animating(), false);
@@ -139,7 +128,7 @@ test("warded: the aura fits the piece's size, & refits to a new mesh on update(0
 	const fx = warded.create(opts.mesh, opts);
 	const aura = opts.root.getObjectByName("wardedAura");
 	assert.ok(Math.abs(aura.position.y - 0.83 / 2) < 1e-6); // GEOMETRY IS FLOAT32
-	const next = piece(1.2, 0.2, 0.4);
+	const next = cylinderPiece(1.2, 0.2, 0.4);
 	next.add(opts.root);
 	opts.mesh = next;
 	fx.update(0);
@@ -204,7 +193,7 @@ test("frozen: the burst cracks first (split & jolt, nothing falls), then falls &
 });
 
 test("frozen: radiusAt is the piece's width at a height, so a neck is narrower than the foot", () => {
-	const pos = piece().geometry.attributes.position;
+	const pos = cylinderPiece().geometry.attributes.position;
 	const foot = frozen.radiusAt(pos, 0.1, 0.12), neck = frozen.radiusAt(pos, 0.6, 0.12);
 	assert.ok(neck < foot);
 	assert.ok(neck < 0.25 && neck > 0.14, `neck ${neck}`);

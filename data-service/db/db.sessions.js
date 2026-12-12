@@ -1,6 +1,6 @@
 /*
  *  db.sessions.js  --  data service
- *	Chess Move Engine
+ *	Sessions
  *  The session id (sid) on a player's row that every refresh token carries: start it at login, end it at logout
  *
  */
@@ -42,7 +42,7 @@ async function startSession(userId) {
 		}
 	}
 
-	// Not updateOrConflict: a lost race reads the sid the other login saved
+	// A lost race reads the sid the other login saved (it needs the error, so not dbClient.conditional)
 	try {
 		await dbClient.connection.updateItem(params);
 	} catch (err) {
@@ -77,13 +77,8 @@ async function endSession(userId, sid) {
 		}
 	}
 
-	// Not updateOrConflict: a session that already ended is fine, it answers 200
-	try {
-		await dbClient.connection.updateItem(params);
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return { status: 200, message: `user id: ${userId} session already ended` }; }
-		throw err;
-	}
+	// A session that already ended is fine, it answers 200
+	if (await dbClient.conditional("updateItem", params) === null) { return { status: 200, message: `user id: ${userId} session already ended` }; }
 	return { status: 200, message: `user id: ${userId} session ended` };
 }
 

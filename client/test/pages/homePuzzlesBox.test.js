@@ -4,12 +4,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc, functionBody } = require("../helpers/source.js");
 const { t, tm } = require("../../src/js/i18n/index.js"); // ENGLISH IN NODE
 const { puzzlesHref } = require("../../src/js/gameplay/puzzle/themes.js");
 const { rangeParam } = require("../../src/js/gameplay/puzzle/gauntlet.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/home/index.js"), "utf8");
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const source = readSrc("js/pages/home/index.js");
+const body = (name) => functionBody(source, name);
 const AsyncFunction = (async () => {}).constructor;
 
 // handlePuzzleStart ON STUBS: THE SERVER'S ANSWER IS response
@@ -82,7 +83,7 @@ test("the selects are filled from the gauntlet helpers and THEMES before the dro
 
 test("Home no longer shows a puzzle rating or stacks the form by script", () => {
 	assert.doesNotMatch(source, /showPuzzleRating|puzzle_rating|PuzzleRating|puzzlesRating|puzzleStack/);
-	assert.equal(fs.existsSync(path.join(__dirname, "../../src/js/pages/home/puzzleStack.js")), false);
+	assert.equal(fs.existsSync(path.join(SRC, "js/pages/home/puzzleStack.js")), false);
 });
 
 test("Home has no hero picture and loads the layout stylesheet after home.css", () => {

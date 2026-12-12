@@ -15,8 +15,7 @@ const { CHAT_MAX_MESSAGES } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbFriends = require("./db.friends.js");
-
-const CHAT_MODES = ["on", "quick", "off"]; // settings.chat, "on" when it's not set
+const { CHAT_MODES } = require("../utils/chat.js");
 
 /* ---------------------------------------------------------------- */
 // Read
@@ -109,4 +108,4 @@ async function removeChat(gameId, color) {
 }
 
 
-module.exports = { readChat, chatModes, appendChat, removeChat, CHAT_MODES };
+module.exports = { readChat, chatModes, appendChat, removeChat };

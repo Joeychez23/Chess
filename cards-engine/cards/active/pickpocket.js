@@ -6,14 +6,11 @@
  *
  */
 
+const { other } = require("../../board.js");
 const hand = require("../../hand.js");
-const { inCheck } = require("../../rules.js");
+const { shownTo } = require("../../view.js");
 
 const PICK_TEXT = "Take a move or active card of your choice from the opponent (never the King card, passives or curses).";
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 /**
  * @description Sorts card ids in id order, "king" first.
@@ -30,44 +27,26 @@ function takeable(player) {
 }
 
 /**
- * @description Move the card with this id from one player's moves or actives to the other's, with a card-taken event
- * { player: taker, from, card }; as in hand.put, a card that doesn't fit under the slot's cap is lost (lost: true on the
- * event). A King card (Hollow Crown) is lost unless the taker has none (Player.king).
- */
-function steal(ctx, player, from, id) {
-	const state = ctx.state, card = hand.take(state.players[from], id), slot = card.key === "move" ? "moves" : "actives";
-	const taker = state.players[player];
-	const held = slot === "moves" ? hand.moveCards(taker) : taker[slot]; // an entered Mirage counts
-	const cap = slot === "moves" ? hand.MOVE_CAP : hand.ACTIVE_CAP;
-	const lost = card.key === "king" ? taker.king : held.length >= cap;
-	if (!lost && card.key === "king") taker.king = true;
-	else if (!lost) taker[slot].push(card);
-	ctx.emit(lost ? { type: "card-taken", player, from, card, lost: true } : { type: "card-taken", player, from, card });
-}
-
-/**
  * @description The play of a version where the taker picks: player chooses among the opponent's move and active card
  * ids, in id order (pending.show: view.js shows player those cards while this choice is current, and only then); with
- * back, the opponent then takes one of player's cards at random.
+ * the version's back, the opponent then takes one of player's cards at random.
  */
-function takerPicks(back) {
-	return function play(ctx, player) {
-		const opp = other(player);
-		const ids = takeable(ctx.state.players[opp]).map((card) => card.id).sort(byId);
-		ctx.ask(player, "pick", ids, { card: "pickpocket", from: opp, show: true, back });
-	};
+function takerPicks(ctx, player) {
+	const opp = other(player);
+	const ids = takeable(ctx.state.players[opp]).map((card) => card.id).sort(byId);
+	ctx.ask(player, "pick", ids, { card: "pickpocket", from: opp, show: true, back: this.back });
 }
 
 module.exports = {
-	key: "pickpocket", kind: "active", name: "Pickpocket", skulls: 1, rarity: "common",
+	key: "pickpocket", kind: "active", name: "Pickpocket", skulls: 1, rarity: "common", random: true,
 	text: "Take a random move or active card from the opponent (never the King card, passives or curses). Debuff: the opponent chooses one of your cards to take back.",
 	/**
 	 * @description No target; needs a takeable card in the opponent's hand (a move or active card, or a King card a
-	 * Hollow Crown makes losable); never in check (a random outcome).
+	 * Hollow Crown makes losable); none in check (random).
 	 */
 	targets(state, player) {
 		const opponent = state.players[other(player)];
-		return takeable(opponent).length && !inCheck(state, player) ? [null] : [];
+		return takeable(opponent).length ? [null] : [];
 	},
 	/**
 	 * @description Take a random move or active card (state.rng), then ask the opponent (out of turn) which of player's
@@ -79,8 +58,7 @@ module.exports = {
 	play(ctx, player) {
 		const state = ctx.state, opp = other(player), mine = state.players[player];
 		const stolen = ctx.rng.pick(takeable(state.players[opp]));
-		steal(ctx, player, opp, stolen.id);
-		const { shownTo } = require("../../view.js"); // lazy: view.js requires the registry, which requires this file
+		hand.steal(ctx, player, opp, stolen.id);
 		const known = takeable(mine).filter((card) => card.id === stolen.id || shownTo(state, opp, card)).map((card) => card.id).sort(byId);
 		// view.js's hand count, plus the King card under Hollow Crown (it is in known too, face up, so the tokens match)
 		const count = takeable(mine).length + (mine.passive ? 1 : 0) + mine.curses.length;
@@ -91,11 +69,11 @@ module.exports = {
 	},
 	versions: [
 		{
-			rarity: "uncommon",
+			rarity: "uncommon", back: true,
 			text: PICK_TEXT + " Debuff: the opponent takes one of your cards back at random.",
-			play: takerPicks(true),
+			play: takerPicks,
 		},
-		{ rarity: "epic", skulls: 0, text: PICK_TEXT + " The opponent takes nothing back.", play: takerPicks(false) },
+		{ rarity: "epic", skulls: 0, back: false, text: PICK_TEXT + " The opponent takes nothing back.", play: takerPicks },
 	],
 	choice: {
 		/**
@@ -106,15 +84,15 @@ module.exports = {
 		 */
 		resolve(ctx, pending, option) {
 			if (pending.kind === "pick") {
-				steal(ctx, pending.player, pending.from, option);
+				hand.steal(ctx, pending.player, pending.from, option);
 				const mine = takeable(ctx.state.players[pending.player]);
-				if (pending.back && mine.length) steal(ctx, pending.from, pending.player, ctx.rng.pick(mine).id);
+				if (pending.back && mine.length) hand.steal(ctx, pending.from, pending.player, ctx.rng.pick(mine).id);
 				return;
 			}
 			const held = takeable(ctx.state.players[pending.from]), unknown = held.filter((heldCard) => !pending.options.includes(heldCard.id));
 			const chosen = held.find((heldCard) => heldCard.id === option);
 			const card = chosen || (unknown.length ? ctx.rng.pick(unknown) : held.find((heldCard) => heldCard.id === pending.stolen));
-			if (card) steal(ctx, pending.player, pending.from, card.id);
+			if (card) hand.steal(ctx, pending.player, pending.from, card.id);
 		},
 	},
 };

@@ -11,7 +11,8 @@ const hand = require("../../../../cards-engine/hand.js");
 const { register, CARDS } = require("../../../../cards-engine/cards/index.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const { fromFen, sqIndex } = require("../../../../cards-engine/board.js");
-const { fresh, ofType, ids, hidden, fired, waits, place } = require("../../helpers/passiveOther.js");
+const { numberPieces, withUnregisteredCard } = require("../../helpers/cardsKit.js");
+const { fresh, ofType, ids, hidden, fired, waits, placePassive } = require("../../helpers/passiveOther.js");
 
 /**
  * @description The first move action of color's that spends a real move card (not a Mirage, not the King card) and lands on an empty square (captures nothing).
@@ -36,7 +37,7 @@ function shift(s, from, to) {
  */
 function atStart(pieces, more = () => {}) {
 	const s = fresh();
-	place(s, "four-of-a-kind", "w");
+	placePassive(s, "four-of-a-kind", "w");
 	const before = applyAction(s, "w", quiet(s, "w")).state;
 	before.players.w.moves = cardsOf(before, pieces);
 	more(before);
@@ -68,7 +69,7 @@ function rounds(st, n, hook = () => {}) {
 describe("Underdog", () => {
 	test("5+ points of material down at the refill: the owner tops up to 6 move cards and 2 actives; it keeps waiting and never fires", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("a1")] = null; // WHITE A ROOK DOWN: 5
 		const { state, events } = applyAction(s, "w", quiet(s, "w"));
 		assert.deepEqual(sizes(state.players.w), [6, 2]);
@@ -80,7 +81,7 @@ describe("Underdog", () => {
 
 	test("4 points down, or only the opponent's Underdog: the usual 5 and 1", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("b1")] = null; // KNIGHT 3 + PAWN 1 = 4
 		s.board.sq[sqIndex("h2")] = null;
 		assert.deepEqual(sizes(applyAction(s, "w", quiet(s, "w")).state.players.w), [5, 1]);
@@ -88,25 +89,25 @@ describe("Underdog", () => {
 		s.board.sq[sqIndex("g2")] = null; // ONE MORE PAWN: 5
 		assert.equal(CARDS.underdog.rules.bigHand(s, "w", { owner: "w" }), true);
 		const t = fresh();
-		place(t, "underdog", "b");
+		placePassive(t, "underdog", "b");
 		t.board.sq[sqIndex("a1")] = null; // WHITE 5 DOWN, BUT THE UNDERDOG IS BLACK'S
 		assert.deepEqual(sizes(applyAction(t, "w", quiet(t, "w")).state.players.w), [5, 1]);
 	});
 
 	test("material counts pieces on the board by type: a queen down (9) counts, the opponent being down doesn't", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("d1")] = null;
 		assert.deepEqual(sizes(applyAction(s, "w", quiet(s, "w")).state.players.w), [6, 2]);
 		const t = fresh();
-		place(t, "underdog", "w");
+		placePassive(t, "underdog", "w");
 		t.board.sq[sqIndex("d8")] = null; // BLACK DOWN, NOT THE OWNER
 		assert.deepEqual(sizes(applyAction(t, "w", quiet(t, "w")).state.players.w), [5, 1]);
 	});
 
 	test("no longer behind: the extra move card and active already held stay, but aren't refilled", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("a1")] = null;
 		let st = applyAction(s, "w", quiet(s, "w")).state;
 		assert.deepEqual(sizes(st.players.w), [6, 2]);
@@ -120,7 +121,7 @@ describe("Underdog", () => {
 
 	test("a held (entered) Mirage counts as a move card toward the 6", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("a1")] = null;
 		const w = s.players.w;
 		w.moves = w.moves.slice(0, 4);
@@ -132,7 +133,7 @@ describe("Underdog", () => {
 
 	test("the opponent sees only the hand count (nothing face up); the state survives a JSON round trip", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("a1")] = null;
 		sameRoundTrip(s, "w", quiet(s, "w"));
 		const { state, events } = applyAction(s, "w", quiet(s, "w"));
@@ -143,12 +144,12 @@ describe("Underdog", () => {
 	});
 	test("behind with no card to play: the automatic redraw draws 6 move cards, 5 without Underdog", () => {
 		const after = (card) => {
-			const s = fresh(), n = { w: 1, b: 1 };
+			const s = fresh();
 			s.board = fromFen("3qk3/8/8/7p/7P/1pp5/p7/K5N1 b - - 0 1"); // WHITE 9 DOWN: Ka1 AND h4 CAN'T MOVE, ONLY Ng1 CAN
-			s.board.sq.forEach((q) => { if (q) q.id = q.c + n[q.c]++; });
+			numberPieces(s);
 			Object.assign(s.players.w, { moves: cardsOf(s, ["p", "p", "p"]), actives: [] });
 			s.players.b.moves = cardsOf(s, ["q"]);
-			if (card) place(s, "underdog", "w");
+			if (card) placePassive(s, "underdog", "w");
 			return applyAction(s, "b", real(s, "b", "d8", "d7"));
 		};
 		const on = after(true), off = after(false);
@@ -182,7 +183,7 @@ describe("Four of a Kind", () => {
 		assert.ok(!fired(events, FK) && waits(state, FK) && state.multi === null);
 		assert.ok(fired(atStart(["m", "m", "m", "p", "p", "p", "p"]).events, FK), "4 pawns fire it");
 		const s = fresh();
-		place(s, FK, "w");
+		placePassive(s, FK, "w");
 		s.players.w.moves = cardsOf(s, ["p", "m", "m", "m", "m", "m"]);
 		const r = applyAction(s, "w", real(s, "w", "a2", "a3")); // BLACK'S TURN STARTS WITH WHITE HOLDING 5 KNIGHTS
 		assert.ok(!fired(r.events, FK) && waits(r.state, FK) && r.state.multi === null);
@@ -206,7 +207,7 @@ describe("Four of a Kind", () => {
 	});
 
 	test("with Underdog also behind, the refill after it is still only 4 move cards", () => {
-		const { state } = atStart(["m", "m", "m", "m", "p", "p"], (st) => { place(st, "underdog", "w"); st.board.sq[sqIndex("a1")] = null; });
+		const { state } = atStart(["m", "m", "m", "m", "p", "p"], (st) => { placePassive(st, "underdog", "w"); st.board.sq[sqIndex("a1")] = null; });
 		const one = applyAction(state, "w", real(state, "w", "g1", "f3")).state;
 		const st = applyAction(one, "w", real(one, "w", "f3", "g5")).state;
 		assert.deepEqual(sizes(st.players.w), [4, 2]);
@@ -284,14 +285,13 @@ describe("Four of a Kind, Hunger, Patience and Underdog edge cases", () => {
 		const after = (seed, card) => {
 			const s = fresh(seed);
 			s.board = fromFen("r3k3/8/8/8/8/8/3N2PP/7K b - - 0 20"); // AFTER Ra1+ ONLY Nd2 CAN BLOCK; SWAP ALSO ANSWERS THE CHECK
-			const n = { w: 1, b: 1 };
-			s.board.sq.forEach((q) => { if (q) q.id = q.c + n[q.c]++; });
+			numberPieces(s);
 			s.ply = 20;
 			s.board.history = [];
 			s.players.w.moves = ["q", "q", "q", "q", "m"].map((piece) => hand.newCard(s, "move", { piece }));
 			s.players.w.actives = [hand.newCard(s, "swap")];
 			s.players.w.curses.push(hand.newCard(s, "debt", { left: 0 })); // DUE AT WHITE'S NEXT TURN START
-			if (card) place(s, "four-of-a-kind", "w", 2);
+			if (card) placePassive(s, "four-of-a-kind", "w", 2);
 			s.players.b.moves = ["r", "r", "r", "r", "r", "r"].map((piece) => hand.newCard(s, "move", { piece }));
 			return applyAction(s, "b", legalActions(s, "b").find((x) => x.type === "move" && x.to === "a1")).state;
 		};
@@ -307,13 +307,12 @@ describe("Four of a Kind, Hunger, Patience and Underdog edge cases", () => {
 	test("Four of a Kind: with no move for the two-move turn it keeps waiting, so an active that answers the check (Swap) is still offered", () => {
 		const s = fresh(7);
 		s.board = fromFen("r3k3/8/8/8/3N4/8/6PP/7K b - - 0 20");
-		const n = { w: 1, b: 1 };
-		s.board.sq.forEach((p) => { if (p) p.id = p.c + n[p.c]++; });
+		numberPieces(s);
 		s.ply = 20;
 		s.board.history = [];
 		s.players.w.moves = cardsOf(s, ["m", "m", "m", "m", "m", "m"]);
 		s.players.w.actives = [hand.newCard(s, "swap")];
-		place(s, "four-of-a-kind", "w", 2);
+		placePassive(s, "four-of-a-kind", "w", 2);
 		s.players.b.moves = cardsOf(s, ["r", "r", "r", "r", "r", "r"]);
 		const { state, events } = applyAction(s, "b", legalActions(s, "b").find((a) => a.type === "move" && a.to === "a1"));
 		assert.equal(state.result, null);
@@ -326,12 +325,11 @@ describe("Four of a Kind, Hunger, Patience and Underdog edge cases", () => {
 		for (const hungry of [true, false]) {
 			const s = fresh(7);
 			s.board = fromFen("r3k3/8/8/8/3N4/8/6PP/7K b - - 0 20");
-			const n = { w: 1, b: 1 };
-			s.board.sq.forEach((p) => { if (p) p.id = p.c + n[p.c]++; });
+			numberPieces(s);
 			s.ply = 20;
 			s.board.history = [];
 			s.players.w.moves = cardsOf(s, ["m", "m", "m", "m", "m", "m"]);
-			place(s, "four-of-a-kind", "w", 2);
+			placePassive(s, "four-of-a-kind", "w", 2);
 			if (hungry) s.players.w.curses.push(hand.newCard(s, "hunger", { left: 0 }));
 			s.players.b.moves = cardsOf(s, ["r", "r", "r", "r", "r", "r"]);
 			const { state, events } = applyAction(s, "b", legalActions(s, "b").find((a) => a.type === "move" && a.to === "a2")); // NO CHECK
@@ -366,7 +364,7 @@ describe("Four of a Kind, Hunger, Patience and Underdog edge cases", () => {
 
 	test("Underdog behind: the automatic redraw (no card action) draws up to 6", () => {
 		const s = fresh();
-		place(s, "underdog", "w");
+		placePassive(s, "underdog", "w");
 		s.board.sq[sqIndex("a1")] = null;
 		const st = applyAction(s, "w", quiet(s, "w")).state;
 		Object.assign(st.players.w, { moves: cardsOf(st, ["q", "q", "q", "q", "q"]), actives: [] }); // 5 HELD, SO THE 6TH IS UNDERDOG'S. NO QUEEN MOVE, NO ACTIVE, NO KING MOVE AT THE START
@@ -383,8 +381,7 @@ describe("a lost turn voided by a king skull", () => {
 	const setup = (seed, fen, w, b) => {
 		const s = fresh(seed);
 		s.board = fromFen(fen);
-		const n = { w: 1, b: 1 };
-		s.board.sq.forEach((q) => { if (q) q.id = q.c + n[q.c]++; });
+		numberPieces(s);
 		s.ply = 20;
 		s.board.history = [];
 		s.players.w.moves = w.map((piece) => hand.newCard(s, "move", { piece }));
@@ -399,7 +396,7 @@ describe("a lost turn voided by a king skull", () => {
 			s.players.w.actives = [];
 			s.players.w.curses.push(hand.newCard(s, "hollow-crown"), hand.newCard(s, "debt", { left: 0 }));
 			s.players.w.lostTurns = 1;
-			place(s, "four-of-a-kind", "w", 2);
+			placePassive(s, "four-of-a-kind", "w", 2);
 			const { state, events } = applyAction(s, "b", legalActions(s, "b").find((a) => a.type === "move" && a.to === "a1"));
 			if (!fired(events, "four-of-a-kind") || !ofType(events, "turn-skipped").length) continue;
 			hits++;
@@ -411,7 +408,7 @@ describe("a lost turn voided by a king skull", () => {
 
 	test("Phalanx: a lost turn voided by a king skull is played, so the blocked capture stays recorded and it fires at the owner's next turn start", () => {
 		const s = setup(3, "8/8/8/2p1k3/2P1P3/3P4/8/4K3 w - - 0 20", ["p", "p", "p", "p", "p", "p"], ["p", "p", "p", "p", "p", "p"]);
-		place(s, "phalanx", "w", 2);
+		placePassive(s, "phalanx", "w", 2);
 		Object.assign(s.players.b, { lostTurns: 1, kingSkulls: 1 });
 		const one = applyAction(s, "w", legalActions(s, "w").find((a) => a.type === "move" && a.from === "d3" && a.to === "d4")); // CHECK; c4 d4 e4 SIDE BY SIDE, c5xd4 DENIED
 		assert.ok(!ofType(one.events, "turn-skipped").length && one.state.board.turn === "b" && one.state.players.b.lostTurns === 0);
@@ -423,10 +420,7 @@ describe("a lost turn voided by a king skull", () => {
 
 describe("a choice asked at the start of a turn (no card does yet: a test card)", () => {
 	const ASK = "t-ask", options = [{ type: "choice", option: "x" }, { type: "choice", option: "y" }];
-	const withAsk = (run) => { // NOT REGISTERED: NO RANDOM DRAW MAY GIVE IT
-		CARDS[ASK] = { key: ASK, kind: "curse", on: { "turn-start": (ctx, owner, ev, src) => { if (ev.player !== owner || src.card.done) return false; src.card.done = true; ctx.ask(owner, "t", ["x", "y"], { card: ASK }); return true; } }, choice: { resolve() {} } };
-		try { run(); } finally { delete CARDS[ASK]; }
-	};
+	const withAsk = (run) => { withUnregisteredCard({ key: ASK, kind: "curse", on: { "turn-start": (ctx, owner, ev, src) => { if (ev.player !== owner || src.card.done) return false; src.card.done = true; ctx.ask(owner, "t", ["x", "y"], { card: ASK }); return true; } }, choice: { resolve() {} } }, run); }; // NOT REGISTERED: NO RANDOM DRAW MAY GIVE IT
 
 	for (const first of [false, true]) test("with a Four of a Kind firing at the same turn start (the choice asked " + (first ? "before" : "after") + " it): the choice is answered, then the two moves are played, then its throw-out and draw of 4", () => withAsk(() => {
 		const { state, events } = atStart(["p", "p", "p", "p", "m"], (b) => {

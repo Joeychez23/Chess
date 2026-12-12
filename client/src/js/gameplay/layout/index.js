@@ -86,28 +86,12 @@ export function renderBoard() {
 	if (canvas.width && !board) { // ASPECT RATIO OF BOARD WITH MARBLE IF CANVAS WIDTH > HEIGHT
 		if (cw > ch * (boardPadding - 0.2)) { // LANDSCAPE: THE HEIGHT SIZES THE BOARD
 			widthOverHeight = true;
+			boardPadding = cw * .5875 > ch ? 1.2 : cw > ch * (boardPadding + 0.215) ? 1.25 : 1.4; // LARGE, MEDIUM OR SMALL BOARD
+			smBoard = boardPadding === 1.4;
+			renderCoffeeImg = !smBoard;
+			game.widthGreater = !smBoard;
 			boardHeight = ch / boardPadding;
 			boardWidth = (11 * (ch / boardPadding)) / 9;
-			if (cw * .5875 > ch) { // LARGE BOARD
-				renderCoffeeImg = true;
-				game.widthGreater = true;
-				boardPadding = 1.2;
-				boardHeight = ch / boardPadding;
-				boardWidth = (11 * (ch / boardPadding)) / 9;
-			} else if (cw > ch * (boardPadding + 0.215)) { // MEDIUM BOARD
-				renderCoffeeImg = true;
-				game.widthGreater = true;
-				boardPadding = 1.25;
-				boardHeight = ch / boardPadding;
-				boardWidth = (11 * (ch / boardPadding)) / 9;
-			} else { // SMALL BOARD
-				smBoard = true;
-				renderCoffeeImg = false;
-				game.widthGreater = false;
-				boardPadding = 1.4;
-				boardHeight = ch / boardPadding;
-				boardWidth = (11 * (ch / boardPadding)) / 9;
-			}
 		} else { // NARROW: THE WIDTH SIZES THE BOARD, TAKEN PIECES GO ABOVE & BELOW IT
 			renderCoffeeImg = false;
 			game.widthGreater = false;

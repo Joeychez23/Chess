@@ -1,15 +1,13 @@
 // BLOCKING: THE PROFILE'S BLOCK BUTTON (pages/profile/index.js blockLabel) & THE SETTINGS PAGE'S BLOCKED PLAYERS & CHAT SETTING (pages/settings/index.js).
-// THE PAGES NEED THEIR DOM AS THEY LOAD, SO THE HELPERS' SOURCE IS RUN ON ITS OWN (AS profile.test.js DOES)
+// THE PAGES NEED THEIR DOM AS THEY LOAD, SO THE HELPERS' SOURCE IS RUN ON ITS OWN (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { source: settings, html: settingsHtml } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js/pages", file), "utf8");
-const body = (source, name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+const read = (file) => readSrc(`js/pages/${file}`);
 const profile = read("profile/index.js");
-const settings = read("settings/index.js");
 
 test("a blocked profile offers Unblock, any other Block", () => {
 	const blockLabel = (blocked) => new Function("blocked", "t", body(profile, "blockLabel"))(blocked, t);
@@ -28,7 +26,7 @@ test("the saved chat setting is selected, and anything else reads as on", () => 
 });
 
 test("the settings page offers On, Quick messages and Off", () => {
-	const options = [...read("settings/settings.html").matchAll(/<input type="radio" name="chat" value="(on|quick|off)"[^>]*><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
+	const options = [...settingsHtml.matchAll(/<input type="radio" name="chat" value="(on|quick|off)"[^>]*><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
 	assert.deepEqual(options, [["on", "On"], ["quick", "Quick messages"], ["off", "Off"]]);
 });
 

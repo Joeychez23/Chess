@@ -19,7 +19,7 @@ const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { startBoxNav, showPageWhenDrawn, startLoading, goToPage, stopLoading } = require("../utils/index.js");
 const { TITLES, modeFromPath, pathFor, showMode } = require("./mode.js");
-const { USERNAME_HINT, usernameProblem } = require("./username.js");
+const { USERNAME_HINT, usernameProblem } = require("../utils/username.js");
 
 const loginForm = document.getElementById("loginForm");
 const emailInput = document.getElementById("loginEmail");

@@ -1,12 +1,14 @@
 // Owns the Friends page's friends: requests to the player (in Waiting on you), the roster online & offline, the requests they sent, add & challenge a friend
 const { friendAction } = require("../../gameplay/validate/index.js");
 import {
-	friendRequests, sentRequests, onlineList, offlineList, noFriends, friendNote, inviteNote, confirmAccept, USER_URL, refreshFriends, syncWaiting,
-	addFriendInput, validateUsername, addFriendBtn, multiEmailInput, clearPlayerSearch,
+	friendRequests, sentRequests, onlineList, offlineList, noFriends, friendNote, inviteNote, state, USER_URL, refreshFriends, syncWaiting,
+	addFriendInput, addFriendBtn, multiEmailInput,
 	requestCount, sentCount, onlineCount, offlineCount, friendCount, onlineFact,
-} from "./index.js";
+} from "./page.js";
 import { resetInviteBtn } from "./invites.js";
+import { clearPlayerSearch } from "./search.js";
 const { t, tm } = require("../../i18n/index.js");
+const { isUsername } = require("../utils/username.js");
 
 
 /* ---------------------------------------------------------------- */
@@ -143,12 +145,12 @@ function rowButton({ text, cream, press }) {
  */
 async function runFriendAction(action, username, button, note = friendNote) {
 	button.disabled = true;
-	if (note !== inviteNote || !confirmAccept) { note.innerText = ""; } // A PENDING ACCEPT'S FORFEIT WARNING STAYS WHILE ITS BUTTON STILL SAYS SO
+	if (note !== inviteNote || !state.confirmAccept) { note.innerText = ""; } // A PENDING ACCEPT'S FORFEIT WARNING STAYS WHILE ITS BUTTON STILL SAYS SO
 	const response = await friendAction(USER_URL, action, username);
 	await refreshFriends();
 	button.disabled = false;
 	if (response?.status == 200) { return true; }
-	if (note === inviteNote && confirmAccept) { note = friendNote; } // DON'T WRITE OVER A PENDING ACCEPT'S FORFEIT WARNING
+	if (note === inviteNote && state.confirmAccept) { note = friendNote; } // DON'T WRITE OVER A PENDING ACCEPT'S FORFEIT WARNING
 	note.innerText = response?.status < 500 ? tm(response.message) : t("Couldn't update your friends. Try again");
 	syncWaiting(); // The redraw may have dropped the last request, Waiting on you stays up for its note
 	return false;
@@ -161,7 +163,7 @@ export async function handleAddFriend(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	const username = addFriendInput.value.trim();
-	if (!validateUsername(username)) { return friendNote.innerText = t("Enter a username"); }
+	if (!isUsername(username)) { return friendNote.innerText = t("Enter a username"); }
 	if (await runFriendAction("request", username, addFriendBtn)) { addFriendInput.value = ""; }
 }
 

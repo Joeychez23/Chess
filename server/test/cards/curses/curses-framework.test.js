@@ -10,7 +10,8 @@ const { applyAction } = require("../../../../cards-engine/index.js");
 const { makeCtx, canCurse } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
 const { register, CARDS, CURSE_KEYS, RARITY_WEIGHTS } = require("../../../../cards-engine/cards/index.js");
-const { LOG, fresh, game, ofType, curse, firstMove } = require("../../helpers/curses.js");
+const { LOG, fresh, onBoard, ofType, curse, firstMove } = require("../../helpers/curses.js");
+const { forceCurses } = require("../../helpers/cardsKit.js");
 
 describe("the curse framework", () => {
 	test("register refuses a curse without a known rarity, like any other card", () => {
@@ -92,13 +93,13 @@ describe("the curse framework", () => {
 	});
 
 	test("Hexcraft and Bad Omen pick through the weighted pick and give through giveCurse", () => {
-		const s = game("4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1"), ctx = makeCtx(s), calls = [], pick = ctx.randomCurses;
-		ctx.randomCurses = (n) => { calls.push(n); return pick(n); };
+		const s = onBoard("4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1"), ctx = makeCtx(s), calls = [], pick = ctx.randomCurses;
+		forceCurses(ctx, (n) => { calls.push(n); return pick(n); });
 		CARDS.hexcraft.play(ctx, "w");
 		assert.deepEqual(calls, [2]);
 		assert.equal(s.pending.options.length, 2);
 		const o = fresh(), octx = makeCtx(o), ocalls = [], opick = octx.randomCurses;
-		octx.randomCurses = (n) => { ocalls.push(n); return opick(n); };
+		forceCurses(octx, (n) => { ocalls.push(n); return opick(n); });
 		assert.ok(CARDS["bad-omen"].on.capture(octx, "w", { type: "capture", player: "b", c: "w" }));
 		assert.deepEqual(ocalls, [1]);
 		assert.equal(o.players.b.curses.length, 1);
@@ -107,7 +108,7 @@ describe("the curse framework", () => {
 		o.players.b.curses.push(hand.newCard(o, "tremor"));
 		assert.ok(CARDS["bad-omen"].on.capture(octx, "w", { type: "capture", player: "b", c: "w" })); // FIRES, GIVES NOTHING
 		assert.equal(o.players.b.curses.length, 2);
-		const h = game("4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1"), hctx = makeCtx(h);
+		const h = onBoard("4k3/8/8/3P4/8/8/PPPP4/4K3 w - - 0 1"), hctx = makeCtx(h);
 		h.players.w.curseWait = 2;
 		CARDS.hexcraft.play(hctx, "w");
 		assert.equal(h.pending, null); // canCurse SAYS NO: NOTHING DRAWN OR ASKED

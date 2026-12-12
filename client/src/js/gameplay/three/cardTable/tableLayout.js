@@ -2,7 +2,8 @@
 pile, the discard pile. No three.js and no DOM, so client/test/cardTable/tableLayout.test.js can run it in node ---- */
 
 import { CARD_SIZE, DECK, GREEN_DECK, CARD_Y } from "../cardLayout.js";
-import { handCards } from "../../cards/select.js";
+import { handCards } from "../../cards/cards.hand.js";
+import { other } from "../../../../../../cards-engine/board.js";
 import { PILE_AREA } from "./takenPiles.js";
 
 // The player's hand row on the near green (the promotion strip's x, mirrored onto z); Card Guy's lies at -HAND_Z.
@@ -89,7 +90,7 @@ export function pileCards(view, pile) {
 	// A view from before the discard list has none
 	if (pile === "discard") { return (view.piled || []).map((e) => e.card); }
 	const p = PILES[pile];
-	const owner = p.side === "mine" ? view.you : view.you === "w" ? "b" : "w";
+	const owner = p.side === "mine" ? view.you : other(view.you);
 	if (p.place === "spot") { return ((view.players[owner] || {}).spot || []).filter(Boolean); }
 	return (view.effects || []).filter((e) => e && e.owner === owner && e.card).map((e) => e.card);
 }
@@ -178,9 +179,6 @@ export function duelSpot(side, set, index) {
  */
 export function duelLayout(duel, you, view = null) {
 	const out = [];
-	function other(c) {
-		return c === "w" ? "b" : "w";
-	}
 	const opp = other(duel.player);
 	for (const [set, deal] of [["round", duel], ["spades", duel.spades]]) {
 		if (!deal) { continue; }
@@ -448,8 +446,18 @@ export function plaqueAnchor(at, view, turned) {
 		const mine = view.duel ? duelLayout(view.duel, view.you, view).filter((d) => d.side === "mine") : [];
 		return { x: Math.max(STACK_X, ...mine.map((d) => d.x)) + CARD_SIZE.w / 2, z: DUEL_STACK.mine.z, side: "right" };
 	}
-	const spot = tableSpots(view, { base: 0, layer: 0 }).get(`${view.you}:${at.card}`) || { x: 0, z: HAND_Z };
+	const spot = tableSpots(view, { base: 0, layer: 0 }).get(handCardKey(view, at.card)) || { x: 0, z: HAND_Z };
 	return { x: spot.x, z: spot.z + CARD_SIZE.h / 2, side: "below" };
+}
+
+/**
+ * @description A hand card's key in tableSpots (its owner, the viewer, and its id)
+ * @param {object} view the cards view
+ * @param {string} id the card's id
+ * @returns {string}
+ */
+export function handCardKey(view, id) {
+	return `${view.you}:${id}`;
 }
 
 /**
@@ -472,7 +480,7 @@ export function plaqueAnchor(at, view, turned) {
 export function tableSpots(view, { open = null, base, layer, stage = null, stacked = false }) {
 	const want = new Map();
 	const you = view.you;
-	const opp = you === "w" ? "b" : "w";
+	const opp = other(you);
 	function key(owner, card, place) {
 		return `${owner}:${card && !card.down && card.id !== undefined ? card.id : place}`;
 	}
@@ -537,7 +545,7 @@ export function tableSpots(view, { open = null, base, layer, stage = null, stack
 			hand: false, pile: null, log: true, color: view.piled[i].player, from: null
 		}));
 	}
-	const staged = stage && want.get(`${you}:${stage.id}`);
+	const staged = stage && want.get(handCardKey(view, stage.id));
 	// Still where it was dragged from: once the answer moves it, it goes to its own place
 	if (staged && (stage.from === "hand" ? staged.hand : Boolean(staged.pile))) {
 		const pile = stage.place === "spot" ? "mineSpot" : "mine";

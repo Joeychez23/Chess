@@ -5,9 +5,8 @@
  */
 
 const { legalMoves } = require("../../rules.js");
-const { pieceById } = require("../../board.js");
+const { pieceById, other } = require("../../board.js");
 
-const other = (c) => (c === "w" ? "b" : "w");
 const pawnOf = (sq, i, owner) => i >= 0 && i < 64 && !!sq[i] && sq[i].c === owner && sq[i].t === "p";
 
 /**
@@ -29,6 +28,7 @@ function denied(state, owner, src) {
 module.exports = {
 	key: "phalanx", kind: "passive", name: "Phalanx", skulls: 0, rarity: "uncommon",
 	text: "Three of your pawns side by side can't be captured by pawns.",
+	secret: ["denied"], // card.denied NAMES PIECES: THE OPPONENT AND THE PILE NEVER SEE IT
 	rules: {
 		/**
 		 * @description While it waits, an enemy pawn can't capture one of owner's pawns that stands in a line of three on its rank (en passant and a promoting capture included).

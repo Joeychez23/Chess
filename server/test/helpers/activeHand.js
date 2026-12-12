@@ -5,6 +5,7 @@
  */
 
 const assert = require("node:assert/strict");
+const { fresh, ofType, ids, byId, other, movesOf, varied, playActive, at, moveCard } = require("./cardsKit.js");
 const { newGame, legalActions, applyAction, playerView, playerEvents } = require("../../../cards-engine/index.js");
 const { fromView } = require("../../../cards-engine/view.js");
 const { fromFen } = require("../../../cards-engine/board.js");
@@ -15,11 +16,6 @@ const statuses = require("../../../cards-engine/statuses.js");
 reset();
 for (const k of ["foresight", "fog-of-war", "mulligan", "pickpocket", "insidious-nullification", "double-time", "hexcraft", "cleanse", "stronghold", "heretical-subjection"]) register(require("../../../cards-engine/cards/active/" + k + ".js"));
 
-const fresh = (seed = 1) => newGame({ cardGuy: "b", level: 1300, seed });
-const ofType = (events, type) => events.filter((e) => e.type === type);
-const ids = (cards) => cards.map((c) => c.id);
-const byId = (a, b) => Number(a.slice(1)) - Number(b.slice(1));
-const other = (c) => (c === "w" ? "b" : "w");
 const tokens = (k) => Array.from({ length: k }, (_, i) => "?" + (i + 1));
 const CHECK = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1", QUIET = "4k3/8/8/8/8/8/3r4/4K3 w - - 0 1"; // e2 CHECKS THE KING ON e1; d2 DOESN'T
 
@@ -35,20 +31,9 @@ function holding(key, color = "w", seed = 1, fen) {
 }
 
 /**
- * @description Play color's active with this id (no target).
- */
-const play = (s, color, id) => applyAction(s, color, { type: "active", card: id });
-
-/**
  * @description Apply color's first legal move action.
  */
 const step = (s, color) => applyAction(s, color, legalActions(s, color).find((a) => a.type === "move")).state;
-
-/**
- * @description color's legal move actions; varied applies the i-th (mod their number), so a long run doesn't repeat a position.
- */
-const movesOf = (s, color) => legalActions(s, color).filter((a) => a.type === "move");
-const varied = (s, color, i) => applyAction(s, color, movesOf(s, color)[(i * 7 + 3) % movesOf(s, color).length]).state;
 
 // TEST-ONLY CURSE: WHEN ITS HOLDER PLAYS AN ACTIVE IT TAKES THE ROOK ON e2, SO ANY ACTIVE WOULD END THE CHECK
 register({ key: "t-rescue", kind: "curse", name: "t-rescue", rarity: "common", text: "", on: {
@@ -70,8 +55,6 @@ function notInCheck(key, random) {
 }
 
 const { sqIndex } = require("../../../cards-engine/board.js");
-const at = (s, sq) => s.board.sq[sqIndex(sq)];
-const moveCard = (s, piece) => hand.newCard(s, "move", { piece });
 const activeIds = (s, color, id) => legalActions(s, color).filter((a) => a.type === "active" && a.card === id);
 const moveFrom = (s, color, from, to) => legalActions(s, color).find((a) => a.type === "move" && a.from === from && (!to || a.to === to));
 for (const k of ["t-hex-a", "t-hex-b", "t-hex-c"]) register({ key: k, kind: "curse", name: k, rarity: "common", text: "" }); // TEST-ONLY CURSES WITH NO EFFECT
@@ -84,4 +67,4 @@ register({ key: "t-ask", kind: "curse", name: "t-ask", rarity: "common", text: "
 	},
 }, choice: { resolve() {} } });
 
-module.exports = { newGame, legalActions, applyAction, playerView, playerEvents, fromView, fromFen, hand, register, reset, CURSE_KEYS, CARDS, baseKey, statuses, fresh, ofType, ids, byId, other, tokens, CHECK, QUIET, holding, play, step, movesOf, varied, notInCheck, sqIndex, at, moveCard, activeIds, moveFrom };
+module.exports = { newGame, legalActions, applyAction, playerView, playerEvents, fromView, fromFen, hand, register, reset, CURSE_KEYS, CARDS, baseKey, statuses, fresh, ofType, ids, byId, other, tokens, CHECK, QUIET, holding, playActive, step, movesOf, varied, notInCheck, sqIndex, at, moveCard, activeIds, moveFrom };

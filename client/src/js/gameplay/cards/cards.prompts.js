@@ -16,6 +16,7 @@ const { showTableButtons3D, focusTableButton3D, pressTableButton3D } = require("
 const { plaqueAnchor } = require("../three/cardTable/tableLayout.js");
 const { rarityColor } = require("../three/cardTable/cardFaces.js");
 const cardsState = require("./cards.state.js");
+const { state, calls } = cardsState;
 const { t } = require("../../i18n/index.js");
 
 export const promptBox = document.getElementById("cardPrompt");
@@ -29,16 +30,16 @@ let shownPrompt = null; // what the prompt shows (its buttons as JSON), so it's 
 function askingCard() {
 	const catalog = cards.catalog;
 	const hand = cardsSelect.handCards(cards.view);
-	if (cardsState.state.sel && cardsState.state.sel.card !== null) { return cardFace(hand.find((card) => card.id === cardsState.state.sel.card), catalog) || { name: "", rarity: null }; }
+	if (state.sel && state.sel.card !== null) { return cardFace(hand.find((card) => card.id === state.sel.card), catalog) || { name: "", rarity: null }; }
 	if (choosing()) {
 		const asked = catalog[cardsSelect.askedBy(cards.view)]; // in a duel its own card, Knight or Bishop too, also after a reload
-		const played = cardsState.state.lastPlayed && catalog[cardsState.state.lastPlayed.key];
+		const played = state.lastPlayed && catalog[state.lastPlayed.key];
 		// A version: the same name, its own rarity
 		if (played && (!asked || played.name === asked.name)) { return { name: played.name, rarity: played.rarity }; }
 		return asked ? { name: asked.name, rarity: asked.rarity } : { name: t("Choose"), rarity: null };
 	}
 	if (dropOffer()) { return { name: t("Your placed cards"), rarity: null }; }
-	const spent = cardsState.state.sel && cardsState.state.sel.actions[0] && hand.find((card) => card.id === cardsState.state.sel.actions[0].card);
+	const spent = state.sel && state.sel.actions[0] && hand.find((card) => card.id === state.sel.actions[0].card);
 	return cardFace(spent, catalog) || { name: "", rarity: null };
 }
 
@@ -59,20 +60,20 @@ function askingCard() {
  * @param  {[array]} glow [the squares that glow: while there are some the keys walk them, so the prompt doesn't take the focus]
  */
 export function showPrompt(ready, glow) {
-	const live = Boolean(cardsState.state.sel) && cardsState.calls.yourMove();
-	const mode = live && cardsState.state.confirm ? "skull" : null;
+	const live = Boolean(state.sel) && calls.yourMove();
+	const mode = live && state.confirm ? "skull" : null;
 	let pick = [];
-	if (live && !mode && !cardsState.state.promoting) {
-		const shared = cardsState.state.sel.picks.length === 0 || ready.length > 1 ? ready : [];
-		const placed = cardsState.state.sel.card !== null && cardsState.state.sel.card === cardsState.state.onPlace;
-		pick = choosing() ? cardsState.state.sel.actions : cardsSelect.promptPlays(shared, { mouse: cardsState.state.byMouse, picks: cardsState.state.sel.picks.length, placed });
+	if (live && !mode && !state.promoting) {
+		const shared = state.sel.picks.length === 0 || ready.length > 1 ? ready : [];
+		const placed = state.sel.card !== null && state.sel.card === state.onPlace;
+		pick = choosing() ? state.sel.actions : cardsSelect.promptPlays(shared, { mouse: state.byMouse, picks: state.sel.picks.length, placed });
 	}
-	const ask = { skull: mode ? cardsState.state.confirm : null, pick, choosing: choosing() };
+	const ask = { skull: mode ? state.confirm : null, pick, choosing: choosing() };
 	const at = live && (mode || pick.length)
-		? cardsSelect.plaquePrompt({ ...ask, duel: Boolean(cards.view.duel), card: cardsState.state.sel.card, hidden: cards.hidden })
+		? cardsSelect.plaquePrompt({ ...ask, duel: Boolean(cards.view.duel), card: state.sel.card, hidden: cards.hidden })
 		: null;
-	const key = JSON.stringify([mode, cardsState.state.confirm, pick, at]);
-	const list = cardsSelect.promptButtons(ask, cards.view, cards.catalog, cardsState.state.lastTaken);
+	const key = JSON.stringify([mode, state.confirm, pick, at]);
+	const list = cardsSelect.promptButtons(ask, cards.view, cards.catalog, state.lastTaken);
 	const plaques = showTableButtons3D(at ? list.map(({ id, label }) => ({ id, label })) : [], at && plaqueAnchor(at, cards.view, game.viewColor === "b")) && Boolean(at);
 	promptBox?.toggleAttribute("data-plaques", plaques);
 	// Plaques laid on a new table under a focused 2D button: its ring
@@ -84,7 +85,7 @@ export function showPrompt(ready, glow) {
 		// Its plaques went with it (at is null)
 		promptBox.hidden = true;
 		promptBox.replaceChildren();
-		cardsState.state.promptStart = null;
+		state.promptStart = null;
 		return;
 	}
 	const asker = askingCard();
@@ -111,15 +112,15 @@ export function showPrompt(ready, glow) {
 	const buttons = list.map((item, i) => createButton(item, i, promptAnswer(item, mode)));
 	promptBox.replaceChildren(...lines, ...buttons);
 	promptBox.hidden = false;
-	cardsState.state.promptStart = buttons[cardsSelect.promptFocus(pick)];
+	state.promptStart = buttons[cardsSelect.promptFocus(pick)];
 	// The keys picked it: Enter presses it (the first, or Cancel before a discard), Tab walks the rest. Not while the keys walk squares
-	if (cardsState.state.keyboard && !glow.length) { cardsState.state.promptStart.focus(); }
+	if (state.keyboard && !glow.length) { state.promptStart.focus(); }
 }
 
 // What a prompt button does: Cancel (no action) puts the pick down, the skull's Play sends the King move asked, any other chooses its play
 function promptAnswer(item, mode) {
-	if (item.action === null) { return cardsState.calls.cancelPick; }
-	if (mode) { return () => cardsState.calls.send(item.action); }
+	if (item.action === null) { return calls.cancelPick; }
+	if (mode) { return () => calls.send(item.action); }
 	return () => choose(item.action);
 }
 
@@ -129,11 +130,11 @@ function promptAnswer(item, mode) {
  */
 export function choose(action) {
 	if (cardsSelect.costsSkull(action, cards.view)) {
-		cardsState.state.confirm = action;
-		cardsState.calls.refreshTable();
+		state.confirm = action;
+		calls.refreshTable();
 		return;
 	}
-	cardsState.calls.send(action);
+	calls.send(action);
 }
 
 /* ---------------------------------------------------------------- */
@@ -143,16 +144,16 @@ export function choose(action) {
 // The room's promotion cards come out for a move's promotions: the renderer deals them (syncCards3D), and a pick
 // (gameplay/input choosePromotion) comes to promote
 export function startPromotion(ready) {
-	cardsState.state.promoting = ready;
+	state.promoting = ready;
 	game.currPromotion = true;
 	game.refresh = true;
-	cardsState.calls.refreshTable();
+	calls.refreshTable();
 }
 
 // The promotion cards go back
 export function endPromotion() {
-	if (!cardsState.state.promoting) { return; }
-	cardsState.state.promoting = null;
+	if (!state.promoting) { return; }
+	state.promoting = null;
 	game.currPromotion = false;
 	game.refresh = true;
 }
@@ -163,18 +164,18 @@ export function endPromotion() {
  * @param  {[string]} type ["q", "r", "b" or "n"]
  */
 export function promote(type) {
-	const ready = (cardsState.state.promoting || []).filter((action) => action.promotion === type);
+	const ready = (state.promoting || []).filter((action) => action.promotion === type);
 	endPromotion();
-	if (!ready.length || !cardsState.state.sel) {
-		cardsState.calls.cancelPick();
+	if (!ready.length || !state.sel) {
+		calls.cancelPick();
 		return;
 	}
 	if (ready.length === 1) {
 		choose(ready[0]);
 		return;
 	}
-	cardsState.state.sel = { ...cardsState.state.sel, actions: ready };
-	cardsState.calls.refreshTable();
+	state.sel = { ...state.sel, actions: ready };
+	calls.refreshTable();
 }
 
 /* ---------------------------------------------------------------- */
@@ -182,7 +183,7 @@ export function promote(type) {
 /* ---------------------------------------------------------------- */
 // The pick is the drop buttons of an opened pile (offerDrops)
 export function dropOffer() {
-	return Boolean(cardsState.state.sel) && cardsState.state.sel.actions.length > 0 && cardsState.state.sel.actions.every((action) => action.type === "drop");
+	return Boolean(state.sel) && state.sel.actions.length > 0 && state.sel.actions.every((action) => action.type === "drop");
 }
 
 // An answer is asked of the player: every legal action is a choice's option, or the duel's Stop or Continue (select.js asking)

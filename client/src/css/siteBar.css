@@ -1,0 +1,497 @@
+/* ---------------------------------------------------------------- */
+/* Site Bar */
+/* ---------------------------------------------------------------- */
+
+/* EVERY PAGE BUT THE BOARD: A BAR ACROSS THE TOP (MENU BUTTON, WORDMARK, SITE LINKS, ACCOUNT), THE MENU OPENS AS A SIDEBAR FROM THE LEFT
+ * & ON A PHONE THE SITE LINKS MOVE TO A TAB BAR AT THE BOTTOM. play.html HAS NO .siteBar: ITS .boardBar IN 2D SHARES THE BAR'S LOOK HERE,
+ * THE PAGE-KIND RULES (body:has(.siteBar)) STAY THE SITE PAGES' (Board Bar, BELOW) */
+
+.siteBar,
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar {
+	position: fixed;
+	z-index: 20; /* OVER THE SIDEBAR (19). THE BOARD BAR'S 23 IS BELOW */
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: content-box; /* 56PX UNDER THE PHONE'S NOTCH */
+	height: 56px;
+	padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px)); /* THE ITEMS SIT AT THE SCREEN'S EDGES, NOT ON THE PAGE'S COLUMN */
+	border-bottom: 1px solid var(--line);
+	background-color: var(--walnut);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); /* THE RAIL'S LIFT */
+}
+
+body:has(.siteBar) .skipLink { /* THE PAGE'S FIRST TAB STOP, A WALNUT CHIP OVER THE BAR'S TOP LEFT WHILE FOCUSED */
+	position: fixed;
+	z-index: 21; /* OVER THE BAR (20) */
+	top: calc(env(safe-area-inset-top, 0px) + 6px);
+	left: max(8px, env(safe-area-inset-left, 0px));
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: var(--r);
+	background-color: var(--walnut);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+body:has(.siteBar) .skipLink:not(:focus) { /* VISUALLY HIDDEN, SCREEN READERS STILL READ IT */
+	width: 1px;
+	height: 1px;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+body:has(.siteBar) .skipLink:focus {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+.siteBar #optBtn,
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn { /* IN THE BAR, NOT FIXED IN THE TOP LEFT. KEEPS THE 3 LINES TO X */
+	position: static;
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border: none;
+	border-radius: var(--r);
+	background-color: var(--walnut-2);
+	box-shadow: none;
+}
+
+.siteBar #optBtn,
+.siteBar #siteBack { /* THE BOARD BAR'S GET THE SAME CORNER FROM THEIR OWN RULES */
+	border-radius: var(--r);
+}
+
+@media (hover: hover) {
+	.siteBar #optBtn:hover,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar #optBtn:hover {
+		background-color: var(--walnut-3);
+	}
+}
+
+#siteBack { /* BACK, ONLY IN THE INSTALLED APP (backButton.js), BESIDE THE MENU BUTTON */
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: none;
+	border-radius: var(--r);
+	background-color: var(--walnut-2);
+	color: var(--maple);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#siteBack svg {
+	width: 16px;
+	height: 16px;
+	stroke: currentColor;
+	fill: none;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+#siteBack[hidden] {
+	display: none;
+}
+
+#siteBack[aria-disabled="true"] { /* NOWHERE TO GO BACK TO: DIMMED, STILL FOCUSABLE */
+	opacity: 0.35;
+	cursor: default;
+}
+
+#siteBack:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#siteBack:not([aria-disabled="true"]):hover {
+		background-color: var(--walnut-3);
+	}
+}
+
+.siteMark {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET, THE WORDS STAY 26PX */
+	padding: 0 4px;
+	font-family: var(--font-title);
+	font-size: 26px;
+	line-height: 1;
+	color: var(--maple);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.siteLinks {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.siteLinks a,
+.siteAccount a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 clamp(8px, 1vw, 12px); /* FULL SIZE FROM 1100PX; 800-1099PX TIGHTENS BELOW */
+	border-radius: var(--r);
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
+	line-height: 1.1;
+	text-decoration: none;
+	white-space: nowrap;
+	touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.siteLinks a,
+	.siteAccount a {
+		transition: ease-out 125ms;
+	}
+}
+
+.siteAccount { /* PROFILE & SETTINGS, OR SIGN IN. STAYS IN THE TOP BAR ON PHONES */
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto; /* THE ACCOUNT SITS AT THE RIGHT END */
+}
+
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar a span { /* "LEADERBOARD" / "RANKS": style.css'S * GIVES EVERY ELEMENT THE LABEL FACE, SO A SPAN DOESN'T INHERIT ITS LINK'S FONT ON A BOARD PAGE */
+	font-family: inherit;
+}
+
+@media (min-width: 800px) { /* LEADERBOARD HAS ROOM FOR ITS LONG NAME */
+	.siteBar .tabShort,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar .tabShort {
+		display: none;
+	}
+}
+
+@media (min-width: 800px) and (max-width: 1099px) { /* 6 LINKS & 2 ACCOUNT LINKS: ABOUT 910PX AT FULL SIZE (950PX IN SPANISH), SO THE TAB BAR'S TIGHTER TEXT BRINGS THEM TO ABOUT 715PX (745PX) */
+	.siteLinks a,
+	.siteAccount a {
+		padding: 0 4px;
+		font-size: 13px;
+		font-stretch: 100%;
+	}
+}
+
+body:has(.siteBar) #menuContainer #menuButtonList li.menuNarrow { /* THE SIDEBAR'S ANALYSIS & LEADERBOARD, ONLY BELOW 800PX WHERE THE TAB BAR HAS NO ROOM FOR THEM; THE IDS OUT-RANK THE SIDEBAR'S li { display: flex } */
+	display: none;
+}
+
+@media (hover: hover) {
+	.siteLinks a:hover,
+	.siteAccount a:hover,
+	.siteMark:hover {
+		background-color: color-mix(in srgb, var(--maple) 8%, transparent); /* LIKE .btnLine */
+	}
+
+	.siteMark:hover {
+		border-radius: var(--r);
+	}
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.siteLinks a:hover,
+	.siteAccount a:hover,
+	.siteMark:hover {
+		transition: ease-in 125ms;
+	}
+}
+
+.siteLinks a[aria-current="page"],
+.siteAccount a[aria-current="page"] { /* THE PAGE YOU'RE ON: A GOLD LINE UNDER THE WORDS. NOT THE WORDMARK: ON HOME THE HOME LINK IS MARKED */
+	text-decoration-line: underline;
+	text-decoration-color: var(--gold);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 6px;
+}
+
+.siteMark:focus-visible,
+.siteLinks a:focus-visible,
+.siteAccount a:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+html:has(.siteBar) { /* ANCHORS, TAB'S FOCUS SCROLL & boxNav.js'S scrollIntoView STOP BELOW THE BAR (56PX + ITS 1PX BORDER), FOR EVERY ELEMENT, NOT ONLY IDS */
+	scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 57px);
+}
+
+/* THE MENU: A FULL HEIGHT SIDEBAR FROM THE LEFT EDGE, UNDER THE BAR. nav.js STILL OPENS IT WITH style.display = "flex" */
+body:has(.siteBar) #menuContainer {
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: auto;
+	width: min(300px, 85vw);
+	max-height: none;
+	overflow-y: auto;
+	padding: calc(env(safe-area-inset-top, 0px) + 56px + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px) max(18px, env(safe-area-inset-left, 0px)); /* TOP CLEARS THE BAR */
+	border: none;
+	border-right: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: 0;
+	box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5);
+}
+
+body:has(.siteBar) #menuContainer #menuButtonList { /* ONE COLUMN IN THE SIDEBAR, IT SCROLLS ON SHORT SCREENS INSTEAD */
+	column-count: 1;
+}
+
+body:has(.siteBar) #menuContainer .menuButton { /* SENTENCE CASE LIKE THE SITE LINKS */
+	border-radius: var(--r);
+	font-size: 14.5px;
+	font-stretch: 104%;
+	font-weight: 600;
+	text-transform: none;
+}
+
+body:has(.siteBar) #menuContainer #menuButtonList ul[role="group"][aria-label]::before { /* EACH GROUP'S NAME OVER IT, SPEC STYLE. THE ALT TEXT KEEPS SCREEN READERS FROM READING IT TWICE */
+	content: attr(aria-label);
+	content: attr(aria-label) / "";
+	flex-basis: 100%; /* ITS OWN LINE OVER THE ROW OF LEGAL & HELP LINKS TOO */
+	padding: 0 4px;
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--muted);
+}
+
+body:has(.siteBar) #menuContainer .menuLegal,
+body:has(.siteBar) #menuContainer .menuHelp { /* SMALL TEXT LINKS IN A ROW, NOT SLABS */
+	flex-direction: row;
+	flex-wrap: wrap;
+	column-gap: 14px;
+	row-gap: 0;
+}
+
+body:has(.siteBar) #menuContainer .menuLegal .menuButton,
+body:has(.siteBar) #menuContainer .menuHelp .menuButton {
+	width: auto;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET, THE WORDS STAY SMALL */
+	padding: 0 4px;
+	background-color: transparent;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-stretch: normal;
+	font-weight: 400;
+	text-transform: none;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+	text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+	body:has(.siteBar) #menuContainer .menuLegal .menuButton:hover,
+	body:has(.siteBar) #menuContainer .menuHelp .menuButton:hover {
+		color: var(--maple);
+	}
+}
+
+body:has(.siteBar) #menuContainer .siteKeys { /* THE G THEN H SHORTCUTS HINT */
+	margin: 0;
+	padding: 0 4px;
+	font-family: var(--font-label);
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--muted);
+}
+
+@media (hover: none) { /* NO KEYBOARD SHORTCUTS TO HINT AT ON A TOUCH-ONLY DEVICE */
+	body:has(.siteBar) #menuContainer .siteKeys {
+		display: none;
+	}
+}
+
+/* PHONES & SMALL TABLETS: THE SITE LINKS ARE A TAB BAR AT THE BOTTOM, THE BOARD BAR'S TOO (THE WIDE BAR NEEDS ABOUT 715PX, 745PX IN SPANISH) */
+@media (max-width: 799px) {
+	.siteLinks {
+		position: fixed;
+		z-index: 20;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		gap: 0;
+		box-sizing: content-box; /* 56PX ABOVE THE HOME INDICATOR */
+		height: 56px;
+		padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+		border-top: 1px solid var(--line);
+		background-color: var(--walnut);
+		box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); /* THE BAR'S LIFT, MIRRORED */
+	}
+
+	.siteBar .tabLong,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar .tabLong,
+	.siteLinks .tabWide { /* ANALYSIS & LEADERBOARD MOVE TO THE SIDEBAR (.menuNarrow) OR THE BOARD MENU'S "More", 4 TABS STAY */
+		display: none;
+	}
+
+	body:has(.siteBar) #menuContainer #menuButtonList li.menuNarrow:not([hidden]) {
+		display: flex; /* LIKE THE OTHER SIDEBAR ITEMS */
+	}
+
+	.siteLinks a {
+		display: block; /* text-overflow NEEDS A BLOCK, NOT A FLEX BOX */
+		flex: 1 1 0;
+		min-width: 0;
+		padding: 0 2px; /* UP TO 4 TABS AT 360PX: ABOUT 84PX OF WORDS EACH */
+		font-size: 13px;
+		font-stretch: 100%; /* NORMAL WIDTH: "Analysis" FITS 66PX WITH ROOM TO SPARE */
+		line-height: 44px;
+		text-align: center;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.siteLinks a[aria-current="page"] {
+		text-underline-offset: 4px;
+	}
+
+	body:has(.siteBar)::-webkit-scrollbar-track { /* THE TAB BAR TOO, AT THE FOOT (Colors & Fonts: THE SITE BAR'S TRACK) */
+		--tabs: calc(env(safe-area-inset-bottom, 0px) + 57px);
+		background: linear-gradient(transparent var(--bar), var(--line) var(--bar) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+			linear-gradient(var(--walnut) calc(var(--bar) + 1px), transparent calc(var(--bar) + 1px)),
+			linear-gradient(to top, transparent calc(var(--tabs) - 1px), var(--line) calc(var(--tabs) - 1px) var(--tabs), transparent var(--tabs)),
+			linear-gradient(to top, var(--walnut) var(--tabs), transparent var(--tabs));
+	}
+
+	html:has(.siteBar) { /* AND ABOVE THE TAB BAR (56PX + ITS 1PX BORDER) */
+		scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 57px);
+	}
+
+	body:has(.siteBar) { /* THE PAGE'S END SCROLLS UP ABOVE THE TAB BAR */
+		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+	}
+
+	body:has(.siteBar) #menuContainer {
+		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px + 18px); /* THE LAST ITEM SCROLLS ABOVE THE TAB BAR */
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Board Bar (play.html) */
+/* ---------------------------------------------------------------- */
+
+/* THE BOARD PAGES' BAR (siteBar.js boardBar): THE SITE BAR'S LOOK IN 2D (ITS RULES ABOVE LIST IT), BELOW 800PX ITS LINKS ARE THE TAB BAR.
+ * NOT .siteBar: THAT CLASS TELLS A SITE PAGE FROM A BOARD PAGE. IN 3D (#board3D) ONLY THE MENU BUTTON SHOWS, AS IT ALWAYS HAS */
+
+body:has(.boardBar) { /* THE BARS' HEIGHTS UNDER THE NOTCH & ABOVE THE HOME INDICATOR, FOR THE MENU (ABOVE), style.css & THE LAYOUT */
+	--bar-top: 57px; /* THE BAR & ITS 1PX BORDER, AS THE TAB BAR'S BELOW */
+	--bar-bottom: 0px;
+}
+
+@media (max-width: 799px) {
+	body:has(.boardBar) { /* THE TAB BAR & ITS 1PX BORDER */
+		--bar-bottom: 57px;
+	}
+}
+
+body:has(.boardBar):has(#board3D),
+body.wants3D:has(.boardBar) { /* 3D: NO BAR. AFTER THE TWO ABOVE. .wants3D: THE PAGE OPENED ON 3D & ITS BOARD ISN'T UP YET (gameplay/index.js), SO A SLOW LOAD NEVER SHOWS THE 2D BAR FIRST */
+	--bar-top: 0px;
+	--bar-bottom: 0px;
+}
+
+body:has(#board3D) .boardBar,
+body.wants3D .boardBar { /* THE MENU BUTTON KEEPS ITS FIXED PLACE TOP LEFT */
+	display: contents;
+}
+
+body:has(#board3D) .boardBar > :not(#optBtn),
+body.wants3D .boardBar > :not(#optBtn) {
+	display: none;
+}
+
+body:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar,
+body:has(.boardBar):not(:has(#board3D), .wants3D) #boardTabs { /* OVER THE OPEN MENU (22), UNDER THE OFFERS (25) */
+	z-index: 23;
+}
+
+.boardBar [hidden] { /* A MEMBER'S OR A GUEST'S LINKS (gameplay/index.js): OUT-RANKS .siteLinks a & .siteAccount a, WHICH SET display */
+	display: none;
+}
+
+@media (min-width: 700px) {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) { /* THE WIDE MENU'S 72PX CLEARED THE FLOATING X; UNDER THE BAR 48PX IS ENOUGH */
+		padding-top: calc(env(safe-area-inset-top, 0px) + 48px);
+	}
+}
+
+/* THE X IS UP IN THE BAR, SO THE MENU'S TITLE STARTS AT THE EDGE (FROM 700PX WITHOUT TABS IT ALREADY SITS ON THE COLUMNS' EDGE) */
+body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer.tabs #resultDisplay {
+	padding-left: 20px;
+}
+
+@media (max-width: 699px) {
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #resultDisplay,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #resultReason,
+	body:has(.boardBar):not(:has(#board3D), .wants3D) #menuContainer:not(.tabs) #ratingDisplay {
+		padding-left: 20px;
+	}
+}
+
+@media (min-width: 800px) and (max-width: 1099px) {
+	#siteBack:not([hidden]) + .siteMark { /* THE INSTALLED APP'S BACK BUTTON TAKES THE WORDMARK'S ROOM WHERE THE LINKS ARE TIGHT (ABOUT 745PX IN SPANISH); HOME IS THE FIRST LINK */
+		display: none;
+	}
+}
+
+/* ---------------------------------------------------------------- */
+/* Loading (Buttons Into A Game & Home) */
+/* ---------------------------------------------------------------- */
+
+.loading { /* "Loading" & IT FILLS UP FROM THE LEFT (--load 0 - 1, startLoading in pages/utils & handleHomepage in gameplay) */
+	position: relative;
+	isolation: isolate; /* THE FILL GOES OVER THE BACKGROUND, UNDER THE TEXT */
+	overflow: hidden;
+	pointer-events: none; /* ONE PRESS (LINKS CAN'T BE disabled) */
+}
+
+.loading::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background-color: color-mix(in srgb, var(--walnut) 20%, transparent); /* DARKER ON CREAM */
+	transform: scaleX(var(--load, 0));
+	transform-origin: left;
+	transition: transform 200ms ease-out;
+}
+
+.btnLine.loading::after,
+#menuContainer .menuButton.loading::after {
+	background-color: color-mix(in srgb, var(--maple) 18%, transparent); /* LIGHTER ON THE LINE BUTTON (NEW GAME) & THE MENU'S WALNUT */
+}
+
+.btn.loading:disabled {
+	opacity: 1; /* NOT GREYED OUT WHILE IT LOADS */
+}

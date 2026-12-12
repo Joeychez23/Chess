@@ -11,6 +11,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const { call, player, named, peek } = testServer;
+const { friendGame } = require("../helpers/games.js");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -87,8 +88,7 @@ describe("alternate color", () => {
 		const alice = player("alice");
 		const bob = player("bob");
 		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } });
-		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
+		await friendGame({ white: alice, black: bob });
 		assert.equal(peek("user_db", "alice").last_ai_color.S, "w");
 		assert.equal(peek("user_db", "alice").last_friend_color.S, "w");
 		assert.equal(peek("user_db", "bob").last_friend_color.S, "b");

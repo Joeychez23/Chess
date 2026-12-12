@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const { legalActions, applyAction } = require("../../../../cards-engine/index.js");
 const { makeCtx } = require("../../../../cards-engine/ctx.js");
 const hand = require("../../../../cards-engine/hand.js");
-const { fresh, game, ofType, at, curse, moveCard, clears, untilTurn } = require("../../helpers/curses.js");
+const { fresh, onBoard, ofType, at, curse, moveCard, clears, untilTurn } = require("../../helpers/curses.js");
 
 describe("Debt", () => {
 	test("after 3 of its holder's turns with no capture, they discard 2 random cards and it is gone", () => {
@@ -25,21 +25,21 @@ describe("Debt", () => {
 	});
 
 	test("cleared when its holder captures; not by the opponent capturing, not by a removal", () => {
-		const s = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+		const s = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
 		s.players.w.moves = [moveCard(s, "p")];
 		const d = curse(s, "w", "debt", { left: 3 });
 		const r = applyAction(s, "w", { type: "move", card: s.players.w.moves[0].id, from: "e4", to: "d5" });
 		assert.deepEqual(r.state.players.w.curses, []);
 		assert.deepEqual(ofType(r.events, "curse-cleared"), [{ type: "curse-cleared", player: "w", card: d }]);
-		const t = game("4k3/8/8/3p4/4P3/8/8/4K3 b - - 0 1");
+		const t = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 b - - 0 1");
 		t.players.b.moves = [moveCard(t, "p")];
 		curse(t, "w", "debt", { left: 3 });
 		assert.equal(applyAction(t, "b", { type: "move", card: t.players.b.moves[0].id, from: "d5", to: "e4" }).state.players.w.curses.length, 1);
-		const u = game("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"), ctx = makeCtx(u);
+		const u = onBoard("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"), ctx = makeCtx(u);
 		curse(u, "w", "debt", { left: 3 });
 		ctx.capture("w", at(u, "e4").id); // WHITE GIVES UP ITS OWN PAWN: NOT A CAPTURE
 		assert.equal(u.players.w.curses.length, 1);
-		assert.deepEqual(clears(game("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), "w"), []);
+		assert.deepEqual(clears(onBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), "w"), []);
 	});
 });
 

@@ -10,48 +10,48 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { clearAnalyses } = require("../../utils/ai.js");
-const config = require("../../config");
 const { reviewQueue } = require("../../controllers/chess/chess.review.js");
 const testServer = require("../helpers/server.js");
-const { call, player, poke, engineWillPlay, engineWillScore, engineCalls } = testServer;
+const { call, player, poke, engineWillPlay, engineWillScore, engineCalls, dataServiceWillHandle } = testServer;
+const { until } = require("../helpers/testKit.js");
 
-const alice = player("alice");
 const saves = []; // { gameId, review } THE FAKE DATA SERVICE SAVED
-let server;
-let standIn;
+let server, alice;
 
-before(async () => {
-	server = await testServer.start();
-	standIn = globalThis.fetch;
-	globalThis.fetch = fakeReviewSaves;
+before(async () => { server = await testServer.start(); });
+after(() => server.close());
+beforeEach(() => {
+	testServer.reset();
+	alice = player("alice");
+	clearAnalyses();
+	saves.length = 0;
+	fakeReviewSaves();
 });
-after(() => { globalThis.fetch = standIn; server.close(); });
-beforeEach(() => { testServer.reset(); clearAnalyses(); saves.length = 0; });
 
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
 
+const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
 /**
- * @description The helper's fetch, with the data service's review save faked & a saved review added to the game's reads
+ * @description The data service's review save is faked & a saved review is added to the game's reads, until the next reset()
  */
-async function fakeReviewSaves(url, options = {}) {
-	if (!String(url).startsWith(config.dataServiceUrl)) { return standIn(url, options); }
-	const { pathname } = new URL(url);
-	const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
-	const saving = pathname.match(/^\/games\/([^/]+)\/review$/);
-	if (saving && options.method == "POST") {
+function fakeReviewSaves() {
+	dataServiceWillHandle(/^\/games\/([^/]+)\/review$/, (url, options, pass) => {
+		if (options.method != "POST") { return pass(); }
 		const { review } = JSON.parse(options.body);
-		saves.push({ gameId: decodeURIComponent(saving[1]), review });
+		saves.push({ gameId: decodeURIComponent(new URL(url).pathname.split("/")[2]), review });
 		return json({ status: 200, review, message: "Review saved" });
-	}
-	const reading = pathname.match(/^\/games\/([^/]+)$/);
-	const saved = reading && saves.find((save) => save.gameId == decodeURIComponent(reading[1]));
-	const res = await standIn(url, options);
-	if (!saved || (options.method && options.method != "GET")) { return res; }
-	const body = await res.json();
-	if (body.game_data) { body.game_data.review = saved.review; } // THE DATA SERVICE'S gameItem PARSES review LIKE moves
-	return json(body);
+	});
+	dataServiceWillHandle(/^\/games\/([^/]+)$/, async (url, options, pass) => {
+		const saved = saves.find((save) => save.gameId == decodeURIComponent(new URL(url).pathname.split("/")[2]));
+		const res = await pass();
+		if (!saved || (options.method && options.method != "GET")) { return res; }
+		const body = await res.json();
+		if (body.game_data) { body.game_data.review = saved.review; } // THE DATA SERVICE'S gameItem PARSES review LIKE moves
+		return json(body);
+	});
 }
 
 const newGame = async (as = alice) => (await call("POST", "/api/chess/game", { as, body: { start_color: "w" } })).game_id;
@@ -76,14 +76,13 @@ const scoreEveryPosition = (wait) => {
 	engineWillScore(51, { from: "g1", to: "f3", eval: 0.25, mate: null });
 };
 
-const queueEmpty = async () => { while (reviewQueue.size()) { await new Promise((resolve) => setTimeout(resolve, 5)); } };
+const queueEmpty = () => until(() => !reviewQueue.size(), { every: 5 });
 
 /**
  * @description An answer the engine holds back until release() is called
  */
 function heldAnswer() {
-	let release;
-	const wait = new Promise((resolve) => { release = resolve; });
+	const { promise: wait, resolve: release } = Promise.withResolvers();
 	return { wait, release };
 }
 

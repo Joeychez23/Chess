@@ -6,23 +6,11 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
+const { blockAt: block } = require("../helpers/cssRules.js");
 
-const css = fs.readFileSync(path.join(__dirname, "../../src/css/nav.css"), "utf8");
+const css = readSrc("css/nav.css");
 const menuRules = css.slice(css.indexOf("#optBtn {")); // EVERYTHING AFTER :root & THE SCROLLBARS
-
-/** The body of the first block that opens with `opener`, braces balanced */
-function block(source, opener) {
-	const start = source.indexOf(opener);
-	assert.ok(start >= 0, `${opener} is in nav.css`);
-	let depth = 0;
-	for (let i = source.indexOf("{", start); i < source.length; i++) {
-		if (source[i] == "{") { depth++; }
-		if (source[i] == "}" && --depth == 0) { return source.slice(source.indexOf("{", start) + 1, i); }
-	}
-	assert.fail(`${opener} is never closed`);
-}
 
 test("the menu's rules use no hex colours, only the palette variables", () => {
 	assert.ok(menuRules.length > 0);
@@ -40,29 +28,6 @@ test("the menu button sits top left, 6px down and 8px in", () => {
 	assert.match(css, /--menu-btn-top:\s*6px;/);
 	assert.match(css, /--menu-btn-left:\s*8px;/);
 });
-
-/** [ids, classes, elements] of one selector; :has/:not/:is count their argument, :where counts nothing */
-function specificity(selector) {
-	const score = [0, 0, 0];
-	let rest = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "");
-	rest = rest.replace(/:(?:has|not|is)\(((?:[^()]|\([^()]*\))*)\)/g, (_, inner) => {
-		specificity(inner).forEach((n, i) => { score[i] += n; });
-		return "";
-	});
-	rest = rest.replace(/\([^()]*\)/g, ""); // :nth-child(3) COUNTS AS ONE PSEUDO-CLASS
-	score[0] += (rest.match(/#[\w-]+/g) || []).length;
-	score[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/g) || []).length;
-	score[2] += (rest.match(/(?:^|[\s>+~])[a-z][\w-]*|::[\w-]+/gi) || []).length;
-	return score;
-}
-
-/** Every rule as { selector, body, at } (comments dropped, @media headers skipped) */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	return [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2], at: m.index }));
-}
-
-const beats = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 test("the site bar is fixed across the top, 56px tall under the notch, over a 1px line", () => {
 	const siteBar = block(css, ".siteBar,\nbody:has(.boardBar):not(:has(#board3D), .wants3D) .boardBar {"); // THE BOARD BAR SHARES IT IN 2D

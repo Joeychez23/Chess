@@ -1,6 +1,6 @@
 /*
  *  index.js  --  data service
- *	Chess Move Engine
+ *	Database
  *  The database: every DynamoDB read and write the data service's routes make, split by concern into the db.*.js files beside this one.
  *  Callers outside db/ import from here only
  *
@@ -43,11 +43,11 @@ module.exports = {
 	finishClosedGame: dbGames.finishClosedGame,
 	rateGame: dbGames.rateGame,
 
-	// Invites and challenge links
+	// Invites and challenge links, and moving a game between the players' lists (db.users.js)
 	acceptInvite: dbInvites.acceptInvite,
 	takeOpenSeat: dbInvites.takeOpenSeat,
 	deleteInvite: dbInvites.deleteInvite,
-	movePlayersGame: dbInvites.movePlayersGame,
+	movePlayersGame: dbUsers.movePlayersGame,
 
 	// Draw offers, takebacks and rematches
 	offerDraw: dbOffers.offerDraw,
@@ -72,10 +72,14 @@ module.exports = {
 	startSession: dbSessions.startSession,
 	endSession: dbSessions.endSession,
 
-	// A player's game lists, read for Home and for Delete my data
+	// Reviews
 	saveReview: dbReview.saveReview,
+
+	// Opening explorer cache
 	loadExplorer: dbExplorer.loadExplorer,
 	saveExplorer: dbExplorer.saveExplorer,
+
+	// A player's game lists, read for Home and for Delete my data
 	pruneOpenGames: dbPrune.pruneOpenGames,
 	pruneClosedGames: dbPrune.pruneClosedGames,
 	pruneInvites: dbPrune.pruneInvites,

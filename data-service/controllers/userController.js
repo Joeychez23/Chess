@@ -16,7 +16,7 @@ const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require(
 const { currentGame } = require("./game/index.js");
 const { refuse } = require("../utils/refuse.js");
 const { FRIEND_ACTIONS } = require("../utils/friends.js");
-const { CHAT_MODES } = require("../db/db.chat.js");
+const { CHAT_MODES } = require("../utils/chat.js");
 
 /* ---------------------------------------------------------------- */
 // Get User (GET)

@@ -17,7 +17,8 @@ export const TRAY_MS = 400; // A WHOLE SLIDE, OUT OR BACK
 const FLICKER_MS = 120; // THE DRIVE LAMPS PICK ON OR OFF THIS OFTEN
 const DIM = 0.12; // AN UNLIT LAMP: ITS COLOUR AT THIS MUCH
 const DRIVES = ["lamp-drive-1", "lamp-drive-2", "lamp-drive-3", "lamp-drive-4"];
-export const BODY_NAMES = ["tray", "lamp-power", ...DRIVES, "lamp-move", "lamp-check", "lamp-draw"]; // THE OBJECTS IN library.glb THIS FILE OWNS
+const LAMPS = ["lamp-power", ...DRIVES, "lamp-move", "lamp-check", "lamp-draw"];
+export const BODY_NAMES = ["tray", ...LAMPS]; // THE OBJECTS IN library.glb THIS FILE OWNS
 const LAMP = { power: "#58c070", fault: "#ffb648", drive: "#58c070", move: "#58c070", check: "#c8452f", draw: "#ffb648" }; // LIT, AS IN THE MOCKUP
 const TRAY = { trayEdge: "#2c2f33", trayHandle: "#9a9da0", trayDeck: "#33363a", trayKey: "#50535a", trayKeyRed: "#c8452f", trayKeyAmber: "#ffb648", trayKeySlate: "#8fb2c4" }; // BY THE glTF MATERIAL'S NAME
 
@@ -89,7 +90,7 @@ function stepTray(now) {
 export function createBody(group, requestRender) {
 	disposeBody();
 	const lamps = {};
-	BODY_NAMES.slice(1).forEach(function (name) {
+	LAMPS.forEach(function (name) {
 		const mesh = group.getObjectByName(name);
 		if (mesh && mesh.isMesh) { lamps[name] = mesh.material = new MeshBasicMaterial({ color: new Color() }); }
 	});

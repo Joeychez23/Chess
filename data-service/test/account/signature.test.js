@@ -7,23 +7,20 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signatureHeaders } = service;
+const { useService, players, call, peek, signatureHeaders } = service;
 const db = require("../../db/index.js");
+const games = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(async () => {
-	service.reset();
+useService();
+beforeEach(async () => { // AFTER useService'S RESET
 	await db.initializeGame("game1", "alice", "bob", false, { start_params: { color: "w" }, inviter_id: "alice" });
 	await db.initializeGame("game2", "alice", "bob", false, { start_params: { color: "w" }, inviter_id: "alice" });
 });
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 const MOVE = { from: "e2", to: "e4" };
 const MOVE_PATH = "/games/game1/move";
 
@@ -32,11 +29,8 @@ const MOVE_PATH = "/games/game1/move";
  * @return {[object]} response
  */
 async function refused(method, path, options, reason) {
-	const before = [peek("chess_db", "game1"), peek("chess_db", "game2")];
-	const response = await call(method, path, options);
-	assert.equal(response.http, 401, response.message);
+	const response = await games.refused([["chess_db", "game1"], ["chess_db", "game2"]], method, path, options, 401);
 	if (reason) { assert.equal(response.message, reason); }
-	assert.deepEqual([peek("chess_db", "game1"), peek("chess_db", "game2")], before, "a game changed");
 	return response;
 }
 
@@ -93,15 +87,11 @@ describe("signatures", () => {
 		assert.equal((await call("POST", MOVE_PATH, { as: alice, body: MOVE, secret: process.env.DATA_SERVICE_SECRET_OLD })).status, 200);
 	});
 
-	test("a refusal's log line has no signature, token or body", async () => {
+	test("a refusal's log line has no signature, token or body", async (t) => {
 		const lines = [];
-		const log = console.log;
-		console.log = (line) => lines.push(`${line}`);
-		try {
-			await call("POST", MOVE_PATH, { as: alice, body: { from: "e2", to: "e4" }, secret: "someone-elses-secret-0123456789abcdef" });
-		} finally {
-			console.log = log;
-		}
+		const log = t.mock.method(console, "log", (line) => lines.push(`${line}`));
+		await call("POST", MOVE_PATH, { as: alice, body: { from: "e2", to: "e4" }, secret: "someone-elses-secret-0123456789abcdef" });
+		log.mock.restore();
 		assert.deepEqual(lines, ["REFUSED POST /games/game1/move 401 Bad signature"]);
 	});
 });

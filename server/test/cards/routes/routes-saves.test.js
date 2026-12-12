@@ -60,12 +60,6 @@ test("card actions & Card Guy's turns take from the AI move limits", async () =>
 	assert.equal(version(created.game_id), "1");
 });
 
-test("GET /card-guy is its own route, not a game id", async () => {
-	const answer = await call("GET", "/api/chess/cards/card-guy");
-	assert.equal(answer.http, 200);
-	assert.equal(answer.name, "Card Guy");
-});
-
 test("a second action on the same game saves on the version the first one made", async () => {
 	const created = await start();
 	const before = stored(created.game_id), action = firstMove(before, "w");

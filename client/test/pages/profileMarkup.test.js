@@ -2,10 +2,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/profile/profile.html"), "utf8");
+const html = readSrc("js/pages/profile/profile.html");
 const tag = (id) => new RegExp(`<[^>]*\\bid="${id}"[^>]*>`).exec(html)?.[0] || "";
 const at = (id) => html.indexOf(`id="${id}"`);
 

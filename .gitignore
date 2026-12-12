@@ -12,7 +12,6 @@ audio
 *.terraform
 *.hcl
 *.backup
-workbench
 *.yml
 !.github/workflows/*.yml
 !.github/dependabot.yml
@@ -29,13 +28,11 @@ tfplan
 art
 CLAUDE.md
 docs
-!docs/board.webp
 .claude
 .superpowers
 .remember
 .cbmignore
 lichess_db_puzzle.csv
-client/.impeccable
 # Impeccable design system & tool state (local only)
 DESIGN.md
 .impeccable/

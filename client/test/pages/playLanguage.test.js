@@ -8,23 +8,21 @@
 globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const { QUICK_MESSAGES, messageText } = require("../../src/js/gameplay/chat/rules.js");
 
-const SRC = path.join(__dirname, "../../src/js");
 const game = require("../../src/js/i18n/es/game.json");
 const spanish = makeI18n({ lang: "es", words: game });
 
 test("the page starts its language before it writes text", () => {
-	const source = fs.readFileSync(path.join(SRC, "pages/play/index.js"), "utf8");
+	const source = readSrc("js/pages/play/index.js");
 	const start = source.indexOf("startLanguage()");
 	assert.notEqual(start, -1, "pages/play/index.js calls startLanguage()");
 	const firstWrite = source.search(/\.(innerText|textContent|innerHTML)\s*=/);
 	assert.ok(start < firstWrite, "startLanguage() comes before the first text the page writes");
 	assert.ok(start < source.indexOf("require(\"../../gameplay/index.js\")"), "and before the game's modules load (some set their words on load)");
-	assert.match(fs.readFileSync(path.join(SRC, "pages/play/play.html"), "utf8"), /<button[^>]*id="langBtn"[^>]*translate="no"|<button[^>]*translate="no"[^>]*id="langBtn"/);
+	assert.match(readSrc("js/pages/play/play.html"), /<button[^>]*id="langBtn"[^>]*translate="no"|<button[^>]*translate="no"[^>]*id="langBtn"/);
 });
 
 test("a quick message is shown in the reader's language and a typed one as typed", () => {
@@ -53,7 +51,7 @@ test("the result titles are Spanish and fit one line", () => {
 	assert.notEqual(spanish.t("Draw", {}, "result"), spanish.t("Offer Draw"));
 	assert.equal(spanish.t("White Forfeits"), "Abandonan blancas"); // ONE WHOLE KEY PER SIDE, AGREEING LIKE "¡Ganan blancas!"
 	assert.equal(spanish.t("Black Forfeits"), "Abandonan negras");
-	const source = fs.readFileSync(path.join(SRC, "gameplay/menu/endGame.js"), "utf8");
+	const source = readSrc("js/gameplay/menu/endGame.js");
 	assert.match(source, /t\("Black Forfeits"\) : t\("White Forfeits"\)/, "the winner's colour picks the whole title");
 	assert.ok(!("{name} Forfeits" in game), "no title is joined from a translated colour");
 });
@@ -76,7 +74,7 @@ test("the monitor's fallback words read in the reader's language", () => {
 		delete require.cache[i18nPath];
 		delete require.cache[dataPath];
 	}
-	const source = fs.readFileSync(path.join(SRC, "gameplay/monitor/index.js"), "utf8");
+	const source = readSrc("js/gameplay/monitor/index.js");
 	for (const word of ["Computer", "Opponent", "Player"]) {
 		assert.ok(!source.includes(`|| "${word}"`), `${word} is not left in English`);
 		assert.ok(source.includes(`|| t("${word}")`), `${word} goes through t`);
@@ -128,8 +126,8 @@ test("an aborted game's reason reads \"Game aborted\", in Spanish too", () => {
 });
 
 test("the result for an aborted game is \"Game aborted\" with no Draw beside it", () => {
-	const source = fs.readFileSync(path.join(SRC, "gameplay/menu/endGame.js"), "utf8");
-	const body = /export function showResult\(result\) \{([\s\S]*?)\n\}/.exec(source)[1];
+	const source = readSrc("js/gameplay/menu/endGame.js");
+	const body = functionBody(source, "showResult");
 	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
 	const resultDisplay = {};
 	const resultReason = {};

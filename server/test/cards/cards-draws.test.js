@@ -1,24 +1,24 @@
 /*
  *  cards-draws.test.js  --  chess cards engine tests
- *	The draws (Task 20e, segment A; cards-engine/hand.js): the move-card draw looks at the hand, and the rarer tiers of actives and passives come more often as the game goes on (a table of tier shares at turn 30).
+ *	The draws (cards-engine/hand.js): the move-card draw looks at the hand, and the rarer tiers of actives and passives come more often as the game goes on (a table of tier shares at turn 30).
  *
  */
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { newGame, applyAction } = require("../../../cards-engine/index.js");
-const { fromFen } = require("../../../cards-engine/board.js");
 const { makeCtx } = require("../../../cards-engine/ctx.js");
 const hand = require("../../../cards-engine/hand.js");
 const rng = require("../../../cards-engine/rng.js");
 const { register, reset, CARDS, RARITY_WEIGHTS, CLIMB_SHARES, CLIMB_END } = require("../../../cards-engine/cards/index.js");
+const { onBoard } = require("../helpers/cardsKit.js");
 
 reset(); // THE ENGINE ENTRY REGISTERS EVERY CARD: THESE TESTS DRAW FROM ONLY THE CARDS THEY REGISTER
 
 const TIERS = Object.keys(RARITY_WEIGHTS);
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const PAWN_ROOK = "4k3/8/8/8/8/8/P7/R3K3 w - - 0 1"; // ONE PAWN, ONE ROOK: EVEN ODDS ON AN EMPTY HAND
-const game = (fen, seed = 7) => { const s = newGame({ cardGuy: "b", level: 1300, seed }); s.board = fromFen(fen); return s; };
+const game = (fen, seed = 7) => onBoard(fen, seed); // THIS FILE'S GAMES DEFAULT TO SEED 7
 const card = (piece, i) => ({ id: "t" + i, key: "move", piece });
 const pct = (x) => (x * 100).toFixed(1) + "%";
 
@@ -90,7 +90,7 @@ test("the free discard: the 2 discarded cards have left the hand before the draw
 	let pawns = 0;
 	for (let i = 0; i < n; i++) {
 		s.rng = rng.seed(i);
-		const { events } = applyAction(applyAction(s, "w", { type: "discard", cards: ["t1"] }).state, "w", { type: "discard", cards: ["t2"] }); // ONE AT A TIME (TASK 20e)
+		const { events } = applyAction(applyAction(s, "w", { type: "discard", cards: ["t1"] }).state, "w", { type: "discard", cards: ["t2"] }); // ONE AT A TIME
 		if (events.find((e) => e.type === "draw" && e.card.key === "move").card.piece === "p") pawns++;
 	}
 	assert.ok(Math.abs(pawns / n - 1 / 2) < 0.05, `a Pawn back ${pct(pawns / n)}, 50% expected (25% if the discarded pair still counted)`);

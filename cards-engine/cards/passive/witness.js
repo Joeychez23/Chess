@@ -5,7 +5,7 @@
  */
 
 const { baseKey } = require("../index.js");
-const { resight } = require("../sight.js");
+const { resight, onSightEnded } = require("../sight.js");
 
 module.exports = {
 	key: "witness", kind: "passive", name: "Witness", skulls: 0, rarity: "common",
@@ -23,9 +23,6 @@ module.exports = {
 		/**
 		 * @description Its entry ended: owner's sight is rebuilt without it (a running Foresight's sight stays).
 		 */
-		"enchant-ended"(ctx, owner, ev, e) {
-			if (!e.card) resight(ctx.state, owner);
-			return false;
-		},
+		"enchant-ended": onSightEnded,
 	},
 };

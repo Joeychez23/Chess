@@ -5,18 +5,15 @@
  *
  */
 
-const { pieceById } = require("./board.js");
-const { CASTLING_LOST } = require("./movegen.js");
+const { pieceById, other } = require("./board.js");
+const { dropCastling } = require("./movegen.js");
 const statuses = require("./statuses.js");
+const { CARDS } = require("./cards/index.js");
 
 // Knight and bishop share a tier: one is no upgrade of the other
 const DUEL_TIER = { p: 0, n: 1, b: 1, r: 2 };
 // The upgrade a win gives, by the piece's tier ("nb": the player chooses knight or bishop)
 const UPGRADE_BY_TIER = ["nb", "r", "q"];
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 /**
  * @description The 13 cards of one suit, rank 2 to 14 (14 is the ace).
@@ -141,13 +138,15 @@ function result(ctx, winner) {
 	ctx.emit({ type: "duel-result", winner });
 	if (winner !== duel.player) {
 		state.duel = null;
+		// The played version's stakes (all-or-nothing.js)
+		const stakes = CARDS[duel.card] || {};
 		// The epic version loses no cards, so nothing holds its refill back either
-		if (duel.card !== "all-or-nothing-epic") {
+		if (!stakes.keepsCards) {
 			ctx.discardRandom(duel.player);
 			state.players[duel.player].refillLock = Math.max(state.players[duel.player].refillLock, 1);
 		}
 		// A target is never a king; a trigger may have taken it already
-		if (duel.card !== "all-or-nothing-legendary" && pieceById(state.board, duel.piece) >= 0) {
+		if (!stakes.keepsPiece && pieceById(state.board, duel.piece) >= 0) {
 			statuses.clear(ctx, duel.piece, "marked");
 			ctx.capture(duel.player, duel.piece);
 		}
@@ -173,10 +172,7 @@ function upgrade(ctx, pieceType) {
 		state.duel = null;
 		return true;
 	}
-	if (board.sq[square].t === "r") {
-		for (const right of CASTLING_LOST[square] || "") board.castling = board.castling.replace(right, "");
-		board.castling = board.castling || "-";
-	}
+	if (board.sq[square].t === "r") board.castling = dropCastling(board.castling, [square]);
 	board.sq[square].t = pieceType;
 	ctx.emit({ type: "promote", player: duel.player, piece: duel.piece, t: pieceType });
 	if (pieceType !== "q") return false;

@@ -7,29 +7,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, bracedBody } = require("../helpers/source.js");
 
-const SRC = path.join(__dirname, "../../src/js/pages");
-const utilsSource = fs.readFileSync(path.join(SRC, "utils/index.js"), "utf8");
-
-/**
- * @description A function's source, from its declaration to its closing brace
- * @param  {[string]} source [the file]
- * @param  {[string]} name [the function's name]
- * @return {[string]} body [what's between its outer braces]
- */
-function body(source, name) {
-	const at = source.search(new RegExp(`function ${name}\\(`));
-	if (at < 0) { throw new Error(`${name} not found`); }
-	const start = source.indexOf("{", at);
-	let depth = 0;
-	for (let i = start; i < source.length; i++) {
-		if (source[i] === "{") { depth++; }
-		if (source[i] === "}" && --depth === 0) { return source.slice(start + 1, i); }
-	}
-	throw new Error(`${name} not found`);
-}
+const utilsSource = readSrc("js/pages/utils/index.js");
 
 const START = { game_board: "start" };
 const element = (props = {}) => ({ hidden: false, innerText: "", attrs: {}, dataset: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, ...props });
@@ -60,7 +40,7 @@ async function runShowNewGame(parts, fails = false) {
 	const level = select("Ada · ≈1300 Elo");
 	const color = select("Alternate colors");
 	const drawBoardPicture = async (canvas, game) => { if (fails) { throw new Error("404"); } drawn.push({ canvas, game }); };
-	const run = new Function("box", "levelSelect", "colorSelect", "drawBoardPicture", "START_PICTURE_GAME", "t", "console", `return (async () => {${body(utilsSource, "showNewGame")}})();`);
+	const run = new Function("box", "levelSelect", "colorSelect", "drawBoardPicture", "START_PICTURE_GAME", "t", "console", `return (async () => {${bracedBody(utilsSource, "showNewGame")}})();`);
 	await run(parts.box, level, color, drawBoardPicture, START, (s) => s, { log() {} });
 	return { drawn, level, color };
 }
@@ -101,13 +81,13 @@ test("an image that doesn't load leaves the box as it was", async () => {
 });
 
 test("showing an open game puts back the canvas's label for it", () => {
-	assert.match(body(utilsSource, "showCurrentGame"), /canvas\.dataset\.gameLabel/);
-	assert.match(body(utilsSource, "showNewGame"), /dataset\.gameLabel \?\?= canvas\.getAttribute\("aria-label"\)/);
+	assert.match(bracedBody(utilsSource, "showCurrentGame"), /canvas\.dataset\.gameLabel/);
+	assert.match(bracedBody(utilsSource, "showNewGame"), /dataset\.gameLabel \?\?= canvas\.getAttribute\("aria-label"\)/);
 });
 
 test("Home & guest show it once the levels are in & no game was shown", () => {
-	const home = fs.readFileSync(path.join(SRC, "home/index.js"), "utf8");
-	assert.match(body(home, "useSettings"), /showNewGame\(soloBox, aiLevelSelect, aiColorSelect\)/);
-	const guest = fs.readFileSync(path.join(SRC, "guest/index.js"), "utf8");
+	const home = readSrc("js/pages/home/index.js");
+	assert.match(bracedBody(home, "useSettings"), /showNewGame\(soloBox, aiLevelSelect, aiColorSelect\)/);
+	const guest = readSrc("js/pages/guest/index.js");
 	assert.match(guest, /showNewGame\(soloBox, aiLevelSelect, aiColorSelect\)/);
 });

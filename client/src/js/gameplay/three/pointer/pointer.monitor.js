@@ -1,6 +1,7 @@
-// The monitor's side of 3D input: whether it is on the desk, its data,
-// the camera following its state, the glass under a pointer
-import { view, requestRender, pointer, raycaster, forward, offset } from "../index.js";
+// The monitor's side of 3D input: its data, the camera following its state, the glass under a pointer (whether it is on
+// the desk is three.mount.js monitorIdle)
+import { view, requestRender } from "../three.mount.js";
+import { aimAt } from "./pointer.ray.js";
 import { zoomTo, setCameraAt, zoomSpot, landHome, landTurn, landDealEase } from "../camera/index.js";
 import { redrawScreen } from "../monitor/screen.js";
 import { slideTray } from "../monitor/body.js";
@@ -9,20 +10,12 @@ import { uvToGrid } from "../monitor/controls.js";
 import { Vector3 } from "three";
 
 const corner = new Vector3(); // glassRect()'s scratch point
+const forward = new Vector3(); // The camera's view direction, glassHit()'s
+const toHit = new Vector3(); // glassHit()'s: from the camera to a candidate hit
 
 /* ---------------------------------------------------------------- */
 // Monitor
 /* ---------------------------------------------------------------- */
-
-// The monitor is on the desk (or there is none): the board and the camera controls are the player's
-export function monitorIdle() {
-	return !view.monitor || view.monitor.state === "idle";
-}
-
-// The data the monitor gets: setMonitor()'s, as it is
-export function monitorInput(data) {
-	return data;
-}
 
 // The monitor's show(): redraws the glass, then moves the camera for a new state. monitor.js changes state by itself
 // too (back, escape), so the camera follows its state, not this file's calls
@@ -61,13 +54,11 @@ function leaveDesk() {
 // edge in front of the glass would be a spot where nothing answers
 export function glassHit(e) {
 	if (!view.glass) { return null; }
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
+	const raycaster = aimAt(e.clientX, e.clientY);
 	view.camera.getWorldDirection(forward);
 	// The near plane clips by depth along the view, not distance along the ray
 	function depthOf(candidate) {
-		return offset.copy(candidate.point).sub(view.camera.position).dot(forward);
+		return toHit.copy(candidate.point).sub(view.camera.position).dot(forward);
 	}
 	// What the near plane clips isn't drawn, so it can't be in the way
 	const hit = raycaster.intersectObjects([view.glass, view.plane], false)

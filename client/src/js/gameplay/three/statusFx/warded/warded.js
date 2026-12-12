@@ -2,19 +2,18 @@
 // All in opts.root (piece units), so it follows the lift, the drag & the drop. Still under reduced motion; no count (the badge shows the turns left)
 // T24: LAYERED — A BRIGHT CORE SHELL (THE PIECE'S SHAPE, A HAIR BIGGER, FRESNEL RIM + A SHIMMER BAND SWEEPING UP, ON BLOOM_LAYER UNLESS opts.cheap), THE WIDE SOFT HALO & A METALLIC GOLD SHEEN OVERLAY
 // T24 JOIN: THE MOTES (wardedMotes.js), THE GAIN/LOSE FLARE (wardedFlare.js) & THE WARM LIGHT ON THE SQUARE (wardLight.js), ALL ON warded's RUNNING CLOCK t
-import { SphereGeometry, ShaderMaterial, Mesh, DataTexture, MathUtils, LinearFilter, AdditiveBlending, BackSide, Color } from "three";
-import { FOV, SMALL_FOV, SMALL_SCREEN, BLOOM_LAYER } from "../../constants.js";
+import { SphereGeometry, ShaderMaterial, Mesh, AdditiveBlending, BackSide, Color } from "three";
+import { BLOOM_LAYER } from "../../constants.js";
+import { pulse, bandY } from "./wardedLook.js";
 import * as wardedMotes from "./wardedMotes.js";
 import * as wardedFlare from "./wardedFlare.js";
 import * as wardLight from "./wardLight.js";
+import { pieceBox, pieceTop, pieceHalf } from "../fxKit.js";
 
-export const PULSE_S = 2.4; // ONE GENTLE PULSE, SECONDS
-export const RISE_S = 2.8; // A MOTE'S CLIMB FROM THE FOOT TO OVER THE TOP, SECONDS
-export const BAND_S = 3.2; // ONE SHIMMER SWEEP UP THE PIECE (WITH A GAP BEFORE THE NEXT), SECONDS
-export const MOTE_SIZE = 0.06; // PIECE UNITS ACROSS
+export { PULSE_S, RISE_S, BAND_S, MOTE_SIZE, pulse, mote, bandY } from "./wardedLook.js";
 const SHELL = [1.06, 1.03, 1.06]; // THE CORE SHELL'S SCALE: JUST OFF THE PIECE'S SURFACE, NO CRACKS AT HARD EDGES (A SCALE, NOT A PUSH ALONG NORMALS)
 
-export { FLARE_MS as FADE_MS } from "./wardedFlare.js"; // THE BODY'S FADE ONCE THE WARD BREAKS (burst): AS LONG AS THE LOSE FLARE. A RE-EXPORT, NOT A const: wardedFlare.js IMPORTS THIS FILE
+export const FADE_MS = wardedFlare.FLARE_MS; // THE BODY'S FADE ONCE THE WARD BREAKS (burst): AS LONG AS THE LOSE FLARE
 const MARGIN_MS = 100; // burst'S EXTRA: index.js FREES THE ENDING ON WALL TIME WHILE dt IS CAPPED, SO A SLOW FRAME DOESN'T CUT THE FLARE SHORT
 // ONE SOURCE FOR EVERY WARDED PIECE, SO three COMPILES ONE PROGRAM PER LAYER. EACH FRAGMENT ENDS ON THE COLOUR SPACE CHUNK (AS fire.js): A ShaderMaterial GETS NO sRGB
 // CONVERSION WITHOUT IT, SO WITH BLOOM OFF THE GOLD WOULD DRAW DARKER THAN WITH IT ON (INTO bloom.js'S LINEAR TARGET THE CHUNK IS A NO-OP & OutputPass CONVERTS ONCE). VIEW SPACE NORMAL & VIEW DIRECTION, HEIGHT AS A FRACTION OF THE PIECE
@@ -59,57 +58,6 @@ const layer = (frag, color, extra = {}) => new ShaderMaterial({
 	vertexShader: VERT, fragmentShader: frag, transparent: true, blending: AdditiveBlending, depthWrite: false, ...extra,
 	uniforms: { uGold: { value: new Color(color) }, uOpacity: { value: 1 }, uBand: { value: 0 }, uTop: { value: 1 } },
 });
-// WITH sizeAttenuation A POINT LOOKS tan(fov/2) TIMES ITS size IN WORLD UNITS (points.glsl.js), SO DIVIDE IT OUT
-const tanHalf = () => Math.tan(MathUtils.degToRad((SMALL_SCREEN.matches ? SMALL_FOV : FOV) / 2)); // THE CAMERA'S LENS: A SMALL SCREEN USES THE LONGER ONE
-
-/**
- * @description A point's size so it draws units piece units across on this mesh
- * @param  {[number]} units [piece units]
- * @param  {[Mesh]} mesh [the piece: its scale is world units per piece unit]
- * @return {[number]} PointsMaterial size
- */
-export const pointSize = (units, mesh) => (units * (mesh.scale.y || 1)) / tanHalf();
-
-/**
- * @description A soft round white dot (16x16, alpha falling off to clear at the edge), so points draw round, not square (wardedMotes.js, frozen.js & others). The caller disposes it
- * @return {[DataTexture]}
- */
-export function dotTexture() {
-	const n = 16, data = new Uint8Array(n * n * 4).fill(255);
-	for (let y = 0; y < n; y++) {
-		for (let x = 0; x < n; x++) { data[(y * n + x) * 4 + 3] = 255 * Math.max(0, 1 - Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2)) ** 0.7; }
-	}
-	const texture = new DataTexture(data, n, n);
-	texture.magFilter = texture.minFilter = LinearFilter; // SMOOTH WHEN A DOT DRAWS BIG (THE HAZE), NOT STAIR-STEPPED
-	texture.needsUpdate = true;
-	return texture;
-}
-
-/**
- * @description The pulse, 0 (at t 0) up to 1 (half a period) & back
- * @param  {[number]} t [seconds]
- * @return {[number]} 0..1
- */
-export const pulse = (t) => (1 - Math.cos((2 * Math.PI * t) / PULSE_S)) / 2;
-
-/**
- * @description Mote i of n at time t: how far up its climb (0 the foot, 1 the top) & how bright (in & out over the climb). The motes are spread evenly through the climb & loop
- * @param  {[number]} t [seconds]
- * @param  {[number]} i
- * @param  {[number]} n
- * @return {[object]} { h, a }
- */
-export function mote(t, i, n) {
-	const h = (t / RISE_S + i / n) % 1;
-	return { h, a: Math.sin(Math.PI * h) };
-}
-
-/**
- * @description The shimmer band's height at time t, as a fraction of the piece (0 the foot, 1 the top): from under the foot up past the top over BAND_S, then again
- * @param  {[number]} t [seconds]
- * @return {[number]} -0.3..1.3
- */
-export const bandY = (t) => -0.3 + 1.6 * ((t % BAND_S) / BAND_S);
 
 /**
  * @description The Warded aura on one piece (statusFx/index.js calls it)
@@ -134,9 +82,9 @@ export function create(pieceMesh, opts) {
 
 	// THE PIECE'S SIZE (A NEW MESH COMES WITH update(0))
 	function fit() {
-		const box = opts.mesh.geometry && opts.mesh.geometry.boundingBox;
-		top = box ? box.max.y : 1;
-		half = box ? (box.max.x - box.min.x) / 2 : 0.35;
+		const box = pieceBox(opts.mesh);
+		top = pieceTop(box);
+		half = pieceHalf(box);
 		aura.scale.set(half * 1.35, top * 0.62, half * 1.35);
 		aura.position.y = top / 2;
 		shell.geometry = sheen.geometry = opts.mesh.geometry;

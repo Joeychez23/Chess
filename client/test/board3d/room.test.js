@@ -1,10 +1,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
 // room.js IMPORTS three & clock.js (WHICH NEEDS window), SO THE TEST READS ITS SOURCE
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/three/room/room.js"), "utf8");
+const source = readSrc("js/gameplay/three/room/room.js");
 const list = /export const OWN_MATERIALS = \[([^\]]*)\]/.exec(source);
 const OWN_MATERIALS = list ? (list[1].match(/"[^"]+"/g) || []).map((q) => q.slice(1, -1)) : [];
 

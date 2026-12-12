@@ -3,6 +3,101 @@
    PHONE ORDER IS THE DOM ORDER: WAITING ON YOU, FRIENDS, CHALLENGE. FROM 1100px THE ROSTER TAKES THE MAIN COLUMN, THE OTHER TWO THE RAIL */
 /* ---------------------------------------------------------------- */
 
+.playerResults { /* PLAY A FRIEND: THE USERNAMES FOUND AS YOU TYPE */
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+}
+
+#playerSearchNote:empty {
+	min-height: 0; /* STAYS IN THE PAGE: SCREEN READERS ONLY READ OUT A MESSAGE AREA THAT'S ALREADY THERE */
+}
+
+/* PLAY A FRIEND: USERNAME, COLOR & CLOCK IN A ROW; THE RARE SETTINGS BEHIND "MORE SETTINGS" */
+.friendForm {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+
+@media (min-width: 700px) {
+	.friendForm {
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+.friendForm input,
+.friendForm select {
+	width: 100%;
+}
+
+.friendForm .playerResults .btn {
+	width: auto;
+	text-transform: none; /* A USERNAME'S CAPITALS ARE THE PLAYER'S */
+}
+
+#multiNote:empty {
+	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS, LIKE #playerSearchNote */
+}
+
+.friendForm .playerResults,
+.friendForm .note,
+.moreSettings {
+	grid-column: 1 / -1;
+}
+
+.moreSettings summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	font-size: 14.5px;
+	font-weight: 600;
+	color: inherit;
+	cursor: pointer;
+	list-style: none;
+}
+
+.moreSettings summary::-webkit-details-marker {
+	display: none;
+}
+
+.moreSettings summary::after { /* A CHEVRON: DOWN CLOSED, UP OPEN */
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--gold);
+	border-bottom: 2px solid var(--gold);
+	transform: translateY(-2px) rotate(45deg);
+}
+
+.moreSettings[open] summary::after {
+	transform: translateY(2px) rotate(225deg);
+}
+
+.moreSettings .moreGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 8px;
+	padding-top: 4px;
+}
+
+.dot { /* friends.js: THE HEAD'S ONLINE COUNT & EACH ROW. ONLINE: A GOLD DOT; OFFLINE: AN EMPTY RING */
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background-color: var(--gold);
+	vertical-align: 1px;
+}
+
+.dot.off {
+	background-color: transparent;
+	border: 1px solid var(--muted);
+}
+
 .friendsGrid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -21,7 +116,7 @@
 		gap: 16px;
 	}
 	#roster { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
-	#challenge .friendForm { grid-template-columns: minmax(0, 1fr); } /* THE RAIL IS NARROW: ONE FIELD PER ROW (homeLayout.css PUTS THREE IN A ROW FROM 700px) */
+	#challenge .friendForm { grid-template-columns: minmax(0, 1fr); } /* THE RAIL IS NARROW: ONE FIELD PER ROW (THE FORM'S OWN RULE ABOVE PUTS THREE IN A ROW FROM 700px) */
 	#waiting { grid-column: 2; grid-row: 1; }
 	#challenge { grid-column: 2; grid-row: 2; align-self: start; }
 	.friendsGrid:not(:has(#waiting:not([hidden]))) #challenge { grid-row: 1 / span 2; } /* NOTHING WAITING: NO EMPTY ROW ABOVE IT */
@@ -45,7 +140,7 @@
 
 body:has(#waiting[hidden]) #menuButtonList li:has(> a[href="#waiting"]) { display: none; } /* THE MENU DOESN'T LINK TO A HIDDEN BOX */
 
-#challenge .boardPicture { max-width: 320px; } /* AS homeLayout.css CAPS #friendBox: THE CANVAS IS width: 100%, UNCAPPED IT FILLS THE BOX BELOW 1100px */
+#challenge .boardPicture { max-width: 320px; } /* AS homeLayout.css CAPS PLAY THE AI'S: THE CANVAS IS width: 100%, UNCAPPED IT FILLS THE BOX BELOW 1100px */
 
 #waiting .inviteList,
 .rosterFoot .inviteList { padding-top: 10px; }

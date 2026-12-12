@@ -1,16 +1,15 @@
 /* ---- Chess Cards table: both hands, the card duel dealt from the room's baked green deck and each player's three places (the
 active spot, the passive pile, the discard pile: tableLayout.js), every card a clone of the room's card at the promotion cards'
-size and look (promotionCards.js) ---- */
+size and look (cardKit.js) ---- */
 
-import { MeshBasicMaterial, MeshStandardMaterial, Mesh, Ray, Matrix4 } from "three";
-import { CARD_SIZE } from "../cardLayout.js";
-import { findParts, frameGeometry, CARD_BACK, FOCUS, FRAME_GAP, FRAME_WIDTH } from "./promotionCards.js";
+import { MeshBasicMaterial, Mesh, Ray, Matrix4 } from "three";
+import { findParts, focusFrame, CARD_BACK, GREEN_BACK } from "./cardKit.js";
 import { DESK_Y } from "../constants.js";
 import { spotHit } from "./tableLayout.js";
 import { DECK_BOXES, LANDINGS, pilesPart } from "./cardTable.piles.js";
 import { handPart } from "./cardTable.hand.js";
-import { GREEN_BACK, DUEL_OUT, DUEL_WAYPOINT, duelPath, duelPart } from "./cardTable.duel.js";
-import { BRASS_MATERIAL, PLAQUE_FOCUS, deskInView, buttonsPart } from "./cardTable.buttons.js";
+import { DUEL_OUT, DUEL_WAYPOINT, duelPath, duelPart } from "./cardTable.duel.js";
+import { deskInView, buttonsPart } from "./cardTable.buttons.js";
 
 export { DUEL_OUT, DUEL_WAYPOINT, duelPath, deskInView };
 
@@ -35,11 +34,7 @@ export function createCardTable({
 	if (!findParts(template)) { return null; }
 	const backMaterial = new MeshBasicMaterial({ color: CARD_BACK });
 	const greenMaterial = new MeshBasicMaterial({ color: GREEN_BACK });
-	const frameMaterial = new MeshBasicMaterial({
-		color: FOCUS.color, opacity: FOCUS.opacity, transparent: FOCUS.opacity < 1, depthWrite: false
-	});
-	const frame = new Mesh(frameGeometry(CARD_SIZE.w + FRAME_GAP * 2, CARD_SIZE.h + FRAME_GAP * 2, FRAME_WIDTH), frameMaterial);
-	frame.visible = false;
+	const { mesh: frame, material: frameMaterial } = focusFrame();
 	room.add(frame);
 	// A gold frame round each place the dragged card can be let go on (an empty place draws nothing else)
 	const lands = Object.entries(LANDINGS).map(function ([place, p]) {
@@ -53,18 +48,6 @@ export function createCardTable({
 	// covers' ray in the room's space, where the decks are
 	const roomRay = new Ray();
 	const roomInverse = new Matrix4();
-	/* ---- The opened pile: its cards in a column on the desk (tableLayout.js), the camera framing it. Nothing is drawn over the
-	screen: a hidden live region reads the cards out for a screen reader ---- */
-	const reader = document.createElement("p");
-	reader.className = "cardPileText";
-	reader.setAttribute("role", "status");
-	document.body.append(reader);
-	/* ---- The brass plaque buttons (table UI doc, "3D buttons on the table"): bevelled bars of the red deck's brass lit by the room,
-	engraved capitals on each plaque's top, brighter when hovered, a white-gold frame round the keyboard's (tableLayout.js
-	buttonLayout) ---- */
-	// The bevel and sides, shared
-	const plaqueBrass = new MeshStandardMaterial(BRASS_MATERIAL);
-	const plaqueFocus = new MeshBasicMaterial({ color: PLAQUE_FOCUS.color });
 	// What more than one part reads or writes (cardTable.hand.js, .piles.js, .duel.js, .buttons.js), one per table; the parts' own
 	// functions are added to it below
 	const table = {
@@ -92,18 +75,9 @@ export function createCardTable({
 		zoomId: null,
 		// What the camera was last told to frame
 		boxKey: "null",
-		reader, plaqueBrass, plaqueFocus,
-		// In order: { id, mesh, top (its top's material), texture, ring (the focus frame, a child of mesh), token }
+		// The plaque buttons up (cardTable.buttons.js), in order: { id, mesh, top (its top's material), texture, ring (the focus frame,
+		// a child of mesh), token }
 		buttons: [],
-		buttonsKey: "[]",
-		// The last showButtons' list, anchor, cards under and view (a repeat lays nothing out)
-		buttonsAsked: null,
-		// The view the prompt withinFor (its list and anchor) came up in: kept until another prompt or relayButtons, so the plaques
-		// don't chase the camera
-		buttonsWithin: null,
-		withinFor: null,
-		// The last showButtons' arguments
-		buttonsArgs: null,
 	};
 	Object.assign(table, handPart(table), pilesPart(table), duelPart(table), buttonsPart(table));
 
@@ -178,13 +152,9 @@ export function createCardTable({
 		 * room's to free
 		 */
 		dispose() {
-			table.freeButtons();
-			table.buttonsKey = "[]";
-			table.buttonsAsked = table.withinFor = table.buttonsWithin = table.buttonsArgs = null;
-			plaqueBrass.dispose();
-			plaqueFocus.dispose();
+			table.disposeButtons();
 			if (table.openPile || table.zoomId) { frameBox(null); }
-			reader.remove();
+			table.disposePiles();
 			table.lifted = null;
 			table.showPreview();
 			for (const c of [...table.cards.values(), ...table.duelCards.values(), ...table.leaving]) {

@@ -180,30 +180,6 @@ const UNSUBSCRIBE_LIMITS = {
 	unsubscribeIp: { burst: 60, refillMs: 1000 },
 };
 
-// Every limit above, for the sweep
-const ALL_LIMITS = [
-	NEW_GAME_LIMITS,
-	LOGIN_LIMITS,
-	SIGNUP_LIMITS,
-	FORGOT_LIMITS,
-	AI_MOVE_LIMITS,
-	BOT_MOVE_LIMITS,
-	ANALYSIS_LIMITS,
-	EXPLORER_LIMITS,
-	PUZZLE_LIMITS,
-	CLIENT_ERROR_LIMITS,
-	SEARCH_LIMITS,
-	PROFILE_LIMITS,
-	FRIEND_LIMITS,
-	ACCOUNT_DELETE_LIMITS,
-	STATUS_DISPLAY_LIMITS,
-	SETTINGS_LIMITS,
-	REPORT_LIMITS,
-	PUSH_LIMITS,
-	PUSH_CHECK_LIMITS,
-	UNSUBSCRIBE_LIMITS,
-];
-
 // Buckets kept per limit; full ones are dropped first
 const MAX_KEYS = 100000;
 
@@ -213,8 +189,9 @@ const LOG_EVERY = 60 * 1000;
 // How often the sweep runs, to keep memory small
 const SWEEP_EVERY = 10 * 60 * 1000;
 
-// Limit name -> key -> { tokens, at (ms), loggedAt (ms) }
-let buckets = {};
+// Limit group (e.g. LOGIN_LIMITS) -> limit name -> key -> { tokens, at (ms), loggedAt (ms) }. A group is added the first time it's used, so a
+// name only has to be unique in its group, and limiters given the same group share its counts (limitCardActions)
+let buckets = new Map();
 
 /* ---------------------------------------------------------------- */
 // Limiter
@@ -387,19 +364,31 @@ const limitReports = limiter(REPORT_LIMITS, "Report", "reports", (req) => ({
 	reportSession: `user:${req.user.user_id}`,
 }));
 
+// POST /api/notify/push & /api/notify/push/remove. After requireAuth
+const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
+	pushSession: `user:${req.user.user_id}`,
+}));
+
+// POST /api/notify/push/check. After requireAuth
+const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
+	pushCheckSession: `user:${req.user.user_id}`,
+}));
+
+// POST /api/notify/unsubscribe & POST /unsubscribe (an email's one-click), signed out
+const limitUnsubscribe = limiter(UNSUBSCRIBE_LIMITS, "Unsubscribe", "unsubscribe requests", (req) => ({
+	unsubscribeIp: ipKey(req.ip),
+}));
+
 /* ---------------------------------------------------------------- */
 // Take Tokens
 /* ---------------------------------------------------------------- */
 /**
  * @description Takes one token from each key's bucket, or none if any of them is empty (so a refused request costs
  * nothing)
- * @param  {[object]} keys [bucket keys by limit name: { session (optional), ip, site }, { loginIp, loginEmail },
- * { signupIp, signupEmail }, { forgotIp, forgotEmail }, { aiMoveSession (optional), aiMoveIp },
- * { analysisSession (optional), analysisIp }, { searchSession, searchIp, searchSite } or { friendSession, friendIp }]
+ * @param  {[object]} keys [bucket keys by the group's limit names, e.g. { session (optional), ip, site } for NEW_GAME_LIMITS; a name
+ * without a key isn't checked]
  * @param  {[number]} now [epoch ms]
- * @param  {[object]} limits [NEW_GAME_LIMITS (new games, the default), LOGIN_LIMITS, SIGNUP_LIMITS, FORGOT_LIMITS,
- * AI_MOVE_LIMITS, ANALYSIS_LIMITS, CLIENT_ERROR_LIMITS, SEARCH_LIMITS, PROFILE_LIMITS, FRIEND_LIMITS, ACCOUNT_DELETE_LIMITS,
- * STATUS_DISPLAY_LIMITS, SETTINGS_LIMITS or REPORT_LIMITS]
+ * @param  {[object]} limits [any limit group above, NEW_GAME_LIMITS when left out]
  * @return {[object]} result [{ ok: true } | { ok: false, limit (the empty one), retryMs (until it has a token),
  * log (first refusal this minute) }]
  */
@@ -436,7 +425,8 @@ function takeTokens(keys, now, limits = NEW_GAME_LIMITS) {
  */
 function refill(limit, key, now, limits) {
 	const { burst, refillMs } = limits[limit];
-	const map = buckets[limit] ||= new Map();
+	if (!buckets.has(limits)) { buckets.set(limits, {}); }
+	const map = buckets.get(limits)[limit] ||= new Map();
 	let bucket = map.get(key);
 	if (!bucket) {
 		if (map.size >= MAX_KEYS) {
@@ -456,12 +446,8 @@ function refill(limit, key, now, limits) {
  * @param  {[number]} now [epoch ms]
  */
 function sweep(now) {
-	for (const limits of ALL_LIMITS) {
-		for (const limit of Object.keys(limits)) {
-			const map = buckets[limit];
-			if (!map) {
-				continue;
-			}
+	for (const [limits, maps] of buckets) {
+		for (const [limit, map] of Object.entries(maps)) {
 			for (const [key, bucket] of map) {
 				if (bucket.tokens + (now - bucket.at) / limits[limit].refillMs >= limits[limit].burst) {
 					map.delete(key);
@@ -481,27 +467,12 @@ function sweep(now) {
 // unref: the timer doesn't keep the process (or the tests) running
 setInterval(() => sweep(Date.now()), SWEEP_EVERY).unref();
 
-// POST /api/notify/push & /api/notify/push/remove. After requireAuth
-const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
-	pushSession: `user:${req.user.user_id}`,
-}));
-
-// POST /api/notify/push/check. After requireAuth
-const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
-	pushCheckSession: `user:${req.user.user_id}`,
-}));
-
-// POST /api/notify/unsubscribe & POST /unsubscribe (an email's one-click), signed out
-const limitUnsubscribe = limiter(UNSUBSCRIBE_LIMITS, "Unsubscribe", "unsubscribe requests", (req) => ({
-	unsubscribeIp: ipKey(req.ip),
-}));
-
 /* ---------------------------------------------------------------- */
 // IP Key
 /* ---------------------------------------------------------------- */
 /**
  * @description The bucket key for an address. One IPv6 connection usually gets a whole /64, so those share a bucket
- * @param  {[string]} ip [req.ip, nginx's X-Forwarded-For (index.js trusts the proxy on loopback)]
+ * @param  {[string]} ip [req.ip, nginx's X-Forwarded-For (app.js trusts the proxy on loopback)]
  * @return {[string]} key
  */
 function ipKey(ip) {
@@ -527,7 +498,7 @@ function ipKey(ip) {
  * @description Empties every bucket (between tests)
  */
 function resetLimits() {
-	buckets = {};
+	buckets = new Map();
 }
 
 

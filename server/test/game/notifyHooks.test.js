@@ -13,6 +13,8 @@ const testServer = require("../helpers/server.js");
 const notifications = require("../../utils/notify/index.js");
 const { lastSeen, isOnline } = require("../../socket.js");
 const { call, player, named, listen } = testServer;
+const { move } = require("../helpers/games.js");
+const { sleep, until } = require("../helpers/testKit.js");
 
 let server, calls;
 before(async () => { server = await testServer.start(); });
@@ -24,13 +26,11 @@ beforeEach(() => {
 });
 afterEach(() => mock.restoreAll());
 
-const alice = player("alice");
-let bob;
-beforeEach(() => { bob = player("bob"); });
+let alice, bob;
+beforeEach(() => { alice = player("alice"); bob = player("bob"); }); // reset() FORGETS WHO CAN BE FOUND BY EMAIL
 
 const invite = async (body = {}) => call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", ...body } });
 const accept = (gameId) => call("POST", `/api/chess/game/${gameId}/accept`, { as: bob, body: {} });
-const move = (gameId, as, ...squares) => call("PUT", `/api/chess/game/${gameId}`, { as, body: { move: squares } });
 
 describe("notification hooks", () => {
 	test("a saved invite notifies the invited player", async () => {
@@ -139,7 +139,7 @@ describe("notification hooks", () => {
 	test("a last-seen mark older than a turn email's wait is dropped when another socket opens", async () => {
 		const tab = await listen(bob);
 		tab.disconnect();
-		for (let i = 0; i < 50 && isOnline("bob"); i++) { await new Promise((resolve) => setTimeout(resolve, 10)); }
+		await until(() => !isOnline("bob"), { every: 10, max: 50 });
 		assert.ok(lastSeen("bob") > 0);
 		mock.timers.enable({ apis: ["Date"], now: Date.now() + notifications.TURN_EMAIL_DELAY + 1000 });
 		try {
@@ -157,9 +157,9 @@ describe("notification hooks", () => {
 		const tab = await listen(bob);
 		const opened = lastSeen("bob");
 		assert.ok(opened >= before);
-		await new Promise((resolve) => setTimeout(resolve, 5));
+		await sleep(5);
 		tab.disconnect();
-		for (let i = 0; i < 50 && lastSeen("bob") == opened; i++) { await new Promise((resolve) => setTimeout(resolve, 10)); }
+		await until(() => lastSeen("bob") != opened, { every: 10, max: 50 });
 		assert.ok(lastSeen("bob") > opened);
 		assert.equal(lastSeen("nobody"), 0);
 	});

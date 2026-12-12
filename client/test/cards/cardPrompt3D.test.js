@@ -1,4 +1,4 @@
-// Task 23 S4: the prompts the 3D view shows as brass plaques (ruling T23-4). flow.js loads only in the browser (the DOM, the renderer), so its pure parts are tested here:
+// the prompts the 3D view shows as brass plaques. flow.js loads only in the browser (the DOM, the renderer), so its pure parts are tested here:
 // which prompts become plaques & where (select.js plaquePrompt, tableLayout.js plaqueAnchor), the one button list both the 2D prompt & the plaques are built from (select.js promptButtons,
 // so a plaque, which presses its 2D button, sends what that button sends), & the keys' rules the plaques keep (select.js promptFocus, keyPlan). The wiring is a browser check
 const { test } = require("node:test");
@@ -105,8 +105,8 @@ test("a mixed move & discard prompt & a discard with no lifted card keep the 2D 
 });
 
 // THE WIRING flow.js, pointer/index.js, three/index.js & renderer/index.js CAN'T LOAD IN node FOR (THE DOM, three): READ FROM THEIR SOURCE, AS statusFx.test.js DOES
-const fs = require("node:fs"), path = require("node:path");
-const src = (f) => fs.readFileSync(path.join(__dirname, "../../src/js/gameplay", f), "utf8");
+const { readSrc } = require("../helpers/source.js");
+const src = (f) => readSrc(`js/gameplay/${f}`);
 const body = (f, head) => { const s = src(f), i = s.indexOf(head); assert.ok(i >= 0, `${head} in ${f}`); return s.slice(i, s.indexOf("\n}", i) + 2); };
 
 test("every showPrompt call lays its plaques (or none) & sets the hiding flag from whether they're up, before the unchanged prompt returns; hidden, the flag clears", () => {
@@ -116,14 +116,14 @@ test("every showPrompt call lays its plaques (or none) & sets the hiding flag fr
 	assert.match(fn, /const plaques = showTableButtons3D\([^;]*\) && Boolean\(at\);/, "always called ([] takes them away), flagged only when this prompt has plaques & the table took them");
 	assert.ok(fn.indexOf("promptBox.hidden = true") > flag, "a hidden prompt's flag is already cleared (no plaques: at is null)");
 	assert.equal((fn.match(/showTableButtons3D\(/g) || []).length, 1, "one place lays them, [] when the prompt has none");
-	assert.match(fn, /showTableButtons3D\(at \? list\.map\(\(\{ id, label \}\) => \(\{ id, label \}\)\) : \[\], at && plaqueAnchor\(at, cards\.view, game\.viewColor === "b"\)\)/, "[] takes them away; the side is read on every call (review I2)");
+	assert.match(fn, /showTableButtons3D\(at \? list\.map\(\(\{ id, label \}\) => \(\{ id, label \}\)\) : \[\], at && plaqueAnchor\(at, cards\.view, game\.viewColor === "b"\)\)/, "[] takes them away; the side is read on every call");
 	const pick = body("cards/flow.js", "onTablePick((hit) => {");
 	assert.match(pick, /if \(hit\.kind === "table"\) \{ refreshTable\(\); return; \}/, "the table came up, a new board went up or the room turned: the prompt is laid again");
 	assert.match(pick, /if \(hit\.kind === "button"\) \{ promptBox\?\.querySelector\(`\[data-plaque="\$\{hit\.id\}"\]`\)\?\.click\(\); return; \}/, "a plaque presses its own 2D button");
 });
 
 test("the table coming up (a room loaded after a view switch, a rebuild, or mid-prompt) & a new 3D board tell flow.js", () => {
-	const set = body("three/three.mount.js", "export function setCardTable(state, legal, opts = {}) {");
+	const set = body("three/three.table.js", "export function setCardTable(state, legal, opts = {}) {");
 	assert.ok(set.indexOf('if (made && view.table) { view.cardOptions.onTable({ kind: "table" }); }') > set.indexOf("view.table.set(state, opts)"), "once it's set: the prompt's plaques lie by its cards");
 	const show = body("renderer/renderer.lifecycle.js", "async function show3D() {");
 	assert.ok(show.indexOf("tableUp();") > show.indexOf("applyTable3D();"), "a new board (its room still loading): the prompt shows its 2D buttons until the table is up");
@@ -131,12 +131,12 @@ test("the table coming up (a room loaded after a view switch, a rebuild, or mid-
 });
 
 test("showTableButtons says whether plaques are up (none when blocked in the view), & a resize that brings them back or takes them away tells flow.js", () => {
-	assert.match(body("three/index.js", "export function showTableButtons(list, anchor) {"), /const up = view\.table\.showButtons\(list, anchor\);[\s\S]*return up;/, "flow.js's data-plaques follows the table's answer");
-	const resize = body("three/index.js", "export function relayPlaques() {");
+	assert.match(body("three/three.table.js", "export function showTableButtons(list, anchor) {"), /const up = view\.table\.showButtons\(list, anchor\);[\s\S]*return up;/, "flow.js's data-plaques follows the table's answer");
+	const resize = body("three/three.table.js", "export function relayPlaques() {");
 	assert.match(resize, /const up = view\.table\.buttonCount\(\) > 0;/);
 	assert.match(resize, /if \(view\.table\.relayButtons\(\) !== up\) \{ view\.cardOptions\.onTable\(\{ kind: "table" \}\); \}/, "flow.js lays the prompt again: its flag follows");
-	assert.match(src("three/three.mount.js"), /new ResizeObserver\(resize\);/, "a resize reaches relayPlaques only through camera.js resize, once the camera has settled (review N1)");
-	assert.match(src("three/three.mount.js"), /inView: \(\) => deskInView\(view\.camera, view\.room\), camera: view\.camera \}\);/, "the table checks its plaques on screen through the live camera (ruling T23-28)");
+	assert.match(src("three/three.mount.js"), /new ResizeObserver\(resize\);/, "a resize reaches relayPlaques only through camera.js resize, once the camera has settled");
+	assert.match(src("three/three.table.js"), /inView: \(\) => deskInView\(view\.camera, view\.room\), camera: view\.camera \}\);/, "the table checks its plaques on screen through the live camera");
 });
 
 test("Flip Board turns the room, so a prompt's plaques by a square are laid again on the side the player now looks from", () => {
@@ -156,7 +156,7 @@ test("a tap or click on a plaque presses it through a zoom or an open pile in on
 });
 
 test("a new prompt's plaque under a still mouse lights; a plaque is never grabbed; the keys' focus is the plaque's", () => {
-	assert.ok(body("three/index.js", "export function showTableButtons(list, anchor) {").indexOf("rehoverPlaque();") > 0, "after showButtons, which unlights another list (ruling T23-20)");
+	assert.ok(body("three/three.table.js", "export function showTableButtons(list, anchor) {").indexOf("rehoverPlaque();") > 0, "after showButtons, which unlights another list");
 	const re = body("three/pointer/index.js", "export function rehoverPlaque() {");
 	assert.match(re, /plaqueLit = undefined;/, "the cache forgets what it lit: the table may have unlit it");
 	assert.match(re, /tableAt\(\{ clientX: view\.pointerAt\.x, clientY: view\.pointerAt\.y \}\)/, "the plaque under the still mouse");
@@ -166,7 +166,7 @@ test("a new prompt's plaque under a still mouse lights; a plaque is never grabbe
 	assert.match(fn, /b\.dataset\.plaque = id;/);
 });
 
-// RE-REVIEW 1 N1: PLAQUES LAID ON A NEW TABLE UNDER A 2D BUTTON THAT KEPT THE KEYBOARD'S FOCUS SHOW ITS RING (flow.js CAN'T LOAD IN NODE: A TRIPWIRE ON ITS SOURCE)
+// PLAQUES LAID ON A NEW TABLE UNDER A 2D BUTTON THAT KEPT THE KEYBOARD'S FOCUS SHOW ITS RING (flow.js CAN'T LOAD IN NODE: A TRIPWIRE ON ITS SOURCE)
 test("showPrompt rings the plaque of the focused 2D button whenever its plaques are up", () => {
 	const flow = src("cards/cards.prompts.js"), lay = flow.indexOf("toggleAttribute(\"data-plaques\"");
 	const ring = flow.indexOf("promptBox.contains(document.activeElement)) { focusTableButton3D(");

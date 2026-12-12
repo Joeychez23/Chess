@@ -9,7 +9,8 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, named, engineWillPlay, peek } = testServer;
+const { call, player, engineWillPlay, peek } = testServer;
+const { friendGame, finishedFriendGame } = require("../helpers/games.js");
 const { expectedScore, newRating, isRated, PROVISIONAL_GAMES } = require("../../utils/rating.js");
 
 let server;
@@ -18,7 +19,7 @@ after(() => server.close());
 beforeEach(() => testServer.reset());
 
 const rating = (userId) => { const item = peek("user_db", userId); return item?.rating ? { rating: Number(item.rating.N), rated_games: Number(item.rated_games.N) } : null; };
-const friendGame = (moves, startParams) => ({
+const friendGameItem = (moves, startParams) => ({
 	white_player_id: { S: "alice" },
 	black_player_id: { S: "bob" },
 	moves: { S: moves },
@@ -30,16 +31,9 @@ const friendGame = (moves, startParams) => ({
  * @return {[string]} gameId
  */
 async function friendGameBobForfeits(moves, startFen) {
-	const alice = player("alice");
-	const bob = player("bob");
-	const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", start_fen: startFen } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-	for (let i = 0; i < moves.length; i++) {
-		const moved = await call("PUT", `/api/chess/game/${invite.game_id}`, { as: i % 2 == 0 ? alice : bob, body: { move: moves[i] } });
-		assert.equal(moved.status, 200);
-	}
-	assert.equal((await call("POST", `/api/chess/game/${invite.game_id}/forfeit`, { as: bob })).state, "CLOSED");
-	return { gameId: invite.game_id, alice, bob };
+	const { gameId, white: alice, black: bob, forfeit } = await finishedFriendGame({ moves, invite: { start_fen: startFen } });
+	assert.equal(forfeit.state, "CLOSED");
+	return { gameId, alice, bob };
 }
 
 /* ---------------------------------------------------------------- */
@@ -76,12 +70,12 @@ describe("Elo", () => {
 
 describe("which games are rated", () => {
 	test("friend games from the standard position, once both sides moved", () => {
-		assert.equal(isRated(friendGame(["e4", "e5"])), true);
-		assert.equal(isRated(friendGame(["e4"])), false); // BLACK NEVER MOVED
-		assert.equal(isRated(friendGame([])), false);
-		assert.equal(isRated(friendGame(["Ra2", "Kd8"], { color: "w", fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1" })), false); // A SET POSITION
-		assert.equal(isRated({ ...friendGame(["e4", "e5"]), black_player_id: { S: "CHESS_AI" } }), false);
-		const old = friendGame(["e4", "e5"]);
+		assert.equal(isRated(friendGameItem(["e4", "e5"])), true);
+		assert.equal(isRated(friendGameItem(["e4"])), false); // BLACK NEVER MOVED
+		assert.equal(isRated(friendGameItem([])), false);
+		assert.equal(isRated(friendGameItem(["Ra2", "Kd8"], { color: "w", fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1" })), false); // A SET POSITION
+		assert.equal(isRated({ ...friendGameItem(["e4", "e5"]), black_player_id: { S: "CHESS_AI" } }), false);
+		const old = friendGameItem(["e4", "e5"]);
 		delete old.start_params; // GAMES FROM BEFORE start_params STARTED FROM THE STANDARD POSITION
 		assert.equal(isRated(old), true);
 	});
@@ -120,11 +114,8 @@ describe("a rated friend game", () => {
 	});
 
 	test("a game still going shows the ratings so far, with no change yet", async () => {
-		const alice = player("alice");
-		const bob = player("bob");
-		const invite = await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } });
-		await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: bob, body: {} });
-		const ratings = await call("GET", `/api/chess/game/${invite.game_id}/ratings`, { as: bob });
+		const { gameId, black: bob } = await friendGame();
+		const ratings = await call("GET", `/api/chess/game/${gameId}/ratings`, { as: bob });
 		assert.deepEqual([ratings.player_rating.rating, ratings.opponent_rating.rating, ratings.rating_change], [1500, 1500, null]);
 	});
 });

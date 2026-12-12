@@ -30,11 +30,12 @@
 - **DynamoDB** (`modules/dynamodb`, us-west-2, next to the instance; moved from
   us-east-1, see [Moving the tables](#moving-the-tables-to-us-west-2)): `chess_db` (key `game_id`,
   TTL on `expireAt`: open games and guests' finished games are deleted 25 days
-  after the last move, signed-in players' finished games are kept) and `user_db` (key
-  `user_id`). Both are on-demand (`PAY_PER_REQUEST`, #361), so there's no fixed read or
+  after the last move, signed-in players' finished games are kept), `user_db` (key
+  `user_id`), `report_db` (chat and player reports, TTL 90 days) and `puzzle_db`
+  ([Puzzle table](#puzzle-table)). All four are on-demand (`PAY_PER_REQUEST`, #361), so there's no fixed read or
   write budget to run out of, but nothing caps the bill: the rate limits in
   `server/middleware/rateLimit.js` and the [spend budget](#monitoring) stand in for that.
-  Both have point-in-time recovery on, so either can be put back
+  All four have point-in-time recovery on, so any of them can be put back
   the way it was at any second in the last 35 days
   ([Restoring a table](#restoring-a-table)).
 - **Monitoring** (`modules/monitoring`, us-west-2 and us-east-1): the uptime check,
@@ -43,11 +44,12 @@
   data service runs on (#245), in its own subnet next to `Chess-Stockfish`
   (`usw2-az2`, `us-west-2a` in this account), with no public IP and no route
   to the internet. A free DynamoDB gateway endpoint on its route table is its
-  only way out, limited to the two tables. Its security group lets in only
+  only way out, limited to the four tables. Its security group lets in only
   `Chess-Stockfish`'s group, on 8090 and SSH. Its role, `EC2_Chess_DataService`,
   is the only one allowed to use the tables: `GetItem`, `PutItem`, `UpdateItem`,
-  `BatchGetItem` and `DeleteItem` on the two tables, and `Query` on the
-  `username-search` index (#120), only through that endpoint
+  `BatchGetItem` and `DeleteItem` on the four tables, `Query` on the
+  `username-search` (#120), `rating-board`, `live-games` and `due-games` indexes
+  and on `puzzle_db`, and `Scan` on `report_db`, only through that endpoint
   (`aws:SourceVpce`), so its keys don't work anywhere else. Usernames are saved
   with `TransactWriteItems`, which has no IAM action of its own: each write in it
   is checked as the `PutItem`, `UpdateItem` or `DeleteItem` it is

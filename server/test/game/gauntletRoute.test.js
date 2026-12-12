@@ -6,9 +6,9 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, beforeEach, afterEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const dataClient = require("../../dataClient.js");
+const { callHandler, stubDataClient } = require("../helpers/handler.js");
 const { publicPuzzle } = require("../../utils/puzzle.js");
 const gauntlet = require("../../controllers/chess/chess.gauntlet.js");
 
@@ -21,52 +21,23 @@ const CARD = { id: "1765000000000-0a1b2c3d", min: 1600, max: 1800, theme: null, 
 const { id: _id, ...SHOWN } = publicPuzzle(PUZZLE); // THE GAUNTLET NEVER SENDS THE PUZZLE ID
 const HIDDEN = { ...SHOWN, url: null };
 
-const NAMES = ["startGauntlet", "openGauntlet", "decideGauntletBox", "nextGauntletBox", "forfeitGauntlet", "listGauntlets", "changeGauntlet", "unfeatureGauntlet"];
-const real = Object.fromEntries(NAMES.map((name) => [name, dataClient[name]]));
-let calls; // [name, ...args] FOR EACH FAKED CALL
-let answers; // WHAT EACH FAKE RESOLVES (A FUNCTION IS CALLED, SO IT CAN THROW)
-
-beforeEach(() => {
-	calls = [];
-	answers = {
-		startGauntlet: OPEN,
-		openGauntlet: OPEN,
-		decideGauntletBox: { status: 200, gauntlet: { ...OPEN.gauntlet, boxes: ["missed"], decided: true } },
-		nextGauntletBox: { status: 200, gauntlet: { ...OPEN.gauntlet, index: 1, boxes: ["missed"], decided: false }, puzzle: PUZZLE },
-		forfeitGauntlet: { status: 200, card: CARD },
-		listGauntlets: { status: 200, cards: [CARD], featured: null },
-		changeGauntlet: { status: 200, card: { ...CARD, saved: true }, featured: null },
-		unfeatureGauntlet: { status: 200, featured: null },
-	};
-	for (const name of NAMES) {
-		dataClient[name] = async (...args) => {
-			calls.push([name, ...args]);
-			if (typeof answers[name] == "function") { return answers[name](); }
-			return answers[name];
-		};
-	}
-});
-afterEach(() => { Object.assign(dataClient, real); });
+// calls: [name, ...args] FOR EACH FAKED CALL, answers: WHAT EACH FAKE RESOLVES (A FUNCTION IS CALLED, SO IT CAN THROW)
+const { calls, answers } = stubDataClient(() => ({
+	startGauntlet: OPEN,
+	openGauntlet: OPEN,
+	decideGauntletBox: { status: 200, gauntlet: { ...OPEN.gauntlet, boxes: ["missed"], decided: true } },
+	nextGauntletBox: { status: 200, gauntlet: { ...OPEN.gauntlet, index: 1, boxes: ["missed"], decided: false }, puzzle: PUZZLE },
+	forfeitGauntlet: { status: 200, card: CARD },
+	listGauntlets: { status: 200, cards: [CARD], featured: null },
+	changeGauntlet: { status: 200, card: { ...CARD, saved: true }, featured: null },
+	unfeatureGauntlet: { status: 200, featured: null },
+}));
 
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
 
-/**
- * @description Calls a handler with a fake request & response
- * @param  {[function]} handler
- * @param  {[object]} req [{ query, params, body, user }]
- * @return {[object]} result [{ status, body }]
- */
-async function ask(handler, req = {}) {
-	const result = { status: 200, body: undefined };
-	const res = {
-		status(code) { result.status = code; return res; },
-		json(body) { result.body = body; return res; },
-	};
-	await handler({ query: {}, params: {}, user: ALICE, ...req }, res);
-	return result;
-}
+const ask = (handler, req = {}) => callHandler(handler, { user: ALICE, ...req }); // SIGNED IN AS ALICE UNLESS TOLD
 
 const move = (body) => ask(gauntlet.moveGauntlet, { body });
 const named = (name) => calls.filter((call) => call[0] == name);

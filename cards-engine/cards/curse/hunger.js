@@ -5,6 +5,7 @@
  */
 
 const { inCheck } = require("../../rules.js");
+const { paidByCapture } = require("../kit.js");
 
 module.exports = {
 	key: "hunger", kind: "curse", name: "Hunger", rarity: "rare",
@@ -17,11 +18,7 @@ module.exports = {
 		/**
 		 * @description Its holder captures an enemy piece (a chess move or a card; ev.player !== ev.c: a removal is not a capture): it is paid and leaves through ctx.clearCurse. Fires.
 		 */
-		capture(ctx, owner, ev, src) {
-			if (ev.player !== owner || ev.c === owner) return false;
-			ctx.clearCurse(owner, src.card);
-			return true;
-		},
+		capture: paidByCapture,
 		/**
 		 * @description At each start of its holder's turn one of the 2 turns passes (left counts down); at the start of the 3rd it comes due: that turn is lost (ctx.skipTurn: turn.startTurn skips it right after this event, or, in check, voids the loss for a King skull), in check with no King skull, or with the King card gone, no turn is taken (the king would be taken: user ruling C8) and nothing fires; and it stays, due again every 3rd turn (user ruling 2026-11-25: was a random pawn removed). Fires.
 		 */

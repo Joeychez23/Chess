@@ -6,12 +6,13 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach, mock } = require("node:test");
+const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess } = require("chess.js");
 const { analyzePosition, clearAnalyses } = require("../../utils/ai.js");
 const { ANALYSIS_LIMITS } = require("../../middleware/rateLimit.js");
 const testServer = require("../helpers/server.js");
+const { friendGame } = require("../helpers/games.js");
 const { call, player, named, engineWillPlay, engineWillScore, engineCalls } = testServer;
 
 const START = new Chess().fen();
@@ -82,18 +83,15 @@ describe("analysis", () => {
 		assert.equal(engineCalls(), 0);
 	});
 
-	test("asks the engine at the low fixed depth, whatever the game's level", async () => {
-		const realFetch = globalThis.fetch;
-		globalThis.fetch = mock.fn(async () => new Response(JSON.stringify({ type: "bestmove", from: "e2", to: "e4", winChance: 50 }), { status: 200, headers: { "Content-Type": "application/json" } }));
-		try {
-			await analyzePosition(START);
-			const body = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
-			assert.equal(body.fen, START);
-			assert.equal(body.depth, 12);
-			assert.equal(body.maxThinkingTime, 800);
-			assert.equal(body.skillLevel, undefined);
-			assert.equal(body.elo, undefined);
-		} finally { globalThis.fetch = realFetch; }
+	test("asks the engine at the low fixed depth, whatever the game's level", async (t) => {
+		t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ type: "bestmove", from: "e2", to: "e4", winChance: 50 }), { status: 200, headers: { "Content-Type": "application/json" } }));
+		await analyzePosition(START);
+		const body = JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body);
+		assert.equal(body.fen, START);
+		assert.equal(body.depth, 12);
+		assert.equal(body.maxThinkingTime, 800);
+		assert.equal(body.skillLevel, undefined);
+		assert.equal(body.elo, undefined);
 	});
 });
 
@@ -106,14 +104,10 @@ describe("friend games", () => {
 	beforeEach(() => { bob = player("bob"); }); // reset() FORGETS WHO CAN BE FOUND BY EMAIL
 
 	const invite = async () => (await call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w" } })).game_id;
-	const friendGame = async () => {
-		const gameId = await invite();
-		await call("POST", `/api/chess/game/${gameId}/accept`, { as: bob, body: {} });
-		return gameId;
-	};
+	const acceptedGame = async () => (await friendGame({ white: alice, black: bob })).gameId;
 
 	test("a game that's going is refused for both players without asking the engine", async () => {
-		const gameId = await friendGame();
+		const gameId = await acceptedGame();
 		for (const as of [alice, bob]) {
 			const response = await analyze(gameId, as);
 			assert.equal(response.status, 403);
@@ -130,7 +124,7 @@ describe("friend games", () => {
 	});
 
 	test("a finished game can be analyzed", async () => {
-		const gameId = await friendGame();
+		const gameId = await acceptedGame();
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: alice });
 		engineWillScore(50);
 		assert.equal((await analyze(gameId, bob)).status, 200);

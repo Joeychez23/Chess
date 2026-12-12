@@ -12,8 +12,9 @@
 
 const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
-const { isColor, newStartParams, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../../utils/games.js");
-const { abortAt, chatAllowed, gameOpen, isAiGame, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { isColor, newStartParams, otherColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../../utils/games.js");
+const { abortAt, chatAllowed, gameOpen, isAiGame, playerColor, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { refusal } = require("../answers.js");
 
 const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
 
@@ -28,8 +29,8 @@ const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#
  */
 function playerGame(response, playerId) {
 	const gameData = response.game_data;
-	const playerColor = playerId == gameData.white_player_id ? "w" : "b";
-	const opponentColor = playerColor == "w" ? "b" : "w";
+	const myColor = playerColor(playerId, gameData);
+	const opponentColor = otherColor(myColor);
 
 	return {
 		status: response.status,
@@ -41,17 +42,13 @@ function playerGame(response, playerId) {
 		ai_level: aiLevel(gameData),
 		// { color: "alternate" | "random" | "w" | "b", fen (a set position) }, what restart & rematch reuse
 		start_params: startParams(gameData),
-		player_color: playerColor,
+		player_color: myColor,
 		opponent_color: opponentColor,
 		// Friend games: Home's "vs Bob"
 		opponent_name: playerName(gameData, opponentColor),
 		moves: gameData.moves,
 		prev_move: gameData.prev_move,
-		opening: readOpening(gameData),
-		w_knight: gameData.w_knight,
-		b_knight: gameData.b_knight,
-		w_piece: gameData.w_piece,
-		b_piece: gameData.b_piece,
+		...pieceLooks(gameData),
 		// Whether anyone signed in can watch it (the game menu's Copy Watch Link)
 		watchable: watchable(gameData),
 		// Whether the players can chat (the Chat tab): chat is switched on & it's a friend chess game that was accepted
@@ -62,13 +59,28 @@ function playerGame(response, playerId) {
 }
 
 /**
+ * @description The opening's name & how each side's pieces look, in every board body (playerGame, gameResponse), in this key order
+ * @param  {[object]} gameData [game item]
+ * @return {[object]} fields [{ opening, w_knight, b_knight, w_piece, b_piece }]
+ */
+function pieceLooks(gameData) {
+	return {
+		opening: readOpening(gameData),
+		w_knight: gameData.w_knight,
+		b_knight: gameData.b_knight,
+		w_piece: gameData.w_piece,
+		b_piece: gameData.b_piece,
+	};
+}
+
+/**
  * @description Response for a created or moved game (same body the lambda sent)
  * @param  {[object]} response [{ status, game_data, message }]
  * @return {[object]} body
  */
 function gameResponse(response) {
 	// The request failed
-	if (!response.game_data) { return { status: response.status, message: response.message }; }
+	if (!response.game_data) { return refusal(response); }
 
 	const gameData = response.game_data;
 	return {
@@ -77,11 +89,7 @@ function gameResponse(response) {
 		ai: isAiGame(gameData),
 		ai_level: aiLevel(gameData),
 		game_board: gameData.game_board,
-		opening: readOpening(gameData),
-		w_knight: gameData.w_knight,
-		b_knight: gameData.b_knight,
-		w_piece: gameData.w_piece,
-		b_piece: gameData.b_piece,
+		...pieceLooks(gameData),
 		...gameState(gameData),
 		message: response.message,
 	};
@@ -102,8 +110,8 @@ function gameState(gameData) {
 		state: gameData.state || "OPEN",
 		winner: gameData.winner || null,
 		reason: gameData.reason || null,
-		draw_offer: drawOffer ? (drawOffer == gameData.white_player_id ? "w" : "b") : null,
-		takeback_request: takebackRequest ? (takebackRequest == gameData.white_player_id ? "w" : "b") : null,
+		draw_offer: drawOffer ? playerColor(drawOffer, gameData) : null,
+		takeback_request: takebackRequest ? playerColor(takebackRequest, gameData) : null,
 		takebacks_left: isAiGame(gameData) ? null : takebacksLeft(gameData),
 		move_deadline: openDeadline(gameData),
 		clock: clock(gameData),
@@ -176,15 +184,15 @@ function aiLevel(gameData) {
  * @return {[object]} summary [{ game_id, mode ("chess" | "cards"), ai, ai_level, opponent_name, player_color, start_params, opening, move_deadline }]
  */
 function gameSummary(gameData, playerId) {
-	const playerColor = playerId == gameData.white_player_id ? "w" : "b";
+	const myColor = playerColor(playerId, gameData);
 	return {
 		game_id: gameData.game_id,
 		// "cards": Home opens it as a Chess Cards game, like GET /game/:gameId says
 		mode: gameData.mode || "chess",
 		ai: isAiGame(gameData),
 		ai_level: aiLevel(gameData),
-		opponent_name: playerName(gameData, playerColor == "w" ? "b" : "w"),
-		player_color: playerColor,
+		opponent_name: playerName(gameData, otherColor(myColor)),
+		player_color: myColor,
 		start_params: startParams(gameData),
 		opening: readOpening(gameData),
 		move_deadline: openDeadline(gameData),
@@ -193,7 +201,7 @@ function gameSummary(gameData, playerId) {
 
 /**
  * @description One game for Open games on Home, which draws its board
- * @param  {[object]} gameData [game item, batchReadGames' projection with the board & facing lists]
+ * @param  {[object]} gameData [game item, the data service's list projection (db.client.js readListGames) with the board & facing lists]
  * @param  {[string]} playerId [the user the list is for]
  * @return {[object]} summary [gameSummary's fields + { game_board, w_knight, b_knight, w_piece, b_piece } as stored, facing lists are JSON strings, undefined on older games]
  */

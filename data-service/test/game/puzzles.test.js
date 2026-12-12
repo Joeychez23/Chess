@@ -5,29 +5,26 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
+const { useService, players, poke, client } = service;
 const { puzzleItems } = require("../../utils/puzzleData.js");
-const { connection } = require("../../db/db.client.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); });
+useService();
 
-const alice = service.player("alice");
+const { alice } = players;
 const FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
 
 // Writes a puzzle's items the way scripts/importPuzzles.js does
 async function seed(id, rating, themes = []) {
 	const puzzle = { id, fen: FEN, moves: ["f3e5", "c6e5"], rating, rd: 80, themes, url: `https://lichess.org/training/${id}` };
-	for (const Item of puzzleItems(puzzle)) { await connection.putItem({ TableName: "puzzle_db", Item }); }
+	for (const Item of puzzleItems(puzzle)) { await client.putItem({ TableName: "puzzle_db", Item }); }
 	return puzzle;
 }
 
 async function itemCount() {
-	return (await connection.scan({ TableName: "puzzle_db" })).Count;
+	return (await client.scan({ TableName: "puzzle_db" })).Count;
 }
 
 const RANGE = { min: 1400, max: 1600 };
@@ -75,7 +72,6 @@ test("a player's own open gauntlet puzzles are never served as unlimited", async
 	await seed("abcd1", 1420);
 	await seed("abcd2", 1520);
 	service.signIn("alice");
-	const { poke } = require("../helpers/fakeDynamo.js");
 	poke("user_db", "alice", { gauntlet_open: { S: JSON.stringify({ id: "0a1b2c3d", ids: ["abcd1"], boxes: [], index: 0 }) } });
 	for (let run = 0; run < 10; run++) {
 		assert.equal((await service.call("POST", "/puzzles/next", { as: alice, body: RANGE })).puzzle.id, "abcd2");
@@ -105,7 +101,7 @@ test("an empty range answers 404", async () => {
 
 test("a damaged puzzle is passed over, not a 500", async () => {
 	await seed("dmg01", 1500);
-	await connection.putItem({ TableName: "puzzle_db", Item: { pk: { S: "p#dmg01" }, sk: { S: "p" }, fen: { S: FEN }, rating: { N: "1500" }, rd: { N: "80" } } }); // NO moves, NO url
+	await client.putItem({ TableName: "puzzle_db", Item: { pk: { S: "p#dmg01" }, sk: { S: "p" }, fen: { S: FEN }, rating: { N: "1500" }, rd: { N: "80" } } }); // NO moves, NO url
 	const res = await service.call("POST", "/puzzles/next", { body: RANGE });
 	assert.equal(res.http, 404);
 	await seed("good1", 1500);

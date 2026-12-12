@@ -2,11 +2,14 @@
  *  events.js  --  chess frontend
  *	The Terminal's Session Events
  *	Two game data snapshots in, the lines the terminal prints (& the ones it mails) out. Every field of the data may be missing.
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/termEvents.test.js)
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-console.test.js)
  *
  */
 
+import { sentence } from "./kit.js";
 import { t } from "../../../i18n/index.js";
+
+export const REVERSAL_GRANTED = t("Reversal granted. Noted."); // THE LOG LINE OF A TAKEBACK; admin.js LIGHTS ITS LAMP ON IT
 
 /* ---------------------------------------------------------------- */
 // Helpers
@@ -37,9 +40,23 @@ function sided(d) {
 		.filter(({ san }) => san && san !== "…").map(({ san, side }) => ({ san: String(san), side }));
 }
 
-// "WHITE WINS! BY CHECKMATE" -> "White wins! By checkmate"; kept local since kit.js is being rewritten
-function sentence(text) {
-	return String(text).toLowerCase().replace(/(^|[.!?]\s+)([¡¿]?\p{Ll})/gu, (all, gap, letter) => gap + letter.toUpperCase()); // "¡GANAN BLANCAS!" -> "¡Ganan blancas!"
+/**
+ * @description The game data's entry for an action; a missing actions list or entry gives undefined
+ * @param {object} d game data (or screen data)
+ * @param {string} id "hint", "takeback", "draw", ...
+ * @return {object|undefined} { id, label, shown, enabled }
+ */
+export function actionOf(d, id) {
+	return (Array.isArray(d.actions) ? d.actions : []).find((a) => a && a.id === id);
+}
+
+/**
+ * @description The seated player's name
+ * @param {object} d game data
+ * @return {string} the name, GUEST when there is none
+ */
+export function whoOf(d) {
+	return d.who || t("GUEST");
 }
 
 /**
@@ -93,7 +110,7 @@ export function eventsFrom(prev, next) {
 		if (next.watching) {
 			say(`${sideTag(next, side)} ${san}`, "ink"); // A watcher owns no side: no loss is theirs
 		} else if (side === next.playerColor) {
-			say(`[${next.who || t("GUEST")}] ${san}`, "ink");
+			say(`[${whoOf(next)}] ${san}`, "ink");
 		} else {
 			say(`${tag} ${san}`, "ink");
 			if (san.includes("x")) { say(t("Asset lost."), "ink", "lost"); }
@@ -102,7 +119,7 @@ export function eventsFrom(prev, next) {
 	// Mate is told by the closing line; a takeback onto check is not a new check, so it is not mailed
 	const moved = next.fen !== prev.fen || from < Math.max(before.length, after.length);
 	if (next.check && moved && !next.over) { say(t("Notice: check."), "hot", toMove(next) === next.playerColor && !reversal && !next.watching ? "check" : null); }
-	if (reversal) { say(next.watching ? t("Moves taken back. Noted.") : t("Reversal granted. Noted."), "ink"); }
+	if (reversal) { say(next.watching ? t("Moves taken back. Noted.") : REVERSAL_GRANTED, "ink"); }
 	if (next.over && !prev.over) {
 		const result = next.result ? sentence(next.result).replace(/[.\s]+$/, "") : "";
 		say(result ? t("{result}. Session closed.", { result }) : t("Session closed."), "hot");

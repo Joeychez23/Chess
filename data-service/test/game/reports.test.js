@@ -6,26 +6,23 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
+const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const service = require("../helpers/service.js");
-const { call, player, peek } = service;
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { useService, players, call, peek, poke } = service;
 const db = require("../../db/index.js");
+const games = require("../helpers/games.js");
 const config = require("../../config.js");
 
-let server;
-before(async () => { server = await service.start(); config.adminPlayerIds = ["carol"]; });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
+before(() => { config.adminPlayerIds = ["carol"]; }); // AFTER useService STARTED IT
 
-const alice = player("alice");
-const bob = player("bob");
-const carol = player("carol");
+const { alice, bob, carol } = players;
 
-const friendGame = (gameId = "game1") => db.initializeGame(gameId, "alice", "bob", false, { names: { w: "Alice", b: "Bobby" }, start_params: { color: "w" }, inviter_id: "alice" });
+const friendGame = (gameId = "game1") => games.friendGame(gameId, "alice", "bob", { names: { w: "Alice", b: "Bobby" } });
 // 20 MESSAGES, WHITE ON EVEN INDEXES, at = INDEX + 1
-const seed = (gameId = "game1") => fakeDynamo.poke("chess_db", gameId, { chat: { S: JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ c: i % 2 ? "b" : "w", t: i + 1, m: `m${i}` }))) } });
+const seed = (gameId = "game1") => poke("chess_db", gameId, { chat: { S: JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ c: i % 2 ? "b" : "w", t: i + 1, m: `m${i}` }))) } });
 const report = (who, body, gameId = "game1") => call("POST", `/games/${gameId}/report`, { as: who, body });
 const savedReport = (key) => peek("report_db", key);
 
@@ -110,23 +107,20 @@ test("block: true on a report already made still blocks, then answers 409 Alread
 test("a report saved with a block the block list refuses answers 200 and says the block wasn't made", async () => {
 	await friendGame(); seed();
 	service.signIn("alice");
-	fakeDynamo.poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: Array.from({ length: 50 }, (_, i) => `p${i}`) }) } });
+	poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: Array.from({ length: 50 }, (_, i) => `p${i}`) }) } });
 	const sent = await report(alice, { reason: "abuse", block: true });
 	assert.deepEqual([sent.http, sent.status, sent.message], [200, 200, "Reported. Your block list is full"]);
 	assert.ok(savedReport("game1#w#player"));
 	assert.ok(!JSON.parse(peek("user_db", "alice").friend_lists.S).blocked.includes("bob"));
 });
 
-test("GET /reports names every projected attribute through ExpressionAttributeNames", async () => {
+test("GET /reports names every projected attribute through ExpressionAttributeNames", async (t) => {
 	await friendGame(); seed();
 	await report(alice, { reason: "abuse" });
-	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-	const scan = DynamoDB.prototype.scan;
-	let params;
-	DynamoDB.prototype.scan = async function (args) { params = args; return scan.call(this, args); };
-	try {
-		assert.equal((await call("GET", "/reports", { as: carol })).reports.length, 1);
-	} finally { DynamoDB.prototype.scan = scan; }
+	const scan = t.mock.method(DynamoDB.prototype, "scan"); // A SPY: THE REAL scan RUNS. KEYED TO db/ LISTING REPORTS: ITS ProjectionExpression
+	assert.equal((await call("GET", "/reports", { as: carol })).reports.length, 1);
+	const params = scan.mock.calls.at(-1).arguments[0];
+	scan.mock.restore();
 	const parts = params.ProjectionExpression.split(",").map((part) => part.trim());
 	assert.ok(parts.every((part) => part.startsWith("#") && params.ExpressionAttributeNames[part]), params.ProjectionExpression);
 });

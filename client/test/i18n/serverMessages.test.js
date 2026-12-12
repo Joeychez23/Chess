@@ -5,16 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "../../..");
+const { walk } = require("../helpers/i18nScan.js");
 const { messages, patterns, notShown } = require("../../src/js/i18n/es/server.json");
-
-function jsFiles(dir) {
-	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-		if (entry.name === "test" || entry.name === "node_modules") return [];
-		const full = path.join(dir, entry.name);
-		if (entry.isDirectory()) return jsFiles(full);
-		return entry.name.endsWith(".js") ? [full] : [];
-	});
-}
 
 const STRING = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`(?:[^`\\\\]|\\\\.)*`)";
 
@@ -75,7 +67,7 @@ function literalsIn(expression, constants) {
 // EACH FOUND TEXT AS { literal, where }, literal STILL IN ITS QUOTES
 function collect() {
 	const found = [];
-	for (const file of [...jsFiles(path.join(ROOT, "server")), ...jsFiles(path.join(ROOT, "data-service"))]) {
+	for (const file of [...walk(path.join(ROOT, "server"), ".js", ["test", "node_modules"]), ...walk(path.join(ROOT, "data-service"), ".js", ["test", "node_modules"])]) {
 		const source = fs.readFileSync(file, "utf8");
 		const where = path.relative(ROOT, file);
 		const constants = Object.fromEntries([...source.matchAll(new RegExp(String.raw`\bconst ([A-Z][A-Z0-9_]*) = ` + STRING, "g"))].map((m) => [m[1], m[2]]));

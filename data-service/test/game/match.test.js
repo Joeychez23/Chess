@@ -5,24 +5,20 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { call, player, peek, signIn } = service;
+const { useService, call, player, peek, signIn, poke } = service;
 const db = require("../../db/index.js");
-const fakeDynamo = require("../helpers/fakeDynamo.js");
+const { BLITZ } = require("../helpers/games.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => { service.reset(); signIn("alice"); signIn("bob"); });
+useService({ signedIn: ["alice", "bob"] });
 
-const BLITZ = { initial: 180, increment: 2 };
 const match = (body, options = {}) => call("POST", "/games/match", { body: { players: ["alice", "bob"], time_control: BLITZ, ...body }, ...options });
 const stored = (response) => peek("chess_db", response.game_data.game_id);
 const lastColors = (alice, bob) => {
-	if (alice) { fakeDynamo.poke("user_db", "alice", { last_friend_color: { S: alice } }); }
-	if (bob) { fakeDynamo.poke("user_db", "bob", { last_friend_color: { S: bob } }); }
+	if (alice) { poke("user_db", "alice", { last_friend_color: { S: alice } }); }
+	if (bob) { poke("user_db", "bob", { last_friend_color: { S: bob } }); }
 };
 
 test("two free players get an open online timed game", async () => {
@@ -55,7 +51,7 @@ test("the same id twice, a bad id or an unknown clock is 400", async () => {
 });
 
 test("a blocked pair is 403 with blocked: true", async () => {
-	fakeDynamo.poke("user_db", "bob", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: ["alice"] }) } });
+	poke("user_db", "bob", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: ["alice"] }) } });
 	const refused = await match();
 	assert.equal(refused.http, 403);
 	assert.equal(refused.blocked, true);
@@ -98,7 +94,7 @@ test("the same last colour falls back to either colouring", async () => {
 });
 
 test("a player without a username is named Player", async () => {
-	fakeDynamo.poke("user_db", "alice", { username: { S: "alice_u" } });
+	poke("user_db", "alice", { username: { S: "alice_u" } });
 	const matched = await match();
 	const item = peek("chess_db", matched.game_data.game_id);
 	const names = { [item.white_player_id.S]: item.white_name?.S, [item.black_player_id.S]: item.black_name?.S };

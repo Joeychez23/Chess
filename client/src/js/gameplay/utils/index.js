@@ -85,10 +85,16 @@ export function lastMoveBy(board, moves, color) {
  * @return {[object]} { from, to, promotion }, null when it's not one move (load, takeback, restart, failed move)
  */
 export function moveBetween(board, before, after) {
-	const spot = (fen) => fen.split(" ", 2).join(" "); // PIECES & SIDE TO MOVE, THE COUNTERS DON'T MATTER
-	board.load(before);
-	const move = board.moves({ verbose: true }).find((m) => spot(m.after) === spot(after));
+	const move = findMove(board, before, after);
 	return move ? { from: move.from, to: move.to, promotion: move.promotion } : null;
+}
+
+const spot = (fen) => fen.split(" ", 2).join(" "); // PIECES & SIDE TO MOVE, THE COUNTERS DON'T MATTER
+
+// The legal move from one position that reaches another (chess.js's verbose move), undefined when there's none. Throws on a FEN chess.js won't load
+function findMove(board, from, to) {
+	board.load(from);
+	return board.moves({ verbose: true }).find((move) => spot(move.after) === spot(to));
 }
 
 
@@ -105,10 +111,8 @@ export function moveBetween(board, before, after) {
  */
 export function stepBetween(board, before, after) {
 	if (!before || !after) { return null; }
-	const spot = (fen) => fen.split(" ", 2).join(" "); // PIECES & SIDE TO MOVE, THE COUNTERS DON'T MATTER
 	const find = function (from, to) {
-		board.load(from); // THROWS ON A FEN IT WON'T TAKE (A PAWN ON THE LAST RANK)
-		const m = board.moves({ verbose: true }).find((move) => spot(move.after) === spot(to));
+		const m = findMove(board, from, to); // THROWS ON A FEN IT WON'T TAKE (A PAWN ON THE LAST RANK)
 		return m ? { from: m.from, to: m.to, promotion: m.promotion, piece: m.piece, color: m.color, captured: m.captured, flags: m.flags } : null;
 	};
 	try {
@@ -121,32 +125,11 @@ export function stepBetween(board, before, after) {
 	}
 }
 
-
 /* ---------------------------------------------------------------- */
-// tileToSquare()
+// tileToSquare() & squareToTile()
 /* ---------------------------------------------------------------- */
-/**
- * @description The board square at a screen column & row
- * @param  {[number]} x [screen column]
- * @param  {[number]} y [screen row]
- * @param  {[string]} viewColor ['w' | 'b', the side at the bottom of the screen]
- * @return {[string]} square ["e4"], null when it's off the board
- */
-export function tileToSquare(x, y, viewColor) {
-	if (x < 0 || x > 7 || y < 0 || y > 7) { return null; }
-	return viewColor == 'b' ? `${String.fromCharCode(104 - x)}${y + 1}` : `${String.fromCharCode(97 + x)}${8 - y}`;
-}
-
-/**
- * @description The screen column & row of a board square, the reverse of tileToSquare()
- * @param  {[string]} square ["e4"]
- * @param  {[string]} viewColor ['w' | 'b', the side at the bottom of the screen]
- * @return {[object]} { x, y } [screen column & row]
- */
-export function squareToTile(square, viewColor) {
-	const file = square.charCodeAt(0) - 97, rank = Number(square[1]);
-	return viewColor == 'b' ? { x: 7 - file, y: rank - 1 } : { x: file, y: 8 - rank };
-}
+// A square <-> its screen column & row (squares.js, which the draw files require without the rest of this file)
+export { tileToSquare, squareToTile } from "./squares.js";
 
 /* ---------------------------------------------------------------- */
 // toggleAnnotation()

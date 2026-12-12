@@ -11,30 +11,19 @@
 /* ---------------------------------------------------------------- */
 
 const dataClient = require("../../dataClient.js"); // CALLED THROUGH THE MODULE, SO THE TESTS CAN FAKE EACH CALL
-const { publicPuzzle, checkMove } = require("../../utils/puzzle.js");
-const { reply } = require("./chess.guards.js");
+const { publicPuzzle, checkMove, isPuzzleMove } = require("../../utils/puzzle.js");
+const { reply, relay } = require("../answers.js");
+const { isSessionExpired } = require("../../errors.js");
 
 const RANGE_MINS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]; // data-service/utils/puzzleData.js RANGE_MINS
 const LENGTHS = [5, 10, 25, 50];
 const CARD_ID = /^\d{13}-[0-9a-f]{8}$/;
-const SQUARE = /^[a-h][1-8]$/;
-const PROMOTIONS = ["q", "r", "b", "n"];
 const BAD_GAUNTLET = { status: 400, message: "Invalid gauntlet" };
 const UNSAVED = { status: 503, message: "Try again in a moment" };
 
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
-
-/**
- * @description Sends a data service answer as it is, or only its status & message when it refused
- * @param  {[object]} res
- * @param  {[object]} response [{ status, ... }]
- */
-function send(res, response) {
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
-	return res.json(response);
-}
 
 /**
  * @description An answer that carries the open gauntlet's puzzle: its Lichess link & solution only once its box is decided
@@ -65,7 +54,7 @@ function damaged(response) {
  * @param  {[object]} response [{ status, gauntlet, puzzle } | { status, card }]
  */
 function sendView(res, response) {
-	if (response.status != 200 || response.card) { return send(res, response); }
+	if (response.status != 200 || response.card) { return relay(res, response); }
 	if (damaged(response)) { return reply(res, MISSING); }
 	return res.json(view(response));
 }
@@ -80,7 +69,7 @@ async function decide(index, result) {
 	try {
 		return await dataClient.decideGauntletBox(index, result);
 	} catch (err) {
-		if (err.name == "SessionExpired") { throw err; } // ITS OWN 401 "SESSION EXPIRED", SO THE CLIENT RENEWS THE SESSION
+		if (isSessionExpired(err)) { throw err; } // ITS OWN 401 "SESSION EXPIRED", SO THE CLIENT RENEWS THE SESSION
 		console.error(`Gauntlet box not saved (${index} ${result}): ${err.message}`);
 		return UNSAVED;
 	}
@@ -120,14 +109,10 @@ async function getGauntlet(req, res) {
  */
 async function moveGauntlet(req, res) {
 	const body = req.body;
-	const isMove = !!body && typeof body == "object" && !Array.isArray(body)
-		&& Number.isInteger(body.ply) && body.ply > 0 && body.ply % 2 == 1
-		&& typeof body.from == "string" && SQUARE.test(body.from) && typeof body.to == "string" && SQUARE.test(body.to)
-		&& (body.promotion === undefined || PROMOTIONS.includes(body.promotion));
-	if (!isMove) { return reply(res, { status: 400, message: "Invalid move" }); }
+	if (!isPuzzleMove(body)) { return reply(res, { status: 400, message: "Invalid move" }); }
 
 	const open = await dataClient.openGauntlet();
-	if (open.status != 200) { return send(res, open); }
+	if (open.status != 200) { return relay(res, open); }
 	if (damaged(open)) { return reply(res, MISSING); }
 	if (open.gauntlet.decided) { return reply(res, { status: 409, message: "Box decided" }); }
 	const result = checkMove(open.puzzle, body.ply, { from: body.from, to: body.to, promotion: body.promotion });
@@ -136,7 +121,7 @@ async function moveGauntlet(req, res) {
 
 	const box = result.state == "right" ? "solved" : "missed";
 	const saved = await decide(open.gauntlet.index, box);
-	if (saved.status != 200) { return send(res, saved); } // AN UNSAVED BOX STAYS OPEN, SO ITS SOLUTION ISN'T SENT
+	if (saved.status != 200) { return relay(res, saved); } // AN UNSAVED BOX STAYS OPEN, SO ITS SOLUTION ISN'T SENT
 	const answer = result.state == "right" ? { status: 200, correct: true, reply: result.reply, done: true } : { status: 200, correct: false };
 	return res.json({ ...answer, box, solution: open.puzzle.moves, url: open.puzzle.url, gauntlet: saved.gauntlet });
 }
@@ -147,12 +132,12 @@ async function moveGauntlet(req, res) {
  */
 async function showGauntlet(req, res) {
 	const open = await dataClient.openGauntlet();
-	if (open.status != 200) { return send(res, open); }
+	if (open.status != 200) { return relay(res, open); }
 	if (damaged(open)) { return reply(res, MISSING); } // BEFORE MARKING THE BOX, SO A MISSING PUZZLE NEVER COSTS ONE
 	let { gauntlet } = open;
 	if (!gauntlet.decided) {
 		const saved = await decide(gauntlet.index, "missed");
-		if (saved.status != 200) { return send(res, saved); }
+		if (saved.status != 200) { return relay(res, saved); }
 		gauntlet = saved.gauntlet;
 	}
 	return res.json({ status: 200, solution: open.puzzle.moves, url: open.puzzle.url, box: gauntlet.boxes[open.gauntlet.index], gauntlet });
@@ -171,7 +156,7 @@ async function nextGauntlet(req, res) {
  * @return {[object]} response [{ status: 200, card } | 404 "No open gauntlet"]
  */
 async function forfeitGauntlet(req, res) {
-	return send(res, await dataClient.forfeitGauntlet());
+	return relay(res, await dataClient.forfeitGauntlet());
 }
 
 /* ---------------------------------------------------------------- */
@@ -183,7 +168,7 @@ async function forfeitGauntlet(req, res) {
  * @return {[object]} response [{ status: 200, cards, featured (card id | null) }]
  */
 async function listGauntlets(req, res) {
-	return send(res, await dataClient.listGauntlets());
+	return relay(res, await dataClient.listGauntlets());
 }
 
 /**
@@ -195,7 +180,7 @@ function changeGauntlet(action) {
 	return async (req, res) => {
 		const { id } = req.params;
 		if (typeof id != "string" || !CARD_ID.test(id)) { return reply(res, BAD_GAUNTLET); }
-		return send(res, await dataClient.changeGauntlet(id, action));
+		return relay(res, await dataClient.changeGauntlet(id, action));
 	};
 }
 
@@ -204,7 +189,7 @@ function changeGauntlet(action) {
  * @return {[object]} response [{ status: 200, featured: null }]
  */
 async function unfeatureGauntlet(req, res) {
-	return send(res, await dataClient.unfeatureGauntlet());
+	return relay(res, await dataClient.unfeatureGauntlet());
 }
 
 

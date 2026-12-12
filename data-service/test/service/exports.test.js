@@ -14,13 +14,14 @@ const { describe } = require("node:test");
  */
 describe("db/", () => {
 	require("../helpers/env.js");
-	const { test, afterEach } = require("node:test");
+	const { test } = require("node:test");
 	const assert = require("node:assert/strict");
 	const fs = require("fs");
 	const path = require("path");
 	const { DynamoDB } = require("@aws-sdk/client-dynamodb");
+	const { dynamoError } = require("../helpers/fakeDynamo.js");
 
-	// The export list taken before the split (t26-exports.json, dynamoDB.after: initalize* renamed to initialize*)
+	// Every db function by name: the list from before the split (initalize* renamed to initialize*)
 	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
 	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat),
 	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications), randomPuzzle, retrievePuzzle (puzzles; gauntlets are required from db.gauntlets.js)
@@ -34,9 +35,6 @@ describe("db/", () => {
 	];
 
 	const DB_FOLDER = path.join(__dirname, "..", "..", "db");
-	const realUpdateItem = DynamoDB.prototype.updateItem;
-
-	afterEach(() => { DynamoDB.prototype.updateItem = realUpdateItem; });
 
 	test("db/index exports the pre-split set", () => {
 		const exported = require("../../db/index.js");
@@ -63,29 +61,29 @@ describe("db/", () => {
 		assert.doesNotMatch(index, /new DynamoDB(Client)?\b/);
 	});
 
-	test("updateOrConflict turns a conditional-check failure into the caller's reply", async () => {
+	test("updateOrConflict turns a conditional-check failure into the caller's reply", async (t) => {
 		const { updateOrConflict } = require("../../db/db.client.js");
 		const params = { TableName: "chess_db", Key: { game_id: { S: "game1" } }, UpdateExpression: "SET a = :a" };
 
-		DynamoDB.prototype.updateItem = async () => { throw Object.assign(new Error("lost"), { name: "ConditionalCheckFailedException" }); };
+		const updateItem = t.mock.method(DynamoDB.prototype, "updateItem", async () => { throw dynamoError("ConditionalCheckFailedException", "lost"); });
 		assert.deepStrictEqual(await updateOrConflict(params, "Board changed before the move saved: game1"),
 			{ status: 409, message: "Board changed before the move saved: game1" });
 
 		let sent;
-		DynamoDB.prototype.updateItem = async (request) => {
+		updateItem.mock.mockImplementation(async (request) => {
 			sent = request;
 			return { Attributes: { game_id: { S: "game1" } } };
-		};
+		});
 		const saved = await updateOrConflict(params, "unused");
 		assert.equal(saved.status, 200);
 		assert.deepStrictEqual(saved.response, { Attributes: { game_id: { S: "game1" } } });
 		assert.equal(sent, params, "the params go to DynamoDB as given");
 	});
 
-	test("updateOrConflict rethrows any other error", async () => {
+	test("updateOrConflict rethrows any other error", async (t) => {
 		const { updateOrConflict } = require("../../db/db.client.js");
-		const throttled = Object.assign(new Error("slow down"), { name: "ProvisionedThroughputExceededException" });
-		DynamoDB.prototype.updateItem = async () => { throw throttled; };
+		const throttled = dynamoError("ProvisionedThroughputExceededException", "slow down");
+		t.mock.method(DynamoDB.prototype, "updateItem", async () => { throw throttled; });
 		await assert.rejects(updateOrConflict({ TableName: "chess_db" }, "unused"), (err) => err === throttled);
 	});
 });
@@ -99,7 +97,7 @@ describe("controllers/game/", () => {
 	const { test } = require("node:test");
 	const assert = require("node:assert/strict");
 
-	// The export list taken before the split (t26-exports.json, gameController.after) & what's been added since: liveGames, watchGame (spectating), matchGame (matchmaking)
+	// Every game handler by name: the list from before the split & what's been added since: liveGames, watchGame (spectating), matchGame (matchmaking)
 	const EXPECTED_EXPORTS = [
 		"acceptGame", "aiDrawGame", "aiMoveGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
 		"declineTakebackGame", "drawGame", "flagGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "matchGame", "moveGame",

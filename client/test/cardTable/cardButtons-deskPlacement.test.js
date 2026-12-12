@@ -1,7 +1,7 @@
 // The brass plaque buttons on the table: landing clear of the books, monitor & lamp & on the desk, keeping focus & hover through a rebuild, & the nearest clear spot when the asked side is blocked, with real three.js in node, as cardTable-duel.test.js
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { buttonLayout, BOARD_RECT, DESK_AVOID, HAND_Z, PILE_AREA, setup, view, plaques, cardRect, box, clear, LIST, DESK_THINGS, laidAt, handRows } = require("../helpers/cardButtons.js");
+const { buttonLayout, BOARD_RECT, DESK_AVOID, HAND_Z, PILE_AREA, mountTable, view, plaques, cardRect, box, clear, LIST, DESK_THINGS, laidAt, handRows } = require("../helpers/cardButtons.js");
 
 // THE CABLES LEFT THE ROOM. THE BOOKS, FROM build_library.py build_props, IN ROOM SPACE (z = -bake y).
 // THE BOOKS: THREE STACKED ROUND (35, bake y 21), THE BIGGEST 16 x 11 TURNED 0.10 RAD, SO x 35 ± 8.51, z -21 ± 6.27. THE DESK: DESK x -48 .. 48, bake y -32 .. 40
@@ -18,7 +18,7 @@ function clearOfAll(laid, avoid = []) { // CLEAR OF THE BOARD, WHAT ELSE IS ON T
 }
 
 test("plaques 'right' of a piece on the right half land clear & on the desk", () => {
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	table.showButtons(LIST, { x: 10.5, z: -7.5, side: "right" });
 	assert.equal(table.buttonCount(), 2);
 	clearOfAll(laidAt(room));
@@ -29,7 +29,7 @@ test("plaques 'right' of a piece far up the right half land clear & on the desk,
 	const four = [{ id: "a", label: "Discard the active (draw 1)" }, { id: "b", label: "Discard both (draw 1)" }, { id: "c", label: "With the card" }, { id: "x", label: "Cancel" }];
 	for (const list of [LIST, four]) {
 		for (const z of [-13.5, -10.5]) {
-			const { room, table } = setup();
+			const { room, table } = mountTable();
 			table.showButtons(list, { x: 10.5, z, side: "right" });
 			assert.equal(table.buttonCount(), list.length);
 			clearOfAll(laidAt(room));
@@ -61,7 +61,7 @@ test("plaques 'left' of a mid-row card of Card Guy's 9-card row stay off the far
 });
 
 test("a card moving elsewhere rebuilds nothing; a rebuild keeps the focused & hovered plaque", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const framed = () => plaques(room).filter((m) => m.children.some((f) => f.visible)).map((m) => m.userData.button);
 	const lit = () => plaques(room).filter((m) => m.material[0].color.getHex() !== m.material[1].color.getHex()).map((m) => m.userData.button);
 	table.showButtons(LIST, { x: 0, z: 25, side: "below" });
@@ -73,7 +73,7 @@ test("a card moving elsewhere rebuilds nothing; a rebuild keeps the focused & ho
 	table.showButtons(LIST, { x: 0, z: 25, side: "below" });
 	assert.deepEqual(plaques(room), before, "the same meshes");
 	const anchor = { x: 0, z: HAND_Z, side: "below" };
-	const { room: room2, run: run2, table: table2 } = setup();
+	const { room: room2, run: run2, table: table2 } = mountTable();
 	table2.showButtons(LIST, anchor); // AN EMPTY TABLE
 	table2.focusButton(1);
 	table2.hoverButton("go");
@@ -128,7 +128,7 @@ test("an asked side clear within about 6 of the anchor keeps its side, though an
 });
 
 test("a new list comes up unhovered; the same list laid again keeps its hover & focus", () => {
-	const { room, run, table } = setup();
+	const { room, run, table } = mountTable();
 	const lit = () => plaques(room).filter((m) => m.material[0].color.getHex() !== m.material[1].color.getHex()).map((m) => m.userData.button);
 	const framed = () => plaques(room).filter((m) => m.children.some((f) => f.visible)).map((m) => m.userData.button);
 	const anchor = { x: 0, z: HAND_Z, side: "below" };
@@ -154,7 +154,7 @@ test("a new list comes up unhovered; the same list laid again keeps its hover & 
 
 test("the same list, anchor & cards again lays nothing out (a blocked desk's search is slow)", (t) => {
 	t.mock.method(console, "warn", () => {});
-	const { room, table } = setup();
+	const { room, table } = mountTable();
 	const anchor = { x: 0, z: HAND_Z, side: "below" };
 	table.showButtons(LIST, anchor);
 	const was = plaques(room)[0].position.clone();
@@ -167,7 +167,7 @@ test("the same list, anchor & cards again lays nothing out (a blocked desk's sea
 
 test("no clear place warns once per rebuild, not on every showButtons", (t) => {
 	const warn = t.mock.method(console, "warn", () => {});
-	const { table } = setup();
+	const { table } = mountTable();
 	const many = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, label: "Stop" })); // A ROW WIDER THAN THE DESK
 	table.showButtons(many, { x: 0, z: 25, side: "below" });
 	table.showButtons(many, { x: 0, z: 25, side: "below" });

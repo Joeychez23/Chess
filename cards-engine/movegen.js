@@ -4,7 +4,7 @@
  *
  */
 
-const { sqName, sqIndex, positionKey } = require("./board.js");
+const { sqName, sqIndex, positionKey, other } = require("./board.js");
 
 const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
 const KING = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
@@ -20,6 +20,17 @@ const CASTLES = {
 };
 // A move from or to one of these squares loses the castling rights listed
 const CASTLING_LOST = { 60: "KQ", 4: "kq", 63: "K", 56: "Q", 7: "k", 0: "q" };
+
+/**
+ * @description castling (a FEN castling field) less every right a piece leaving or reaching one of these square
+ * indexes loses (CASTLING_LOST); "-" when none is left.
+ */
+function dropCastling(castling, squares) {
+	for (const square of squares) {
+		for (const right of CASTLING_LOST[square] || "") castling = castling.replace(right, "");
+	}
+	return castling || "-";
+}
 
 /**
  * @description Squares the piece standing on `from` attacks on this board (pawns: both diagonals; sliders stop at the
@@ -94,8 +105,8 @@ function attacksSquare(state, from, piece, square, hooks) {
 	if (!isHit) return false;
 	if (!hooks.canCapture && !hooks.givesCheck) return true;
 	let target = standing && standing.c !== piece.c && standing;
-	if (!target) target = board.sq.find((other) => other && other.c !== piece.c && other.t === "k");
-	if (!target) target = { id: null, c: piece.c === "w" ? "b" : "w", t: "k" };
+	if (!target) target = board.sq.find((king) => king && king.c !== piece.c && king.t === "k");
+	if (!target) target = { id: null, c: other(piece.c), t: "k" };
 	return mayCapture(state, piece, target, hooks);
 }
 
@@ -236,11 +247,8 @@ function applyMove(board, move) {
 	if (move.promotion) piece.t = move.promotion;
 	sq[to] = piece;
 	sq[from] = null;
-	let castling = board.castling;
-	for (const square of [from, to]) {
-		for (const right of CASTLING_LOST[square] || "") castling = castling.replace(right, "");
-	}
-	const enemy = piece.c === "w" ? "b" : "w";
+	const castling = dropCastling(board.castling, [from, to]);
+	const enemy = other(piece.c);
 	let ep = null;
 	// An en passant square only when an enemy pawn stands beside the pawn, as in chess.js
 	if (isPawn && Math.abs(to - from) === 16) {
@@ -250,7 +258,7 @@ function applyMove(board, move) {
 	return {
 		sq,
 		turn: enemy,
-		castling: castling || "-",
+		castling,
 		ep,
 		half: isPawn || isCapture ? 0 : board.half + 1,
 		full: board.full + (piece.c === "b" ? 1 : 0),
@@ -267,4 +275,4 @@ function makeMove(board, move) {
 	return next;
 }
 
-module.exports = { CASTLING_LOST, pseudoMoves, makeMove, applyMove, targets, mayCapture, attacksSquare };
+module.exports = { KING, dropCastling, pseudoMoves, makeMove, applyMove, targets, attacksSquare };

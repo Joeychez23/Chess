@@ -13,6 +13,8 @@
 const { Chess } = require("chess.js");
 
 const INVALID = { state: "invalid" };
+const SQUARE = /^[a-h][1-8]$/;
+const PROMOTIONS = ["q", "r", "b", "n"];
 
 /* ---------------------------------------------------------------- */
 // Puzzles
@@ -60,4 +62,17 @@ function checkMove(puzzle, ply, move) {
 	return { state: "wrong", best: moves[ply] };
 }
 
-module.exports = { publicPuzzle, checkMove };
+/**
+ * @description A move body a puzzle or a gauntlet box can check: an odd ply above 0, from & to squares,
+ * and a promotion piece or none
+ * @param  {[object]} body [req.body: { ply, from, to, promotion }]
+ * @return {[boolean]} isMove
+ */
+function isPuzzleMove(body) {
+	return !!body && typeof body == "object" && !Array.isArray(body)
+		&& Number.isInteger(body.ply) && body.ply > 0 && body.ply % 2 == 1
+		&& typeof body.from == "string" && SQUARE.test(body.from) && typeof body.to == "string" && SQUARE.test(body.to)
+		&& (body.promotion === undefined || PROMOTIONS.includes(body.promotion));
+}
+
+module.exports = { publicPuzzle, checkMove, isPuzzleMove };

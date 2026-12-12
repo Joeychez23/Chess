@@ -18,13 +18,12 @@ import "../../../css/gauntlet.css"; // THE CARD & ITS BOXES
 import "../../../css/profile.css"; // PLAIN GAME ROWS & THE CHART
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
-const { InternalAuth } = require("../../auth/index.js");
-const { fillSiteBar } = require("../utils/siteBarSession.js"); // THE BAR'S PROFILE LINK, ONCE THE SESSION IS KNOWN
+const { startSession, signedIn } = require("../utils/sitePage.js"); // THE SESSION CHECK, THE LOGIN REDIRECT & THE BAR'S PROFILE LINK
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { getProfile, getFriends, friendAction, getGauntlets, cardAction } = require("../../gameplay/validate/index.js");
 const { drawCard, drawBoxes } = require("../../gameplay/puzzle/card.js");
 const { cardLine } = require("../../gameplay/puzzle/gauntlet.js");
-const { reasonLine } = require("../utils/resultReasons.js"); // A FINISHED GAME'S REASON AS THE RESULT SCREEN SAYS IT
+const { reasonTail } = require("../utils/gameText.js"); // A FINISHED GAME'S REASON AS HOME'S RECENT GAMES SAY IT
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
 const { chartPoints, chartLabel, chartAt, chartTicks, chartWash, chartIndex, chartTip, chartRange, chartOffset } = require("./chart.js");
 const { resultWord, recordScore, recordCounts, ratingCaption, trendLine, resultMark, formLabel } = require("./text.js");
@@ -72,8 +71,7 @@ const recentGauntlets = document.getElementById("recentGauntlets"); // YOUR OWN 
 const gauntletList = document.getElementById("gauntletList");
 const noGauntlets = document.getElementById("noGauntlets"); // LOADING, EMPTY OR WHY THE LIST DIDN'T LOAD
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
+const { auth, sessionCheck } = startSession(); // STARTS CHECKING THE SESSION NOW INSTEAD OF AFTER THE PAGE LOADS
 
 let USERNAME = null; // THE PROFILE'S USERNAME AS THE SERVER SPELLS IT
 let FRIEND_ACTION = null; // WHAT THE FRIEND BUTTON SENDS ("request" OR "accept"), null WHEN IT'S DISABLED
@@ -103,8 +101,7 @@ startProfile();
  */
 async function startProfile() {
 	const sessionUser = await sessionCheck;
-	if (!sessionUser) { return auth.login(location.pathname); } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
-	fillSiteBar(sessionUser);
+	if (!signedIn(sessionUser, auth, location.pathname)) { return; } // THE SERVER ONLY SENDS THIS PAGE TO SIGNED IN PLAYERS, THIS CATCHES A SESSION THAT ENDED SINCE
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); } // SHOWN ON YOUR OWN PROFILE ONLY (loadProfile)
 	showPageWhenDrawn([loadProfile(pathUsername())]);
 }
@@ -473,14 +470,12 @@ function opponentText(game, levels) {
 }
 
 /**
- * @description A finished game's reason after its color, as Home's reasonText: the result screen's line, or the raw word when there is none (a forfeit)
+ * @description A finished game's reason after its color (utils/gameText.js)
  * @param  {[string]} reason [the stored reason or null]
  * @return {[string]} text [" · By Checkmate", " · Forfeit" or ""]
  */
 function reasonText(reason) {
-	if (reason == "abort") { return ""; } // THE RESULT WORD ALREADY SAYS ABORTED
-	const text = reasonLine(reason) || t(reason || "", {}, "reason"); // NO LINE FOR A FORFEIT: ITS OWN WORD, IN THE PAGE'S LANGUAGE
-	return text ? ` · ${text[0].toUpperCase()}${text.slice(1)}` : "";
+	return reasonTail(reason, " · ");
 }
 
 

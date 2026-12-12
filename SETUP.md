@@ -259,14 +259,6 @@ Or do the step on the data service itself (`ssh -J` from your Mac).
 
 **`npm ci` on the data service hangs or says `ENOTFOUND` / `ETIMEDOUT`:** it has no internet. Open an upkeep window first.
 
-**`git pull` on Chess-Stockfish stops with "local changes would be overwritten"**
-
-**On Chess-Stockfish**
-```bash
-cd /opt/chess && git status
-git checkout -- <file>   # only files that were just rebuilt (package-lock.json, built files)
-```
-
 ### The site is up but something's wrong
 
 **Pages answer "Try again in a moment", and the chess journal says `no answer in 3 seconds` or `fetch failed`:** the chess server can't reach the data service.
@@ -361,7 +353,7 @@ journalctl -u chess --since "15 min ago" | grep "STOCKFISH FAILED"
 journalctl -u chess --since "15 min ago" | grep -E "HTTP 5[0-9][0-9] |Data service"
 ```
 
-**`chess-dynamodb-throttled-*`:** the table is over its capacity, so moves are slow or failing. Look at the table's **Monitor** tab in the DynamoDB console, and raise its capacity in `terraform/modules/dynamodb` if the traffic is real.
+**`chess-dynamodb-throttled-*`:** moves are slow or failing. The tables are on-demand, so a throttle means a hot key or a sudden burst; look at the table's **Monitor** tab in the DynamoDB console.
 
 ## Logs
 

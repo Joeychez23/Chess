@@ -13,6 +13,7 @@
  */
 
 import { MeshBasicMaterial } from "three";
+import { REDUCE } from "../constants.js"; // The player asks for reduced motion
 
 const PARTS = { hour: "clockHour", minute: "clockMinute", pendulum: "clockPendulum" }; // THEIR NAMES IN library-room.glb
 const HAND_COLOUR = 0x100e0b; // NEAR BLACK, LIKE THE BAKED DIAL'S OLD HANDS. NONE OF THE PARTS IS IN THE LIGHT MAP: THEY MOVE, SO THEY'D LEAVE THEIR SHADOW BEHIND
@@ -20,7 +21,6 @@ const BRASS_COLOUR = 0x5c3f14; // THE PENDULUM: THE BAKED BRASS BEZEL'S COLOUR I
 const SWING = 3 * Math.PI / 180; // EACH WAY. ITS BOB STAYS INSIDE THE TRUNK'S WINDOW
 const FPS = 30; // THE SWING'S FRAMES A SECOND, LIKE THE FIRE'S
 const TURN = Math.PI * 2;
-const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let clock = null; // EVERYTHING ONE createClock() MADE, null WHEN THERE'S NO CLOCK
 
@@ -106,7 +106,7 @@ export function pauseClock(paused) {
 }
 
 /**
- * @description Stops the clock's timer & forgets it. Its meshes & material are freed with the scene (three/index.js unmount)
+ * @description Stops the clock's timer & forgets it. Its meshes & material are freed with the scene (three.mount.js unmount)
  */
 export function disposeClock() {
 	if (!clock) { return; }

@@ -10,7 +10,8 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, page, player, named, peek } = testServer;
+const { call, page, player, peek } = testServer;
+const { friendGame } = require("../helpers/games.js");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -19,14 +20,6 @@ beforeEach(() => testServer.reset());
 
 const pick = (who, username) => call("PUT", "/api/user/username", { as: who, body: { username } });
 
-/**
- * @description An open friend game: the inviter sends, the friend accepts
- */
-async function friendGame(inviter, friend) {
-	const invite = await call("POST", "/api/chess/invite", { as: inviter, body: { opponent_username: await named(friend), start_color: "w" } });
-	await call("POST", `/api/chess/game/${invite.game_id}/accept`, { as: friend, body: {} });
-	return invite.game_id;
-}
 
 /* ---------------------------------------------------------------- */
 // Claiming A Username
@@ -224,7 +217,7 @@ describe("names friends see", () => {
 	test("a game keeps the name it was made with, the rematch shows a username picked since", async () => {
 		const alice = player("alice");
 		const bob = player("bob");
-		const gameId = await friendGame(alice, bob);
+		const { gameId } = await friendGame({ white: alice, black: bob }); // THE INVITER ISN'T NAMED
 		await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: bob });
 		await pick(bob, "Bobby");
 

@@ -16,8 +16,9 @@ const { getPgn } = require("../validate/index.js"); // REQUESTS TO THE CHESS SER
 const { handleInitialData } = require("../draw/index.js"); // NEW drawScreen FOR THE PLAYER'S COLOR
 const { clearTouch } = require("../input/index.js"); // REMOTE-ONLY MODE: SELECTS A MENU BUTTON, LETS GO OF A TOUCH
 const { clearRemoteSelection } = require("../input/keys.js"); // NOT VIA input/index.js: A RE-EXPORT IS UNSET WHILE keys.js LOADS (THE CYCLE GOES THROUGH HERE)
-const { refreshData, revertUnfinishedMove } = require("../moves/index.js"); // RESETS THE BOARD, TAKES BACK A MOVE THAT ISN'T FINISHED
-const { checkOpponentMove } = require("../moves/opponent.js"); // A FRIEND'S MOVE FROM THE SOCKET. NOT VIA moves/index.js: ITS RE-EXPORT IS UNSET WHILE opponent.js LOADS (THE CYCLE GOES THROUGH HERE)
+const { refreshData } = require("../moves/board.js"); // RESETS THE BOARD
+const { revertUnfinishedMove } = require("../moves/index.js"); // TAKES BACK A MOVE THAT ISN'T FINISHED
+const { checkOpponentMove } = require("../moves/opponent.js"); // A FRIEND'S MOVE FROM THE SOCKET
 const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { showHint } = require("../analysis/index.js"); // THE HINT, WHAT A GAME FROM THE SERVER MEANS FOR THE HINT & THE EVALUATION BAR
 const { createNav, placeBefore } = require("../../pages/utils/nav.js"); // OPENS & CLOSES THE MENU, LIKE THE OTHER PAGES
@@ -35,8 +36,6 @@ import { loadRematch, showOpponentLeft } from "./endGame.js";
 export { handleTakeback, handleDeclineTakeback, loadTakeback, syncDrawOffer, handleOfferDraw, handleDeclineDraw, showGameOver } from "./offers.js";
 export { handleRestart, setRestartLoading, handleCancelRematch, showReadOnlyMenu, handleLeave, handleExit } from "./endGame.js";
 
-export const optBtn = document.getElementById("optBtn"); // MENU BUTTON (3 LINES, TOP RIGHT), OPENS THE MENU
-export const optResumeBtn = document.getElementById("optResume"); // MENU: RESUME
 const optPgnBtn = document.getElementById("optPgn"); // MENU: DOWNLOAD PGN
 const optWatchLinkBtn = document.getElementById("optWatchLink"); // MENU: COPY WATCH LINK, A PLAYER'S FRIEND GAME THAT CAN BE WATCHED (#104)
 const watcherDisplay = document.getElementById("watcherDisplay"); // "3 watching" UNDER "vs Bob", HIDDEN AT NONE
@@ -45,12 +44,6 @@ const optViewBtn = document.getElementById("optView"); // MENU: VIEW 3D / 2D
 const optResetViewBtn = document.getElementById("optResetView"); // MENU: RESET VIEW, ONLY ON 3D
 const optAutoLeanBtn = document.getElementById("optAutoLean"); // MENU: AUTO LEAN ON / OFF, ONLY ON 3D
 const optStatusDisplayBtn = document.getElementById("optStatusDisplay"); // MENU: STATUS DISPLAY EFFECTS / BADGES, ONLY IN CARD GAMES
-export const optRestartBtn = document.getElementById("optRestart"); // MENU: FORFEIT, THEN RESTART (AI GAMES) OR REMATCH (FRIEND GAMES)
-export const optHomepageBtn = document.getElementById("optHome"); // MENU: HOMEPAGE
-export const optExitBtn = document.getElementById("optExit"); // MENU: LOGOUT (SIGNED IN) / LOGIN/SIGNUP (GUESTS)
-export const optHintBtn = document.getElementById("optHint"); // MENU: HINT, AI GAMES WHILE THEY'RE GOING (gameplay/analysis)
-export const optEvalBarBtn = document.getElementById("optEvalBar"); // MENU: THE EVAL BAR ON / OFF (gameplay/analysis)
-export const optTypeMoveBtn = document.getElementById("optTypeMove"); // MENU: TYPE A MOVE (gameplay/movebox)
 
 const VIEW_KEY = "VIEW"; // localStorage: "2d" OR "3d", THE LAST ONE THE PLAYER PICKED. 2D IS THE DEFAULT, A SAVED "3d" ONLY WHERE 3D CAN RUN (can3D)
 const SOUND_KEY = "SOUND"; // localStorage: "off" WHEN THE PLAYER TURNED SOUND OFF, GUESTS TOO

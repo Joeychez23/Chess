@@ -7,10 +7,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const play = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+const play = readSrc("js/pages/play/play.html");
 const game = require("../../src/js/i18n/es/game.json");
 const panel = play.match(/<section id="moveList"[\s\S]*\n\t<\/section>/)[0];
 const tagOf = (id) => panel.match(new RegExp(`<\\w+[^>]*\\bid="${id}"[^>]*>`))?.[0];

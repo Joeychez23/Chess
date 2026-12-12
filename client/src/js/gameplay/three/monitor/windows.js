@@ -3,7 +3,7 @@
  *	The Meridian Desktop's Window Geometry
  *	The seven windows' records & every rect the desktop needs from one: where it sits, its title bar & close box,
  *	the view its content shows in, its scroll bars & thumbs, its resize grip. A list of windows runs back to front
- *	Pure: no DOM, no three.js, no storage, no time; every function returns new objects. Tested in client/test/monitor/windows.test.js
+ *	Pure: no DOM, no three.js, no storage, no time; every function returns new objects. Tested in client/test/monitor/terminal-state.test.js
  *
  */
 
@@ -12,6 +12,7 @@ import { t } from "../../../i18n/index.js";
 const IDS = ["session", "log", "mail", "systems", "diag", "theme", "admin"];
 const TABBED = ["session", "log", "mail", "systems"]; // THE ONES WITH A FOOTER TAB
 const TITLES = { session: t("SESSION"), log: t("LOG"), mail: t("MAIL"), systems: t("SYSTEMS"), diag: t("DIAGNOSTICS"), theme: t("THEME"), admin: t("ADMIN CONTROL") };
+const TAB_NAMES = Object.fromEntries(TABBED.map((id) => [id, TITLES[id]])); // THE FOOTER'S LABELS, IN ITS ORDER
 const DESK = { x: 8, y: 16, w: 410, h: 202 }; // BETWEEN THE TOP BAR & THE FOOTER, & IN FROM THE SIDES: THE BEZEL HIDES THE GRID'S OUTER 8 px
 const MIN_W = 60, MIN_H = 40;
 const TITLE_H = 13;
@@ -74,6 +75,16 @@ function clean(raw) {
 	return [...defaults().filter((d) => !out.some((x) => x.id === d.id)), ...out];
 }
 
+/**
+ * @description The inside of a window at its start size: the view parts() gives it with no bars (a screen's default box)
+ * @param  {[string]} id
+ * @return {[Object]} { w, h }
+ */
+function insideOf(id) {
+	const win = START.find((s) => s.id === id);
+	return { w: win.w - 2, h: win.h - TITLE_H - 1 };
+}
+
 /* ---------------------------------------------------------------- */
 // Stacking
 /* ---------------------------------------------------------------- */
@@ -86,15 +97,15 @@ function change(wins, id, patch, toFront) {
 	return out;
 }
 
-/** @description Opens a window (un-minimized) at the front */
-const open = (wins, id) => change(wins, id, { open: true, min: false }, true);
+/** @description Opens a window at the front */
+const open = (wins, id) => change(wins, id, { open: true }, true);
 /** @description Brings a window to the front, nothing else changed */
 const raise = (wins, id) => change(wins, id, {}, true);
 /** @description Closes a window, order kept */
-const close = (wins, id) => change(wins, id, { open: false, min: false }, false);
+const close = (wins, id) => change(wins, id, { open: false }, false);
 
-/** @description The windows showing (open, not minimized), back to front */
-const shown = (wins) => wins.filter((x) => x.open && !x.min).map((x) => ({ ...x }));
+/** @description The windows showing (open), back to front */
+const shown = (wins) => wins.filter((x) => x.open).map((x) => ({ ...x }));
 /** @description The front window showing, or null */
 const front = (wins) => shown(wins).pop() || null;
 /** @description The topmost window showing whose frame holds the grid pixel (x, y), or null */
@@ -210,4 +221,4 @@ function page(win, content, scroll, axis, dir) {
 	return parts(win, content, next).scroll[axis];
 }
 
-export { IDS, TABBED, TITLES, DESK, MIN_W, MIN_H, TITLE_H, BAR, GRIP, defaults, clean, clamp, open, raise, close, shown, front, at, move, resize, parts, scrollMax, thumbTo, page };
+export { IDS, TABBED, TITLES, TAB_NAMES, DESK, MIN_W, MIN_H, TITLE_H, BAR, GRIP, defaults, insideOf, clean, clamp, open, raise, close, shown, front, at, move, resize, parts, scrollMax, thumbTo, page };

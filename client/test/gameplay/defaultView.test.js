@@ -2,11 +2,9 @@
 // loadView'S SOURCE IS RUN ON STUBS (AS experimentalCards.test.js DOES), THE MENU MODULE NEEDS ITS DOM AS IT LOADS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/gameplay/menu/index.js"), "utf8");
-const body = /function loadView\(\) \{([\s\S]*?)\n\}/.exec(source)[1];
+const body = functionBody(readSrc("js/gameplay/menu/index.js"), "loadView");
 const VIEWS = { TWO_D: "2d", THREE_D: "3d" };
 
 function loadView(saved, canRun) {

@@ -8,20 +8,16 @@
  */
 
 require("../helpers/env.js");
-const { test, describe, before, after, beforeEach } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const service = require("../helpers/service.js");
-const { call, player, sessionToken, guestCookie, peek } = service;
+const { useService, players, call, sessionToken, guestCookie, peek } = service;
 const { idToken, tamper } = require("../helpers/keys.js");
 
-let server;
-before(async () => { server = await service.start(); });
-after(() => server.close());
-beforeEach(() => service.reset());
+useService();
 
-const alice = player("alice");
-const bob = player("bob");
+const { alice, bob } = players;
 
 /* ---------------------------------------------------------------- */
 // Helpers

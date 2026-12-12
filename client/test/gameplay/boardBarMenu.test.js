@@ -7,8 +7,8 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { makeI18n } = require("../../src/js/i18n/index.js");
+const { readSrc, functionSource } = require("../helpers/source.js");
 const { goToItems, gameTitle, showFor, setUpBar } = require("../../src/js/gameplay/menu/boardBar.js");
 
 test("in 3D there is no bar, so the menu keeps every page, as before", () => {
@@ -28,7 +28,7 @@ test("under 800px the menu keeps what the four tabs have no room for, under the 
 });
 
 test("the menu's title says who is playing, and Chess when the name isn't known", () => {
-	const t = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, key) => vars[key]);
+	const { t } = makeI18n({ lang: "en", words: {} });
 	assert.equal(gameTitle("Ada", t), "You vs Ada");
 	assert.equal(gameTitle("", t), "Chess");
 	assert.equal(gameTitle(undefined, t), "Chess");
@@ -91,9 +91,9 @@ test("a page without the bar is left alone", () => {
 });
 
 test("the title is only set while a game is going: a finished game keeps its result and a board that only shows a game its own title", () => {
-	const read = (file) => fs.readFileSync(path.join(__dirname, "../../src/js", file), "utf8");
+	const read = (file) => readSrc(`js/${file}`);
 	const endGame = read("gameplay/menu/endGame.js");
-	const setTitle = endGame.slice(endGame.indexOf("export function setGameTitle(name)"), endGame.indexOf("\n}", endGame.indexOf("export function setGameTitle(name)")));
+	const setTitle = functionSource(endGame, "setGameTitle");
 	assert.match(setTitle, /titleName = name \|\| "";/);
 	assert.match(setTitle, /if \(!game\.gameOver && !game\.readOnly\) \{ resultDisplay\.innerText = gameTitle\(titleName, t\); \}/);
 	assert.match(endGame, /resultDisplay\.innerText = gameTitle\(titleName, t\); \/\/ WHO IS PLAYING/, "a restart or a rematch keeps the name");

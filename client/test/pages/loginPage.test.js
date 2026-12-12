@@ -6,15 +6,13 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 const es = require("../../src/js/i18n/es/pages.json");
 const { TITLES } = require("../../src/js/pages/login/mode.js");
-const { USERNAME_HINT, usernameProblem } = require("../../src/js/pages/login/username.js");
+const { USERNAME_HINT, usernameProblem } = require("../../src/js/pages/utils/username.js");
 
-const LOGIN = path.join(__dirname, "../../src/js/pages/login");
-const source = fs.readFileSync(path.join(LOGIN, "index.js"), "utf8");
-const html = fs.readFileSync(path.join(LOGIN, "login.html"), "utf8");
+const source = readSrc("js/pages/login/index.js");
+const html = readSrc("js/pages/login/login.html");
 let main = /<main[\s\S]*<\/main>/.exec(html)[0];
 for (let previous; previous !== main;) { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!-- (CodeQL js/incomplete-multi-character-sanitization)
 	previous = main;
@@ -38,7 +36,7 @@ test("the page opens on the form its path names, before it is shown", () => {
 });
 
 test("the switch, forgot and back carry the typed email, and only keys move focus into the new form", () => {
-	const fn = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source)[1];
+	const fn = (name) => functionBody(source, name);
 	assert.match(fn("handleSwitch"), /\[emailInput, signupEmail\] : \[signupEmail, emailInput\]/);
 	assert.match(fn("handleSwitch"), /if \(from\.value && !to\.value\) \{ to\.value = from\.value; \}/);
 	assert.match(fn("handleSwitch"), /if \(e\.detail == 0\) \{[^}]*\.focus\(\)/);

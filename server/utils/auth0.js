@@ -11,6 +11,7 @@
 /* ---------------------------------------------------------------- */
 
 const config = require("../config");
+const { serviceDown } = require("../errors.js");
 
 const AUTH0_URL = `https://${config.auth0Domain}`;
 
@@ -49,9 +50,37 @@ async function auth0Fetch(name, path, options) {
  * @param  {[string]} name [which call]
  */
 function auth0Down(name) {
-	const err = new Error(`Auth0: ${name}: no answer in ${timeouts.request / 1000} seconds`);
-	err.name = "DataServiceDown";
-	return err;
+	return serviceDown(`Auth0: ${name}: no answer in ${timeouts.request / 1000} seconds`);
+}
+
+/**
+ * @description A JSON POST to Auth0 (login, signup, password reset, management token)
+ * @param  {[string]} name [which call, as auth0Fetch]
+ * @param  {[string]} path [e.g. "/oauth/token"]
+ * @param  {[object]} body [sent as JSON]
+ * @param  {[object]} headers [more headers]
+ * @return {[object]} answer [as auth0Fetch]
+ */
+function postJson(name, path, body, headers = {}) {
+	return auth0Fetch(name, path, {
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...headers },
+		body: JSON.stringify(body)
+	});
+}
+
+/**
+ * @description A Management API call with the cached token, throws "Auth0 <name> failed: <status>" when Auth0 refuses
+ * @param  {[string]} name [which call, as auth0Fetch, & the error's text]
+ * @param  {[string]} method ["GET", "DELETE"]
+ * @param  {[string]} path [under /api/v2]
+ * @return {[object]} answer [as auth0Fetch, always ok]
+ */
+async function managementCall(name, method, path) {
+	const clientToken = await getManagementToken();
+	const response = await auth0Fetch(name, path, { method, headers: { authorization: `Bearer ${clientToken}` } });
+	if (!response.ok) { throw new Error(`Auth0 ${name} failed: ${response.status}`); }
+	return response;
 }
 
 /* ---------------------------------------------------------------- */
@@ -66,19 +95,15 @@ function auth0Down(name) {
  * @return {[object]} tokens [access_token, id_token, expires_in], throws with err.auth0Error (invalid_grant, too_many_attempts...) when refused
  */
 async function passwordLogin(email, password, ip) {
-	const tokenResponse = await auth0Fetch("password login", "/oauth/token", {
-		method: "POST",
-		headers: { "Content-Type": "application/json", "auth0-forwarded-for": ip },
-		body: JSON.stringify({
-			grant_type: "http://auth0.com/oauth/grant-type/password-realm",
-			realm: config.auth0Connection,
-			scope: "openid profile email",
-			username: email,
-			password,
-			client_id: config.auth0ClientId,
-			client_secret: config.auth0ClientSecret
-		})
-	});
+	const tokenResponse = await postJson("password login", "/oauth/token", {
+		grant_type: "http://auth0.com/oauth/grant-type/password-realm",
+		realm: config.auth0Connection,
+		scope: "openid profile email",
+		username: email,
+		password,
+		client_id: config.auth0ClientId,
+		client_secret: config.auth0ClientSecret
+	}, { "auth0-forwarded-for": ip });
 
 	const tokenData = tokenResponse.body;
 	if (!tokenResponse.ok) {
@@ -100,11 +125,7 @@ async function passwordLogin(email, password, ip) {
  * @return {[object]} user [Auth0's new user], throws with err.auth0Error (invalid_signup, invalid_password...) & err.auth0Message when refused
  */
 async function signup(email, password, userMetadata) {
-	const signupResponse = await auth0Fetch("signup", "/dbconnections/signup", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ client_id: config.auth0ClientId, connection: config.auth0Connection, email, password, user_metadata: userMetadata })
-	});
+	const signupResponse = await postJson("signup", "/dbconnections/signup", { client_id: config.auth0ClientId, connection: config.auth0Connection, email, password, user_metadata: userMetadata });
 
 	const signupData = signupResponse.body;
 	if (!signupResponse.ok) {
@@ -125,11 +146,7 @@ async function signup(email, password, userMetadata) {
  * @return {[undefined]} throws when Auth0 refuses (its answer is plain text, so only the status is used)
  */
 async function requestPasswordReset(email) {
-	const resetResponse = await auth0Fetch("password reset", "/dbconnections/change_password", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ client_id: config.auth0ClientId, email, connection: config.auth0Connection })
-	});
+	const resetResponse = await postJson("password reset", "/dbconnections/change_password", { client_id: config.auth0ClientId, email, connection: config.auth0Connection });
 	if (!resetResponse.ok) { throw new Error(`Auth0 password reset failed: ${resetResponse.status}`); }
 }
 
@@ -143,15 +160,11 @@ async function requestPasswordReset(email) {
 async function getManagementToken() {
 	if (managementToken && Date.now() < managementTokenExpires) { return managementToken; } // CACHED TOKEN IS STILL GOOD
 
-	const clientTokenResponse = await auth0Fetch("management token", "/oauth/token", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			grant_type: "client_credentials",
-			client_id: config.auth0ClientId,
-			client_secret: config.auth0ClientSecret,
-			audience: `${AUTH0_URL}/api/v2/`
-		})
+	const clientTokenResponse = await postJson("management token", "/oauth/token", {
+		grant_type: "client_credentials",
+		client_id: config.auth0ClientId,
+		client_secret: config.auth0ClientSecret,
+		audience: `${AUTH0_URL}/api/v2/`
 	});
 
 	const clientTokenData = clientTokenResponse.body;
@@ -173,14 +186,7 @@ async function getManagementToken() {
 async function getAuth0User(email) {
 	if (!email) { return null; }
 
-	const clientToken = await getManagementToken();
-	const userSearchOptions = {
-		method: "GET",
-		headers: { authorization: `Bearer ${clientToken}` }
-	};
-
-	const userSearchResponse = await auth0Fetch("user search", `/api/v2/users-by-email?email=${encodeURIComponent(email)}`, userSearchOptions); // EXACT EMAIL MATCH
-	if (!userSearchResponse.ok) { throw new Error(`Auth0 user search failed: ${userSearchResponse.status}`); }
+	const userSearchResponse = await managementCall("user search", "GET", `/api/v2/users-by-email?email=${encodeURIComponent(email)}`); // EXACT EMAIL MATCH
 
 	const userResponse = userSearchResponse.body;
 	for (let i = 0; i < userResponse.length; i++) { // SAME EMAIL CAN EXIST ON OTHER CONNECTIONS (GOOGLE ETC), ONLY USE OURS
@@ -198,9 +204,7 @@ async function getAuth0User(email) {
  * @return {[undefined]} throws when Auth0 refuses
  */
 async function deleteAuth0User(userId) {
-	const clientToken = await getManagementToken();
-	const response = await auth0Fetch("user delete", `/api/v2/users/${encodeURIComponent(userId)}`, { method: "DELETE", headers: { authorization: `Bearer ${clientToken}` } });
-	if (!response.ok) { throw new Error(`Auth0 user delete failed: ${response.status}`); }
+	await managementCall("user delete", "DELETE", `/api/v2/users/${encodeURIComponent(userId)}`);
 }
 
 /* ---------------------------------------------------------------- */
@@ -214,12 +218,7 @@ async function deleteAuth0User(userId) {
 async function getAuth0Email(playerId) {
 	if (typeof playerId !== "string" || !playerId) { return null; }
 	try {
-		const clientToken = await getManagementToken();
-		const response = await auth0Fetch("user email", `/api/v2/users/${encodeURIComponent(`auth0|${playerId}`)}?fields=email,email_verified&include_fields=true`, {
-			method: "GET",
-			headers: { authorization: `Bearer ${clientToken}` }
-		});
-		if (!response.ok) { throw new Error(`Auth0 user email failed: ${response.status}`); }
+		const response = await managementCall("user email", "GET", `/api/v2/users/${encodeURIComponent(`auth0|${playerId}`)}?fields=email,email_verified&include_fields=true`);
 		const { email, email_verified } = response.body || {};
 		return (email_verified === true && typeof email === "string" && email) ? email : null;
 	} catch (err) {

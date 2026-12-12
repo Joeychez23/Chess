@@ -1,9 +1,10 @@
 // GAUNTLET RULES WITH NO DOM: RANGE LABELS & PARAMS, A CARD'S LINE, A BOX'S WORD, DAYS LEFT & UNLIMITED'S MOVE CHECK
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { makeI18n } = require("../../src/js/i18n/index.js");
 const g = require("../../src/js/gameplay/puzzle/gauntlet.js");
 
-const t = (text, vars) => text.replace(/\{(\w+)\}/g, (slot, name) => (vars && name in vars ? String(vars[name]) : slot));
+const { t } = makeI18n({ lang: "en", words: {} });
 const DAY = 24 * 60 * 60 * 1000;
 
 test("ranges run 600 to 2800 in steps of 200, lengths 5 to 50, defaults 1400 and 10", () => {

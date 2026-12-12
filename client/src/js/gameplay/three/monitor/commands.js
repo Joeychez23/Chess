@@ -2,11 +2,11 @@
  *  commands.js  --  chess frontend
  *	The Terminal Console's Commands
  *	One typed line in, the lines the console prints out; a command may call one of the handlers. Every field of the game data may be missing.
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/commands.test.js)
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-console.test.js)
  *
  */
 
-import { tagOf, plies, sideTag, toMove } from "./events.js";
+import { tagOf, plies, sideTag, toMove, actionOf, whoOf } from "./events.js";
 import { t } from "../../../i18n/index.js";
 
 export const INPUT_MAX = 36;
@@ -44,9 +44,7 @@ const COMMANDS = [
 /* ---------------------------------------------------------------- */
 
 // The game data's entry for an action; a missing one is neither shown nor enabled
-function action(d, id) {
-	return (Array.isArray(d.actions) ? d.actions : []).find((a) => a && a.id === id) || {};
-}
+const action = (d, id) => actionOf(d, id) || {};
 
 // hint, takeback & draw are commands only while their action is shown
 function hidden(d, name) {
@@ -88,7 +86,7 @@ function moveLines(d) {
 
 function status(d) {
 	const n = Math.floor(plies(d).length / 2) + 1;
-	const tag = d.watching ? sideTag(d, toMove(d)) : d.yourTurn ? `[${d.who || t("GUEST")}]` : tagOf(d);
+	const tag = d.watching ? sideTag(d, toMove(d)) : d.yourTurn ? `[${whoOf(d)}]` : tagOf(d);
 	const out = [[d.over ? t("Session closed.") : t("Move {n}. Awaiting {tag}.", { n, tag }), "ink"]];
 	if (d.check) { out.push([t("Notice: check."), "hot"]); }
 	if (d.opening && d.opening.name) { out.push(dim(t("Opening: {name}", { name: [d.opening.eco, d.opening.name].filter(Boolean).join(" ") }))); }
@@ -178,7 +176,7 @@ export function run(line, { data, handlers, term } = {}) {
 	case "clock":
 		// shortcut: the app has no timed games, read the clocks here when it does
 		return [dim(t("No clock in this session."))];
-	case "whoami": return [[d.signedIn ? t("{name} [clearance: standard]", { name: d.who || t("GUEST") }) : t("GUEST [clearance: none]"), "ink"]];
+	case "whoami": return [[d.signedIn ? t("{name} [clearance: standard]", { name: whoOf(d) }) : t("GUEST [clearance: none]"), "ink"]];
 	case "clear": call("clear"); return [];
 	case "log": case "mail": case "systems": call("screen", cmd); return [];
 	case "exit": call("exit"); return [];

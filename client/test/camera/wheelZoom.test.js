@@ -1,31 +1,18 @@
 // THE EASED WHEEL ZOOM (camera/wheelZoom.js): A WHEEL NOTCH'S DOLLY IS SPREAD OVER A FEW FRAMES INSTEAD OF ONE JUMP. THE REAL OrbitControls OVER A FAKE CANVAS;
-// A RESOLVE HOOK SWAPS wheelZoom.js'S ../index.js & ../pointer/index.js FOR data: MODULES (NO WebGL), AS lean-cameraGestures DOES
+// helpers/cameraStubHook.js SWAPS wheelZoom.js'S ../index.js & ../pointer/index.js FOR data: MODULES (NO WebGL)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
+const { installWheelZoomStubs } = require("../helpers/cameraStubHook.js");
 
 const reduce = { matches: false, addEventListener() {} };
 global.window = { matchMedia: (q) => (/reduced-motion/.test(q) ? reduce : { matches: false, addEventListener() {} }), addEventListener() {}, devicePixelRatio: 1 }; // constants.js READS ITS MEDIA QUERIES AS IT LOADS
-const STUBS = {
-	"../index.js": `export const view = globalThis.__WZ_VIEW = {};
-		export function requestRender() { globalThis.__WZ_RENDERS = (globalThis.__WZ_RENDERS || 0) + 1; }`,
-	"../pointer/index.js": "export function monitorIdle() { return globalThis.__WZ_IDLE !== false; }",
-};
-registerHooks({
-	resolve: (specifier, context, next) => (context.parentURL && /\/three\/camera\/wheelZoom\.js$/.test(context.parentURL) && STUBS[specifier]
-		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
-});
+installWheelZoomStubs();
 const THREE = require("../../../node_modules/three/build/three.module.js");
 const { OrbitControls } = require("../../../node_modules/three/examples/jsm/controls/OrbitControls.js");
 const { onWheelZoom, stepWheelZoom, stopWheelZoom } = require("../../src/js/gameplay/three/camera/wheelZoom.js");
+const { ORBIT_STATE, fakeCanvas } = require("../helpers/orbitControls.js");
 const view = global.__WZ_VIEW;
 
-function fakeCanvas() {
-	return { style: {}, addEventListener() {}, removeEventListener() {}, ownerDocument: { addEventListener() {}, removeEventListener() {} }, getRootNode() { return { addEventListener() {}, removeEventListener() {} }; },
-		getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), clientWidth: 800, clientHeight: 600, setPointerCapture() {}, releasePointerCapture() {} };
-}
 function setup() {
 	for (const k of Object.keys(view)) { delete view[k]; }
 	reduce.matches = false;
@@ -112,7 +99,7 @@ test("the event is left alone in each guard case", () => {
 		"the monitor is in use": () => { global.__WZ_IDLE = false; },
 		"controls off": () => { view.controls.enabled = false; },
 		"zoom off": () => { view.controls.enableZoom = false; },
-		"a drag is on": () => { view.controls.state = 0; },
+		"a drag is on": () => { view.controls.state = ORBIT_STATE.ROTATE; },
 	};
 	for (const [name, set] of Object.entries(cases)) {
 		const { events } = setup();

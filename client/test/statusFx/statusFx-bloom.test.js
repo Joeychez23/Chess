@@ -1,4 +1,4 @@
-// SELECTIVE BLOOM (three/bloom.js, TASK 24 S1b) WITHOUT WebGL: THE PURE PARTS (WHICH ROUTE A FRAME TAKES, THE GLOW SEARCH, THE SIZE CHECK)
+// SELECTIVE BLOOM (three/bloom.js) WITHOUT WebGL: THE PURE PARTS (WHICH ROUTE A FRAME TAKES, THE GLOW SEARCH, THE SIZE CHECK)
 // & renderFrame'S PLAIN ROUTE WITH A FAKE RENDERER. THE COMPOSERS NEED A REAL GL CONTEXT, SO THE BLOOM ROUTE IS NOT DRAWN HERE
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -139,7 +139,7 @@ test("bloom route: the scene's depth first (own layers, colour off, fog kept), t
 	assert.equal(scene.fog, fog);
 	assert.equal(renderer.state.buffers.color.locked, false);
 	assert.equal(renderer.autoClear, true);
-	assert.deepEqual([renderer.log.every((d) => d.autoReset === false), renderer.info.resets, renderer.info.autoReset], [true, 1, true]); // T24 M2: THE DRAW COUNTS RUN OVER THE WHOLE FRAME (perf.js READS THEM), RESET ONCE AT ITS START
+	assert.deepEqual([renderer.log.every((d) => d.autoReset === false), renderer.info.resets, renderer.info.autoReset], [true, 1, true]); // THE DRAW COUNTS RUN OVER THE WHOLE FRAME (perf.js READS THEM), RESET ONCE AT ITS START
 	bloom.disposeBloom();
 });
 

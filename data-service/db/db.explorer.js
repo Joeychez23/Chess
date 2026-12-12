@@ -1,6 +1,6 @@
 /*
  *  db.explorer.js  --  data service
- *	Chess Move Engine
+ *	Opening Explorer Cache
  *  The opening explorer's cache: one chess_db item per database & position (explorer-<sha256>), the Lichess answer as a JSON string
  *
  */

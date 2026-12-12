@@ -1,6 +1,6 @@
 /*
  *  db.notify.js  --  data service
- *	Chess Move Engine
+ *	Notifications
  *  Notifications (#84): what the chess server reads before it tells a player something (their switches, their push subscriptions,
  *  a block, whether it's their move), the push subscriptions on their user_db row, and claiming the deadline warnings that are due
  *
@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { NOTIFY_FIELDS, LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, isAiGame, gameOpen, gamePending, turnColor, playerColor, playerName } = require("../utils/games.js");
+const { NOTIFY_FIELDS, LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, isAiGame, gameOpen, gamePending, turnColor, playerColor, playerName, otherColor } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbFriends = require("./db.friends.js");
@@ -154,14 +154,14 @@ async function claimDueWarnings(now) {
 		IndexName: "due-games",
 		KeyConditionExpression: "#due = :due AND warn_at <= :now",
 		ExpressionAttributeNames: { "#due": "due" },
-		ExpressionAttributeValues: { ":due": { S: dbGames.DUE_VALUE }, ":now": { N: `${now}` } },
+		ExpressionAttributeValues: { ":due": { S: dbClient.DUE_VALUE }, ":now": { N: `${now}` } },
 		ProjectionExpression: "game_id, warn_at",
 		Limit: CLAIM_LIMIT
 	});
 	const claimed = await Promise.all((due.Items || []).map((item) => claimOne(item)));
 	const games = claimed.filter((game) => game && gameOpen(game) && Number(game.move_deadline?.N) > now).map((game) => {
 		const toMove = turnColor(game);
-		const other = toMove == "w" ? "b" : "w";
+		const other = otherColor(toMove);
 		return {
 			game_id: game.game_id.S,
 			player_id: game[toMove == "w" ? "white_player_id" : "black_player_id"].S,
@@ -198,6 +198,5 @@ module.exports = {
 	removePushSubs,
 	hasPushSub,
 	unsubscribeEmail,
-	claimDueWarnings,
-	readPushSubs
+	claimDueWarnings
 };

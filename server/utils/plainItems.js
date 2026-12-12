@@ -43,10 +43,22 @@ function onPlain(check) {
 	return (item, ...rest) => check(toItem(item), ...rest);
 }
 
+/**
+ * @description A shared check that takes a player id, then an item, taking a plain item instead
+ * @param  {[function]} check
+ * @return {[function]} check [(playerId, plain item)]
+ */
+function onPlainSeat(check) {
+	return (playerId, item) => check(playerId, toItem(item));
+}
+
 module.exports = {
 	gameOpen: onPlain(games.gameOpen),
 	gamePending: onPlain(games.gamePending),
 	isAiGame: onPlain(games.isAiGame),
+	aiColor: onPlain(games.aiColor),
+	playerColor: onPlainSeat(games.playerColor),
+	opponentId: onPlainSeat(games.opponentId),
 	playerName: onPlain(games.playerName),
 	inviterId: onPlain(games.inviterId),
 	startParams: onPlain(games.startParams),

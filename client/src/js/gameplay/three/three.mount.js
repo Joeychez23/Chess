@@ -1,24 +1,23 @@
-// The 3D board's mount and unmount, the room it loads, its frame loop and the Chess Cards table the room brings up.
-// view lives here: mount() and unmount() are the only places it is set (index.js re-exports it)
+// The 3D board's mount and unmount, the room it loads and its frame loop (the Chess Cards side the room brings up is
+// three.table.js). view lives here: mount() and unmount() are the only places it is set (index.js re-exports it)
 import {
 	WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, HemisphereLight, DirectionalLight, PlaneGeometry, MeshStandardMaterial,
-	MeshBasicMaterial, Mesh, TextureLoader, SRGBColorSpace, LinearMipmapLinearFilter, GridHelper, Vector3, MathUtils, RingGeometry
+	MeshBasicMaterial, Mesh, TextureLoader, SRGBColorSpace, LinearMipmapLinearFilter, GridHelper, Vector3, RingGeometry
 } from "three";
 
-import { updateShadow, disposePiece } from "./board/pieces.js";
+import { disposePiece } from "./board/pieces.js";
+import { regroundPiles } from "./board/piles.js"; // The taken pieces' piles move onto the desk
 import { createSurroundings } from "./board/board.js";
 import { boardImages } from "./board/themeAssets.js";
 import { readTheme } from "../themes/index.js"; // THE PLAYER'S BOARD & PIECE THEME
 import { BAIZE_FOG } from "./materials.js";
 import { createRoom, turnRoom, disposeRoom } from "./room/room.js"; // The library around the board and its CRT monitor
-import { createCards } from "./cardTable/promotionCards.js"; // The promotion cards on the desk
-import { createCardTable, deskInView } from "./cardTable/index.js"; // A Chess Cards game's hands, decks and board effects
+import { roomReady } from "./three.table.js"; // The promotion cards and a card game's table, once the room is in
 import { createAnimations } from "./animations.js"; // Their slides
 
 import { createScreen, pauseScreen, disposeScreen, setMonitorView } from "./monitor/screen.js";
 import { createBody, setBody, lampsFor, pauseBody, disposeBody } from "./monitor/body.js"; // The monitor's lamps and keyboard tray
 import { createMonitor } from "./monitor/monitor.js"; // The monitor as the game's menu: its states, buttons and keys
-import { loadPrefs, savePrefs } from "./monitor/prefs.js";
 import { createFire, stepFire, pauseFire, disposeFire } from "./room/fire.js"; // The fireplace's flames, embers and flicker
 import { createClock, stepClock, pauseClock, disposeClock } from "./room/clock.js"; // The longcase clock's hands and pendulum, at the local time
 import { reportError } from "../../pages/utils/reportErrors.js";
@@ -26,60 +25,37 @@ import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 import { showHint, removeHint } from "./hint.js";
 import { perfStart, perfStop, perfFrame, perfMoving, perfLost } from "./perf.js"; // ?perf=1's readout for phone tests
 
-import { resize, frameDeal, framePile, placeCamera, stepCamera, sideAngle, stepZoom, openCardCamera } from "./camera/index.js";
+import { resize, placeCamera, stepCamera, sideAngle, stepZoom } from "./camera/index.js";
+import { scriptedMove, stopGlide } from "./camera/camera.glide.js";
 import {
-	createControls, onPointerDown, onPointerMove, onPointerUp, monitorIdle, monitorInput, onMonitorShow, onPointerLeave, onClick, onWheel,
-	onTouchTap, onKeyDown, hoverBoard, stopGlide
+	createControls, onPointerDown, onPointerMove, onPointerUp, onMonitorShow, onPointerLeave, onClick, onWheel,
+	onTouchTap, onKeyDown, hoverBoard
 } from "./pointer/index.js";
 import { onWheelZoom, stepWheelZoom, stopWheelZoom } from "./camera/wheelZoom.js"; // A wheel notch's zoom eases in
 import { stepAnim, finishAnims } from "./board/motion.js";
 import { followCamera } from "./pointer/tileHover.js";
+import { monitorIdle } from "./three.idle.js";
 import { leftBoard } from "./camera/autoLean.js"; // Auto Lean forgets the pointer was on this board (unmount)
+import { registerLeanCamera } from "./camera/camera.lean.js";
 // A Chess Cards piece's statuses, as effects or badges
 import { stepStatuses, clearStatuses } from "./statusFx/index.js";
 import { renderFrame, disposeBloom } from "./bloom.js"; // Draws the frame, with selective bloom on the status effects' glow
 import {
-	BOARD_SIZE, CELL_SIZE, FILES, DESK_Y, ROOM_BACKGROUND, BOARD_IMAGE, HIGHLIGHTS, FOCUS_RING, NEAR, REDUCE, NO_MONITOR, LABEL, FOV
+	BOARD_SIZE, CELL_SIZE, ROOM_BACKGROUND, BOARD_IMAGE, HIGHLIGHTS, FOCUS_RING, NEAR, REDUCE, NO_MONITOR, LABEL, FOV
 } from "./constants.js";
 
 export let view = null; // Everything one mount() made, null when unmounted
-
-/* ---------------------------------------------------------------- */
-// Squares
-/* ---------------------------------------------------------------- */
-
-// 0 - 7, a - h
-export function fileOf(square) {
-	return FILES.indexOf(square[0]);
-}
-
-// 0 - 7, rank 8 - rank 1 (chess.js board() order)
-export function rowOf(square) {
-	return 8 - Number(square[1]);
-}
-
-// Grid index -> world coordinate of that square's center
-export function center(i) {
-	return -BOARD_SIZE / 2 + CELL_SIZE * (i + 0.5);
-}
-
-// World coordinate -> grid index, clamped onto the board
-export function toCell(coordinate) {
-	return MathUtils.clamp(Math.floor((coordinate + BOARD_SIZE / 2) / CELL_SIZE), 0, 7);
-}
+registerLeanCamera(); // Auto Lean's camera moves read view: handed over here, after it is declared and after pieces.js's models
 
 export function removePiece(mesh) {
 	view.scene.remove(mesh);
 	disposePiece(mesh);
 }
 
-const SHADOW_LIFT = 0.015; // A pile shadow's height over its surface, pieces.js SHADOW_Y
-
-// Keeps a piece's shadow on the surface under it, mesh.userData.ground (updateShadow() keeps it at board height). Call
-// after updateShadow()
-export function shadeOnGround(mesh) {
-	const shadow = mesh.getObjectByName("shadow");
-	shadow.position.y = (mesh.userData.ground + SHADOW_LIFT - mesh.position.y) / mesh.scale.y;
+// The room's ambient parts this mount started, each { pause(paused), dispose() }: the monitor's screen & body, the fire, the
+// clock, in that order
+function pauseAmbient(paused) {
+	view.ambient.forEach((part) => part.pause(paused));
 }
 
 /**
@@ -96,21 +72,14 @@ async function addRoom(mountedView) {
 		if (view !== mountedView) { return; } // Unmounted (or rebuilt) while it loaded
 		mountedView.room = group;
 		mountedView.scene.add(group);
-		for (const mesh of mountedView.taken.values()) { // The piles stand on the desk now, not the baize
-			mesh.userData.ground = DESK_Y;
-			mesh.position.y = DESK_Y;
-			updateShadow(mesh);
-			shadeOnGround(mesh);
-		}
-		// And a piece on its way there lands on it
-		for (const anim of mountedView.anims) {
-			if (anim.y1 !== 0 && anim.mesh.userData.spot) { anim.y1 = DESK_Y; }
-		}
+		regroundPiles(mountedView); // The piles stand on the desk now, not the baize
 		mountedView.surroundings.userData.table.visible = false; // The desk takes the baize's place
 		mountedView.scene.fog = null; // The walls are the edge now, fog would hide them
 		mountedView.scene.background = new Color(ROOM_BACKGROUND);
 		mountedView.container.style.backgroundColor = mountedView.scene.background.getStyle();
 		turnRoom(group, mountedView.cameraTurn ? mountedView.cameraTurn.roomFrom : sideAngle(mountedView.side));
+		// Each part joins the list before it's made: one that throws halfway is still paused & freed, as its calls are no-ops on nothing
+		mountedView.ambient.push({ pause: pauseScreen, dispose: disposeScreen }, { pause: pauseBody, dispose: disposeBody });
 		createScreen(screen, requestRender);
 		createBody(group, requestRender); // Nothing in an old library.glb
 		mountedView.glass = screen;
@@ -118,40 +87,26 @@ async function addRoom(mountedView) {
 			show: () => onMonitorShow(mountedView),
 			announce: (text) => mountedView.monitorOptions.announce(text),
 			handlers: mountedView.monitorOptions.handlers || {},
-			loadPrefs,
-			savePrefs,
 			reduce: () => REDUCE.matches
 		});
 		mountedView.monitorSeen = "idle";
 		setMonitorView(mountedView.monitor.view);
-		if (mountedView.monitorData) { mountedView.monitor.update(monitorInput(mountedView.monitorData)); }
+		if (mountedView.monitorData) { mountedView.monitor.update(mountedView.monitorData); }
 		setBody(lampsFor(mountedView.monitorData));
 		mountedView.monitorOptions.onChange({ ready: true, state: "idle" });
 		pauseScreen(document.hidden || mountedView.lost);
 		pauseBody(document.hidden || mountedView.lost);
 		if (fire) { // Not on phones: they have no fireplace
+			mountedView.ambient.push({ pause: pauseFire, dispose: disposeFire });
 			createFire(fire, requestRender);
 			pauseFire(document.hidden || mountedView.lost);
 		}
 		if (clock) { // Not on phones either: the clock is in the room
+			mountedView.ambient.push({ pause: pauseClock, dispose: disposeClock });
 			createClock(clock, requestRender);
 			pauseClock(document.hidden || mountedView.lost);
 		}
-		if (card) { // Not in an old library.glb: the flat picker stays
-			mountedView.cards = createCards({
-				template: card,
-				room: group,
-				animations: mountedView.animations,
-				requestRender,
-				still: () => REDUCE.matches
-			});
-			if (mountedView.cards && mountedView.promotion) { // A promotion asked for while the room loaded
-				mountedView.cards.deal(mountedView.promotion.color, false);
-				frameDeal(false);
-			}
-			mountedView.cardTemplate = card;
-			if (mountedView.tableArgs) { setCardTable(...mountedView.tableArgs); } // A card game's table asked for while the room loaded
-		}
+		roomReady(mountedView, card); // Not in an old library.glb (no card): the flat picker stays
 		requestRender();
 	} catch (error) {
 		console.warn("3D library didn't load, staying on the baize table", error);
@@ -191,7 +146,7 @@ function frame(now) {
 	if (view.zoom) { stepZoom(now); }
 	const wheeled = stepWheelZoom(now); // Its dollyIn ran the controls' update this frame
 	// A scripted camera move owns the camera: an orbit's glide left in the controls would push it off its path
-	const scripted = Boolean(view.zoom || view.cameraTurn || view.dealEase);
+	const scripted = Boolean(scriptedMove());
 	if (scripted) { stopGlide(); }
 	// Still gliding: its "change" asks for the next frame. Not at the monitor: it would aim the camera back at the board
 	const gliding = wheeled || (view.controls.enableDamping && !scripted && monitorIdle() && view.controls.update());
@@ -206,10 +161,7 @@ function frame(now) {
 }
 
 function onVisibility() {
-	pauseScreen(document.hidden); // The monitor's face stops blinking in a hidden tab
-	pauseBody(document.hidden); // And its drive lamps
-	pauseFire(document.hidden); // And the fire stops asking for frames
-	pauseClock(document.hidden); // And the clock
+	pauseAmbient(document.hidden); // The monitor's face stops blinking in a hidden tab, its drive lamps, the fire's and the clock's frames
 	if (!document.hidden) {
 		requestRender();
 		return;
@@ -224,10 +176,7 @@ function onContextLost(e) {
 	e.preventDefault();
 	perfLost();
 	view.lost = true;
-	pauseScreen(true);
-	pauseBody(true);
-	pauseFire(true);
-	pauseClock(true);
+	pauseAmbient(true);
 	cancelAnimationFrame(view.frameId);
 	view.frameId = null;
 	finishAnims(); // Their promises resolve, the game doesn't wait on a board that can't draw
@@ -325,6 +274,7 @@ export function mount(container, {
 			meshes: new Map()
 		};
 	});
+	// Every per-board field, with the file that owns it where that isn't this one
 	view = {
 		taken: new Map(), // Pile key -> mesh
 		arriving: new Set(), // Taken off the board, waiting for setTaken
@@ -341,17 +291,14 @@ export function mount(container, {
 		side: "w", // The side the camera is on (or turning to)
 		labelSide: "w", // The side the labels read from
 		cameraTurn: null, // Flip Board's turn in progress { from, to, start }
-		frameId: null // The requestRender() frame waiting to run
-	};
-	Object.assign(view, {
+		frameId: null, // The requestRender() frame waiting to run
 		small: null,
 		lost: false,
 		onContextLost: lost,
 		onContextRestored: restored,
 		held: null, // The picked up piece (setHeld) { mesh, dragging, following }
-		room: null // The library once it's loaded (addRoom)
-	});
-	Object.assign(view, {
+		room: null, // The library once it's loaded (addRoom)
+		ambient: [], // The room's ambient parts started (addRoom): { pause, dispose }
 		monitorOptions: { ...NO_MONITOR, ...(monitor || {}) },
 		monitor: null, // Its state machine once the room has loaded
 		monitorData: null, // What setMonitor() was last told
@@ -360,9 +307,7 @@ export function mount(container, {
 		zoom: null, // The camera's move to or from the glass
 		home: null, // Where it was on the desk
 		zoomLook: new Vector3(), // What it looks at meanwhile
-		leaving: [] // leaveMonitor()'s resolves
-	});
-	Object.assign(view, {
+		leaving: [], // leaveMonitor()'s resolves
 		animations: createAnimations(requestRender), // The cards' slides and the camera's deal moves (stepped in frame)
 		cards: null, // The promotion cards once the room has loaded (a room without them leaves null)
 		cardOptions: { onPick() {}, onTable() {}, tableOn: () => true, ...(cards || {}) },
@@ -374,11 +319,8 @@ export function mount(container, {
 		table: null, // A Chess Cards game's table (setCardTable) once the room has loaded
 		tableArgs: null, // tableArgs, tableLifted and tableDuel: what it was last told
 		tableLifted: null,
-		tableDuel: null
-	});
-	view.drawn = new Promise((resolve) => { view.markDrawn = resolve; }); // whenDrawn(): the first frame with the squares in (textureReady)
-	view.textureReady = false;
-	Object.assign(view, {
+		tableDuel: null,
+		textureReady: false,
 		controls: createControls(camera, canvas),
 		controlsActive: false,
 		cameraGesture: false, // The camera controls own the pointer
@@ -389,8 +331,22 @@ export function mount(container, {
 		playerColor: null, // The player's side (setPickable): only its pieces lift on hover
 		pointerType: null,
 		touches: new Set(), // The fingers down (pointerId)
-		multiTouch: false // More than one was, since all were up
-	});
+		multiTouch: false, // More than one was, since all were up
+		// camera/index.js resize: a size is due a plaque relay, the canvas's size, a window drag's opening-spot solve, that
+		// spot & the table it's for, how far the target may pan
+		relayDue: false,
+		size: null,
+		cardSettle: null,
+		cardSpot: null,
+		cardSpotFor: null,
+		targetRadius: undefined, // absent until the first resize() that sees a size
+		pileBox: null, // camera/index.js framePile: the opened pile's column
+		leanHome: null, // camera.lean.js: where the player had the camera before Auto Lean leaned in
+		leanMoved: false, // camera.lean.js: the player moved the camera while leaned in (pointer/index.js sets it)
+		wheelZoom: null, // camera/wheelZoom.js: the wheel's pending zoom, made at its first notch
+		hover: null // pointer/tileHover.js: the board's hover, made the first time the pointer moves
+	};
+	view.drawn = new Promise((resolve) => { view.markDrawn = resolve; }); // whenDrawn(): the first frame with the squares in (textureReady)
 	container.style.backgroundColor = scene.background.getStyle(); // The safe area padding (under a notch) is the scene's background
 	view.observer = new ResizeObserver(resize);
 	view.observer.observe(container);
@@ -398,31 +354,31 @@ export function mount(container, {
 	container.appendChild(canvas);
 	resize(); // First: a small screen's camera (view.small) is fit to the size
 	placeCamera(0);
-	container.addEventListener("pointerdown", onPointerDown, true);
-	container.addEventListener("pointermove", onPointerMove, true);
-	container.addEventListener("pointerleave", onPointerLeave);
-	container.addEventListener("click", onClick, true);
-	container.addEventListener("wheel", onWheel, { capture: true, passive: false }); // Zoomed on the glass: scrolls a terminal window
-	container.addEventListener("wheel", onWheelZoom, { capture: true, passive: false }); // On the desk: the camera's eased zoom
-	container.addEventListener("pointerup", onTouchTap, true);
-	window.addEventListener("keydown", onKeyDown, true);
-	window.addEventListener("pointerup", onPointerUp);
-	window.addEventListener("pointercancel", onPointerUp);
-	canvas.addEventListener("webglcontextlost", onContextLost);
-	canvas.addEventListener("webglcontextrestored", onContextRestored);
-	document.addEventListener("visibilitychange", onVisibility);
+	for (const [target, type, handler, options] of listeners(view)) { target.addEventListener(type, handler, options); }
 	requestRender();
 	showHint(); // The first time 3D opens
-	perfStart({ renderer, camera, squareCorners });
+	perfStart({ renderer, camera });
 	addRoom(view); // Not awaited: the board never waits on the room
 }
 
-// A square's 4 corners on the board, for perf.js
-function squareCorners(square) {
-	const x = center(fileOf(square));
-	const z = center(rowOf(square));
-	const d = CELL_SIZE / 2;
-	return [[-d, -d], [-d, d], [d, -d], [d, d]].map(([dx, dz]) => new Vector3(x + dx, 0, z + dz));
+// The input & page listeners mount() adds and unmount() takes off, in this order: [target, type, handler, options]. The
+// two capture wheel listeners' order counts
+function listeners({ container, renderer }) {
+	return [
+		[container, "pointerdown", onPointerDown, true],
+		[container, "pointermove", onPointerMove, true],
+		[container, "pointerleave", onPointerLeave],
+		[container, "click", onClick, true],
+		[container, "wheel", onWheel, { capture: true, passive: false }], // Zoomed on the glass: scrolls a terminal window
+		[container, "wheel", onWheelZoom, { capture: true, passive: false }], // On the desk: the camera's eased zoom
+		[container, "pointerup", onTouchTap, true],
+		[window, "keydown", onKeyDown, true],
+		[window, "pointerup", onPointerUp],
+		[window, "pointercancel", onPointerUp],
+		[renderer.domElement, "webglcontextlost", onContextLost],
+		[renderer.domElement, "webglcontextrestored", onContextRestored],
+		[document, "visibilitychange", onVisibility]
+	];
 }
 
 /**
@@ -452,34 +408,19 @@ export function unmount() {
 	view.arriving.clear();
 	removeHint();
 	perfStop();
-	disposeScreen();
-	disposeBody();
+	view.ambient.forEach((part) => part.dispose()); // The monitor's screen & body, the fire, the clock
 	setMonitorView(null); // After disposeScreen(): nothing left to redraw
 	const { leaving, monitor, monitorOptions } = view;
-	disposeFire();
-	disposeClock();
 	disposeRoom();
 	const { renderer, scene, observer, controls, container } = view;
 	cancelAnimationFrame(view.frameId);
-	document.removeEventListener("visibilitychange", onVisibility);
 	observer.disconnect();
 	clearTimeout(view.cardSettle); // A window drag's pending opening-spot solve (camera/index.js resize)
 	controls.dispose();
 	window.removeEventListener("orientationchange", resize);
-	container.removeEventListener("pointerdown", onPointerDown, true);
-	container.removeEventListener("pointermove", onPointerMove, true);
-	container.removeEventListener("pointerleave", onPointerLeave);
-	container.removeEventListener("click", onClick, true);
-	container.removeEventListener("wheel", onWheel, { capture: true });
-	container.removeEventListener("wheel", onWheelZoom, { capture: true });
+	for (const [target, type, handler, options] of listeners(view)) { target.removeEventListener(type, handler, options); }
 	stopWheelZoom();
-	container.removeEventListener("pointerup", onTouchTap, true);
 	container.style.cursor = ""; // The glass's hand cursor
-	window.removeEventListener("keydown", onKeyDown, true);
-	window.removeEventListener("pointerup", onPointerUp);
-	window.removeEventListener("pointercancel", onPointerUp);
-	renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
-	renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
 	const freed = new Set();
 	scene.traverse(function (object) {
 		if (object.geometry) { freed.add(object.geometry); }
@@ -498,54 +439,4 @@ export function unmount() {
 	view = null;
 	leaving.forEach((resolve) => resolve()); // Nothing to wait for on a board that's gone
 	if (monitor) { monitorOptions.onChange({ ready: false, state: null }); }
-}
-
-/* ---------------------------------------------------------------- */
-// Chess Cards Table
-/* ---------------------------------------------------------------- */
-
-/**
- * @description Lays out a Chess Cards game's table (cardTable/): both hands, the card duel (dealt from the room's
- * baked green deck), both Board Effects piles. Kept until the room has loaded; a room without its card template has no
- * table
- * @param  {[object]} state [cards.view, the player's view (gameplay/cards/store.js)]
- * @param  {[array]} legal [cards.legal]
- * @param  {[object]} opts [{ catalog: the card faces, focus: the keyboard's hand card id | null, focusPile: the
- * keyboard's pile | null, dim: the hand card ids drawn dimmer }]
- */
-export function setCardTable(state, legal, opts = {}) {
-	if (!view) { return; }
-	view.tableArgs = [state, legal, opts];
-	const made = !view.table && Boolean(view.cardTemplate);
-	if (made) {
-		// The player asks for reduced motion
-		function prefersStill() {
-			return REDUCE.matches;
-		}
-		// A pile opened or a hand card zoomed in on: the camera frames it, and flow.js hears what is zoomed in on (Escape
-		// and a play end it). snap: no glide (a zoom ended by a drag)
-		function framePileOrZoom(box, zoom = null, snap = false) {
-			framePile(box, !snap && !REDUCE.matches);
-			view.cardOptions.onTable({ kind: "zoom", id: zoom });
-		}
-		// inView: the plaques lie on the desk in view; camera: they are checked on screen through the live camera. The
-		// last line stays as it is: client/test/cards/cardPrompt3D.test.js matches it
-		view.table = createCardTable({
-			template: view.cardTemplate,
-			room: view.room,
-			animations: view.animations,
-			requestRender,
-			still: prefersStill,
-			frame: framePileOrZoom,
-			inView: () => deskInView(view.camera, view.room), camera: view.camera });
-		// A Chess Cards game opens on its whole hand once the room has its table (camera/index.js cardHome), its limits let it
-		// stay there
-		if (view.table) {
-			view.table.lift(view.tableLifted);
-			openCardCamera();
-		}
-	}
-	if (view.table) { view.table.set(state, opts); }
-	if (made && view.table && view.tableDuel) { view.table.dealDuel(view.tableDuel); } // A card duel dealt while the room loaded
-	if (made && view.table) { view.cardOptions.onTable({ kind: "table" }); } // flow.js: a prompt already up lays its plaques on it
 }

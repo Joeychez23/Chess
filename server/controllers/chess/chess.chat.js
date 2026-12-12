@@ -2,7 +2,7 @@
  *  chess.chat.js  --  chess server
  *	Chess Routes: in-game chat (#107, #110)
  *  A friend game's chat as one of its players reads it, reporting the other player (or one of their messages) & blocking them.
- *  Messages are sent over the socket ("chat" in socket.js). The data service checks who may chat, report & block; the answers here never carry a player id
+ *  Messages are sent over the socket ("chat" in controllers/socketController.js). The data service checks who may chat, report & block; the answers here never carry a player id
  *
  */
 
@@ -14,6 +14,7 @@ const config = require("../../config");
 const dataClient = require("../../dataClient.js");
 const { emitToPlayer } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
+const { refusal } = require("../answers.js");
 
 /* ---------------------------------------------------------------- */
 // Chat (GET)
@@ -27,7 +28,7 @@ const chessGuards = require("./chess.guards.js");
 async function getChat(req, res) {
 	if (!config.chatEnabled) { return chessGuards.reply(res, { status: 403, message: "Chat is off" }); }
 	const response = await dataClient.retrieveChat(req.params.gameId);
-	if (response.status != 200) { return chessGuards.reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return chessGuards.reply(res, refusal(response)); }
 	const { status, messages, mine, theirs, message } = response;
 	return res.json({ status, messages, mine, theirs, message });
 }
@@ -43,7 +44,7 @@ async function getChat(req, res) {
 async function reportGame(req, res) {
 	const { at, reason, note, block } = req.body || {};
 	const response = await dataClient.reportGame(req.params.gameId, { at, reason, note, block }); // ONLY THESE FIELDS: THE DATA SERVICE REFUSES ANY OTHER
-	return chessGuards.reply(res, { status: response.status, message: response.message });
+	return chessGuards.reply(res, refusal(response));
 }
 
 /* ---------------------------------------------------------------- */
@@ -60,7 +61,7 @@ async function blockOpponent(req, res) {
 		emitToPlayer(chessGuards.userPlayerId(req.user), "friends", {});
 		emitToPlayer(response.player_id, "friends", {});
 	}
-	return chessGuards.reply(res, { status: response.status, message: response.message });
+	return chessGuards.reply(res, refusal(response));
 }
 
 

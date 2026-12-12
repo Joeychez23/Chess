@@ -1,4 +1,4 @@
-// THE SETTINGS PAGE'S PLAY & PIECE STATUS SAVES (pages/settings/index.js startSaving): THE PIECE STATUSES (TASK 21 m2), THE START SETTINGS & CHAT,
+// THE SETTINGS PAGE'S PLAY & PIECE STATUS SAVES (pages/settings/index.js startSaving): THE PIECE STATUSES, THE START SETTINGS & CHAT,
 // EACH SAVED AS IT CHANGES THROUGH autosave.js (RECORDED HERE: test/helpers/settingsPage.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");

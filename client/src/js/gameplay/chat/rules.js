@@ -10,13 +10,11 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE MESSAGE, THE SAME AS server/utils/games.js (THE TESTS CHECK IT)
-const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST
-const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // THE SAME AS server/utils/games.js (THE TESTS CHECK IT)
+// A MESSAGE'S LENGTH, HOW MANY A GAME KEEPS (THE OLDEST GOES FIRST) & THE QUICK MESSAGES: THE SERVER'S OWN (ALREADY IN THE BOARD PAGES' BUNDLES THROUGH replay/positions.js)
+const { CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES } = require("../../../../../server/utils/games.js");
+// ms BETWEEN ONE PLAYER'S MESSAGES, MESSAGES IN A WINDOW & HOW LONG THE SAME TEXT WAITS: THE SERVER'S FLOOD LIMITS (NO REQUIRES IN IT)
+const { GAP_MS: SEND_GAP, WINDOW: SEND_WINDOW, REPEAT_MS } = require("../../../../../server/utils/chatLimits.js");
 const CHAT_KEY_TIME = 25 * 24 * 60 * 60 * 1000; // A GAME'S localStorage KEYS GO AFTER THIS LONG (ms): THE GAME ITSELF EXPIRES 25 DAYS AFTER ITS LAST MOVE (data-service GAME_TTL)
-const SEND_GAP = 1000; // ms BETWEEN ONE PLAYER'S MESSAGES, THE SAME AS server/utils/chatLimits.js GAP_MS (THE TESTS CHECK IT)
-const SEND_WINDOW = { count: 8, ms: 20000 }; // MESSAGES IN A WINDOW, THE SAME AS chatLimits.js WINDOW
-const REPEAT_MS = 30000; // THE SAME TEXT AS THE LAST ONE WAITS THIS LONG, THE SAME AS chatLimits.js REPEAT_MS
 const GROUP_GAP = 5 * 60 * 1000; // A PAUSE THIS LONG BETWEEN ONE PLAYER'S MESSAGES STARTS A NEW GROUP: THE NAME & TIME SHOW AGAIN (ms)
 const CHAT_KEYS = ["chat-seen:", "chat-muted:"]; // THE KEYS' PREFIXES (+ GAME ID), chat/index.js
 
@@ -219,4 +217,22 @@ function sheetBottom(layoutHeight, viewportHeight, viewportTop) {
 	return Math.max(0, layoutHeight - viewportHeight - viewportTop);
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, parseSent, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom };
+/* ---------------------------------------------------------------- */
+// Report
+/* ---------------------------------------------------------------- */
+/**
+ * @description The line the chat shows after a report is sent: the server's "Reported. ..." when it gave one, else ours
+ * @param  {[object]} response [POST /game/:gameId/report's answer, undefined when there was none]
+ * @param  {[boolean]} blocked [the report also blocked the opponent]
+ * @param  {[string]} name [the opponent's name]
+ * @param  {[object]} words [{ t, tm }: the language's]
+ * @return {[string]} note
+ */
+function reportNote(response, blocked, name, { t, tm }) {
+	if (response?.status != 200) { return response?.message ? tm(response.message) : t("The report wasn't sent"); }
+	const reported = /^Reported\. /.test(response.message || "");
+	if (blocked && !reported) { return t("Report sent. You blocked {name}", { name }); }
+	return reported ? tm(response.message) : t("Report sent");
+}
+
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, parseSent, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom, reportNote };

@@ -6,18 +6,19 @@
  *	a mail first: Accept sends them, Decline drops them, & what came of them arrives as mail
  *	It lays itself out for its window's width: the right pane takes what the list leaves, & under NARROW only the mail shows (no list,
  *	no requests, no From, To & Re rows). Content pixels ((0, 0) is the window's inside, top left): the desktop frames, clips & scrolls it
- *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/screens-mail.test.js)
+ *	No DOM & no three.js here, so the tests load it in Node (client/test/monitor/terminal-screens-console.test.js)
  *
  */
 
-import { LINE, px, drawText, box, btn, boxW } from "../kit.js";
+import { LINE, px, drawText, box, btn, boxW, isLit } from "../kit.js";
 import { fitText, textWidth } from "../../pixelFont.js";
-import { tagOf } from "../events.js";
+import { tagOf, actionOf, whoOf } from "../events.js";
+import { insideOf } from "../windows.js";
 import { t, tn } from "../../../../i18n/index.js";
 
 const SUBJECT = { check: t("Check"), lost: t("Asset lost"), terms: t("Terms"), reversal: t("Reversal"), guidance: t("Guidance"), fault: t("Line fault"), answer: t("Terms") };
 const LIST = 6; // MAILS LISTED
-const SIZE = { w: 278, h: 180 }; // THE INSIDE OF THE PART A { 20, 20, 280, 194 } WINDOW BELOW ITS TITLE BAR
+const SIZE = insideOf("mail");
 const ROW = { x: 5, y: 7, w: 74, h: 11, pitch: 13 }; // A LISTED MAIL
 const REQUESTS = [["hint", t("Guidance")], ["takeback", t("Reversal")], ["draw", t("Terms")]]; // ACTION ID, LABEL
 const REQ = { x: 5, y: 127, w: 74, h: 12, pitch: 15 }; // EACH REQUEST KEEPS ITS OWN SLOT
@@ -34,7 +35,6 @@ const OFFER = { terms: "draw", reversal: "takeback" }; // THE OFFER EACH MAIL AN
 
 const mails = (v) => (v.term && Array.isArray(v.term.mail) ? v.term.mail.filter(Boolean) : []); // A BROKEN ENTRY IS SKIPPED
 const subjectOf = (mail) => SUBJECT[mail && mail.kind] || t("Notice");
-const action = (v, id) => (Array.isArray(v.actions) ? v.actions : []).find((a) => a && a.id === id);
 
 /**
  * @description Where the mail's pane is for the window's width
@@ -53,7 +53,7 @@ function pane(v) {
  * @return {[object|null]}
  */
 function draftOf(v) {
-	const a = action(v, "draw");
+	const a = actionOf(v, "draw");
 	return v.ui && v.ui.draft === "terms" && a && a.shown && a.enabled ? DRAFT : null;
 }
 
@@ -78,7 +78,7 @@ function selectedOf(v) {
  * @return {[string]} the other side's tag for game mail, MERIDIAN for the terminal's own
  */
 function fromOf(mail, v) {
-	if (mail.draft) { return `[${v.who || t("GUEST")}]`; }
+	if (mail.draft) { return `[${whoOf(v)}]`; }
 	return mail.kind === "guidance" || mail.kind === "fault" ? "MERIDIAN" : tagOf(v);
 }
 
@@ -148,7 +148,7 @@ function bodyOf(mail, v, letters = LETTERS) {
  */
 function paneRows(mail, v) {
 	const p = pane(v);
-	const to = mail.draft ? tagOf(v) : `[${fitText(v.who || t("GUEST"), p.pw - textWidth(t("To: {name}", { name: "[]" })) - 1)}]`; // THE NAME GETS WHAT "To: []" LEAVES
+	const to = mail.draft ? tagOf(v) : `[${fitText(whoOf(v), p.pw - textWidth(t("To: {name}", { name: "[]" })) - 1)}]`; // THE NAME GETS WHAT "To: []" LEAVES
 	const head = p.narrow ? [] : [[t("From: {name}", { name: fromOf(mail, v) }), "dim"], [t("To: {name}", { name: to }), "dim"], [t("Re: {subject}", { subject: subjectOf(mail) }), "dim"], ["", "ink"]];
 	return [...head, ...bodyOf(mail, v, p.letters).map((l) => [l, "ink"])];
 }
@@ -183,7 +183,7 @@ function buttons(v) {
 			out.push({ id: `msg:${i}`, x: ROW.x, y: ROW.y + r * ROW.pitch, w: ROW.w, h: ROW.h, label: subjectOf(list[i]), enabled: true });
 		}
 		REQUESTS.forEach(([id, label], slot) => {
-			const a = action(v, id);
+			const a = actionOf(v, id);
 			if (a && a.shown) { out.push({ id: `req:${id}`, x: REQ.x, y: REQ.y + slot * REQ.pitch, w: REQ.w, h: REQ.h, label, enabled: !!a.enabled }); }
 		});
 	}
@@ -205,7 +205,6 @@ function draw(ctx, v) {
 	const list = mails(v);
 	const p = pane(v), draft = draftOf(v);
 	const sel = draft ? -1 : selectedOf(v); // NO LISTED MAIL IS THE ONE SHOWN WHILE THE DRAFT IS
-	const lit = (b) => b.id === v.focus || b.id === v.hover;
 	const all = buttons(v);
 	for (const b of all.filter((x) => x.id.startsWith("msg:"))) {
 		const i = Number(b.id.slice(4));
@@ -214,13 +213,13 @@ function draw(ctx, v) {
 		px(ctx, b.x, b.y, b.w, b.h, on ? T.ink : T.faint);
 		px(ctx, b.x + 3, b.y + 4, 6, 3, unread ? T.hot : on ? T.bg : T.dim);
 		drawText(ctx, fitText(b.label, b.w - 14), b.x + 12, b.y + 2, on ? T.bg : unread ? T.ink : T.dim);
-		if (lit(b)) { box(ctx, b.x, b.y, b.w, b.h, T.hot); }
+		if (isLit(v, b.id)) { box(ctx, b.x, b.y, b.w, b.h, T.hot); }
 	}
 	if (!p.narrow) {
 		drawText(ctx, t("REQUEST"), 6, 117, T.dim);
 		px(ctx, 91, 4, 1, 174, T.dim);
 	}
-	for (const b of all.filter((x) => !x.id.startsWith("msg:"))) { btn(ctx, T, b, lit(b)); }
+	for (const b of all.filter((x) => !x.id.startsWith("msg:"))) { btn(ctx, T, b, isLit(v, b.id)); }
 	px(ctx, p.bar.x, 5, p.bar.w, 11, T.ink);
 	px(ctx, p.bar.x + 3, 8, 8, 5, T.bg);
 	const mail = draft || list[sel];

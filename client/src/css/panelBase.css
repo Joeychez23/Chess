@@ -1,0 +1,820 @@
+/* ---------------------------------------------------------------- */
+/* The Box & Its Head */
+/* ---------------------------------------------------------------- */
+
+#moveList:not(.below) { /* BESIDE THE BOARD: 340PX, OR THE FREE SPACE WHEN THAT'S LESS (gameplay/movelist). UNDER THE BOARD IT KEEPS THE FULL WIDTH */
+	max-width: 340px;
+}
+
+#moveList { /* A WALNUT SLAB. IT SCROLLS & SLIDES, SO ITS STRINGING IS AN OUTLINE & ITS KEYS ARE BACKGROUNDS: BOTH STAY WITH THE BOX, NOT THE CONTENT. THE 1PX OUTLINE SITS 6-7PX IN, THE KEYS ARE CENTRED ON ITS CORNERS */
+	border: 0;
+	border-radius: var(--r);
+	outline: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
+	outline-offset: -7px;
+	background-color: var(--walnut);
+	background-image: linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold));
+	background-position: left 4px top 4px, right 4px top 4px, left 4px bottom 4px, right 4px bottom 4px;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+	background-origin: border-box; /* THE OUTLINE'S BOX: A CLASSIC SCROLLBAR DOESN'T PULL THE RIGHT KEYS IN OFF THE LINE */
+}
+
+#moveList.sheet { /* panel.css LOADS AFTER style.css: THE SHEET'S FULL WIDTH WINS AGAIN OVER THE RULE ABOVE */
+	max-width: none;
+	border-radius: var(--r) var(--r) 0 0;
+}
+
+#moveList:not(.sheet) { /* BESIDE OR BELOW THE BOARD & IN THE BOARD MENU: CONTENT TALLER THAN ITS ROOM (placeMoveList'S max-height, OR THE OPEN MENU) SCROLLS THE WHOLE PANEL, SO THE OPEN EXPLORER & LOAD FOLD STAY REACHABLE. THE SCROLLBAR'S LOOK IS nav.css'S */
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+#moveList:not(.sheet)::after { /* THE CONTENT ENDS CLEAR OF THE BOTTOM LINE (6-7PX IN) & KEYS (4-9PX): SCROLLED TO THE END, THE LAST ROW ISN'T UNDER THEM. NOTHING IN gameplay/ MEASURES THE PANEL'S HEIGHT */
+	content: "";
+	flex: none;
+	order: 9; /* AFTER EVERY PART, WHATEVER order THEY HAVE (boardLeft.css: UP TO 2) */
+	grid-column: 1 / -1; /* TWO COLUMNS (boardLeft.css): A ROW OF ITS OWN AFTER THE GRID'S LAST */
+	grid-row: -1;
+	height: 10px;
+}
+
+#moveList:not(.sheet) #moveListRows:not(:empty) { /* TWO ROWS BEFORE THE PANEL SCROLLS, NONE WHILE THERE ARE NO MOVES (THE FOLDS STAY IN VIEW ON A SHORT SCREEN); WHEN ALL FITS THE ROWS FILL THE REST & SCROLL INSIDE */
+	min-height: 64px;
+}
+
+body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* THE PANEL'S HEAD SHOWS THE OPENING */
+	display: none;
+}
+
+#panelHead {
+	flex: none;
+	display: grid;
+	gap: 6px;
+	padding: 16px 18px 14px;
+	border-bottom: 1px solid var(--line);
+}
+
+#panelHead:not(:has(> :not([hidden]))) { /* NO TITLE & NO OPENING: NO EMPTY HEAD */
+	display: none;
+}
+
+#panelTitle {
+	margin: 0;
+	color: var(--maple-2);
+	font-family: var(--font-title);
+	font-size: 32px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+#panelOpening {
+	margin: 0;
+	overflow: hidden;
+	color: var(--muted);
+	font-family: var(--font-label); /* THE OPENING'S NAME: WORDS */
+	font-size: 13.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- */
+/* The Moves Toggle: A Section Label on /analysis & /puzzles */
+/* ---------------------------------------------------------------- */
+
+#moveListTabs { /* THE TABS & THE SHEET'S CLOSE */
+	flex: none;
+	display: flex;
+}
+
+#moveListTablist { /* THE MOVES TAB (THE TOGGLE) & THE CHAT TAB. WITHOUT CHAT ONLY THE TOGGLE, AS WIDE AS THE PANEL */
+	flex: 1 1 auto;
+	display: flex;
+	align-items: flex-end;
+}
+
+#chatUnread { font-family: inherit; } /* THE CHAT TAB'S FONT, NOT style.css'S * FACE */
+
+#moveListToggle {
+	flex: 1 1 auto;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 18px;
+	border: none;
+	background: none;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+#moveListToggle::after { /* POINTS UP WHEN OPEN, DOWN WHEN COLLAPSED */
+	content: "";
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--gold);
+	border-bottom: 2px solid var(--gold);
+	transform: translateY(2px) rotate(-135deg);
+}
+
+#moveListToggle[aria-expanded="false"]::after {
+	transform: translateY(-2px) rotate(45deg);
+}
+
+#moveListToggle[aria-selected="false"]::after { /* ON THE CHAT TAB: THE MOVES TAB HAS NO ARROW */
+	content: none;
+}
+
+#moveListToggle:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+/* ---------------------------------------------------------------- */
+/* A Game Page: No Panel Title, the Tabs Are the Head */
+/* ---------------------------------------------------------------- */
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListTabs { /* ABOVE #panelHead, WHICH THEN HOLDS ONLY THE OPENING */
+	order: -1;
+	padding: 12px 18px 0;
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListTablist {
+	gap: 22px;
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListToggle,
+#moveList:not(:has(#panelTitle:not([hidden]))) #chatTab {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 0 6px;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-stretch: normal;
+	font-weight: 600;
+	line-height: 1;
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListToggle[aria-selected="true"],
+#moveList:not(:has(#panelTitle:not([hidden]))) #chatTab[aria-selected="true"] {
+	color: var(--maple);
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListTablist:has(#chatTab:not([hidden])) [aria-selected="true"] { /* WITH CHAT THE TITLES ARE TABS: THE OPEN ONE IS UNDERLINED */
+	box-shadow: inset 0 -2px 0 var(--gold);
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #moveListTablist:has(#chatTab:not([hidden])) #moveListToggle { /* SIDE BY SIDE, NOT THE TOGGLE SPREAD OVER THE ROW */
+	flex: none;
+	gap: 10px;
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))) #panelHead { /* ONLY THE OPENING, UNDER THE TABS */
+	padding-top: 6px;
+}
+
+#moveList:not(:has(#panelTitle:not([hidden]))):not(:has(#panelOpening:not([hidden]))) #moveListTabs { /* NO OPENING: THE TABS CLOSE THE HEAD */
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
+
+/* ---------------------------------------------------------------- */
+/* The Moves */
+/* ---------------------------------------------------------------- */
+
+#moveListRows {
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: 0;
+	padding: 4px 10px 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	touch-action: pan-y;
+	list-style: none;
+}
+
+#moveListRows li {
+	display: grid;
+	grid-template-columns: 48px 1fr 1fr; /* "100." FITS ON ONE LINE */
+	align-items: center;
+	min-height: 32px;
+	border-radius: var(--r);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#moveListRows li:nth-child(even) {
+	background-color: color-mix(in srgb, var(--maple) 4%, transparent);
+}
+
+#moveListRows li:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+#moveListRows span {
+	min-width: 0;
+	padding: 0 8px;
+	overflow-wrap: anywhere; /* A LONG MOVE WRAPS, NEVER CUT OFF */
+	font-family: var(--font-mono);
+}
+
+#moveListRows span:first-child {
+	padding: 0 4px 0 10px;
+	white-space: nowrap; /* "18." NEVER BREAKS BEFORE ITS DOT */
+	color: var(--muted);
+}
+
+#moveListRows .srOnly {
+	padding: 0;
+}
+
+#moveListRows .current { /* THE MOVE ON THE BOARD (/replay, /analysis): BOLD OVER A GOLD UNDERLINE AT THE ROW'S FOOT, NO WASH */
+	display: flex;
+	align-items: center;
+	align-self: stretch;
+	box-shadow: inset 0 -2px 0 var(--gold);
+	color: var(--maple-2);
+	font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- */
+/* Sections: Analysis & Puzzle */
+/* ---------------------------------------------------------------- */
+
+#analysisPanel,
+#puzzlePanel { /* ABOVE THE ROWS, SPLIT FROM THEM BY A HAIRLINE */
+	flex: none;
+	padding: 14px 18px 16px;
+	border-bottom: 1px solid var(--line);
+}
+
+#analysisPanel[hidden],
+#puzzlePanel[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- */
+/* Play Against (gameplay/freeboard/index.js): the bot that replies on the analysis board */
+/* ---------------------------------------------------------------- */
+
+#analysisBot { /* THE LABEL, THE MENU & WHAT THE BOT IS DOING, SPLIT FROM THE ENGINE BY A HAIRLINE */
+	display: grid;
+	gap: 6px;
+	margin-bottom: 14px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--line);
+}
+
+#analysisBot[hidden] { display: none; }
+
+#analysisBotLabel { /* A SECTION LABEL, AS THE PUZZLE FORM'S */
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 650;
+}
+
+#analysisBotSelect { /* A WELL */
+	width: 100%;
+	-webkit-appearance: none;
+	appearance: none; /* NO NATIVE ARROW: THE CARET BELOW */
+	min-height: 48px;
+	padding: 0 40px 0 14px;
+	border: 0;
+	border-radius: var(--r);
+	background-color: var(--well-fill);
+	background-image: var(--caret); /* THE CARET, tokens.css */
+	background-position: right 23px center, right 18px center;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+	box-shadow: var(--well-shadow);
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
+}
+
+#analysisBotSelect:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+#analysisBotNote { /* TWO LINES HELD: THE ENGINE BELOW DOESN'T JUMP WHEN THE LONGEST LINE WRAPS */
+	min-height: 36px;
+	margin: 0;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	line-height: 18px; /* TWO LINES FILL THE 36PX HELD */
+}
+
+#analysisBotNote.busy { color: var(--gold); } /* THINKING, A STATE: GOLD IS FOR STATE (DESIGN.md) */
+#analysisBotNote.failed { color: var(--maple-2); }
+
+#analysisBotMove { /* "TRY AGAIN" / "MOVE": THE BOT PLAYS FROM THE POSITION SHOWN. READS LIKE THE ENGINE'S STOP / GO */
+	justify-self: start;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 16px;
+	border: 0;
+	border-radius: var(--r);
+	background: transparent;
+	box-shadow: var(--quiet-ring); /* THE QUIET KEY */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+#analysisBotMove[hidden] { display: none; }
+
+#analysisBotMove:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#analysisBotMove:hover { box-shadow: inset 0 0 0 1px var(--gold); }
+}
+
+#analysisBotNote .dots { /* AFTER "Pip is thinking", ONLY WHILE ITS MOVE IS ASKED FOR */
+	display: inline-flex;
+	gap: 3px;
+	margin-left: 4px;
+}
+
+#analysisBotNote .dots i {
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	background-color: currentColor;
+	opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#analysisBotNote .dots i { animation: botThinking 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+	#analysisBotNote .dots i:nth-child(2) { animation-delay: 0.15s; }
+	#analysisBotNote .dots i:nth-child(3) { animation-delay: 0.3s; }
+}
+
+@keyframes botThinking {
+	0%, 60%, 100% { opacity: 0.35; }
+	30% { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- */
+/* The Engine (gameplay/freeboard/enginePanel.js) */
+/* ---------------------------------------------------------------- */
+
+#enginePanel { /* THE SCORE & STOP / GO, THEN THE DEPTH & MAX DEPTH, THE SLIDER WITH ITS METER, THEN THE LINES */
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"score toggle"
+		"depth head"
+		"limit limit"
+		"lines lines";
+	align-items: center;
+	gap: 12px;
+}
+
+#engineScore {
+	grid-area: score;
+	margin: 0;
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 36px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+#engineScore.message { /* LOADING, FAILED, GAME OVER: A SENTENCE, NOT A SCORE (enginePanel.js panelView) */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 400;
+	line-height: 1.4;
+	white-space: normal;
+}
+
+#engineDepth { /* "Depth 18": A WORD LEADS IT, SO THE LABEL FACE WITH TABULAR FIGURES */
+	grid-area: depth;
+	margin: 0;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+#engineToggle {
+	grid-area: toggle;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 16px;
+	border: 0;
+	border-radius: var(--r);
+	background: transparent;
+	box-shadow: var(--quiet-ring); /* THE QUIET KEY */
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+#analysisLoadBtn,
+#replayReview,
+#puzzleSource,
+#puzzlePanel button { /* THE QUIET KEY */
+	border: 0;
+	border-radius: var(--r);
+	box-shadow: var(--quiet-ring);
+	font-size: 15px;
+	font-stretch: 104%;
+	font-weight: 650;
+}
+
+#engineToggle:disabled { opacity: 0.55; cursor: default; }
+#engineToggle[hidden] { display: none; }
+
+#engineLimitHead { /* "MAX DEPTH 20": THE LABEL ACTS, THE NUMBER INFORMS */
+	grid-area: head;
+	margin: 0;
+	white-space: nowrap;
+}
+
+#engineLimitLabel {
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 650;
+}
+
+#engineLimitValue {
+	display: inline-block;
+	min-width: 2ch;
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 16px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#engineLimitRow { /* THE SLIDER: A RAIL WITH A TICK AT EACH DEPTH & A TALLER ONE EVERY 5, THE METER IN IT, THE STOPS' NUMBERS BELOW. --pos: THE THUMB (enginePanel.js) */
+	--pos: 50%;
+	grid-area: limit;
+	position: relative;
+	height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	margin: -6px 9px 10px; /* 9PX: HALF THE THUMB, SO 10 & 30 SIT ON THE RAIL'S ENDS; 10PX BELOW FOR THE NUMBERS */
+}
+
+#engineLimitRow::before { /* THE RAIL & ITS TICKS: 20 STEPS, A TALLER TICK EVERY 5 */
+	content: "";
+	position: absolute;
+	inset: 13px -0.5px; /* 18PX TALL, CENTRED; THE HALF PIXEL PUTS THE LAST TICK ON 30 */
+	background:
+		linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat,
+		repeating-linear-gradient(90deg, color-mix(in srgb, var(--maple) 32%, transparent) 0 1px, transparent 1px calc(25% - 0.25px)) center / 100% 9px no-repeat,
+		repeating-linear-gradient(90deg, color-mix(in srgb, var(--maple) 18%, transparent) 0 1px, transparent 1px calc(5% - 0.05px)) center / 100% 5px no-repeat;
+	pointer-events: none;
+}
+
+#engineLimitRow::after { /* HOW DEEP THE ENGINE MAY GO: A SOFT WASH UP TO THE THUMB */
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: var(--pos);
+	height: 3px;
+	margin-top: -1.5px;
+	background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+	pointer-events: none;
+}
+
+#engineMeter { /* HOW FAR THE SEARCH HAS GOT TOWARD THE THUMB; THE SCRIPT SETS THE FILL'S WIDTH & HIDES IT WITH NO LINE YET */
+	position: absolute;
+	z-index: 1;
+	top: 50%;
+	left: 0;
+	display: block;
+	width: var(--pos);
+	height: 3px;
+	margin-top: -1.5px;
+	pointer-events: none;
+}
+
+#engineMeter[hidden] { display: none; }
+
+#engineMeter i {
+	display: block;
+	width: 0;
+	height: 100%;
+	background-color: var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#engineMeter i { transition: width 0.2s ease-out; }
+}
+
+#engineLimit { /* THE NATIVE RANGE, CLEARED: THE ROW DRAWS THE RAIL, ONLY THE THUMB IS ITS OWN */
+	-webkit-appearance: none;
+	appearance: none;
+	position: absolute;
+	z-index: 2;
+	inset: 0 -9px;
+	width: calc(100% + 18px);
+	height: 44px;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+#engineLimit::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+#engineLimit::-moz-range-track { height: 44px; background: transparent; }
+
+#engineLimit::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 18px;
+	height: 18px;
+	margin-top: 13px;
+	border: 2px solid var(--gold);
+	border-radius: 50%;
+	background-color: var(--walnut);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+#engineLimit::-moz-range-thumb {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--gold);
+	border-radius: 50%;
+	background-color: var(--walnut);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+#engineLimit:focus-visible { outline: none; } /* THE RING GOES ON THE THUMB */
+#engineLimit:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--gold); outline-offset: 2px; }
+#engineLimit:focus-visible::-moz-range-thumb { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@media (hover: hover) {
+	#engineLimit:hover::-webkit-slider-thumb { background-color: var(--walnut-3); }
+	#engineLimit:hover::-moz-range-thumb { background-color: var(--walnut-3); }
+}
+
+#engineLimitStops { /* 10 15 20 25 30 UNDER THEIR TICKS: EACH SPAN 0 WIDE, ITS NUMBER CENTRED ON IT */
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	display: flex;
+	justify-content: space-between;
+	margin: -8px 0 0;
+	pointer-events: none;
+}
+
+#engineLimitStops span {
+	display: flex;
+	justify-content: center;
+	width: 0;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#engineLimitStops span.on { color: var(--maple-2); font-weight: 600; }
+
+#engineLines {
+	grid-area: lines;
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.engineLine { /* A LINE'S SCORE (.lineScore) & ITS MOVES (.lineMoves); A CLICK PLAYS IT */
+	display: grid;
+	grid-template-columns: 54px minmax(0, 1fr);
+	align-items: center;
+	width: 100%;
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 10px;
+	overflow: hidden;
+	border: none;
+	border-radius: var(--r);
+	background: transparent;
+	color: var(--maple);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	text-align: left;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.engineLine[hidden] { display: none; }
+
+#engineLines li:first-child .engineLine { /* THE BEST LINE: A WASH, NOT A BORDER */
+	background-color: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.lineScore { /* style.css'S * GIVES EVERY ELEMENT THE LABEL FACE, SO A SPAN DOESN'T INHERIT ITS BUTTON'S FONT */
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.lineMoves {
+	overflow: hidden;
+	font-family: var(--font-mono);
+	text-overflow: ellipsis;
+}
+
+#engineToggle:focus-visible,
+.engineLine:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#engineLines .engineLine:hover { background-color: var(--walnut-2); } /* OUTRANKS THE BEST LINE'S WASH */
+	#engineToggle:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--gold); }
+}
+
+/* ---------------------------------------------------------------- */
+/* The Folds: the Opening Explorer & Load FEN or PGN, at the Foot */
+/* ---------------------------------------------------------------- */
+
+#explorerBox,
+#analysisLoadBox {
+	flex: none;
+	padding: 0 18px;
+	border-top: 1px solid var(--line);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+}
+
+#explorerBox[hidden],
+#analysisLoadBox[hidden] { display: none; }
+
+#explorerBox[open],
+#analysisLoadBox[open] { padding-bottom: 16px; }
+
+#explorerBox summary,
+#analysisLoadBox summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-height: 48px;
+	color: var(--maple);
+	font-family: var(--font-label);
+	font-size: 15px;
+	font-weight: 650;
+	list-style: none;
+	cursor: pointer;
+}
+
+#explorerBox summary::-webkit-details-marker,
+#analysisLoadBox summary::-webkit-details-marker { display: none; }
+
+#explorerBox summary::after,
+#analysisLoadBox summary::after { /* POINTS DOWN WHEN CLOSED, UP WHEN OPEN */
+	content: "";
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--gold);
+	border-bottom: 2px solid var(--gold);
+	transform: translateY(-2px) rotate(45deg);
+}
+
+#explorerBox[open] summary::after,
+#analysisLoadBox[open] summary::after {
+	transform: translateY(2px) rotate(-135deg);
+}
+
+#explorerBox summary:focus-visible,
+#analysisLoadBox summary:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: -2px;
+}
+
+#analysisLoadMessage { font-family: var(--font-label); } /* A SENTENCE. THE REST OF ITS LOOK STAYS IN style.css */
+
+/* ---------------------------------------------------------------- */
+/* The Opening Explorer (gameplay/explorer/index.js) */
+/* ---------------------------------------------------------------- */
+
+#explorerDbs { /* LICHESS | MASTERS, ONE SEGMENTED CONTROL */
+	display: inline-flex;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+	border-radius: var(--r);
+}
+
+#explorerDbs button {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	padding: 0 14px;
+	border: none;
+	background: transparent;
+	color: var(--muted);
+	font-family: var(--font-label);
+	font-size: 13.5px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+#explorerDbs button[aria-pressed="true"] {
+	background-color: color-mix(in srgb, var(--gold) 18%, transparent);
+	color: var(--maple-2);
+}
+
+#explorerOpening,
+#explorerStatus,
+#explorerCredit {
+	margin: 8px 0 0;
+	color: var(--muted);
+	font-family: var(--font-label); /* WORDS: THE OPENING'S NAME, THE STATUS, THE CREDIT */
+	font-size: 13.5px;
+}
+
+#explorerOpening[hidden] { display: none; }
+#explorerStatus:empty { margin: 0; } /* STAYS RENDERED: A LIVE REGION SHOWN AND FILLED AT ONCE IS OFTEN NOT READ OUT */
+#explorerCredit a { color: inherit; font-family: inherit; }
+
+#explorerRows {
+	display: grid;
+	gap: 2px;
+	max-height: 40vh; /* A NARROW SCREEN: THE ROWS SCROLL, THE MOVE LIST STAYS REACHABLE */
+	margin: 10px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+#explorerRows li { /* THE MOVE, ITS WHITE / DRAW / BLACK BAR, ITS GAMES (THE DOM HOLDS THEM MOVE, GAMES, BAR) */
+	display: grid;
+	grid-template-columns: 52px minmax(0, 1fr) 64px;
+	grid-template-areas: "move bar games";
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 0 8px;
+	border-radius: var(--r);
+	font-variant-numeric: tabular-nums;
+}
+
+.explorerMove {
+	grid-area: move;
+	padding: 0;
+	color: var(--maple-2);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	font-weight: 600;
+	text-align: left;
+}
+
+button.explorerMove {
+	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
+	border: none;
+	background: transparent;
+	cursor: pointer;
+}
+
+.explorerGames {
+	grid-area: games;
+	font-family: var(--font-mono);
+	position: relative; /* .srOnly STAYS INSIDE ITS CELL */
+	color: var(--muted);
+	font-size: 12px;
+	text-align: right;
+}
+
+.explorerBar { /* THE PARTS' COLOURS STAY IN style.css */
+	grid-area: bar;
+	display: flex;
+	height: 12px;
+	overflow: hidden;
+	border-radius: var(--r);
+	outline: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); /* THE WHITE PART SHOWS ON A LIGHT PANEL TOO */
+}
+
+#explorerDbs button:focus-visible,
+button.explorerMove:focus-visible,
+#explorerCredit a:focus-visible {
+	outline: 2px solid var(--gold);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	#explorerRows li:has(button.explorerMove):hover { background-color: var(--walnut-2); }
+	#explorerDbs button[aria-pressed="false"]:hover { color: var(--maple); }
+}
+

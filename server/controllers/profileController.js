@@ -10,13 +10,13 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { readSessionUser } = require("../middleware/auth.js");
-const { sendPage } = require("./pageController.js");
+const { signedInPage } = require("./pageController.js");
 const { retrieveProfile, retrieveLeaderboard } = require("../dataClient.js");
-const { userPlayerId, reply } = require("./chess/index.js");
+const { userPlayerId, reply, refusal } = require("./answers.js");
 const { gameSummary } = require("./chess/chess.shapers.js");
 const { checkUsername } = require("../utils/username.js");
 const { ratingSummary } = require("../utils/rating.js");
+const { opponentId } = require("../utils/plainItems.js");
 
 const NO_PLAYER = "No player has that username";
 const DELETED_NAME = "Deleted player"; // The data service's name for a deleted account in their friend games (db.prune.js), their id stays
@@ -37,7 +37,7 @@ async function getProfile(req, res) {
 	if (!checked.username) { return res.status(404).json({ status: 404, message: NO_PLAYER }); }
 	const response = await retrieveProfile(checked.username);
 	if (response.status == 404) { return res.status(404).json({ status: 404, message: NO_PLAYER }); }
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 
 	const viewerId = userPlayerId(req.user);
 	return res.json({
@@ -66,8 +66,8 @@ async function getProfile(req, res) {
  */
 function recentGame(game, ownerId, viewerId, names) {
 	const { game_id, mode, ai, ai_level, opponent_name: savedName, player_color } = gameSummary(game, ownerId);
-	const opponentId = player_color == "w" ? game.black_player_id : game.white_player_id;
-	const opponent_name = names && opponentId && !ai && savedName != DELETED_NAME ? (Object.hasOwn(names, opponentId) && names[opponentId]) || null : savedName;
+	const theirId = opponentId(ownerId, game);
+	const opponent_name = names && theirId && !ai && savedName != DELETED_NAME ? (Object.hasOwn(names, theirId) && names[theirId]) || null : savedName;
 	const played = !!viewerId && (viewerId == game.white_player_id || viewerId == game.black_player_id);
 	return {
 		game_id, mode, ai, ai_level, opponent_name, player_color,
@@ -87,7 +87,7 @@ function recentGame(game, ownerId, viewerId, names) {
  */
 async function getLeaderboard(req, res) {
 	const response = await retrieveLeaderboard();
-	if (response.status != 200) { return reply(res, { status: response.status, message: response.message }); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 	return res.json({
 		status: 200,
 		players: response.players.map(({ username, rating, rated_games }, i) => ({ rank: i + 1, username, rating, rated_games })),
@@ -100,18 +100,12 @@ async function getLeaderboard(req, res) {
 /**
  * @description /u/:username -> profile.html, the page asks for the profile itself & says when nobody has the name. Signed out players sign in first
  */
-function profilePage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
-	return sendPage(res, "profile.html");
-}
+const profilePage = signedInPage("profile.html");
 
 /**
  * @description /leaderboard -> leaderboard.html. Signed out players sign in first
  */
-function leaderboardPage(req, res) {
-	if (!readSessionUser(req)) { return res.redirect(`/api/auth/resume?returnTo=${encodeURIComponent(req.originalUrl)}`); }
-	return sendPage(res, "leaderboard.html");
-}
+const leaderboardPage = signedInPage("leaderboard.html");
 
 
 module.exports = { getProfile, getLeaderboard, profilePage, leaderboardPage, recentGame };

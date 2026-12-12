@@ -1,61 +1,14 @@
-/* ---- Promotion cards: four cards on the deck on the desk, dealt into the green strip when a pawn promotes. The Chess Cards table (cardTable/index.js) shares their look & timings ---- */
+/* ---- Promotion cards: four cards on the deck on the desk, dealt into the green strip when a pawn promotes. Their look & timings are cardKit.js's, which the Chess Cards table (cardTable/index.js) shares ---- */
 
-import { CanvasTexture, SRGBColorSpace, MeshBasicMaterial, PlaneGeometry, Mesh, Shape, Path, ShapeGeometry } from "three";
+import { MeshBasicMaterial, PlaneGeometry, Mesh } from "three";
 import { CARD_ORDER, CARD_SIZE, DECK, CARD_Y, cardSpots, drawCardFace } from "../cardLayout.js";
 import { blob } from "../materials.js";
+import {
+	CARD_LIGHT, CARD_BACK, HOVER_LIGHT, SHADOW_SCALE, SHADOW_OPACITY, SHADOW_DROP, FRAME_DROP, LIFT, LIFT_MS, DEAL_MS, DEAL_STAGGER_MS,
+	STACK_STEP, FACE_W, FACE_H, lerp, findParts, focusFrame, giveFace
+} from "./cardKit.js";
 
-export const CARD_LIGHT = 0xCDBE9C; // A CARD'S FACE TINT ON THE BAIZE, TO MATCH THE BAKED DECK UNDER THE LAMP
-export const CARD_BACK = 0x38080A; // THE BACK, A DEEP RED
-export const HOVER_LIGHT = 0xFFFFFF; // A HOVERED OR FOCUSED FACE SHOWS ITS DRAWING UNTINTED
-export const FOCUS = { color: 0xFFC83D, opacity: 1 }; // THE KEYBOARD'S FRAME: HIGHLIGHTS.focus IN three/index.js
-export const FRAME_GAP = 0.2; // THE GOLD FRAME'S INNER EDGE, THIS FAR OUTSIDE THE CARD...
-export const FRAME_WIDTH = 0.5; // ...& ITS THICKNESS
-export const SHADOW_SCALE = 1.1; // THE CONTACT SHADOW IS THIS MUCH BIGGER THAN THE CARD
-export const SHADOW_OPACITY = 0.5;
-export const SHADOW_DROP = 0.01; // UNDER THE CARD
-export const FRAME_DROP = 0.005;
-export const LIFT = 0.35; // HOW HIGH A HOVERED OR FOCUSED CARD FLOATS
-export const LIFT_MS = 120;
-export const DEAL_MS = 250;
-export const DEAL_STAGGER_MS = 90;
 const BACK_MS = 200;
-export const STACK_STEP = 0.03; // THE CARDS' THICKNESS: HOW THEY LIE ON THE DECK
-export const FACE_W = 512; // THE FACE TEXTURE'S SIZE, THE CARD'S 4.3 x 6: BIG ENOUGH FOR THE CORNER GLYPH TO READ
-export const FACE_H = 716;
-
-export const lerp = (a, b, k) => a + (b - a) * k;
-
-/**
- * @description A gold rectangular frame lying flat (XZ), centred on the origin.
- * @param {number} w inner width
- * @param {number} h inner depth
- * @param {number} thickness how wide the frame is
- * @returns {ShapeGeometry} the frame, facing up
- */
-export function frameGeometry(w, h, thickness) {
-	const rect = (a, b) => [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]];
-	const outer = new Shape();
-	rect(w + thickness * 2, h + thickness * 2).forEach(([x, y], i) => (i ? outer.lineTo(x, y) : outer.moveTo(x, y)));
-	const hole = new Path();
-	rect(w, h).forEach(([x, y], i) => (i ? hole.lineTo(x, y) : hole.moveTo(x, y)));
-	outer.holes.push(hole);
-	return new ShapeGeometry(outer).rotateX(-0.5 * Math.PI);
-}
-
-/**
- * @description Finds the face & back meshes of a clone of the card template. three.js splits a two material object into one mesh per material, so they are found by material name
- * @param {Object3D} card the cloned template
- * @returns {{ face: Mesh, back: Mesh }|null} the two meshes, null when the template has no cardFace or cardBack
- */
-export function findParts(card) {
-	let face = null, back = null;
-	card.traverse(function (o) {
-		if (!o.isMesh || !o.material) { return; }
-		if (o.material.name === "cardFace") { face = o; }
-		else if (o.material.name === "cardBack") { back = o; }
-	});
-	return face && back ? { face, back } : null;
-}
 
 /**
  * @description Four promotion cards, hidden on the deck until dealt. They are children of the room, so they turn with it.
@@ -67,28 +20,21 @@ export function createCards({ template, room, animations, requestRender, still =
 	const spots = cardSpots();
 	const backMaterial = new MeshBasicMaterial({ color: CARD_BACK });
 	const shadowGeometry = new PlaneGeometry(CARD_SIZE.w * SHADOW_SCALE, CARD_SIZE.h * SHADOW_SCALE).rotateX(-0.5 * Math.PI);
-	const frameMaterial = new MeshBasicMaterial({ color: FOCUS.color, opacity: FOCUS.opacity, transparent: FOCUS.opacity < 1, depthWrite: false });
-	const frame = new Mesh(frameGeometry(CARD_SIZE.w + FRAME_GAP * 2, CARD_SIZE.h + FRAME_GAP * 2, FRAME_WIDTH), frameMaterial);
-	frame.visible = false;
+	const { mesh: frame, material: frameMaterial } = focusFrame();
 	const cards = [];
 	for (let i = 0; i < CARD_ORDER.length; i++) {
 		const root = template.clone(true);
 		const parts = findParts(root); // THE CLONE HAS THE TEMPLATE'S PARTS (CHECKED ABOVE)
-		const canvas = document.createElement("canvas");
-		canvas.width = FACE_W;
-		canvas.height = FACE_H;
-		const texture = new CanvasTexture(canvas);
-		texture.colorSpace = SRGBColorSpace;
-		texture.flipY = false; // THE FACE QUAD'S UVs RUN FROM THE CARD'S TOP EDGE AT v = 0, LIKE glTF READS THEM
-		const faceMaterial = new MeshBasicMaterial({ map: texture, color: CARD_LIGHT });
-		parts.face.material = faceMaterial;
+		const card = { root, face: parts.face, p: 0, lift: 0, liftTo: 0, slideToken: 0, liftToken: 0, landed: false };
+		giveFace(card); // ITS canvas, texture & faceMaterial
 		parts.back.material = backMaterial;
 		root.visible = false;
 		const shadow = new Mesh(shadowGeometry, new MeshBasicMaterial({ map: blob, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false }));
 		shadow.visible = false;
 		shadow.position.set(spots[i].x, CARD_Y - SHADOW_DROP, spots[i].z);
 		room.add(root, shadow);
-		cards.push({ root, face: parts.face, faceMaterial, canvas, texture, shadow, p: 0, lift: 0, liftTo: 0, slideToken: 0, liftToken: 0, landed: false });
+		card.shadow = shadow;
+		cards.push(card);
 	}
 	room.add(frame);
 	let isDealt = false;

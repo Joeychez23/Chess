@@ -2,26 +2,25 @@
  *  monitor.js  --  chess frontend
  *	The Meridian Terminal's State Machine
  *	The monitor on the desk: idle, zooming in, zoomed (the terminal takes the keys & the pointer) & leaving. It keeps the terminal's state
- *	(the kept term & its windows, the input, the focus, each window's ui & scroll, the fault's phases) & builds what screen.js draws, view().
+ *	(the kept term & its windows, the focus, each window's ui & scroll) & builds what screen.js draws, view(). The console (the input &
+ *	the printed lines) is console.js's, the fault's phases boot.js createPhases'.
  *	It is fed pointer hits in grid pixels & keys by ../pointer. The pure helpers are in controls.js (hit testing, focus, keys) & windows.js (geometry).
- *	No DOM, no three.js & no timers here (time only through deps.now()), so the tests load it in Node (client/test/monitor/monitor.test.js)
+ *	No DOM, no three.js & no timers here (time only through deps.now()), so the tests load it in Node (client/test/monitor/monitor-*.test.js)
  *
  */
 
 import { themeFor } from "./themes.js";
 import { clean as cleanPrefs, defaults, loadPrefs as loadStoredPrefs, savePrefs as saveStoredPrefs } from "./prefs.js";
-import { blank, clean as cleanTerm, loadTerm as loadStoredTerm, saveTerm as saveStoredTerm, LINES_MAX, LOG_MAX, MAIL_MAX } from "./store.js";
+import { blank, clean as cleanTerm, loadTerm as loadStoredTerm, saveTerm as saveStoredTerm } from "./store.js";
 import { eventsFrom, plies } from "./events.js";
-import { INPUT_MAX, run } from "./commands.js";
-import { nextPhase, bootLines, FAULT_MS, SPLASH_MS, LINE_MS } from "./boot.js";
+import { createConsole } from "./console.js";
+import { createPhases, bootLines } from "./boot.js";
 import { tabButtons, hit, nextFocus, keyAction, describe } from "./controls.js";
 import { IDS, TABBED, TITLES, open as openWin, close as closeWin, shown, front, at as winAt, move, resize, parts, thumbTo, page } from "./windows.js";
 import { SCREEN, NAMES } from "./screens/index.js";
 import { t } from "../../../i18n/index.js";
-export { uvToGrid, zoomDistance, isTap } from "./controls.js"; // FOR THE CALLERS THAT IMPORTED THEM FROM HERE
 
 const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move"];
-const HINT = [t("Type help for commands."), "dim"]; // THE ONE LINE OF A BLANK OR EMPTIED CONSOLE
 
 // A storage read that falls back when the storage throws
 function attempt(fn, fallback) {
@@ -59,7 +58,6 @@ export function createMonitor(deps) {
 	const scroll = Object.fromEntries(IDS.map((id) => [id, { x: 0, y: 0 }]));
 	let follow = true;
 	let data = null;
-	let input = "";
 	let focus = null, hover = null, at = null;
 	let keyFocus = false;
 	let keys = true; // THE FOCUS SHOWS: IT WAS LAST MOVED BY THE KEYBOARD. A POINTER PRESS LEAVES NO BUTTON LIT ONCE THE POINTER IS OFF IT
@@ -70,9 +68,7 @@ export function createMonitor(deps) {
 	// THE MAKER'S SCREEN, THEN THE BOOT LINES, PLAY EACH TIME THE TERMINAL STARTS (EVERY PAGE LOAD), FROM THE FIRST DATA; NOT UNDER REDUCED MOTION, & NOT WHEN deps.boot IS false
 	const booting = () => deps.boot !== false && !reduce();
 	const bootCount = () => (booting() ? bootLines(data).length : 0);
-	let phase = booting() ? "splash" : null;
-	let phaseAt = null;
-	let onlineAt = -Infinity;
+	const phases = createPhases({ now, on: booting(), lines: bootCount });
 	const startedAt = now();
 	let movedAt = null;
 
@@ -84,16 +80,14 @@ export function createMonitor(deps) {
 	const say = (text) => { if (text && zoomedNow()) { deps.announce(text); } };
 	const winOf = (id) => term.wins.find((w) => w.id === id);
 	const frontId = () => (front(term.wins) || {}).id || null;
-	const stamp = () => {
-		const t = new Date(now());
-		return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-	};
+	const announceWindow = (L) => say(t("{name} window. {text}", { name: NAMES[L.id], text: SCREEN[L.id].speak(L.v) }));
+	const advance = () => phases.advance(Boolean(data && data.offline));
 
 	/* ---------------- Layout ---------------- */
 
 	// The data every screen gets
 	function baseData() {
-		return { ...data, T: themeFor(prefs.theme), term, input, zoomed: zoomedNow(), reduce: Boolean(reduce()), now: now(), startedAt, movedAt };
+		return { ...data, T: themeFor(prefs.theme), term, input: con.input, zoomed: zoomedNow(), reduce: Boolean(reduce()), now: now(), startedAt, movedAt };
 	}
 
 	// A window laid out: its screen data sized to the view its bars leave, its content's size & its parts (with the clamped scroll)
@@ -180,7 +174,7 @@ export function createMonitor(deps) {
 	// Keeps the focus & the hover on what exists: a focus on a button that is gone goes home
 	function repair() {
 		const ids = allButtons().map((b) => b.id);
-		if (hover !== null && (phase || !ids.includes(hover))) { hover = null; }
+		if (hover !== null && (phases.phase || !ids.includes(hover))) { hover = null; }
 		if (focus === null || ids.includes(focus)) { return; }
 		focusOn(home());
 	}
@@ -199,7 +193,7 @@ export function createMonitor(deps) {
 		// Its first button in view
 		const first = winButtons(L).find((b) => b.enabled && !b.hidden && !b.id.startsWith("win:"));
 		focus = id === "session" ? "console" : first ? first.id : home();
-		say(t("{name} window. {text}", { name: NAMES[id], text: SCREEN[id].speak(L.v) }));
+		announceWindow(L);
 	}
 
 	// Closes a window: where it is & its size are kept, its ui & scroll reset; the focus goes to the new front window
@@ -236,15 +230,15 @@ export function createMonitor(deps) {
 	function contentAt(L, x, y) {
 		const { view, scroll: s } = L.p;
 		if (!inside(view, x, y) || inside(L.p.grip, x, y)) { return null; } // THE GRIP CAN LIE IN A VIEW WITH NO BARS
-		const seen = SCREEN[L.id].buttons(L.v).filter((b) => b.x < s.x + view.w && b.x + b.w > s.x && b.y < s.y + view.h && b.y + b.h > s.y);
-		return hit(seen, x - view.x + s.x, y - view.y + s.y);
+		const inView = SCREEN[L.id].buttons(L.v).filter((b) => b.x < s.x + view.w && b.x + b.w > s.x && b.y < s.y + view.h && b.y + b.h > s.y);
+		return hit(inView, x - view.x + s.x, y - view.y + s.y);
 	}
 
 	// What the pointer hovers: a tab, the front window's boxes or one of its buttons (other windows' buttons do not hover)
 	function hoverAt(x, y) {
-		if (phase) { return null; }
-		const t = tabAt(x, y);
-		if (t) { return t.id; }
+		if (phases.phase) { return null; }
+		const tab = tabAt(x, y);
+		if (tab) { return tab.id; }
 		const w = winAt(term.wins, x, y);
 		if (!w || w.id !== frontId()) { return null; }
 		const L = layout(winOf(w.id));
@@ -263,8 +257,8 @@ export function createMonitor(deps) {
 
 	// A tap: a tab, else by the part of the window under it
 	function pressAt(x, y) {
-		const t = tabAt(x, y);
-		if (t) { focus = t.id; tabPress(t.id.slice(4)); return; }
+		const tab = tabAt(x, y);
+		if (tab) { focus = tab.id; tabPress(tab.id.slice(4)); return; }
 		const L = grab(x, y);
 		if (!L) { return; }
 		const { p } = L;
@@ -301,7 +295,7 @@ export function createMonitor(deps) {
 	// the pointer after it met an edge), or the thumb kept under the point where it was grabbed
 	function dragTo(x, y) {
 		const w = winOf(drag.id);
-		if (!w.open || w.min) { drag = null; return; }
+		if (!w.open) { drag = null; return; }
 		if (drag.kind === "thumb") {
 			const L = layout(w), pos = (drag.axis === "y" ? y : x) - drag.off;
 			scrollTo(drag.id, { ...L.p.scroll, [drag.axis]: thumbTo(w, L.content, drag.axis, pos) });
@@ -321,30 +315,6 @@ export function createMonitor(deps) {
 
 	/* ---------------- Terminal ---------------- */
 
-	// Prints a line, logs it & mails it when it has a kind; all capped
-	function record(text, tone, kind) {
-		const time = stamp();
-		term.lines = [...term.lines, [`${time} ${text}`, tone]].slice(-LINES_MAX);
-		term.log = [...term.log, [time, text, tone]].slice(-LOG_MAX);
-		if (kind) { term.mail = [...term.mail, { kind, at: time, text, read: false }].slice(-MAIL_MAX); }
-	}
-
-	// When a phase ends, from its start
-	function endOf(p, from) {
-		if (p === "boot") { return from + bootCount() * LINE_MS; }
-		return p === "fault" ? Math.max(from + FAULT_MS, onlineAt) : from + SPLASH_MS;
-	}
-
-	// Runs the phases on to now: fault, splash, the boot lines, then the desktop
-	function advance() {
-		while (phase && phaseAt !== null) {
-			const next = nextPhase(phase, now() - phaseAt, { offline: Boolean(data && data.offline), lines: bootCount() });
-			if (next === phase) { return; }
-			phaseAt = endOf(phase, phaseAt);
-			phase = next;
-		}
-	}
-
 	const handlers = {
 		screen(id) {
 			bring(id);
@@ -358,7 +328,7 @@ export function createMonitor(deps) {
 			show();
 		},
 		clear() {
-			term.lines = [HINT];
+			con.clear();
 			save();
 			show();
 		},
@@ -388,43 +358,23 @@ export function createMonitor(deps) {
 		};
 	}
 
-	// Straight back to the desk.
-	function toIdle() {
-		monitor.state = "idle";
+	// Into a state off the glass (leaving, idle): no drag, focus, hover, pointer or waiting question
+	function settle(state) {
+		monitor.state = state;
 		up();
 		focus = hover = at = null;
 		cmd.confirm = null;
 		show();
 	}
 
-	// Runs the typed line
-	function runInput() {
-		if (!input) { return; }
-		const line = input;
-		input = "";
-		term.lines = [...term.lines, ["> " + line, "dim"]];
-		const reply = run(line, { data: data || {}, handlers, term: cmd });
-		term.lines = [...term.lines, ...reply].slice(-LINES_MAX);
-		term.flipped = cmd.flipped;
-		save();
-		say(reply.map((l) => l[0]).join(" "));
-	}
+	// Straight back to the desk.
+	const toIdle = () => settle("idle");
 
-	// A key while typing in the console
+	const con = createConsole({ term, cmd, handlers, data: () => data, now, save, say });
+
+	// A key while typing in the console: a move goes to Session's tab, the rest is the console's
 	function typingKey(action) {
-		if (action.type === "char") { if (input.length < INPUT_MAX) { input += action.char; } }
-		else if (action.type === "erase") { input = input.slice(0, -1); }
-		else if (action.type === "cancel") { // CONTROL + C: THE LINE IS DROPPED & A QUESTION WAITING FOR ITS ANSWER WITH IT. WHAT WAS TYPED STAYS IN THE CONSOLE AS A LINE (NO ^C), KEPT UNTIL CLEARED
-			if (input) {
-				term.lines = [...term.lines, ["> " + input, "dim"]].slice(-LINES_MAX);
-				save();
-			}
-			input = "";
-			cmd.confirm = null;
-			say(t("Cancelled."));
-		}
-		else if (action.type === "move") { focusOn("tab:session"); }
-		else { runInput(); }
+		if (action.type === "move") { focusOn("tab:session"); } else { con.key(action); }
 		show();
 		return true;
 	}
@@ -442,20 +392,20 @@ export function createMonitor(deps) {
 			data = d;
 			let changed = false;
 			if (!prev) {
-				if (phase) { phaseAt = now(); } // THE START'S CLOCK RUNS FROM THE FIRST DATA
+				phases.start(); // THE START'S CLOCK RUNS FROM THE FIRST DATA
 				if (!term.lines.length) {
-					term.lines = [HINT];
+					con.clear();
 					changed = true;
 				}
 				if ((term.gameId ?? null) !== (d.gameId ?? null)) {
-					record(t("New session opened."), "ink", null);
+					con.record(t("New session opened."), "ink", null);
 					term.gameId = d.gameId ?? null;
 					changed = true;
 				}
 				movedAt = now();
 			} else {
 				for (const e of eventsFrom(prev, d)) {
-					record(e.text, e.tone, e.mail);
+					con.record(e.text, e.tone, e.mail);
 					say(e.text);
 					changed = true;
 				}
@@ -465,17 +415,14 @@ export function createMonitor(deps) {
 					changed = true;
 				}
 				if (plies(prev).length !== plies(d).length) { movedAt = now(); }
-				if (prev.offline && !d.offline) { onlineAt = now(); }
+				if (prev.offline && !d.offline) { phases.online(); }
 			}
 			if (d.offline && !(prev && prev.offline)) {
-				if (!prev) { record(t("Line fault."), "hot", "fault"); } // LATER DROPS COME THROUGH eventsFrom
-				term.lines = [HINT];
-				input = "";
-				cmd.confirm = null;
+				if (!prev) { con.record(t("Line fault."), "hot", "fault"); } // LATER DROPS COME THROUGH eventsFrom
+				con.drop();
 				drag = null; // THIS UPDATE'S SAVE KEEPS THE DRAG SO FAR
 				raised = false;
-				phase = "fault";
-				phaseAt = now();
+				phases.fault();
 				changed = true;
 			}
 			if (changed) { save(); }
@@ -502,7 +449,7 @@ export function createMonitor(deps) {
 			const L = frontLayout();
 			if (L) {
 				focus = home();
-				say(t("{name} window. {text}", { name: NAMES[L.id], text: SCREEN[L.id].speak(L.v) }));
+				announceWindow(L);
 			} else { focusOn(home()); }
 			show();
 		},
@@ -513,11 +460,7 @@ export function createMonitor(deps) {
 		leave() {
 			if (monitor.state !== "zoomed" && monitor.state !== "zooming") { return; }
 			if (reduce()) { toIdle(); return; }
-			monitor.state = "leaving";
-			up();
-			focus = hover = at = null;
-			cmd.confirm = null;
-			show();
+			settle("leaving");
 		},
 
 		/**
@@ -560,7 +503,7 @@ export function createMonitor(deps) {
 				show();
 				return null;
 			}
-			if (phase) { up(); return null; }
+			if (phases.phase) { up(); return null; }
 			if (kind === "down" || kind === "press") { keys = false; }
 			if (kind === "down") { down(x, y); show(); return null; }
 			if (kind === "drag") { if (drag) { dragTo(x, y); show(); } return null; }
@@ -600,7 +543,7 @@ export function createMonitor(deps) {
 			if (!zoomedNow() && monitor.state !== "zooming") { return false; }
 			repair();
 			if (key === "PageUp" || key === "PageDown") { // THE FRONT WINDOW, ONE PAGE, WHEN IT HAS A VERTICAL BAR
-				const L = zoomedNow() && !phase ? frontLayout() : null;
+				const L = zoomedNow() && !phases.phase ? frontLayout() : null;
 				if (!L || !L.p.vbar) { return false; }
 				scrollTo(L.id, { ...L.p.scroll, y: page(winOf(L.id), L.content, L.p.scroll, "y", key === "PageUp" ? -1 : 1) });
 				show();
@@ -610,7 +553,7 @@ export function createMonitor(deps) {
 			const action = keyAction(key, typing);
 			if (!action) { return false; }
 			if (action.type === "leave") { monitor.leave(); return true; }
-			if (!zoomedNow() || phase) { return false; }
+			if (!zoomedNow() || phases.phase) { return false; }
 			keys = true;
 			if (typing) { return action.type === "run" && repeat ? true : typingKey(action); }
 			const all = allButtons();
@@ -644,18 +587,18 @@ export function createMonitor(deps) {
 			return {
 				state: monitor.state,
 				zoomed,
-				phase,
-				elapsed: phase && phaseAt !== null ? now() - phaseAt : 0,
-				lines: phase === "boot" ? bootLines(data) : [],
+				phase: phases.phase,
+				elapsed: phases.elapsed(),
+				lines: phases.phase === "boot" ? bootLines(data) : [],
 				tabs: tabs(),
 				wins,
-				buttons: f && !phase ? winButtons(f) : [],
+				buttons: f && !phases.phase ? winButtons(f) : [],
 				focus,
 				keys, // WHETHER THE FOCUS SHOWS: A POINTER PRESS MOVES IT WITHOUT LIGHTING ANYTHING
 				hover: zoomed ? hover : null,
 				pointer: zoomed ? at : null,
 				deskFocus: keyFocus && monitor.state === "idle",
-				input,
+				input: con.input,
 				v: f ? f.v : d,
 			};
 		},

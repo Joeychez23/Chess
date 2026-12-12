@@ -11,6 +11,7 @@
 /* ---------------------------------------------------------------- */
 const { buildPositions } = require("../replay/positions.js"); // EVERY POSITION OF A GAME, WITH THE MOVE THAT LED TO IT
 const { t, tn } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (ENGLISH IN NODE)
+const { noAnswer } = require("../status/answer.js"); // NO USABLE ANSWER: THE NETWORK OR A 5xx
 
 /* ---------------------------------------------------------------- */
 // Watch Step
@@ -87,20 +88,19 @@ function catchesUpOnJoin(event, rejoined) {
 }
 
 /**
- * @description What the spectator board does with a refetch's answer: a 200 is shown, no answer (the network or a 5xx, the same rule as
- * status/index.js noAnswer) tries again, any other answer (403, 404: the game can't be watched any more) stops
+ * @description What the spectator board does with a refetch's answer: a 200 is shown, no answer (the network or a 5xx, noAnswer) tries again, any other answer (403, 404: the game can't be watched any more) stops
  * @param  {[object]} fetched [from validate/index.js getWatchGame]
  * @return {[string]} "ok" | "retry" | "stop"
  */
 function refetchOutcome(fetched) {
 	if (fetched?.status == 200) { return "ok"; }
-	return !fetched || fetched.serverError ? "retry" : "stop";
+	return noAnswer(fetched) ? "retry" : "stop";
 }
 
 const SLIDE_LIMIT_MS = 3000; // A SLIDE THAT HASN'T LANDED BY THEN IS SET AT ONCE: THE LONGEST IS 7 SQUARES x 263 ms, ABOUT 1.8 s (animate/timing.js)
 
 /**
- * @description Whether startSlide (moves/index.js) really started the slide: a tile on the from square is sliding. When it isn't, nothing
+ * @description Whether startSlide (moves/board.js) really started the slide: a tile on the from square is sliding. When it isn't, nothing
  * will ever land, so the spectator board sets the game at once instead of waiting
  * @param  {[array]} tiles [game.tiles, right after startSlide]
  * @param  {[string]} from [the move's from square, "e2"]

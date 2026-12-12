@@ -7,6 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { readSrc } = require("../helpers/source.js");
 const { wantsBoardLeft, boardLeftRects, boardMode, sheetBoard, PEEK, MARGIN } = require("../../src/js/gameplay/layout/boardLeft.js");
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
@@ -50,7 +51,7 @@ test("the safe area's insets shift everything", () => {
 });
 
 test("the eval bar's room is the game's own", () => {
-	const state = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/gameplay/state/index.js"), "utf8");
+	const state = readSrc("js/gameplay/state/index.js");
 	assert.equal(Number(state.match(/EVAL_BAR_ROOM = (\d+)/)[1]), require("../../src/js/gameplay/layout/boardLeft.js").EVAL_ROOM);
 });
 
@@ -93,7 +94,7 @@ test("fuzz: every board fits its area, the sheet's leaves the peek & a margin fr
 });
 
 test("the sheet's peek height is the stylesheet's", () => {
-	const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/css/peekSheet.css"), "utf8");
+	const css = readSrc("css/peekSheet.css");
 	const heights = [...css.matchAll(/--panel-peek:\s*(\d+)px/g)].map((m) => Number(m[1])).filter(Boolean);
 	assert.ok(heights.length > 0);
 	for (const height of heights) { assert.equal(height, PEEK); }

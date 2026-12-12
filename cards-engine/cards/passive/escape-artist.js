@@ -5,8 +5,7 @@
  */
 
 const { legalMoves, inCheck } = require("../../rules.js");
-
-const cardless = (m) => (m.promotion ? { type: "move", card: null, from: m.from, to: m.to, promotion: m.promotion } : { type: "move", card: null, from: m.from, to: m.to });
+const { cardless } = require("../kit.js");
 
 module.exports = {
 	key: "escape-artist", kind: "passive", name: "Escape Artist", skulls: 0, rarity: "uncommon",

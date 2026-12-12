@@ -13,6 +13,19 @@ const BACK = '\t<button id="siteBack" type="button" aria-label="Back" hidden><sv
 
 const CURRENTS = ["home", "friends", "live", "leaderboard", "profile", "settings", "login"];
 
+// The bar's links after Home, for both bars. member: signed in only. tabWide: in the bar from 800px only, the sidebar's More group has them
+// below (menuNarrow); a guest's shorter bar has room for all of them. A link's current page is its href's name ("/live" -> "live")
+const LINKS = [
+	{ href: "/puzzles", label: "Puzzles" },
+	{ href: "/analysis", label: "Analysis", tabWide: true },
+	{ href: "/friends", label: "Friends", member: true },
+	{ href: "/leaderboard", label: '<span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span>', tabWide: true, member: true },
+	{ href: "/live", label: "Watch", member: true },
+];
+
+// One link line, attrs after its href
+const linkLine = ({ href, label, tabWide }, attrs) => `\t\t<a${tabWide ? ' class="tabWide"' : ""} href="${href}"${attrs}>${label}</a>`;
+
 function siteBar({ signedIn, current }) {
 	if (!CURRENTS.includes(current)) current = null;
 	const at = (page) => (current === page ? ' aria-current="page"' : "");
@@ -25,17 +38,8 @@ function siteBar({ signedIn, current }) {
 		'\t<nav class="siteLinks" aria-label="Site">',
 		`\t\t<a class="siteHome" href="/"${at("home")}>Home</a>`,
 	];
-	// tabWide: in the bar from 800px only, the sidebar's More group has them below (menuNarrow)
-	lines.push(...(signedIn ? [
-		'\t\t<a href="/puzzles">Puzzles</a>',
-		'\t\t<a class="tabWide" href="/analysis">Analysis</a>',
-		`\t\t<a href="/friends"${at("friends")}>Friends</a>`,
-		`\t\t<a class="tabWide" href="/leaderboard"${at("leaderboard")}><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>`,
-		`\t\t<a href="/live"${at("live")}>Watch</a>`,
-	] : [
-		'\t\t<a href="/puzzles">Puzzles</a>',
-		'\t\t<a href="/analysis">Analysis</a>',
-	]));
+	lines.push(...(signedIn ? LINKS.map((link) => linkLine(link, at(link.href.slice(1))))
+		: LINKS.filter((link) => !link.member).map((link) => linkLine({ ...link, tabWide: false }, at(link.href.slice(1))))));
 	lines.push('\t</nav>', '\t<div class="siteAccount">');
 	lines.push(signedIn
 		? `\t\t<a id="menuProfile" href="/settings"${at("profile")}>Profile</a><a href="/settings"${at("settings")}>Settings</a>`
@@ -66,12 +70,12 @@ function boardBar(current) {
 		'\t<a class="siteMark" href="/">Chess</a>',
 		'\t<nav id="boardTabs" class="siteLinks" aria-label="Site">',
 		'\t\t<a class="siteHome" href="/">Home</a>',
-		`\t\t<a href="/puzzles"${at("puzzles")}>Puzzles</a>`,
-		`\t\t<a class="tabWide" href="/analysis" data-member hidden${at("analysis")}>Analysis</a>`,
-		`\t\t<a href="/analysis" data-guest${at("analysis")}>Analysis</a>`,
-		'\t\t<a href="/friends" data-member hidden>Friends</a>',
-		'\t\t<a class="tabWide" href="/leaderboard" data-member hidden><span class="tabLong">Leaderboard</span><span class="tabShort">Ranks</span></a>',
-		'\t\t<a href="/live" data-member hidden>Watch</a>',
+		// A member-only link is hidden until the game shows it; a tabWide link both can have prints twice, the guest's without tabWide
+		...LINKS.flatMap((link) => {
+			const mark = at(link.href.slice(1));
+			if (link.member) { return [linkLine(link, " data-member hidden")]; }
+			return link.tabWide ? [linkLine(link, ` data-member hidden${mark}`), linkLine({ ...link, tabWide: false }, ` data-guest${mark}`)] : [linkLine(link, mark)];
+		}),
 		'\t</nav>',
 		'\t<div class="siteAccount">',
 		'\t\t<a id="barProfile" href="/settings" data-member hidden>Profile</a><a href="/settings" data-member hidden>Settings</a>',

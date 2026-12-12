@@ -7,33 +7,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const MODULE = path.join(__dirname, "../../src/js/gameplay/themes/index.js");
-const { THEMES, themedSprites, themeUrl, readTheme, storeTheme, syncTheme, tableBackground, frameColor, applySiteTheme } = require(MODULE);
-
-/**
- * @description A Map-backed localStorage
- * @return {[object]} storage
- */
-function memoryStorage() {
-	const map = new Map();
-	return {
-		getItem: (key) => (map.has(key) ? map.get(key) : null),
-		setItem: (key, value) => { map.set(key, String(value)); },
-		removeItem: (key) => { map.delete(key); },
-		clear: () => { map.clear(); },
-	};
-}
-
-/**
- * @description A localStorage whose every call throws, as a browser that blocks storage does
- * @return {[object]} storage
- */
-function blockedStorage() {
-	const fail = () => { throw new Error("blocked"); };
-	return { getItem: fail, setItem: fail, removeItem: fail, clear: fail };
-}
+const { memoryStorage, blockedStorage } = require("../helpers/browserStubs.js");
+const { THEMES, themedSprites, themeUrl, readTheme, storeTheme, syncTheme, tableBackground, frameColor, applySiteTheme } = require("../../src/js/gameplay/themes/index.js");
 
 globalThis.localStorage = memoryStorage();
 THEMES.push({ id: "test-set", label: "Test", frame3d: 0x111111 });

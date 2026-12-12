@@ -14,16 +14,15 @@ import "../../../css/nav.css"; // Menu, colors & fonts
 import "../../../css/home.css"; // The same boxes as Home
 require("../utils/reportErrors.js").startErrorReports(); // Before the other modules run, so their errors are reported too
 require("../../gameplay/themes/index.js").applySiteTheme(); // This device's theme picks the site's colors, before anything draws
-const { InternalAuth } = require("../../auth/index.js");
-const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
-const { validate, getUserGameData } = require("../../gameplay/validate/index.js");
+const { startSession, signedIn, playerIdOf } = require("../utils/sitePage.js"); // The session check, the login redirect & the bar's Profile link
+const { getUserGameData } = require("../../gameplay/validate/index.js");
 const { t, tm, startLanguage } = require("../../i18n/index.js");
 const { newCardsGame } = require("../../gameplay/cards/api.js");
 const { hasWebGL } = require("../../gameplay/three/load.js"); // Chess Cards is 3D only
 const { preloadImages } = require("../../gameplay/images/index.js");
 const {
 	startBoxNav, startDropdowns, startLogoutButtons, showCurrentGame, loadLevels, startLoading, goToPage, stopLoading, startGameLinks,
-	showPageWhenDrawn,
+	showPageWhenDrawn, fetchOpenGame, markOpenGame,
 } = require("../utils/index.js");
 
 const CHESS_URL = "/api/chess"; // Chess routes live on the Express server (server/routes/api/chessRoutes.js)
@@ -35,8 +34,7 @@ const cardsLevelSelect = document.getElementById("cardsLevel"); // Card Guy's le
 const cardsColorSelect = document.getElementById("cardsColor"); // Alternate, random, white or black, Restart keeps it
 const cardsNote = document.getElementById("cardsNote"); // The forfeit warning, or why it can't start (no 3D)
 
-const auth = new InternalAuth;
-const sessionCheck = auth.getUser(); // Starts checking the session now instead of after the page loads
+const { auth, sessionCheck } = startSession(); // Starts checking the session now instead of after the page loads
 
 let PLAYER_ID;
 let CURRENT_GAME_ID = null; // The player's open AI game, a card game or not (one at a time)
@@ -62,9 +60,8 @@ startExperimental();
  */
 async function startExperimental() {
 	const sessionUser = await sessionCheck;
-	if (!sessionUser) { return auth.login("/experimental"); } // The server only sends this page to signed in players, this catches a session that ended since
-	PLAYER_ID = sessionUser.userId.split("auth0|")[1];
-	fillSiteBar(sessionUser);
+	if (!signedIn(sessionUser, auth, "/experimental")) { return; } // The server only sends this page to signed in players, this catches a session that ended since
+	PLAYER_ID = playerIdOf(sessionUser);
 	if (sessionUser.email) { signedInAs.innerText = t("Signed in as {email}", { email: sessionUser.email }); }
 	const levelsLoaded = loadLevels(CHESS_URL, cardsLevelSelect, false); // Card Guy's by Elo only
 	const gameData = getUserGameData(CHESS_URL, PLAYER_ID);
@@ -85,18 +82,6 @@ async function useSettings(levelsLoaded, gameData) {
 	cardsColorSelect.value = data.settings.ai_color;
 }
 
-/**
- * @description The game when it's still open, or null
- * @param  {[string]} gameId [null when there's none]
- * @return {[object]} game [the validate() answer, null when it ended or couldn't be read]
- */
-async function openGame(gameId) {
-	if (!gameId) { return null; }
-	const game = await validate(CHESS_URL, gameId, PLAYER_ID, false, false, false);
-	if (game?.status != 200 || game.state != "OPEN") { return null; }
-	return game;
-}
-
 /* ---------------------------------------------------------------- */
 // Current Game
 /* ---------------------------------------------------------------- */
@@ -106,11 +91,10 @@ async function openGame(gameId) {
  * @param  {[string]} gameId [ai_game_id from the server]
  */
 async function loadCurrentGame(gameId) {
-	const game = await openGame(gameId);
+	const game = await fetchOpenGame(CHESS_URL, gameId, PLAYER_ID);
 	if (!game) { return; } // None, or it ended since: Start stays as it is
 	CURRENT_GAME_ID = gameId;
-	optNewCardsBtn.innerText = t("New game");
-	optNewCardsBtn.classList.replace("btnCream", "btnLine");
+	markOpenGame(optNewCardsBtn);
 	if (game.mode === "cards") { await showCurrentGame(cardsBox, game, `/play/${encodeURIComponent(gameId)}`); }
 }
 

@@ -1,7 +1,8 @@
 // Status effect: Hexed, no card moves it (Task 21 S7, art/Hex option 2): a thin poison-green rune ring floating level round the piece's middle, turning slowly & pulsing,
 // & its turns left low at the front-right of its foot (ruling R19; none when permanent, ruling Q2). Both follow the piece (opts.root). The contract & opts are statusFx/index.js's (see its @description)
-import { Sprite, SpriteMaterial, Mesh, PlaneGeometry, MeshBasicMaterial, CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide } from "three";
+import { Sprite, SpriteMaterial, Mesh, PlaneGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide } from "three";
 import { badgeText } from "./badges.js";
+import { canvasTexture, drawTurnNumber, pieceBox, pieceTop, pieceBase } from "./fxKit.js";
 
 export const SPIN = 0.4; // THE RING'S TURN (RADIANS A SECOND)
 const RING = 1.2; // THE RING PLANE'S SIDE, IN PIECE FOOT WIDTHS (THE DRAWN CIRCLE IS 0.78 OF IT)
@@ -22,16 +23,6 @@ const PX = 64; // THE NUMBER'S CANVAS SIDE
 export function hexLook(t, reduce) {
 	if (reduce) { return { spin: 0, pulse: 1 }; }
 	return { spin: t * SPIN, pulse: 0.75 + 0.25 * Math.sin(t * 2.4) };
-}
-
-function canvasTexture(px, draw) {
-	const canvas = document.createElement("canvas");
-	canvas.width = canvas.height = px;
-	const ctx = canvas.getContext("2d");
-	if (draw) { draw(ctx); }
-	const texture = new CanvasTexture(canvas);
-	texture.colorSpace = SRGBColorSpace;
-	return { ctx, texture };
 }
 
 // THE RING ON A 256 CANVAS: ONE THIN CIRCLE & SIX ARROW RUNES ON ITS OUTSIDE, A GREEN HALO
@@ -60,17 +51,6 @@ function drawRing(x) {
 	}
 }
 
-function drawNumber(x, text) {
-	x.clearRect(0, 0, PX, PX);
-	x.font = "bold 42px Georgia, serif";
-	x.textAlign = "center";
-	x.textBaseline = "middle";
-	x.shadowColor = GREEN;
-	x.shadowBlur = 8;
-	x.fillStyle = "#fff";
-	x.fillText(text, PX / 2, PX / 2 + 2);
-}
-
 /**
  * @description The effect on one piece (statusFx/index.js calls it, never anything else)
  * @param  {[Mesh]} pieceMesh [the piece's mesh when made: read opts.mesh later, the frame may move the effect onto another mesh]
@@ -88,10 +68,10 @@ export function create(pieceMesh, opts) {
 	function update(dt) {
 		t += dt;
 		const look = hexLook(t, opts.reduce), k = burstAt === null ? 0 : Math.min(1, (t - burstAt) * 1000 / BURST_MS);
-		const fade = (opts.mesh.userData.opacity ?? 1) * (1 - k), box = opts.mesh.geometry && opts.mesh.geometry.boundingBox;
-		const foot = box ? box.max.x - box.min.x : FOOT, base = box ? box.min.y : 0;
+		const fade = (opts.mesh.userData.opacity ?? 1) * (1 - k), box = pieceBox(opts.mesh);
+		const foot = box ? box.max.x - box.min.x : FOOT, base = pieceBase(box);
 		ring.scale.setScalar(foot * RING * (1 + k * GROW));
-		ring.position.y = (base + (box ? box.max.y : 1)) / 2;
+		ring.position.y = (base + pieceTop(box)) / 2;
 		number.position.y = base + foot * LOW;
 		ring.rotation.z = look.spin;
 		ring.material.opacity = look.pulse * fade;
@@ -100,7 +80,7 @@ export function create(pieceMesh, opts) {
 		const next = badgeText(opts.left);
 		if (next !== text) {
 			text = next;
-			if (text) { drawNumber(num.ctx, text); num.texture.needsUpdate = true; }
+			if (text) { drawTurnNumber(num.ctx, PX, text, GREEN); num.texture.needsUpdate = true; }
 			number.visible = text !== "";
 		}
 	}

@@ -13,15 +13,38 @@
 
 const crypto = require("crypto");
 
-const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL TAKEN (THE CHESS SERVER READS THEM AS THE CLOSEST OF TODAY'S)
-for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // THE LEVELS IN server/utils/ai.js (LEVELS): THEIR ELO, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
-const DEFAULT_LEVEL = 1300;
+// Players & ids
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
+const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
+const AI_PLAYER_ID = "CHESS_AI"; // THE COMPUTER'S SIDE OF AN AI GAME (Stockfish, OR CARD GUY IN A CARD GAME)
+const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL TAKEN (THE CHESS SERVER READS THEM AS THE CLOSEST OF TODAY'S)
+for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // TODAY'S LEVELS, THEIR ELO: server/utils/ai.js BUILDS ITS LEVELS FROM THESE, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
+const DEFAULT_LEVEL = 1300;
+
+// Clocks & deadlines
+const SECONDS_PER_DAY = 24 * 60 * 60;
+const ABORT_MS = 30000; // A MATCHED ONLINE GAME IS ABORTED WHEN A SIDE DOESN'T MAKE ITS FIRST MOVE IN THIS LONG
+const LAG_CAP_MS = 500; // MOST OF A MOVE'S MEASURED ROUND TRIP GIVEN BACK, & HOW LONG PAST THE FLAG A GAME STAYS OPEN FOR A MOVE IN FLIGHT (#85)
+const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
+const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
+
+// Start settings
+const MAX_TAKEBACKS = 3; // ACCEPTED TAKEBACKS PER FRIEND GAME
+const DAYS_PER_MOVE = [1, 3, 7]; // THE TIME LIMITS A FRIEND GAME CAN HAVE
+const TIME_CONTROLS = [{ initial: 60, increment: 0 }, { initial: 180, increment: 2 }, { initial: 300, increment: 0 }, { initial: 600, increment: 0 }, { initial: 900, increment: 10 }]; // A TIMED FRIEND GAME'S CLOCKS, SECONDS EACH + SECONDS ADDED PER MOVE (#85)
+
+// Chat
 const CHAT_MAX_LENGTH = 200; // CHARACTERS IN ONE CHAT MESSAGE (#107)
 const CHAT_MAX_MESSAGES = 200; // KEPT PER GAME, THE OLDEST GOES FIRST: 200 x 200 STAYS WELL UNDER A DYNAMODB ITEM'S 400 KB
 const QUICK_MESSAGES = ["Good luck", "Good game", "Nice move", "Thanks"]; // SENT WITH ONE PRESS, ALL A "QUICK MESSAGES ONLY" PLAYER SENDS OR SEES (#111)
 const REPORT_REASONS = ["abuse", "spam", "cheating", "other"]; // #110
-const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
+
+// Notifications & settings
+const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
+const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
+const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
+const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
+const THEME_NAME = /^[a-z0-9-]{1,24}$/; // A THEME'S FOLDER NAME; THE CLIENT LISTS THE REAL ONES (client/src/js/gameplay/themes/index.js) (#153)
 
 /* ---------------------------------------------------------------- */
 // Players
@@ -51,6 +74,34 @@ function playerColor(playerId, gameData) {
 }
 
 /**
+ * @description The other side's color
+ * @param  {[string]} color ["w" or "b"]
+ * @return {[string]} color ["b" for "w", "w" for anything else]
+ */
+function otherColor(color) {
+	return color == "w" ? "b" : "w";
+}
+
+/**
+ * @description The player on the other side from a player in the game
+ * @param  {[string]} playerId [white or black]
+ * @param  {[object]} gameData [game item]
+ * @return {[string]} playerId [black's for white, white's for anyone else]
+ */
+function opponentId(playerId, gameData) {
+	return playerId == gameData.white_player_id.S ? gameData.black_player_id.S : gameData.white_player_id.S;
+}
+
+/**
+ * @description The color the computer plays in an AI game
+ * @param  {[object]} gameData [game item]
+ * @return {[string]} color ["w" or "b"]
+ */
+function aiColor(gameData) {
+	return playerColor(AI_PLAYER_ID, gameData);
+}
+
+/**
  * @description The player who sent a friend game's invite (whose color pick start_params holds), the white player in games from before inviter_id
  * @param  {[object]} gameData [friend game item]
  * @return {[string]} playerId
@@ -75,7 +126,7 @@ function playerName(gameData, color) {
  * @return {[boolean]} ai
  */
 function isAiGame(gameData) {
-	return gameData.white_player_id.S == "CHESS_AI" || gameData.black_player_id.S == "CHESS_AI";
+	return gameData.white_player_id.S == AI_PLAYER_ID || gameData.black_player_id.S == AI_PLAYER_ID;
 }
 
 /* ---------------------------------------------------------------- */
@@ -186,12 +237,6 @@ function clockAfterMove(gameData, now, lagMs = 0) {
 	return clock;
 }
 
-const NOTIFY_EVENTS = ["turn", "invite", "deadline"]; // WHAT A PLAYER CAN BE TOLD ABOUT (#84)
-const NOTIFY_FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"]; // THE SETTINGS' SWITCHES, <channel>_<event> (#124)
-const PUSH_MAX_SUBSCRIPTIONS = 5; // DEVICES A PLAYER CAN HAVE PUSH ON, THE OLDEST GOES FIRST (#122)
-const LANGUAGES = ["en", "es"]; // THE SITE'S LANGUAGES, ENGLISH FIRST (THE CLIENT'S LIST IS client/src/js/i18n/index.js) (#71)
-const THEME_NAME = /^[a-z0-9-]{1,24}$/; // A THEME'S FOLDER NAME; THE CLIENT LISTS THE REAL ONES (client/src/js/gameplay/themes/index.js) (#153)
-
 /**
  * @description Whether a value can be a theme id: lowercase letters, digits & dashes, 1 - 24 long
  * @param  {[any]} value [a theme setting]
@@ -200,7 +245,6 @@ const THEME_NAME = /^[a-z0-9-]{1,24}$/; // A THEME'S FOLDER NAME; THE CLIENT LIS
 function isThemeName(value) {
 	return typeof value == "string" && THEME_NAME.test(value);
 }
-const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
 
 /**
  * @description When a game's deadline warning is due: its lead before move_deadline. Only an open friend chess game with a time limit has one
@@ -220,7 +264,7 @@ function deadlineWarnAt(gameData) {
  * @return {[string]} winner ["w", "b" or "draw"]
  */
 function timeoutWinner(gameData) {
-	const winner = turnColor(gameData) == "w" ? "b" : "w";
+	const winner = otherColor(turnColor(gameData));
 	const pieces = gameData.game_board.S.split(" ")[0].replace(/[^a-zA-Z]/g, "").split("").filter((piece) => (piece == piece.toUpperCase()) == (winner == "w") && piece.toLowerCase() != "k");
 	const canMate = pieces.length > 1 || (pieces.length == 1 && !["n", "b"].includes(pieces[0].toLowerCase()));
 	return canMate ? winner : "draw";
@@ -230,13 +274,6 @@ function timeoutWinner(gameData) {
 /* ---------------------------------------------------------------- */
 // Start Settings
 /* ---------------------------------------------------------------- */
-const MAX_TAKEBACKS = 3; // ACCEPTED TAKEBACKS PER FRIEND GAME
-const DAYS_PER_MOVE = [1, 3, 7]; // THE TIME LIMITS A FRIEND GAME CAN HAVE
-const SECONDS_PER_DAY = 24 * 60 * 60;
-const TIME_CONTROLS = [{ initial: 60, increment: 0 }, { initial: 180, increment: 2 }, { initial: 300, increment: 0 }, { initial: 600, increment: 0 }, { initial: 900, increment: 10 }]; // A TIMED FRIEND GAME'S CLOCKS, SECONDS EACH + SECONDS ADDED PER MOVE (#85)
-const ABORT_MS = 30000; // A MATCHED ONLINE GAME IS ABORTED WHEN A SIDE DOESN'T MAKE ITS FIRST MOVE IN THIS LONG
-const LAG_CAP_MS = 500; // MOST OF A MOVE'S MEASURED ROUND TRIP GIVEN BACK, & HOW LONG PAST THE FLAG A GAME STAYS OPEN FOR A MOVE IN FLIGHT (#85)
-
 /**
  * @description The time control preset a value names
  * @param  {[object]} value [{ initial, increment } in seconds]
@@ -280,8 +317,6 @@ function startParams(gameData) {
 	try { params = JSON.parse(gameData.start_params?.S || "{}"); } catch { }
 	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators, params.time_control);
 }
-
-const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
 
 /**
  * @description True for a game signed in players who aren't in it may watch (#104): a friend chess game that was accepted & whose inviter
@@ -359,7 +394,7 @@ function readAiLevel(value) {
  * @return {[boolean]} ok
  */
 function isId(value) {
-	return typeof value == "string" && ID.test(value) && value != "CHESS_AI" && value != OPEN_SEAT;
+	return typeof value == "string" && ID.test(value) && value != AI_PLAYER_ID && value != OPEN_SEAT;
 }
 
 /**
@@ -371,4 +406,11 @@ function newGameId() {
 	return crypto.randomBytes(16).toString("base64url");
 }
 
-module.exports = { LANGUAGES, isThemeName, playerInGame, playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, openSeat, turnColor, moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, timeoutWinner, newStartParams, startParams, watchable, WATCH_AFTER_END, deadlineWarnAt, NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, DEADLINE_WARN_LEAD, chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS, takebacksLeft, pickSides, readAiLevel, isColor, isId, newGameId, DEFAULT_LEVEL, DAYS_PER_MOVE, TIME_CONTROLS, LAG_CAP_MS, readTimeControl, OPEN_SEAT };
+module.exports = {
+	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
+	gameOpen, gamePending, openSeat, turnColor, pickSides, timeoutWinner, watchable, WATCH_AFTER_END,
+	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
+	newStartParams, startParams, takebacksLeft, DAYS_PER_MOVE, TIME_CONTROLS, readTimeControl,
+	chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS,
+	NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, LANGUAGES, isThemeName,
+};

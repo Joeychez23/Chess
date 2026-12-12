@@ -6,9 +6,11 @@
  */
 
 const statuses = require("../../statuses.js");
-const { pieceById, sqIndex, sqName } = require("../../board.js");
-const { CASTLING_LOST, attacksSquare } = require("../../movegen.js");
-const { inCheck, hooksFor } = require("../../rules.js");
+const { pieceById, sqIndex, sqName, other, kingSquare } = require("../../board.js");
+const { dropCastling, attacksSquare } = require("../../movegen.js");
+const { inCheck, hooksFor, checkers } = require("../../rules.js");
+const { fogged, hiddenIds } = require("../../view.js");
+const { enchantsOf } = require("../kit.js");
 
 const KEY = "opposing-finality";
 const PIECE_STAGE = { p: 0, n: 1, b: 1, r: 2, q: 3 };
@@ -16,10 +18,6 @@ const PIECE_STAGE = { p: 0, n: 1, b: 1, r: 2, q: 3 };
 const KEPT_TYPE = { q: "q", r: "r", n: "p", b: "p", p: "p" };
 // Start files on the back rank
 const START_FILES = { n: [1, 6], b: [2, 5], r: [0, 7] };
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
 
 /**
  * @description 1 for a dark square, 0 for a light one.
@@ -38,16 +36,6 @@ function dist(first, second) {
 }
 
 /**
- * @description Ids of the pieces checking color's king on state, under hooks.
- */
-function checkers(state, color, hooks) {
-	const sq = state.board.sq, king = sq.findIndex((piece) => piece && piece.c === color && piece.t === "k");
-	if (king < 0) return [];
-	return sq.filter((piece, square) => piece && piece.c !== color && attacksSquare(state, square, piece, king, hooks))
-		.map((piece) => piece.id);
-}
-
-/**
  * @description The square index where the piece on pieceSquare lands when handed to colour `to`, or -1 when it can't be
  * handed over. -1 when its leaving adds a checker on the giver's king, or, on to's own turn (turn === to), puts to's
  * king in check. Else its start squares on to's side, nearest first, else the empty square nearest the first of them:
@@ -60,7 +48,7 @@ function landing(state, pieceSquare, to, turn) {
 	const enchant = state.enchant.filter((entry) => !(entry.owner === giver && entry.pieces.includes(piece.id)));
 	const probe = { ...state, enchant }, hooks = hooksFor(probe);
 	const emptied = board.sq.slice(),
-		giverKing = board.sq.findIndex((boardPiece) => boardPiece && boardPiece.c === giver && boardPiece.t === "k");
+		giverKing = kingSquare(board, giver);
 	emptied[pieceSquare] = null;
 	const left = { ...probe, board: { ...board, sq: emptied } }, was = checkers(probe, giver, hooks);
 	if (checkers(left, giver, hooks).some((checker) => !was.includes(checker))) return -1; // its leaving uncovers a check on the giver
@@ -117,11 +105,8 @@ function offer(state, owner, capturedType, turn) {
  * on its own half, as view.js hiddenIds; [] with no such fog.
  */
 function hiddenFrom(state, viewer) {
-	const { fogged } = require("../../view.js"); // lazy: view.js requires the registry, which requires this file
 	const color = other(viewer);
-	if (!fogged(state, color, viewer)) return [];
-	return state.board.sq.filter((piece, square) => piece && piece.c === color && (color === "w" ? square >= 32 : square < 32))
-		.map((piece) => piece.id);
+	return fogged(state, color, viewer) ? hiddenIds(state, color) : [];
 }
 
 /**
@@ -138,10 +123,7 @@ function handOver(ctx, owner, id) {
 	board.sq[pieceSquare] = null;
 	board.sq[landingSquare] = piece;
 	piece.c = owner;
-	for (const square of [pieceSquare, landingSquare]) {
-		for (const right of CASTLING_LOST[square] || "") board.castling = board.castling.replace(right, "");
-	}
-	board.castling = board.castling || "-";
+	board.castling = dropCastling(board.castling, [pieceSquare, landingSquare]);
 	if (piece.t === "p") {
 		// Its double step names a pawn that is no longer the giver's
 		if (board.ep && sqIndex(board.ep) + (owner === "w" ? 8 : -8) === pieceSquare) board.ep = null;
@@ -166,7 +148,7 @@ module.exports = {
 	 * @description { piece } for every own non-king piece not already enchanted by player's Opposing Finality.
 	 */
 	targets(state, player) {
-		const held = state.enchant.filter((entry) => entry.key === KEY && entry.owner === player).flatMap((entry) => entry.pieces);
+		const held = enchantsOf(state, player, KEY).flatMap((entry) => entry.pieces);
 		return state.board.sq.filter((piece) => piece && piece.c === player && piece.t !== "k" && !held.includes(piece.id))
 			.map((piece) => ({ piece: piece.id }));
 	},

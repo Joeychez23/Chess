@@ -1,6 +1,7 @@
 // THE BOX ROW, THE RESULT CARD & THE RANGE & LENGTH LISTS, DRAWN INTO A SMALL FAKE DOCUMENT (THE REPO HAS NO DOM LIBRARY)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { makeI18n } = require("../../src/js/i18n/index.js");
 const { drawBoxes, drawCard, fillRangeSelect, fillLengthSelect } = require("../../src/js/gameplay/puzzle/card.js");
 
 function makeEl(tag) {
@@ -27,7 +28,7 @@ function makeEl(tag) {
 	return el;
 }
 const doc = { createElement: makeEl };
-const t = (text, vars) => text.replace(/\{(\w+)\}/g, (slot, name) => (vars && name in vars ? String(vars[name]) : slot));
+const { t } = makeI18n({ lang: "en", words: {} });
 const find = (el, tag) => (el.tagName === tag ? el : el.children.filter((c) => typeof c !== "string").map((c) => find(c, tag)).find(Boolean));
 
 test("drawBoxes draws one item a box: decided ones by class with no text, unplayed ones by number", () => {

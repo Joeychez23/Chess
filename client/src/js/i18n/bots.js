@@ -6,18 +6,8 @@
  *
  */
 
+const i18n = require("./index.js"); // AS cards.js: index.js REQUIRES ONLY ITS JSON, SO THERE'S NO CYCLE
 const SPANISH = { es: require("./es/bots.json") };
-
-/**
- * @description The page's language, read when a bot is shown (index.js loads after this file in some bundles & tests)
- */
-function pageLanguage() {
-	try {
-		return require("./index.js").lang();
-	} catch {
-		return "en";
-	}
-}
 
 /**
  * @description A bot in the given language
@@ -26,7 +16,7 @@ function pageLanguage() {
  * @param  {[string]} language ["en" | "es", the page's language when left out]
  * @return {[object]} bot [the same object in English; a copy in Spanish, English for what the file lacks]
  */
-function localBot(level, bot, language = pageLanguage()) {
+function localBot(level, bot, language = i18n.lang()) {
 	const local = SPANISH[language]?.[level];
 	if (!local || !bot || typeof bot !== "object") { return bot; }
 	const lines = Object.fromEntries(Object.entries(local.lines || {}).map(([moment, list]) => [moment, [...list]])); // COPIES: A CALLER THAT CHANGES THEM MUST NOT CHANGE THE CACHED bots.json

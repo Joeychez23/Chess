@@ -1,6 +1,6 @@
 /*
  *  db.offers.js  --  data service
- *	Chess Move Engine
+ *	Draw Offers, Takebacks & Rematches
  *  Draw offers, takeback requests and rematches: each is one conditional update on the game that answers true when it saved
  *
  */
@@ -173,13 +173,7 @@ async function saveOffer(gameId, update) {
 		...update
 	}
 
-	try {
-		await dbClient.connection.updateItem(params);
-		return true;
-	} catch (err) {
-		if (err.name == "ConditionalCheckFailedException") { return false; }
-		throw err;
-	}
+	return await dbClient.conditional("updateItem", params) !== null;
 }
 
 module.exports = {

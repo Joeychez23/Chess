@@ -1,7 +1,7 @@
 // CREATE ACCOUNT'S USERNAME CHECK (username.js): THE SAME RULE AS THE INPUT'S pattern, minlength & maxlength, SAID IN WORDS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { USERNAME_HINT, usernameProblem } = require("../../src/js/pages/login/username.js");
+const { USERNAME_HINT, usernameProblem } = require("../../src/js/pages/utils/username.js");
 
 test("the hint is the pinned text", () => {
 	assert.equal(USERNAME_HINT, "3 to 20 letters, numbers, _ or -. Friends see it on invites and games.");

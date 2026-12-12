@@ -285,8 +285,8 @@ The data service has its own tests, the same way as the [server's](../server/REA
 | `game/cardsGame.test.js` | Chess Cards games: a new one starts at version 1 with the state as sent, a save lands only on the version it names (409 and nothing changes otherwise), a save with a winner closes the game, and bad fields, versions, states, boards and results are refused. The two card routes' larger body limit, and every other route keeping 16kb |
 | `game/games.test.js` | The game routes: only the player in the request, only in their own game (a guest only in their one game), only the body fields the route names. Illegal moves, moves out of turn, moves in someone else's game, a board sent in place of a move, a refresh or changed token, another key's, an HS256 or a `none` token: each refused with the stored game unchanged, and logged without the body or token |
 | `db/db-conditionalWrites.test.js` | The conditional writes: two moves at once, an undo and a move at once, one close per game, a closing move saving its result in one write, a move refused on a game closed since its read, draw offers (one per player per move, ended by a move, an accept losing to a move), invite answers, rematch presses, game list changes at once. Saves that don't depend on reading back what they wrote |
-| `db/rating.test.js` | The Elo math, which games are rated, two of a player's games ending at once, a failed write changing neither rating, and a game rated only once |
-| `db/liveGames.test.js` | The live list: newest first, at most 50, overdue games left out (by deadline, clock or abort time), and the index's projected fields matching exactly what the list reads |
+| `db/rating.test.js`, `ratingRules.test.js` | The Elo math, which games are rated, two of a player's games ending at once, a failed write changing neither rating, and a game rated only once |
+| `game/liveGames.test.js` | The live list: newest first, at most 50, overdue games left out (by deadline, clock or abort time), and the index's projected fields matching exactly what the list reads |
 | `service/shutdown.test.js` | `SIGTERM` on the real `index.js`: a running request finishes before the exit, a new one is refused, and the next start answers `/health` |
 | `service/shared.test.js` | `utils/validate.js`, `rating.js`, `username.js`, `signature.js`, `sessionKeys.js` and `games.js` are the same files as the server's, and both pin the same `chess.js` |
 
@@ -309,6 +309,10 @@ data-service/                The only code that reads and writes DynamoDB (#245)
   controllers/gauntletController.js  Start, box result, next, forfeit, and save, unsave and feature a card (db/db.gauntlets.js)
   controllers/userController.js  getMe (with games), saveSettings, saveUsername, deleteMe (only once every game is left)
   controllers/sessionController.js  login (checks Auth0's id_token), refresh & logout (the session id on the player's row)
+  controllers/explorerController.js The opening explorer's cache of Lichess answers (the chess server only)
+  controllers/puzzleController.js A random puzzle of a range for anyone, and a puzzle by id for the chess server
+  controllers/notifyController.js Notifications (#84): the chess server's reads & writes about a player who isn't the requester
+  controllers/reportController.js The newest chat reports, admins only (ADMIN_PLAYER_IDS)
   middleware/signature.js    checkSignature(): only signed requests, sent within 30 seconds, once; keepRawBody()
   middleware/player.js       req.player from X-Player-Token or X-Guest-Game, checked with its own key; requirePlayer, requireSignedIn
   middleware/fields.js       onlyFields(): refuses a body field the route doesn't name
@@ -317,6 +321,13 @@ data-service/                The only code that reads and writes DynamoDB (#245)
   utils/refuse.js            refuse(): the 4xx answer and its REFUSED log line
   utils/signature.js         sign(), signedHeaders(), signatureMatches(): the HMAC the chess server signs with
   utils/tokens.js            Signs the access, refresh & guest tokens with SESSION_PRIVATE_KEY (ES256)
+  utils/dynamo.js            The DynamoDB read loops db/ and the backfill scripts share
+  utils/plainBody.js         A response leaves DynamoDB's shapes ({ S: "..." }) plain
+  utils/seenOnce.js          A key used once while fresh: replayed request ids & used id_tokens
+  utils/chat.js              The chat setting's values (#108)
+  utils/friends.js           Friend requests (#40): what each action does to the two players' friend lists
+  utils/record.js            Win / loss / draw records (#112) on each signed-in player's row
+  utils/gauntlets.js         Puzzle gauntlet rules: the gauntlet the browser sees and a result card's puzzle_db item
   utils/validate.js, rating.js, username.js, sessionKeys.js  The same files as server/utils/ (test/service/shared.test.js)
   scripts/backfillRecords.js, backfillUsernameSearch.js  One-time fixes for rows from before records and username search, run by hand with an admin's AWS credentials
   scripts/importPuzzles.js   Fills puzzle_db once, by hand, after the Terraform apply that makes it: `node scripts/importPuzzles.js <lichess_db_puzzle.csv> [--dry-run] [--rate 500]` (unpack the .csv.zst from database.lichess.org first; run with an admin's AWS credentials; safe to run again)

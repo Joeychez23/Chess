@@ -3,18 +3,19 @@
  *	The Meridian Terminal's Log Screen
  *	Every event of the session, numbered from 001, oldest first; it reflows to its window's width & is as tall as its entries (the desktop scrolls it).
  *	A narrow window drops the NO. column, a narrower one the TIME column too
- *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/screens-log.test.js)
+ *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens-console.test.js)
  *
  */
 
-import { LINE, px, drawText } from "../kit.js";
+import { LINE, px, drawText, toneColor } from "../kit.js";
 import { fitText, HEIGHT } from "../../pixelFont.js";
+import { insideOf } from "../windows.js";
 import { t, tn } from "../../../../i18n/index.js";
 
 const HEAD = 11; // THE HEADER BAR'S HEIGHT; THE FIRST ROW'S y
 const GAP = 4; // BETWEEN THE LAST ROW & THE COUNT LINE
-const W = 278; // THE INSIDE OF THE DEFAULT { 73, 20, 280, 194 } WINDOW
-const COL = { no: 9, time: 39, entry: 81 }; // PART A'S x 30, 60 & 102 LESS THE OLD WINDOW'S INSIDE LEFT (21)
+const W = insideOf("log").w;
+const COL = { no: 9, time: 39, entry: 81 }; // EACH COLUMN'S x, IN CONTENT PIXELS
 const NO_MIN = 200, TIME_MIN = 130; // THE WIDTHS UNDER WHICH THE NO. COLUMN, THEN THE TIME COLUMN, GO
 
 /* ---------------------------------------------------------------- */
@@ -88,7 +89,7 @@ function draw(ctx, v) {
 	for (const r of all) {
 		if (c.no !== null) { drawText(ctx, r.no, c.no, r.y, T.dim); }
 		if (c.time !== null) { drawText(ctx, r.time, c.time, r.y, T.dim); }
-		drawText(ctx, r.text, c.entry, r.y, (r.tone === "dim" || r.tone === "hot") ? T[r.tone] : T.ink); // ONLY THE THREE TONES ARE COLOURS
+		drawText(ctx, r.text, c.entry, r.y, toneColor(T, r.tone));
 	}
 	if (!all.length) { drawText(ctx, t("No entries yet."), COL.no, HEAD, T.dim); }
 	drawText(ctx, fitText(countLine(v), width(v) - COL.no - 6), COL.no, countY(all.length), T.dim); // CUT IN A NARROW WINDOW, AS THE ENTRIES ARE

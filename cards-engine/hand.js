@@ -4,9 +4,11 @@
  *
  */
 
-const { CARDS, ACTIVE_KEYS, PASSIVE_KEYS, RARITY_WEIGHTS, CLIMB_SHARES, CLIMB_END, baseKey } = require("./cards/index.js");
+const { CARDS, ACTIVE_KEYS, PASSIVE_KEYS, RARITY_WEIGHTS, CLIMB_SHARES, CLIMB_END, SECRET_FIELDS, baseKey } = require("./cards/index.js");
 const { resight, isSight } = require("./cards/sight.js");
+const { other } = require("./board.js");
 
+const KING_SKULLS = 3; // the King card's skulls at the start: the one place to tune them
 const HAND_MOVES = 5; // move cards a new hand is dealt and the end-of-turn refill tops up to
 const HAND_ACTIVES = 1; // active cards the end-of-turn refill tops up to
 const MOVE_CAP = 9; // the most move cards a hand holds: a draw past it is lost
@@ -120,7 +122,7 @@ function toPile(state, color, card, down) {
 	if (card.key === "king") return;
 	const player = state.players[color];
 	const top = asMove(card);
-	for (const key of ["denied", "stopping", "down"]) delete top[key];
+	for (const key of [...SECRET_FIELDS, "down"]) delete top[key];
 	if (down && !card.faceUp) top.down = true;
 	player.pile = { n: ((player.pile && player.pile.n) || 0) + 1, top };
 	state.piled = [{ player: color, card: { ...top } }, ...(state.piled || [])].slice(0, DISCARD_SHOWN);
@@ -134,13 +136,19 @@ function put(ctx, color, slot, fields) {
 	const state = ctx.state;
 	const player = state.players[color];
 	const card = newCard(state, fields.key, fields);
-	const held = slot === "moves" ? moveCards(player) : player[slot];
-	const cap = slot === "moves" ? MOVE_CAP : ACTIVE_CAP;
-	const lost = slot === "passive" ? !!player.passive : held.length >= cap;
+	const lost = slot === "passive" ? !!player.passive : full(player, slot);
 	if (!lost && slot === "passive") player.passive = card;
 	else if (!lost) player[slot].push(card);
 	ctx.emit(lost ? { type: "draw", player: color, card, lost: true } : { type: "draw", player: color, card });
 	return card;
+}
+
+/**
+ * @description True when player's "moves" or "actives" slot is at its cap (MOVE_CAP, ACTIVE_CAP): a card put there is
+ * lost. An entered Mirage counts as a move card (moveCards).
+ */
+function full(player, slot) {
+	return (slot === "moves" ? moveCards(player) : player[slot]).length >= (slot === "moves" ? MOVE_CAP : ACTIVE_CAP);
 }
 
 /* ---- Move-card draws ---- */
@@ -152,11 +160,9 @@ function put(ctx, color, slot, fields) {
  * Its weight in the draw is that base divided by (the cards of that type color holds now + 1), an entered Mirage
  * counting as the type it shows (moveCards). So a held type comes less often, each held card cutting its own type by
  * the same share. A type with no piece is never drawn; a held type always can be.
- * The free discard's draw-back is this same random draw: a floor was tried and dropped. The floor, kept for reference:
- * draw only the pieces worth floor or more (PIECE_VALUE); when color has none of those, the most valuable type it still has
- * (a knight and a bishop are both 3, so both stay in). No floor draws from every piece, with one rng pick.
+ * The free discard's draw-back is this same random draw (a floor by PIECE_VALUE was tried and dropped).
  */
-function drawMove(ctx, color /* , floor = 0 */) {
+function drawMove(ctx, color) {
 	const base = {};
 	const held = {};
 	for (const square of ctx.state.board.sq) {
@@ -172,10 +178,6 @@ function drawMove(ctx, color /* , floor = 0 */) {
 	const weight = {};
 	for (const type of types) weight[type] = Math.max(1, Math.round(base[type] * HELD_SCALE / ((held[type] || 0) + 1)));
 	if (!types.length) return null;
-	// The draw-back floor, dropped after a trial (the draw-back is random again). Kept for reference; it predates the
-	// held-card weights, when `all` held one entry per piece:
-	// const worth = (t) => PIECE_VALUE[t] || 0, dropped = Math.min(floor, Math.max(...all.map(worth))); // the floor drops to the best type left
-	// return put(ctx, color, "moves", { key: "move", piece: cardOf(ctx.rng.pick(all.filter((t) => worth(t) >= dropped))) });
 	let roll = ctx.rng.int(total(types, weight));
 	return put(ctx, color, "moves", { key: "move", piece: types.find((type) => (roll -= weight[type]) < 0) });
 }
@@ -382,7 +384,7 @@ function followSight(state, color, firstId, secondId) {
 		if (entry.data.ids) entry.data.ids = entry.data.ids.map((id) => swappedId(id, firstId, secondId));
 		if (entry.data.fake) entry.data.fake = entry.data.fake.map((fake) => ({ ...fake, id: swappedId(fake.id, firstId, secondId) }));
 	}
-	resight(state, color === "w" ? "b" : "w");
+	resight(state, other(color));
 }
 
 function swappedId(id, firstId, secondId) {
@@ -408,6 +410,20 @@ function take(player, id) {
 		const index = player[slot].findIndex((card) => card.id === id);
 		if (index >= 0) return player[slot].splice(index, 1)[0];
 	}
+}
+
+/**
+ * @description Move the card with this id from one player's moves or actives to the taker's, with a card-taken event
+ * { player: taker, from, card }; as in put, a card that doesn't fit under the slot's cap is lost (lost: true on the
+ * event). A King card (Hollow Crown) is lost unless the taker has none (Player.king). Pickpocket's and Bounty's take.
+ */
+function steal(ctx, taker, from, id) {
+	const state = ctx.state, card = take(state.players[from], id), slot = card.key === "move" ? "moves" : "actives";
+	const holder = state.players[taker];
+	const lost = card.key === "king" ? holder.king : full(holder, slot);
+	if (!lost && card.key === "king") holder.king = true;
+	else if (!lost) holder[slot].push(card);
+	ctx.emit(lost ? { type: "card-taken", player: taker, from, card, lost: true } : { type: "card-taken", player: taker, from, card });
 }
 
 /**
@@ -441,7 +457,7 @@ function discardPool(player) {
 }
 
 module.exports = {
-	HAND_MOVES, MOVE_CAP, ACTIVE_CAP, PIECE_VALUE, CARD_MOVES,
-	cardOf, fits, newCard, drawMove, drawCard, drawable, refill, take, discardRandom,
+	KING_SKULLS, HAND_MOVES, MOVE_CAP, ACTIVE_CAP, PIECE_VALUE, CARD_MOVES,
+	cardOf, fits, newCard, put, drawMove, drawCard, drawable, refill, take, steal, discardRandom,
 	mirages, moveCards, drawMoves, throwMoves, discard, toPile, kingCard, kingFree, big,
 };

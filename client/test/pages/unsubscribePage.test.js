@@ -2,12 +2,10 @@
 // THE MODULE'S SOURCE IS RUN WITHOUT ITS CSS IMPORTS, ON A STUB document, window & fetch
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc } = require("../helpers/source.js");
 
-const dir = path.join(__dirname, "../../src/js/pages/unsubscribe");
-const source = fs.readFileSync(path.join(dir, "index.js"), "utf8");
-const html = fs.readFileSync(path.join(dir, "unsubscribe.html"), "utf8");
+const source = readSrc("js/pages/unsubscribe/index.js");
+const html = readSrc("js/pages/unsubscribe/unsubscribe.html");
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const TOKEN = "cGxheWVyMQ.c2lnbmF0dXJl";
 

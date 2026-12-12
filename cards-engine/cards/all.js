@@ -1,6 +1,6 @@
 /*
  *  cards/all.js  --  chess cards engine
- *	Registers every card file (cards/active, cards/passive, cards/curse), each kind in sorted file-name order (the registry's key lists, and so every weighted draw, follow it). Required last by index.js: card files require hand.js, ctx.js and view.js at load, which must be whole by then (from cards/index.js they would be half-loaded). A new card file must be listed here.
+ *	Registers every card file (cards/active, cards/passive, cards/curse), each kind in sorted file-name order (the registry's key lists, and so every weighted draw, follow it). Required last by index.js, once the core modules are loaded: only registration happens here, and nothing else depends on when. A new card file must be listed here.
  *
  */
 

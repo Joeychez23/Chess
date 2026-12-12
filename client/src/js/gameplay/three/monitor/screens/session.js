@@ -2,17 +2,18 @@
  *  session.js  --  chess frontend
  *	The Terminal's Session Screen
  *	The console: the last printed lines that fit its box in their tones, then the prompt & its cursor. It reflows to the box & never scrolls
- *	Pure: draws on a 2D context handed in, so no DOM & no three.js here (client/test/monitor/screens-session.test.js)
+ *	Pure: draws on a 2D context handed in, so no DOM & no three.js here (client/test/monitor/terminal-screens-console.test.js)
  *
  */
 
-import { LINE, px, drawText } from "../kit.js";
+import { LINE, px, drawText, toneColor } from "../kit.js";
 import { textWidth, fitText } from "../../pixelFont.js";
+import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
-const DEFAULT_BOX = { w: 250, h: 158 }; // THE INSIDE OF THE DEFAULT SESSION WINDOW { 40, 38, 252, 172 } UNDER ITS 13 px TITLE BAR & 1 px BORDER
+const DEFAULT_BOX = insideOf("session");
 const MARGIN = 6; // LEFT, RIGHT & TOP, IN CONTENT PIXELS
-const BLINK = 500; // ms
+const BLINK = 500; // ms: THE CURSOR, THIS LONG ON, THIS LONG OFF (screen.js REDRAWS ON ITS EDGES)
 
 /**
  * @description The content's size: the box itself, so Session never scrolls
@@ -33,7 +34,7 @@ function rows(v) {
 	const fit = Math.floor((h - 2 * MARGIN + LINE - 7) / LINE); // THE ROWS THAT FIT ABOVE A 6 px BOTTOM MARGIN (THE LAST ROW NEEDS ONLY ITS 7 px), THE LAST ONE THE PROMPT'S
 	if (fit < 1) { return []; }
 	const all = (v.term && v.term.lines) || [], shown = fit > 1 ? all.slice(-(fit - 1)) : [];
-	const out = shown.map(([text, tone], i) => ({ text: fitText(String(text ?? ""), w - 2 * MARGIN), x: MARGIN, y: MARGIN + i * LINE, color: (tone === "dim" || tone === "hot") ? T[tone] : T.ink })); // ONLY THE THREE TONES ARE COLOURS
+	const out = shown.map(([text, tone], i) => ({ text: fitText(String(text ?? ""), w - 2 * MARGIN), x: MARGIN, y: MARGIN + i * LINE, color: toneColor(T, tone) }));
 	out.push({ text: fitText(`> ${v.input || ""}`, w - 2 * MARGIN - 6), x: MARGIN, y: MARGIN + shown.length * LINE, color: T.hot }); // ROOM LEFT FOR THE CURSOR
 	return out;
 }
@@ -67,9 +68,8 @@ function buttons(v) {
  * @description A press: the console starts typing
  * @param  {[string]} id
  * @param  {[object]} handlers
- * @param  {[object]} v [screen data]
  */
-function press(id, handlers, v) { // eslint-disable-line no-unused-vars
+function press(id, handlers) {
 	if (id === "console") { handlers.ui({ typing: true }); }
 }
 
@@ -92,4 +92,4 @@ function tick(v) {
 	return v.zoomed && !v.reduce ? BLINK : null;
 }
 
-export { size, rows, draw, buttons, press, speak, tick };
+export { BLINK, size, rows, draw, buttons, press, speak, tick };

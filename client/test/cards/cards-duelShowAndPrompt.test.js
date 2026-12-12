@@ -1,20 +1,16 @@
-// THE CARD DUEL'S PURE RULES ON THE PLAYER'S SIDE (TASK 20 S3): WHAT EACH ANSWER SHOWS ON THE TABLE (cards/duelShow.js), THE PROMPT'S BUTTONS, THE KEYS' STOPS & WHAT ELSE IS OFFERED (cards/select.js), ON REAL VIEWS OF SEEDED ENGINE DUELS
+// THE CARD DUEL'S PURE RULES ON THE PLAYER'S SIDE: WHAT EACH ANSWER SHOWS ON THE TABLE (cards/duelShow.js), THE PROMPT'S BUTTONS, THE KEYS' STOPS & WHAT ELSE IS OFFERED (cards/select.js), ON REAL VIEWS OF SEEDED ENGINE DUELS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../../src/js/gameplay/cards/select.js");
 const { duelSteps } = require("../../src/js/gameplay/cards/duelShow.js");
 const { newGame, applyAction, playerView, playerEvents, playerLegal } = require("../../../cards-engine/index.js");
-const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
-const hand = require("../../../cards-engine/hand.js");
+const { C, json, duelStart } = require("../helpers/cardsEngine.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
 
 reset();
 register(require("../../../cards-engine/cards/active/all-or-nothing.js"));
 
-const RANKS = "23456789TJQKA";
-const C = (x) => ({ r: RANKS.indexOf(x[0]) + 2, s: x[1] });
 const PICK = (pick) => ({ type: "duel", pick });
-const json = (x) => JSON.parse(JSON.stringify(x));
 
 // AN ANSWER AS THE CARD ROUTES GIVE IT TO WHITE (cardsResponse): THE VIEW BEFORE, THE VIEW AFTER, ITS EVENTS & LEGAL LIST, THE STATE GONE ON WITH
 function answer(s, player, action) {
@@ -22,15 +18,12 @@ function answer(s, player, action) {
 	return { s: state, prev: playerView(s, "w"), view: playerView(state, "w"), events: playerEvents(state, r.events, "w"), legal: playerLegal(state, "w"), action: player === "w" ? action : null };
 }
 const steps = (a) => duelSteps(a.prev, a.view, a.events, a.action);
-const SET = { op: "set" }; // THE BOARD & THE TABLE GET THE ANSWER'S VIEW (I1: AFTER ITS FLIPS, RIGHT BEFORE ITS TRAILING DEAL OR END)
+const SET = { op: "set" }; // THE BOARD & THE TABLE GET THE ANSWER'S VIEW (AFTER ITS FLIPS, RIGHT BEFORE ITS TRAILING DEAL OR END)
 
 // A SEEDED GAME: WHITE (THE PLAYER) PLAYS ALL OR NOTHING (key: A VERSION) ON ITS e4 PAWN (piece: ANOTHER), OR CARD GUY (BLACK) ON ITS e7 PAWN
 function duelOn(cardGuy = false, piece = "P", key = "all-or-nothing") {
-	const s = newGame({ cardGuy: "b", level: 1300, seed: 1 }), me = cardGuy ? "b" : "w", sq = cardGuy ? "e7" : "e4";
-	s.board = fromFen(cardGuy ? "4k3/4p3/8/8/8/8/8/4K3 b - - 0 1" : `4k3/8/8/8/4${piece}3/8/8/4K3 w - - 0 1`);
-	const c = hand.newCard(s, key);
-	s.players[me].actives = [c];
-	return answer(json(s), me, { type: "active", card: c.id, target: { piece: s.board.sq[sqIndex(sq)].id } });
+	const { s, player, action } = duelStart({ cardGuy, piece, key });
+	return answer(json(s), player, action);
 }
 const rig = (a, w, b) => { (a.s.duel.spades || a.s.duel).hands = { w: w.map(C), b: b.map(C) }; return a; };
 

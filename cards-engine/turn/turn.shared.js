@@ -6,10 +6,7 @@
 
 const { inCheck } = require("../rules.js");
 const { makeCtx } = require("../ctx.js");
-
-function other(color) {
-	return color === "w" ? "b" : "w";
-}
+const { other } = require("../board.js");
 
 /**
  * @description A stable string for an action: its JSON with every object's keys sorted.

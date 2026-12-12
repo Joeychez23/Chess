@@ -6,16 +6,30 @@
  */
 
 const { kingCard } = require("../../../cards-engine/hand.js");
-const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900 }; // PIECE VALUES (cp)
-const WEIGHTS = { // STARTING VALUES (cp), TUNED WITH THE BALANCE REPORT
+const { other } = require("../../../cards-engine/board.js");
+const { CARDS } = require("../../../cards-engine/cards/index.js");
+
+// Piece values (cp)
+const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900 };
+// Starting values (cp), tuned with the balance report
+const WEIGHTS = {
 	warded: 120, frozenEnemy: 90, shakenEnemy: 60, markedOwn: -40, curseGiven: 150, curseHeld: -150,
 	cardLost: -35, cardGained: 35, passiveWaiting: 80, turnSkipped: -200, enemyPassiveCancelled: 80,
 };
-const COUNTED = ["warded", "frozenEnemy", "shakenEnemy", "markedOwn", "curseGiven", "curseHeld", "passiveWaiting"]; // WEIGHED BY HOW MANY MORE (OR FEWER) THERE ARE AFTER
-const DUEL_NEXT = { p: 325, n: VALUE.r, b: VALUE.r, r: VALUE.q }; // WHAT THE PIECE IS WORTH AFTER ITS NEXT WIN (A PAWN: KNIGHT OR BISHOP)
+// Weighed by how many more (or fewer) there are after
+const COUNTED = ["warded", "frozenEnemy", "shakenEnemy", "markedOwn", "curseGiven", "curseHeld", "passiveWaiting"];
+// What the piece is worth after its next win (a pawn: knight or bishop)
+const DUEL_NEXT = { p: 325, n: VALUE.r, b: VALUE.r, r: VALUE.q };
 
-const other = (c) => (c === "w" ? "b" : "w");
-const held = (p) => p.moves.length + p.actives.length + (p.passive ? 1 : 0) + kingCard(p).length; // WHAT A LOST DUEL TAKES (hand.discardRandom), THE KING CARD UNDER A HOLLOW CROWN TOO
+// The cards a lost duel takes (hand.discardRandom), the King card under a Hollow Crown too
+function held(player) {
+	return player.moves.length + player.actives.length + (player.passive ? 1 : 0) + kingCard(player).length;
+}
+
+// color's pieces with the status s
+function withStatus(state, color, s) {
+	return state.board.sq.filter((q) => q && q.c === color && (state.statuses[q.id] || []).some((e) => e.s === s)).length;
+}
 
 /**
  * @description What the card score counts in a state, from me's side
@@ -24,12 +38,18 @@ const held = (p) => p.moves.length + p.actives.length + (p.passive ? 1 : 0) + ki
  * @return {[object]} counts
  */
 function counts(state, me) {
-	const p = state.players[me], o = state.players[other(me)];
-	const withStatus = (color, s) => state.board.sq.filter((q) => q && q.c === color && (state.statuses[q.id] || []).some((e) => e.s === s)).length;
+	const p = state.players[me];
+	const o = state.players[other(me)];
 	return {
-		warded: withStatus(me, "warded"), frozenEnemy: withStatus(other(me), "frozen"), shakenEnemy: withStatus(other(me), "shaken"), markedOwn: withStatus(me, "marked"),
-		curseGiven: o.curses.length, curseHeld: p.curses.length, passiveWaiting: state.effects.filter((e) => e.owner === me).length,
-		cards: held(p), lostTurns: p.lostTurns || 0,
+		warded: withStatus(state, me, "warded"),
+		frozenEnemy: withStatus(state, other(me), "frozen"),
+		shakenEnemy: withStatus(state, other(me), "shaken"),
+		markedOwn: withStatus(state, me, "marked"),
+		curseGiven: o.curses.length,
+		curseHeld: p.curses.length,
+		passiveWaiting: state.effects.filter((e) => e.owner === me).length,
+		cards: held(p),
+		lostTurns: p.lostTurns || 0,
 	};
 }
 
@@ -43,8 +63,10 @@ function counts(state, me) {
  * @return {[number]} centipawns
  */
 function cardScore(before, after, me, events = []) {
-	const b = counts(before, me), a = counts(after, me);
-	const open = after.ply === before.ply && !after.result && a.cards < b.cards ? 1 : 0; // THE TURN GOES ON (A TWO-MOVE TURN, A CHOICE, A DUEL): THE CARD JUST PLAYED COMES BACK AT ITS REFILL, IT ISN'T LOST
+	const b = counts(before, me);
+	const a = counts(after, me);
+	// The turn goes on (a two-move turn, a choice, a duel): the card just played comes back at its refill, it isn't lost
+	const open = after.ply === before.ply && !after.result && a.cards < b.cards ? 1 : 0;
 	const cards = a.cards - b.cards + open;
 	let score = COUNTED.reduce((sum, k) => sum + WEIGHTS[k] * (a[k] - b[k]), 0);
 	score += cards < 0 ? WEIGHTS.cardLost * -cards : WEIGHTS.cardGained * cards;
@@ -65,8 +87,10 @@ function cardScore(before, after, me, events = []) {
 function duelValue(state, me, key, pieceId) {
 	const q = state.board.sq.find((x) => x && x.id === pieceId);
 	if (!q || !DUEL_NEXT[q.t]) { return 0; }
-	const cards = key === "all-or-nothing-epic" ? 0 : held(state.players[me]); // THE VERSIONS' STAKES, READ BY KEY AS cards-engine/duel.js DOES
-	const piece = key === "all-or-nothing-legendary" ? 0 : VALUE[q.t];
+	// The version's stakes, read from its card as cards-engine/duel.js does
+	const stakes = CARDS[key] || {};
+	const cards = stakes.keepsCards ? 0 : held(state.players[me]);
+	const piece = stakes.keepsPiece ? 0 : VALUE[q.t];
 	return 0.5 * (DUEL_NEXT[q.t] - VALUE[q.t]) - 0.5 * (cards * -WEIGHTS.cardLost + piece);
 }
 

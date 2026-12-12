@@ -7,25 +7,11 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const Module = require("node:module");
-
-const FILE = path.join(__dirname, "../../src/js/gameplay/puzzle/index.js");
-const REAL = /[\\/]puzzle[\\/](board|rules)\.js$/; // THE PURE FILES LOAD AS THEY ARE
+const { readSrc } = require("../helpers/source.js");
+const { START, PUZZLE, GAUNTLET, SOLUTION, flush, loadPuzzleExports, loadPuzzlePage, atPlayersTurn } = require("../helpers/puzzlePage.js");
 
 // EVERY OTHER MODULE & THE PAGE'S ELEMENTS ARE STUBS THAT DO NOTHING
-const noop = new Proxy(function () { }, { get: (target, key) => key === "then" ? undefined : noop, apply: () => noop });
-global.document = { getElementById: () => noop, createElement: () => noop };
-global.window = { location: { search: "", assign() { } } };
-global.localStorage = { getItem: () => null, setItem() { } };
-const origLoad = Module._load;
-Module._load = function (req, parent, ...rest) {
-	let f; try { f = Module._resolveFilename(req, parent); } catch { f = null; }
-	if (parent?.filename === FILE && !(f && REAL.test(f))) { return noop; } // A HELPER NOT WRITTEN YET IS A STUB TOO
-	return origLoad.call(this, req, parent, ...rest);
-};
-const { stateText, panelView } = require(FILE);
-Module._load = origLoad;
+const { stateText, panelView } = loadPuzzleExports();
 
 const t = (text) => text;
 
@@ -131,78 +117,6 @@ test("a finished gauntlet shows only its card and the card's buttons", () => {
 /* ---------------------------------------------------------------- */
 // The panel on a page
 /* ---------------------------------------------------------------- */
-const fs = require("node:fs");
-const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"; // WHITE'S FIRST MOVE IS THE OPPONENT'S, THE PLAYER IS BLACK
-const PUZZLE = { id: "aaaa", fen: START, first: "e2e4", rating: 1400, url: "https://lichess.org/abc" };
-const GAUNTLET = { id: "0a1b2c3d", min: 1400, max: 1600, theme: "fork", length: 10, index: 3, boxes: ["solved", "solved", "missed"], decided: false, startedAt: 1 };
-const SOLUTION = ["e2e4", "d7d5", "e4d5", "d8d5"];
-const flush = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * The file loaded fresh on fake elements, with the board's game & the server's answers given
- * @param {object} options [{ answers: getNextPuzzle's; sends: sendPuzzleMove's; gauntletSends: sendGauntletMove's; actions: gauntletAction's;
- * starts: startGauntlet's; search: the page's ?query; game }]
- */
-function loadPage({ answers = [], sends = [], gauntletSends = [], actions = [], starts = [], search = "", game = {} } = {}) {
-	const elements = {};
-	const element = (id) => elements[id] ||= {
-		id, hidden: false, disabled: false, textContent: "", value: "", tabIndex: 0, on: {}, dataset: {},
-		addEventListener(type, fn) { this.on[type] = fn; }, append() { }, focus() { global.document.activeElement = this; },
-		setAttribute(name, value) { this[name] = value; }, querySelectorAll: () => [],
-	};
-	global.document = { getElementById: element, activeElement: null };
-	const location = { search, assigned: [], reloads: 0, assign(href) { this.assigned.push(href); }, reload() { this.reloads++; } };
-	global.window = { location };
-	global.Option = function (text, value) { this.text = text; this.value = value; };
-	const asked = [];
-	const slides = [];
-	const landings = [];
-	const titles = [];
-	const drawn = []; // THE SIDE AT THE BOTTOM EACH TIME drawScreen IS REBUILT
-	const sent = { puzzle: 0, gauntlet: [], actions: [], starts: 0 };
-	let armed = null; // confirmPress's BUTTON ASKING "Are you sure?"
-	const stubs = {
-		"../state/index.js": { game },
-		"../utils/index.js": { countStartPieces: () => 32 },
-		"../moves/index.js": {
-			showPosition() { }, playMoveSound() { }, refreshData() { },
-			startSlide: (from, to) => slides.push([from, to]), onReadOnlySlide: (fn) => landings.push(fn),
-		},
-		"../draw/index.js": { handleInitialData: () => drawn.push(game.viewColor) },
-		"../movelist/index.js": { setMoves() { }, setPanelTitle: (name) => titles.push(name) },
-		"../validate/index.js": {
-			getNextPuzzle: async (url, theme) => { asked.push(theme); return answers.shift(); },
-			sendPuzzleMove: async () => { sent.puzzle++; return sends.shift(); },
-			sendGauntletMove: async (url, ply, move) => { sent.gauntlet.push([ply, move]); return gauntletSends.shift(); },
-			gauntletAction: async (url, action) => { sent.actions.push(action); return actions.shift(); },
-			startGauntlet: async () => { sent.starts++; return starts.shift(); }, cardAction: async () => undefined,
-		},
-		"../../i18n/index.js": { t: (text, vars = {}) => text.replace(/\{(\w+)\}/g, (all, key) => vars[key]), tm: (text) => text },
-		"../../pages/utils/confirm.js": { confirmPress: (button) => { const second = armed === button; armed = second ? null : button; return second; } }, // THE SECOND PRESS CONFIRMS
-		"./gauntlet.js": {
-			RANGE_MINS: [1400], LENGTHS: [5, 10, 25, 50], DEFAULT_MIN: 1400, DEFAULT_LENGTH: 10, rangeParam: (min) => `${min}-${min + 200}`, readRangeParam: () => null,
-			cardLine: () => "Fork · 1400-1600", rangeLabel: () => "1400-1600",
-			practiceAnswer: (solution, ply, move) => solution[ply] === move.from + move.to
-				? { status: 200, correct: true, reply: solution[ply + 1] || null, done: !solution[ply + 1] }
-				: { status: 200, correct: false, best: solution[ply] },
-		},
-		"./card.js": { drawBoxes() { }, drawCard() { }, fillRangeSelect() { }, fillLengthSelect() { } },
-	};
-	delete require.cache[FILE];
-	Module._load = function (req, parent, ...rest) {
-		if (parent?.filename === FILE && stubs[req]) { return stubs[req]; }
-		return origLoad.call(this, req, parent, ...rest);
-	};
-	try { return { panel: require(FILE), elements: element, asked, slides, landings, titles, drawn, game, sent, location }; } finally { Module._load = origLoad; }
-}
-
-/** The page with the opponent's first move landed: the player's turn */
-async function atPlayersTurn(page) {
-	page.panel.startPuzzle();
-	await flush(600); // THE FIRST MOVE WAITS FOR THE BOARD TO BE SEEN
-	page.landings.shift()();
-	await flush();
-}
 
 /** The player's move, picked on the board */
 async function play(page, from, to) {
@@ -212,7 +126,7 @@ async function play(page, from, to) {
 }
 
 test("an unlimited wrong move says try again, with no See the move", async () => {
-	const page = loadPage({ sends: [{ status: 200, correct: false }] });
+	const page = loadPuzzlePage({ sends: [{ status: 200, correct: false }] });
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -224,7 +138,7 @@ test("an unlimited wrong move says try again, with no See the move", async () =>
 });
 
 test("the page asks for the open gauntlet first and an unlimited puzzle otherwise, with the range", () => {
-	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/puzzles/index.js"), "utf8");
+	const source = readSrc("js/pages/puzzles/index.js");
 	assert.match(source, /getGauntlet\(CHESS_URL\)/);
 	assert.match(source, /getNextPuzzle\(CHESS_URL, theme, range\)/);
 	assert.doesNotMatch(source, /askPuzzle/);
@@ -232,7 +146,7 @@ test("the page asks for the open gauntlet first and an unlimited puzzle otherwis
 
 test("Next puzzle in unlimited loads the next one with focus on the status, and does nothing while a move slides", async () => {
 	const next = { status: 200, puzzle: { ...PUZZLE, id: "bbbb" } };
-	const page = loadPage({ answers: [next, next], sends: [{ status: 200, correct: true, done: true }] });
+	const page = loadPuzzlePage({ answers: [next, next], sends: [{ status: 200, correct: true, done: true }] });
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -254,7 +168,7 @@ test("Next puzzle in unlimited loads the next one with focus on the status, and 
 
 test("the next puzzle and a retry draw the board from the side being played, when it changed too", async () => {
 	const white = { status: 200, puzzle: { ...PUZZLE, id: "bbbb", fen: START.replace(" w ", " b "), first: "e7e5" } }; // BLACK MOVES FIRST: THE PLAYER IS WHITE
-	const page = loadPage({ answers: [white], sends: [{ status: 200, correct: true, done: true }] });
+	const page = loadPuzzlePage({ answers: [white], sends: [{ status: 200, correct: true, done: true }] });
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -268,12 +182,12 @@ test("the next puzzle and a retry draw the board from the side being played, whe
 });
 
 test("the status can take focus", () => {
-	const html = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+	const html = readSrc("js/pages/play/play.html");
 	assert.match(html, /<p id="puzzleStatus" role="status" tabindex="-1"><\/p>/);
 });
 
 test("a wrong move tells the page the puzzle is over, after the panel shows it; nothing before", async () => {
-	const page = loadPage({ sends: [{ status: 200, correct: false }] });
+	const page = loadPuzzlePage({ sends: [{ status: 200, correct: false }] });
 	const seen = [];
 	page.panel.onPuzzleOver(() => seen.push(page.elements("puzzleStatus").textContent));
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
@@ -285,12 +199,12 @@ test("a wrong move tells the page the puzzle is over, after the panel shows it; 
 });
 
 test("the puzzles page opens the menu on its Puzzle tab only when the panel has no room", () => {
-	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/puzzles/index.js"), "utf8");
+	const source = readSrc("js/pages/puzzles/index.js");
 	assert.match(source, /onPuzzleOver\(function \(\) \{ if \(panelOutOfRoom\(\)\) \{ openMenuOn\("panel"\); \} \}\);/);
 });
 
 test("starting the puzzle panel names the side panel Puzzle", () => {
-	const page = loadPage();
+	const page = loadPuzzlePage();
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	page.panel.startPuzzle();
 	assert.deepEqual(page.titles, ["Puzzle"]);
@@ -298,7 +212,7 @@ test("starting the puzzle panel names the side panel Puzzle", () => {
 
 test("a gauntlet box is decided by the server's answer; later moves are checked against the solution and never sent", async () => {
 	const missed = { ...GAUNTLET, boxes: [...GAUNTLET.boxes, "missed"], decided: true };
-	const page = loadPage({ gauntletSends: [{ status: 200, correct: false, box: "missed", solution: SOLUTION, url: PUZZLE.url, gauntlet: missed }] });
+	const page = loadPuzzlePage({ gauntletSends: [{ status: 200, correct: false, box: "missed", solution: SOLUTION, url: PUZZLE.url, gauntlet: missed }] });
 	page.panel.preparePuzzle({ status: 200, gauntlet: GAUNTLET, puzzle: { ...PUZZLE, url: null } }, "gauntlet");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -317,7 +231,7 @@ test("a gauntlet box is decided by the server's answer; later moves are checked 
 
 test("See the move on an undecided box asks the server first, then plays the solution's move", async () => {
 	const missed = { ...GAUNTLET, boxes: [...GAUNTLET.boxes, "missed"], decided: true };
-	const page = loadPage({ actions: [{ status: 200, solution: SOLUTION, url: PUZZLE.url, box: "missed", gauntlet: missed }] });
+	const page = loadPuzzlePage({ actions: [{ status: 200, solution: SOLUTION, url: PUZZLE.url, box: "missed", gauntlet: missed }] });
 	page.panel.preparePuzzle({ status: 200, gauntlet: GAUNTLET, puzzle: { ...PUZZLE, url: null } }, "gauntlet");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -329,7 +243,7 @@ test("See the move on an undecided box asks the server first, then plays the sol
 });
 
 test("a move on a box another tab decided reloads the page", async () => {
-	const page = loadPage({ gauntletSends: [{ status: 409, message: "Box decided" }] });
+	const page = loadPuzzlePage({ gauntletSends: [{ status: 409, message: "Box decided" }] });
 	page.panel.preparePuzzle({ status: 200, gauntlet: GAUNTLET, puzzle: PUZZLE }, "gauntlet");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -340,7 +254,7 @@ test("a move on a box another tab decided reloads the page", async () => {
 test("Next on the last box shows the card", async () => {
 	const decided = { ...GAUNTLET, index: 9, boxes: Array(10).fill("solved"), decided: true };
 	const card = { id: "1765000000000-0a1b2c3d", min: 1400, max: 1600, theme: "fork", length: 10, boxes: Array(10).fill("solved"), accuracy: 100, completedAt: 1, saved: false };
-	const page = loadPage({ actions: [{ status: 200, card }] });
+	const page = loadPuzzlePage({ actions: [{ status: 200, card }] });
 	page.panel.preparePuzzle({ status: 200, gauntlet: decided, puzzle: PUZZLE, solution: SOLUTION }, "gauntlet");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -357,7 +271,7 @@ const CARD = { id: "1765000000000-0a1b2c3d", min: 1400, max: 1600, theme: "fork"
 
 /** An undecided gauntlet box at the player's turn */
 async function atGauntletBox(options) {
-	const page = loadPage(options);
+	const page = loadPuzzlePage(options);
 	page.panel.preparePuzzle({ status: 200, gauntlet: GAUNTLET, puzzle: { ...PUZZLE, url: null } }, "gauntlet");
 	page.panel.loadPuzzleBoard();
 	await atPlayersTurn(page);
@@ -403,7 +317,7 @@ test("a Forfeit, Next or move another tab overtook reloads the page", async () =
 		assert.equal(page.location.reloads, 1, `Forfeit ${answer.status}`);
 	}
 	for (const answer of [{ status: 409, message: "Box not decided" }, { status: 404, message: "No open gauntlet" }]) {
-		const page = loadPage({ actions: [answer] });
+		const page = loadPuzzlePage({ actions: [answer] });
 		page.panel.preparePuzzle({ status: 200, gauntlet: { ...GAUNTLET, boxes: [...GAUNTLET.boxes, "solved"], decided: true }, puzzle: PUZZLE, solution: SOLUTION }, "gauntlet");
 		page.panel.loadPuzzleBoard();
 		await atPlayersTurn(page);
@@ -416,7 +330,7 @@ test("a Forfeit, Next or move another tab overtook reloads the page", async () =
 });
 
 test("a gauntlet whose puzzle can't be read says so on unlimited and can still be forfeited", async () => {
-	const page = loadPage({ game: { SIGNED_IN: true }, actions: [{ status: 200, card: CARD }] });
+	const page = loadPuzzlePage({ game: { SIGNED_IN: true }, actions: [{ status: 200, card: CARD }] });
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited", { status: 404, message: "Puzzle not found" });
 	page.panel.startPuzzle();
 	assert.equal(page.elements("gauntletNote").textContent, "This gauntlet's puzzle couldn't be loaded. Forfeit it to start another.");
@@ -438,7 +352,7 @@ test("an open gauntlet that couldn't be checked at load says why in the note; no
 		[null, ""], // A GUEST: NOT ASKED
 	];
 	for (const [answer, said] of cases) {
-		const page = loadPage({ game: { SIGNED_IN: !!answer } });
+		const page = loadPuzzlePage({ game: { SIGNED_IN: !!answer } });
 		page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited", answer);
 		page.panel.startPuzzle();
 		assert.equal(page.elements("gauntletNote").textContent, said, JSON.stringify(answer));
@@ -446,12 +360,12 @@ test("an open gauntlet that couldn't be checked at load says why in the note; no
 });
 
 test("the page hands the panel getGauntlet's answer, an empty one when none came, nothing for a guest", () => {
-	const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/puzzles/index.js"), "utf8");
+	const source = readSrc("js/pages/puzzles/index.js");
 	assert.match(source, /preparePuzzle\(answer, "unlimited", sessionUser \? open \|\| \{\} : null\)/);
 });
 
 test("the arrow keys, Home and End move between the mode tabs, pick the one they land on and send nothing", () => {
-	const page = loadPage({ game: { SIGNED_IN: true } });
+	const page = loadPuzzlePage({ game: { SIGNED_IN: true } });
 	page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	page.panel.startPuzzle();
 	const tabs = { gauntlet: page.elements("modeGauntlet"), unlimited: page.elements("modeUnlimited") };
@@ -490,7 +404,7 @@ test("Start gauntlet opens /puzzles on a 200 or a 409, and says why in the note 
 		[undefined, [], "The gauntlet couldn't be started. Try again."],
 	];
 	for (const [answer, assigned, said] of cases) {
-		const page = loadPage({ game: { SIGNED_IN: true }, starts: [answer] });
+		const page = loadPuzzlePage({ game: { SIGNED_IN: true }, starts: [answer] });
 		page.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 		page.panel.startPuzzle();
 		page.elements("puzzleForm").on.submit({ preventDefault() { } });
@@ -504,7 +418,7 @@ test("Start gauntlet opens /puzzles on a 200 or a 409, and says why in the note 
 });
 
 test("New gauntlet keeps the card's length, the form picks up ?length=, and Sign in returns to the same query", async () => {
-	const page = loadPage({ search: "?range=1400-1600&length=25", actions: [{ status: 200, card: { ...CARD, length: 25 } }] });
+	const page = loadPuzzlePage({ search: "?range=1400-1600&length=25", actions: [{ status: 200, card: { ...CARD, length: 25 } }] });
 	page.panel.preparePuzzle({ status: 200, gauntlet: { ...GAUNTLET, length: 25 }, puzzle: PUZZLE }, "gauntlet");
 	page.panel.startPuzzle();
 	assert.equal(page.elements("puzzleLength").value, "25");
@@ -513,7 +427,7 @@ test("New gauntlet keeps the card's length, the form picks up ?length=, and Sign
 	await press(page, "gauntletForfeit");
 	await press(page, "gauntletNew");
 	assert.deepEqual(page.location.assigned, ["/puzzles?range=1400-1600&theme=fork&length=25"]);
-	const odd = loadPage({ search: "?length=7" });
+	const odd = loadPuzzlePage({ search: "?length=7" });
 	odd.panel.preparePuzzle({ status: 200, puzzle: PUZZLE }, "unlimited");
 	odd.panel.startPuzzle();
 	assert.equal(odd.elements("puzzleLength").value, "", "a length not offered is ignored");

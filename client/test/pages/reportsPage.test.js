@@ -2,11 +2,10 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO reportRows' SOURCE IS RUN ON ITS OWN (AS livePage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/reports/index.js"), "utf8");
-const body = /function reportRows\([^)]*\) \{([\s\S]*?)\n\}/.exec(source)[1];
+const source = readSrc("js/pages/reports/index.js");
+const body = functionBody(source, "reportRows");
 const reportRows = (reports) => new Function("reports", body)(reports);
 
 const at = Date.UTC(2026, 10, 30, 14, 5);

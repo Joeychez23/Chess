@@ -1,6 +1,6 @@
 /*
  *  db.prune.js  --  data service
- *	Chess Move Engine
+ *	Game Lists
  *  Reading the games in a player's game lists: drops the ones TTL deleted, closes the ones that ran out of time, and splits them
  *  for Home (open games, finished games, invites). Delete my data reads the lists here too, to expire or anonymize those games first
  *
@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { overdue } = require("../utils/games.js");
+const { overdue, isAiGame, AI_PLAYER_ID } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
@@ -18,7 +18,6 @@ const dbChat = require("./db.chat.js");
 
 const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games only grows
 const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
-const BATCH_GET_KEYS = 100; // The most keys one DynamoDB batch get takes
 
 /* ---------------------------------------------------------------- */
 // Prune open games
@@ -44,7 +43,7 @@ async function pruneOpenGames(userData) {
 	const openGames = games.filter((game) => (game.state?.S || "OPEN") == "OPEN"); // A finished game left in open_games is never the open one
 	userData.open_game_list = openGames;
 	for (const game of openGames) { // The newest is last in open_games
-		if (game.white_player_id?.S == "CHESS_AI" || game.black_player_id?.S == "CHESS_AI") { userData.ai_game_id = game.game_id.S; }
+		if (game.white_player_id?.S == AI_PLAYER_ID || game.black_player_id?.S == AI_PLAYER_ID) { userData.ai_game_id = game.game_id.S; }
 		else { userData.friend_game_id = game.game_id.S; }
 	}
 	return userData;
@@ -129,17 +128,7 @@ async function expireFinishedAiGames(userData) {
 	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
 	const finishedAiGames = games.filter((game) => game.state?.S == "CLOSED" && isAiGame(game));
 	for (const game of finishedAiGames) {
-		try {
-			await dbClient.connection.updateItem({
-				TableName: dbClient.CHESS_TABLE,
-				Key: { game_id: game.game_id },
-				UpdateExpression: "SET expireAt = :expireAt",
-				ConditionExpression: "attribute_exists(game_id)", // TTL deleted it since the read: don't make a new item
-				ExpressionAttributeValues: { ":expireAt": { N: dbClient.expireTime() } }
-			});
-		} catch (err) {
-			if (err.name != "ConditionalCheckFailedException") { throw err; }
-		}
+		await updateIfExists(game, "SET expireAt = :expireAt", { ":expireAt": { N: dbClient.expireTime() } });
 	}
 }
 
@@ -162,27 +151,25 @@ async function anonymizeFriendGames(userData) {
 		if (removed.status == 500) { throw new Error(removed.message); } // A 404 is fine: TTL took the game
 		const nameField = game.white_player_id.S == userId ? "white_name" : "black_name";
 		if (!game[nameField]) { continue; }
-		try {
-			await dbClient.connection.updateItem({
-				TableName: dbClient.CHESS_TABLE,
-				Key: { game_id: game.game_id },
-				UpdateExpression: `SET ${nameField} = :name`,
-				ConditionExpression: "attribute_exists(game_id)", // TTL deleted it since the read: don't make a new item
-				ExpressionAttributeValues: { ":name": { S: DELETED_NAME } }
-			});
-		} catch (err) {
-			if (err.name != "ConditionalCheckFailedException") { throw err; }
-		}
+		await updateIfExists(game, `SET ${nameField} = :name`, { ":name": { S: DELETED_NAME } });
 	}
 }
 
 /**
- * @description Whether a game is against the AI
- * @param  {[object]} game [a game item]
- * @return {[boolean]} ai
+ * @description Updates a game only while it's still there: TTL may have deleted it since the read, and an update would make a new item
+ * @param  {[object]} game [a game item, its game_id is the key]
+ * @param  {[string]} UpdateExpression [the update]
+ * @param  {[object]} ExpressionAttributeValues [its values]
+ * @throws any error but the item being gone
  */
-function isAiGame(game) {
-	return game.white_player_id.S == "CHESS_AI" || game.black_player_id.S == "CHESS_AI";
+async function updateIfExists(game, UpdateExpression, ExpressionAttributeValues) {
+	await dbClient.conditional("updateItem", {
+		TableName: dbClient.CHESS_TABLE,
+		Key: { game_id: game.game_id },
+		UpdateExpression,
+		ConditionExpression: "attribute_exists(game_id)",
+		ExpressionAttributeValues
+	});
 }
 
 /* ---------------------------------------------------------------- */
@@ -194,19 +181,19 @@ function isAiGame(game) {
  * @param  {[string]} listName ["open_games", "requested_games" or "closed_games"]
  * @param  {[number]} newest [stop once this many games are found, reading from the newest: older ids aren't checked. Left out = the whole list]
  * @return {[array]} games [the found games in list order (newest last): game_id, player ids, names, state, result, level & start settings]
- * @throws when the games can't all be read (batchReadGames), a missed game would look expired
+ * @throws when the games can't all be read (db.client.js readListGames), a missed game would look expired
  */
 async function pruneGameList(userData, listName, newest = Infinity) {
 	const gameIds = [...new Set(JSON.parse(userData[listName].S))]; // A batch get fails on duplicate keys
 	if (gameIds.length == 0) { return []; }
 
 	const userId = userData.user_id.S;
-	const pageSize = Math.min(newest, BATCH_GET_KEYS);
+	const pageSize = Math.min(newest, dbClient.BATCH_GET_KEYS);
 	const foundGames = new Map();
 	let unread = gameIds.length;
 	while (unread > 0 && foundGames.size < newest) {
 		const page = gameIds.slice(Math.max(0, unread - pageSize), unread);
-		for (const game of await batchReadGames(page, listName)) {
+		for (const game of await dbClient.readListGames(page, listName)) {
 			if (isTheirGame(game, userId)) { foundGames.set(game.game_id.S, game); }
 		}
 		unread -= page.length;
@@ -232,11 +219,11 @@ async function pruneGameList(userData, listName, newest = Infinity) {
 		}
 	}
 
-	// Not updateOrConflict: a failed save is only logged, the list is pruned again next load
+	// A failed save is only logged, the list is pruned again next load
 	try {
-		await dbClient.connection.updateItem(params);
+		await dbClient.conditional("updateItem", params);
 	} catch (err) {
-		if (err.name != "ConditionalCheckFailedException") { console.log(`Game list save failed (${listName}): ${err.message}`); }
+		console.log(`Game list save failed (${listName}): ${err.message}`);
 	}
 
 	userData[listName].S = prunedGames;
@@ -253,49 +240,10 @@ function isTheirGame(game, userId) {
 	return game.white_player_id?.S == userId || game.black_player_id?.S == userId;
 }
 
-/**
- * @description Reads up to 100 games in one batch get. Keys DynamoDB didn't read (UnprocessedKeys, when it's throttled) are asked for again
- * with backoff, so a game is never missed: a game left out would let a check that it's open pass (Delete my data, one friend game at a time)
- * @param  {[array]} gameIds [game ids, no duplicates]
- * @param  {[string]} listName [the list they're from, for the error]
- * @return {[array]} games [the games that exist, in any order]
- * @throws when some keys are still unread after BATCH_READ_TRIES, or the batch get fails (the route answers 500, the chess server 503)
- */
-async function batchReadGames(gameIds, listName) {
-	let keys = gameIds.map((gameId) => ({ game_id: { S: gameId } }));
-	let games = [];
-	for (let i = 0; i < dbClient.BATCH_READ_TRIES; i++) {
-		if (i > 0) { await new Promise((resolve) => setTimeout(resolve, dbClient.BATCH_READ_DELAY * 2 ** (i - 1))); }
-		const params = {
-			RequestItems: {
-				[dbClient.CHESS_TABLE]: {
-					Keys: keys,
-					// The game exists, who's in it, whether it's an AI game, how it started, how it ended, its opening, when the next move is due
-					// (Your games, Finished games & invites), whether it's a Chess Cards game (Home opens it as one) and a timed game's clocks & board
-					// (whose clock is running, so closeOverdueGames sees a flagged game) and a matched online game's abort_at (so it sees an aborted one),
-					// and each open game's board and piece facing, Home draws it
-					ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, inviter_id, opening, move_deadline, #mode, game_board, w_knight, b_knight, w_piece, b_piece, white_ms, black_ms, turn_started_at, abort_at",
-					// "mode" is a DynamoDB reserved word, like "state"
-					ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#mode": "mode" }
-				}
-			}
-		};
-
-		const response = await dbClient.connection.batchGetItem(params);
-		games = games.concat(response.Responses?.[dbClient.CHESS_TABLE] || []);
-		keys = response.UnprocessedKeys?.[dbClient.CHESS_TABLE]?.Keys || [];
-		if (keys.length == 0) { return games; }
-	}
-
-	console.log(`Game list check throttled (${listName}): ${keys.length} games unread after ${dbClient.BATCH_READ_TRIES} tries`);
-	throw new Error(`Game list check throttled (${listName})`);
-}
-
 module.exports = {
 	pruneOpenGames,
 	pruneClosedGames,
 	pruneInvites,
 	expireFinishedAiGames,
-	anonymizeFriendGames,
-	batchReadGames
+	anonymizeFriendGames
 };

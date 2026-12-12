@@ -1,8 +1,8 @@
-// THE PROFILE PAGE'S WORDS FOR THE RECORD, THE RATING & A GAME'S RESULT (client/src/js/pages/profile/text.js)
+// THE PROFILE PAGE'S WORDS FOR THE RECORD (AND ITS LINE), THE RATING & A GAME'S RESULT (client/src/js/pages/profile/text.js)
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { recordScore, recordCounts, ratingCaption, ratingTrend, trendLine, resultMark, formLabel } = require("../../src/js/pages/profile/text.js");
+const { recordLine, resultWord, recordScore, recordCounts, ratingCaption, ratingTrend, trendLine, resultMark, formLabel } = require("../../src/js/pages/profile/text.js");
 
 const points = (ratings) => ratings.map((rating, at) => ({ at, rating }));
 const rising = points([1500, 1490, 1480, 1470, 1460, 1450, 1460, 1470, 1480, 1490, 1500, 1506]);
@@ -53,4 +53,23 @@ test("the form strip is read out as counts", () => {
 	const games = [{ winner: "w", player_color: "w" }, { winner: "w", player_color: "b" }, { winner: "draw", player_color: "w", reason: "abort" }];
 	assert.equal(formLabel(games), "Last 3 games: 1 won, 0 drawn, 1 lost");
 	assert.equal(formLabel([games[0]]), "Last 1 game: 1 won, 0 drawn, 0 lost");
+});
+
+/* ---------------------------------------------------------------- */
+// the record line & the result word
+/* ---------------------------------------------------------------- */
+
+test("the record line", () => {
+	assert.equal(recordLine({ wins: 3, losses: 1, draws: 2 }), "3 W // 1 L // 2 D");
+	assert.equal(recordLine(undefined), "0 W // 0 L // 0 D");
+});
+
+test("the result is from the profile owner's side", () => {
+	assert.equal(resultWord({ winner: "w", player_color: "w" }), "Won");
+	assert.equal(resultWord({ winner: "w", player_color: "b" }), "Lost");
+	assert.equal(resultWord({ winner: "draw", player_color: "b" }), "Draw");
+});
+
+test("an aborted game reads Aborted, not Draw", () => {
+	assert.equal(resultWord({ winner: "draw", reason: "abort", player_color: "b" }), "Aborted");
 });

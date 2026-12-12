@@ -1,10 +1,11 @@
 // The Chess Cards picks of 3D input: the promotion card, the table card or any card under a pointer event, a tap on a
 // promotion card, a pile opened or closed, the promotion cards' dead zone and the baize point under a tap
-import { view, pointer, raycaster } from "../index.js";
+import { view } from "../three.mount.js";
+import { monitorIdle } from "../three.idle.js";
+import { aimAt } from "./pointer.ray.js";
 import { Matrix4, Plane, Ray, Vector3 } from "three";
-import { isTap } from "../monitor/monitor.js";
+import { isTap } from "./tap.js";
 import { CARD_ORDER, CARD_SIZE, CARD_Y, cardSpots } from "../cardLayout.js";
-import { monitorIdle } from "./pointer.monitor.js";
 
 /**
  * @description The dead zone round the dealt promotion cards, in card widths past each card's edge: a tap there is
@@ -28,10 +29,7 @@ const roomPoint = new Vector3();
 // monitor is on the desk
 export function cardAt(e) {
 	if (!view.cards || !view.cards.dealt() || !monitorIdle()) { return null; }
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
-	return view.cards.hit(raycaster);
+	return view.cards.hit(aimAt(e.clientX, e.clientY));
 }
 
 // The Chess Cards table under a pointer event (cardTable/index.js hit): one of the player's hand cards, a board effects pile,
@@ -39,10 +37,7 @@ export function cardAt(e) {
 // the desk. Not a pile while a card duel is on: the piles don't open then
 export function tableAt(e) {
 	if (!view.table || !monitorIdle()) { return null; }
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
-	const hit = view.table.hit(raycaster);
+	const hit = view.table.hit(aimAt(e.clientX, e.clientY));
 	return hit && hit.kind === "pile" && view.tableArgs && view.tableArgs[0].duel ? null : hit;
 }
 
@@ -50,10 +45,7 @@ export function tableAt(e) {
 // Guy's hand, the piles and hands during a duel, his duel cards), both decks, and while the menu is open (tableOn)
 export function tableCovers(e) {
 	if (!view.table) { return false; }
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
-	return view.table.covers(raycaster);
+	return view.table.covers(aimAt(e.clientX, e.clientY));
 }
 
 // A tap (a click or a lifted finger) on a card picks it. Stops the event when stop is true (a click: the board must not
@@ -90,9 +82,7 @@ export function inPromotionDeadZone(point, zone = PROMOTION_DEAD_ZONE) {
 
 // The point on the baize under a pointer event, in the room's own units: the cards turn with it. null off the plane
 export function baizePoint(e) {
-	const rect = view.renderer.domElement.getBoundingClientRect();
-	pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-	raycaster.setFromCamera(pointer, view.camera);
+	const raycaster = aimAt(e.clientX, e.clientY);
 	roomInverse.copy(view.room.matrixWorld).invert();
 	return roomRay.copy(raycaster.ray).applyMatrix4(roomInverse).intersectPlane(CARD_PLANE, roomPoint);
 }

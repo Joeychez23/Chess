@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText, reportNote } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
 const { t, tn, tm, lang } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
@@ -243,13 +243,14 @@ function showUnread() {
 	chatUnread.textContent = count ? `${count}` : ""; // A PILL (css/style.css)
 	optChatUnread.textContent = count ? ` ${count}` : "";
 	const newest = count ? chat.messages.filter((message) => message.color !== chat.myColor).at(-1) : null;
+	const unreadLabel = count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : ""; // THE STRIP, THE TAB'S & THE MENU ITEM'S NAME, THE PEEK
 	chatStrip.hidden = !newest;
-	chatStripCount.textContent = count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : "";
+	chatStripCount.textContent = unreadLabel;
 	chatStripName.textContent = newest ? chat.opponentName : "";
 	chatStripText.textContent = newest ? messageText(newest.text, t) : "";
-	chatTab.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
-	optChat.setAttribute("aria-label", count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : t("Chat"));
-	peekSheet().setUnread(count ? tn("Chat, {count} unread", "Chat, {count} unread", count) : "");
+	chatTab.setAttribute("aria-label", unreadLabel || t("Chat"));
+	optChat.setAttribute("aria-label", unreadLabel || t("Chat"));
+	peekSheet().setUnread(unreadLabel);
 	syncMenuItem();
 }
 
@@ -373,7 +374,7 @@ async function handleReportSubmit(e) {
 		body: JSON.stringify(body),
 	});
 	if (chat !== current) { return; }
-	refusal = response?.status == 200 ? (body.block && !/^Reported\. /.test(response.message || "") ? t("Report sent. You blocked {name}", { name: current.opponentName }) : response.message && /^Reported\. /.test(response.message) ? tm(response.message) : t("Report sent")) : (response?.message ? tm(response.message) : t("The report wasn't sent"));
+	refusal = reportNote(response, body.block, current.opponentName, { t, tm });
 	if (response?.status == 200 && body.block) { return loadChat(); } // THEIRS NOW READS OFF
 	render();
 }

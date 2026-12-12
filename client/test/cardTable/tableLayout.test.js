@@ -19,8 +19,8 @@ const passive = (owner, id) => ({ id, owner, card: { id, key: "spite" } });
 test("the places: the player's as ruled, Card Guy's active spot & its column clear of the taken pieces & the lamp's foot", () => {
 	assert.deepEqual([PILES.mine.x, PILES.mine.z], [-24.5, 9.5]);
 	assert.deepEqual([PILES.mineSpot.x, PILES.mineSpot.z], [-29.4, 9.5]);
-	assert.deepEqual([DISCARD.mine.x, DISCARD.mine.z], [34, 9.5]); // MOVED OFF THE TAKEN PIECES (TASK 20e D2, cardDrop.test.js)
-	assert.deepEqual([PILES.his.x, PILES.his.z, DISCARD.his.x, DISCARD.his.z], [-24.5, -22, 34, -9.86]); // HIS PASSIVE PILE: BEYOND THE TAKEN PIECES (FIX ROUND 1 OF TASK 20e D, I3)
+	assert.deepEqual([DISCARD.mine.x, DISCARD.mine.z], [34, 9.5]); // MOVED OFF THE TAKEN PIECES (cardDrop.test.js)
+	assert.deepEqual([PILES.his.x, PILES.his.z, DISCARD.his.x, DISCARD.his.z], [-24.5, -22, 34, -9.86]); // HIS PASSIVE PILE: BEYOND THE TAKEN PIECES
 	assert.equal(PILES.hisSpot.z, -9.86);
 	assert.ok(PILES.hisSpot.x + CARD_SIZE.w / 2 < PILE_AREA.x0); // LEFT OF THE TAKEN PIECES
 	for (let n = 1; n <= 7; n++) {
@@ -80,9 +80,9 @@ test("the discard list: opened, its 6 cards lie newest first, 2 across & 3 down 
 	const piled = [P("b", { down: true }), P("w", move("m6")), P("b", { id: "a5", key: "x" }), P("w", move("m4")), P("b", move("m3", "r")), P("w", move("m2"))];
 	const v = { ...view({ pile: { n: 3, top: move("m6") } }, { pile: { n: 3, top: { down: true } } }), piled };
 	const open = tableSpots(v, { ...Y, open: "discard" }), shut = tableSpots(v, Y), log = piled.map((e, i) => open.get(`log:${i}`));
-	assert.deepEqual(log.map(at), [[39.2, -6.3], [43.8, -6.3], [39.2, 0], [43.8, 0], [39.2, 6.3], [43.8, 6.3]]); // 0.6 RIGHT OF THE FIRST BUILD (FIX ROUND 1, M2)
+	assert.deepEqual(log.map(at), [[39.2, -6.3], [43.8, -6.3], [39.2, 0], [43.8, 0], [39.2, 6.3], [43.8, 6.3]]); // 0.6 RIGHT OF THE FIRST BUILD
 	assert.deepEqual(log.map((s) => s.color), ["b", "w", "b", "w", "b", "w"]);
-	assert.deepEqual([log[0].faceDown, log[0].card, log[1].faceDown, log[1].card, log[2].card], [false, null, false, move("m6"), { id: "a5", key: "x" }]); // A HIDDEN ONE (card null) LIES FACE UP, ITS FACE PAINTED AS ITS BACK WITH ITS OWNER'S BAR (cardTable.hand.js paint, FIX ROUND 1, I1)
+	assert.deepEqual([log[0].faceDown, log[0].card, log[1].faceDown, log[1].card, log[2].card], [false, null, false, move("m6"), { id: "a5", key: "x" }]); // A HIDDEN ONE (card null) LIES FACE UP, ITS FACE PAINTED AS ITS BACK WITH ITS OWNER'S BAR (cardTable.hand.js paint)
 	assert.ok(log.every((s) => s.log && !s.pile && !s.hand && !s.discard && s.from === null));
 	assert.deepEqual([...shut.entries()], [...tableSpots({ ...v, piled: undefined }, Y).entries()]); // SHUT: THE TABLE AS BEFORE THE LIST
 	assert.deepEqual(open.get("w:m6"), shut.get("w:m6")); // THE PILES STAY AS THEY ARE
@@ -179,7 +179,7 @@ test("deskPoint: where the pointer's ray meets the desk, not where the dragged c
 	const desk = deskPoint(origin, dir, -0.76), float = deskPoint(origin, dir, 0.49);
 	assert.ok(Math.abs(desk.x - 32.5) < 1e-9 && Math.abs(desk.z - 9.5) < 1e-9);
 	assert.deepEqual(placeAt(desk.x, desk.z), { side: "mine", place: "discard" });
-	assert.equal(placeAt(float.x, float.z), null); // THE CARD FLOATS 1.25 HIGHER, SO NEARER THE CAMERA: MEASURED THERE THE DROP WAS REFUSED (REVIEW I2)
+	assert.equal(placeAt(float.x, float.z), null); // THE CARD FLOATS 1.25 HIGHER, SO NEARER THE CAMERA: MEASURED THERE THE DROP WAS REFUSED
 	assert.equal(deskPoint(origin, { x: 1, y: 0, z: 0 }, -0.76), null); // ALONG THE DESK
 	assert.equal(deskPoint(origin, { x: 0, y: 1, z: 0 }, -0.76), null); // UP, AWAY FROM IT
 });

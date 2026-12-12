@@ -1,9 +1,11 @@
-// Owns the Friends page's invites: the Challenge form & challenge link, the invites in Waiting on you, decline & cancel
-const { initMultiplayerGame, createChallenge, declineInvite } = require("../../gameplay/validate/index.js");
-const { colorText } = require("../utils/index.js");
+// Owns the Friends page's invites: the Challenge form & challenge link, the invites in Waiting on you, accept, decline & cancel
+const { initMultiplayerGame, createChallenge, declineInvite, acceptInvite } = require("../../gameplay/validate/index.js");
+const { colorText, startLoading, goToPage, stopLoading } = require("../utils/index.js");
 const { t, tm } = require("../../i18n/index.js");
 const { readTimeSelect } = require("../utils/timeSelect.js"); // The clock select, shared with Home's Play online
-import { clearPlayerSearch, multiEmailInput, validateUsername, FRIEND_GAME_ID, multiNote, multiEmailBtn, FRIEND_NAME, CHESS_URL, PLAYER_ID, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshFriends, createChallengeBtn, challengeLinkInput, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, inviteList, inviteCount, inviteNote, confirmAccept, handleAccept } from "./index.js";
+const { isUsername } = require("../utils/username.js");
+import { multiEmailInput, multiNote, multiEmailBtn, CHESS_URL, state, friendColorSelect, friendFenInput, friendTakebacksSelect, friendSpectatorsSelect, friendDaysSelect, friendTimeSelect, refreshFriends, syncWaiting, createChallengeBtn, challengeLinkInput, sentInviteText, challengeLinkField, cancelInviteBtn, sentInvite, inviteList, inviteCount, inviteNote } from "./page.js";
+import { clearPlayerSearch } from "./search.js";
 
 let SENT_INVITE_ID = null; // THE PLAYER'S SENT INVITE (ONE AT A TIME)
 let confirmInvite = false; // INVITE NEEDS A SECOND PRESS WHILE A FRIEND GAME IS OPEN, IT FORFEITS THAT ONE
@@ -18,17 +20,17 @@ export async function handleMultiSubmit(e) {
 	e.stopPropagation();
 	clearPlayerSearch();
 	const opponent = multiEmailInput.value.trim();
-	if (!validateUsername(opponent)) { return multiNote.innerText = t("Enter a username"); }
-	if (FRIEND_GAME_ID && !confirmInvite) { // FIRST PRESS
+	if (!isUsername(opponent)) { return multiNote.innerText = t("Enter a username"); }
+	if (state.friendGameId && !confirmInvite) { // FIRST PRESS
 		confirmInvite = true;
 		multiEmailBtn.innerText = t("Forfeit & invite");
-		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to send the invite.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to send the invite.", { name: state.friendName });
 	}
 	multiNote.innerText = "";
 	multiEmailBtn.disabled = true; // ONE INVITE PER PRESS
 	const limits = friendLimits();
 	try {
-		const response = await initMultiplayerGame(CHESS_URL, PLAYER_ID, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
+		const response = await initMultiplayerGame(CHESS_URL, state.playerId, opponent, confirmInvite, friendColorSelect.value, friendFenInput.value, limits.takebacks, limits.daysPerMove, spectatorsSetting(friendSpectatorsSelect), limits.timeControl);
 		if (response?.status == 200) {
 			multiEmailInput.value = "";
 			friendFenInput.value = "";
@@ -52,10 +54,10 @@ export async function handleMultiSubmit(e) {
 export async function handleCreateChallenge(e) {
 	e.preventDefault();
 	e.stopPropagation();
-	if (FRIEND_GAME_ID && !confirmChallenge) { // FIRST PRESS
+	if (state.friendGameId && !confirmChallenge) { // FIRST PRESS
 		confirmChallenge = true;
 		createChallengeBtn.innerText = t("Forfeit & create link");
-		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to create the link.", { name: FRIEND_NAME });
+		return multiNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to create the link.", { name: state.friendName });
 	}
 	multiNote.innerText = "";
 	createChallengeBtn.disabled = true; // ONE LINK PER PRESS
@@ -179,7 +181,7 @@ function listInvites(invites) {
 		listElement.querySelector(".inviteName").innerText = invites[i].name ? t("{name} invited you", { name: invites[i].name }) : t("A friend invited you"); // innerText, THE NAME IS NEVER READ AS HTML
 		listElement.querySelector(".inviteParams").innerText = colorText(invites[i].player_color, invites[i].start_params); // THE START SETTINGS THEY PICKED
 		const [acceptBtn, declineBtn] = listElement.querySelectorAll("button");
-		acceptBtn.innerText = confirmAccept == invites[i].game_id ? t("Forfeit & accept") : t("Accept"); // STILL WARNING AFTER A REDRAW
+		acceptBtn.innerText = state.confirmAccept == invites[i].game_id ? t("Forfeit & accept") : t("Accept"); // STILL WARNING AFTER A REDRAW
 		declineBtn.innerText = t("Decline");
 		acceptBtn.addEventListener("click", (e) => handleAccept(e, invites[i].game_id, acceptBtn));
 		declineBtn.addEventListener("click", (e) => handleDecline(e, invites[i].game_id, declineBtn));
@@ -190,13 +192,40 @@ function listInvites(invites) {
 }
 
 /**
+ * @description Starts an invited game & opens it. While a friend game is open the first press says it'll be forfeited
+ */
+async function handleAccept(e, gameId, acceptBtn) {
+	e.preventDefault();
+	e.stopPropagation();
+	if (state.friendGameId && state.confirmAccept != gameId) { // FIRST PRESS
+		inviteList.querySelectorAll(".btnCream").forEach((button) => button.innerText = t("Accept")); // ONE WARNING AT A TIME
+		state.confirmAccept = gameId;
+		acceptBtn.innerText = t("Forfeit & accept");
+		return inviteNote.innerText = t("This forfeits your game vs {name}, so they win. Press again to accept.", { name: state.friendName });
+	}
+	startLoading(acceptBtn); // "LOADING" & THE FILL, ONE GAME PER PRESS
+	inviteNote.innerText = "";
+	const response = await acceptInvite(CHESS_URL, gameId, state.confirmAccept == gameId);
+	if (response?.status == 200) { return goToPage(`/play/${encodeURIComponent(gameId)}`); } // ONCE THE IMAGES ARE IN
+	stopLoading();
+	await refreshFriends(); // THE INVITE OR THE OPEN GAME CHANGED SINCE
+	if (response?.status == 409 && response.game_id) { inviteNote.innerText = t("You already have a friend game open"); }
+	else if (response?.message == "They're in another game now") { // THE SERVER'S ENGLISH, AS IT CAME
+		inviteNote.innerText = t("They're in another game now, so the invite was removed");
+	}
+	else if (response?.message == "Invite not found") { inviteNote.innerText = t("That invite was cancelled"); }
+	else { inviteNote.innerText = t("Couldn't accept. Try again"); }
+	syncWaiting(); // THE REDRAW MAY HAVE DROPPED THE INVITE, WAITING ON YOU STAYS UP FOR ITS NOTE
+}
+
+/**
  * @description Declines an invite, the inviter's page drops it too
  */
 async function handleDecline(e, gameId, declineBtn) {
 	e.preventDefault();
 	e.stopPropagation();
 	declineBtn.disabled = true;
-	if (!confirmAccept) { inviteNote.innerText = ""; } // AN OLD ERROR GOES WITH THE NEXT PRESS; A FORFEIT WARNING GOES WITH ITS INVITE (drawFriends)
+	if (!state.confirmAccept) { inviteNote.innerText = ""; } // AN OLD ERROR GOES WITH THE NEXT PRESS; A FORFEIT WARNING GOES WITH ITS INVITE (drawFriends)
 	const response = await declineInvite(CHESS_URL, gameId);
 	if (response?.status != 200) { console.log(response); }
 	await refreshFriends();

@@ -6,7 +6,7 @@ const { CARD_SIZE, DECK } = require("../../src/js/gameplay/three/cardLayout.js")
 const S = require("../../src/js/gameplay/cards/select.js");
 const { fromFen } = require("../../../cards-engine/board.js");
 
-// THE START POSITION: WHITE'S g1 KNIGHT IS w15, b1 IS w10 (AS server/test/cards/cards-clientSelect.test.js)
+// THE START POSITION: WHITE'S g1 KNIGHT IS w15, b1 IS w10 (AS cards-clientSelect.test.js)
 const view = (w = {}) => ({
 	you: "w", board: fromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), effects: [{ id: "p1", owner: "w", card: { id: "p1", key: "spite" } }],
 	players: {
@@ -137,6 +137,6 @@ test("pileDrops: the keys' & a tap's drop buttons, only for the player's own ope
 	assert.deepEqual(S.pileDrops(LEGAL.filter((a) => a.type !== "drop"), v, "mine"), []);
 	const drops = S.pileDrops(legal, v, "mine"), pick = { card: null, actions: drops, picks: [] };
 	assert.deepEqual(S.promptPlays(S.options(pick, v.board).ready, { mouse: false }), drops); // A BUTTON, NO SQUARE TO PICK
-	assert.equal(S.promptFocus(drops), 1); // CANCEL HAS THE KEYS' FOCUS: ENTER ALONE NEVER DROPS A CARD (AS A DISCARD, N2)
+	assert.equal(S.promptFocus(drops), 1); // CANCEL HAS THE KEYS' FOCUS: ENTER ALONE NEVER DROPS A CARD (AS A DISCARD)
 	assert.equal(S.label(drops[0], v, { spite: { name: "Spite" } }), "Discard your Spite from the table");
 });

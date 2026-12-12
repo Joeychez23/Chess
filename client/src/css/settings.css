@@ -2,10 +2,74 @@
  *  settings.css  --  chess frontend
  *	Settings Page (/settings)
  *	Groups that fold (details) beside "Your table", a sticky preview of what the settings do (1024px & up), or a small board
- *	beside the title on smaller screens. Loaded after home.css: .page, .title & .lead stay, its box & field rules are reset here.
- *	Colors are nav.css's variables (they follow the theme), only the theme tiles' swatches hold their own
+ *	beside the title on smaller screens. Loaded after home.css: .page, .title & .lead stay, its field rules are reset here.
+ *	Colors are nav.css's variables (they follow the theme). The blocked list's & the notification table's base rules open the file
  *
  */
+
+/* ---------------------------------------------------------------- */
+/* Blocked Players, from home.css (as the notifications below): unscoped, so the .settingsPage rules further down still win by weight */
+/* ---------------------------------------------------------------- */
+
+.blockedList {
+	display: flex;
+	flex-direction: column;
+	list-style: none;
+}
+
+.blockedList li + li {
+	border-top: 1px solid var(--rule, var(--line));
+}
+
+.blockedList li { /* THE NAME, THEN UNBLOCK AT THE RIGHT */
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 48px;
+	overflow-wrap: anywhere;
+}
+
+.blockedList .btn {
+	margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- */
+/* Notifications (Settings) */
+/* ---------------------------------------------------------------- */
+
+.notifyTable { /* A ROW PER EVENT, A CHECKBOX PER CHANNEL */
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.notifyTable th,
+.notifyTable td {
+	padding: 8px 0;
+	text-align: left;
+	font-weight: inherit;
+}
+
+.notifyTable thead th {
+	font-size: 13.5px;
+	font-weight: 600;
+}
+
+.notifyTable td,
+.notifyTable thead th + th {
+	width: 25%;
+	text-align: center;
+}
+
+.notifyTable tbody tr {
+	border-top: 1px solid var(--line);
+}
+
+.notifyTable input[type=checkbox] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--gold);
+	cursor: pointer;
+}
 
 /* ---------------------------------------------------------------- */
 /* Layout */
@@ -307,12 +371,6 @@
 	background-color: var(--tile-cream);
 }
 
-/* EACH TILE SHOWS ITS OWN THEME WHATEVER THE SITE'S THEME IS, SO THESE CAN'T BE THE SITE'S VARIABLES: baize-2, walnut & maple FROM nav.css & themes.css */
-.settingsPage .themeTile[data-theme-id="classic"] { --tile-green: #143f2f; --tile-wood: #23160e; --tile-cream: #ecd9b4; }
-.settingsPage .themeTile[data-theme-id="olympus"] { --tile-green: #173a30; --tile-wood: #1c140c; --tile-cream: #ece7dc; }
-.settingsPage .themeTile[data-theme-id="armory"] { --tile-green: #1f2226; --tile-wood: #0d0e10; --tile-cream: #ddd6c8; }
-.settingsPage .themeTile[data-theme-id="club"] { --tile-green: #3d120d; --tile-wood: #1c0705; --tile-cream: #ecd2a8; }
-
 @media (hover: hover) {
 	.settingsPage .seg label:not(:has(input:checked)):hover,
 	.settingsPage .themeTile:not(:has(input:checked)):hover {
@@ -455,7 +513,7 @@
 }
 
 .settingsPage .blockedList li + li {
-	border-top-color: var(--line); /* home.css'S WAS FOR A MAPLE BOX */
+	border-top-color: var(--line); /* THE BASE RULE'S --rule WAS FOR A MAPLE BOX */
 }
 
 /* ---------------------------------------------------------------- */

@@ -14,19 +14,24 @@ const NO_ORIGIN_CHECK = new Set(["/notify/unsubscribe"]); // A MAIL PROVIDER'S O
 
 /**
  * @description A request our own page sent: its Origin is the game's, & Sec-Fetch-Site (when the browser sends it) is same-origin.
- * Another site's link, redirect or form gets false (#297)
+ * Another site's link, redirect or form gets false (#297). A socket's handshake (socket.js) may leave Origin out: a same-origin polling
+ * GET has none, its Sec-Fetch-Site (when sent) says same-origin
+ * @param  {[string]} origin [the Origin header, undefined when not sent]
+ * @param  {[string]} site [the Sec-Fetch-Site header, undefined when not sent]
+ * @param  {[object]} options [{ originRequired (false = a missing Origin passes on Sec-Fetch-Site alone) }]
+ * @return {[boolean]} ours
  */
-function fromOurPage(req) {
-	const site = req.get("Sec-Fetch-Site");
-	return req.get("Origin") === new URL(config.clientUrl).origin && (!site || site === "same-origin");
+function fromOurPage(origin, site, { originRequired = true } = {}) {
+	if (origin ? origin !== new URL(config.clientUrl).origin : originRequired) { return false; }
+	return !site || site === "same-origin";
 }
 
 /**
  * @description Refuses a write that didn't come from our own page (403). Reads pass: they change nothing & another site can't see the answer
  */
 function requireOurPage(req, res, next) {
-	if (SAFE_METHODS.has(req.method) || NO_ORIGIN_CHECK.has(req.path) || fromOurPage(req)) { return next(); }
+	if (SAFE_METHODS.has(req.method) || NO_ORIGIN_CHECK.has(req.path) || fromOurPage(req.get("Origin"), req.get("Sec-Fetch-Site"))) { return next(); }
 	return res.status(403).json({ status: 403, message: "Forbidden" });
 }
 
-module.exports = { requireOurPage };
+module.exports = { requireOurPage, fromOurPage };

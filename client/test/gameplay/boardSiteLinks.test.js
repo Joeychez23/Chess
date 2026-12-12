@@ -9,16 +9,16 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
 const { registerHooks } = require("node:module");
 
-const SOURCE = path.join(__dirname, "../../src/js/gameplay/index.js");
+const SOURCE = path.join(SRC, "js/gameplay/index.js");
 const S = globalThis.__siteLinks = { game: {}, handleLeave() { }, handleExit() { }, boardBar: require("../../src/js/gameplay/menu/boardBar.js") }; // boardBar.js IS PURE: THE REAL RULES
 
 // Names each import must export (from the source), & the few stubs that must return something
 const names = {};
-for (const [, list, from] of fs.readFileSync(SOURCE, "utf8").matchAll(/const \{([^}]*)\} = require\("([^"]+)"\);/g)) {
+for (const [, list, from] of readSrc("js/gameplay/index.js").matchAll(/const \{([^}]*)\} = require\("([^"]+)"\);/g)) {
 	names[from] = list.split(",").map((name) => name.trim()).filter(Boolean);
 }
 const OVERRIDES = {
@@ -93,7 +93,6 @@ global.document = {
 	body: { classList: { add: (name) => bodyClasses.add(name), remove: (name) => bodyClasses.delete(name), contains: (name) => bodyClasses.has(name) } },
 	documentElement: { classList: { add() { }, remove() { } } },
 };
-for (const id of Object.keys(byId)) { delete byId[id]; }
 for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
 	byId[id] = element("li", { id }); byId[id].parentElement = element("li");
 }
@@ -180,7 +179,7 @@ test("in 3D the bar holds only the menu button, so it stops being a landmark for
 });
 
 test("a page that opens on 3D says so until its board is up or it falls back to 2D, which lays the board out again under the bar", () => {
-	const source = fs.readFileSync(SOURCE, "utf8");
+	const source = readSrc("js/gameplay/index.js");
 	assert.match(source, /if \(view === VIEWS\.THREE_D\) \{ document\.body\.classList\.add\("wants3D"\); \}/);
 	const listener = source.slice(source.indexOf('document.addEventListener("boardview"'), source.indexOf("\n\t});", source.indexOf('document.addEventListener("boardview"')));
 	assert.match(listener, /const waited = document\.body\.classList\.contains\("wants3D"\);\s+document\.body\.classList\.remove\("wants3D"\);/);

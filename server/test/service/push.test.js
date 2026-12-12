@@ -9,6 +9,7 @@
 require("../helpers/env.js");
 const { test, describe, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
+const { useConfig } = require("../helpers/testKit.js");
 const config = require("../../config.js");
 const { pushAllowed, validSubscription, sendPush } = require("../../utils/notify/push.js");
 
@@ -56,17 +57,15 @@ describe("validSubscription", () => {
 });
 
 describe("sendPush", () => {
-	const saved = {};
 	const logs = [];
 	let realError;
+	useConfig(config, { pushEnabled: true, vapidPublicKey: "pub", vapidPrivateKey: "priv", vapidSubject: "mailto:a@b.test" });
 	beforeEach(() => {
-		for (const k of ["pushEnabled", "vapidPublicKey", "vapidPrivateKey", "vapidSubject"]) { saved[k] = config[k]; }
-		Object.assign(config, { pushEnabled: true, vapidPublicKey: "pub", vapidPrivateKey: "priv", vapidSubject: "mailto:a@b.test" });
 		logs.length = 0;
 		realError = console.error;
 		console.error = (...args) => { logs.push(args.join(" ")); };
 	});
-	afterEach(() => { Object.assign(config, saved); console.error = realError; });
+	afterEach(() => { console.error = realError; });
 
 	test("a delivered push answers sent", async () => {
 		assert.equal(await sendPush(SUB, PAYLOAD, async () => ({ statusCode: 201 })), "sent");

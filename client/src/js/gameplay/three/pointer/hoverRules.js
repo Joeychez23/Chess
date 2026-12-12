@@ -1,23 +1,9 @@
-// Owns the 3D board's tile picking & hover rules (Task 20e, segment C1). No three.js here: tileHover.js draws what these decide
+// Owns the 3D board's hover rules (Task 20e, segment C1; the tile under a point is squares.js tileAt). No three.js here: tileHover.js draws what these decide
 
 export const REST_MS = 150; // HOW LONG THE POINTER RESTS BEFORE THE PIECES COVERING IT FADE: A SWEEP ACROSS THE BOARD FADES NOTHING
 export const FADE_OPACITY = 0.25; // A PIECE THAT COVERS THE POINTER
 export const FADE_OUT_MS = 380; // IT TURNS SEE-THROUGH SLOWLY...
 export const FADE_IN_MS = 240; // ...& COMES BACK A LITTLE FASTER
-
-const FILES = "abcdefgh";
-const cell = (v, size) => Math.min(7, Math.max(0, Math.floor((v + size / 2) / (size / 8))));
-
-/**
- * @description The tile a point on the board's surface is in. The board is picked by tile, never through a piece's body
- * @param  {[number]} x [world x, the a-file at -size / 2]
- * @param  {[number]} z [world z, rank 8 at -size / 2]
- * @param  {[number]} size [the board's side, world units]
- * @return {[string]} ["e4"]
- */
-export function tileAt(x, z, size) {
-	return FILES[cell(x, size)] + (8 - cell(z, size));
-}
 
 /**
  * @description Whether a tile is one the player can act on: only while they can act at all (their turn, the game going), a marked target of the piece or card in hand or a piece they can pick up

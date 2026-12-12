@@ -26,8 +26,6 @@ const REVIEW_LENGTH = 100000;
  * @return {[object]} response [{ status: 200, review (the saved one) } | 404 no game | 409 not closed | 400 a card game or "Invalid review"]
  */
 async function saveReviewGame(req, res) {
-	if (req.player) { return refuse(req, res, 403, "Not for a player"); }
-
 	const response = await retrieveGame(req.params.gameId, true);
 	// Game not found
 	if (!response.game_data) { return res.json(response); }

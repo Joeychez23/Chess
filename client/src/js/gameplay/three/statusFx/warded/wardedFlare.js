@@ -2,7 +2,7 @@
 // play("lose"): the glow breaking outward in gold shards & fading. Idle it is hidden & update returns at once. Under reduced motion no flare at all (T24-R3). In piece units (opts.root)
 import { Group, RingGeometry, SphereGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, PointsMaterial, Mesh, Points, AdditiveBlending, BackSide, DoubleSide } from "three";
 import { BLOOM_LAYER } from "../../constants.js";
-import { dotTexture, pointSize } from "./warded.js";
+import { dotTexture, pointSize, pieceBox, pieceTop, pieceHalf } from "../fxKit.js";
 
 export const FLARE_MS = 600; // HOW LONG ONE FLARE PLAYS
 export const SHARDS = 12; // ONE Points DRAW
@@ -81,8 +81,8 @@ export function make(pieceMesh, opts) {
 		if (start === null) { start = t; }
 		const p = ((t - start) * 1000) / FLARE_MS;
 		if (p >= 1) { stop(); return; }
-		const box = o.mesh.geometry && o.mesh.geometry.boundingBox;
-		const top = box ? box.max.y : 1, half = box ? (box.max.x - box.min.x) / 2 : 0.35, fade = o.mesh.userData.opacity ?? 1;
+		const box = pieceBox(o.mesh);
+		const top = pieceTop(box), half = pieceHalf(box), fade = o.mesh.userData.opacity ?? 1;
 		flareLook(kind, Math.max(0, p), look);
 		object.visible = true;
 		ringMesh.position.y = look.ringY * top;

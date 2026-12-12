@@ -6,33 +6,19 @@
  */
 
 require("../helpers/env.js");
-const { test, before, after, beforeEach } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { player, peek, poke, engineCalls, dataServiceWillWait } = testServer;
+const { engineCalls, dataServiceWillWait } = testServer;
+const routes = require("../helpers/routes.js"); // THE SERVER STARTED ONCE FOR THE FILE AND RESET BEFORE EACH TEST, ONE KNOWN DEAL, SIGNED IN AS me
+const { call, stored, store, version, act, load, expected, pick } = routes;
 const E = require("../../../cards-engine/index.js");
 const hand = require("../../../cards-engine/hand.js");
 const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
 const bot = require("../../utils/card-guy/index.js");
 
-let server, me;
-before(async () => { server = await testServer.start(); });
-after(() => server.close());
-beforeEach(() => { testServer.reset(); process.env.CARDS_TEST_SEED = "1"; me = player("me"); });
-const call = (method, path, options = {}) => testServer.call(method, path, options.as || options.guest || options.cookie ? options : { ...options, as: me }); // SIGNED IN AS me UNLESS TOLD: GUESTS CAN'T PLAY CHESS CARDS (#491), AS helpers/routes.js // ONE KNOWN DEAL, AS helpers/routes.js
-
-const stored = (gameId) => JSON.parse(peek("chess_db", gameId).cards_state.S);
-const store = (gameId, state) => poke("chess_db", gameId, { cards_state: { S: JSON.stringify(state) } });
-const version = (gameId) => peek("chess_db", gameId).cards_version.N;
-const start = (body = {}) => call("POST", "/api/chess/cards", { body: { start_color: "w", replace_current: true, ...body } }); // replace_current: A SIGNED IN PLAYER HAS ONE OPEN GAME, A TEST'S SECOND GAME FORFEITS ITS FIRST
-const act = (gameId, action) => call("POST", `/api/chess/cards/${gameId}/action`, { body: { action } });
-const load = (gameId) => call("GET", `/api/chess/cards/${gameId}`);
+const start = (body = {}) => routes.start({ replace_current: true, ...body }); // replace_current: A SIGNED IN PLAYER HAS ONE OPEN GAME, A TEST'S SECOND GAME FORFEITS ITS FIRST
 const turn = (gameId, options = {}) => call("POST", `/api/chess/cards/${gameId}/card-guy`, options);
-const body = (response) => ({ mode: response.mode, you: response.you, view: response.view, legal: response.legal, legal_hidden: response.legal_hidden, events: response.events, card_guy_due: response.card_guy_due, result: response.result });
-const expected = (state, color, events = []) => { // WHAT A RESPONSE MUST HOLD FOR color ON THIS STATE (THE STORED GAME STILL OPEN)
-	const cardGuy = color === "w" ? "b" : "w";
-	return { mode: "cards", you: color, view: E.playerView(state, color), legal: E.playerLegal(state, color), legal_hidden: state.enchant.some((e) => e.key.startsWith("fog-of-war") && e.owner === cardGuy), events: E.playerEvents(state, events, color), card_guy_due: E.legalActions(state, cardGuy).length > 0, result: state.result };
-};
 
 /**
  * @description A game where Card Guy (Black) owes its first action: the player made their first move
@@ -57,7 +43,7 @@ test("two concurrent /card-guy calls play one turn, and both get it", async () =
 	assert.deepEqual(b, a);
 	assert.ok(a.events.length > 0);
 	assert.equal(version(gameId), "2");
-	assert.deepEqual(body({ ...a, events: [] }), expected(stored(gameId), "b"));
+	assert.deepEqual(pick({ ...a, events: [] }), expected(stored(gameId), "b"));
 });
 
 test("a reload while Card Guy's turn is due, then /card-guy, plays it once; asking again changes nothing", async () => {
@@ -72,12 +58,12 @@ test("a reload while Card Guy's turn is due, then /card-guy, plays it once; aski
 	assert.ok(played.events.some((e) => e.player === "w"));
 	assert.equal(version(gameId), "2");
 	const after = stored(gameId);
-	assert.deepEqual(body({ ...played, events: [] }), expected(after, "b"));
+	assert.deepEqual(pick({ ...played, events: [] }), expected(after, "b"));
 
 	if (!played.card_guy_due) { // ONE CALL PLAYS ONE ACTION: card_guy_due SAYS WHETHER TO CALL AGAIN
 		const again = await turn(gameId);
 		assert.equal(again.http, 200);
-		assert.deepEqual(body(again), expected(after, "b"));
+		assert.deepEqual(pick(again), expected(after, "b"));
 		assert.equal(version(gameId), "2");
 	}
 });
@@ -89,7 +75,7 @@ test("/card-guy when it isn't Card Guy's turn, or the game is over, changes noth
 	try {
 		const idle = await turn(created.game_id);
 		assert.equal(idle.http, 200);
-		assert.deepEqual(body(idle), expected(before, "w"));
+		assert.deepEqual(pick(idle), expected(before, "w"));
 
 		const gameId = await cardGuyToMove(); // CARD GUY IS DUE, THEN THE PLAYER FORFEITS
 		const due = stored(gameId);
@@ -140,7 +126,7 @@ test("Card Guy owes a card duel pick: it's made", async () => {
 	assert.equal(version(created.game_id), "3");
 	const after = stored(created.game_id);
 	assert.ok(!E.legalActions(after, "b").some((a) => a.type === "duel" && a.pick !== undefined)); // ITS PICK IS IN
-	assert.deepEqual(body({ ...picked, events: [] }), expected(after, "w"));
+	assert.deepEqual(pick({ ...picked, events: [] }), expected(after, "w"));
 	assert.ok(!JSON.stringify(picked).includes(JSON.stringify(after.rng))); // AS EVERY CARD RESPONSE: NOTHING OF THE DICE
 });
 
@@ -181,7 +167,7 @@ test("when Card Guy has no action to take, or only refused ones, a legal action 
 		assert.equal(version(gameId), "3");
 		assert.notDeepEqual(stored(gameId), before);
 		assert.ok(played.events.some((e) => e.type === "move" && e.player === "b")); // A MOVE WHEN THERE IS ONE
-		assert.deepEqual(body({ ...played, events: [] }), expected(stored(gameId), "w"));
+		assert.deepEqual(pick({ ...played, events: [] }), expected(stored(gameId), "w"));
 	}
 });
 
@@ -197,7 +183,7 @@ test("the events of Card Guy's action reach the player redacted: its hidden disc
 
 	const played = await turn(gameId);
 	assert.equal(played.http, 200);
-	assert.deepEqual(body(played), expected(next.state, "w", next.events)); // legal & legal_hidden AS EVERY CARD RESPONSE
+	assert.deepEqual(pick(played), expected(next.state, "w", next.events)); // legal & legal_hidden AS EVERY CARD RESPONSE
 	assert.notDeepEqual(played.events, JSON.parse(JSON.stringify(next.events))); // THE RAW EVENTS NAME THE DISCARDED CARD
 	for (const id of gone) { assert.ok(!JSON.stringify(played).includes(`"${id}"`), id); }
 	assert.deepEqual(stored(gameId), JSON.parse(JSON.stringify(next.state)));
@@ -220,4 +206,10 @@ test("GET /card-guy is the bot's name and nothing else", async () => {
 	const { http, retry_after, ...answer } = await call("GET", "/api/chess/cards/card-guy");
 	assert.equal(http, 200);
 	assert.deepEqual(answer, { name: "Card Guy" }); // NO bio, avatar OR lines: THE BOT IS ONLY TEXT
+});
+
+test("GET /card-guy is its own route, not a game id", async () => {
+	const answer = await call("GET", "/api/chess/cards/card-guy");
+	assert.equal(answer.http, 200);
+	assert.equal(answer.name, "Card Guy");
 });

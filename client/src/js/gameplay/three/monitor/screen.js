@@ -13,18 +13,17 @@
  */
 
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace, NearestFilter, LinearMipmapLinearFilter } from "three";
-import { W, H, wall, station, footer, chrome, grip, win, box, drawPointer } from "./kit.js";
+import { W, H, wall, station, footer, chrome, grip, box, drawPointer } from "./kit.js";
 import { tabButtons } from "./controls.js";
 import { themeFor } from "./themes.js";
 import { drawFault, drawSplash, drawBoot } from "./boot.js";
 import { SCREEN } from "./screens/index.js";
+import { BLINK } from "./screens/session.js";
 import { t } from "../../../i18n/index.js";
 
 const UP = 2; // HOW MANY TIMES THE SCREEN'S GRID (kit.js) IS SCALED UP FOR THE TEXTURE
 const STATION = t("TERMINAL 03 - READING ROOM"); // THE TOP BAR
-const BLINK_MS = 500; // THE CURSOR: THIS LONG ON, THIS LONG OFF
 const PHASE_MS = 50; // A FAULT, THE MAKER'S SCREEN & THE BOOT LINES STEP THIS OFTEN
-const BOOT_WIN = { x: 93, y: 38, w: 252, h: 172 }; // THE FRAME THE BOOT LINES TYPE INTO, BEFORE THE DESKTOP COMES UP
 const GLOW = 0.2; // HOW MUCH OF THE BLURRED COPY IS MIXED OVER THE SHARP PICTURE
 const SCAN = 0.1; // HOW DARK A SCANLINE IS. EVERY OTHER TEXTURE ROW, SO THE PICTURE LOSES HALF OF IT
 const LIFT = 1 / (1 - SCAN / 2); // THE MATERIAL'S BRIGHTNESS WHILE THE SCANLINES SHOW: WHAT THEY TAKE AWAY, PUT BACK
@@ -90,10 +89,7 @@ function drawGrid(ctx, view, extra, T) {
 	if (!view) { return; }
 	if (view.phase === "fault") { drawFault(ctx, T, view.elapsed, extra.reduce); }
 	else if (view.phase === "splash") { drawSplash(ctx, T); }
-	else if (view.phase === "boot") {
-		win(ctx, T, BOOT_WIN, "MERIDIAN");
-		drawBoot(ctx, T, view.lines, view.elapsed, extra.reduce);
-	}
+	else if (view.phase === "boot") { drawBoot(ctx, T, view.lines, view.elapsed, extra.reduce); }
 	else { for (const w of view.wins || []) { drawWindow(ctx, T, w, extra); } }
 	if (!zoomed) {
 		if (view.deskFocus) { box(ctx, EDGE.x, EDGE.y, EDGE.w, EDGE.h, T.hot); }
@@ -120,7 +116,7 @@ function draw() {
 	const view = getView ? getView() : null;
 	const now = Date.now();
 	const reduce = REDUCE.matches;
-	const extra = { now, reduce, cursorOn: reduce || Math.floor(now / BLINK_MS) % 2 === 0 };
+	const extra = { now, reduce, cursorOn: reduce || Math.floor(now / BLINK) % 2 === 0 };
 	const T = (view && view.v && view.v.T) || themeFor();
 	const zoomed = Boolean(view && view.zoomed);
 	drawGrid(small.getContext("2d"), view, extra, T);

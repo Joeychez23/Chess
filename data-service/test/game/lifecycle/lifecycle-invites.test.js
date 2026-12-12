@@ -9,10 +9,12 @@
 require("../../helpers/env.js");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { call, peek } = require("../../helpers/service.js");
+const { useService, players, call, peek, dynamoError } = require("../../helpers/service.js");
 const db = require("../../../db/index.js");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-const { alice, bob, carol, mallory, list, friendGame, refused } = require("../../helpers/lifecycle.js");
+const { list, friendGame, refused } = require("../../helpers/games.js");
+const { alice, bob, carol, mallory } = players;
+useService();
 
 /* ---------------------------------------------------------------- */
 // Invites
@@ -87,7 +89,7 @@ describe("challenge link", () => {
 		await refused(link, "POST", `/games/${gameId}/join`, { guest: "game2" }, 403);
 		await refused(link, "POST", `/games/${gameId}/join`, { as: bob, body: { seat: "w" } }, 400);
 
-		await friendGame("game1", "carol", "mallory", true); // AN INVITE TO SOMEONE ELSE
+		await friendGame("game1", "carol", "mallory", { pending: true }); // AN INVITE TO SOMEONE ELSE
 		for (const [method, route] of [["POST", "/games/game1/join"], ["GET", "/games/game1/challenge"]]) {
 			const missing = await call(method, route, { as: bob });
 			assert.deepEqual([missing.http, missing.status, missing.message], [404, 404, "Game data not found"], route);
@@ -137,19 +139,15 @@ describe("challenge link", () => {
 
 describe("accept and decline", () => {
 	for (const failing of ["alice", "bob"]) {
-		test(`${failing}'s list save fails: the invite answers an error, and trying again makes one invite both players see`, async () => {
+		test(`${failing}'s list save fails: the invite answers an error, and trying again makes one invite both players see`, async (t) => {
 			const body = { opponent_id: "bob", color: "w" };
 			const updateItem = DynamoDB.prototype.updateItem;
-			DynamoDB.prototype.updateItem = async (params) => {
-				if (params.Key.user_id?.S == failing) { throw Object.assign(new Error("The conditional request failed"), { name: "ConditionalCheckFailedException" }); }
+			const failingSave = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
+				if (params.Key.user_id?.S == failing) { throw dynamoError("ConditionalCheckFailedException", "The conditional request failed"); }
 				return updateItem(params);
-			};
-			let response;
-			try {
-				response = await call("POST", "/games/invite", { as: alice, body });
-			} finally {
-				DynamoDB.prototype.updateItem = updateItem;
-			}
+			});
+			const response = await call("POST", "/games/invite", { as: alice, body });
+			failingSave.mock.restore();
 			assert.equal(response.http, 500);
 			assert.equal(response.game_data, undefined);
 
@@ -162,7 +160,7 @@ describe("accept and decline", () => {
 	}
 
 	test("the invited player accepts: the game opens for both", async () => {
-		await friendGame("game1", "alice", "bob", true);
+		await friendGame("game1", "alice", "bob", { pending: true });
 		const accepted = await call("POST", "/games/game1/accept", { as: bob });
 		assert.equal(accepted.game_data.state, "OPEN");
 		assert.deepEqual(list("alice", "open_games"), ["game1"]);
@@ -171,7 +169,7 @@ describe("accept and decline", () => {
 	});
 
 	test("not by the inviter, not by someone else, not while the inviter is in another friend game", async () => {
-		await friendGame("game1", "alice", "bob", true);
+		await friendGame("game1", "alice", "bob", { pending: true });
 		const invite = [["chess_db", "game1"], ["user_db", "alice"], ["user_db", "bob"]];
 		await refused(invite, "POST", "/games/game1/accept", { as: alice }, 403);
 		await refused(invite, "POST", "/games/game1/accept", { as: mallory }, 403);
@@ -182,14 +180,14 @@ describe("accept and decline", () => {
 	});
 
 	test("either player deletes the invite, an open game isn't deleted", async () => {
-		await friendGame("game1", "alice", "bob", true);
+		await friendGame("game1", "alice", "bob", { pending: true });
 		const declined = await call("POST", "/games/game1/decline", { as: bob });
 		assert.equal(declined.status, 200);
 		assert.equal(declined.game_data.game_id, "game1"); // FOR BOTH HOMES
 		assert.equal(peek("chess_db", "game1"), undefined);
 		assert.deepEqual(list("alice", "requested_games"), []);
 
-		await friendGame("game2", "alice", "bob", true);
+		await friendGame("game2", "alice", "bob", { pending: true });
 		assert.equal((await call("POST", "/games/game2/decline", { as: alice })).status, 200); // THE INVITER CANCELS
 		await friendGame("game3", "alice", "bob");
 		await refused([["chess_db", "game3"]], "POST", "/games/game3/decline", { as: bob }, 409);
@@ -202,7 +200,7 @@ describe("accept and decline", () => {
 
 describe("accept with an open friend game", () => {
 	test("without replace_current: 409 with the open game, nothing changes", async () => {
-		await friendGame("invite1", "alice", "bob", true);
+		await friendGame("invite1", "alice", "bob", { pending: true });
 		await friendGame("game1", "bob", "carol");
 		const open = await refused([["chess_db", "invite1"], ["chess_db", "game1"]], "POST", "/games/invite1/accept", { as: bob }, 409);
 		assert.equal(open.status, 409);
@@ -211,9 +209,9 @@ describe("accept with an open friend game", () => {
 	});
 
 	test("with replace_current: the open game is forfeited, the sent invite cancelled, the invite accepted", async () => {
-		await friendGame("invite1", "alice", "bob", true);
+		await friendGame("invite1", "alice", "bob", { pending: true });
 		await friendGame("game1", "bob", "carol");
-		await friendGame("invite2", "bob", "dave", true); // BOB'S SENT INVITE
+		await friendGame("invite2", "bob", "dave", { pending: true }); // BOB'S SENT INVITE
 		const accepted = await call("POST", "/games/invite1/accept", { as: bob, body: { replace_current: true } });
 		assert.equal(accepted.game_data.state, "OPEN");
 		assert.equal(accepted.forfeited.game_id, "game1");
@@ -222,31 +220,31 @@ describe("accept with an open friend game", () => {
 		assert.equal(peek("chess_db", "invite2"), undefined);
 	});
 
-	test("an invite cancelled between the checks and the accept leaves the open game open & unrated", async () => {
-		await friendGame("invite1", "alice", "bob", true);
+	test("an invite cancelled between the checks and the accept leaves the open game open & unrated", async (t) => {
+		await friendGame("invite1", "alice", "bob", { pending: true });
 		await friendGame("game1", "bob", "carol");
-		await friendGame("invite2", "bob", "dave", true); // BOB'S SENT INVITE
+		await friendGame("invite2", "bob", "dave", { pending: true }); // BOB'S SENT INVITE
 		const update = DynamoDB.prototype.updateItem;
-		DynamoDB.prototype.updateItem = async (params) => { // ALICE CANCELS JUST BEFORE BOB'S ACCEPT LANDS
+		// KEYED TO db/ ACCEPTING AN INVITE: ITS UPDATE'S ":open" VALUE NAME
+		const cancelFirst = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => { // ALICE CANCELS JUST BEFORE BOB'S ACCEPT LANDS
 			if (params.Key.game_id?.S == "invite1" && params.ExpressionAttributeValues?.[":open"]) {
-				DynamoDB.prototype.updateItem = update;
+				cancelFirst.mock.restore();
 				await db.deleteInvite((await db.retrieveGame("invite1", true)).game_data);
 			}
 			return update(params);
-		};
+		});
 		const kept = () => [peek("chess_db", "game1"), peek("chess_db", "invite2"), peek("user_db", "carol"), list("bob", "open_games"), list("bob", "closed_games")]; // THE CANCEL ITSELF DROPS invite1 FROM BOB'S requested_games
 		const before = kept();
-		try {
-			const lost = await call("POST", "/games/invite1/accept", { as: bob, body: { replace_current: true } });
-			assert.match(lost.message, /Invite was already answered/);
-		} finally { DynamoDB.prototype.updateItem = update; }
+		const lost = await call("POST", "/games/invite1/accept", { as: bob, body: { replace_current: true } });
+		assert.match(lost.message, /Invite was already answered/);
+		cancelFirst.mock.restore();
 		assert.deepEqual(kept(), before);
 		assert.equal(peek("chess_db", "game1").state.S, "OPEN");
 		assert.equal(peek("chess_db", "game1").winner, undefined);
 	});
 
 	test("a busy inviter is refused before the requester's own game is forfeited", async () => {
-		await friendGame("invite1", "alice", "bob", true);
+		await friendGame("invite1", "alice", "bob", { pending: true });
 		await friendGame("game1", "bob", "carol");
 		await friendGame("game2", "alice", "erin"); // ALICE IS BUSY
 		const busy = await refused([["chess_db", "invite1"], ["chess_db", "game1"]], "POST", "/games/invite1/accept", { as: bob, body: { replace_current: true } }, 409);

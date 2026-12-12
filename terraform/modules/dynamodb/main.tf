@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------- #
 # DynamoDB Module
-# THE TWO TABLES, chess_db (GAMES) AND user_db (PLAYERS)
+# THE FOUR TABLES: chess_db (GAMES), user_db (PLAYERS), report_db (REPORTS) AND puzzle_db (PUZZLES)
 # ---------------------------------------------------------------- #
 
 provider "aws" {
@@ -61,7 +61,7 @@ resource "aws_dynamodb_table" "chess_table" {
   }
 
   ttl {
-    attribute_name = "expireAt" # SET BY THE CHESS LAMBDA, 25 DAYS AFTER THE LAST MOVE (EPOCH SECONDS)
+    attribute_name = "expireAt" # SET BY THE DATA SERVICE (expireTime() IN data-service/db/db.client.js), 25 DAYS AFTER THE LAST MOVE (EPOCH SECONDS)
     enabled        = true
   }
 

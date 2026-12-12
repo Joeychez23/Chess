@@ -7,19 +7,19 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
+const { stripComments } = require("../helpers/cssRules.js");
 
-const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8");
+const read = readSrc;
 let html = read("js/pages/home/home.html");
 for (let previous; previous !== html; ) { // UNTIL NO COMMENT IS LEFT: ONE PASS CAN JOIN THE ENDS OF TWO INTO A NEW <!-- (CodeQL js/incomplete-multi-character-sanitization)
 	previous = html;
 	html = html.replace(/<!--[\s\S]*?-->/g, "");
 }
 const script = read("js/pages/home/index.js");
-const layout = read("css/homeLayout.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const layout = stripComments(read("css/homeLayout.css"));
 const es = JSON.parse(read("js/i18n/es/home.json"));
-const body = (name) => new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(script)[1];
+const body = (name) => functionBody(script, name);
 const rule = (selector) => {
 	const found = [...layout.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").map((s) => s.trim()).includes(selector));
 	assert.ok(found.length > 0, selector);

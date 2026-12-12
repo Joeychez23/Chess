@@ -7,8 +7,7 @@
 const { legalMoves } = require("../../rules.js");
 const { pieceById } = require("../../board.js");
 const { kingFree } = require("../../hand.js");
-
-const cardless = (m) => (m.promotion ? { type: "move", card: null, from: m.from, to: m.to, promotion: m.promotion } : { type: "move", card: null, from: m.from, to: m.to });
+const { cardless } = require("../kit.js");
 
 module.exports = {
 	key: "retaliation", kind: "passive", name: "Retaliation", skulls: 1, rarity: "uncommon",

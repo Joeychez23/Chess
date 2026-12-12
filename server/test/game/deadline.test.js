@@ -12,28 +12,21 @@ const testServer = require("../helpers/server.js");
 const { timeLeftText } = require("../../../client/src/js/pages/utils/timeLeft.js");
 const { timeoutWinner } = require("../../utils/games.js");
 const { call, player, named, peek, poke, listen } = testServer;
+const { friendGame, move, load, home } = require("../helpers/games.js");
 
 const DAY = 24 * 60 * 60;
-const alice = player("alice");
 
-let server;
+let server, alice;
 before(async () => { server = await testServer.start(); });
 after(() => server.close());
-beforeEach(() => testServer.reset());
+beforeEach(() => { testServer.reset(); alice = player("alice"); }); // reset() FORGETS WHO CAN BE FOUND BY EMAIL
 
 describe("daily games", () => {
 	let bob;
 	beforeEach(() => { bob = player("bob"); }); // reset() FORGETS WHO CAN BE FOUND BY EMAIL
 
 	const invite = async (body = {}) => call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", days_per_move: 1, ...body } });
-	async function friendGame(body = {}) { // ALICE IS WHITE
-		const sent = await invite(body);
-		await call("POST", `/api/chess/game/${sent.game_id}/accept`, { as: bob, body: {} });
-		return sent.game_id;
-	}
-	const move = (gameId, as, ...squares) => call("PUT", `/api/chess/game/${gameId}`, { as, body: { move: squares } });
-	const seen = (gameId, as = alice) => call("GET", `/api/chess/game/${gameId}`, { as });
-	const home = (as) => call("GET", `/api/chess/user/${as.id}`, { as });
+	const dailyGame = async (body = {}) => (await friendGame({ white: alice, black: bob, invite: { days_per_move: 1, ...body } })).gameId; // ALICE IS WHITE
 	const deadlineOf = (gameId) => Number(peek("chess_db", gameId).move_deadline?.N);
 	const runOut = (gameId) => poke("chess_db", gameId, { move_deadline: { N: String(Math.floor(Date.now() / 1000) - 1) } });
 	const nearNow = (deadline, days) => assert.ok(Math.abs(deadline - (Date.now() / 1000 + days * DAY)) < 60, `${deadline} is ${days} days from now`);
@@ -43,33 +36,33 @@ describe("daily games", () => {
 		assert.equal(peek("chess_db", sent.game_id).move_deadline, undefined);
 		await call("POST", `/api/chess/game/${sent.game_id}/accept`, { as: bob, body: {} });
 		nearNow(deadlineOf(sent.game_id), 3);
-		const game = await seen(sent.game_id);
+		const game = await load(sent.game_id, alice);
 		assert.equal(game.start_params.days_per_move, 3);
 		assert.equal(game.move_deadline, deadlineOf(sent.game_id));
 	});
 
 	test("a game without a limit has no deadline", async () => {
-		const gameId = await friendGame({ days_per_move: undefined });
+		const gameId = await dailyGame({ days_per_move: undefined });
 		await move(gameId, alice, "e2", "e4");
 		assert.equal(peek("chess_db", gameId).move_deadline, undefined);
-		assert.equal((await seen(gameId)).move_deadline, null);
-		assert.equal((await seen(gameId)).start_params.days_per_move, undefined);
+		assert.equal((await load(gameId, alice)).move_deadline, null);
+		assert.equal((await load(gameId, alice)).start_params.days_per_move, undefined);
 	});
 
 	test("anything but 1, 3 or 7 days is no limit from the chess server", async () => {
 		const sent = await invite({ days_per_move: 2 });
-		assert.equal((await seen(sent.game_id)).start_params.days_per_move, undefined);
+		assert.equal((await load(sent.game_id, alice)).start_params.days_per_move, undefined);
 	});
 
 	test("every move gives the next player the full time", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		poke("chess_db", gameId, { move_deadline: { N: String(Math.floor(Date.now() / 1000) + 60) } });
 		await move(gameId, alice, "e2", "e4");
 		nearNow(deadlineOf(gameId), 1);
 	});
 
 	test("white not moving for a day: both Homes show white lost with reason timeout", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		await move(gameId, alice, "e2", "e4");
 		await move(gameId, bob, "e7", "e5");
 		runOut(gameId);
@@ -89,31 +82,31 @@ describe("daily games", () => {
 	});
 
 	test("loading the game closes it, once", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		runOut(gameId);
-		const game = await seen(gameId, bob);
+		const game = await load(gameId, bob);
 		assert.equal(game.state, "CLOSED");
 		assert.equal(game.winner, "b");
 		assert.equal(game.reason, "timeout");
 		assert.equal(game.move_deadline, null);
-		assert.deepEqual((await seen(gameId)).reason, "timeout");
+		assert.deepEqual((await load(gameId, alice)).reason, "timeout");
 		assert.equal((await home(bob)).closed_game_list.length, 1);
 	});
 
 	test("a late move is refused & closes the game, the other side can't forfeit it away", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		runOut(gameId);
 		const late = await move(gameId, alice, "e2", "e4");
 		assert.equal(late.http, 409);
 		assert.equal(late.message, "Game is over");
 		assert.equal((await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: bob })).http, 409);
-		const game = await seen(gameId);
+		const game = await load(gameId, alice);
 		assert.equal(game.winner, "b");
 		assert.deepEqual(game.moves, []);
 	});
 
 	test("the socket's join closes it & tells both boards & both Homes", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		const bobTab = await listen(bob);
 		const aliceTab = await listen(alice);
 		assert.equal((await aliceTab.join(gameId)).state, "OPEN");
@@ -130,12 +123,12 @@ describe("daily games", () => {
 	});
 
 	test("a rematch keeps the limit & starts its clock right away", async () => {
-		const gameId = await friendGame({ days_per_move: 7 });
+		const gameId = await dailyGame({ days_per_move: 7 });
 		runOut(gameId);
-		await seen(gameId);
+		await load(gameId, alice);
 		await call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice });
 		const rematch = await call("POST", `/api/chess/game/${gameId}/rematch`, { as: bob });
-		assert.equal((await seen(rematch.new_game_id)).start_params.days_per_move, 7);
+		assert.equal((await load(rematch.new_game_id, alice)).start_params.days_per_move, 7);
 		nearNow(deadlineOf(rematch.new_game_id), 7);
 	});
 
@@ -148,14 +141,14 @@ describe("daily games", () => {
 	});
 
 	test("Home's rows have the deadline while the game is open", async () => {
-		const gameId = await friendGame();
+		const gameId = await dailyGame();
 		assert.equal((await home(alice)).open_game_list[0].move_deadline, deadlineOf(gameId));
 	});
 
 	test("running out of time when the opponent can't checkmate is a draw", async () => {
-		const drawn = await friendGame({ start_fen: "4k2n/8/8/8/8/8/1P6/4K3 w - - 0 1" });
+		const drawn = await dailyGame({ start_fen: "4k2n/8/8/8/8/8/1P6/4K3 w - - 0 1" });
 		runOut(drawn); // WHITE TO MOVE, BLACK ONLY HAS A KNIGHT
-		const game = await seen(drawn);
+		const game = await load(drawn, alice);
 		assert.equal(game.winner, "draw");
 		assert.equal(game.reason, "timeout");
 	});

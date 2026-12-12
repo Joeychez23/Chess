@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { createHash } = require("node:crypto");
+const { createHash, randomInt } = require("node:crypto");
 const { validateFen } = require("chess.js");
 
 const THEMES = ["mateIn1", "mateIn2", "mateIn3", "fork", "pin", "skewer", "discoveredAttack", "sacrifice", "hangingPiece", "opening", "middlegame", "endgame"];
@@ -23,6 +23,21 @@ const COLUMNS = 10; // AT LEAST: PuzzleId,FEN,Moves,Rating,RatingDeviation,Popul
 const DIGITS = /^\d+$/; // Number() alone would take "1e3", "0x10" and "" (as 0)
 const RANGE_MINS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]; // A GAUNTLET'S OR UNLIMITED'S 200 POINT RANGES, max = min + 200
 const LENGTHS = [5, 10, 25, 50]; // A GAUNTLET'S BOXES
+const FIRST_KEY = "00000000"; // THE LOWEST PICK KEY: A BAND READ FROM HERE STARTS AT ITS BEGINNING
+
+/**
+ * @description A copy of a list in random order (Fisher-Yates)
+ * @param  {[array]} list [any list]
+ * @return {[array]} shuffled [a new array]
+ */
+function shuffle(list) {
+	const copy = [...list];
+	for (let i = copy.length - 1; i > 0; i--) {
+		const j = randomInt(i + 1);
+		[copy[i], copy[j]] = [copy[j], copy[i]];
+	}
+	return copy;
+}
 
 /**
  * @description The 50 point band a rating falls in, 600 to 2800
@@ -156,4 +171,4 @@ function nextSendAt(recent, count, rate, now) {
 	return at;
 }
 
-module.exports = { THEMES, RANGE_MINS, LENGTHS, rangeBands, validRange, MIN_BAND, MAX_BAND, PER_BAND, PUZZLE_ID, UCI, bandOf, pickKey, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };
+module.exports = { THEMES, LENGTHS, FIRST_KEY, shuffle, rangeBands, validRange, MAX_BAND, PUZZLE_ID, bandOf, pickKey, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };

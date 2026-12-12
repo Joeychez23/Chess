@@ -8,11 +8,10 @@
 require("../helpers/env.js");
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const fakeDynamo = require("../helpers/fakeDynamo.js");
 fakeDynamo.install();
 
-const connection = new DynamoDB({});
+const connection = fakeDynamo.client;
 
 beforeEach(() => fakeDynamo.reset());
 

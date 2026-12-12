@@ -4,10 +4,10 @@
  *
  */
 
-const { sqIndex, sqName } = require("../../board.js");
+const { sqIndex, sqName, kingSquare, kingDistance, other } = require("../../board.js");
+const { enchantsOf } = require("../kit.js");
 
 const KEY = "trapdoor";
-const far = (a, b) => Math.max(Math.abs((a >> 3) - (b >> 3)), Math.abs((a & 7) - (b & 7)));
 
 /**
  * @description An enemy piece landed on the trap square: it is Frozen and Marked for 3 turns (a king Frozen only; it may still move out with a King skull, turn.kingMoves) and stays on the board, and the trap is spent. Protection (Warded, a Ward rule) doesn't stop it: nothing is captured. Nothing, and the trap stays, when: an own piece landed; the entry has no square (a state rebuilt from the opponent's view); or this is a legality trial (ctx.trial), so the offered actions never depend on the hidden square.
@@ -29,10 +29,10 @@ module.exports = {
 	 * @description { square } for every empty square on player's half, 4 or more king steps from the enemy king, with no piece beside it, and not already one of player's traps.
 	 */
 	targets(state, player) {
-		const sq = state.board.sq, k = sq.findIndex((p) => p && p.c !== player && p.t === "k");
-		const mine = state.enchant.filter((e) => e.key === KEY && e.owner === player).map((e) => e.data.square);
-		return [...Array(64).keys()].filter((i) => (player === "w" ? i >= 32 : i < 32) && !sq[i] && (k < 0 || far(i, k) >= 4)
-			&& !sq.some((p, j) => p && far(i, j) === 1) && !mine.includes(sqName(i))).map((i) => ({ square: sqName(i) }));
+		const sq = state.board.sq, k = kingSquare(state.board, other(player));
+		const mine = enchantsOf(state, player, KEY).map((e) => e.data.square);
+		return [...Array(64).keys()].filter((i) => (player === "w" ? i >= 32 : i < 32) && !sq[i] && (k < 0 || kingDistance(i, k) >= 4)
+			&& !sq.some((p, j) => p && kingDistance(i, j) === 1) && !mine.includes(sqName(i))).map((i) => ({ square: sqName(i) }));
 	},
 	/**
 	 * @description A trapdoor enchantment with no end and the square in data.square (the view hides it from the opponent; the enchant event never carries it).

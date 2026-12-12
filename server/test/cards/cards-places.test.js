@@ -1,6 +1,6 @@
 /*
  *  cards-places.test.js  --  chess cards engine tests
- *	Task 20e B1: the free discard one move card at a time, the discard pile, the active spot, at most 3 waiting passives, dropping a placed card, and what the view shows of them.
+ *	The free discard one move card at a time, the discard pile, the active spot, at most 3 waiting passives, dropping a placed card, and what the view shows of them.
  *
  */
 
@@ -12,6 +12,7 @@ const { inCheck } = require("../../../cards-engine/rules.js");
 const { makeCtx } = require("../../../cards-engine/ctx.js");
 const hand = require("../../../cards-engine/hand.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
+const { card, idAt, onBoard } = require("../helpers/cardsKit.js");
 
 reset(); // THE ENGINE ENTRY REGISTERS EVERY CARD: THESE TESTS DRAW FROM ONLY THE CARDS THEY REGISTER
 
@@ -21,8 +22,6 @@ register(require("../../../cards-engine/cards/active/stronghold.js")); // A REAL
 for (const k of ["a", "b", "c", "d", "e"]) register({ key: "t-pas-" + k, kind: "passive", name: k, rarity: "common", text: "" });
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const card = (piece, id) => ({ id, key: "move", piece });
-const id = (s, sq) => s.board.sq[sqIndex(sq)].id;
 const of = (s, c, type) => legalActions(s, c).filter((a) => a.type === type);
 const act = (s, c, a) => applyAction(s, c, a);
 const D = (cid) => ({ type: "discard", cards: [cid] });
@@ -32,8 +31,7 @@ const placed = (cid, key, owner = "w", placedAt = 0) => ({ id: cid, owner, card:
  * @description A game on fen: White holds Pawn cards t1..t5 and the active t-act as t9, Black Pawn cards u1..u5; no passives.
  */
 function game(fen = START) {
-	const s = newGame({ cardGuy: "b", level: 1300, seed: 1 });
-	s.board = fromFen(fen);
+	const s = onBoard(fen);
 	Object.assign(s.players.w, { moves: [1, 2, 3, 4, 5].map((n) => card("p", "t" + n)), actives: [{ id: "t9", key: "t-act" }], passive: null });
 	Object.assign(s.players.b, { moves: [1, 2, 3, 4, 5].map((n) => card("p", "u" + n)), actives: [], passive: null });
 	return s;
@@ -200,7 +198,7 @@ test("an active with no lasting effect lies on the active spot until the end of 
 function stronghold(fen = "4k3/8/8/8/8/8/P7/3RK3 w - - 0 1") {
 	const s = game(fen);
 	s.players.w.actives = [{ id: "t8", key: "stronghold" }];
-	let t = act(s, "w", of(s, "w", "active").find((a) => a.target.piece === id(s, "d1"))).state;
+	let t = act(s, "w", of(s, "w", "active").find((a) => a.target.piece === idAt(s, "d1"))).state;
 	t = act(t, "b", of(t, "b", "move").find((a) => a.to === "f8")).state; // OFF THE ROOK'S FILE
 	return t;
 }
@@ -263,7 +261,7 @@ test("dropping a waiting passive: it goes to the pile, the turn and the free dis
 });
 
 test("dropping a lasting active ends its effect: the enchantment ends, the card goes to the pile, the turn stays", () => {
-	const s = stronghold(), rook = id(s, "d1");
+	const s = stronghold(), rook = idAt(s, "d1");
 	const { state, events } = act(s, "w", { type: "drop", card: "t8" });
 	assert.deepEqual(events.map((e) => e.type), ["card-dropped", "enchant-ended", "status-ended"]);
 	assert.deepEqual([state.enchant, state.players.w.spot, state.statuses[rook]], [[], [], undefined]);
@@ -332,7 +330,7 @@ test("with no Fog of War a drop that would give check is still not told", () => 
 
 test("a turn with only drops left redraws: a drop is no card action", () => {
 	const s = game("k7/8/8/8/8/8/PP6/KB6 w - - 0 1"); // KING BOXED IN BY ITS OWN HEXED PIECES
-	for (const sq of ["a2", "b2", "b1"]) s.statuses[id(s, sq)] = [{ s: "hexed", left: 2, by: "b" }];
+	for (const sq of ["a2", "b2", "b1"]) s.statuses[idAt(s, sq)] = [{ s: "hexed", left: 2, by: "b" }];
 	s.players.w.actives = [];
 	s.effects.push(placed("p1", "t-pas-a"), placed("p2", "t-pas-b"));
 	const { state, events } = act(s, "w", { type: "drop", card: "p1" });
@@ -347,7 +345,7 @@ function boxed(fen, rookSq, to) {
 	const s = game(fen);
 	Object.assign(s.players.w, { moves: [1, 2, 3].map((n) => card("r", "t" + n)), actives: [{ id: "t8", key: "stronghold-common" }] }); // THE COMMON ONE: THE PIECE CAN'T MOVE
 	s.players.b.moves = [card("r", "u1"), card("r", "u2")];
-	const t = act(s, "w", of(s, "w", "active").find((a) => a.target.piece === id(s, rookSq))).state;
+	const t = act(s, "w", of(s, "w", "active").find((a) => a.target.piece === idAt(s, rookSq))).state;
 	t.players.w.actives = []; // THE REFILL'S NEW ACTIVE WOULD BE A CARD ACTION
 	return act(t, "b", of(t, "b", "move").find((a) => a.to === to));
 }
@@ -443,7 +441,7 @@ test("a finished game shows the face-down top and the remembered card", () => {
 });
 
 /* ---------------------------------------------------------------- */
-// The last 6 cards to join a discard pile, both players' in one list (Task 21a A)
+// The last 6 cards to join a discard pile, both players' in one list
 /* ---------------------------------------------------------------- */
 const P = (player, c) => ({ player, card: c });
 const down = (c) => ({ ...c, down: true });

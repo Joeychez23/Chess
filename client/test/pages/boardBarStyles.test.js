@@ -7,64 +7,17 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { rules, selectorList, find, body } = require("../helpers/cssRules.js");
+const { readSrc } = require("../helpers/source.js");
 
-const ROOT = path.join(__dirname, "../../..");
-const nav = fs.readFileSync(path.join(ROOT, "client/src/css/nav.css"), "utf8");
+const nav = readSrc("css/nav.css");
 
 const BOARD = "body:not(:has(.siteBar))"; // THE BOARD PAGES: play.html HAS NO SITE BAR
 const FLAT = "body:has(.boardBar):not(:has(#board3D), .wants3D)"; // A BOARD PAGE IN 2D
 
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(source) {
-	const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < plain.length; i++) {
-		if (plain[i] == "{") {
-			const head = plain.slice(start, i).split(";").pop().trim(); // NOT AN @import BEFORE IT
-			const close = plain.indexOf("}", i);
-			const next = plain.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) { // AN AT-RULE WRAPS MORE RULES
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: plain.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (plain[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
-
 const navRules = rules(nav);
-/** A rule's selectors, split on the commas between them (not the ones inside :not(...) or :has(...)) */
-function selectors(r) {
-	const out = [];
-	let depth = 0;
-	let start = 0;
-	for (let i = 0; i <= r.selector.length; i++) {
-		const c = r.selector[i];
-		if (c == "(") { depth++; } else if (c == ")") { depth--; }
-		if (c === undefined || (c == "," && depth == 0)) { out.push(r.selector.slice(start, i).trim()); start = i + 1; }
-	}
-	return out;
-}
-
-/** The rules whose selector list holds exactly `selector` */
-const find = (all, selector, media = "") => all.filter((r) => r.media == media && selectors(r).includes(selector));
-
-/** One rule's body, failing when it's missing */
-function body(all, selector, media = "") {
-	const found = find(all, selector, media);
-	assert.ok(found.length > 0, `${selector} has a rule${media ? ` in ${media}` : ""}`);
-	return found.map((r) => r.body).join("\n");
-}
+/** A rule's selectors, split on its top-level commas */
+const selectors = (r) => selectorList(r.selector);
 
 const VARS = [
 	["body:has(.boardBar)", "", /^\s*--bar-top:\s*57px;\s*--bar-bottom:\s*0px;\s*$/], // 56PX & ITS 1PX BORDER
@@ -90,7 +43,7 @@ test("the board's bar shares the site bar's look", () => {
 
 test("no page-kind rule learned about the board's bar", () => {
 	const count = (text) => navRules.flatMap(selectors).filter((s) => s.includes(text)).length;
-	assert.equal(count("body:has(.siteBar)"), 27, "the site pages' rules: 26 from before the board's bar & the sidebar menu's sentence-case items");
+	assert.equal(count("body:has(.siteBar)"), 26, "the site pages' rules: 26 from before the board's bar & the sidebar menu's sentence-case items, less the short-screen width rule that repeated the sidebar's");
 	// 54 BEFORE THE BOARD'S BAR, MINUS THE TAB BAR TUCKED INSIDE THE MENU, PLUS THE ACCOUNT GROUP TOPPING ITS COLUMN WHEN GO TO IS EMPTY,
 	// PLUS THE PRESSED KEYS: AN ITEM'S EDGE, ITS 2PX SINK & RESUME'S CREAM EDGE, PLUS THE TIGHTER KEYS & GAP FROM 700 TO 799PX (ORTICA RUNS WIDE)
 	assert.equal(count("body:not(:has(.siteBar))"), 59, "the board pages' rules");

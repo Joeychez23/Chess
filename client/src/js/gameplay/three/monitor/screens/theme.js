@@ -3,15 +3,16 @@
  *	The Meridian Terminal's Theme Window
  *	The five colour themes, one button each as wide as the window; a press picks one. Every button keeps the plain button colours: the
  *	current theme's carries the kit's box at its right end
- *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens.test.js)
+ *	Pure: no DOM & no three.js; the tests load it in Node (client/test/monitor/terminal-screens-panels.test.js)
  *
  */
 
-import { btn, boxW } from "../kit.js";
+import { btn, boxW, isLit } from "../kit.js";
 import { THEME_IDS, themeFor } from "../themes.js";
+import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
-const PAD = 6, PITCH = 15, BTN_H = 13, W = 158; // W: THE INSIDE OF THE DEFAULT { 133, 60, 160, 100 } WINDOW
+const PAD = 6, PITCH = 15, BTN_H = 13, W = insideOf("theme").w;
 
 /* ---------------------------------------------------------------- */
 // Screen module
@@ -43,7 +44,7 @@ function buttons(v) {
  */
 function draw(ctx, v) {
 	const T = themeOf(v);
-	for (const b of buttons(v)) { btn(ctx, T, b, b.id === v.focus || b.id === v.hover); }
+	for (const b of buttons(v)) { btn(ctx, T, b, isLit(v, b.id)); }
 }
 
 function press(id, handlers) {

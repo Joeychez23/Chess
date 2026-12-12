@@ -12,13 +12,14 @@
 
 const { checkStartFen } = require("../../utils/validate.js");
 const { levelList, readLevel } = require("../../utils/ai.js");
-const { OPEN_SEAT } = require("../../utils/games.js");
-const { gameOpen, isAiGame, playerName, startParams, readRating } = require("../../utils/plainItems.js");
+const { OPEN_SEAT, AI_PLAYER_ID, otherColor } = require("../../utils/games.js");
+const { gameOpen, isAiGame, playerColor, opponentId, playerName, startParams, readRating } = require("../../utils/plainItems.js");
 const { buildPgn } = require("../../utils/pgn.js");
 const config = require("../../config.js");
 const { setGuestCookie } = require("../../middleware/auth.js");
 const { ratingSummary } = require("../../utils/rating.js");
 const { retrieveRatings, forfeit, newAiGame, newGuestGame } = require("../../dataClient.js");
+const { nullIfDown } = require("../../errors.js");
 const chessGuards = require("./chess.guards.js");
 const chessShapers = require("./chess.shapers.js");
 const chessOffers = require("./chess.offers.js");
@@ -34,12 +35,9 @@ const chessInvites = require("./chess.invites.js");
  * opponent_name, moves, prev_move, opening, w_knight, b_knight, w_piece, b_piece, state, winner, reason, draw_offer, clock, message }]
  */
 async function getGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	// Picks the color
-	const playerId = chessGuards.playerInGame(req, response.game_data);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
+	const game = await chessGuards.loadPlayerGame(req, res, { cards: "any" });
+	if (!game) { return; }
+	const { response, playerId } = game;
 
 	return res.json(chessShapers.playerGame(response, playerId));
 }
@@ -54,12 +52,9 @@ async function getGame(req, res) {
  * @return {[object]} response [{ status, pgn, filename, message }]
  */
 async function getPgn(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	if (!chessGuards.playerInGame(req, gameData)) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	const game = await chessGuards.loadPlayerGame(req, res);
+	if (!game) { return; }
+	const { gameData } = game;
 
 	try {
 		// An AI game has one player, the requester. Its game saves no names
@@ -93,7 +88,7 @@ async function getPgn(req, res) {
  */
 async function newGame(req, res) {
 	const { game_id, player_id_1, player_id_2, ai_level, start_color, replace_current } = req.body || {};
-	if (!start_color && (player_id_1 == "CHESS_AI") == (player_id_2 == "CHESS_AI")) {
+	if (!start_color && (player_id_1 == AI_PLAYER_ID) == (player_id_2 == AI_PLAYER_ID)) {
 		return res.status(400).json({ status: 400, message: "One player must be CHESS_AI, friend games start from /invite" });
 	}
 	// Checked before anything is forfeited or saved
@@ -105,7 +100,7 @@ async function newGame(req, res) {
 	// No start_color (the play page's first guest game): random from its restarts on
 	const params = chessShapers.readStartParams(req.body, position.fen);
 	// That first game's side comes from the player ids
-	const side = start_color ? undefined : (player_id_1 == "CHESS_AI" ? "b" : "w");
+	const side = start_color ? undefined : (player_id_1 == AI_PLAYER_ID ? "b" : "w");
 
 	// A guest's own game is reset, another browser's id (or CHESS_AI) gets a new game with a new id (the client saves it)
 	if (!req.user) {
@@ -116,13 +111,7 @@ async function newGame(req, res) {
 	}
 
 	// One AI game at a time (guests only ever have one, it's overwritten)
-	const current = await currentGame(true);
-	if (current && !replace_current) { return res.status(409).json({ status: 409, game_id: current.game_id, message: "AI game already open" }); }
-	// A new game forfeits the open one, & only goes on once it's known closed: two open AI games break the one-game limit
-	// (the same rule as newCardsGame in cardsController.js)
-	if (current && !(await closedNow(current.game_id))) {
-		return res.status(503).json({ status: 503, message: "Your other game couldn't be closed. Try again." });
-	}
+	if (!(await freeAiSlot(res, replace_current))) { return; }
 
 	// The data service picks the sides (random flips a coin) & makes the id
 	const response = await newAiGame({ color: params.color, level, start_fen: params.fen });
@@ -139,6 +128,27 @@ async function currentGame(ai) {
 }
 
 /**
+ * @description One open AI or card game at a time (newGame here, newCardsGame in cardsController.js): with one open, 409 unless
+ * replaceCurrent, which forfeits it first. The new game only goes on once the open one is known closed: two open AI games break the
+ * one-game limit, so a game that couldn't be closed answers 503
+ * @param  {[object]} res [answered when the slot isn't free]
+ * @param  {[boolean]} replaceCurrent [true = forfeit the open game]
+ * @return {[boolean]} free [true = the caller may create the game, false = answered]
+ */
+async function freeAiSlot(res, replaceCurrent) {
+	const current = await currentGame(true);
+	if (current && !replaceCurrent) {
+		res.status(409).json({ status: 409, game_id: current.game_id, message: "AI game already open" });
+		return false;
+	}
+	if (current && !(await closedNow(current.game_id))) {
+		res.status(503).json({ status: 503, message: "Your other game couldn't be closed. Try again." });
+		return false;
+	}
+	return true;
+}
+
+/**
  * @description Forfeits an open game for a new one to take its place, and says whether it is known closed now: the forfeit answered 200,
  * or (refused as already over, or failed: a 5xx, a timeout that may still have landed) a fresh read shows it closed.
  * A read that fails too: not known, false
@@ -150,16 +160,6 @@ async function closedNow(gameId) {
 	if (closed?.status == 200) { return true; }
 	const latest = (await chessGuards.retrieveGame(gameId, true).catch(nullIfDown))?.game_data;
 	return Boolean(latest) && !gameOpen(latest);
-}
-
-/**
- * @description A data service call that failed because the data service is down answers null, any other error is thrown on
- * @param  {[object]} err [the call's error]
- * @return {[null]} answer
- */
-function nullIfDown(err) {
-	if (err.name != "DataServiceDown") { throw err; }
-	return null;
 }
 
 
@@ -174,13 +174,9 @@ function nullIfDown(err) {
  * @return {[object]} response [{ status, game_id (the new game), ai, game_board, w_knight, b_knight, w_piece, b_piece, state, winner, reason, message }]
  */
 async function restartGame(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
+	const game = await chessGuards.loadPlayerGame(req, res);
+	if (!game) { return; }
+	const { gameData } = game;
 	if (!isAiGame(gameData)) { return res.status(409).json({ status: 409, message: "Friend games can't be restarted" }); }
 
 	// The start settings only change with a new game from Home or the guest page
@@ -297,15 +293,12 @@ function inviteBody(invite) {
  * opponent_name, rating_change ({ before, after } once a rated game is over, null otherwise), message }]
  */
 async function getRatings(req, res) {
-	const response = await chessGuards.loadMyGame(req, res);
-	if (!response) { return; }
-
-	const gameData = response.game_data;
-	const playerId = chessGuards.playerInGame(req, gameData);
-	if (!playerId) { return chessGuards.notInGame(req, res); }
-	const playerColor = playerId == gameData.white_player_id ? "w" : "b";
-	const opponentColor = playerColor == "w" ? "b" : "w";
-	const opponentId = opponentColor == "w" ? gameData.white_player_id : gameData.black_player_id;
+	const game = await chessGuards.loadPlayerGame(req, res, { cards: "any" });
+	if (!game) { return; }
+	const { gameData, playerId } = game;
+	const myColor = playerColor(playerId, gameData);
+	const opponentColor = otherColor(myColor);
+	const theirId = opponentId(playerId, gameData);
 	if (isAiGame(gameData)) {
 		return res.json({
 			status: 200,
@@ -321,12 +314,12 @@ async function getRatings(req, res) {
 	// Both players, only for a player in the game
 	const ratings = (await retrieveRatings(gameData.game_id)).ratings || {};
 	let change = null;
-	try { change = JSON.parse(gameData.ratings || "{}")[playerColor] || null; } catch { }
+	try { change = JSON.parse(gameData.ratings || "{}")[myColor] || null; } catch { }
 	return res.json({
 		status: 200,
 		rated: true,
 		player_rating: ratingSummary(ratings[playerId] || readRating(null)),
-		opponent_rating: ratingSummary(ratings[opponentId] || readRating(null)),
+		opponent_rating: ratingSummary(ratings[theirId] || readRating(null)),
 		opponent_name: playerName(gameData, opponentColor),
 		rating_change: change,
 		message: "Ratings",
@@ -356,4 +349,4 @@ async function leaveAllGames(playerId) {
 }
 
 
-module.exports = { getGame, getPgn, newGame, currentGame, restartGame, getLevels, getUserGames, getRatings, leaveAllGames };
+module.exports = { getGame, getPgn, newGame, currentGame, freeAiSlot, restartGame, getLevels, getUserGames, getRatings, leaveAllGames };

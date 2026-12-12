@@ -1,12 +1,12 @@
 /*
  *  curses.js  --  chess cards engine test helper
- *	Shared setup for test/cards/curses/: the card registry (reset, the curses, actives and passive the curse tests use, the test cards t-give, t-made, t-crown and t-watch and their LOG), fresh games, small state helpers, untilTurn, blind (Mirage's hiding check), and seg3 and place for the Hunger, Leech and Hollow Crown tests.
+ *	Shared setup for test/cards/curses/: the card registry (reset, the curses, actives and passive the curse tests use, the test cards t-give, t-made, t-crown and t-watch and their LOG), fresh games, small state helpers, untilTurn, blind (Mirage's hiding check), and registerLaterCurses and placePassive for the Hunger, Leech and Hollow Crown tests.
  *
  */
 
 const assert = require("node:assert/strict");
-const { newGame, legalActions, applyAction, playerView, playerEvents } = require("../../../cards-engine/index.js");
-const { fromFen, sqIndex } = require("../../../cards-engine/board.js");
+const { fresh, onBoard, ofType, at, moveCard, placePassive } = require("./cardsKit.js");
+const { legalActions, applyAction, playerView, playerEvents } = require("../../../cards-engine/index.js");
 const hand = require("../../../cards-engine/hand.js");
 const { register, reset } = require("../../../cards-engine/cards/index.js");
 
@@ -19,12 +19,7 @@ const LOG = [];
 register({ key: "t-made", kind: "curse", name: "t-made", rarity: "common", text: "", make: (ctx, to) => ({ piece: to === "b" ? "n" : "p", roll: ctx.rng.int(1000) }) });
 for (const k of ["t-crown", "t-watch"]) register({ key: k, kind: "curse", name: k, rarity: "epic", text: "", on: { "curse-cleared": (ctx, owner, ev, src) => { LOG.push(k + ":" + ev.card.key + ":" + src.card.key); return true; } } });
 
-const fresh = (seed = 1) => newGame({ cardGuy: "b", level: 1300, seed });
-const game = (fen, seed = 1) => { const s = fresh(seed); s.board = fromFen(fen); return s; };
-const ofType = (events, type) => events.filter((e) => e.type === type);
-const at = (s, sq) => s.board.sq[sqIndex(sq)];
 const curse = (s, color, key, extra) => { const c = hand.newCard(s, key, extra); s.players[color].curses.push(c); return c; };
-const moveCard = (s, piece) => hand.newCard(s, "move", { piece });
 const firstMove = (s, color) => legalActions(s, color).find((a) => a.type === "move");
 const clears = (s, color) => legalActions(s, color).filter((a) => a.type === "clear");
 
@@ -56,10 +51,9 @@ function blind(state, events, holder) {
 }
 
 // THE LATER CURSES: HUNGER, LEECH, HOLLOW CROWN, HEXCRAFT'S LEGENDARY AND BAD OMEN'S EPIC VERSIONS (REGISTERED HERE, AFTER THE TESTS ABOVE: NEW CURSE KEYS WOULD CHANGE THEIR SEEDED PICKS)
-const seg3 = () => {
+const registerLaterCurses = () => {
 	for (const k of ["hunger", "leech", "hollow-crown"]) register(require("../../../cards-engine/cards/curse/" + k + ".js"));
 	for (const k of ["escape-artist", "bleeding-hand"]) register(require("../../../cards-engine/cards/passive/" + k + ".js"));
 };
-const place = (s, key, owner) => { const c = hand.newCard(s, key); s.effects.push({ id: c.id, owner, card: c, placedAt: s.ply }); return c; };
 
-module.exports = { LOG, fresh, game, ofType, at, curse, moveCard, firstMove, clears, untilTurn, blind, seg3, place };
+module.exports = { LOG, fresh, onBoard, ofType, at, curse, moveCard, firstMove, clears, untilTurn, blind, registerLaterCurses, placePassive };

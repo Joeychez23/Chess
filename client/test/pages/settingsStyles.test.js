@@ -1,7 +1,7 @@
 /*
  *  settingsStyles.test.js  --  client tests
  *	settings.css: the Settings page's look. Groups that fold beside "Your table" (1024px & up) or under a small board beside the title,
- *	the theme's colours only (but the theme tiles' swatches), segmented radios, 44px touch targets, gold focus,
+ *	the theme's colours only, segmented radios, 44px touch targets, gold focus,
  *	hover & motion only where they belong, & home.css's box rules kept out
  *
  */
@@ -10,59 +10,15 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SRC, readSrc } = require("../helpers/source.js");
+const { stripComments, rules, selectorList: selectors, find: findIn, body: bodyIn } = require("../helpers/cssRules.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/css/settings.css"), "utf8");
-const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
-
-/** Every rule as { selector, body, media } with comments dropped; media is the @ header around it, "" at the top level */
-function rules(css) {
-	const out = [];
-	const stack = [];
-	let start = 0;
-	for (let i = 0; i < css.length; i++) {
-		if (css[i] == "{") {
-			const head = css.slice(start, i).split(";").pop().trim();
-			const close = css.indexOf("}", i);
-			const next = css.indexOf("{", i + 1);
-			if (head.startsWith("@") || (next >= 0 && next < close)) { // AN AT-RULE WRAPS MORE RULES
-				stack.push(head);
-			} else {
-				out.push({ selector: head, body: css.slice(i + 1, close), media: stack.join(" ") });
-				i = close;
-			}
-			start = i + 1;
-		} else if (css[i] == "}") {
-			stack.pop();
-			start = i + 1;
-		}
-	}
-	return out;
-}
-
-/** Splits a selector list on its top-level commas only (not the ones inside :has() or :not()) */
-function selectors(list) {
-	const out = [];
-	let depth = 0;
-	let from = 0;
-	for (let i = 0; i < list.length; i++) {
-		if (list[i] == "(") { depth++; } else if (list[i] == ")") { depth--; } else if (list[i] == "," && depth == 0) {
-			out.push(list.slice(from, i).trim());
-			from = i + 1;
-		}
-	}
-	out.push(list.slice(from).trim());
-	return out;
-}
+const source = readSrc("css/settings.css");
+const plain = stripComments(source);
 
 const all = rules(plain);
-const find = (selector, media = "") => all.filter((r) => r.media == media && selectors(r.selector).includes(selector));
-
-/** One rule's body, failing when it's missing */
-function body(selector, media = "") {
-	const found = find(selector, media);
-	assert.ok(found.length > 0, `${selector} has a rule${media ? ` in ${media}` : ""}`);
-	return found.map((r) => r.body).join("\n");
-}
+const find = (selector, media = "") => findIn(all, selector, media);
+const body = (selector, media = "") => bodyIn(all, selector, media);
 
 const WIDE = "@media (min-width: 1024px)";
 const NARROW = "@media (max-width: 1023px)";
@@ -71,17 +27,23 @@ const HOVER = "@media (hover: hover)";
 const MOTION = "@media (prefers-reduced-motion: no-preference)";
 const TALL = "@media (min-width: 1024px) and (min-height: 720px)";
 const FORCED = "@media (forced-colors: active)";
-const SWATCH = /^\.settingsPage \.themeTile\[data-theme-id="[a-z]+"\]$/;
 const FOCUS = /outline:\s*2px solid var\(--gold\)[\s\S]*outline-offset:\s*2px/;
+
+const BASE = /^\.(blockedList|notifyTable)\b/; // THE BLOCKED LIST'S & NOTIFY TABLE'S BASE RULES, MOVED FROM home.css AS THEY WERE: SCOPED, THEY'D OUTWEIGH THE .settingsPage RULES
 
 test("every rule stays on the Settings page, so nothing leaks to other pages", () => {
 	all.filter((r) => !r.media.startsWith("@keyframes")).forEach((r) => selectors(r.selector).forEach((s) => {
+		if (BASE.test(s)) { return; }
 		assert.match(s, /^(\.settingsPage\b|html:has\(\.settingsPage\))/, `${s} is scoped`);
 	}));
+	const settings = path.join("pages", "settings") + path.sep;
+	for (const file of fs.readdirSync(path.join(SRC, "js"), { recursive: true }).filter((name) => /\.(html|js)$/.test(name) && !name.startsWith(settings))) { // THE UNSCOPED ONES' ELEMENTS ARE ON NO OTHER PAGE, NOR IN gameplay'S SHARED MENU & PANELS
+		assert.doesNotMatch(readSrc(`js/${file}`), /\b(blockedList|notifyTable)\b/, file);
+	}
 });
 
-test("colours come from the theme's variables: hex only in the theme tiles' swatches, no rgb()", () => {
-	all.filter((r) => !selectors(r.selector).every((s) => SWATCH.test(s))).forEach((r) => {
+test("colours come from the theme's variables: no hex, no rgb()", () => {
+	all.forEach((r) => { // THE THEME TILES' SWATCHES (THEIR HEX) ARE IN themes.css NOW
 		assert.doesNotMatch(r.body, /#[0-9a-f]{3,8}\b/i, `${r.selector} has no hex`);
 		assert.doesNotMatch(r.body, /rgba?\(/, `${r.selector} has no rgb()`);
 	});
@@ -96,7 +58,7 @@ const SYSTEM_COLOURS = "Canvas|CanvasText|Highlight|HighlightText|ButtonFace|But
 test("colour values are theme variables, color-mix of them, transparent, currentColor or forced-colors system colours: no named colours", () => {
 	const allowed = new RegExp(`\\b(solid|dashed|dotted|none|inset|transparent|currentColor|inherit|${SYSTEM_COLOURS})\\b`, "g");
 	all.forEach((r) => declarations(r.body).filter((d) => COLOUR_PROPS.test(d.prop)).forEach((d) => {
-		const left = d.value.replace(/var\(--[a-z0-9-]+\)/g, "").replace(/color-mix\(in srgb,/g, "").replace(allowed, "").replace(/-?\d*\.?\d+(px|%|em|rem)?/g, "").replace(/[(),\s]/g, "");
+		const left = d.value.replace(/var\(--[a-z0-9-]+(\)|,)/g, "").replace(/color-mix\(in srgb,/g, "").replace(allowed, "").replace(/-?\d*\.?\d+(px|%|em|rem)?/g, "").replace(/[(),\s]/g, "");
 		assert.equal(left, "", `${r.selector} { ${d.prop}: ${d.value} } uses only the theme's colours`);
 		if (!r.media.includes(FORCED)) { assert.doesNotMatch(d.value, new RegExp(`\\b(${SYSTEM_COLOURS})\\b`), `${r.selector}: system colours only under forced colours`); }
 	}));
@@ -114,8 +76,9 @@ test("gold is never a large fill: at most an 18% tint, except the checked notify
 
 test("each theme tile carries its own theme's three colours, whatever the site's theme is", () => {
 	const ids = ["classic", "olympus", "armory", "club"];
+	const themes = rules(stripComments(readSrc("css/themes.css"))); // EACH TILE'S COLOURS SIT UNDER ITS THEME'S
 	ids.forEach((id) => {
-		const tile = body(`.settingsPage .themeTile[data-theme-id="${id}"]`);
+		const tile = bodyIn(themes, `.settingsPage .themeTile[data-theme-id="${id}"]`);
 		["--tile-green", "--tile-wood", "--tile-cream"].forEach((name) => assert.match(tile, new RegExp(`${name}:\\s*#[0-9a-f]{6}`, "i"), `${id} sets ${name}`));
 	});
 	assert.match(body(".settingsPage .swatch i:nth-child(1)"), /var\(--tile-green\)/);

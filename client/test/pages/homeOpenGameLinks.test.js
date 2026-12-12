@@ -1,10 +1,9 @@
 // OPEN GAMES' ROWS (openGames.js, a.gameCard) LOAD LIKE CONTINUE CURRENT GAME: ONLY THE TURN LABEL SAYS LOADING, SO THE BOARD STAYS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { readSrc, functionBody } = require("../helpers/source.js");
 
-const source = fs.readFileSync(path.join(__dirname, "../../src/js/pages/utils/index.js"), "utf8");
+const source = readSrc("js/pages/utils/index.js");
 
 test("a press on an open game's row starts the loading fill", () => {
 	const line = source.split("\n").find((l) => l.includes("e.target.closest("));
@@ -13,5 +12,7 @@ test("a press on an open game's row starts the loading fill", () => {
 
 test("only the row's turn label says Loading, and it is put back after", () => {
 	const lines = source.split("\n").filter((l) => l.includes('querySelector(".gameOpen, .gameTurn")'));
-	assert.equal(lines.length, 2, "startLoading and stopLoading both pick the label the same way");
+	assert.equal(lines.length, 1, "one place picks the label (loadingLabel)");
+	assert.match(functionBody(source, "startLoading"), /const label = loadingLabel\(btn\);/, "startLoading picks it there");
+	assert.match(functionBody(source, "stopLoading"), /loadingLabel\(loadingBtn\)\.innerText = loadingText;/, "stopLoading puts back the same one");
 });
