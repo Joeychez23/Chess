@@ -102,9 +102,13 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		game.refresh = true;
 	}
 
+	function leaveLines() { // A LINE'S BUTTON IS ABOUT TO HIDE: FOCUS STAYS IN THE PANEL
+		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); }
+	}
+
 	function seal() { // THE BOT'S TURN: THE LINES' BOX SAYS WHY IT IS EMPTY (CSS: #engineLines.sealed)
 		const name = sealedBy();
-		if (name && els.lines.includes(doc.activeElement)) { els.toggle.focus(); } // ITS BUTTON HIDES: FOCUS STAYS IN THE PANEL, AS IN changed()
+		if (name) { leaveLines(); }
 		els.linesBox.classList.toggle("sealed", Boolean(name));
 		els.linesBox.dataset.sealed = name ? t("Lines are hidden while {name} moves.", { name }) : "";
 		return Boolean(name);
@@ -149,7 +153,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		last = null;
 		if (failed) { return; }
 		const step = lineStep(line, on);
-		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); } // ITS BUTTON HIDES BELOW: FOCUS STAYS IN THE PANEL
+		leaveLines(); // THEY HIDE BELOW
 		els.toggle.disabled = Boolean(step.over);
 		if (step.over) {
 			engine.stop();

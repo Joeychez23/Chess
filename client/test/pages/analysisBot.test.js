@@ -67,8 +67,8 @@ test("You play sits beside Play against, hidden until a bot is picked, White the
 });
 
 test("You play is 48px tall with 16px text", () => {
-	assert.match(rule("#analysisSideSelect"), /min-height: 48px;/);
-	assert.match(rule("#analysisSideSelect"), /font-size: 16px;/);
+	assert.match(css, /\n#analysisSideSelect,\n#analysisBotSelect \{/, "the same well as Play against: its 48px & 16px (checked above)");
+	assert.doesNotMatch(rule("#analysisSideSelect"), /min-height|font-size/, "its own rule changes neither");
 	assert.match(css, /\.botField\[hidden\] \{ display: none; \}/);
 });
 

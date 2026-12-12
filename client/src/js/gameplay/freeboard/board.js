@@ -79,7 +79,7 @@ function botAct({ kind }, t) {
  * @param  {[object]} page [{ game, playMoveSound, refreshData, setMoves, startSteps(positions, index), setLine(positions, index),
  * onStep(handler), showPosition, countStartPieces, say(text): the load form's message, "" clears it, botLevel(): the "Play against" pick
  * (null: Off), userSide(): the "You play" pick "w" | "b" (read only while a bot is picked), askBot(fen, level), slide(move, onLanded),
- * dropSlide(), onBot(state): botNoteText's state }]
+ * dropSlide(), onBot(state): botNoteText's state without the name, { kind, side } }]
  * @return {[object]} { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove, loadText,
  * botChanged, botMoveNow, botToMove }
  */
@@ -88,11 +88,24 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	let bottom = "w"; // THE SIDE AT THE BOTTOM WHEN THE BOARD LOADS (prepareFreeBoard)
 	const handlers = []; // onLineChange
 	let thinking = false; // THE BOT'S REPLY IS BEING ASKED FOR OR IS SLIDING: THE BOARD IS LOCKED
-	let quiet = false; // A STEP THAT IS PART OF A MOVE ON THE BOARD OR THE BOT'S OWN: WHAT IT SAYS COMES FROM THERE
-	const turn = () => line.positions[line.index].fen.split(" ")[1];
-	const botSide = () => botLevel() === null ? null : userSide() == "w" ? "b" : "w"; // "w" | "b": THE SIDE THE BOT PLAYS, THE ONE "You play" DIDN'T PICK. null: OFF
-	const botToMove = () => Boolean(botSide()) && turn() == botSide() && !isOver(line); // A BOT IS PICKED, ITS SIDE IS TO MOVE & THE LINE ISN'T OVER
-	const rest = () => ({ kind: botToMove() ? "waiting" : "idle" }); // WHAT THE NOTE SAYS WHEN NOTHING IS ASKED FOR
+	let quiet = false; // INSIDE quietly: stepped SAYS NOTHING
+	const other = (side) => side == "w" ? "b" : "w";
+	const turn = () => line.positions[line.index].fen.split(" ")[1]; // THE SIDE TO MOVE AT THE POSITION SHOWN
+	const botSide = () => botLevel() === null ? null : other(userSide()); // "w" | "b": THE SIDE THE BOT PLAYS, THE ONE "You play" DIDN'T PICK. null: OFF
+	const botsTurn = () => turn() == botSide(); // A BOT IS PICKED & ITS SIDE IS TO MOVE: ITS PIECES ARE LOCKED, EVEN MATED
+	const botToMove = () => botsTurn() && !isOver(line); // ...& THE LINE ISN'T OVER: IT CAN BE ASKED
+	const note = (kind) => onBot({ kind, side: botSide() }); // WHAT THE BOT IS DOING, FOR THE PAGE
+	const rest = () => botToMove() ? "waiting" : "idle"; // WHAT THE NOTE SAYS WHEN NOTHING IS ASKED FOR
+
+	/**
+	 * @description Runs a step that is part of a move on the board or the bot's own: what the note says comes from there, not from stepped
+	 * @param  {[function]} step
+	 */
+	function quietly(step) {
+		quiet = true;
+		step();
+		quiet = false;
+	}
 
 	/**
 	 * @description The line's moves & start, as a game from the server has them
@@ -106,36 +119,29 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 
 	/**
 	 * @description Who may pick up pieces. With a bot picked the player is the "You play" side & the board is locked on the bot's turn;
-	 * Off, the side to move is "the player", so either side can be picked up. viewColor is apart: the board doesn't turn
-	 * @param  {[string]} fen [the position shown]
+	 * Off, the side to move is "the player", so either side can be picked up. viewColor is apart: the board doesn't turn. Set for the
+	 * position shown
 	 */
-	function sideToMove(fen) {
-		const turn = fen.split(" ")[1];
-		if (botSide()) {
-			game.playerColor = userSide();
-			game.opponentColor = botSide();
-			game.opposingMove = turn == botSide();
-			return;
-		}
-		game.playerColor = turn;
-		game.opponentColor = turn == "w" ? "b" : "w";
-		game.opposingMove = false;
+	function setSides() {
+		const bot = botSide();
+		game.playerColor = bot ? userSide() : turn();
+		game.opponentColor = bot || other(turn());
+		game.opposingMove = botsTurn();
 	}
 
 	/**
 	 * @description The stepper showed a position (replay/index.js onStep): it's the line's position now
 	 * @param  {[number]} index
-	 * @param  {[object]} position [line.positions[index]]
 	 */
-	function stepped(index, position) {
+	function stepped(index) {
 		line = { positions: line.positions, index };
-		sideToMove(position.fen);
-		if (thinking) { // A STEP OR A LOAD MEANWHILE WINS: THE REPLY IS DROPPED (line IS A NEW OBJECT), sideToMove SET THE LOCK FOR THE POSITION SHOWN
+		setSides();
+		if (thinking) { // A STEP OR A LOAD MEANWHILE WINS: THE REPLY IS DROPPED (line IS A NEW OBJECT), setSides SET THE LOCK FOR THE POSITION SHOWN
 			thinking = false;
 			dropSlide(); // ITS SLIDE, IF IT HAD STARTED, NO LONGER LANDS HERE
-			onBot(rest());
+			note(rest());
 		} else if (!quiet && botSide()) { // A STEP OR A LOAD WITH A BOT PLAYING: ON ITS TURN IT WAITS TO BE ASKED (botMoveNow), IT NEVER MOVES ON ITS OWN
-			onBot(rest());
+			note(rest());
 		}
 		for (const handler of handlers) { handler(line); }
 	}
@@ -177,7 +183,7 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		game.viewColor = bottom; // FLIP BOARD STILL TURNS IT, A LOAD KEEPS IT
 		game.flipPending = false;
 		game.startPieceCount = countStartPieces(game.response.start_params?.fen);
-		sideToMove(here.fen);
+		setSides();
 		showPosition({ fen: here.fen, facing: here.facing, lastMove: here.move ? [here.move.from, here.move.to] : null });
 		return true;
 	}
@@ -213,22 +219,15 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	 * @param  {[object]} move [{ from, to, promotion? }]
 	 */
 	function play(move) {
-		if (botSide() && turn() == botSide()) {
-			game.opposingMove = true;
-			return refreshData(game.response);
-		}
-		const next = playMove(line, move);
+		const next = !botsTurn() && playMove(line, move);
 		if (!next) {
-			game.opposingMove = false;
+			game.opposingMove = botsTurn();
 			return refreshData(game.response);
 		}
-		quiet = true;
-		useLine(next);
-		quiet = false;
-		if (botLevel() === null) { return; }
-		if (isOver(line)) { return onBot({ kind: "over" }); } // THE PLAYER MATED OR STALEMATED IT: THE NOTE STOPS SAYING "Your move."
-		if (turn() == botSide()) { return botReply(); }
-		onBot({ kind: "played" });
+		quietly(() => useLine(next));
+		if (!botSide()) { return; }
+		if (isOver(line)) { return note("over"); } // THE PLAYER MATED OR STALEMATED IT: THE NOTE STOPS SAYING "Your move."
+		botReply(); // THE PLAYER'S MOVE ALWAYS LEAVES THE BOT'S SIDE TO MOVE: ITS OWN WAS REFUSED ABOVE
 	}
 
 	/**
@@ -243,37 +242,34 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	/**
 	 * @description The picked bot's reply to the move just made on the board ("Play against", the server picks it as in an AI game:
 	 * POST /bot-move). Only the position & the level are sent, nothing the engine panel shows. The board is locked until the reply has
-	 * slid in & is played; a step, a load or another pick meanwhile drops it. Off, or a position that's over: nothing is asked.
-	 * Called after a move on the board that leaves the bot's side to move, or by botMoveNow
+	 * slid in & is played; a step, a load or another pick meanwhile drops it. Only called with the bot to move (botToMove): by play,
+	 * after the player's move, or by botMoveNow
 	 */
 	async function botReply() {
 		const level = botLevel();
-		if (level === null || isOver(line)) { return; }
 		const at = line;
 		const fen = at.positions[at.index].fen;
 		game.opposingMove = true; // NOTHING IS PICKED UP UNTIL THE BOT HAS MOVED
 		thinking = true;
-		onBot({ kind: "thinking" });
+		note("thinking");
 		let answer;
 		try { answer = await askBot(fen, level); } catch { } // A REQUEST THAT FAILS IS NO ANSWER
 		if (line !== at) { return; } // ANOTHER POSITION MEANWHILE: stepped OR botChanged ALREADY SET THE LOCK FOR THE POSITION SHOWN
 		if (game.stepSlide) { // A STEP IS SLIDING (BACK OR FORWARD WAS PRESSED): IT WINS, ITS LANDING UNLOCKS THE BOARD (stepped)
 			thinking = false;
-			return onBot(rest());
+			return note(rest());
 		}
 		const move = answer?.status == 200 && answer.move && playMove(at, answer.move) ? answer.move : null;
 		if (!move) { // NO ANSWER, TOO MANY REQUESTS OR A MOVE THAT ISN'T LEGAL THERE. NEVER ASKED AGAIN ON ITS OWN
 			thinking = false;
-			sideToMove(fen);
-			return onBot({ kind: "failed" });
+			setSides();
+			return note("failed");
 		}
 		slide(move, function () {
 			if (line !== at) { return; }
 			thinking = false; // BEFORE useLine: ITS STEP IS THE BOT'S OWN
-			quiet = true;
-			useLine(playMove(at, move));
-			quiet = false;
-			onBot({ kind: isOver(line) ? "over" : "played" }); // MATE OR STALEMATE: IT ISN'T THE PLAYER'S MOVE
+			quietly(() => useLine(playMove(at, move)));
+			note(isOver(line) ? "over" : "played"); // MATE OR STALEMATE: IT ISN'T THE PLAYER'S MOVE
 		});
 	}
 
@@ -285,12 +281,10 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		if (thinking) {
 			thinking = false;
 			dropSlide();
-			quiet = true;
-			setLine(line.positions, line.index); // DRAWN AGAIN (A PIECE THAT WAS SLIDING GOES BACK) & UNLOCKED; stepped MAKES line A NEW OBJECT, SO THE LATE ANSWER OR SLIDE IS FOR THE OLD ONE
-			quiet = false;
+			quietly(() => setLine(line.positions, line.index)); // DRAWN AGAIN (A PIECE THAT WAS SLIDING GOES BACK); stepped MAKES line A NEW OBJECT, SO THE LATE ANSWER OR SLIDE IS FOR THE OLD ONE
 		}
-		sideToMove(line.positions[line.index].fen);
-		onBot(rest());
+		setSides();
+		note(rest());
 	}
 
 	/**

@@ -295,6 +295,7 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	font-weight: 650;
 }
 
+#analysisSideSelect,
 #analysisBotSelect { /* A WELL */
 	width: 100%;
 	-webkit-appearance: none;
@@ -314,23 +315,9 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
 }
 
-#analysisSideSelect { /* THE SAME WELL AS #analysisBotSelect, A NARROWER CARET GAP */
-	width: 100%;
-	-webkit-appearance: none;
-	appearance: none;
-	min-height: 48px;
-	padding: 0 34px 0 14px;
-	border: 0;
-	border-radius: var(--r);
-	background-color: var(--well-fill);
-	background-image: var(--caret);
+#analysisSideSelect { /* THE SAME WELL, A NARROWER CARET GAP */
+	padding-right: 34px;
 	background-position: right 19px center, right 14px center;
-	background-size: 5px 5px;
-	background-repeat: no-repeat;
-	box-shadow: var(--well-shadow);
-	color: var(--maple-2);
-	font-family: var(--font-mono);
-	font-size: 16px; /* 16PX OR MORE: iOS DOESN'T ZOOM IN ON FOCUS */
 	cursor: pointer;
 }
 

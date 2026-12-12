@@ -71,10 +71,10 @@ function slide(move, onLanded) { // puzzle/index.js slide plus giving the landin
 
 /**
  * @description Writes what the bot is doing under the menu (board.js botNoteText), with the dots while it thinks, then tells onBotChange's handlers
- * @param  {[object]} state [{ kind: "idle" | "thinking" | "played" | "over" | "failed" | "waiting" }]
+ * @param  {[object]} state [{ kind: "idle" | "thinking" | "played" | "over" | "failed" | "waiting", side: the bot's "w" | "b", from the board (none on startBotMenu's first note: the menu is on Off, no bot is named) }]
  */
-function onBot({ kind }) {
-	botNote.textContent = botNoteText({ kind, name: botNames[botSelect.value] || null, side: sideSelect.value == "w" ? "b" : "w" }, t); // side: THE BOT'S
+function onBot({ kind, side }) {
+	botNote.textContent = botNoteText({ kind, name: botNames[botSelect.value] || null, side }, t);
 	botNote.classList.toggle("busy", kind == "thinking");
 	botNote.classList.toggle("failed", kind == "failed");
 	const act = botAct({ kind }, t); // "Try again" OR "Move now" (board.js), NULL: NO BUTTON
