@@ -61,7 +61,7 @@ body.boardLeft .playerName {
 body.boardLeft .playerTaken {
 	display: flex;
 	align-items: center;
-	height: 24px;
+	height: 28px;
 	overflow: hidden;
 	font-family: var(--font-mono);
 	font-size: 12px;
@@ -72,11 +72,11 @@ body.boardLeft .playerTaken:empty { /* NOTHING TAKEN: NO STRIP, SO THE NAME SITS
 	display: none;
 }
 
-body.boardLeft .playerTaken img { /* THE TRAY'S PIECE IMAGES HAVE ROOM AROUND THE PIECE: 64PX DRAWN, 20 x 24PX OF ROW EACH */
+body.boardLeft .playerTaken img { /* THE TRAY'S PIECE IMAGES HAVE ROOM AROUND THE PIECE: AT 48PX A KING RUNS FROM 4 TO 31PX DOWN & 16PX ACROSS. THE STRIP SHOWS ROWS 3 TO 31, 16PX EACH */
 	flex: none;
-	width: 64px;
-	height: 64px;
-	margin: -20px -22px;
+	width: 48px;
+	height: 48px;
+	margin: -3px -16px -17px;
 }
 
 body.boardLeft .playerTaken b {
