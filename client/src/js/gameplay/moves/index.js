@@ -274,7 +274,7 @@ function keepPick(held) {
 
 /**
  * @description The server turned a move down or didn't answer: says so & goes back to the board from before the move,
- * ready for the next try
+ * ready for the next try, then checks the server's game in case this board is behind it
  * @param  {[object]} response [from validate/index.js]
  * @return {[object]} the old game
  */
@@ -290,7 +290,7 @@ function moveFailed(response) {
 	game.mousedownTile = false;
 	game.clickedTile = false;
 	const reset = refreshData(game.revert);
-	if (noAnswer(response)) { checkOpponentMove(); } // The server may have saved it before the answer was lost: catch up on its game (#640)
+	checkOpponentMove(); // A lost answer may hide a saved move, & a refusal can mean this board is behind the server's: catch up on its game (#640)
 	return reset;
 }
 

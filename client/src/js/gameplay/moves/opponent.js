@@ -11,6 +11,7 @@ const { firePremove } = require("../premove/index.js"); // PLAYS THE QUEUED PREM
 const { dropPremovePicker } = require("../premove/clicks.js"); // CLOSES A PREMOVE'S OPEN PROMOTION PICKER WHEN THEIR MOVE STARTS TO SLIDE IN
 const { trackMove } = require("./facing.js"); // KEEPS THE KNIGHT & PIECE LISTS IN STEP WITH A MOVE UNTIL THE SERVER'S COME BACK
 import { startSlide, playMoveSound, refreshData } from "./board.js"; // NOT ./index.js: IT IMPORTS THIS FILE
+import { moveInFlight } from "../menu/index.js"; // A MOVE BEING SLID OR SAVED (menu/index.js REQUIRES THIS FILE, THE BINDING IS READ AT CALL TIME)
 
 const OPPONENT_RETRY_TIME = 5000; // ASKS FOR A FRIEND'S MOVE AGAIN AFTER THIS WHEN THE SERVER DIDN'T ANSWER (ms)
 let opponentRetry = null; // THE TIMER FOR THAT
@@ -34,9 +35,11 @@ export function setLastOpponentMove() {
  */
 export async function checkOpponentMove() { // PROMOTIONS OF OPPOSING PLAYER THROWS INVALID MOVE
 	try {
-		game.revert = game.response
+		const asked = game.revert = game.response; // THE GAME THIS READ IS CHECKED AGAINST
 		const updatedResponse = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); // GET THE GAME
 		if (updatedResponse?.status != 200) { return opponentMoveFailed(updatedResponse); }
+		// A MOVE WENT OUT OR LANDED WHILE THIS READ WAS ON ITS WAY: THE PLAYER'S OWN MOVE WOULD READ AS THE OPPONENT'S. THAT MOVE'S ANSWER BRINGS THE BOARD (moveFailed CHECKS AGAIN)
+		if (moveInFlight() || game.response !== asked) { return; }
 		clearStatus("server");
 		if (updatedResponse.takebacks_left < game.revert.takebacks_left) { return await loadTakeback(updatedResponse); } // A RECONNECT MISSED AN ACCEPTED TAKEBACK. ONLY GOES DOWN ON ONE, AN OLD READ HAS A HIGHER COUNT
 		syncDrawOffer(updatedResponse); // THEIR MOVE ENDS ANY OFFER, A RECONNECT CATCHES UP ON ONE

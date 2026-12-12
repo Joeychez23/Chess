@@ -11,10 +11,11 @@ const { readSrc, functionSource } = require("../helpers/source.js");
 
 /* ---- opponent.js on stubs ---- */
 
-const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [] };
+const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], inFlight: false, duringRead: null };
 const STUBS = {
 	"../state/index.js": "const S = globalThis.__LOST_MOVE; export const game = S.game, chessInst = {}, validateState = { load() {}, get: () => ({ color: 'b', type: 'p' }), move() {} };",
-	"../validate/index.js": "const S = globalThis.__LOST_MOVE; export async function getGame() { return S.reads.shift(); }",
+	"../validate/index.js": "const S = globalThis.__LOST_MOVE; export async function getGame() { S.duringRead?.(); return S.reads.shift(); }",
+	"../menu/index.js": "const S = globalThis.__LOST_MOVE; export function moveInFlight() { return S.inFlight; }",
 	"../utils/index.js": "export function lastMoveBy() {}",
 	"../menu/offers.js": "const S = globalThis.__LOST_MOVE; export function showGameOver() {} export function syncDrawOffer() {} export async function loadTakeback(read) { S.loaded.push(read); }",
 	"../../i18n/index.js": "export const t = (text) => text;",
@@ -46,7 +47,7 @@ const read = (board) => ({ status: 200, state: "OPEN", game_board: board, prev_m
 beforeEach(() => {
 	for (const key of Object.keys(S.game)) { delete S.game[key]; }
 	Object.assign(S.game, { response: read(OLD), opposingMove: false, gameOver: false });
-	S.reads = []; S.loaded = []; S.slides = [];
+	S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
 });
 
 test("the player's own move was saved but its answer was lost: the saved game is loaded", async () => {
@@ -71,13 +72,31 @@ test("on the opponent's turn a new board is still their move sliding in", async 
 	assert.deepEqual(S.slides, [["e2", "e4"]]);
 });
 
-/* ---- moves/index.js: a move with no answer checks the server ---- */
+test("a read that comes back while the player's next move is sliding or saving is dropped, not slid in as the opponent's", async () => {
+	S.game.opposingMove = true; // LOCKED FOR THE PLAYER'S OWN MOVE
+	S.inFlight = true;
+	S.reads.push(read(SAVED));
+	await checkOpponentMove();
+	assert.deepEqual(S.slides, []);
+	assert.deepEqual(S.loaded, []);
+});
 
-test("a move with no answer asks for the saved game after going back to the old board", () => {
+test("a read that started before the game changed is dropped", async () => {
+	S.game.opposingMove = true;
+	S.duringRead = () => { S.game.response = read(SAVED); }; // THE PLAYER'S MOVE WAS SAVED WHILE THE READ WAS OUT
+	S.reads.push(read(SAVED));
+	await checkOpponentMove();
+	assert.deepEqual(S.slides, []);
+	assert.deepEqual(S.loaded, []);
+});
+
+/* ---- moves/index.js: a failed move checks the server ---- */
+
+test("a failed move asks for the saved game after going back to the old board, with or without an answer", () => {
 	const failed = functionSource(readSrc("js/gameplay/moves/index.js"), "moveFailed");
 	const reset = failed.indexOf("refreshData(game.revert)");
 	const check = failed.indexOf("checkOpponentMove()");
 	assert.notEqual(check, -1, "it checks the server");
 	assert.ok(check > reset, "after the old board is back");
-	assert.match(failed, /if \(noAnswer\(response\)\) \{ checkOpponentMove\(\); \}/, "only when there was no answer");
+	assert.doesNotMatch(failed, /if \(noAnswer\(response\)\) \{ checkOpponentMove/, "a refusal checks too: the board may be behind the server's");
 });
