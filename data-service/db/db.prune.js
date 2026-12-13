@@ -16,7 +16,7 @@ const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
 const dbChat = require("./db.chat.js");
 
-const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games only grows
+const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
 const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
 
 /* ---------------------------------------------------------------- */
