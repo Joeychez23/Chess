@@ -1,7 +1,7 @@
 /*
  *  body.js  --  chess frontend
  *	The CRT Monitor's Body
- *	The steel rack the glass sits in (library.glb, model number 8 in _dep/generator/build_library.py): its lamps & its keyboard tray. The
+ *	The steel rack the glass sits in (library.glb, model number 8 in generator/build_library.py): its lamps & its keyboard tray. The
  *	power lamp, the server's four drive lamps & the three state lamps on the screen module's chin (move, check, draw) light from the game's
  *	data (lampsFor); the drives flicker at random while the bot thinks or a move saves. The tray slides out toward the player while the
  *	camera is at the monitor & back as it leaves. Each lamp & the tray keep materials of their own (room.js OWN_MATERIALS), flat colours

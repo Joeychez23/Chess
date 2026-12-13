@@ -13,7 +13,7 @@
 
 const { retrieveGame, closeOverdueGame, updateGame, saveOpening, finishClosedGame, retrieveRatings, saveCardsState } = require("../../db/index.js");
 const { validateMove, gameResult } = require("../../utils/validate.js");
-const { playerInGame, playerColor, isAiGame, gameOpen, gamePending, turnColor, clockAfterMove, LAG_CAP_MS, AI_PLAYER_ID, aiColor } = require("../../utils/games.js");
+const { playerInGame, playerColor, isAiGame, gameOpen, gamePending, turnColor, clockAfterMove, AI_PLAYER_ID, aiColor } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
 
@@ -133,7 +133,7 @@ async function saveMove(req, res, gameData, playerId, move) {
 	const now = Date.now();
 	const clock = clockAfterMove(gameData, now, req.body.lag_ms);
 	if (clock?.flagged) {
-		logClock(gameData, now, req.body.lag_ms, "flagged");
+		logClock(gameData, now, clock.lag, "flagged");
 		const closed = await closeOverdueGame(gameData);
 		if (closed.timed_out) { return res.json(closed); }
 		// The close lost a race: a timer, a read or another tab closed the game, or another move landed. This move isn't played
@@ -149,7 +149,7 @@ async function saveMove(req, res, gameData, playerId, move) {
 	const saved = await updateGame(validated.game_data, prevBoard, result, false, false, clock);
 	// Another move saved first
 	if (saved.status != 200) { return refuse(req, res, 409, "Board changed before the move saved"); }
-	if (clock) { logClock(gameData, now, req.body.lag_ms, `left ${clock[color == "w" ? "white_ms" : "black_ms"]}ms`, color); }
+	if (clock) { logClock(gameData, now, clock.lag || 0, `left ${clock[color == "w" ? "white_ms" : "black_ms"]}ms`, color); }
 
 	if (result) { await finishGameLists(saved.game_data, result.winner); }
 	return res.json(saved);
@@ -159,13 +159,12 @@ async function saveMove(req, res, gameData, playerId, move) {
  * @description The per-move clock log line (#128): what a later choice to move moves to the socket is based on
  * @param  {[object]} gameData [the game as read before the move]
  * @param  {[number]} now [the move's epoch ms]
- * @param  {[number]} lagMs [the body's lag_ms]
+ * @param  {[number]} lag [the ms given back on the clock (clockAfterMove's lag: after the cap & the budget)]
  * @param  {[string]} outcome ["left <ms>ms" or "flagged"]
  * @param  {[string]} color [the mover, read before the move]
  */
-function logClock(gameData, now, lagMs, outcome, color = turnColor(gameData)) {
+function logClock(gameData, now, lag, outcome, color = turnColor(gameData)) {
 	const elapsed = gameData.turn_started_at ? now - Number(gameData.turn_started_at.N) : 0;
-	const lag = Math.min(Math.max(lagMs || 0, 0), LAG_CAP_MS);
 	console.log(`Clock: ${gameData.game_id.S} ${color} took ${elapsed}ms lag ${lag}ms ${outcome}`);
 }
 

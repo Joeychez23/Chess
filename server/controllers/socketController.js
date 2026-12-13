@@ -19,6 +19,7 @@ const { cleanChat } = require("../utils/chatFilter.js");
 const { createChatLimits } = require("../utils/chatLimits.js");
 const { armClock } = require("../utils/clockTimers.js");
 const { createQueue } = require("../utils/matchmaking.js");
+const { abortStrikes } = require("../utils/abortStrikes.js");
 const { createSeeks } = require("../utils/seeks.js");
 const { readRating } = require("../utils/plainItems.js");
 const { refusal } = require("./answers.js");
@@ -49,6 +50,7 @@ function initSocket(server) {
 		myGames: seekerGames,
 		forfeitFriend,
 		matchGame,
+		seekWait: abortStrikes.waitMs,
 		emitToPlayer,
 		emitToSocket: emitToRoom,
 		onMatched: (gameData) => { // THE ABORT GETS ITS TIMER, BOTH HOMES REDRAW

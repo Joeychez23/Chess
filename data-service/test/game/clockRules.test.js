@@ -6,7 +6,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readTimeControl, newStartParams, startParams, clockAfterMove, flagAt, overdue, abortAt, LAG_CAP_MS } = require("../../utils/games.js");
+const { readTimeControl, newStartParams, startParams, clockAfterMove, flagAt, overdue, abortAt, LAG_CAP_MS, LAG_BUDGET_MS, LAG_REFILL_MS } = require("../../utils/games.js");
 
 const WHITE_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
@@ -45,9 +45,9 @@ test("the first move starts the clock and costs nothing", () => {
 });
 
 test("a move takes its time off the mover and adds the increment", () => {
-	assert.deepEqual(clockAfterMove(timed, 14500), { white_ms: 180000 - 4500 + 2000, black_ms: 180000, turn_started_at: 14500 });
+	assert.deepEqual(clockAfterMove(timed, 14500), { white_ms: 180000 - 4500 + 2000, black_ms: 180000, turn_started_at: 14500, white_lag_ms: LAG_BUDGET_MS, lag: 0 });
 	const blackMoves = item({ board: BLACK_TO_MOVE, white_ms: 180000, black_ms: 180000, turn_started_at: 10000, start_params: { color: "w", time_control: { initial: 180, increment: 2 } } });
-	assert.deepEqual(clockAfterMove(blackMoves, 14500), { white_ms: 180000, black_ms: 180000 - 4500 + 2000, turn_started_at: 14500 });
+	assert.deepEqual(clockAfterMove(blackMoves, 14500), { white_ms: 180000, black_ms: 180000 - 4500 + 2000, turn_started_at: 14500, black_lag_ms: LAG_BUDGET_MS, lag: 0 });
 });
 
 test("lag is given back up to the cap, never past the time the turn started with", () => {
@@ -72,8 +72,41 @@ test("a clock skewed behind the turn's start gives the mover only the increment"
 });
 
 test("a move after the flag is flagged unless lag covers it", () => {
-	assert.deepEqual(clockAfterMove(low, 11300, 100), { flagged: true });
+	assert.deepEqual(clockAfterMove(low, 11300, 100), { flagged: true, lag: 100 });
 	assert.equal(clockAfterMove(low, 11300, 400).white_ms, 100);
+});
+
+test("a player at the lag cap every move runs the budget down to the refill", () => {
+	let game = { ...timed0 };
+	const given = [];
+	for (let turn = 0; turn < 6; turn++) {
+		const clock = clockAfterMove(game, 14500, LAG_CAP_MS);
+		given.push(clock.lag);
+		game = { ...timed0, white_lag_ms: { N: String(clock.white_lag_ms) } };
+	}
+	assert.deepEqual(given, [500, 500, 200, 100, 100, 100]); // 1000 TO START, 100 BACK A MOVE
+	assert.equal(given[3], LAG_REFILL_MS);
+});
+
+test("a round trip under the refill is given back in full every move and the budget never passes its start", () => {
+	const clock = clockAfterMove({ ...timed0, white_lag_ms: { N: String(LAG_BUDGET_MS) } }, 14500, 80);
+	assert.equal(clock.lag, 80);
+	assert.equal(clock.white_ms, 180000 - 4500 + 80);
+	assert.equal(clock.white_lag_ms, LAG_BUDGET_MS);
+});
+
+test("an empty lag budget gives nothing back, so a late move flags", () => {
+	const spent = { ...low, white_lag_ms: { N: "0" } };
+	assert.deepEqual(clockAfterMove(spent, 11300, 400), { flagged: true, lag: 0 });
+	assert.equal(clockAfterMove({ ...timed0, white_lag_ms: { N: "0" } }, 14500, 400).white_lag_ms, LAG_REFILL_MS);
+});
+
+test("each side has its own lag budget", () => {
+	const blackMoves = item({ board: BLACK_TO_MOVE, white_ms: 180000, black_ms: 180000, turn_started_at: 10000, start_params: { color: "w", time_control: { initial: 180, increment: 0 } } });
+	const clock = clockAfterMove({ ...blackMoves, white_lag_ms: { N: "0" } }, 14500, 300);
+	assert.equal(clock.lag, 300);
+	assert.equal(clock.black_lag_ms, LAG_BUDGET_MS - 300 + LAG_REFILL_MS);
+	assert.equal(clock.white_lag_ms, undefined);
 });
 
 test("flagAt is the side to move's time, null before the clock starts or after the end", () => {

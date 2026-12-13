@@ -18,10 +18,11 @@ const { readTimeControl } = require("./games.js");
 
 /**
  * @description The seek handlers & tick bound to one queue
- * @param  {[object]} deps [{ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched }]
+ * @param  {[object]} deps [{ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched,
+ * seekWait: ms a player must still wait before seeking (utils/abortStrikes.js), none when left out }]
  * @return {[object]} [{ seek, cancel, drop, tick }]
  */
-function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched }) {
+function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched, seekWait = () => 0 }) {
 	// A SEEK IS ALIVE WHILE ITS TOKEN IS IN live: FROM seek() UNTIL A CANCEL OR DROP OF ITS SOCKET, A NEWER QUEUED SEEK OF
 	// ITS PLAYER, OR ITS MATCH'S ANSWER. A DEAD SEEK IS NEVER QUEUED, RE-QUEUED OR SENT TO matchGame
 	const live = new Set(); // { playerId, socketId }
@@ -35,6 +36,7 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 
 	/**
 	 * @description Queues the socket's player on a clock. Answers 400 bad clock, 401 expired, 409 friend game open (without replace),
+	 * 429 with wait_ms while the player waits out the games they let abort (#578),
 	 * 503 rating read failed or the open friend game couldn't be forfeited
 	 * @param  {[object]} socket
 	 * @param  {[object]} timeControl [{ initial, increment } from the client]
@@ -46,6 +48,8 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 		const control = readTimeControl(timeControl);
 		if (!control) { return ack({ status: 400 }); }
 		if (Date.now() >= socket.data.expiresAt) { return ack({ status: 401 }); }
+		const waitMs = seekWait(socket.data.playerId);
+		if (waitMs > 0) { return ack({ status: 429, wait_ms: waitMs }); }
 		const token = { playerId: socket.data.playerId, socketId: socket.id };
 		live.add(token);
 		let mine;

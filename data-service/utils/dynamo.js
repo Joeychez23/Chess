@@ -1,7 +1,7 @@
 /*
  *  dynamo.js  --  data service
  *	DynamoDB Reads
- *  The read loops db/ and the backfill scripts share. Config-free (the scripts run without .env): each takes the DynamoDB client to use
+ *  The read loops db/ and the backfill script share. Config-free (the scripts run without .env): each takes the DynamoDB client to use
  *
  */
 

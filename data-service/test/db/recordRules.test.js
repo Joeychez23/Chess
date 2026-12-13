@@ -1,13 +1,13 @@
 /*
  *  recordRules.test.js  --  data service tests
  *	Win / Loss / Draw Record Rules (utils/record.js)
- *  Which total a finished game adds to, reading a row's record, and counting a list of games (the backfill)
+ *  Which total a finished game adds to and reading a row's record
  *
  */
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { recordField, readRecord, countRecords, RECORD_FIELDS } = require("../../utils/record.js");
+const { recordField, readRecord, RECORD_FIELDS } = require("../../utils/record.js");
 
 const game = (white, black, extra = {}) => ({ white_player_id: { S: white }, black_player_id: { S: black }, moves: { S: ["e4", "e5"] }, ...extra }); // AS retrieveGame READS IT: moves PARSED
 
@@ -44,11 +44,4 @@ test("a row's record reads as numbers, zero when it has none", () => {
 	assert.deepEqual(readRecord({ friend_wins: { N: "3" }, ai_draws: { N: "1" } }),
 		{ friend: { wins: 3, losses: 0, draws: 0 }, ai: { wins: 0, losses: 0, draws: 1 } });
 	assert.deepEqual(readRecord(undefined), { friend: { wins: 0, losses: 0, draws: 0 }, ai: { wins: 0, losses: 0, draws: 0 } });
-});
-
-test("counting a list of games skips open games and games without a winner", () => {
-	const closed = (g, winner) => ({ ...g, state: { S: "CLOSED" }, winner: { S: winner } });
-	const totals = countRecords([closed(game("alice", "bob"), "w"), closed(game("bob", "alice"), "w"), closed(game("alice", "CHESS_AI"), "draw"),
-		game("alice", "bob"), { ...game("alice", "bob"), state: { S: "CLOSED" } }], "alice");
-	assert.deepEqual(totals, { friend_wins: 1, friend_losses: 1, friend_draws: 0, ai_wins: 0, ai_losses: 0, ai_draws: 1 });
 });

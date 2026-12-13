@@ -13,7 +13,7 @@ const es = makeI18n({ lang: "es", words: esWords });
 const en = makeI18n({ lang: "en", words: {} });
 const online = src("pages/home/online.js");
 const searchText = (i18n, ms) => new Function("elapsedMs", "t", body(online, "searchText"))(ms, i18n.t);
-const seekNote = (i18n, reason) => new Function("reason", "t", body(online, "seekNote"))(reason, i18n.t);
+const seekNote = (i18n, reason, waitMs) => new Function("reason", "waitMs", "t", body(online, "seekNote"))(reason, waitMs, i18n.t);
 
 test("the search timer reads minutes and seconds", () => {
 	assert.match(searchText(en, 7000), /^Searching for an opponent… 0:07$/);
@@ -29,6 +29,9 @@ test("each way a search ends has its note, in English and Spanish", () => {
 		assert.equal(seekNote(en, reason), english);
 		assert.equal(seekNote(es, reason), spanish);
 	}
+	assert.equal(seekNote(en, 429, 61000), "Your last game ended because you didn't move. You can search again in 1:01.");
+	assert.equal(seekNote(es, 429, 29001), "Tu última partida terminó porque no moviste. Puedes buscar de nuevo en 0:30.");
+	assert.equal(seekNote(en, 429), "Couldn't find a game. Try again."); // THE JOIN LIMIT'S 429 HAS NO wait_ms
 	for (const reason of [503, 400, 401, 0]) { assert.equal(seekNote(en, reason), "Couldn't find a game. Try again."); } // 0: NO ANSWER IN 5 s
 });
 

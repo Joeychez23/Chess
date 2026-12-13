@@ -16,6 +16,7 @@
 		"**/.chrome-profile/**",
 		"stockfish/**",
 		"_dep/**",
+		"generator/**",
 		"sony/**",
 		"terraform/**",
 		"wiki/**",

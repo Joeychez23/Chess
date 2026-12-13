@@ -26,6 +26,7 @@ const cookieParser = require("cookie-parser");
 const { readSession } = require("./middleware/auth.js");
 const { fromOurPage } = require("./middleware/csrf.js");
 const { userPlayerId } = require("./controllers/answers.js");
+const { abortStrikes } = require("./utils/abortStrikes.js");
 const { TURN_EMAIL_DELAY } = require("./utils/notify/delays.js");
 const { LAG_CAP_MS, AI_PLAYER_ID } = require("./utils/games.js");
 
@@ -162,7 +163,7 @@ function stopLag(socket) {
 
 /**
  * @description A player's lag in a game, given back on their move's clock: the smallest round trip among their sockets in the game's room, capped at LAG_CAP_MS.
- * shortcut: no lag quota, add one if the log shows players at the cap every move
+ * The data service holds each player's lag budget (clockAfterMove), so a client that answers its pings late runs out
  * @param  {[string]} gameId [game id]
  * @param  {[string]} playerId [auth0 user id without "auth0|"]
  * @return {[number]} lagMs [whole ms, 0 when none has been measured]
@@ -251,6 +252,7 @@ function tellReadTimeout(response) {
  */
 function tellTimeout(gameData) {
 	const gameId = gameData.game_id;
+	if (gameData.reason == "abort") { abortStrikes.aborted(gameData); } // THE SIDE THAT NEVER MOVED WAITS BEFORE ITS NEXT SEEK (#578)
 	emitToGame(gameId, "game-over", { game_id: gameId, winner: gameData.winner, reason: gameData.reason });
 	tellHomes(gameData);
 }
