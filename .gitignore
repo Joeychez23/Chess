@@ -17,6 +17,8 @@ audio
 !.github/dependabot.yml
 *.zip
 .env
+.env.*
+!.env.example
 stockfish
 _dep
 Chess.wiki
