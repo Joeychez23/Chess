@@ -112,7 +112,7 @@ export function markOpenGame(btn) {
 /**
  * @description Play the AI (Home & guest) & Play a friend (Home): swaps the box's text for a picture of the player's open game,
  * a line about it (level or opponent, color, whose move) & Continue current game. If the picture can't be drawn Continue still shows
- * @param  {[object]} box [the .box, it holds a .boxText, a .boardPicture (canvas & figcaption) & a .continueGame link]
+ * @param  {[object]} box [the .box, it holds a .boxText (not on Home), a .boardPicture (canvas & figcaption) & a .continueGame link]
  * @param  {[object]} game [GET /api/chess/game/:gameId response]
  * @param  {[string]} href [where Continue goes: /play/:gameId (signed in) or /play (guest)]
  */
@@ -135,7 +135,8 @@ export async function showCurrentGame(box, game, href) {
 		await drawBoardPicture(canvas, game);
 		picture.hidden = false;
 	} catch (err) { console.log(err); } // An image didn't load, Continue still works
-	box.querySelector(".boxText").hidden = true;
+	const text = box.querySelector(".boxText"); // Home's Play the AI box has none
+	if (text) { text.hidden = true; }
 	continueLink.hidden = false;
 }
 
@@ -174,7 +175,8 @@ export async function showNewGame(box, levelSelect, colorSelect) {
 export function hideCurrentGame(box) {
 	box.querySelector(".boardPicture").hidden = true;
 	box.querySelector(".continueGame").hidden = true;
-	box.querySelector(".boxText").hidden = false;
+	const text = box.querySelector(".boxText"); // Home's Play the AI box has none
+	if (text) { text.hidden = false; }
 }
 
 /* ---------------------------------------------------------------- */

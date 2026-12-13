@@ -26,8 +26,8 @@ function contentSecurityPolicy() {
 	return [
 		"default-src 'self'",
 		"script-src 'self' 'wasm-unsafe-eval'", // WASM ONLY, STILL NO JS eval: THE 3D PIECES' MESHOPT DECODER (client/.../three/board/pieces.js)
-		`style-src ${sources("'self'", "'unsafe-inline'", "https://fonts.googleapis.com")}`,
-		`font-src ${sources("'self'", "https://fonts.gstatic.com")}`,
+		"style-src 'self' 'unsafe-inline'",
+		"font-src 'self'", // THE SITE'S FONT IS BUNDLED (client/src/css/tokens.css)
 		`img-src ${sources("'self'", "data:", assets)}`,
 		`media-src ${sources("'self'", assets)}`,
 		`connect-src ${sources("'self'", assets)}`, // fetch() & SOCKET.IO SAME ORIGIN, THE ASSETS DOMAIN FOR THE 3D PIECES' .glb (GLTFLoader FETCHES IT)
