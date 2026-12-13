@@ -364,7 +364,8 @@ Its failures still show up here, through `/api/health` and the chess server's 50
 
 ## Updating, logs and fixes
 
-To update the live site, run `deploy/deploy.sh` from the repo root: it deploys `main`,
+To update the live site, run `deploy/deploy.sh` from the repo root: it deploys `main`
+once the latest CI run on it passed (`--skip-ci` for an emergency fix),
 checks each service and the public site, and reports whether it came back up.
 `deploy/deploy.sh --rollback` goes back to the version before the last deploy.
 [SETUP.md](../SETUP.md#deploy-a-new-version) has the details, the logs, and a fix for

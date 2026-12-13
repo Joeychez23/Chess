@@ -9,6 +9,8 @@
 #	deploy/deploy.sh                          deploy main
 #	deploy/deploy.sh --rollback               go back to the version before the last deploy
 #	deploy/deploy.sh --data-service-packages  also npm ci on the data service, for a changed lock file (needs an upkeep window)
+#	deploy/deploy.sh --skip-ci                deploy without a passing CI run, for an emergency fix
+#	A deploy stops unless the latest CI run on the branch passed (needs gh, signed in), & only that run's commit is deployed.
 #	BRANCH=other HOST=ubuntu@1.2.3.4 SITE=https://example.com deploy/deploy.sh
 #
 
@@ -22,21 +24,39 @@ if [[ "${1:-}" != --on-server ]]; then
 	BRANCH="${BRANCH:-main}"
 	ACTION=deploy
 	PACKAGES=no
+	SKIP_CI=no
+	SHA=""
 
-	case "${1:-}" in
-		"") ;;
-		--rollback) ACTION=rollback ;;
-		--data-service-packages) PACKAGES=yes ;;
-		*) echo "usage: $0 [--rollback | --data-service-packages]" >&2; exit 2 ;;
-	esac
+	for arg in "$@"; do
+		case "$arg" in
+			--rollback) ACTION=rollback ;;
+			--data-service-packages) PACKAGES=yes ;;
+			--skip-ci) SKIP_CI=yes ;;
+			*) echo "usage: $0 [--rollback] [--data-service-packages] [--skip-ci]" >&2; exit 2 ;;
+		esac
+	done
 
 	if [[ ! "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
 		echo "Bad branch name: $BRANCH" >&2
 		exit 2
 	fi
 
+	# CI ON A PUSH RUNS AFTER THE PUSH, SO THE BRANCH HEAD MAY BE UNTESTED OR FAILING (#651)
+	if [[ "$ACTION" == deploy && "$SKIP_CI" == no ]]; then
+		echo "==> Checking CI on $BRANCH"
+		run="$(gh run list -R Joeychez23/Chess -b "$BRANCH" -w CI -L1 --json conclusion,headSha --jq '.[0] | "\(.conclusion) \(.headSha)"')" || {
+			echo "Can't read the CI runs (is gh installed & signed in?). For an emergency fix: $0 --skip-ci" >&2
+			exit 1
+		}
+		SHA="${run#* }"
+		if [[ "${run%% *}" != success || ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+			echo "STOPPED: the latest CI run on $BRANCH is '${run%% *}', not success (still running, failed, or none). Nothing changed. For an emergency fix: $0 --skip-ci" >&2
+			exit 1
+		fi
+	fi
+
 	result=0
-	ssh -A -o BatchMode=yes "$HOST" bash -s -- --on-server "$ACTION" "$BRANCH" "$PACKAGES" < "$0" || result=$?
+	ssh -A -o BatchMode=yes "$HOST" bash -s -- --on-server "$ACTION" "$BRANCH" "$PACKAGES" "$SHA" < "$0" || result=$?
 
 	# THE CHECK A PLAYER WOULD SEE: THROUGH DNS, nginx & HTTPS. /api/chess/levels ANSWERS WITHOUT DYNAMODB OR AUTH0
 	echo "==> Checking $SITE"
@@ -66,6 +86,7 @@ fi
 ACTION="$2"
 BRANCH="$3"
 PACKAGES="$4"
+CI_SHA="${5:-}" # THE COMMIT CI PASSED ON. EMPTY WITH --skip-ci
 
 REPO=https://github.com/Joeychez23/Chess.git
 CHESS_DIR=/opt/chess
@@ -207,6 +228,8 @@ deploy() {
 	# mktemp MAKES IT 0700 & THE rsync BELOW COPIES THAT ONTO /opt/chess, WHERE THE chess USER ONLY GETS IN THROUGH "OTHER"
 	chmod 755 "$NEW"
 	git clone --quiet --depth 1 --branch "$BRANCH" "$REPO" "$NEW"
+	# A PUSH BETWEEN THE CI CHECK & THIS CLONE WOULD SLIP IN UNTESTED
+	[[ -z "$CI_SHA" || "$(git -C "$NEW" rev-parse HEAD)" == "$CI_SHA" ]] || die "$BRANCH moved past $CI_SHA, the commit CI passed on. Wait for CI on the new commit & deploy again"
 	local commit before
 	commit="$(git -C "$NEW" rev-parse --short HEAD)"
 	before="$(commit_in "$CHESS_DIR")"

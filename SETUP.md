@@ -40,6 +40,11 @@ deploy/deploy.sh
 
 It logs in to Chess-Stockfish with your key forwarded and deploys `main` from GitHub: `npm ci`, the client build and the server's install in a fresh clone first, so a failed install or build changes nothing; then the data service, then the chess server's copy and restart. Each instance keeps its `.env` files, `auth0-jwks.json`, images and audio. It checks the data service's `/health`, the chess server's `/api/chess/levels`, that `/api/health` says `"dynamodb":"ok"` (the chess server's signed calls to the data service work), then `https://chess.aws-prac-route53.com/api/chess/levels`.
 
+The deploy stops before changing anything unless the latest CI run on the branch passed, and it deploys only the commit that run tested. It reads the run with `gh`, so `gh` must be installed and signed in (`gh auth login`). If CI is still running, wait for it. For an emergency fix that can't wait for CI:
+```bash
+deploy/deploy.sh --skip-ci
+```
+
 A restart waits for running requests to finish, so a game closing during a deploy still gets its lists and rating. See [deploy/README.md → Updating, logs and fixes](deploy/README.md#updating-logs-and-fixes).
 
 It worked when the last line is `OK: deploy finished and the site is up.` and the exit code is 0. Any other ending names the step that failed and whether anything changed. A `WARNING` about a `.service` file means the unit changed and needs installing: see [deploy/README.md → Updating, logs and fixes](deploy/README.md#updating-logs-and-fixes).
