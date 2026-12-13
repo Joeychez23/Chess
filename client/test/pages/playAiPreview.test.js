@@ -91,3 +91,31 @@ test("Home & guest show it once the levels are in & no game was shown", () => {
 	const guest = readSrc("js/pages/guest/index.js");
 	assert.match(guest, /showNewGame\(soloBox, aiLevelSelect, aiColorSelect\)/);
 });
+
+/**
+ * @description Home's Play the AI box: a picture & Continue current game but no .boxText
+ */
+function homeSoloBox() {
+	const parts = soloBox();
+	const box = { querySelector: (sel) => (sel === ".boxText" ? null : parts.box.querySelector(sel)) };
+	return { ...parts, box, continueLink: parts.box.querySelector(".continueGame") };
+}
+
+test("Home's box has no text: an open game still shows its board & Continue current game", async () => {
+	const parts = homeSoloBox();
+	const game = { game_board: "8/8/8/8/8/8/8/8 w - - 0 1", player_color: "w", ai: true, ai_level: 1 };
+	const run = new Function("box", "game", "href", "drawBoardPicture", "aiOpponent", "colorText", "timeLeftText", "t", "console", `return (async () => {${bracedBody(utilsSource, "showCurrentGame")}})();`);
+	await run(parts.box, game, "/play/g1", async () => {}, async () => "Ada", () => "You play white", () => "", (s) => s, { log() {} });
+	assert.equal(parts.picture.hidden, false);
+	assert.equal(parts.continueLink.hidden, false);
+	assert.equal(parts.continueLink.href, "/play/g1");
+});
+
+test("Home's box has no text: hiding its game doesn't throw", () => {
+	const parts = homeSoloBox();
+	parts.picture.hidden = false;
+	parts.continueLink.hidden = false;
+	new Function("box", bracedBody(utilsSource, "hideCurrentGame"))(parts.box);
+	assert.equal(parts.picture.hidden, true);
+	assert.equal(parts.continueLink.hidden, true);
+});
