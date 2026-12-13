@@ -172,19 +172,11 @@ earlier are found (safe to run again), then deploy the code.
 
 `user_db`'s `rating-board` index (#69, the leaderboard) only holds rows with
 `board = "rating"`, written once a player has 10 rated games; it projects
-`username` and `rated_games`, never an email. To add it to live tables, in this
-order: `terraform apply` and wait until the index is `ACTIVE`, then with admin
-credentials run `node scripts/backfillRecords.js` in `data-service/` (it adds
-to each player's win / loss / draw totals the finished games on their
-`closed_games` list that are still in `chess_db`, and sets `board` for 10+ rated
-games; AI games the TTL already deleted are gone and not counted, and a finished
-game left on `open_games` is not counted), then deploy the data service and
-server straight away. If the run fails part way, run it again until it finishes
-before deploying: players already done are marked `record_backfilled` and
-skipped. Games that end between the backfill and the deploy are missed. Never run
-the backfill after the deploy: those games, and every game of a player who
-signed up since the first run (their row has no `record_backfilled` mark), are
-already counted as they ended and would be counted twice.
+`username` and `rated_games`, never an email. It is on the
+live tables already. The one-time script that counted the games from before
+records (`scripts/backfillRecords.js`) is deleted: a second run would have
+counted newer players' games twice. Rows it finished still carry a
+`record_backfilled` mark, which nothing reads.
 
 ### Live games index
 

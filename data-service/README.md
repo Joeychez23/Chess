@@ -321,7 +321,7 @@ data-service/                The only code that reads and writes DynamoDB (#245)
   utils/refuse.js            refuse(): the 4xx answer and its REFUSED log line
   utils/signature.js         sign(), signedHeaders(), signatureMatches(): the HMAC the chess server signs with
   utils/tokens.js            Signs the access, refresh & guest tokens with SESSION_PRIVATE_KEY (ES256)
-  utils/dynamo.js            The DynamoDB read loops db/ and the backfill scripts share
+  utils/dynamo.js            The DynamoDB read loops db/ and the backfill script share
   utils/plainBody.js         A response leaves DynamoDB's shapes ({ S: "..." }) plain
   utils/seenOnce.js          A key used once while fresh: replayed request ids & used id_tokens
   utils/chat.js              The chat setting's values (#108)
@@ -329,7 +329,7 @@ data-service/                The only code that reads and writes DynamoDB (#245)
   utils/record.js            Win / loss / draw records (#112) on each signed-in player's row
   utils/gauntlets.js         Puzzle gauntlet rules: the gauntlet the browser sees and a result card's puzzle_db item
   utils/validate.js, rating.js, username.js, sessionKeys.js  The same files as server/utils/ (test/service/shared.test.js)
-  scripts/backfillRecords.js, backfillUsernameSearch.js  One-time fixes for rows from before records and username search, run by hand with an admin's AWS credentials
+  scripts/backfillUsernameSearch.js  A one-time fix for rows from before username search, run by hand with an admin's AWS credentials
   scripts/importPuzzles.js   Fills puzzle_db once, by hand, after the Terraform apply that makes it: `node scripts/importPuzzles.js <lichess_db_puzzle.csv> [--dry-run] [--rate 500]` (unpack the .csv.zst from database.lichess.org first; run with an admin's AWS credentials; safe to run again)
   auth0-jwks.json            Auth0's public keys, saved here (not committed, README.md -> Saving Auth0's keys)
   test/                      Data service tests (npm test): game, account, db and service tests, plus helpers/ (keys.js: the test run's keys)
