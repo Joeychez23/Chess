@@ -168,7 +168,7 @@ because chess-engine-api's site on the same instance already defines
 
 The security headers (#191) come from the server, not nginx
 (`server/middleware/securityHeaders.js`): a Content-Security-Policy that allows
-this site, `CHESS_ASSETS_URL` and Google Fonts, `frame-ancestors 'none'`,
+this site and `CHESS_ASSETS_URL`, `frame-ancestors 'none'`,
 `nosniff` and `Referrer-Policy`. HSTS (one year) is only sent when
 `NODE_ENV=production`, so keep certbot's HTTP -> HTTPS redirect. Set
 `CHESS_ASSETS_URL` in `server/.env` too if the assets aren't on
