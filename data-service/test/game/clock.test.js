@@ -189,6 +189,8 @@ describe("the clock on a move", () => {
 		const late = await move(bob, "game1", "e7", "e5", 60000);
 		assert.equal(late.http, 200, late.message);
 		assert.equal(Number(stored("game1").black_ms.N), 200 + 2000); // 500 GIVEN BACK, NOT 60000
+		assert.equal(Number(stored("game1").black_lag_ms.N), 1000 - 500 + 100); // THE BUDGET LEFT IS SAVED WITH THE MOVE
+		assert.equal(stored("game1").white_lag_ms, undefined);
 	});
 
 	test("a lag that isn't a number is refused", async () => {

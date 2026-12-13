@@ -38,7 +38,7 @@ router.route('/live').get(requirePlayer, onlyFields([]), liveGames);
 // happened)
 router.route('/:gameId').get(onlyFields([]), getGame);
 // POST /games/:gameId/move -> the requester's move on the stored board, closes the game on mate or a draw. lag_ms: a timed game's
-// measured round trip, given back up to LAG_CAP_MS (a move after the flag loses on time)
+// measured round trip, given back up to LAG_CAP_MS & the mover's lag budget (a move after the flag loses on time)
 router.route('/:gameId/move').post(requirePlayer, onlyFields(["from", "to", "promotion", "lag_ms"]), moveGame);
 // POST /games/:gameId/flag -> the chess server's clock timer (signed, no player): the read closes a timed game whose flag fell
 router.route('/:gameId/flag').post(onlyFields([]), noPlayer, flagGame);

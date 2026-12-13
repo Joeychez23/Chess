@@ -286,6 +286,11 @@ async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy,
 	if (clock) {
 		set.push("white_ms = :white_ms", "black_ms = :black_ms");
 		Object.assign(values, { ":white_ms": { N: `${clock.white_ms}` }, ":black_ms": { N: `${clock.black_ms}` } });
+		for (const key of ["white_lag_ms", "black_lag_ms"]) { // THE MOVER'S LAG BUDGET LEFT (#566), ABSENT ON THE FIRST MOVE
+			if (clock[key] === undefined) { continue; }
+			set.push(`${key} = :${key}`);
+			values[`:${key}`] = { N: `${clock[key]}` };
+		}
 	}
 	if (clock && !result) {
 		set.push("turn_started_at = :turn_started_at");

@@ -162,7 +162,7 @@ function stopLag(socket) {
 
 /**
  * @description A player's lag in a game, given back on their move's clock: the smallest round trip among their sockets in the game's room, capped at LAG_CAP_MS.
- * shortcut: no lag quota, add one if the log shows players at the cap every move
+ * The data service holds each player's lag budget (clockAfterMove), so a client that answers its pings late runs out
  * @param  {[string]} gameId [game id]
  * @param  {[string]} playerId [auth0 user id without "auth0|"]
  * @return {[number]} lagMs [whole ms, 0 when none has been measured]
