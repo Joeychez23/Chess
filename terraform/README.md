@@ -286,6 +286,41 @@ terraform apply                         # removes them again
 5 cents an hour (the NAT gateway and its public IP), plus 4.5 cents per GB
 downloaded.
 
+## State
+
+The state is kept in the `aws-prac-chess-tfstate` bucket (us-west-2), set in
+the `backend "s3"` block in `aws-enviroment/main.tf`, so it no longer lives on
+one machine. The bucket is versioned: an earlier state can be brought back
+from the bucket's version list. `use_lockfile` writes a `.tflock` object next
+to the state while a plan or apply runs, so two can't run at once. It needs
+Terraform 1.11 or newer. `.terraform.lock.hcl` is committed, so everyone gets
+the same provider build.
+
+The state holds resource ids and settings and must stay out of Git
+(`*.tfstate` is ignored). The bucket isn't made by Terraform, since Terraform
+needs it before it can start. Making it and moving a local state into it is
+done once:
+
+```bash
+brew update && brew upgrade hashicorp/tap/terraform
+
+aws s3api create-bucket --bucket aws-prac-chess-tfstate --region us-west-2 \
+  --create-bucket-configuration LocationConstraint=us-west-2
+aws s3api put-public-access-block --bucket aws-prac-chess-tfstate \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket aws-prac-chess-tfstate \
+  --versioning-configuration Status=Enabled
+
+cd terraform/aws-enviroment
+cp terraform.tfstate ~/terraform.tfstate.before-s3   # A COPY, UNTIL THE PLAN BELOW IS CLEAN
+terraform init -migrate-state                        # ANSWER yes TO COPY THE STATE TO S3
+terraform plan                                       # MUST SAY No changes
+```
+
+After a clean plan, delete the local `terraform.tfstate` and
+`terraform.tfstate.backup`. Once a newer Terraform has written the state,
+1.4.6 can no longer read it.
+
 ## Monitoring
 
 Alerts go to `alert_email`. Set it in `terraform/aws-enviroment/terraform.auto.tfvars`, which Git
@@ -320,7 +355,7 @@ day, so the email can come hours after a spike, there's no email when it clears,
 
 ```text
 terraform/
-  aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP
+  aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP, the state backend
   modules/server/            IAM role + instance profile, chess + engine DNS records
   modules/cloudfront/        Assets: ACM cert, DNS validation, CloudFront, Route 53 alias
   modules/dynamodb/          Chess (games), user, report and puzzle tables

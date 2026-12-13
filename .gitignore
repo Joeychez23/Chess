@@ -11,6 +11,7 @@ audio
 *.tfvars
 *.terraform
 *.hcl
+!.terraform.lock.hcl
 *.backup
 *.yml
 !.github/workflows/*.yml
