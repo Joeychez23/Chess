@@ -22,6 +22,7 @@ audio
 !.env.example
 stockfish
 _dep
+/generator/
 Chess.wiki
 .DS_Store
 auth0-jwks.json
