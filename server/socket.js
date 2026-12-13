@@ -26,6 +26,7 @@ const cookieParser = require("cookie-parser");
 const { readSession } = require("./middleware/auth.js");
 const { fromOurPage } = require("./middleware/csrf.js");
 const { userPlayerId } = require("./controllers/answers.js");
+const { abortStrikes } = require("./utils/abortStrikes.js");
 const { TURN_EMAIL_DELAY } = require("./utils/notify/delays.js");
 const { LAG_CAP_MS, AI_PLAYER_ID } = require("./utils/games.js");
 
@@ -251,6 +252,7 @@ function tellReadTimeout(response) {
  */
 function tellTimeout(gameData) {
 	const gameId = gameData.game_id;
+	if (gameData.reason == "abort") { abortStrikes.aborted(gameData); } // THE SIDE THAT NEVER MOVED WAITS BEFORE ITS NEXT SEEK (#578)
 	emitToGame(gameId, "game-over", { game_id: gameId, winner: gameData.winner, reason: gameData.reason });
 	tellHomes(gameData);
 }

@@ -12,7 +12,7 @@ const { createSeeks } = require("../../utils/seeks.js");
 
 const BLITZ = { initial: 180, increment: 2 };
 
-function setup({ games = {}, matchGame, forfeitFriend } = {}) {
+function setup({ games = {}, matchGame, forfeitFriend, seekWait } = {}) {
 	const clock = { t: 0 };
 	const queue = createQueue({ now: () => clock.t });
 	const toPlayer = [];
@@ -39,11 +39,22 @@ function setup({ games = {}, matchGame, forfeitFriend } = {}) {
 		emitToPlayer: (playerId, event, data) => toPlayer.push({ playerId, event, data }),
 		emitToSocket: (socketId, event, data) => toSocket.push({ socketId, event, data }),
 		onMatched: (gameData) => matched.push(gameData),
+		seekWait,
 	});
 	const socket = (playerId, id = `s-${playerId}`) => ({ id, data: { playerId, expiresAt: Date.now() + 60000 } });
 	const seek = (sock, timeControl = BLITZ, replace) => new Promise((resolve) => seeks.seek(sock, timeControl, resolve, replace));
 	return { clock, queue, seeks, seek, socket, toPlayer, toSocket, matched, calls, forfeits };
 }
+
+test("a seek while waiting out an aborted game answers 429 with the wait and queues nothing", async () => {
+	const waits = { a: 30000 };
+	const { seek, socket, queue } = setup({ seekWait: (playerId) => waits[playerId] || 0 });
+	assert.deepEqual(await seek(socket("a")), { status: 429, wait_ms: 30000 });
+	assert.equal(queue.size(), 0);
+	assert.deepEqual(await seek(socket("b")), { status: 200 });
+	waits.a = 0;
+	assert.deepEqual(await seek(socket("a")), { status: 200 });
+});
 
 test("a seek with a friend game open answers 409 with its game id", async () => {
 	const { seek, socket, queue } = setup({ games: { a: { rating: 1200, friendGameId: "f1" } } });

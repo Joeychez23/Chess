@@ -19,6 +19,7 @@ const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
 const { emitToGame, tellTimeout, playerLag, tellHomes } = require("../../socket.js");
 const { armClock } = require("../../utils/clockTimers.js");
+const { abortStrikes } = require("../../utils/abortStrikes.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
@@ -65,6 +66,7 @@ async function moveGame(req, res) {
 		return res.status(status).json({ status, message });
 	}
 	saved.message = "Validation Successful";
+	abortStrikes.played(saved.game_data); // A MATCHED GAME PAST BOTH FIRST MOVES CLEARS ITS PLAYERS' ABORT STRIKES (#578)
 	armClock(saved.game_data); // THE NEXT PLAYER'S FLAG GETS ITS TIMER, A MOVE THAT ENDED THE GAME CLEARS IT (utils/clockTimers.js)
 	// Before the opponent & Home are told, they load the game
 	await recordOpening(saved);
