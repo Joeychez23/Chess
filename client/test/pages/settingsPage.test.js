@@ -4,7 +4,11 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { source, body, run, pageScope, savingRig, el } = require("../helpers/settingsPage.js");
 
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** moves the mocked clock on by ms, then lets the saves' promises settle (setImmediate stays real) */
+async function wait(t, ms) {
+	t.mock.timers.tick(ms);
+	await new Promise(setImmediate);
+}
 
 const GROUPS = ["boardGroup", "playGroup", "notifyGroup", "accountGroup", "peopleGroup"];
 
@@ -137,30 +141,31 @@ test("an Unblock whose reload fails still counts the player gone", async () => {
 	assert.deepEqual(shown, [1], "the People & data summary says 1 blocked");
 });
 
-/** startSaving() through the real autosave.js, the page's other functions on stubs */
-async function realSaving(over = {}) {
+/** startSaving() through the real autosave.js, the page's other functions on stubs, on a mocked setTimeout so the waits don't ride on the machine's load */
+async function realSaving(t, over = {}) {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
 	const { saveOnChange } = await import("../../src/js/pages/settings/autosave.js");
 	const rig = savingRig({ saveOnChange, ...over });
 	rig.scope.SAVES = rig.saves;
 	return rig;
 }
 
-test("a flip of the piece statuses back and forth sends once, after its wait, through the real autosave", async () => {
-	const rig = await realSaving();
+test("a flip of the piece statuses back and forth sends once, after its wait, through the real autosave", async (t) => {
+	const rig = await realSaving(t);
 	run("markSaved", rig.scope);
 	for (const value of ["badges", "effects", "badges"]) {
 		rig.scope.setRadio("status_display", value);
 		rig.scope.statusField.fire("change");
 	}
-	await wait(400);
+	await wait(t, 799);
 	assert.deepEqual(rig.scope.calls.requests, [], "still inside the 800ms wait");
-	await wait(500);
+	await wait(t, 1);
 	assert.deepEqual(rig.scope.calls.requests, [{ url: "/api/user/settings/status-display", method: "PUT", body: { status_display: "badges" } }]);
 	assert.equal(rig.scope.uxNote.textContent, "Saved");
 });
 
-test("a refused save before the settings load puts the control back as the page showed it, with the reason", async () => {
-	const rig = await realSaving({ response: { status: 500 } });
+test("a refused save before the settings load puts the control back as the page showed it, with the reason", async (t) => {
+	const rig = await realSaving(t, { response: { status: 500 } });
 	const failures = [];
 	const fail = (error) => failures.push(error);
 	process.on("unhandledRejection", fail);
@@ -170,7 +175,7 @@ test("a refused save before the settings load puts the control back as the page 
 		const pushTurn = rig.scope.notifyBoxes.find((box) => box.dataset.field === "push_turn");
 		pushTurn.checked = false; // ON IN THE MARKUP
 		pushTurn.fire("change");
-		await wait(600);
+		await wait(t, 600);
 		assert.deepEqual(failures, []);
 		assert.equal(rig.scope.aiColorNote.textContent, "Couldn't save. Try again");
 		assert.equal(rig.scope.checkedValue("ai_color"), "alternate");
@@ -224,13 +229,13 @@ test("a change refused & put back before a slow load is no change: the account's
 	assert.equal(rig.options.chat.savedValue, "quick");
 });
 
-test("a start change refused before a slow load, with the bot list empty when the page started, is no change: the account's values show", async () => {
-	const rig = await realSaving({ aiLevelSelect: el({ value: "" }), LEVELS: null, response: { status: 500 } }); // NO OPTIONS YET WHEN startSaving() RUNS
+test("a start change refused before a slow load, with the bot list empty when the page started, is no change: the account's values show", async (t) => {
+	const rig = await realSaving(t, { aiLevelSelect: el({ value: "" }), LEVELS: null, response: { status: 500 } }); // NO OPTIONS YET WHEN startSaving() RUNS
 	rig.scope.aiLevelSelect.value = "1300"; // THE LEVELS CAME, THEIR DEFAULT PICKED
 	run("levelsIn", rig.scope, { levels: { levels: [] } });
 	rig.scope.setRadio("ai_color", "b");
 	rig.scope.aiColorField.fire("change");
-	await wait(600);
+	await wait(t, 600);
 	assert.equal(rig.scope.checkedValue("ai_color"), "alternate", "put back after the refusal");
 	const { loaded } = loadOn(rig, { ai_level: 1700, ai_color: "w", friend_color: "random", chat: "on" });
 	await loaded;

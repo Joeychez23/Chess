@@ -1,7 +1,7 @@
 // The brass plaque buttons on the table: landing clear of the books, monitor & lamp & on the desk, keeping focus & hover through a rebuild, & the nearest clear spot when the asked side is blocked, with real three.js in node, as cardTable-duel.test.js
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { buttonLayout, BOARD_RECT, DESK_AVOID, HAND_Z, PILE_AREA, mountTable, view, plaques, cardRect, box, clear, LIST, DESK_THINGS, laidAt, handRows } = require("../helpers/cardButtons.js");
+const { THREE, buttonLayout, BOARD_RECT, DESK_AVOID, HAND_Z, PILE_AREA, mountTable, view, plaques, cardRect, box, clear, LIST, DESK_THINGS, laidAt, handRows } = require("../helpers/cardButtons.js");
 
 // THE CABLES LEFT THE ROOM. THE BOOKS, FROM build_library.py build_props, IN ROOM SPACE (z = -bake y).
 // THE BOOKS: THREE STACKED ROUND (35, bake y 21), THE BIGGEST 16 x 11 TURNED 0.10 RAD, SO x 35 ± 8.51, z -21 ± 6.27. THE DESK: DESK x -48 .. 48, bake y -32 .. 40
@@ -160,9 +160,13 @@ test("the same list, anchor & cards again lays nothing out (a blocked desk's sea
 	const was = plaques(room)[0].position.clone();
 	table.showButtons(LIST, { ...anchor }); // A NEW OBJECT, THE SAME ASK
 	assert.ok(plaques(room)[0].position.equals(was));
-	const started = performance.now();
-	for (let i = 0; i < 50; i++) { table.showButtons(LIST, { ...anchor }); }
-	assert.ok(performance.now() - started < 5, "50 repeats cost nothing");
+	// EVERY LAYOUT CHECKS ITS PLAQUES AGAINST THE CAMERA ONCE (onScreen's updateMatrixWorld): COUNT THOSE, NOT THE WALL CLOCK
+	const cam = new THREE.PerspectiveCamera(), seen = mountTable({ camera: cam });
+	const layouts = t.mock.method(cam, "updateMatrixWorld");
+	seen.table.showButtons(LIST, anchor);
+	assert.equal(layouts.mock.callCount(), 1, "the first ask lays out");
+	for (let i = 0; i < 50; i++) { seen.table.showButtons(LIST, { ...anchor }); }
+	assert.equal(layouts.mock.callCount(), 1, "50 repeats lay nothing out");
 });
 
 test("no clear place warns once per rebuild, not on every showButtons", (t) => {

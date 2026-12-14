@@ -104,14 +104,18 @@ test("a url that isn't a path on this site opens Home", async () => {
 
 test("whatever a click opens or focuses is on the worker's own origin", async () => {
 	const pieces = ["/", "\\", "\t", "\n", "\r", "\x00", "\x0b", "\x0c", " ", ":", "@", ".", "%2f", "%5c", "evil.example", "?", "#", "play", "javascript:"];
-	const pick = () => pieces[Math.floor(Math.random() * pieces.length)];
+	const seed = Number(process.env.SW_SEED) || 1 + Date.now() % 2147483646; // A FAILURE PRINTS ITS SEED: SW_SEED=<seed> RUNS THE SAME 3000 URLS AGAIN
+	let state = seed;
+	const random = () => (state = (state * 48271) % 2147483647) / 2147483647; // PARK-MILLER, SEEDED
+	const pick = () => pieces[Math.floor(random() * pieces.length)];
 	for (let run = 0; run < 3000; run++) {
-		const url = Array.from({ length: 1 + Math.floor(Math.random() * 8) }, pick).join("");
+		const url = Array.from({ length: 1 + Math.floor(random() * 8) }, pick).join("");
 		const { listeners, seen } = worker([`${ORIGIN}/`, `${ORIGIN}/play/g1`]);
+		const which = `${JSON.stringify(url)} (SW_SEED=${seed})`;
 		await fire(listeners.notificationclick, click(url));
 		for (const target of [...seen.opened, ...seen.focused]) {
-			assert.equal(new URL(target, `${ORIGIN}/sw.js`).origin, ORIGIN, JSON.stringify(url));
+			assert.equal(new URL(target, `${ORIGIN}/sw.js`).origin, ORIGIN, which);
 		}
-		assert.equal(seen.opened.length + seen.focused.length, 1, JSON.stringify(url));
+		assert.equal(seen.opened.length + seen.focused.length, 1, which);
 	}
 });

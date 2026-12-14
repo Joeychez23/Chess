@@ -20,7 +20,7 @@ const testServer = require("../helpers/server.js");
 const { stubPages } = require("../helpers/pages.js");
 const { setConfig } = require("../helpers/testKit.js");
 const config = require("../../config");
-const { call, page, player, named } = testServer;
+const { call, send, page, player, named } = testServer;
 
 let server;
 const pages = stubPages();
@@ -276,9 +276,28 @@ describe("the legal pages pick their copy by session", () => {
 	}
 
 	test("/unsubscribe sends unsubscribe.html signed in or out", async () => {
-		await page("/unsubscribe");
+		assert.equal((await page("/unsubscribe?t=abc")).http, 200); // AS THE EMAIL'S LINK OPENS IT: NO SIGN-IN REDIRECT
 		assert.equal(pages.sent, "unsubscribe.html");
-		await page("/unsubscribe", { as: player("alice") });
+		assert.equal((await page("/unsubscribe", { as: player("alice") })).http, 200);
 		assert.equal(pages.sent, "unsubscribe.html");
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Unknown Paths (routes/index.js)
+/* ---------------------------------------------------------------- */
+
+describe("unknown paths", () => {
+	test("an unknown /api path answers 404 \"Wrong route\"", async () => {
+		const res = await send("GET", "/api/nothing-here", {});
+		assert.equal(res.http, 404);
+		assert.deepEqual(res.body, { status: 404, message: "Wrong route" });
+	});
+
+	test("an unknown page goes Home", async () => {
+		const res = await page("/nothing-here");
+		assert.equal(res.http, 302);
+		assert.equal(res.location, "/");
+		assert.equal(pages.sent, null, "no page sent");
 	});
 });

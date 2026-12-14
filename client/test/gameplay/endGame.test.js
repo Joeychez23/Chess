@@ -77,12 +77,22 @@ registerHooks({
 const endGame = require("../../src/js/gameplay/menu/endGame.js");
 const press = () => endGame.handleRestart({ preventDefault() {}, stopPropagation() {} });
 
-beforeEach(() => {
+const CARD_RESTART = () => ({ ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
+const clean = () => {
 	S.calls.length = S.forfeit.length = S.newCards.length = 0;
 	S.nextResponse = null;
 	S.turn = "b";
 	for (const k of Object.keys(S.game)) { delete S.game[k]; }
 	BTN.textContent = "";
+};
+
+beforeEach(async () => {
+	clean();
+	// endGame.js KEEPS replaceOpen (A 409 ASKED, THE NEXT PRESS REPLACES) ACROSS TESTS: A FAILED RESTART PUTS IT BACK TO false, SO ANY ORDER RUNS THE SAME
+	Object.assign(S.game, CARD_RESTART());
+	S.newCards.push({ status: 500, message: "reset between tests" });
+	await press();
+	clean();
 });
 
 test("a card game won by taking the King shows its line under the result", () => {
@@ -132,7 +142,7 @@ test("a chess AI game's failed forfeit on the AI's turn still hands the turn bac
 });
 
 test("Restart's other failures keep today's line & clear the replace", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
+	Object.assign(S.game, CARD_RESTART());
 	S.newCards.push({ status: 500 }, { status: 200, game_id: "g3" });
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
@@ -143,7 +153,7 @@ test("Restart's other failures keep today's line & clear the replace", async () 
 });
 
 test("Restart's 503 shows its line & leaves Restart as it was (still Forfeit & restart, the next press replaces)", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
+	Object.assign(S.game, CARD_RESTART());
 	S.newCards.push({ status: 409, game_id: "open1", message: "AI game already open" }, { status: 503, message: "Your other game couldn't be closed. Try again." }, { status: 200, game_id: "g2" });
 	await press();
 	assert.equal(BTN.textContent, "Forfeit & restart");
@@ -157,10 +167,8 @@ test("Restart's 503 shows its line & leaves Restart as it was (still Forfeit & r
 });
 
 test("a 503 on a first press (no replace asked: the data service is down) is not the forfeit's: the plain line, the next press still asks first", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
-	S.newCards.push({ status: 500 }, { status: 503, message: "Try again in a moment" }, { status: 409, game_id: "open1", message: "AI game already open" });
-	await press(); // ANY OTHER FAILURE PUTS replaceOpen BACK TO false
-	S.calls.length = 0;
+	Object.assign(S.game, CARD_RESTART());
+	S.newCards.push({ status: 503, message: "Try again in a moment" }, { status: 409, game_id: "open1", message: "AI game already open" });
 	await press();
 	assert.deepEqual(S.calls.filter((c) => c[0] === "newCards" || c[0] === "status"), [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
 	S.calls.length = 0;
@@ -170,10 +178,8 @@ test("a 503 on a first press (no replace asked: the data service is down) is not
 });
 
 test("a 409 without the open game's id (a save conflict, no other game open) is the plain failure, not the forfeit question", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
-	S.newCards.push({ status: 500 }, { status: 409, message: "Game lists changed before the save: alice" });
-	await press(); // ANY OTHER FAILURE PUTS replaceOpen BACK TO false
-	S.calls.length = 0;
+	Object.assign(S.game, CARD_RESTART());
+	S.newCards.push({ status: 409, message: "Game lists changed before the save: alice" });
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
 	assert.equal(BTN.textContent, "Restart");
