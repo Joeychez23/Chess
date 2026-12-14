@@ -317,8 +317,17 @@ function disconnectPlayer(playerId) {
 	if (io && playerId) { io.in(`player:${playerId}`).disconnectSockets(true); }
 }
 
+/**
+ * @description A connected socket by its id (a seeker's, to read as its player)
+ * @param  {[string]} socketId
+ * @return {[object]} socket [null when it's gone]
+ */
+function socketById(socketId) {
+	return io?.sockets.sockets.get(socketId) || null;
+}
+
 
 module.exports = {
 	createIo, leaveGames, countWatchers, tellWatchers, startLag, stopLag,
-	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellReadTimeout, tellHomes, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer,
+	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellReadTimeout, tellHomes, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, socketById,
 };

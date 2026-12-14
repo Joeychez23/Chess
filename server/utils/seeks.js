@@ -19,10 +19,11 @@ const { readTimeControl } = require("./games.js");
 /**
  * @description The seek handlers & tick bound to one queue
  * @param  {[object]} deps [{ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched,
- * seekWait: ms a player must still wait before seeking (utils/abortStrikes.js), none when left out }]
+ * seekWait: ms a player must still wait before seeking (utils/abortStrikes.js), none when left out,
+ * savedMatch: async ([entryA, entryB]) => the open online game a match with no answer made for the pair | null, throws when it can't read (#576) }]
  * @return {[object]} [{ seek, cancel, drop, tick }]
  */
-function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched, seekWait = () => 0 }) {
+function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched, seekWait = () => 0, savedMatch = async () => null }) {
 	// A SEEK IS ALIVE WHILE ITS TOKEN IS IN live: FROM seek() UNTIL A CANCEL OR DROP OF ITS SOCKET, A NEWER QUEUED SEEK OF
 	// ITS PLAYER, OR ITS MATCH'S ANSWER. A DEAD SEEK IS NEVER QUEUED, RE-QUEUED OR SENT TO matchGame
 	const live = new Set(); // { playerId, socketId }
@@ -102,6 +103,18 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 		if (live.has(token)) { queue.add(entry); }
 	}
 
+	// A MATCH WITH NO ANSWER MAY HAVE MADE THE GAME (#576): READ IT BACK AS THE MATCH. A READ THAT FAILS STILL REDRAWS BOTH HOMES, SO A GAME THERE SHOWS
+	async function madeAnyway(a, b) {
+		try {
+			const gameData = await savedMatch([a.entry, b.entry]);
+			return gameData ? { status: 200, game_data: gameData } : null;
+		} catch (err) {
+			console.log(`Match read-back for ${a.entry.playerId} & ${b.entry.playerId} failed: ${err?.message}`);
+			for (const { entry } of [a, b]) { emitToPlayer(entry.playerId, "games", {}); }
+			return null;
+		}
+	}
+
 	async function match(a, b) {
 		const ended = (seeker, reason) => { if (kill(seeker.token)) { emitToSocket(seeker.entry.socketId, "seek-ended", { reason }); } };
 		let response;
@@ -109,6 +122,7 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 			response = await matchGame([a.entry.playerId, b.entry.playerId], a.entry.timeControl);
 		} catch (err) {
 			console.log(`Match for ${a.entry.playerId} & ${b.entry.playerId} failed: ${err?.message}`);
+			if (err?.unanswered) { response = await madeAnyway(a, b); }
 		}
 		if (response?.status === 200 && response.game_data) {
 			for (const { entry } of [a, b]) {
