@@ -142,7 +142,7 @@ test("a chess AI game's failed forfeit on the AI's turn still hands the turn bac
 });
 
 test("Restart's other failures keep today's line & clear the replace", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
+	Object.assign(S.game, CARD_RESTART());
 	S.newCards.push({ status: 500 }, { status: 200, game_id: "g3" });
 	await press();
 	assert.deepEqual(S.calls, [["newCards", false], ["status", "action", "A new game couldn't be started. Try again."]]);
@@ -153,7 +153,7 @@ test("Restart's other failures keep today's line & clear the replace", async () 
 });
 
 test("Restart's 503 shows its line & leaves Restart as it was (still Forfeit & restart, the next press replaces)", async () => {
-	Object.assign(S.game, { ai: true, gameOver: true, cardGame: { startColor: "w" }, response: { ai_level: 3 }, GAME_URL: "/api/chess" });
+	Object.assign(S.game, CARD_RESTART());
 	S.newCards.push({ status: 409, game_id: "open1", message: "AI game already open" }, { status: 503, message: "Your other game couldn't be closed. Try again." }, { status: 200, game_id: "g2" });
 	await press();
 	assert.equal(BTN.textContent, "Forfeit & restart");

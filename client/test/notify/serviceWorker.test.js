@@ -111,10 +111,11 @@ test("whatever a click opens or focuses is on the worker's own origin", async ()
 	for (let run = 0; run < 3000; run++) {
 		const url = Array.from({ length: 1 + Math.floor(random() * 8) }, pick).join("");
 		const { listeners, seen } = worker([`${ORIGIN}/`, `${ORIGIN}/play/g1`]);
+		const which = `${JSON.stringify(url)} (SW_SEED=${seed})`;
 		await fire(listeners.notificationclick, click(url));
 		for (const target of [...seen.opened, ...seen.focused]) {
-			assert.equal(new URL(target, `${ORIGIN}/sw.js`).origin, ORIGIN, `${JSON.stringify(url)} (SW_SEED=${seed})`);
+			assert.equal(new URL(target, `${ORIGIN}/sw.js`).origin, ORIGIN, which);
 		}
-		assert.equal(seen.opened.length + seen.focused.length, 1, `${JSON.stringify(url)} (SW_SEED=${seed})`);
+		assert.equal(seen.opened.length + seen.focused.length, 1, which);
 	}
 });

@@ -276,9 +276,9 @@ describe("the legal pages pick their copy by session", () => {
 	}
 
 	test("/unsubscribe sends unsubscribe.html signed in or out", async () => {
-		await page("/unsubscribe");
+		assert.equal((await page("/unsubscribe?t=abc")).http, 200); // AS THE EMAIL'S LINK OPENS IT: NO SIGN-IN REDIRECT
 		assert.equal(pages.sent, "unsubscribe.html");
-		await page("/unsubscribe", { as: player("alice") });
+		assert.equal((await page("/unsubscribe", { as: player("alice") })).http, 200);
 		assert.equal(pages.sent, "unsubscribe.html");
 	});
 });

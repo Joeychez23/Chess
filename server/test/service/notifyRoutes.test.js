@@ -1,7 +1,7 @@
 /*
  *  notifyRoutes.test.js  --  chess server tests
  *	Notify Routes (#84)
- *  /api/notify/key, /api/notify/push(/remove), /api/notify/unsubscribe & the /unsubscribe page (the notify switches are in
+ *  /api/notify/key, /api/notify/push(/remove), /api/notify/unsubscribe & /unsubscribe's one-click post (the /unsubscribe page is in pages/pageRoutes.test.js, the notify switches in
  *  pages/settings.test.js, the CSP & /sw.js's cache header in security/securityHeaders.test.js). The data service's push & unsubscribe calls are stubbed
  *  (mock.method on dataClient), so each test sees exactly what the server passed on
  *
@@ -16,13 +16,11 @@ const dataClient = require("../../dataClient.js");
 const { takeTokens, resetLimits, PUSH_LIMITS, UNSUBSCRIBE_LIMITS } = require("../../middleware/rateLimit.js");
 const { call, send, player, ourOrigin } = testServer;
 const { useConfig } = require("../helpers/testKit.js");
-const { stubPages } = require("../helpers/pages.js");
 
 const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "p256dh-key", auth: "auth-key" } };
 const ORIGIN = () => ({ Origin: ourOrigin(), "Content-Type": "application/json" });
 
 let server, saved;
-const pages = stubPages(); // THE TESTS DON'T BUILD client/dist: THE PAGE ROUTE'S sendFile ANSWERS 200 & RECORDS THE FILE
 before(async () => { server = await testServer.start(); });
 after(() => server.close());
 beforeEach(() => {
@@ -176,13 +174,6 @@ describe("unsubscribe", () => {
 		for (let i = 0; i < 60; i++) { await send("POST", "/api/notify/unsubscribe", {}, { headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.9" }, body }); }
 		const limited = await send("POST", "/api/notify/unsubscribe", {}, { headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.9" }, body });
 		assert.equal(limited.http, 429);
-	});
-
-	test("/unsubscribe serves its page to a signed-out visitor", async () => {
-		const res = await send("GET", "/unsubscribe?t=abc", {}, { headers: {} });
-		assert.equal(res.location, null); // NO SIGN-IN REDIRECT
-		assert.equal(res.http, 200);
-		assert.equal(pages.sent, "unsubscribe.html");
 	});
 });
 
