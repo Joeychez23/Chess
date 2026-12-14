@@ -239,15 +239,8 @@ function emitToRoom(room, event, data) {
 // Tell Timeout
 /* ---------------------------------------------------------------- */
 /**
- * @description A read closed a game on time & answered it: both players are told. A refused read's closed_game is told by the data client (dataClient.call.js)
- * @param  {[object]} response [the data service's read]
- */
-function tellReadTimeout(response) {
-	if (response.timed_out && response.game_data) { tellTimeout(response.game_data); }
-}
-
-/**
- * @description A read closed a friend game on time: both boards open the menu & both Homes redraw
+ * @description A read closed a friend game on time: both boards open the menu & both Homes redraw. Called by the data client
+ * (dataClient.call.js) for every answer that says so
  * @param  {[object]} gameData [the closed game item]
  */
 function tellTimeout(gameData) {
@@ -329,5 +322,5 @@ function socketById(socketId) {
 
 module.exports = {
 	createIo, leaveGames, countWatchers, tellWatchers, startLag, stopLag,
-	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellReadTimeout, tellHomes, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, socketById,
+	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellHomes, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, socketById,
 };

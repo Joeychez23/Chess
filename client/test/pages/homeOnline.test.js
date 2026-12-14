@@ -12,8 +12,9 @@ const esWords = require("../../src/js/i18n/es/home.json");
 const es = makeI18n({ lang: "es", words: esWords });
 const en = makeI18n({ lang: "en", words: {} });
 const online = src("pages/home/online.js");
-const searchText = (i18n, ms) => new Function("elapsedMs", "t", body(online, "searchText"))(ms, i18n.t);
-const seekNote = (i18n, reason, waitMs) => new Function("reason", "waitMs", "t", body(online, "seekNote"))(reason, waitMs, i18n.t);
+const minutesSeconds = new Function("seconds", body(online, "minutesSeconds"));
+const searchText = (i18n, ms) => new Function("elapsedMs", "t", "minutesSeconds", body(online, "searchText"))(ms, i18n.t, minutesSeconds);
+const seekNote = (i18n, reason, waitMs) => new Function("reason", "waitMs", "t", "minutesSeconds", body(online, "seekNote"))(reason, waitMs, i18n.t, minutesSeconds);
 
 test("the search timer reads minutes and seconds", () => {
 	assert.match(searchText(en, 7000), /^Searching for an opponent… 0:07$/);

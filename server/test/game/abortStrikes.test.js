@@ -11,7 +11,7 @@ const { createAbortStrikes, ABORT_WAIT_MS, ABORT_WAIT_MAX_MS, ABORT_FORGET_MS } 
 
 const WHITE_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-const game = (id, board = WHITE_TO_MOVE, extra = {}) => ({ game_id: id, game_board: board, white_player_id: "alice", black_player_id: "bob", online: true, ...extra });
+const game = (id, board = WHITE_TO_MOVE, extra = {}) => ({ game_id: id, state: "OPEN", game_board: board, white_player_id: "alice", black_player_id: "bob", online: true, ...extra });
 
 function strikesAt() {
 	const clock = { t: 1000000 };
@@ -53,10 +53,10 @@ test("a matched game past both first moves clears both players, one still waitin
 	const { strikes } = strikesAt();
 	strikes.aborted(game("g1"));
 	strikes.aborted(game("g2", BLACK_TO_MOVE));
-	strikes.played(game("g3", BLACK_TO_MOVE, { abort_at: 5 })); // WHITE MOVED, BLACK CAN STILL LET IT ABORT
-	strikes.played(game("g3", WHITE_TO_MOVE, { online: undefined })); // A FRIEND GAME
+	strikes.pastFirstMoves(game("g3", BLACK_TO_MOVE, { abort_at: 5 })); // WHITE MOVED, BLACK CAN STILL LET IT ABORT
+	strikes.pastFirstMoves(game("g3", WHITE_TO_MOVE, { online: undefined })); // A FRIEND GAME
 	assert.equal(strikes.waitMs("alice"), ABORT_WAIT_MS);
-	strikes.played(game("g3"));
+	strikes.pastFirstMoves(game("g3"));
 	assert.equal(strikes.waitMs("alice"), 0);
 	assert.equal(strikes.waitMs("bob"), 0);
 	strikes.aborted(game("g4"));

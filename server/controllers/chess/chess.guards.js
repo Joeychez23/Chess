@@ -1,7 +1,7 @@
 /*
  *  chess.guards.js  --  chess server
  *	Chess Routes: who the request is & what they get back
- *  Reading a game or the requester's lists (a read that finds a game out of time closes it, both players are told here),
+ *  Reading a game or the requester's lists (a read that finds a game out of time closes it, the data client tells both players),
  *  the opening every game handler shares (loadMyGame, loadPlayerGame), who the requester is in a game, telling the side to move (notifyTurn)
  *  & one run at a time per game (runOnce). reply, httpStatus & userPlayerId live in ../answers.js & are re-exported here
  *
@@ -14,8 +14,7 @@
 const { isAiGame, playerColor, playerName } = require("../../utils/plainItems.js");
 const notifications = require("../../utils/notify/index.js"); // CALLED THROUGH THE MODULE, SO THE TESTS CAN SWAP notify
 const { readGuestCookie } = require("../../middleware/auth.js");
-const { retrieveGame: readGame, myGames: readMyGames } = require("../../dataClient.js");
-const { tellTimeout, tellReadTimeout } = require("../../socket.js");
+const { retrieveGame: readGame, myGames } = require("../../dataClient.js"); // myGames: LISTING THEM CLOSES THE GAMES THAT RAN OUT OF TIME, THE DATA CLIENT TELLS BOTH PLAYERS
 const { armClock } = require("../../utils/clockTimers.js");
 const { userPlayerId, reply, refusal, httpStatus } = require("../answers.js"); // RE-EXPORTED BELOW, SO chess/index.js KEEPS ITS KEYS
 
@@ -75,25 +74,14 @@ async function loadPlayerGame(req, res, { consistentRead, cards = "refuse" } = {
 }
 
 /**
- * @description Reads a game. A read of a game whose player to move ran out of time closes it (data-service/db/), both players are told here
+ * @description Reads a game. A read of a game whose player to move ran out of time closes it (data-service/db/), both players are told by the data client
  * @param  {[string]} gameId [game id]
  * @param  {[boolean]} consistent [true = sees every finished save]
  * @return {[object]} response [the data service's { status, game_data, message }]
  */
 async function retrieveGame(gameId, consistent) {
 	const response = await readGame(gameId, consistent);
-	tellReadTimeout(response);
 	if (response.game_data) { armClock(response.game_data); } // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), A DEPLOY LOST THE OLD ONE
-	return response;
-}
-
-/**
- * @description The requester's row & game lists. Listing them closes their games that ran out of time, both players are told here
- * @return {[object]} response [the data service's { status, user_data, message }]
- */
-async function myGames() {
-	const response = await readMyGames();
-	for (const gameData of response.user_data?.timed_out_games || []) { tellTimeout(gameData); }
 	return response;
 }
 

@@ -49,4 +49,14 @@ async function* pages(connection, method, params) {
 	} while (ExclusiveStartKey);
 }
 
-module.exports = { BATCH_GET_KEYS, batchGetAll, pages };
+/**
+ * @description Every item of a scan, page after page (pages): a page is read only once the items before it are used
+ * @param  {[object]} connection [a DynamoDB client]
+ * @param  {[object]} params [the scan's params, without ExclusiveStartKey]
+ * @return {[object]} items [an async iterator of the items]
+ */
+async function* scanItems(connection, params) {
+	for await (const page of pages(connection, "scan", params)) { yield* page.Items || []; }
+}
+
+module.exports = { BATCH_GET_KEYS, batchGetAll, pages, scanItems };

@@ -125,6 +125,15 @@ async function username(playerId) {
 // Load Game
 /* ---------------------------------------------------------------- */
 /**
+ * @description What a read that closed the game on time adds to the route's answer, so the chess server tells both players (#565)
+ * @param  {[object]} response [retrieveGame's, timed_out: true when this read closed the game]
+ * @return {[object]} closed [{ timed_out: true, closed_game } | null when the read didn't close it]
+ */
+function closedOnRead(response) {
+	return response.timed_out ? { timed_out: true, closed_game: response.game_data } : null;
+}
+
+/**
  * @description Reads the game a route acts on & checks the requester plays in it, in this order: a missing game answers the read as it is, a
  * requester who isn't in it is refused (403), then, when their message is given, a PENDING game (409 pending) & a game that isn't open (409 open)
  * @param  {[object]} options [{ consistent (true by default, false = an eventually consistent read), pending (message), open (message) }]
@@ -140,7 +149,7 @@ async function loadGame(req, res, { consistent = true, pending, open } = {}) {
 		return null;
 	}
 	const gameData = response.game_data;
-	if (response.timed_out) { res.locals.closed = { timed_out: true, closed_game: gameData }; }
+	res.locals.closed = closedOnRead(response);
 	const playerId = playerInGame(req.player, gameData);
 	if (!playerId) {
 		refuse(req, res, 403, "Player is not in this game");
@@ -158,4 +167,4 @@ async function loadGame(req, res, { consistent = true, pending, open } = {}) {
 }
 
 
-module.exports = { loadGame, created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, dropSentInvite, username };
+module.exports = { loadGame, closedOnRead, created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, dropSentInvite, username };

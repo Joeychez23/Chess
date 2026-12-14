@@ -35,8 +35,18 @@ test("a board page whose game never starts still sets up the bar for the visitor
 
 test("a guest whose game can't be made gets Login/Signup on Exit, never Logout", () => {
 	const notFound = read("pages/play/index.js").match(/function gameNotFound[\s\S]*?\n}/)[0];
-	assert.match(notFound, /openRefusalMenu\(title, auth, !sessionUser\)/);
-	const guest = read("pages/utils/boardRefusal.js").match(/if \(guestLogin\) \{[\s\S]*?\} else/)[0];
-	assert.match(guest, /optExitBtn\.textContent = t\("Login\/Signup"\)/);
-	assert.doesNotMatch(guest, /logoutBtn|startLogoutButtons/);
+	assert.match(notFound, /openRefusalMenu\(title, auth, sessionUser\)/);
+	// openRefusalMenu RUN AGAINST A STUB DOCUMENT: THE PAGE'S HELPERS ONLY LOAD IN THE BROWSER
+	const body = read("pages/utils/boardRefusal.js").match(/export function openRefusalMenu\(title, auth, sessionUser\) \{([\s\S]*?)\n}/)[1];
+	const openRefusalMenu = new Function("title", "auth", "sessionUser", "document", "window", "t", "GAME_ITEM_IDS", "startNav", "startLogoutButtons", "showTableBackground", body);
+	const exitWith = (sessionUser) => {
+		const elements = {};
+		const element = (id) => elements[id] ||= { id, parentElement: {}, classes: [], classList: { add(name) { this.owner.classes.push(name); } }, addEventListener() {}, focus() {} };
+		const document = { getElementById: (id) => { const el = element(id); el.classList.owner = el; return el; } };
+		let logoutButtons = false;
+		openRefusalMenu("Game not found", {}, sessionUser, document, { location: {} }, (text) => text, ["optResume"], () => () => {}, () => { logoutButtons = true; }, () => {});
+		return { text: elements.optExit.textContent, classes: elements.optExit.classes, logoutButtons };
+	};
+	assert.deepEqual(exitWith(null), { text: "Login/Signup", classes: [], logoutButtons: false });
+	assert.deepEqual(exitWith({ username: "someone" }), { text: "Logout", classes: ["logoutBtn"], logoutButtons: true });
 });

@@ -59,6 +59,7 @@ function reset() {
 	[...STAND_INS, clients].forEach((standIn) => standIn.reset()); // clients CLOSES THE TABS BEFORE THE LIMITS RESET
 	resetLimits();
 	require("../../controllers/socketController.js").resetChatLimits();
+	require("../../utils/abortStrikes.js").abortStrikes.reset();
 	resetHealth();
 }
 

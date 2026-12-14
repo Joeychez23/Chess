@@ -67,6 +67,7 @@ module.exports = {
 	chatAllowed: onPlain(games.chatAllowed),
 	flagAt: onPlain(games.flagAt),
 	abortAt: onPlain(games.abortAt),
+	turnColor: onPlain(games.turnColor),
 	readRating: onPlain(rating.readRating),
 	toItem
 };

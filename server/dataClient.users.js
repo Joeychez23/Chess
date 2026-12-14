@@ -9,7 +9,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { call } = require("./dataClient.call.js");
+const { call, DELETE_ACCOUNT_WAIT } = require("./dataClient.call.js");
 
 
 /* ---------------------------------------------------------------- */
@@ -141,8 +141,8 @@ function changeFriend(action, username) {
  * They're taken off everyone's friend lists; friend_ids says who to tell.
  */
 function deleteUser() {
-	// Scans chess_db, user_db & report_db & erases each game, so it waits longer than other writes (Auth0's login is already gone by then)
-	return call("POST", "/users/me/delete", undefined, 30000);
+	// Waits longer than other writes (Auth0's login is already gone by then)
+	return call("POST", "/users/me/delete", undefined, DELETE_ACCOUNT_WAIT);
 }
 
 

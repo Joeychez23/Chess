@@ -1,7 +1,8 @@
 /*
  *  seekSocket.test.js  --  chess server tests
  *	Play Online Over The Socket (server/socket.js, #86)
- *  Two signed in players who seek the same clock are matched into one online game, a seek dies with its socket
+ *  Two signed in players who seek the same clock are matched into one online game, a seek dies with its socket, a match
+ *  with no answer is read back, and a player who let a matched game abort waits before the next seek
  *
  */
 
@@ -9,8 +10,11 @@ require("../helpers/env.js");
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, listen } = testServer;
+const { call, player, listen, peek, poke, dataServiceWillStall, dataServiceWillAnswer } = testServer;
 const { sleep, raceTimeout } = require("../helpers/testKit.js");
+const { move, load } = require("../helpers/games.js");
+const { timeouts } = require("../../dataClient.js");
+const socket = require("../../socket.js");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -20,6 +24,32 @@ beforeEach(() => testServer.reset());
 const BLITZ = { initial: 180, increment: 2 };
 const seek = (tab, timeControl) => new Promise((resolve) => tab.emit("seek", timeControl, resolve));
 const within = (promise, ms) => raceTimeout(promise, ms, () => "nothing");
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/**
+ * @description Runs fn with writes that time out after 300 ms, so a stalled match is unanswered quickly
+ */
+async function withShortWrites(fn) {
+	const saved = timeouts.POST;
+	timeouts.POST = 300;
+	try { return await fn(); } finally { timeouts.POST = saved; }
+}
+
+/**
+ * @description Two new players matched into an online game. Each test uses its own names: the queue won't pair a pair that just played
+ * @return {[object]} [{ gameId, white, black, whiteTab, blackTab }]
+ */
+async function matchedPair(nameA, nameB) {
+	const players = { [nameA]: player(nameA), [nameB]: player(nameB) };
+	const tabs = { [nameA]: await listen(players[nameA]), [nameB]: await listen(players[nameB]) };
+	await seek(tabs[nameA], BLITZ);
+	await seek(tabs[nameB], BLITZ);
+	const { game_id: gameId } = await within(tabs[nameA].heard("matched"), 3000);
+	await within(tabs[nameB].heard("matched"), 3000);
+	const whiteId = peek("chess_db", gameId).white_player_id.S;
+	const [whiteName, blackName] = whiteId == players[nameA].id ? [nameA, nameB] : [nameB, nameA];
+	return { gameId, white: players[whiteName], black: players[blackName], whiteTab: tabs[whiteName], blackTab: tabs[blackName] };
+}
 
 test("two players seeking the same clock are matched into one online game", async () => {
 	const alice = player("alice");
@@ -87,4 +117,58 @@ test("a cancelled seek isn't matched", async () => {
 	assert.deepEqual(await new Promise((resolve) => aliceTab.emit("cancel-seek", resolve)), { status: 200 });
 	await seek(bobTab, BLITZ);
 	assert.equal(await within(bobTab.heard("matched"), 1500), "nothing");
+});
+
+test("a match whose answer never comes is read back and both players hear matched", async () => {
+	const erinTab = await listen(player("erin"));
+	const frankTab = await listen(player("frank"));
+	await withShortWrites(async () => {
+		dataServiceWillStall("/games/match"); // THE DATA SERVICE MAKES THE GAME, ITS ANSWER NEVER COMES
+		await seek(erinTab, BLITZ);
+		await seek(frankTab, BLITZ);
+		const matched = await within(erinTab.heard("matched"), 5000);
+		assert.equal(typeof matched.game_id, "string");
+		assert.deepEqual(await within(frankTab.heard("matched"), 3000), matched);
+	});
+});
+
+test("a match read-back that fails ends both seeks with error and redraws both homes", async () => {
+	const ginaTab = await listen(player("gina"));
+	const hankTab = await listen(player("hank"));
+	await withShortWrites(async () => {
+		dataServiceWillStall("/games/match");
+		await seek(ginaTab, BLITZ);
+		await seek(hankTab, BLITZ);
+		dataServiceWillAnswer("/users/me", 500, "Save failed"); // THE READ-BACK OF THE PAIR'S GAME
+		for (const tab of [ginaTab, hankTab]) {
+			assert.deepEqual(await within(tab.heard("seek-ended"), 5000), { reason: "error" });
+			assert.deepEqual(await within(tab.heard("games"), 3000), {});
+		}
+		assert.equal(ginaTab.events.some((seen) => seen.event == "matched"), false);
+	});
+});
+
+test("a player who let a matched game abort waits before the next seek, the other side does not", async () => {
+	const { gameId, white, whiteTab, blackTab } = await matchedPair("ivan", "judy");
+	poke("chess_db", gameId, { abort_at: { N: String(Date.now() - 1000) } }); // NOBODY MOVED IN TIME
+	const read = await load(gameId, white);
+	assert.deepEqual([read.state, read.reason], ["CLOSED", "abort"]);
+	const waited = await seek(whiteTab, BLITZ);
+	assert.equal(waited.status, 429);
+	assert.ok(waited.wait_ms > 25000 && waited.wait_ms <= 30000, `wait_ms ${waited.wait_ms}`);
+	assert.deepEqual(await seek(blackTab, BLITZ), { status: 200 });
+	await new Promise((resolve) => blackTab.emit("cancel-seek", resolve));
+});
+
+test("a matched game past both first moves clears the wait", async () => {
+	const { gameId, white, black, whiteTab } = await matchedPair("kim", "leo");
+	// AN EARLIER MATCHED GAME WHITE LET ABORT
+	socket.tellTimeout({ game_id: "earlier", state: "CLOSED", reason: "abort", winner: null, game_board: START_FEN, white_player_id: white.id, black_player_id: "someone" });
+	assert.equal((await seek(whiteTab, BLITZ)).status, 429);
+	assert.equal((await move(gameId, white, "e2", "e4")).http, 200);
+	assert.equal((await seek(whiteTab, BLITZ)).status, 429); // BLACK CAN STILL LET IT ABORT
+	assert.equal((await move(gameId, black, "e7", "e5")).http, 200);
+	assert.equal((await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: white })).http, 200);
+	assert.deepEqual(await seek(whiteTab, BLITZ), { status: 200 });
+	await new Promise((resolve) => whiteTab.emit("cancel-seek", resolve));
 });

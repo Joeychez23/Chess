@@ -2,7 +2,7 @@
  *  db.prune.js  --  data service
  *	Game Lists
  *  Reading the games in a player's game lists: drops the ones TTL deleted, closes the ones that ran out of time, and splits them
- *  for Home (open games, finished games, invites). Delete my account finds every game of the player by a scan here, to delete or anonymize it first
+ *  for Home (open games, finished games, invites)
  *
  */
 
@@ -10,15 +10,12 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { overdue, AI_PLAYER_ID, DELETED_PLAYER_ID, OPEN_SEAT } = require("../utils/games.js");
-const { pages } = require("../utils/dynamo.js");
+const { overdue, AI_PLAYER_ID } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
-const dbChat = require("./db.chat.js");
 
 const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
-const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
 
 /* ---------------------------------------------------------------- */
 // Prune open games
@@ -116,77 +113,6 @@ async function pruneInvites(userData) {
 }
 
 /* ---------------------------------------------------------------- */
-// Erase a player's games (Delete my account)
-/* ---------------------------------------------------------------- */
-const SEAT_FIELDS = ["white_player_id", "black_player_id", "inviter_id"]; // The chess_db fields that keep a player id once the game is over
-const OFFER_FIELDS = ["draw_offer_player_id", "takeback_player_id", "rematch_player_id"]; // A live offer's id: removed, an offer from DELETED_PLAYER_ID could still be accepted
-const ID_FIELDS = [...SEAT_FIELDS, ...OFFER_FIELDS]; // Every chess_db field that holds a player id
-
-/**
- * @description Every chess_db game a player is in, found by a scan & not their row's lists (closed_games keeps only the newest 500)
- * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @return {[array]} games [game items: game_id, ID_FIELDS & the names]
- * @throws when a page can't be read, before the row is gone so Delete my account can run again
- */
-async function gamesOfPlayer(userId) {
-	// shortcut: a Scan of the whole table on every account delete, fine while deletes are rare; add a player index when they aren't
-	const games = [];
-	for await (const page of pages(dbClient.connection, "scan", {
-		TableName: dbClient.CHESS_TABLE,
-		ConsistentRead: true, // The chess server forfeits their open games just before
-		ProjectionExpression: ["game_id", "white_name", "black_name", ...ID_FIELDS].join(", ") // No filter: filtered here, a Scan reads (& costs) every item either way
-	})) {
-		games.push(...(page.Items || []).filter((game) => isTheirGame(game, userId)));
-	}
-	return games;
-}
-
-/**
- * @description Erases a player from every game they're in: an AI game, or one whose other player was deleted too, is deleted. In a friend game
- * their chat messages go (db.chat.js removeChat), then one update puts DELETED_NAME for their name & DELETED_PLAYER_ID in their seat fields, & removes their offers.
- * The id goes last, so a delete that stops halfway still finds the game when it runs again. Their opponents keep the game, its result & their own messages
- * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @throws when a game can't be read or saved, before the row is gone so Delete my account can run again
- */
-async function eraseGamesOf(userId) {
-	for (const game of await gamesOfPlayer(userId)) {
-		const color = game.white_player_id?.S == userId ? "w" : "b";
-		const otherId = game[color == "w" ? "black_player_id" : "white_player_id"]?.S;
-		// Nobody else sees it (an unjoined challenge link, or an item with no other side, has nobody else)
-		if (!otherId || otherId == AI_PLAYER_ID || otherId == DELETED_PLAYER_ID || otherId == OPEN_SEAT) {
-			await dbClient.connection.deleteItem({ TableName: dbClient.CHESS_TABLE, Key: { game_id: game.game_id } });
-			continue;
-		}
-		const removed = await dbChat.removeChat(game.game_id.S, color); // Their messages go with their name (#107)
-		if (removed.status == 500) { throw new Error(removed.message); }
-		if (removed.status == 404) { continue; } // TTL took the game
-		const nameField = color == "w" ? "white_name" : "black_name";
-		const set = SEAT_FIELDS.filter((field) => game[field]?.S == userId).map((field) => `${field} = :id`);
-		if (game[nameField]) { set.push(`${nameField} = :name`); }
-		const remove = OFFER_FIELDS.filter((field) => game[field]?.S == userId);
-		if (remove.includes("rematch_player_id")) { remove.push("rematch_expires"); }
-		await updateIfExists(game, `SET ${set.join(", ")}${remove.length ? ` REMOVE ${remove.join(", ")}` : ""}`, { ":id": { S: DELETED_PLAYER_ID }, ...(game[nameField] ? { ":name": { S: DELETED_NAME } } : {}) });
-	}
-}
-
-/**
- * @description Updates a game only while it's still there: TTL may have deleted it since the read, and an update would make a new item
- * @param  {[object]} game [a game item, its game_id is the key]
- * @param  {[string]} UpdateExpression [the update]
- * @param  {[object]} ExpressionAttributeValues [its values]
- * @throws any error but the item being gone
- */
-async function updateIfExists(game, UpdateExpression, ExpressionAttributeValues) {
-	await dbClient.conditional("updateItem", {
-		TableName: dbClient.CHESS_TABLE,
-		Key: { game_id: game.game_id },
-		UpdateExpression,
-		ConditionExpression: "attribute_exists(game_id)",
-		ExpressionAttributeValues
-	});
-}
-
-/* ---------------------------------------------------------------- */
 // Prune a game list
 /* ---------------------------------------------------------------- */
 /**
@@ -258,6 +184,5 @@ module.exports = {
 	pruneOpenGames,
 	pruneClosedGames,
 	pruneInvites,
-	gamesOfPlayer,
-	eraseGamesOf
+	isTheirGame
 };

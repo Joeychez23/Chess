@@ -438,34 +438,6 @@ describe("game lists", () => {
 		assert.deepEqual(await closedList(), []);
 	});
 
-	test("Delete my account deletes the player's AI games, finished or open, and keeps their friend games", async () => {
-		await finishGames(2);
-		const friendGame = (await db.initializeGame("friend1", "alice", "bob", false, {})).game_data;
-		await db.closeGame(friendGame, "w", "checkmate");
-		await db.initializeGame("open1", "alice", "CHESS_AI", 3, {});
-
-		await db.eraseGamesOf("alice");
-		assert.equal(fakeDynamo.peek("chess_db", "game1"), undefined);
-		assert.equal(fakeDynamo.peek("chess_db", "game2"), undefined);
-		assert.equal(fakeDynamo.peek("chess_db", "open1"), undefined);
-		assert.ok(fakeDynamo.peek("chess_db", "friend1"));
-	});
-
-	test("Delete my account replaces only the player's own name, in finished friend games", async () => {
-		const asWhite = (await db.initializeGame("friend1", "alice", "bob", false, { names: { w: "Alice", b: "Bob" } })).game_data;
-		await db.closeGame(asWhite, "w", "checkmate");
-		const asBlack = (await db.initializeGame("friend2", "bob", "alice", false, { names: { w: "Bob", b: "Alice" } })).game_data;
-		await db.closeGame(asBlack, "w", "checkmate");
-		await db.initializeGame("ai1", "alice", "CHESS_AI", 3, {});
-
-		await db.eraseGamesOf("alice");
-		assert.equal(fakeDynamo.peek("chess_db", "friend1").white_name.S, "Deleted player");
-		assert.equal(fakeDynamo.peek("chess_db", "friend1").black_name.S, "Bob");
-		assert.equal(fakeDynamo.peek("chess_db", "friend2").white_name.S, "Bob");
-		assert.equal(fakeDynamo.peek("chess_db", "friend2").black_name.S, "Deleted player");
-		assert.equal(fakeDynamo.peek("chess_db", "ai1"), undefined);
-	});
-
 	test("a finished game left in open_games isn't the open game", async () => {
 		await newGame(); // OPEN
 		await db.initializeGame("game2", "alice", "CHESS_AI", 3, {});

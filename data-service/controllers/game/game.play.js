@@ -45,7 +45,7 @@ async function getGame(req, res) {
 	// Game not found
 	if (!response.game_data) { return res.json(response); }
 	// A read that closed the game on time: the chess server tells both players, even when this requester is refused
-	const closed = response.timed_out ? { timed_out: true, closed_game: response.game_data } : {};
+	const closed = gameShared.closedOnRead(response) || {};
 	if (!req.player) { return refuse(req, res, 401, "No player", closed); }
 	// A challenge link: the read may be from before they took the seat
 	if (response.game_data.challenge && !playerInGame(req.player, response.game_data)) {
@@ -133,7 +133,7 @@ async function saveMove(req, res, gameData, playerId, move) {
 	const now = Date.now();
 	const clock = clockAfterMove(gameData, now, req.body.lag_ms);
 	if (clock?.flagged) {
-		logClock(gameData, now, clock.lag, "flagged");
+		logClock(gameData, now, clock.lag, "flagged", color);
 		const closed = await closeOverdueGame(gameData);
 		if (closed.timed_out) { return res.json(closed); }
 		// The close lost a race: a timer, a read or another tab closed the game, or another move landed. This move isn't played
@@ -149,7 +149,7 @@ async function saveMove(req, res, gameData, playerId, move) {
 	const saved = await updateGame(validated.game_data, prevBoard, result, false, false, clock);
 	// Another move saved first
 	if (saved.status != 200) { return refuse(req, res, 409, "Board changed before the move saved"); }
-	if (clock) { logClock(gameData, now, clock.lag || 0, `left ${clock[color == "w" ? "white_ms" : "black_ms"]}ms`, color); }
+	if (clock) { logClock(gameData, now, clock.lag, `left ${clock[color == "w" ? "white_ms" : "black_ms"]}ms`, color); }
 
 	if (result) { await finishGameLists(saved.game_data, result.winner); }
 	return res.json(saved);
@@ -163,7 +163,7 @@ async function saveMove(req, res, gameData, playerId, move) {
  * @param  {[string]} outcome ["left <ms>ms" or "flagged"]
  * @param  {[string]} color [the mover, read before the move]
  */
-function logClock(gameData, now, lag, outcome, color = turnColor(gameData)) {
+function logClock(gameData, now, lag, outcome, color) {
 	const elapsed = gameData.turn_started_at ? now - Number(gameData.turn_started_at.N) : 0;
 	console.log(`Clock: ${gameData.game_id.S} ${color} took ${elapsed}ms lag ${lag}ms ${outcome}`);
 }

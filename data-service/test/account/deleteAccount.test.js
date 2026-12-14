@@ -1,13 +1,13 @@
 /*
- *  deleteErasesAll.test.js  --  data service tests
- *	Delete my account erases all of a player's data
+ *  deleteAccount.test.js  --  data service tests
+ *	Delete my account erases all of a player's data (controllers/userController.js deleteMe, db/db.erase.js)
  *  Their games are found by a scan of chess_db, not their row's lists: friend games lose their name, chat & id, AI games go,
- *  their reports go and their id leaves other players' blocked lists. A failed scan keeps the row so the delete can run again
+ *  their reports go and their id leaves other players' blocked lists. A failed scan or save keeps the row so the delete can run again
  *
  */
 
 require("../helpers/env.js");
-const { test } = require("node:test");
+const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const service = require("../helpers/service.js");
@@ -161,5 +161,88 @@ test("a scan of the games that comes back in two pages is read to the end", asyn
 
 	assert.equal((await deleteMe()).status, 200);
 	assert.equal(paged.mock.calls.filter((c) => c.arguments[0].TableName == "chess_db").length, 2);
-	for (const gameId of ["old1", "old2"]) { assert.ok(!JSON.stringify(peek("chess_db", gameId)).includes("lice"), gameId); }
+	for (const gameId of ["old1", "old2"]) {
+		const game = peek("chess_db", gameId);
+		for (const field of ["white_player_id", "black_player_id", "white_name", "black_name"]) { assert.notEqual(game[field]?.S?.toLowerCase(), "alice", `${gameId} ${field}`); }
+	}
+});
+
+// Bob blocked alice: his row is the one Delete my account saves
+async function bobBlocksAlice() {
+	await signIn();
+	await call("GET", "/users/me", { as: players.bob });
+	poke("user_db", "bob", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: ["alice"] }) } });
+}
+
+// Blocked list saves (SET friend_lists on bob's row) lose their race the first `times` tries
+function blockedSavesLose(t, times) {
+	const updateItem = DynamoDB.prototype.updateItem;
+	let lost = 0;
+	return t.mock.method(DynamoDB.prototype, "updateItem", async function (params) {
+		if (params.TableName == "user_db" && params.Key.user_id.S == "bob" && params.UpdateExpression == "SET friend_lists = :lists" && lost < times) {
+			lost++;
+			throw dynamoError("ConditionalCheckFailedException", "The conditional request failed");
+		}
+		return updateItem.call(this, params);
+	});
+}
+
+test("a blocked list save that loses its first race is read again and still loses their id", async (t) => {
+	await bobBlocksAlice();
+	const saves = blockedSavesLose(t, 1);
+
+	assert.equal((await deleteMe()).status, 200);
+	assert.equal(saves.mock.calls.filter((c) => c.arguments[0].Key.user_id.S == "bob").length, 2);
+	assert.deepEqual(JSON.parse(peek("user_db", "bob").friend_lists.S).blocked, []);
+	assert.equal(peek("user_db", "alice"), undefined);
+});
+
+test("a blocked list save that loses every race is a 500 and keeps the row, so the delete can run again", async (t) => {
+	await bobBlocksAlice();
+	const saves = blockedSavesLose(t, Infinity);
+
+	assert.equal((await deleteMe()).http, 500);
+	saves.mock.restore();
+	assert.ok(peek("user_db", "alice"));
+	assert.deepEqual(JSON.parse(peek("user_db", "bob").friend_lists.S).blocked, ["alice"]);
+
+	assert.equal((await deleteMe()).status, 200);
+	assert.deepEqual(JSON.parse(peek("user_db", "bob").friend_lists.S).blocked, []);
+});
+
+describe("eraseGamesOf", () => {
+	const finishGames = async (count) => {
+		for (let i = 1; i <= count; i++) {
+			const game = (await db.initializeGame(`game${i}`, "alice", "CHESS_AI", 3, {})).game_data;
+			await db.closeGame(game, i % 2 ? "w" : "draw", i % 2 ? "checkmate" : "stalemate");
+		}
+	};
+
+	test("Delete my account deletes the player's AI games, finished or open, and keeps their friend games", async () => {
+		await finishGames(2);
+		const friendGame = (await db.initializeGame("friend1", "alice", "bob", false, {})).game_data;
+		await db.closeGame(friendGame, "w", "checkmate");
+		await db.initializeGame("open1", "alice", "CHESS_AI", 3, {});
+
+		await db.eraseGamesOf("alice");
+		assert.equal(peek("chess_db", "game1"), undefined);
+		assert.equal(peek("chess_db", "game2"), undefined);
+		assert.equal(peek("chess_db", "open1"), undefined);
+		assert.ok(peek("chess_db", "friend1"));
+	});
+
+	test("Delete my account replaces only the player's own name, in finished friend games", async () => {
+		const asWhite = (await db.initializeGame("friend1", "alice", "bob", false, { names: { w: "Alice", b: "Bob" } })).game_data;
+		await db.closeGame(asWhite, "w", "checkmate");
+		const asBlack = (await db.initializeGame("friend2", "bob", "alice", false, { names: { w: "Bob", b: "Alice" } })).game_data;
+		await db.closeGame(asBlack, "w", "checkmate");
+		await db.initializeGame("ai1", "alice", "CHESS_AI", 3, {});
+
+		await db.eraseGamesOf("alice");
+		assert.equal(peek("chess_db", "friend1").white_name.S, "Deleted player");
+		assert.equal(peek("chess_db", "friend1").black_name.S, "Bob");
+		assert.equal(peek("chess_db", "friend2").white_name.S, "Bob");
+		assert.equal(peek("chess_db", "friend2").black_name.S, "Deleted player");
+		assert.equal(peek("chess_db", "ai1"), undefined);
+	});
 });

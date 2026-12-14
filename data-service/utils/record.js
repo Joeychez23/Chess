@@ -12,8 +12,6 @@
 const { scoreFor } = require("./rating.js");
 const { AI_PLAYER_ID } = require("./games.js");
 
-const RECORD_FIELDS = ["friend_wins", "friend_losses", "friend_draws", "ai_wins", "ai_losses", "ai_draws"]; // NUMBERS ON A user_db ROW
-
 /* ---------------------------------------------------------------- */
 // Record Field
 /* ---------------------------------------------------------------- */
@@ -22,7 +20,7 @@ const RECORD_FIELDS = ["friend_wins", "friend_losses", "friend_draws", "ai_wins"
  * @param  {[object]} gameData [game item]
  * @param  {[string]} color ["w" or "b"]
  * @param  {[string]} winner ["w", "b" or "draw"]
- * @return {[string]} field [one of RECORD_FIELDS, null when nothing is counted: a card game, a game that ended before both sides moved, or the AI's side]
+ * @return {[string]} field [friend_wins, friend_losses, friend_draws, ai_wins, ai_losses or ai_draws (numbers on a user_db row), null when nothing is counted: a card game, a game that ended before both sides moved, or the AI's side]
  */
 function recordField(gameData, color, winner) {
 	if (gameData.mode?.S == "cards") { return null; }
@@ -65,4 +63,4 @@ function readRecord(userData) {
 }
 
 
-module.exports = { RECORD_FIELDS, recordField, readRecord };
+module.exports = { recordField, readRecord };

@@ -10,8 +10,8 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { Chess, DEFAULT_POSITION, validateFen } = require("chess.js"); // SAME VERSION AS THE SERVER
-const { faceMove } = require("../../../../../server/utils/validate.js"); // THE SERVER'S FACING RULES
+const { Chess, DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE SERVER
+const { faceMove, legalStartFen } = require("../../../../../server/utils/validate.js"); // THE SERVER'S FACING & START POSITION RULES
 const { buildPositions } = require("../replay/positions.js");
 
 const MAX_INPUT = 20000; // CHARACTERS OF A PASTED FEN OR PGN
@@ -20,38 +20,16 @@ const MAX_INPUT = 20000; // CHARACTERS OF A PASTED FEN OR PGN
 // Lines
 /* ---------------------------------------------------------------- */
 /**
- * @description A legal start position as its full FEN. The legality checks of the server's checkStartFen, but a finished position
- * (checkmate or a draw) is kept: the board shows it & isOver reports it
+ * @description A legal start position as its full FEN, by the server's legalStartFen: the legality checks of checkStartFen, but a
+ * finished position (checkmate or a draw) is kept: the board shows it & isOver reports it
  * @param  {[string]} fen [left out or blank = the standard position]
  * @return {[string]} fen [throws Error("Invalid position") when it isn't a legal position]
  */
 function playableFen(fen) {
 	if (typeof fen != "string" || !fen.trim()) { return DEFAULT_POSITION; }
-	let fields = fen.trim().split(/\s+/);
-	if (fields.length >= 2 && fields.length < 6) { fields = fields.concat(["-", "-", "0", "1"].slice(fields.length - 6)); } // MISSING FIELDS GET THEIR DEFAULTS
-	fen = fields.join(" ");
-
-	const rows = fields[0].split("/");
-	if (!validateFen(fen).ok || /[pP]/.test(rows[0] + rows[7])) { throw new Error("Invalid position"); } // UNREADABLE, KINGS, PAWNS ON RANK 1 OR 8
-	const otherSide = [...fields];
-	otherSide[1] = fields[1] == "w" ? "b" : "w"; // THE SIDE THAT ISN'T MOVING
-	otherSide[3] = "-";
-	const board = new Chess(otherSide.join(" "));
-	if (board.isCheck()) { throw new Error("Invalid position"); }
-	if (fields[3] != "-") { // AN EN PASSANT SQUARE NO PAWN JUST PASSED IS DROPPED: chess.js TAKES IT & ITS MOVES COME OUT WRONG
-		const [file, rank] = fields[3];
-		const white = fields[1] == "w"; // WHITE TAKES ON RANK 6, BLACK'S PAWN STANDS ON RANK 5 & CAME FROM RANK 7
-		const pawn = board.get(`${file}${white ? 5 : 4}`);
-		const passed = rank == (white ? "6" : "3") && pawn?.type == "p" && pawn.color == (white ? "b" : "w")
-			&& !board.get(fields[3]) && !board.get(`${file}${white ? 7 : 2}`);
-		if (!passed) { fields[3] = "-"; }
-	}
-	if (fields[2] != "-") { // A CASTLING RIGHT WITHOUT ITS KING & ROOK AT HOME IS DROPPED: chess.js WOULD CASTLE WITH NO ROOK
-		const at = (square, type, color) => { const piece = board.get(square); return piece?.type == type && piece.color == color; };
-		const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
-		fields[2] = [...fields[2]].filter((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2])).join("") || "-";
-	}
-	return fields.join(" ");
+	const legal = legalStartFen(fen); // UNREADABLE, KINGS, PAWNS ON RANK 1 OR 8, THE OTHER SIDE IN CHECK
+	if (legal.message) { throw new Error("Invalid position"); }
+	return legal.fen;
 }
 
 /**
