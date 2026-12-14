@@ -181,7 +181,6 @@ terraform/       The AWS resources (terraform/README.md)
 .github/
   workflows/ci.yml           GitHub Actions: server tests (with the data service), data service tests, the client tests, the client build, Oxlint and npm audit on every pull request
   workflows/codeql.yml       CodeQL scan of the JavaScript on every pull request and weekly
-  workflows/version.yml      Bumps the version in package.json when a pull request merges into develop
   dependabot.yml             Weekly update PRs for the npm packages and the pinned GitHub Actions
 .oxlintrc.json    Oxlint config for the whole repo (npm run lint); five rules warn, the rest are errors and fail CI
 ```
