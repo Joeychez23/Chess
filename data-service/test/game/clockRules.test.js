@@ -41,7 +41,7 @@ test("startParams keeps a saved time control", () => {
 });
 
 test("the first move starts the clock and costs nothing", () => {
-	assert.deepEqual(clockAfterMove(item({ white_ms: 60000, black_ms: 60000 }), 1000), { white_ms: 60000, black_ms: 60000, turn_started_at: 1000 });
+	assert.deepEqual(clockAfterMove(item({ white_ms: 60000, black_ms: 60000 }), 1000), { white_ms: 60000, black_ms: 60000, turn_started_at: 1000, lag: 0 });
 });
 
 test("a move takes its time off the mover and adds the increment", () => {

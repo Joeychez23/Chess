@@ -35,11 +35,11 @@ async function matchGame(req, res) {
 	const [idA, idB] = players;
 	const rows = await Promise.all(players.map((id) => retrieveUser(id, true)));
 	const missing = players.filter((id, i) => !rows[i].user_data); // A ROW DELETED WHILE QUEUED (DELETE MY DATA): ONLY THEY STOP SEEKING
-	if (missing.length) { return refuseWith(req, res, 404, "Player not found", { missing }); }
-	if (await blockedEither(idA, idB)) { return refuseWith(req, res, 403, "These players can't be matched", { blocked: true }); }
+	if (missing.length) { return refuse(req, res, 404, "Player not found", { missing }); }
+	if (await blockedEither(idA, idB)) { return refuse(req, res, 403, "These players can't be matched", { blocked: true }); }
 	const current = await Promise.all(players.map((id) => gameShared.currentGame(id, false)));
 	const busy = players.filter((id, i) => current[i]);
-	if (busy.length) { return refuseWith(req, res, 409, "Player in another game", { busy }); }
+	if (busy.length) { return refuse(req, res, 409, "Player in another game", { busy }); }
 
 	const params = newStartParams("random", false, undefined, undefined, undefined, control);
 	const [lastA, lastB] = rows.map((row) => row.user_data.last_friend_color?.S);
@@ -54,14 +54,6 @@ async function matchGame(req, res) {
 	});
 	if (response.status == 200) { await gameShared.saveFriendColors(response.game_data); }
 	return gameShared.created(req, res, response);
-}
-
-/**
- * @description refuse() with extra fields in the body, for the chess server to act on (blocked, missing, busy)
- */
-function refuseWith(req, res, status, reason, extra) {
-	console.log(`REFUSED ${req.method} ${req.baseUrl}${req.path} ${status} ${reason}`); // THE SAME LINE AS refuse()
-	return res.status(status).json({ status, ...extra, message: reason });
 }
 
 

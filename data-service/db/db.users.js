@@ -203,14 +203,23 @@ async function movePlayersGame(gameData, gameId, fromList, toList) {
 async function moveUserGame(userId, gameId, fromList, toList) {
 	if (!hasGameList(userId, gameId)) { return; }
 
-	let dropped = [];
+	let dropped = []; // The ids the saved try cut from closed_games (a try that lost its race sets it again)
 	const response = await changeUserGames(userId, function moveGame(gameLists) {
 		if (fromList) { gameLists[fromList] = gameLists[fromList].filter((listGameId) => listGameId != gameId); }
 		if (toList && !gameLists[toList].includes(gameId)) { gameLists[toList][gameLists[toList].length] = gameId; } // Added once, a restart keeps the same game_id
-		dropped = toList == "closed_games" ? gameLists.closed_games.splice(0, Math.max(0, gameLists.closed_games.length - CLOSED_GAMES_KEPT)) : [];
+		dropped = toList == "closed_games" ? trimClosedGames(gameLists) : [];
 	});
 	if (response.status != 200) { throw new Error(response.message); }
 	if (dropped.length) { expireDroppedAiGames(dropped); } // Not awaited: a row from before the cap drops hundreds at once
+}
+
+/**
+ * @description Cuts closed_games to its newest CLOSED_GAMES_KEPT ids, in place
+ * @param  {[object]} gameLists [a row's game lists, as changeUserGames' change gets them]
+ * @return {[array]} dropped [the ids cut, oldest first]
+ */
+function trimClosedGames(gameLists) {
+	return gameLists.closed_games.splice(0, Math.max(0, gameLists.closed_games.length - CLOSED_GAMES_KEPT));
 }
 
 /**
@@ -460,7 +469,7 @@ function freeNameItem(userId, oldUsername) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Deletes a player's user_db row, their game lists, settings & rating (Delete my data, after leaveAllGames), their puzzle attempts, & frees their username.
- * The friend games stay in chess_db: a friend's finished games still show the result, with their name & id replaced (eraseGamesOf in db.prune.js,
+ * The friend games stay in chess_db: a friend's finished games still show the result, with their name & id replaced (eraseGamesOf in db.erase.js,
  * which deletes their AI games)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status, message }]

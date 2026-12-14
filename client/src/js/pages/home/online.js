@@ -103,13 +103,22 @@ function stopSearching(note) {
 }
 
 /**
+ * @description A time as minutes & seconds
+ * @param  {[number]} seconds [whole seconds]
+ * @return {[string]} time ["0:07", "2:05"]
+ */
+function minutesSeconds(seconds) {
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/**
  * @description The search line & its timer
  * @param  {[number]} elapsedMs [time since the search started]
  * @return {[string]} text ["Searching for an opponent… 0:07"]
  */
 export function searchText(elapsedMs) {
 	const seconds = Math.floor(elapsedMs / 1000);
-	return t("Searching for an opponent… {time}", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` });
+	return t("Searching for an opponent… {time}", { time: minutesSeconds(seconds) });
 }
 
 /**
@@ -122,7 +131,7 @@ export function searchText(elapsedMs) {
 export function seekNote(reason, waitMs) {
 	if (reason == 429 && waitMs) {
 		const seconds = Math.ceil(waitMs / 1000);
-		return t("Your last game ended because you didn't move. You can search again in {time}.", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` });
+		return t("Your last game ended because you didn't move. You can search again in {time}.", { time: minutesSeconds(seconds) });
 	}
 	if (reason == 409) { return t("This forfeits your current game. Press again to search."); }
 	if (reason == "busy") { return t("You're already in a game."); }

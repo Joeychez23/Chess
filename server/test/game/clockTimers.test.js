@@ -10,6 +10,7 @@ const { test, beforeEach, afterEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { settle } = require("../helpers/testKit.js");
 const { armClock, timers } = require("../../utils/clockTimers.js");
+const socket = require("../../socket.js");
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const timed = (extra = {}) => ({ game_id: "g1", state: "OPEN", game_board: START_FEN, white_ms: 60000, black_ms: 60000, turn_started_at: 1000, clock_now: 1000, ...extra });
@@ -20,16 +21,15 @@ const timed = (extra = {}) => ({ game_id: "g1", state: "OPEN", game_board: START
  * @param  {[array]} answers [what each flagGame call answers, in order]
  */
 function fakeDeps(answers = []) {
-	const calls = { flag: [], told: [] };
+	const calls = { flag: [] };
 	return {
 		calls,
 		flagGame: async (gameId) => { calls.flag.push(gameId); const answer = answers.shift(); if (answer instanceof Error) { throw answer; } return answer; },
-		tellTimeout: (gameData) => { calls.told.push(gameData); },
 	};
 }
 
 beforeEach(() => { mock.timers.enable({ apis: ["setTimeout"] }); });
-afterEach(() => { for (const timer of timers.values()) { clearTimeout(timer); } timers.clear(); mock.timers.reset(); mock.restoreAll(); });
+afterEach(() => { for (const entry of timers.values()) { clearTimeout(entry.timer); } timers.clear(); mock.timers.reset(); mock.restoreAll(); });
 
 test("arms one timer for the flag plus the lag cap", async () => {
 	const deps = fakeDeps([{ status: 200, game_data: timed({ state: "CLOSED" }), timed_out: true }]);
@@ -43,24 +43,25 @@ test("arms one timer for the flag plus the lag cap", async () => {
 	assert.deepEqual(deps.calls.flag, ["g1"]);
 });
 
-test("a timed-out answer tells both players, and the timer is gone", async () => {
+test("a timed-out answer tells both players through the data client, and the timer is gone", async () => {
 	const closed = timed({ state: "CLOSED" });
-	const deps = fakeDeps([{ status: 200, game_data: closed, timed_out: true }]);
-	armClock(timed(), deps);
+	const told = mock.method(socket, "tellTimeout", () => {});
+	mock.method(globalThis, "fetch", async () => ({ status: 200, json: async () => ({ status: 200, game_data: closed, timed_out: true }) })); // THE REAL flagGame, ITS ANSWER STUBBED
+	armClock(timed());
 	mock.timers.tick(60_550);
 	await settle();
-	assert.deepEqual(deps.calls.told, [closed]);
+	assert.deepEqual(told.mock.calls.map((called) => called.arguments), [[closed]]);
 	assert.equal(timers.has("g1"), false);
 });
 
 test("a move that landed first re-arms from the new game", async () => {
 	// BLACK TO MOVE, ITS TURN STARTED AT 30_000 WITH 60 s LEFT
 	const moved = timed({ game_board: START_FEN.replace(" w ", " b "), turn_started_at: 30_000, clock_now: 61_550 });
-	const deps = fakeDeps([{ status: 200, game_data: moved }, { status: 200, game_data: timed({ state: "CLOSED" }), timed_out: true }]);
+	// THE SECOND ANSWER'S ITEM COULD ARM A TIMER: timed_out ALONE STOPS THE RE-ARM
+	const deps = fakeDeps([{ status: 200, game_data: moved }, { status: 200, game_data: timed({ turn_started_at: 90_000, clock_now: 90_000 }), timed_out: true }]);
 	armClock(timed(), deps);
 	mock.timers.tick(60_550);
 	await settle();
-	assert.equal(deps.calls.told.length, 0);
 	assert.equal(timers.size, 1);
 	mock.timers.tick(90_000 - 61_550 + 550 - 1);
 	await settle();
@@ -68,7 +69,7 @@ test("a move that landed first re-arms from the new game", async () => {
 	mock.timers.tick(1);
 	await settle();
 	assert.equal(deps.calls.flag.length, 2);
-	assert.equal(deps.calls.told.length, 1);
+	assert.equal(timers.size, 0);
 });
 
 test("arming again replaces the old timer", async () => {
@@ -123,7 +124,6 @@ test("a data service that is down is logged, not thrown", async () => {
 	mock.timers.tick(60_550);
 	await settle();
 	assert.equal(deps.calls.flag.length, 1);
-	assert.equal(deps.calls.told.length, 0);
 	assert.equal(timers.size, 0);
 	assert.equal(logged.mock.callCount(), 1);
 });
@@ -133,7 +133,7 @@ test("a game that comes back still open past its flag waits a second before aski
 	timers.clear();
 	let asked = 0;
 	const late = { game_id: "g9", state: "OPEN", game_board: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", white_ms: 1000, black_ms: 1000, turn_started_at: 1000, clock_now: 9000 };
-	armClock(late, { flagGame: async () => { asked++; return { status: 200, game_data: late }; }, tellTimeout: () => {} }, 1000);
+	armClock(late, { flagGame: async () => { asked++; return { status: 200, game_data: late }; } }, 1000);
 	t.mock.timers.tick(999);
 	assert.equal(asked, 0);
 	t.mock.timers.tick(1);
@@ -159,7 +159,7 @@ test("an online game's abort gets a timer with no lag window", async () => {
 	mock.timers.tick(1);
 	await settle();
 	assert.deepEqual(deps.calls.flag, ["g1"]);
-	assert.equal(deps.calls.told.length, 1);
+	assert.equal(timers.size, 0);
 });
 
 test("the abort wins over a later flag", async () => {

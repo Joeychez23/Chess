@@ -83,21 +83,4 @@ async function listReports() {
 		}));
 }
 
-/* ---------------------------------------------------------------- */
-// Delete (Delete my account)
-/* ---------------------------------------------------------------- */
-/**
- * @description Deletes every report a player made or that is about them, so their id & name leave report_db
- * @param  {[string]} userId [auth0 user id without "auth0|"]
- * @throws when the table can't be read or a report can't be deleted, before the row is gone so Delete my account can run again
- */
-async function deleteReportsOf(userId) {
-	for await (const page of pages(dbClient.connection, "scan", { TableName: dbClient.REPORT_TABLE, ProjectionExpression: "report_id, reporter_id, reported_id" })) {
-		for (const item of (page.Items || []).filter((report) => report.reporter_id?.S == userId || report.reported_id?.S == userId)) {
-			await dbClient.connection.deleteItem({ TableName: dbClient.REPORT_TABLE, Key: { report_id: item.report_id } });
-		}
-	}
-}
-
-
-module.exports = { saveReport, listReports, deleteReportsOf };
+module.exports = { saveReport, listReports };

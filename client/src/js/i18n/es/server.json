@@ -352,6 +352,8 @@
 		"Invalid data": "GET and PUT /explorer/:key (data-service/controllers/explorerController.js) are only called by the chess server's opening explorer (server/utils/explorer.js), which treats any answer but a saved one as a miss and never passes the message on",
 		"Invalid review": "POST /games/:gameId/review (data-service/controllers/game/game.review.js) is only called by the chess server's review queue (server/utils/reviewQueue.js), which answers the browser 503 \"The review couldn't be made. Try again later.\" instead",
 		"Invalid players": "POST /games/match (data-service/controllers/game/game.match.js) is only called by the chess server's matchmaking (server/utils/seeks.js), which tells the browser seek-ended instead",
+		"These players can't be matched": "POST /games/match (data-service/controllers/game/game.match.js) is only called by the chess server's matchmaking (server/utils/seeks.js), which tells the browser seek-ended instead",
+		"Player in another game": "POST /games/match (data-service/controllers/game/game.match.js) is only called by the chess server's matchmaking (server/utils/seeks.js), which tells the browser seek-ended instead",
 		"Invalid lag": "the chess server works out lag_ms itself (playerLag in server/socket.js, always a whole number from 0 to 500), no browser can send one",
 		"Unsigned request": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",
 		"Bad signature headers": "data service signature refusal: server/dataClient.js (SIGNATURE_REFUSALS) answers the browser 503 \"Try again in a moment\" instead",

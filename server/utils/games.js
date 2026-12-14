@@ -17,7 +17,8 @@ const crypto = require("crypto");
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
 const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
 const AI_PLAYER_ID = "CHESS_AI"; // THE COMPUTER'S SIDE OF AN AI GAME (Stockfish, OR CARD GUY IN A CARD GAME)
-const DELETED_PLAYER_ID = "DELETED_PLAYER"; // A DELETED PLAYER'S SIDE OF THEIR FINISHED FRIEND GAMES (db.prune.js eraseGamesOf), NO ROW HAS IT
+const DELETED_PLAYER_ID = "DELETED_PLAYER"; // A DELETED PLAYER'S SIDE OF THEIR FINISHED FRIEND GAMES (db.erase.js eraseGamesOf), NO ROW HAS IT
+const DELETED_NAME = "Deleted player"; // THEIR NAME IN THOSE GAMES, THE SPACE MEANS NO USERNAME CAN BE IT
 const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL TAKEN (THE CHESS SERVER READS THEM AS THE CLOSEST OF TODAY'S)
 for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // TODAY'S LEVELS, THEIR ELO: server/utils/ai.js BUILDS ITS LEVELS FROM THESE, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
 const DEFAULT_LEVEL = 1300;
@@ -227,13 +228,13 @@ function flagAt(gameData) {
  * @param  {[object]} gameData [game item before the move, so turnColor is the mover]
  * @param  {[number]} now [epoch ms of the move]
  * @param  {[number]} lagMs [the mover's measured round trip]
- * @return {[object]} clock [null for an untimed game, { flagged: true, lag } when the mover ran out, else { white_ms, black_ms, turn_started_at } &,
- * past the first move, lag (the ms given back) & the mover's budget left (white_lag_ms or black_lag_ms)]
+ * @return {[object]} clock [null for an untimed game, { flagged: true, lag } when the mover ran out, else { white_ms, black_ms, turn_started_at,
+ * lag } (lag: the ms given back, 0 on the first move) &, past the first move, the mover's budget left (white_lag_ms or black_lag_ms)]
  */
 function clockAfterMove(gameData, now, lagMs = 0) {
 	if (!gameData.white_ms) { return null; }
 	let clock = { white_ms: Number(gameData.white_ms.N), black_ms: Number(gameData.black_ms.N), turn_started_at: now };
-	if (!gameData.turn_started_at) { return clock; }
+	if (!gameData.turn_started_at) { return { ...clock, lag: 0 }; }
 	const side = turnColor(gameData) == "w" ? "white" : "black";
 	const key = `${side}_ms`;
 	const budgetKey = `${side}_lag_ms`;
@@ -417,7 +418,7 @@ function newGameId() {
 }
 
 module.exports = {
-	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
+	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, DELETED_NAME, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
 	gameOpen, gamePending, openSeat, turnColor, pickSides, timeoutWinner, watchable, WATCH_AFTER_END,
 	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, LAG_BUDGET_MS, LAG_REFILL_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
 	newStartParams, startParams, takebacksLeft, DAYS_PER_MOVE, TIME_CONTROLS, readTimeControl,

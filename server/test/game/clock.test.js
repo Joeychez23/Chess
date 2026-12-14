@@ -65,6 +65,11 @@ describe("timed friend games", () => {
 
 	const invite = async (body = {}) => call("POST", "/api/chess/invite", { as: alice, body: { opponent_username: await named(bob), start_color: "w", time_control: BLITZ, ...body } });
 	const timedGame = async (white = alice, black = bob, inviteBody = { time_control: BLITZ }) => (await friendGame({ white, black, invite: inviteBody, expectAccepted: true })).gameId; // SAME ARGUMENTS AS clockLag's, ALICE IS WHITE
+	// THE GAME AS THE DATA SERVICE CLOSES IT ON TIME: BLACK'S FLAG FELL
+	const closedOnTime = (gameId) => {
+		const item = peek("chess_db", gameId);
+		return { game_id: gameId, white_player_id: item.white_player_id.S, black_player_id: item.black_player_id.S, state: "CLOSED", winner: "w", reason: "timeout", white_ms: 180000, black_ms: 0 };
+	};
 
 	test("GET /game/:id, the move response and the watch response all carry clock", async () => {
 		const gameId = await timedGame();
@@ -96,8 +101,7 @@ describe("timed friend games", () => {
 		const turns = [];
 		t.mock.method(notifications, "notify", async (event) => { turns.push(event); });
 		// THE DATA SERVICE'S ANSWER TO A MOVE AFTER THE FLAG, NO WALL-CLOCK TIME: THE READ IN FRONT FINDS THE GAME OPEN
-		const item = peek("chess_db", gameId);
-		const closed = { game_id: gameId, white_player_id: item.white_player_id.S, black_player_id: item.black_player_id.S, state: "CLOSED", winner: "w", reason: "timeout", white_ms: 180000, black_ms: 0 };
+		const closed = closedOnTime(gameId);
 		dataServiceWillAnswer(`/games/${gameId}/move`, 200, `Closed game id: ${gameId}`, { game_data: closed, timed_out: true });
 		const late = await move(gameId, bob, "e7", "e5");
 		assert.equal(late.http, 409);
@@ -108,12 +112,25 @@ describe("timed friend games", () => {
 		aliceTab.disconnect();
 	});
 
+	test("a move whose own read closed the game on time, answered with the game and closed_game, tells both players once", async () => {
+		const gameId = await timedGame();
+		await move(gameId, alice, "e2", "e4");
+		const aliceTab = await listen(alice, gameId);
+		const closed = closedOnTime(gameId);
+		dataServiceWillAnswer(`/games/${gameId}/move`, 200, `Closed game id: ${gameId}`, { game_data: closed, timed_out: true, closed_game: closed });
+		const late = await move(gameId, bob, "e7", "e5");
+		assert.deepEqual([late.http, late.message], [409, "Game is over"]);
+		assert.deepEqual(await aliceTab.heard("game-over"), { game_id: gameId, winner: "w", reason: "timeout" });
+		await call("GET", `/api/chess/game/${gameId}`, { as: alice }); // A ROUND TRIP, SO A SECOND game-over WOULD HAVE ARRIVED
+		assert.equal(aliceTab.events.filter((seen) => seen.event == "game-over").length, 1);
+		aliceTab.disconnect();
+	});
+
 	test("a draw accept the data service closed on time answers 409 Game is over and tells both players the game timed out", async () => {
 		const gameId = await timedGame();
 		await move(gameId, alice, "e2", "e4");
 		const aliceTab = await listen(alice, gameId);
-		const item = peek("chess_db", gameId);
-		const closed = { game_id: gameId, white_player_id: item.white_player_id.S, black_player_id: item.black_player_id.S, state: "CLOSED", winner: "w", reason: "timeout", white_ms: 180000, black_ms: 0 };
+		const closed = closedOnTime(gameId);
 		dataServiceWillAnswer(`/games/${gameId}/draw`, 200, `Closed game id: ${gameId}`, { game_data: closed, timed_out: true });
 		const accepted = await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob, body: {} });
 		assert.deepEqual([accepted.http, accepted.message], [409, "Game is over"]);
@@ -126,8 +143,7 @@ describe("timed friend games", () => {
 		const gameId = await timedGame();
 		await move(gameId, alice, "e2", "e4");
 		const aliceTab = await listen(alice, gameId);
-		const item = peek("chess_db", gameId);
-		const closed = { game_id: gameId, white_player_id: item.white_player_id.S, black_player_id: item.black_player_id.S, state: "CLOSED", winner: "w", reason: "timeout", white_ms: 180000, black_ms: 0 };
+		const closed = closedOnTime(gameId);
 		dataServiceWillAnswer(`/games/${gameId}/draw`, 409, "Game is already over", { timed_out: true, closed_game: closed });
 		const accepted = await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob, body: {} });
 		assert.equal(accepted.http, 409);

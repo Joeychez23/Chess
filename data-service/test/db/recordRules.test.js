@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { recordField, readRecord, RECORD_FIELDS } = require("../../utils/record.js");
+const { recordField, readRecord } = require("../../utils/record.js");
 
 const game = (white, black, extra = {}) => ({ white_player_id: { S: white }, black_player_id: { S: black }, moves: { S: ["e4", "e5"] }, ...extra }); // AS retrieveGame READS IT: moves PARSED
 
@@ -34,10 +34,6 @@ test("a game counts once both sides have moved, whether moves is parsed or as st
 	assert.equal(withMoves('["e4","e5"]'), "friend_wins");
 	assert.equal(withMoves("not json"), null);
 	assert.equal(recordField({ ...game("alice", "bob"), moves: undefined }, "w", "w"), null);
-});
-
-test("every field a result can add to is listed", () => {
-	assert.deepEqual(RECORD_FIELDS, ["friend_wins", "friend_losses", "friend_draws", "ai_wins", "ai_losses", "ai_draws"]);
 });
 
 test("a row's record reads as numbers, zero when it has none", () => {

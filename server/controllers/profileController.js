@@ -17,9 +17,9 @@ const { gameSummary } = require("./chess/chess.shapers.js");
 const { checkUsername } = require("../utils/username.js");
 const { ratingSummary } = require("../utils/rating.js");
 const { opponentId } = require("../utils/plainItems.js");
+const { DELETED_NAME } = require("../utils/games.js"); // A DELETED ACCOUNT'S NAME IN THEIR FINISHED FRIEND GAMES, WHERE THEIR ID IS DELETED_PLAYER_ID (db.erase.js)
 
 const NO_PLAYER = "No player has that username";
-const DELETED_NAME = "Deleted player"; // The data service's name for a deleted account in their friend games (db.prune.js), their id stays
 
 /* ---------------------------------------------------------------- */
 // Profile (GET)

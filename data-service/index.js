@@ -40,7 +40,7 @@ app.use((req, res, next) => { // EVERY RESPONSE LEAVES PLAIN, THE CODE ABOVE IT 
 	const json = res.json.bind(res);
 	res.json = (body) => {
 		if (Number.isInteger(body?.status)) { res.status(body.status); } // THE HTTP STATUS IS ALWAYS THE BODY'S: A 404 OR 409 db/ ANSWERED GOES OUT AS ONE
-		if (res.locals.closed) { body = { ...body, ...res.locals.closed }; } // THE ROUTE'S READ CLOSED THE GAME ON TIME (gameShared.loadGame, #565)
+		if (res.locals.closed) { body = { ...body, ...res.locals.closed }; } // THE ROUTE'S READ CLOSED THE GAME ON TIME: SET ONLY BY loadGame (controllers/game/game.shared.js, #565)
 		return json(plainBody(body));
 	};
 	next();

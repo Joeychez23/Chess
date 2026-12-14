@@ -115,7 +115,7 @@ request is for comes from a token only the data service can sign
 | `GET /users/leaderboard` | A signed-in player. Up to 50 players from the `rating-board` index, highest rating first: `{ status: 200, players: [{ username, rating, rated_games }] }` |
 | `GET /users/me/friends` | A signed-in player's friends and requests with each one's current username: `{ status: 200, friends, sent, received }`, each `[{ player_id, username }]`, sorted by name |
 | `POST /users/me/friends/request`, `/accept`, `/decline`, `/cancel`, `/remove` `{ username }` | A signed-in player, on the player holding that name (`utils/friends.js` has the rules and limits). `changeFriends` saves both rows in one transaction, and answers `{ status, player_id, message }` |
-| `POST /users/me/delete` | Refused (409) while the player has an open game or an invite: the chess server forfeits, cancels and declines them first. Then they're taken off everyone's friend lists (`friend_ids` says who), and the row and the username claim are deleted |
+| `POST /users/me/delete` | Refused (409) while the player has an open game or an invite: the chess server forfeits, cancels and declines them first. Then they're taken off everyone's friend lists (`friend_ids` says who), `erasePlayer` (`db/db.erase.js`) takes them off other players' blocked lists, erases them from their games and deletes the reports they sent or are named in, and the row and the username claim are deleted. A step that fails answers 500 with the row still there, so the delete can run again |
 | `POST /session/login` `{ id_token, user }` | Needs no player. Auth0's `id_token` checked against Auth0's saved keys (RS256, our tenant and client, not expired, at most 5 minutes old, used once), and `user` (the chess server's `getAuth0User`, which only looks on `AUTH0_CONNECTION`) must be the one it names, with an `auth0|` id. Then the access and refresh tokens, with the session id on the player's row (made at their first login) |
 | `POST /session/refresh` `{ refresh_token }` | A refresh token it signed, whose session id is still the one on the row. A new pair |
 | `POST /session/logout` `{ refresh_token }` | A refresh token it signed. Clears the session id, so no device can refresh and every access token already out is refused. A token from a session that already ended changes nothing |
@@ -244,8 +244,10 @@ signed out, and guests start a new game.
   from before it don't have one, and a guest's reset sets it again.
 - **Expiry:** signed-in players' finished games lose `expireAt` and are kept.
   Guests' games and open games are deleted 25 days after the last move, and
-  Delete my account puts that expiry back on the player's finished AI games, and
-  replaces their name in their finished friend games (`anonymizeFriendGames`).
+  Delete my account deletes the player's games nobody else sees (AI games, and
+  games against a deleted player or an empty seat), and puts "Deleted player" in
+  their place in the games another player still sees (`db/db.erase.js`
+  `eraseGamesOf`).
 - **`user_db` rows** are made at first login (`startSession`) and hold the game
   lists, `settings`, `rating`, `rated_games`, `username`, `sid` and `friend_lists`,
   the record (`friend_wins`, `friend_losses`, `friend_draws`, `ai_wins`, `ai_losses`,

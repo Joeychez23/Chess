@@ -18,12 +18,12 @@ const { readTimeControl } = require("./games.js");
 
 /**
  * @description The seek handlers & tick bound to one queue
- * @param  {[object]} deps [{ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched,
- * seekWait: ms a player must still wait before seeking (utils/abortStrikes.js), none when left out,
- * savedMatch: async ([entryA, entryB]) => the open online game a match with no answer made for the pair | null, throws when it can't read (#576) }]
+ * @param  {[object]} deps [{ queue, myGames, forfeitFriend, emitToPlayer, emitToSocket, onMatched,
+ * matchGame: async (playerIds, timeControl, [entryA, entryB]) => the data service's answer (the entries read a match with no answer back, #576),
+ * seekWait: ms a player must still wait before seeking (utils/abortStrikes.js) }]
  * @return {[object]} [{ seek, cancel, drop, tick }]
  */
-function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched, seekWait = () => 0, savedMatch = async () => null }) {
+function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, emitToSocket, onMatched, seekWait }) {
 	// A SEEK IS ALIVE WHILE ITS TOKEN IS IN live: FROM seek() UNTIL A CANCEL OR DROP OF ITS SOCKET, A NEWER QUEUED SEEK OF
 	// ITS PLAYER, OR ITS MATCH'S ANSWER. A DEAD SEEK IS NEVER QUEUED, RE-QUEUED OR SENT TO matchGame
 	const live = new Set(); // { playerId, socketId }
@@ -103,27 +103,15 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 		if (live.has(token)) { queue.add(entry); }
 	}
 
-	// A MATCH WITH NO ANSWER MAY HAVE MADE THE GAME (#576): READ IT BACK AS THE MATCH. A READ THAT FAILS STILL REDRAWS BOTH HOMES, SO A GAME THERE SHOWS
-	async function madeAnyway(a, b) {
-		try {
-			const gameData = await savedMatch([a.entry, b.entry]);
-			return gameData ? { status: 200, game_data: gameData } : null;
-		} catch (err) {
-			console.log(`Match read-back for ${a.entry.playerId} & ${b.entry.playerId} failed: ${err?.message}`);
-			for (const { entry } of [a, b]) { emitToPlayer(entry.playerId, "games", {}); }
-			return null;
-		}
-	}
-
 	async function match(a, b) {
 		const ended = (seeker, reason) => { if (kill(seeker.token)) { emitToSocket(seeker.entry.socketId, "seek-ended", { reason }); } };
 		let response;
 		try {
-			response = await matchGame([a.entry.playerId, b.entry.playerId], a.entry.timeControl);
+			response = await matchGame([a.entry.playerId, b.entry.playerId], a.entry.timeControl, [a.entry, b.entry]);
 		} catch (err) {
 			console.log(`Match for ${a.entry.playerId} & ${b.entry.playerId} failed: ${err?.message}`);
-			if (err?.unanswered) { response = await madeAnyway(a, b); }
 		}
+		const out = ruledOut(response);
 		if (response?.status === 200 && response.game_data) {
 			for (const { entry } of [a, b]) {
 				if (queued.has(entry.playerId)) { kill(queued.get(entry.playerId)); } // ALSO A NEWER SEEK: THEY ARE IN A GAME NOW
@@ -132,10 +120,8 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 			queue.played(a.entry.playerId, b.entry.playerId);
 			onMatched(response.game_data);
 			for (const { entry } of [a, b]) { emitToPlayer(entry.playerId, "matched", { game_id: response.game_data.game_id }); }
-		} else if (response?.status === 409 && response.busy?.length) {
-			for (const seeker of [a, b]) { response.busy.includes(seeker.entry.playerId) ? ended(seeker, "busy") : requeue(seeker); }
-		} else if (response?.status === 404 && response.missing?.length) { // A ROW GONE (DELETE MY DATA WHILE QUEUED): THE OTHER KEEPS WAITING
-			for (const seeker of [a, b]) { response.missing.includes(seeker.entry.playerId) ? ended(seeker, "error") : requeue(seeker); }
+		} else if (out) {
+			for (const seeker of [a, b]) { out.ids.includes(seeker.entry.playerId) ? ended(seeker, out.reason) : requeue(seeker); }
 		} else if (response?.status === 403 && response.blocked) {
 			queue.unpairable(a.entry.playerId, b.entry.playerId);
 			requeue(a);
@@ -175,6 +161,18 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 	}
 
 	return { seek, cancel, drop, tick };
+}
+
+/**
+ * @description The seekers a match answer rules out, the other keeps waiting: in a friend game (409 busy) or without a row (404 missing,
+ * Delete my data while queued)
+ * @param  {[object]} response [the data service's match answer]
+ * @return {[object]} out [{ ids, reason } for seek-ended, null when it rules out nobody]
+ */
+function ruledOut(response) {
+	if (response?.status === 409 && response.busy?.length) { return { ids: response.busy, reason: "busy" }; }
+	if (response?.status === 404 && response.missing?.length) { return { ids: response.missing, reason: "error" }; }
+	return null;
 }
 
 module.exports = { createSeeks };

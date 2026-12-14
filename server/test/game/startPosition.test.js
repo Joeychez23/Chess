@@ -53,6 +53,11 @@ describe("checkStartFen", () => {
 		assert.deepEqual(checkStartFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"), { fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" });
 	});
 
+	test("drops a dash typed among the castling rights", () => {
+		assert.deepEqual(checkStartFen("r3k3/8/8/8/8/8/4P3/4K2R w Kq- - 0 1"), { fen: "r3k3/8/8/8/8/8/4P3/4K2R w Kq - 0 1" });
+		assert.deepEqual(checkStartFen("4k3/8/8/8/8/8/4P3/4K3 w -K - 0 1"), { fen: "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" });
+	});
+
 	test("keeps an en passant square only when a pawn just passed it", () => {
 		const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
 		assert.deepEqual(checkStartFen(afterE4), { fen: afterE4 });

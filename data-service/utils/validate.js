@@ -19,49 +19,94 @@ const FACING_LISTS = ["w_knight", "b_knight", "w_piece", "b_piece"]; // WHICH WA
 /* ---------------------------------------------------------------- */
 // Check Start Position
 /* ---------------------------------------------------------------- */
+// WHERE EACH CASTLING RIGHT'S KING & ROOK START
+const CASTLING_HOMES = { K: { king: "e1", rook: "h1", color: "w" }, Q: { king: "e1", rook: "a1", color: "w" }, k: { king: "e8", rook: "h8", color: "b" }, q: { king: "e8", rook: "a8", color: "b" } };
+// BY THE SIDE TO MOVE: THE RANK ITS EN PASSANT SQUARE IS ON, & THE RANK THE OTHER SIDE'S PAWN STANDS ON & CAME FROM
+const EN_PASSANT = { w: { target: "6", pawnRank: 5, fromRank: 7, by: "b" }, b: { target: "3", pawnRank: 4, fromRank: 2, by: "w" } };
+
 /**
- * @description Checks a position a new game starts from (Home & the guest page's Start position box). chess.js checks the FEN's
- * format & that each side has one king, this also turns down what it lets through: pawns on the first or last rank, the side
- * that isn't moving in check (its king could be taken), and positions that are already over. Castling rights whose king & rook
- * aren't at home, and an en passant square no pawn just passed, are dropped (the analysis board's playableFen does the same)
- * @param  {[string]} fen [req.body.start_fen, left out or blank = the standard position]
- * @return {[object]} result [{ fen } (the cleaned up FEN, false for the standard position) | { message } why it can't be played]
+ * @description Whether a square holds a piece of this type & color
+ * @param  {[object]} board [a chess.js game]
+ * @param  {[string]} square [e.g. "e1"]
+ * @param  {[string]} type [chess.js piece type, e.g. "k"]
+ * @param  {[string]} color ["w" or "b"]
+ * @return {[boolean]} holds
  */
-function checkStartFen(fen) {
-	if (typeof fen != "string" || !fen.trim()) { return { fen: false }; } // NO SET POSITION
+function holds(board, square, type, color) {
+	const piece = board.get(square);
+	return piece?.type == type && piece.color == color;
+}
+
+/**
+ * @description A FEN's castling rights without the ones whose king & rook aren't at home: chess.js would castle with no rook (#570)
+ * @param  {[object]} board [a chess.js game of the position (whose turn it is doesn't matter)]
+ * @param  {[string]} rights [the FEN's castling field, e.g. "KQkq" or "-"]
+ * @return {[string]} rights [the ones kept, "-" when none are]
+ */
+function backedCastling(board, rights) {
+	return [...rights].filter((right) => {
+		const home = CASTLING_HOMES[right]; // NONE FOR A "-", chess.js LETS ONE SIT AMONG THE RIGHTS ("Kq-")
+		return home && holds(board, home.king, "k", home.color) && holds(board, home.rook, "r", home.color);
+	}).join("") || "-";
+}
+
+/**
+ * @description A FEN's en passant square, dropped when no pawn just passed it: chess.js takes it & its moves come out wrong (#570)
+ * @param  {[object]} board [a chess.js game of the position (whose turn it is doesn't matter)]
+ * @param  {[string]} turn ["w" or "b", the side to move]
+ * @param  {[string]} square [the FEN's en passant field, e.g. "e3" or "-"]
+ * @return {[string]} square [kept, or "-"]
+ */
+function backedEnPassant(board, turn, square) {
+	if (square == "-") { return "-"; }
+	const [file, rank] = square;
+	const rule = EN_PASSANT[turn];
+	const passed = rank == rule.target && holds(board, `${file}${rule.pawnRank}`, "p", rule.by)
+		&& !board.get(square) && !board.get(`${file}${rule.fromRank}`);
+	return passed ? square : "-";
+}
+
+/**
+ * @description A non-blank FEN as a legal position to start from, the rules a new game (checkStartFen) & the analysis board
+ * (client freeboard/line.js playableFen) share. chess.js checks the FEN's format & that each side has one king, this also turns
+ * down pawns on the first or last rank & the side that isn't moving in check (its king could be taken). Castling rights whose
+ * king & rook aren't at home, and an en passant square no pawn just passed, are dropped. A finished position is kept
+ * @param  {[string]} fen [a non-blank string]
+ * @return {[object]} result [{ fen } (the full, cleaned up FEN) | { message } why it isn't legal]
+ */
+function legalStartFen(fen) {
 	let fields = fen.trim().split(/\s+/);
 	if (fields.length >= 2 && fields.length < 6) { fields = fields.concat(["-", "-", "0", "1"].slice(fields.length - 6)); } // "8/8/... w" IS ENOUGH, THE REST GET THEIR DEFAULTS (SAME AS chess.js load())
-	fen = fields.join(" ");
 
-	const check = validateFen(fen);
+	const check = validateFen(fields.join(" "));
 	if (!check.ok) { return { message: check.error }; } // "Invalid FEN: ..."
 	const rows = fields[0].split("/");
 	if (/[pP]/.test(rows[0] + rows[7])) { return { message: "Invalid FEN: pawns can't be on the first or last rank" }; }
 
-	let otherSide = [...fields];
+	const otherSide = [...fields];
 	otherSide[1] = otherColor(fields[1]); // THE SIDE THAT ISN'T MOVING
 	otherSide[3] = "-";
 	const board = new Chess(otherSide.join(" "));
 	if (board.isCheck()) { return { message: "Invalid FEN: the side that isn't moving is in check" }; }
 
-	if (fields[3] != "-") { // AN EN PASSANT SQUARE NO PAWN JUST PASSED IS DROPPED: chess.js TAKES IT & ITS MOVES COME OUT WRONG (#570)
-		const [file, rank] = fields[3];
-		const white = fields[1] == "w"; // WHITE TAKES ON RANK 6, BLACK'S PAWN STANDS ON RANK 5 & CAME FROM RANK 7
-		const pawn = board.get(`${file}${white ? 5 : 4}`);
-		const passed = rank == (white ? "6" : "3") && pawn?.type == "p" && pawn.color == (white ? "b" : "w")
-			&& !board.get(fields[3]) && !board.get(`${file}${white ? 7 : 2}`);
-		if (!passed) { fields[3] = "-"; }
-	}
-	if (fields[2] != "-") { // A CASTLING RIGHT WITHOUT ITS KING & ROOK AT HOME IS DROPPED: chess.js WOULD CASTLE WITH NO ROOK (#570)
-		const at = (square, type, color) => { const piece = board.get(square); return piece?.type == type && piece.color == color; };
-		const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
-		fields[2] = [...fields[2]].filter((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2])).join("") || "-";
-	}
-	fen = fields.join(" ");
+	fields[3] = backedEnPassant(board, fields[1], fields[3]);
+	fields[2] = backedCastling(board, fields[2]);
+	return { fen: fields.join(" ") };
+}
 
-	if (new Chess(fen).isGameOver()) { return { message: "That position is already over (checkmate or a draw)" }; }
-	if (fen == DEFAULT_POSITION) { return { fen: false }; } // THE STANDARD POSITION, SAVED WITHOUT A fen
-	return { fen };
+/**
+ * @description Checks a position a new game starts from (Home & the guest page's Start position box): legalStartFen, and a
+ * position that is already over is turned down too
+ * @param  {[string]} fen [req.body.start_fen, left out or blank = the standard position]
+ * @return {[object]} result [{ fen } (the cleaned up FEN, false for the standard position) | { message } why it can't be played]
+ */
+function checkStartFen(fen) {
+	if (typeof fen != "string" || !fen.trim()) { return { fen: false }; } // NO SET POSITION
+	const legal = legalStartFen(fen);
+	if (legal.message) { return legal; }
+	if (new Chess(legal.fen).isGameOver()) { return { message: "That position is already over (checkmate or a draw)" }; }
+	if (legal.fen == DEFAULT_POSITION) { return { fen: false }; } // THE STANDARD POSITION, SAVED WITHOUT A fen
+	return legal;
 }
 
 /* ---------------------------------------------------------------- */
@@ -296,4 +341,4 @@ function repeatedThreeTimes(gameData) {
 }
 
 
-module.exports = { validateMove, gameResult, checkStartFen, startPieces, faceMove, replayMoves, undoMoves, startFen, MAX_FEN_LENGTH }
+module.exports = { validateMove, gameResult, checkStartFen, legalStartFen, backedCastling, startPieces, faceMove, replayMoves, undoMoves, startFen, MAX_FEN_LENGTH }

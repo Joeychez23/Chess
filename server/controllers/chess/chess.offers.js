@@ -15,7 +15,7 @@ const { otherColor } = require("../../utils/games.js");
 const { gameOpen, gamePending, isAiGame, aiColor, playerColor, opponentId, playerName, startParams } = require("../../utils/plainItems.js");
 const { latestOpening } = require("../../utils/openings.js");
 const { ifSaved, takeback, declineTakeback, forfeit, offerDraw, declineDraw, answerAiDraw, rematch, cancelRematch } = require("../../dataClient.js");
-const { emitToGame, isInGameRoom, tellTimeout, tellHomes } = require("../../socket.js");
+const { emitToGame, isInGameRoom, tellHomes } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
@@ -206,11 +206,8 @@ async function drawGame(req, res) {
 
 	const pressed = await ifSaved(() => offerDraw(gameId), () => savedDraw(gameId, playerId));
 	if (pressed.status != 200) { return chessGuards.reply(res, refusal(pressed)); }
-	// The side to move's flag fell before the accept: the data service closed it on time, both boards & Homes hear game-over
-	if (pressed.timed_out) {
-		tellTimeout(pressed.game_data);
-		return res.status(409).json({ status: 409, message: "Game is over" });
-	}
+	// The side to move's flag fell before the accept: the data service closed it on time, the data client told both boards & Homes
+	if (pressed.timed_out) { return res.status(409).json({ status: 409, message: "Game is over" }); }
 	// The opponent's offer was standing
 	if (pressed.game_data) {
 		tellGameOver(pressed.game_data, playerId, "draw", "agreement");

@@ -13,7 +13,7 @@
 const config = require("../../config");
 const { readLevel } = require("../../utils/ai.js");
 const { isColor, newStartParams, otherColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../../utils/games.js");
-const { abortAt, chatAllowed, gameOpen, isAiGame, playerColor, playerName, startParams, takebacksLeft, watchable } = require("../../utils/plainItems.js");
+const { abortAt, chatAllowed, gameOpen, isAiGame, playerColor, playerName, startParams, takebacksLeft, turnColor, watchable } = require("../../utils/plainItems.js");
 const { refusal } = require("../answers.js");
 
 const CHAT_SETTINGS = ["on", "quick", "off"]; // "quick": QUICK MESSAGES ONLY (#111)
@@ -127,7 +127,7 @@ function gameState(gameData) {
  */
 function clock(gameData) {
 	if (typeof gameData.white_ms != "number" || typeof gameData.black_ms != "number") { return null; } // 0 is a clock: the side that lost on time
-	const running = gameOpen(gameData) && gameData.turn_started_at ? gameData.game_board.split(" ")[1] : null;
+	const running = gameOpen(gameData) && gameData.turn_started_at ? turnColor(gameData) : null;
 	const left = { white_ms: gameData.white_ms, black_ms: gameData.black_ms, running };
 	if (running) {
 		const key = running == "w" ? "white_ms" : "black_ms";

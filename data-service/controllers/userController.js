@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveUser, pruneOpenGames, pruneClosedGames, eraseGamesOf, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, leaveBlockedLists, deleteReportsOf, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
+const { retrieveUser, pruneOpenGames, pruneClosedGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, erasePlayer, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
@@ -189,10 +189,7 @@ async function deleteMe(req, res) {
 	}
 	const left = await leaveFriends(playerId);
 	if (left.status != 200) { return res.json(left); }
-	// Each throws before the row goes, so Delete my account can run again
-	await leaveBlockedLists(playerId);
-	await eraseGamesOf(playerId);
-	await deleteReportsOf(playerId);
+	await erasePlayer(playerId); // Throws before the row goes, so Delete my account can run again
 	return res.json({ ...(await deleteUser(playerId)), friend_ids: left.friend_ids });
 }
 
