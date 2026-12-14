@@ -81,6 +81,19 @@ test("arming again replaces the old timer", async () => {
 	assert.equal(deps.calls.flag.length, 1);
 });
 
+test("a stale read from before the armed turn keeps the newer timer", async () => {
+	const deps = fakeDeps([{ status: 200, game_data: timed({ state: "CLOSED" }), timed_out: true }]);
+	// BLACK TO MOVE WITH 10 s LEFT, ITS TURN STARTED AT 30_000: FLAGS 10_550 ms OUT
+	armClock(timed({ game_board: START_FEN.replace(" w ", " b "), black_ms: 10_000, turn_started_at: 30_000, clock_now: 30_000 }), deps);
+	armClock(timed({ clock_now: 30_000 }), deps); // THE ITEM FROM BEFORE THAT MOVE: WHITE'S TURN, 31_550 ms OUT
+	mock.timers.tick(10_549);
+	await settle();
+	assert.equal(deps.calls.flag.length, 0);
+	mock.timers.tick(1);
+	await settle();
+	assert.deepEqual(deps.calls.flag, ["g1"]);
+});
+
 test("an untimed game, a clock that hasn't started and a closed game arm nothing and clear what was armed", async () => {
 	const deps = fakeDeps();
 	const untimed = timed();

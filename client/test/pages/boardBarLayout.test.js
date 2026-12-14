@@ -32,3 +32,11 @@ test("a board page whose game never starts still sets up the bar for the visitor
 	const notLoaded = read("gameplay/index.js").match(/\tconst loaded = game\.puzzle[\s\S]*?if \(!loaded\) \{[\s\S]*?return false;/)[0];
 	assert.match(notLoaded, /setUpBar\(/, "before the !loaded return");
 });
+
+test("a guest whose game can't be made gets Login/Signup on Exit, never Logout", () => {
+	const notFound = read("pages/play/index.js").match(/function gameNotFound[\s\S]*?\n}/)[0];
+	assert.match(notFound, /openRefusalMenu\(title, auth, !sessionUser\)/);
+	const guest = read("pages/utils/boardRefusal.js").match(/if \(guestLogin\) \{[\s\S]*?\} else/)[0];
+	assert.match(guest, /optExitBtn\.textContent = t\("Login\/Signup"\)/);
+	assert.doesNotMatch(guest, /logoutBtn|startLogoutButtons/);
+});

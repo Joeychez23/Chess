@@ -16,8 +16,16 @@ output "table_arns" {
   value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn, aws_dynamodb_table.puzzle_table.arn] # THE DATA SERVICE'S POLICIES ARE LIMITED TO THESE
 }
 
+output "chess_table_arn" {
+  value = aws_dynamodb_table.chess_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (DELETE MY ACCOUNT FINDS THE PLAYER'S GAMES)
+}
+
+output "user_table_arn" {
+  value = aws_dynamodb_table.user_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (DELETE MY ACCOUNT TAKES THE PLAYER OFF BLOCKED LISTS)
+}
+
 output "report_table_arn" {
-  value = aws_dynamodb_table.report_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (THE ADMIN'S REPORT LIST)
+  value = aws_dynamodb_table.report_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (THE ADMIN'S REPORT LIST, DELETE MY ACCOUNT'S REPORTS)
 }
 
 output "puzzle_table_arn" {

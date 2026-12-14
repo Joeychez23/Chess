@@ -22,7 +22,8 @@ const FACING_LISTS = ["w_knight", "b_knight", "w_piece", "b_piece"]; // WHICH WA
 /**
  * @description Checks a position a new game starts from (Home & the guest page's Start position box). chess.js checks the FEN's
  * format & that each side has one king, this also turns down what it lets through: pawns on the first or last rank, the side
- * that isn't moving in check (its king could be taken), and positions that are already over
+ * that isn't moving in check (its king could be taken), and positions that are already over. Castling rights whose king & rook
+ * aren't at home, and an en passant square no pawn just passed, are dropped (the analysis board's playableFen does the same)
  * @param  {[string]} fen [req.body.start_fen, left out or blank = the standard position]
  * @return {[object]} result [{ fen } (the cleaned up FEN, false for the standard position) | { message } why it can't be played]
  */
@@ -40,7 +41,23 @@ function checkStartFen(fen) {
 	let otherSide = [...fields];
 	otherSide[1] = otherColor(fields[1]); // THE SIDE THAT ISN'T MOVING
 	otherSide[3] = "-";
-	if (new Chess(otherSide.join(" ")).isCheck()) { return { message: "Invalid FEN: the side that isn't moving is in check" }; }
+	const board = new Chess(otherSide.join(" "));
+	if (board.isCheck()) { return { message: "Invalid FEN: the side that isn't moving is in check" }; }
+
+	if (fields[3] != "-") { // AN EN PASSANT SQUARE NO PAWN JUST PASSED IS DROPPED: chess.js TAKES IT & ITS MOVES COME OUT WRONG (#570)
+		const [file, rank] = fields[3];
+		const white = fields[1] == "w"; // WHITE TAKES ON RANK 6, BLACK'S PAWN STANDS ON RANK 5 & CAME FROM RANK 7
+		const pawn = board.get(`${file}${white ? 5 : 4}`);
+		const passed = rank == (white ? "6" : "3") && pawn?.type == "p" && pawn.color == (white ? "b" : "w")
+			&& !board.get(fields[3]) && !board.get(`${file}${white ? 7 : 2}`);
+		if (!passed) { fields[3] = "-"; }
+	}
+	if (fields[2] != "-") { // A CASTLING RIGHT WITHOUT ITS KING & ROOK AT HOME IS DROPPED: chess.js WOULD CASTLE WITH NO ROOK (#570)
+		const at = (square, type, color) => { const piece = board.get(square); return piece?.type == type && piece.color == color; };
+		const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
+		fields[2] = [...fields[2]].filter((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2])).join("") || "-";
+	}
+	fen = fields.join(" ");
 
 	if (new Chess(fen).isGameOver()) { return { message: "That position is already over (checkmate or a draw)" }; }
 	if (fen == DEFAULT_POSITION) { return { fen: false }; } // THE STANDARD POSITION, SAVED WITHOUT A fen

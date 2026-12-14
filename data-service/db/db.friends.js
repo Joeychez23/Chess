@@ -11,6 +11,7 @@
 
 const { usernameKey, searchFields } = require("../utils/username.js");
 const { unlinkFriends } = require("../utils/friends.js");
+const { pages } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
@@ -205,6 +206,29 @@ async function leaveFriends(userId) {
 	return { status: 200, friend_ids: friendIds };
 }
 
+/**
+ * @description Takes a player off every other row's blocked list (Delete my account). Blocks are one way, so only a scan of user_db finds them.
+ * Each row is saved only if its lists haven't changed since the read, else read again
+ * @param  {[string]} userId [auth0 user id without "auth0|"]
+ * @throws when user_db can't be read, or a row's save lost every try, before the row is gone so Delete my account can run again
+ */
+async function leaveBlockedLists(userId) {
+	// shortcut: a Scan of the whole table on every account delete, fine while deletes are rare; keep a blocked_by list on the row when they aren't
+	for await (const page of pages(dbClient.connection, "scan", { TableName: dbClient.USER_TABLE, ProjectionExpression: "user_id, friend_lists" })) {
+		for (const item of (page.Items || []).filter((row) => row.user_id.S != userId && readFriendLists(row).blocked.includes(userId))) {
+			let saved = false;
+			for (let i = 0; i < dbClient.LIST_SAVE_TRIES && !saved; i++) {
+				const row = (await dbUsers.retrieveUser(item.user_id.S, true)).user_data;
+				const lists = readFriendLists(row);
+				if (!lists.blocked.includes(userId)) { break; } // Unblocked since the scan, or the row is gone
+				lists.blocked = lists.blocked.filter((id) => id != userId);
+				saved = (await dbClient.conditional("updateItem", saveFriendLists(row, lists).Update)) !== null; // null: the row changed since the read
+				if (!saved && i == dbClient.LIST_SAVE_TRIES - 1) { throw new Error(`Blocked list save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${item.user_id.S}`); }
+			}
+		}
+	}
+}
+
 module.exports = {
 	findUsername,
 	searchUsernames,
@@ -213,5 +237,6 @@ module.exports = {
 	blockedEither,
 	retrieveFriends,
 	leaveFriends,
+	leaveBlockedLists,
 	batchReadPlayers
 };

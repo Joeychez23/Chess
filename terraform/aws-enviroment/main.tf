@@ -60,6 +60,8 @@ module "data_service_module" {
   rating_index_arn         = module.dynamodb_module.rating_index_arn
   live_index_arn           = module.dynamodb_module.live_index_arn
   due_index_arn            = module.dynamodb_module.due_index_arn
+  chess_table_arn          = module.dynamodb_module.chess_table_arn
+  user_table_arn           = module.dynamodb_module.user_table_arn
   report_table_arn         = module.dynamodb_module.report_table_arn
   puzzle_table_arn         = module.dynamodb_module.puzzle_table_arn
   maintenance              = var.maintenance

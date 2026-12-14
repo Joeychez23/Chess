@@ -17,6 +17,7 @@ const crypto = require("crypto");
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
 const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
 const AI_PLAYER_ID = "CHESS_AI"; // THE COMPUTER'S SIDE OF AN AI GAME (Stockfish, OR CARD GUY IN A CARD GAME)
+const DELETED_PLAYER_ID = "DELETED_PLAYER"; // A DELETED PLAYER'S SIDE OF THEIR FINISHED FRIEND GAMES (db.prune.js eraseGamesOf), NO ROW HAS IT
 const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL TAKEN (THE CHESS SERVER READS THEM AS THE CLOSEST OF TODAY'S)
 for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // TODAY'S LEVELS, THEIR ELO: server/utils/ai.js BUILDS ITS LEVELS FROM THESE, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
 const DEFAULT_LEVEL = 1300;
@@ -416,7 +417,7 @@ function newGameId() {
 }
 
 module.exports = {
-	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
+	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
 	gameOpen, gamePending, openSeat, turnColor, pickSides, timeoutWinner, watchable, WATCH_AFTER_END,
 	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, LAG_BUDGET_MS, LAG_REFILL_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
 	newStartParams, startParams, takebacksLeft, DAYS_PER_MOVE, TIME_CONTROLS, readTimeControl,

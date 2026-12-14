@@ -17,7 +17,7 @@ const {
 const { undoMoves } = require("../../utils/validate.js");
 const {
 	playerColor, inviterId, playerName, isAiGame, gameOpen, gamePending, turnColor, startParams, takebacksLeft, pickSides,
-	newGameId, flagAt, aiColor, otherColor,
+	newGameId, flagAt, aiColor, otherColor, DELETED_PLAYER_ID,
 } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const gameShared = require("./game.shared.js");
@@ -228,11 +228,12 @@ async function rematchGame(req, res) {
 	const gameId = gameData.game_id.S;
 	if (isAiGame(gameData)) { return refuse(req, res, 409, "AI games restart instead"); }
 	if (gameOpen(gameData) || gamePending(gameData)) { return refuse(req, res, 409, "Game isn't over yet"); }
-	if (await blockedEither(gameData.white_player_id.S, gameData.black_player_id.S)) { return refuse(req, res, 403, "Rematch isn't available"); } // A BLOCK EITHER WAY (#111)
+	// A BLOCK EITHER WAY (#111), OR A SIDE WHOSE ACCOUNT WAS DELETED (NO ROW TO PUT A NEW GAME ON)
+	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
+	if (players.includes(DELETED_PLAYER_ID) || await blockedEither(...players)) { return refuse(req, res, 403, "Rematch isn't available"); }
 	if (gameData.rematch_game_id) { return finishRematch(req, res, gameData, gameData.rematch_game_id.S); }
 
 	// One friend game at a time
-	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
 	if ((await gameShared.currentGame(players[0], false)) || (await gameShared.currentGame(players[1], false))) {
 		return refuse(req, res, 409, "A player is in another friend game");
 	}

@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveUser, pruneOpenGames, pruneClosedGames, expireFinishedAiGames, anonymizeFriendGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
+const { retrieveUser, pruneOpenGames, pruneClosedGames, eraseGamesOf, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, leaveBlockedLists, deleteReportsOf, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
@@ -176,7 +176,7 @@ function friendAction(action) {
 /**
  * @description Deletes the requester's row & frees their username. Only once they've left every game: the chess server forfeits their open games,
  * cancels their sent invite & declines the ones they got first (through the game routes), so no game is left waiting on a row that's gone.
- * They're taken off everyone's friend lists here
+ * They're taken off everyone's friend & blocked lists, erased from every game (deleted, or anonymized in friend games) & their reports deleted here
  * @return {[object]} response [deleteUser's { status, message } & friend_ids (the players to tell)]
  */
 async function deleteMe(req, res) {
@@ -189,10 +189,10 @@ async function deleteMe(req, res) {
 	}
 	const left = await leaveFriends(playerId);
 	if (left.status != 200) { return res.json(left); }
-	if (user.user_data) { // THE LISTS THAT FIND THEM GO WITH THE ROW
-		await expireFinishedAiGames(user.user_data);
-		await anonymizeFriendGames(user.user_data);
-	}
+	// Each throws before the row goes, so Delete my account can run again
+	await leaveBlockedLists(playerId);
+	await eraseGamesOf(playerId);
+	await deleteReportsOf(playerId);
 	return res.json({ ...(await deleteUser(playerId)), friend_ids: left.friend_ids });
 }
 

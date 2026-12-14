@@ -173,5 +173,5 @@ function gameNotFound(sessionUser, title = t("Game not found")) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
 	optSettingsBtn.parentElement.hidden = !sessionUser; // "Game not found" OFFERS IT TOO, OVER THE GO TO RULE
-	openRefusalMenu(title, auth);
+	openRefusalMenu(title, auth, !sessionUser); // A GUEST'S EXIT SIGNS IN
 }

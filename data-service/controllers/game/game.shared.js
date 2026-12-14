@@ -128,6 +128,8 @@ async function username(playerId) {
  * @description Reads the game a route acts on & checks the requester plays in it, in this order: a missing game answers the read as it is, a
  * requester who isn't in it is refused (403), then, when their message is given, a PENDING game (409 pending) & a game that isn't open (409 open)
  * @param  {[object]} options [{ consistent (true by default, false = an eventually consistent read), pending (message), open (message) }]
+ * When the read closed the game on time, whatever the route answers (refused or not) carries { timed_out: true, closed_game } (index.js), so the
+ * chess server still tells both players (#565)
  * @return {[object]} game [{ response (retrieveGame's), gameData, playerId } | null when it answered]
  */
 async function loadGame(req, res, { consistent = true, pending, open } = {}) {
@@ -138,6 +140,7 @@ async function loadGame(req, res, { consistent = true, pending, open } = {}) {
 		return null;
 	}
 	const gameData = response.game_data;
+	if (response.timed_out) { res.locals.closed = { timed_out: true, closed_game: gameData }; }
 	const playerId = playerInGame(req.player, gameData);
 	if (!playerId) {
 		refuse(req, res, 403, "Player is not in this game");

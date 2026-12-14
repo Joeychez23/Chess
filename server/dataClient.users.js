@@ -141,7 +141,8 @@ function changeFriend(action, username) {
  * They're taken off everyone's friend lists; friend_ids says who to tell.
  */
 function deleteUser() {
-	return call("POST", "/users/me/delete");
+	// Scans chess_db, user_db & report_db & erases each game, so it waits longer than other writes (Auth0's login is already gone by then)
+	return call("POST", "/users/me/delete", undefined, 30000);
 }
 
 

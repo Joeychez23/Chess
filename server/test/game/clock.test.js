@@ -121,6 +121,21 @@ describe("timed friend games", () => {
 		assert.equal(aliceTab.events.some((seen) => seen.event == "game-over" && seen.data?.reason == "agreement"), false);
 		aliceTab.disconnect();
 	});
+
+	test("a draw accept refused because its own read closed the game on time tells both players once", async () => {
+		const gameId = await timedGame();
+		await move(gameId, alice, "e2", "e4");
+		const aliceTab = await listen(alice, gameId);
+		const item = peek("chess_db", gameId);
+		const closed = { game_id: gameId, white_player_id: item.white_player_id.S, black_player_id: item.black_player_id.S, state: "CLOSED", winner: "w", reason: "timeout", white_ms: 180000, black_ms: 0 };
+		dataServiceWillAnswer(`/games/${gameId}/draw`, 409, "Game is already over", { timed_out: true, closed_game: closed });
+		const accepted = await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob, body: {} });
+		assert.equal(accepted.http, 409);
+		assert.equal("closed_game" in accepted, false);
+		assert.deepEqual(await aliceTab.heard("game-over"), { game_id: gameId, winner: "w", reason: "timeout" });
+		assert.equal(aliceTab.events.filter((seen) => seen.event == "game-over").length, 1);
+		aliceTab.disconnect();
+	});
 });
 
 test("saveMove sends lag_ms only when there is some", async () => {

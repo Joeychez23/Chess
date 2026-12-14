@@ -301,7 +301,7 @@ function cancelRematch(gameId) {
  * @description Makes the online game of two matched players (#86), for no player: only the chess server pairs
  * @param  {[array]} players [two player ids]
  * @param  {[object]} timeControl [one of TIME_CONTROLS]
- * @return {[object]} response [{ status: 200, game_data } | 409 with busy: [ids in a friend game] | 403 with blocked: true | 400 | 404]
+ * @return {[object]} response [{ status: 200, game_data } | 409 with busy: [ids in a friend game] | 403 with blocked: true | 404 with missing: [ids without a row] | 400]
  */
 function matchGame(players, timeControl) {
 	return serverCall("POST", "/games/match", { players, time_control: timeControl });

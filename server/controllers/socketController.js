@@ -21,14 +21,14 @@ const { armClock } = require("../utils/clockTimers.js");
 const { createQueue } = require("../utils/matchmaking.js");
 const { abortStrikes } = require("../utils/abortStrikes.js");
 const { createSeeks } = require("../utils/seeks.js");
-const { readRating } = require("../utils/plainItems.js");
+const { readRating, gameOpen } = require("../utils/plainItems.js");
 const { refusal } = require("./answers.js");
 const { retrieveGame, myGames } = require("./chess/chess.guards.js");
 const { forfeitOpenGame } = require("./chess/chess.offers.js");
 const { openGame } = require("./chess/chess.shapers.js");
 const {
 	createIo, leaveGames, countWatchers, tellWatchers, startLag, stopLag,
-	emitToPlayer, emitToRoom, tellReadTimeout, tellHomes, isInGameRoom,
+	emitToPlayer, emitToRoom, tellReadTimeout, tellHomes, isInGameRoom, socketById,
 } = require("../socket.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
@@ -51,6 +51,7 @@ function initSocket(server) {
 		forfeitFriend,
 		matchGame,
 		seekWait: abortStrikes.waitMs,
+		savedMatch,
 		emitToPlayer,
 		emitToSocket: emitToRoom,
 		onMatched: (gameData) => { // THE ABORT GETS ITS TIMER, BOTH HOMES REDRAW
@@ -85,6 +86,28 @@ async function seekerGames(socket) {
 	const response = await withRequest(socket.request, () => myGames()); // ITS timed_out_games ARE TOLD (chess.guards.js)
 	if (response?.status != 200) { throw new Error(response?.message || "No answer"); }
 	return { rating: readRating(response.user_data).rating, friendGameId: response.user_data?.friend_game_id || null, friendGame: openGame(response, false) };
+}
+
+/**
+ * @description A match request that got no answer may have made the game (#576): read the pair's game back as a seeker still connected,
+ * the way ifSaved checks a timed-out write. Their open friend game is the match when it's an online game between exactly these two
+ * @param  {[array]} entries [the pair's queue entries, { playerId, socketId }]
+ * @return {[object]} gameData [the open matched game, null when it wasn't made]
+ * @throws when no seeker's socket is left to read with, or the read fails
+ */
+async function savedMatch(entries) {
+	const socket = entries.map((entry) => socketById(entry.socketId)).find(Boolean);
+	if (!socket) { throw new Error("No seeker socket to read with"); }
+	const ids = entries.map((entry) => entry.playerId);
+	return withRequest(socket.request, async () => {
+		const mine = await myGames();
+		if (mine?.status != 200) { throw new Error(mine?.message || "No answer"); }
+		const gameId = mine.user_data?.friend_game_id;
+		if (!gameId) { return null; }
+		const gameData = (await retrieveGame(gameId, true)).game_data;
+		const theirs = gameData?.online && gameOpen(gameData) && ids.includes(gameData.white_player_id) && ids.includes(gameData.black_player_id);
+		return theirs ? gameData : null;
+	});
 }
 
 /**

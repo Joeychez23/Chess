@@ -2,7 +2,7 @@
  *  db.prune.js  --  data service
  *	Game Lists
  *  Reading the games in a player's game lists: drops the ones TTL deleted, closes the ones that ran out of time, and splits them
- *  for Home (open games, finished games, invites). Delete my data reads the lists here too, to expire or anonymize those games first
+ *  for Home (open games, finished games, invites). Delete my account finds every game of the player by a scan here, to delete or anonymize it first
  *
  */
 
@@ -10,13 +10,14 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { overdue, isAiGame, AI_PLAYER_ID } = require("../utils/games.js");
+const { overdue, AI_PLAYER_ID, DELETED_PLAYER_ID, OPEN_SEAT } = require("../utils/games.js");
+const { pages } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
 const dbChat = require("./db.chat.js");
 
-const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games only grows
+const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
 const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
 
 /* ---------------------------------------------------------------- */
@@ -115,43 +116,56 @@ async function pruneInvites(userData) {
 }
 
 /* ---------------------------------------------------------------- */
-// Expire finished AI games (PUT)
+// Erase a player's games (Delete my account)
 /* ---------------------------------------------------------------- */
+const SEAT_FIELDS = ["white_player_id", "black_player_id", "inviter_id"]; // The chess_db fields that keep a player id once the game is over
+const OFFER_FIELDS = ["draw_offer_player_id", "takeback_player_id", "rematch_player_id"]; // A live offer's id: removed, an offer from DELETED_PLAYER_ID could still be accepted
+const ID_FIELDS = [...SEAT_FIELDS, ...OFFER_FIELDS]; // Every chess_db field that holds a player id
+
 /**
- * @description Puts the 25 day expiry back on a player's finished AI games, before Delete my data drops the lists that find them.
- * Nobody else can see those games
- * @param  {[object]} userData [user item from retrieveUser]
- * @throws when a game can't be read or saved, before the row is gone so Delete my data can run again
+ * @description Every chess_db game a player is in, found by a scan & not their row's lists (closed_games keeps only the newest 500)
+ * @param  {[string]} userId [auth0 user id without "auth0|"]
+ * @return {[array]} games [game items: game_id, ID_FIELDS & the names]
+ * @throws when a page can't be read, before the row is gone so Delete my account can run again
  */
-async function expireFinishedAiGames(userData) {
-	// A list save that failed leaves a finished game in open_games
-	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
-	const finishedAiGames = games.filter((game) => game.state?.S == "CLOSED" && isAiGame(game));
-	for (const game of finishedAiGames) {
-		await updateIfExists(game, "SET expireAt = :expireAt", { ":expireAt": { N: dbClient.expireTime() } });
+async function gamesOfPlayer(userId) {
+	// shortcut: a Scan of the whole table on every account delete, fine while deletes are rare; add a player index when they aren't
+	const games = [];
+	for await (const page of pages(dbClient.connection, "scan", {
+		TableName: dbClient.CHESS_TABLE,
+		ConsistentRead: true, // The chess server forfeits their open games just before
+		ProjectionExpression: ["game_id", "white_name", "black_name", ...ID_FIELDS].join(", ") // No filter: filtered here, a Scan reads (& costs) every item either way
+	})) {
+		games.push(...(page.Items || []).filter((game) => isTheirGame(game, userId)));
 	}
+	return games;
 }
 
-/* ---------------------------------------------------------------- */
-// Anonymize friend games (PUT)
-/* ---------------------------------------------------------------- */
 /**
- * @description Replaces a player's name in their finished friend games & takes their chat messages out of them (db.chat.js removeChat),
- * before Delete my account drops the lists that find them. Their opponents keep the game, its result & their own messages
- * @param  {[object]} userData [user item from retrieveUser]
+ * @description Erases a player from every game they're in: an AI game, or one whose other player was deleted too, is deleted. In a friend game
+ * their chat messages go (db.chat.js removeChat), then one update puts DELETED_NAME for their name & DELETED_PLAYER_ID in their seat fields, & removes their offers.
+ * The id goes last, so a delete that stops halfway still finds the game when it runs again. Their opponents keep the game, its result & their own messages
+ * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @throws when a game can't be read or saved, before the row is gone so Delete my account can run again
  */
-async function anonymizeFriendGames(userData) {
-	const userId = userData.user_id.S;
-	// A list save that failed leaves a finished game in open_games
-	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
-	for (const game of games) {
-		if (isAiGame(game)) { continue; } // AI games have no names
-		const removed = await dbChat.removeChat(game.game_id.S, game.white_player_id.S == userId ? "w" : "b"); // Their messages go with their name (#107)
-		if (removed.status == 500) { throw new Error(removed.message); } // A 404 is fine: TTL took the game
-		const nameField = game.white_player_id.S == userId ? "white_name" : "black_name";
-		if (!game[nameField]) { continue; }
-		await updateIfExists(game, `SET ${nameField} = :name`, { ":name": { S: DELETED_NAME } });
+async function eraseGamesOf(userId) {
+	for (const game of await gamesOfPlayer(userId)) {
+		const color = game.white_player_id?.S == userId ? "w" : "b";
+		const otherId = game[color == "w" ? "black_player_id" : "white_player_id"]?.S;
+		// Nobody else sees it (an unjoined challenge link, or an item with no other side, has nobody else)
+		if (!otherId || otherId == AI_PLAYER_ID || otherId == DELETED_PLAYER_ID || otherId == OPEN_SEAT) {
+			await dbClient.connection.deleteItem({ TableName: dbClient.CHESS_TABLE, Key: { game_id: game.game_id } });
+			continue;
+		}
+		const removed = await dbChat.removeChat(game.game_id.S, color); // Their messages go with their name (#107)
+		if (removed.status == 500) { throw new Error(removed.message); }
+		if (removed.status == 404) { continue; } // TTL took the game
+		const nameField = color == "w" ? "white_name" : "black_name";
+		const set = SEAT_FIELDS.filter((field) => game[field]?.S == userId).map((field) => `${field} = :id`);
+		if (game[nameField]) { set.push(`${nameField} = :name`); }
+		const remove = OFFER_FIELDS.filter((field) => game[field]?.S == userId);
+		if (remove.includes("rematch_player_id")) { remove.push("rematch_expires"); }
+		await updateIfExists(game, `SET ${set.join(", ")}${remove.length ? ` REMOVE ${remove.join(", ")}` : ""}`, { ":id": { S: DELETED_PLAYER_ID }, ...(game[nameField] ? { ":name": { S: DELETED_NAME } } : {}) });
 	}
 }
 
@@ -244,6 +258,6 @@ module.exports = {
 	pruneOpenGames,
 	pruneClosedGames,
 	pruneInvites,
-	expireFinishedAiGames,
-	anonymizeFriendGames
+	gamesOfPlayer,
+	eraseGamesOf
 };
