@@ -174,6 +174,18 @@ test("a busy player is dropped, the other stays queued with the same since", asy
 	assert.equal(queue.remove("a").since, 0);
 });
 
+test("a missing player is ended, the other stays queued with the same since", async () => {
+	const { seek, socket, seeks, queue, toSocket, clock } = setup({ matchGame: () => ({ status: 404, missing: ["b"] }) });
+	await seek(socket("a"));
+	clock.t = 10;
+	await seek(socket("b"));
+	clock.t = 500;
+	await seeks.tick();
+	assert.deepEqual(toSocket, [{ socketId: "s-b", event: "seek-ended", data: { reason: "error" } }]);
+	assert.ok(queue.has("a") && !queue.has("b"));
+	assert.equal(queue.remove("a").since, 0);
+});
+
 test("a blocked pair stays queued and is never tried again", async () => {
 	const { seek, socket, seeks, queue, calls, toSocket } = setup({ matchGame: () => ({ status: 403, blocked: true }) });
 	await seek(socket("a"));
@@ -186,7 +198,7 @@ test("a blocked pair stays queued and is never tried again", async () => {
 });
 
 test("a failed match tells both players error and never throws", async () => {
-	const failures = [() => { throw new Error("down"); }, () => ({ status: 500 }), () => ({ status: 403 }), () => ({ status: 409 }), () => ({ status: 409, busy: [] })];
+	const failures = [() => { throw new Error("down"); }, () => ({ status: 500 }), () => ({ status: 403 }), () => ({ status: 409 }), () => ({ status: 409, busy: [] }), () => ({ status: 404 }), () => ({ status: 404, missing: [] })];
 	for (const matchGame of failures) {
 		const { seek, socket, seeks, queue, toSocket } = setup({ matchGame });
 		await seek(socket("a"));

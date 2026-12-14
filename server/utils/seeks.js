@@ -120,6 +120,8 @@ function createSeeks({ queue, myGames, forfeitFriend, matchGame, emitToPlayer, e
 			for (const { entry } of [a, b]) { emitToPlayer(entry.playerId, "matched", { game_id: response.game_data.game_id }); }
 		} else if (response?.status === 409 && response.busy?.length) {
 			for (const seeker of [a, b]) { response.busy.includes(seeker.entry.playerId) ? ended(seeker, "busy") : requeue(seeker); }
+		} else if (response?.status === 404 && response.missing?.length) { // A ROW GONE (DELETE MY DATA WHILE QUEUED): THE OTHER KEEPS WAITING
+			for (const seeker of [a, b]) { response.missing.includes(seeker.entry.playerId) ? ended(seeker, "error") : requeue(seeker); }
 		} else if (response?.status === 403 && response.blocked) {
 			queue.unpairable(a.entry.playerId, b.entry.playerId);
 			requeue(a);
