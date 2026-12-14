@@ -239,11 +239,11 @@ function emitToRoom(room, event, data) {
 // Tell Timeout
 /* ---------------------------------------------------------------- */
 /**
- * @description A read closed a game on time: both players are told, whether the read was answered (game_data) or refused (closed_game)
+ * @description A read closed a game on time & answered it: both players are told. A refused read's closed_game is told by the data client (dataClient.call.js)
  * @param  {[object]} response [the data service's read]
  */
 function tellReadTimeout(response) {
-	if (response.timed_out) { tellTimeout(response.game_data || response.closed_game); }
+	if (response.timed_out && response.game_data) { tellTimeout(response.game_data); }
 }
 
 /**

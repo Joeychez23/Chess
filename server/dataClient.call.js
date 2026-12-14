@@ -140,6 +140,8 @@ async function call(method, path, body, wait = timeouts[method]) {
 	if (res.status == 401 && store?.signedIn && PLAYER_REFUSALS.includes(answer?.message) && !path.startsWith("/session/")) {
 		throw sessionExpired();
 	}
+	// The read in front of a refused (or non-game) answer closed the game on time: both players are told here, for every route (#565)
+	if (answer?.closed_game) { require("./socket.js").tellTimeout(answer.closed_game); } // REQUIRED HERE: socket.js IS LOADED AFTER THE DATA CLIENT
 	return answer;
 }
 

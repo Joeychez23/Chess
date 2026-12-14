@@ -323,6 +323,16 @@ describe("a draw or a forfeit on a running clock", () => {
 		assert.deepEqual([item.state.S, item.reason.S, item.winner.S, item.black_ms.N], ["CLOSED", "timeout", "w", "0"]);
 	});
 
+	test("a draw accepted after the read's wait is refused and says the read closed the game on time", async (t) => {
+		const { at } = await blackToMove(t);
+		at(1000);
+		assert.equal((await draw(alice)).offered, true);
+		at(FULL + 520); // PAST THE READ'S WAIT: THE ROUTE'S OWN READ CLOSES IT, SO THE ACCEPT IS REFUSED
+		const accepted = await draw(bob);
+		assert.deepEqual([accepted.http, accepted.timed_out, accepted.closed_game.reason, accepted.closed_game.game_id], [409, true, "timeout", "game1"]);
+		assert.equal(stored("game1").reason.S, "timeout");
+	});
+
 	test("a draw accepted after the flag against a lone king is a draw on time", async (t) => {
 		const { at } = mockTime(t);
 		await timedGame("game1", { start_params: { color: "w", takebacks: 0, time_control: BLITZ, fen: "4k3/4p3/8/8/8/8/8/4K3 w - - 0 1" } });
