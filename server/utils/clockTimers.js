@@ -29,7 +29,7 @@ const realDeps = {
 const REARM_WAIT = 1000; // ms A RE-ARM FROM fire() WAITS AT LEAST
 
 /**
- * @description Replaces the game's timer with one for its flag. Arms nothing when the game can't flag. The timer is unref'd
+ * @description Replaces the game's timer with one for its flag, unless the item's turn started before the armed one's. Arms nothing when the game can't flag. The timer is unref'd
  * @param  {[object]} gameData [plain item from the data service, with clock_now]
  * @param  {[object]} deps [{ flagGame, tellTimeout }, fakes in tests]
  * @param  {[number]} minDelay [ms the timer waits at least, a re-arm from fire() never spins on a game that came back past its flag]
@@ -37,6 +37,8 @@ const REARM_WAIT = 1000; // ms A RE-ARM FROM fire() WAITS AT LEAST
 function armClock(gameData, deps = realDeps, minDelay = 0) {
 	const gameId = gameData?.game_id;
 	if (!gameId || !gameData.game_board) { return; } // NOT A GAME (A FAILED READ)
+	// A STALE READ (#561): AN ITEM FROM BEFORE THE ARMED TURN NEVER REPLACES ITS TIMER. A MISSING turn_started_at COMPARES FALSE, SO IT STILL REPLACES
+	if (gameData.turn_started_at < timers.get(gameId)?.turnStartedAt) { return; }
 	clearTimeout(timers.get(gameId));
 	timers.delete(gameId);
 	const flag = flagAt(gameData);
@@ -48,6 +50,7 @@ function armClock(gameData, deps = realDeps, minDelay = 0) {
 	if (!Number.isFinite(delay)) { return; } // A CLOCK THAT ISN'T A NUMBER
 	const timer = setTimeout(() => void fire(gameId, deps), delay);
 	timer.unref?.();
+	timer.turnStartedAt = gameData.turn_started_at;
 	timers.set(gameId, timer);
 }
 
