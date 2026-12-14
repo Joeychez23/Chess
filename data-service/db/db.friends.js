@@ -1,7 +1,7 @@
 /*
  *  db.friends.js  --  data service
  *	Usernames & Friends
- *  Usernames (find one, search by prefix) and friends: the friend lists on each player's row, changed two rows at a time
+ *  Usernames (find one, search by prefix) and friends: the friend lists on each player's row, changed two rows at a time (or one, changeFriendLists)
  *
  */
 
@@ -91,6 +91,24 @@ async function changeFriends(userId, otherId, change) {
 			if (err.name != "TransactionCanceledException") { throw err; }
 		} // A row changed since the read: read them again
 	}
+	return { status: 500, message: `Friends save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}` };
+}
+
+/**
+ * @description Changes one player's friend lists, like changeFriends: saved only if they haven't changed since the read, else read again
+ * @param  {[string]} userId [the row's player]
+ * @param  {[function]} change [(lists) => edits { friends, sent, received, blocked }, or answers { status } to stop without saving (a refusal, or nothing to change). It can run more than once]
+ * @return {[object]} response [{ status: 200, message } | what change answered | { status: 404 } (the row is gone) | { status: 500 } (lost every try)]
+ */
+async function changeFriendLists(userId, change) {
+	for (let i = 0; i < dbClient.LIST_SAVE_TRIES; i++) {
+		const row = (await dbUsers.retrieveUser(userId, true)).user_data;
+		if (!row) { return { status: 404, message: "Player not found" }; }
+		const lists = readFriendLists(row);
+		const refused = change(lists);
+		if (refused) { return refused; }
+		if ((await dbClient.conditional("updateItem", saveFriendLists(row, lists).Update)) !== null) { return { status: 200, message: "Friends saved" }; }
+	} // null: the row changed since the read, read it again
 	return { status: 500, message: `Friends save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}` };
 }
 
@@ -209,6 +227,7 @@ module.exports = {
 	findUsername,
 	searchUsernames,
 	changeFriends,
+	changeFriendLists,
 	readFriendLists,
 	blockedEither,
 	retrieveFriends,

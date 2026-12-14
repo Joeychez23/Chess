@@ -13,12 +13,13 @@
 const { Chess } = require("chess.js");
 const { aiMove, analyzePosition, levelList, logEngineFailure } = require("../../utils/ai.js");
 const { otherColor } = require("../../utils/games.js");
-const { MAX_FEN_LENGTH } = require("../../utils/validate.js");
+const { MAX_FEN_LENGTH, backedCastling } = require("../../utils/validate.js");
 const { gameOpen, gamePending, isAiGame, aiColor } = require("../../utils/plainItems.js");
 const { findOpening } = require("../../utils/openings.js");
 const { ifSaved, saveMove, saveAiMove, saveOpening } = require("../../dataClient.js");
-const { emitToGame, tellTimeout, playerLag, tellHomes } = require("../../socket.js");
+const { emitToGame, playerLag, tellHomes } = require("../../socket.js");
 const { armClock } = require("../../utils/clockTimers.js");
+const { abortStrikes } = require("../../utils/abortStrikes.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
 const chessShapers = require("./chess.shapers.js");
@@ -53,11 +54,8 @@ async function moveGame(req, res) {
 	// The data service plays it on the stored board, saves it & closes the game on checkmate or a draw
 	const board = gameData.game_board;
 	const saved = await ifSaved(() => saveMove(gameId, move, promotion, playerLag(gameId, playerId)), () => savedBoardChange(gameId, board));
-	// Too late in a timed game: the data service closed it on time, both boards & Homes hear game-over
-	if (saved.timed_out) {
-		tellTimeout(saved.game_data);
-		return res.status(409).json({ status: 409, message: "Game is over" });
-	}
+	// Too late in a timed game: the data service closed it on time, the data client told both boards & Homes
+	if (saved.timed_out) { return res.status(409).json({ status: 409, message: "Game is over" }); }
 	// Not legal, not their turn, or another move saved first
 	if (saved.status != 200) {
 		const message = saved.message == "Not your turn" ? "Invalid piece movement" : saved.message;
@@ -65,6 +63,7 @@ async function moveGame(req, res) {
 		return res.status(status).json({ status, message });
 	}
 	saved.message = "Validation Successful";
+	abortStrikes.pastFirstMoves(saved.game_data); // A MATCHED GAME PAST BOTH FIRST MOVES CLEARS ITS PLAYERS' ABORT STRIKES (#578)
 	armClock(saved.game_data); // THE NEXT PLAYER'S FLAG GETS ITS TIMER, A MOVE THAT ENDED THE GAME CLEARS IT (utils/clockTimers.js)
 	// Before the opponent & Home are told, they load the game
 	await recordOpening(saved);
@@ -240,9 +239,7 @@ function fromAGame(chess) {
 	const rows = fields[0].split("/");
 	if (/[pP]/.test(rows[0] + rows[7])) { return false; }
 	if ((fields[0].match(/[A-Z]/g) || []).length > 16 || (fields[0].match(/[a-z]/g) || []).length > 16) { return false; }
-	const at = (square, type, color) => { const piece = chess.get(square); return piece?.type == type && piece.color == color; };
-	const homes = { K: ["e1", "h1", "w"], Q: ["e1", "a1", "w"], k: ["e8", "h8", "b"], q: ["e8", "a8", "b"] };
-	if (fields[2] != "-" && ![...fields[2]].every((right) => at(homes[right][0], "k", homes[right][2]) && at(homes[right][1], "r", homes[right][2]))) { return false; }
+	if (backedCastling(chess, fields[2]) != fields[2]) { return false; } // A RIGHT WITHOUT ITS KING & ROOK AT HOME
 	const otherSide = [fields[0], otherColor(fields[1]), "-", "-", "0", "1"].join(" "); // THE SIDE THAT ISN'T MOVING
 	return !new Chess(otherSide).isCheck();
 }

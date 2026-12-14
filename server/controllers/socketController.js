@@ -13,21 +13,22 @@
 /* ---------------------------------------------------------------- */
 
 const config = require("../config");
-const { retrieveWatchGame, sendChat, withRequest, matchGame } = require("../dataClient.js");
+const { retrieveWatchGame, sendChat, withRequest, matchGame, ifSaved } = require("../dataClient.js");
 const { isDown, isSessionExpired } = require("../errors.js");
 const { cleanChat } = require("../utils/chatFilter.js");
 const { createChatLimits } = require("../utils/chatLimits.js");
 const { armClock } = require("../utils/clockTimers.js");
 const { createQueue } = require("../utils/matchmaking.js");
+const { abortStrikes } = require("../utils/abortStrikes.js");
 const { createSeeks } = require("../utils/seeks.js");
-const { readRating } = require("../utils/plainItems.js");
+const { readRating, gameOpen } = require("../utils/plainItems.js");
 const { refusal } = require("./answers.js");
 const { retrieveGame, myGames } = require("./chess/chess.guards.js");
 const { forfeitOpenGame } = require("./chess/chess.offers.js");
 const { openGame } = require("./chess/chess.shapers.js");
 const {
 	createIo, leaveGames, countWatchers, tellWatchers, startLag, stopLag,
-	emitToPlayer, emitToRoom, tellReadTimeout, tellHomes, isInGameRoom,
+	emitToPlayer, emitToRoom, tellHomes, isInGameRoom, socketById,
 } = require("../socket.js");
 
 const JOIN_LIMIT = { burst: 5, refillMs: 2000 }; // join-game & watch-game READ THE GAME FROM THE DATA SERVICE: 5 AT ONCE, THEN 1 EVERY 2 SECONDS PER SOCKET
@@ -48,7 +49,8 @@ function initSocket(server) {
 		queue: createQueue(),
 		myGames: seekerGames,
 		forfeitFriend,
-		matchGame,
+		matchGame: (players, timeControl, entries) => ifSaved(() => matchGame(players, timeControl), () => savedMatch(entries)), // A MATCH WITH NO ANSWER IS READ BACK (#576)
+		seekWait: abortStrikes.waitMs,
 		emitToPlayer,
 		emitToSocket: emitToRoom,
 		onMatched: (gameData) => { // THE ABORT GETS ITS TIMER, BOTH HOMES REDRAW
@@ -80,9 +82,45 @@ function initSocket(server) {
  * @throws when their row can't be read
  */
 async function seekerGames(socket) {
-	const response = await withRequest(socket.request, () => myGames()); // ITS timed_out_games ARE TOLD (chess.guards.js)
-	if (response?.status != 200) { throw new Error(response?.message || "No answer"); }
+	const response = await withRequest(socket.request, readMine);
 	return { rating: readRating(response.user_data).rating, friendGameId: response.user_data?.friend_game_id || null, friendGame: openGame(response, false) };
+}
+
+/**
+ * @description The requester's row & game lists (run inside withRequest). Its timed_out_games are told by the data client
+ * @return {[object]} response [the data service's { status: 200, user_data }]
+ * @throws when the row can't be read
+ */
+async function readMine() {
+	const response = await myGames();
+	if (response?.status != 200) { throw new Error(response?.message || "No answer"); }
+	return response;
+}
+
+/**
+ * @description A match request that got no answer may have made the game (#576), ifSaved's check: read the pair's game back as a seeker
+ * still connected. Their open friend game is the match when it's an online game between exactly these two. A read that fails still
+ * redraws both Homes, so a game there shows
+ * @param  {[array]} entries [the pair's queue entries, { playerId, socketId }]
+ * @return {[object]} response [{ status: 200, game_data } the open matched game, null when it wasn't made]
+ * @throws when no seeker's socket is left to read with, or the read fails
+ */
+async function savedMatch(entries) {
+	try {
+		const socket = entries.map((entry) => socketById(entry.socketId)).find(Boolean);
+		if (!socket) { throw new Error("No seeker socket to read with"); }
+		const ids = entries.map((entry) => entry.playerId);
+		return await withRequest(socket.request, async () => {
+			const gameId = (await readMine()).user_data?.friend_game_id;
+			if (!gameId) { return null; }
+			const gameData = (await retrieveGame(gameId, true)).game_data;
+			const theirs = gameData?.online && gameOpen(gameData) && ids.includes(gameData.white_player_id) && ids.includes(gameData.black_player_id);
+			return theirs ? { status: 200, game_data: gameData } : null;
+		});
+	} catch (err) {
+		for (const { playerId } of entries) { emitToPlayer(playerId, "games", {}); } // A GAME THERE STILL SHOWS
+		throw err;
+	}
 }
 
 /**
@@ -188,8 +226,7 @@ async function watchGame(socket, gameId, ack) {
 	if (!checkJoin(socket, gameId, ack)) { return; }
 
 	try {
-		const response = await withRequest(socket.request, () => retrieveWatchGame(gameId));
-		tellReadTimeout(response);
+		const response = await withRequest(socket.request, () => retrieveWatchGame(gameId)); // A READ THAT CLOSED IT ON TIME IS TOLD BY THE DATA CLIENT
 		if (response.game_data) { armClock(response.game_data); } // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), A DEPLOY LOST THE OLD ONE
 		if (!response.game_data) { return ack(refusal(response)); } // 403 "This game can't be watched", 404
 

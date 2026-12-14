@@ -189,6 +189,8 @@ describe("the clock on a move", () => {
 		const late = await move(bob, "game1", "e7", "e5", 60000);
 		assert.equal(late.http, 200, late.message);
 		assert.equal(Number(stored("game1").black_ms.N), 200 + 2000); // 500 GIVEN BACK, NOT 60000
+		assert.equal(Number(stored("game1").black_lag_ms.N), 1000 - 500 + 100); // THE BUDGET LEFT IS SAVED WITH THE MOVE
+		assert.equal(stored("game1").white_lag_ms, undefined);
 	});
 
 	test("a lag that isn't a number is refused", async () => {
@@ -319,6 +321,16 @@ describe("a draw or a forfeit on a running clock", () => {
 		assert.equal(accepted.timed_out, true);
 		const item = stored("game1");
 		assert.deepEqual([item.state.S, item.reason.S, item.winner.S, item.black_ms.N], ["CLOSED", "timeout", "w", "0"]);
+	});
+
+	test("a draw accepted after the read's wait is refused and says the read closed the game on time", async (t) => {
+		const { at } = await blackToMove(t);
+		at(1000);
+		assert.equal((await draw(alice)).offered, true);
+		at(FULL + 520); // PAST THE READ'S WAIT: THE ROUTE'S OWN READ CLOSES IT, SO THE ACCEPT IS REFUSED
+		const accepted = await draw(bob);
+		assert.deepEqual([accepted.http, accepted.timed_out, accepted.closed_game.reason, accepted.closed_game.game_id], [409, true, "timeout", "game1"]);
+		assert.equal(stored("game1").reason.S, "timeout");
 	});
 
 	test("a draw accepted after the flag against a lone king is a draw on time", async (t) => {

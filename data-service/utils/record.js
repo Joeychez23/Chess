@@ -1,8 +1,7 @@
 /*
  *  record.js  --  data service
  *	Win / Loss / Draw Records (#112)
- *  Every signed-in player's user_db row counts their finished games: friend games & AI games apart (db/db.records.js adds to them when a game closes,
- *  scripts/backfillRecords.js counted the games from before). Chess Cards games & games that ended before both sides moved aren't counted
+ *  Every signed-in player's user_db row counts their finished games: friend games & AI games apart (db/db.records.js adds to them when a game closes). Chess Cards games & games that ended before both sides moved aren't counted
  *
  */
 
@@ -13,8 +12,6 @@
 const { scoreFor } = require("./rating.js");
 const { AI_PLAYER_ID } = require("./games.js");
 
-const RECORD_FIELDS = ["friend_wins", "friend_losses", "friend_draws", "ai_wins", "ai_losses", "ai_draws"]; // NUMBERS ON A user_db ROW
-
 /* ---------------------------------------------------------------- */
 // Record Field
 /* ---------------------------------------------------------------- */
@@ -23,7 +20,7 @@ const RECORD_FIELDS = ["friend_wins", "friend_losses", "friend_draws", "ai_wins"
  * @param  {[object]} gameData [game item]
  * @param  {[string]} color ["w" or "b"]
  * @param  {[string]} winner ["w", "b" or "draw"]
- * @return {[string]} field [one of RECORD_FIELDS, null when nothing is counted: a card game, a game that ended before both sides moved, or the AI's side]
+ * @return {[string]} field [friend_wins, friend_losses, friend_draws, ai_wins, ai_losses or ai_draws (numbers on a user_db row), null when nothing is counted: a card game, a game that ended before both sides moved, or the AI's side]
  */
 function recordField(gameData, color, winner) {
 	if (gameData.mode?.S == "cards") { return null; }
@@ -65,25 +62,5 @@ function readRecord(userData) {
 	return { friend: totals("friend"), ai: totals("ai") };
 }
 
-/* ---------------------------------------------------------------- */
-// Count Records
-/* ---------------------------------------------------------------- */
-/**
- * @description A player's totals from a list of their games (the backfill), only finished games with a winner count
- * @param  {[array]} games [game items]
- * @param  {[string]} userId [the player]
- * @return {[object]} totals [{ friend_wins, friend_losses, friend_draws, ai_wins, ai_losses, ai_draws }]
- */
-function countRecords(games, userId) {
-	const totals = Object.fromEntries(RECORD_FIELDS.map((field) => [field, 0]));
-	for (const game of games) {
-		if (game.state?.S != "CLOSED" || !game.winner?.S) { continue; }
-		const color = game.white_player_id.S == userId ? "w" : "b";
-		const field = recordField(game, color, game.winner.S);
-		if (field) { totals[field]++; }
-	}
-	return totals;
-}
 
-
-module.exports = { RECORD_FIELDS, recordField, readRecord, countRecords };
+module.exports = { recordField, readRecord };

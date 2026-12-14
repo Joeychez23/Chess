@@ -5,14 +5,16 @@
  *
  */
 
+require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createQueue } = require("../../utils/matchmaking.js");
 const { createSeeks } = require("../../utils/seeks.js");
+const { ifSaved } = require("../../dataClient.js");
 
 const BLITZ = { initial: 180, increment: 2 };
 
-function setup({ games = {}, matchGame, forfeitFriend } = {}) {
+function setup({ games = {}, matchGame, forfeitFriend, seekWait = () => 0 } = {}) {
 	const clock = { t: 0 };
 	const queue = createQueue({ now: () => clock.t });
 	const toPlayer = [];
@@ -32,18 +34,29 @@ function setup({ games = {}, matchGame, forfeitFriend } = {}) {
 			forfeits.push({ playerId: socket.data.playerId, gameData });
 			return forfeitFriend ? forfeitFriend(gameData) : true;
 		},
-		matchGame: async (ids, timeControl) => {
+		matchGame: async (ids, timeControl, entries) => {
 			calls.push({ ids, timeControl });
-			return matchGame ? matchGame(ids, timeControl) : { status: 200, game_data: { game_id: "g1" } };
+			return matchGame ? matchGame(ids, timeControl, entries) : { status: 200, game_data: { game_id: "g1" } };
 		},
 		emitToPlayer: (playerId, event, data) => toPlayer.push({ playerId, event, data }),
 		emitToSocket: (socketId, event, data) => toSocket.push({ socketId, event, data }),
 		onMatched: (gameData) => matched.push(gameData),
+		seekWait,
 	});
 	const socket = (playerId, id = `s-${playerId}`) => ({ id, data: { playerId, expiresAt: Date.now() + 60000 } });
 	const seek = (sock, timeControl = BLITZ, replace) => new Promise((resolve) => seeks.seek(sock, timeControl, resolve, replace));
 	return { clock, queue, seeks, seek, socket, toPlayer, toSocket, matched, calls, forfeits };
 }
+
+test("a seek while waiting out an aborted game answers 429 with the wait and queues nothing", async () => {
+	const waits = { a: 30000 };
+	const { seek, socket, queue } = setup({ seekWait: (playerId) => waits[playerId] || 0 });
+	assert.deepEqual(await seek(socket("a")), { status: 429, wait_ms: 30000 });
+	assert.equal(queue.size(), 0);
+	assert.deepEqual(await seek(socket("b")), { status: 200 });
+	waits.a = 0;
+	assert.deepEqual(await seek(socket("a")), { status: 200 });
+});
 
 test("a seek with a friend game open answers 409 with its game id", async () => {
 	const { seek, socket, queue } = setup({ games: { a: { rating: 1200, friendGameId: "f1" } } });
@@ -163,6 +176,18 @@ test("a busy player is dropped, the other stays queued with the same since", asy
 	assert.equal(queue.remove("a").since, 0);
 });
 
+test("a missing player is ended, the other stays queued with the same since", async () => {
+	const { seek, socket, seeks, queue, toSocket, clock } = setup({ matchGame: () => ({ status: 404, missing: ["b"] }) });
+	await seek(socket("a"));
+	clock.t = 10;
+	await seek(socket("b"));
+	clock.t = 500;
+	await seeks.tick();
+	assert.deepEqual(toSocket, [{ socketId: "s-b", event: "seek-ended", data: { reason: "error" } }]);
+	assert.ok(queue.has("a") && !queue.has("b"));
+	assert.equal(queue.remove("a").since, 0);
+});
+
 test("a blocked pair stays queued and is never tried again", async () => {
 	const { seek, socket, seeks, queue, calls, toSocket } = setup({ matchGame: () => ({ status: 403, blocked: true }) });
 	await seek(socket("a"));
@@ -175,7 +200,7 @@ test("a blocked pair stays queued and is never tried again", async () => {
 });
 
 test("a failed match tells both players error and never throws", async () => {
-	const failures = [() => { throw new Error("down"); }, () => ({ status: 500 }), () => ({ status: 403 }), () => ({ status: 409 }), () => ({ status: 409, busy: [] })];
+	const failures = [() => { throw new Error("down"); }, () => ({ status: 500 }), () => ({ status: 403 }), () => ({ status: 409 }), () => ({ status: 409, busy: [] }), () => ({ status: 404 }), () => ({ status: 404, missing: [] })];
 	for (const matchGame of failures) {
 		const { seek, socket, seeks, queue, toSocket } = setup({ matchGame });
 		await seek(socket("a"));
@@ -187,6 +212,52 @@ test("a failed match tells both players error and never throws", async () => {
 		]);
 		assert.equal(queue.size(), 0);
 	}
+});
+
+function unanswered() {
+	const err = new Error("no answer in 10 seconds");
+	err.unanswered = true;
+	throw err;
+}
+
+// A MATCH WITH NO ANSWER, READ BACK THE WAY socketController.js WIRES IT
+const readBack = (savedMatch) => (ids, timeControl, entries) => ifSaved(unanswered, () => savedMatch(entries));
+
+test("a match with no answer whose game was made is read back and both players are matched", async () => {
+	const game = { game_id: "g9", online: true, white_player_id: "a", black_player_id: "b" };
+	const reads = [];
+	const { seek, socket, seeks, queue, toPlayer, toSocket, matched } = setup({ matchGame: readBack(async (entries) => { reads.push(entries.map((e) => e.playerId)); return { status: 200, game_data: game }; }) });
+	await seek(socket("a"));
+	await seek(socket("b"));
+	await seeks.tick();
+	assert.deepEqual(reads, [["a", "b"]]);
+	assert.deepEqual(matched, [game]);
+	assert.deepEqual(toPlayer.map((t) => [t.playerId, t.event, t.data.game_id]).sort(), [["a", "matched", "g9"], ["b", "matched", "g9"]]);
+	assert.deepEqual(toSocket, []);
+	assert.equal(queue.size(), 0);
+});
+
+const bothEnded = [
+	{ socketId: "s-a", event: "seek-ended", data: { reason: "error" } },
+	{ socketId: "s-b", event: "seek-ended", data: { reason: "error" } },
+];
+
+test("a match with no answer and no game made ends both with error", async () => {
+	const { seek, socket, seeks, toSocket, toPlayer } = setup({ matchGame: readBack(async () => null) });
+	await seek(socket("a"));
+	await seek(socket("b"));
+	await seeks.tick();
+	assert.deepEqual(toSocket, bothEnded);
+	assert.deepEqual(toPlayer, []);
+});
+
+test("a match read-back that fails ends both with error", async () => {
+	const { seek, socket, seeks, toSocket, matched } = setup({ matchGame: readBack(async () => { throw new Error("down"); }) });
+	await seek(socket("a"));
+	await seek(socket("b"));
+	await seeks.tick();
+	assert.deepEqual(toSocket, bothEnded);
+	assert.deepEqual(matched, []);
 });
 
 test("drop after pairs() and before the match doesn't throw", async () => {

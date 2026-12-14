@@ -172,19 +172,11 @@ earlier are found (safe to run again), then deploy the code.
 
 `user_db`'s `rating-board` index (#69, the leaderboard) only holds rows with
 `board = "rating"`, written once a player has 10 rated games; it projects
-`username` and `rated_games`, never an email. To add it to live tables, in this
-order: `terraform apply` and wait until the index is `ACTIVE`, then with admin
-credentials run `node scripts/backfillRecords.js` in `data-service/` (it adds
-to each player's win / loss / draw totals the finished games on their
-`closed_games` list that are still in `chess_db`, and sets `board` for 10+ rated
-games; AI games the TTL already deleted are gone and not counted, and a finished
-game left on `open_games` is not counted), then deploy the data service and
-server straight away. If the run fails part way, run it again until it finishes
-before deploying: players already done are marked `record_backfilled` and
-skipped. Games that end between the backfill and the deploy are missed. Never run
-the backfill after the deploy: those games, and every game of a player who
-signed up since the first run (their row has no `record_backfilled` mark), are
-already counted as they ended and would be counted twice.
+`username` and `rated_games`, never an email. It is on the
+live tables already. The one-time script that counted the games from before
+records (`scripts/backfillRecords.js`) is deleted: a second run would have
+counted newer players' games twice. Rows it finished still carry a
+`record_backfilled` mark, which nothing reads.
 
 ### Live games index
 
@@ -286,6 +278,41 @@ terraform apply                         # removes them again
 5 cents an hour (the NAT gateway and its public IP), plus 4.5 cents per GB
 downloaded.
 
+## State
+
+The state is kept in the `aws-prac-chess-tfstate` bucket (us-west-2), set in
+the `backend "s3"` block in `aws-enviroment/main.tf`, so it no longer lives on
+one machine. The bucket is versioned: an earlier state can be brought back
+from the bucket's version list. `use_lockfile` writes a `.tflock` object next
+to the state while a plan or apply runs, so two can't run at once. It needs
+Terraform 1.11 or newer. `.terraform.lock.hcl` is committed, so everyone gets
+the same provider build.
+
+The state holds resource ids and settings and must stay out of Git
+(`*.tfstate` is ignored). The bucket isn't made by Terraform, since Terraform
+needs it before it can start. Making it and moving a local state into it is
+done once:
+
+```bash
+brew update && brew upgrade hashicorp/tap/terraform
+
+aws s3api create-bucket --bucket aws-prac-chess-tfstate --region us-west-2 \
+  --create-bucket-configuration LocationConstraint=us-west-2
+aws s3api put-public-access-block --bucket aws-prac-chess-tfstate \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket aws-prac-chess-tfstate \
+  --versioning-configuration Status=Enabled
+
+cd terraform/aws-enviroment
+cp terraform.tfstate ~/terraform.tfstate.before-s3   # A COPY, UNTIL THE PLAN BELOW IS CLEAN
+terraform init -migrate-state                        # ANSWER yes TO COPY THE STATE TO S3
+terraform plan                                       # MUST SAY No changes
+```
+
+After a clean plan, delete the local `terraform.tfstate` and
+`terraform.tfstate.backup`. Once a newer Terraform has written the state,
+1.4.6 can no longer read it.
+
 ## Monitoring
 
 Alerts go to `alert_email`. Set it in `terraform/aws-enviroment/terraform.auto.tfvars`, which Git
@@ -320,7 +347,7 @@ day, so the email can come hours after a spike, there's no email when it clears,
 
 ```text
 terraform/
-  aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP
+  aws-enviroment/            Root module: bucket, domain names, table names, the server's Elastic IP, the state backend
   modules/server/            IAM role + instance profile, chess + engine DNS records
   modules/cloudfront/        Assets: ACM cert, DNS validation, CloudFront, Route 53 alias
   modules/dynamodb/          Chess (games), user, report and puzzle tables

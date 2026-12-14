@@ -16,7 +16,7 @@ const camera = require("../../src/js/gameplay/three/camera/index.js");
 const { installDocument, template, plaqueCorners } = require("../helpers/cardTableHarness.js");
 
 const BOTTOM_Z = 21.6, TOLERANCE = 0.05; // ON THE LEATHER EDGE, JUST PAST THE GREEN (THE USER'S PICKED VIEW, 2026-11-25; WAS 26.6)
-const DESK_EDGE = 32, CEILING = 96, SOUTH_WALL = 115 - 2.6; // _dep/generator/build_library.py: DESK y0 -32 -> z 32, CEIL 96, ROOM y0 -115 -> z 115 LESS ITS WAINSCOT RAIL (2.6)
+const DESK_EDGE = 32, CEILING = 96, SOUTH_WALL = 115 - 2.6; // generator/build_library.py: DESK y0 -32 -> z 32, CEIL 96, ROOM y0 -115 -> z 115 LESS ITS WAINSCOT RAIL (2.6)
 // pinned: THE BOTTOM ON THE DESK AT BOTTOM_Z (null: EITHER, BY FOV: A WIDE WINDOW AT FOV 45 HOLDS THE HAND CLOSER THAN THE PIN SINCE THE USER'S PICKED VIEW). NOT AT A PORTRAIT WINDOW: THERE THE PIN WOULD LOOK FAR PAST THE BOARD, SO THE CAMERA COMES AS CLOSE AS THE HAND, THE DESK'S EDGE & THE ROOM LET IT
 const SIZES = [["desktop 16:10", 1440, 900, null], ["desktop 16:9", 1600, 900, null], ["narrow 4:3", 1024, 768, null], ["portrait 700x1000", 700, 1000, false], ["portrait 650x1000", 650, 1000, false]]; // FINE-POINTER WINDOWS (renderer can3D)
 const FOVS = [FOV, SMALL_FOV]; // SMALL_FOV: A SMALL SCREEN'S (camera/index.js resize), FOR WHEN PHONES GET 3D

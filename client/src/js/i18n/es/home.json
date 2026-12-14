@@ -193,6 +193,7 @@
 	"Searching for an opponent… {time}": "Buscando rival… {time}",
 	"You're already in a game.": "Ya estás en una partida.",
 	"Searching in another tab.": "Buscando en otra pestaña.",
+	"Your last game ended because you didn't move. You can search again in {time}.": "Tu última partida terminó porque no moviste. Puedes buscar de nuevo en {time}.",
 	"Couldn't find a game. Try again.": "No se encontró partida. Inténtalo de nuevo.",
 	"Puzzles": "Problemas",
 	"A gauntlet keeps its card": "Una serie guarda su tarjeta",

@@ -50,9 +50,19 @@ variable "live_index_arn" {
   type        = string
 }
 
+variable "chess_table_arn" {
+  type        = string
+  description = "chess_db, the data service can Scan it for a deleted player's games"
+}
+
+variable "user_table_arn" {
+  type        = string
+  description = "user_db, the data service can Scan it for the blocked lists a deleted player is on"
+}
+
 variable "report_table_arn" {
   type        = string
-  description = "report_db, the data service can Scan it for the admin's report list"
+  description = "report_db, the data service can Scan it for the admin's report list and a deleted player's reports"
 }
 
 variable "puzzle_table_arn" {

@@ -100,5 +100,5 @@ window.addEventListener("load", async function () {
 function refuse(title, sessionUser) {
 	showPage(); // NO BOARD TO WAIT FOR, SHOW THE MENU
 	setUpBar({ signedIn: !!sessionUser, username: sessionUser?.username, narrow: window.matchMedia("(max-width: 799px)").matches }, document, t); // NO GAME: PLAIN LINKS, NOTHING TO LEAVE
-	openRefusalMenu(title, auth, !sessionUser); // A GUEST'S EXIT SIGNS IN
+	openRefusalMenu(title, auth, sessionUser); // A GUEST'S EXIT SIGNS IN
 }

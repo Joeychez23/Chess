@@ -11,7 +11,6 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveWatchGame, retrieveLiveGames } = require("../../dataClient.js");
-const { tellReadTimeout } = require("../../socket.js");
 const { playerName } = require("../../utils/plainItems.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
@@ -21,13 +20,12 @@ const { refusal } = require("../answers.js");
 // Watch Game (GET)
 /* ---------------------------------------------------------------- */
 /**
- * @description A friend game for a spectator. A read that closes it on time tells both players & the room, even when it's refused (tellReadTimeout)
+ * @description A friend game for a spectator. A read that closes it on time tells both players & the room (the data client tells them, refused or not)
  * @param  {[string]} req.params.gameId [game id]
  * @return {[object]} response [spectatorGame | { status: 403, message: "This game can't be watched" } | { status: 404, message }]
  */
 async function getWatchGame(req, res) {
 	const response = await retrieveWatchGame(req.params.gameId);
-	tellReadTimeout(response); // A REFUSED READ STILL TELLS THEM, ITS closed_game NEVER REACHES THE BROWSER
 	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
 	return res.json(spectatorGame(response));
 }

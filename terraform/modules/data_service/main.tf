@@ -79,8 +79,8 @@ resource "aws_vpc_endpoint" "dynamodb" {
       }, {
       Effect    = "Allow"
       Principal = "*"
-      Action    = ["dynamodb:Scan"] # THE ADMIN'S REPORT LIST
-      Resource  = [var.report_table_arn]
+      Action    = ["dynamodb:Scan"] # THE ADMIN'S REPORT LIST, & DELETE MY ACCOUNT (THE PLAYER'S GAMES, BLOCKED LISTS & REPORTS)
+      Resource  = [var.chess_table_arn, var.user_table_arn, var.report_table_arn]
     }]
   })
   tags = { Name = "data-service-dynamodb" }
@@ -193,7 +193,7 @@ resource "aws_iam_role_policy" "dynamodb" {
       }, {
       Effect    = "Allow"
       Action    = ["dynamodb:Scan"]
-      Resource  = [var.report_table_arn]
+      Resource  = [var.chess_table_arn, var.user_table_arn, var.report_table_arn]
       Condition = { StringEquals = { "aws:SourceVpce" = aws_vpc_endpoint.dynamodb.id } }
     }]
   })

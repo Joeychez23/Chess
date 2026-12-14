@@ -24,11 +24,12 @@ describe("db/", () => {
 	// Every db function by name: the list from before the split (initalize* renamed to initialize*)
 	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
 	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat),
+	// erasePlayer, eraseGamesOf, leaveBlockedLists, deleteReportsOf (Delete my account, in place of expireFinishedAiGames & anonymizeFriendGames),
 	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications), randomPuzzle, retrievePuzzle (puzzles; gauntlets are required from db.gauntlets.js)
 	const EXPECTED_EXPORTS = [
-		"acceptInvite", "acceptRematch", "addToRecords", "anonymizeFriendGames", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
-		"closeGame", "closeOverdueGame", "deleteInvite", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "expireFinishedAiGames", "findUsername",
-		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"acceptInvite", "acceptRematch", "addToRecords", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
+		"closeGame", "closeOverdueGame", "deleteInvite", "deleteReportsOf", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "eraseGamesOf", "erasePlayer", "findUsername",
+		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveBlockedLists", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "randomPuzzle", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
 		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
 		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",

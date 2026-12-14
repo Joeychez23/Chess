@@ -17,6 +17,8 @@ const crypto = require("crypto");
 const ID = /^[A-Za-z0-9_-]{1,64}$/; // GAME IDS (newGameId'S, OLDER OBJECT IDS, THE TESTS' "game1") & PLAYER IDS (AUTH0 IDS WITHOUT "auth0|")
 const OPEN_SEAT = "OPEN_SEAT"; // THE EMPTY SIDE OF A CHALLENGE LINK'S GAME, THE FIRST SIGNED IN PLAYER TO JOIN TAKES IT
 const AI_PLAYER_ID = "CHESS_AI"; // THE COMPUTER'S SIDE OF AN AI GAME (Stockfish, OR CARD GUY IN A CARD GAME)
+const DELETED_PLAYER_ID = "DELETED_PLAYER"; // A DELETED PLAYER'S SIDE OF THEIR FINISHED FRIEND GAMES (db.erase.js eraseGamesOf), NO ROW HAS IT
+const DELETED_NAME = "Deleted player"; // THEIR NAME IN THOSE GAMES, THE SPACE MEANS NO USERNAME CAN BE IT
 const AI_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8]; // THE 8 LEVELS FROM BEFORE, STILL TAKEN (THE CHESS SERVER READS THEM AS THE CLOSEST OF TODAY'S)
 for (let elo = 600; elo <= 3200; elo += 100) { AI_LEVELS.push(elo); } // TODAY'S LEVELS, THEIR ELO: server/utils/ai.js BUILDS ITS LEVELS FROM THESE, THE ENGINE SETTINGS STAY ON THE CHESS SERVER
 const DEFAULT_LEVEL = 1300;
@@ -24,6 +26,8 @@ const DEFAULT_LEVEL = 1300;
 // Clocks & deadlines
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const ABORT_MS = 30000; // A MATCHED ONLINE GAME IS ABORTED WHEN A SIDE DOESN'T MAKE ITS FIRST MOVE IN THIS LONG
+const LAG_BUDGET_MS = 1000; // THE LAG A PLAYER CAN BE GIVEN BACK AT THE START OF A TIMED GAME, & THE MOST THE BUDGET HOLDS (#566)
+const LAG_REFILL_MS = 100; // ADDED TO THE MOVER'S BUDGET EACH MOVE: A ROUND TRIP ABOVE THIS EVERY MOVE RUNS THE BUDGET DOWN
 const LAG_CAP_MS = 500; // MOST OF A MOVE'S MEASURED ROUND TRIP GIVEN BACK, & HOW LONG PAST THE FLAG A GAME STAYS OPEN FOR A MOVE IN FLIGHT (#85)
 const DEADLINE_WARN_LEAD = { 1: 4 * 3600, 3: 12 * 3600, 7: 24 * 3600 }; // SECONDS BEFORE THE DEADLINE ITS WARNING GOES OUT, BY days_per_move (#121)
 const WATCH_AFTER_END = 10 * 60; // SECONDS A FINISHED GAME CAN STILL BE WATCHED, SO A SPECTATOR WHO WAS WATCHING SEES THE RESULT
@@ -218,22 +222,29 @@ function flagAt(gameData) {
 }
 
 /**
- * @description The clocks after a move in a timed game: the mover pays the turn's time less its lag (capped at LAG_CAP_MS,
- * never above what the turn started with) & gets the increment. The first move starts the clock & costs nothing
+ * @description The clocks after a move in a timed game: the mover pays the turn's time less its lag (capped at LAG_CAP_MS & at what's left
+ * of its lag budget, never above what the turn started with) & gets the increment. The first move starts the clock & costs nothing.
+ * The budget (white_lag_ms / black_lag_ms, LAG_BUDGET_MS when the row has none) pays for the lag given & refills LAG_REFILL_MS a move
  * @param  {[object]} gameData [game item before the move, so turnColor is the mover]
  * @param  {[number]} now [epoch ms of the move]
  * @param  {[number]} lagMs [the mover's measured round trip]
- * @return {[object]} clock [null for an untimed game, { flagged: true } when the mover ran out, else { white_ms, black_ms, turn_started_at }]
+ * @return {[object]} clock [null for an untimed game, { flagged: true, lag } when the mover ran out, else { white_ms, black_ms, turn_started_at,
+ * lag } (lag: the ms given back, 0 on the first move) &, past the first move, the mover's budget left (white_lag_ms or black_lag_ms)]
  */
 function clockAfterMove(gameData, now, lagMs = 0) {
 	if (!gameData.white_ms) { return null; }
 	let clock = { white_ms: Number(gameData.white_ms.N), black_ms: Number(gameData.black_ms.N), turn_started_at: now };
-	if (!gameData.turn_started_at) { return clock; }
-	const key = turnColor(gameData) == "w" ? "white_ms" : "black_ms";
-	const lag = Number.isFinite(lagMs) ? Math.round(Math.min(Math.max(lagMs, 0), LAG_CAP_MS)) : 0; // A MISSING OR GARBLED ROUND TRIP WOULD SAVE A NaN CLOCK THAT NEVER FLAGS
+	if (!gameData.turn_started_at) { return { ...clock, lag: 0 }; }
+	const side = turnColor(gameData) == "w" ? "white" : "black";
+	const key = `${side}_ms`;
+	const budgetKey = `${side}_lag_ms`;
+	const budget = gameData[budgetKey] ? Number(gameData[budgetKey].N) : LAG_BUDGET_MS; // A GAME STARTED BEFORE THE BUDGET HAS NONE SAVED
+	const lag = Number.isFinite(lagMs) ? Math.round(Math.min(Math.max(lagMs, 0), LAG_CAP_MS, budget)) : 0; // A MISSING OR GARBLED ROUND TRIP WOULD SAVE A NaN CLOCK THAT NEVER FLAGS
 	const left = clock[key] - (now - Number(gameData.turn_started_at.N)) + lag;
-	if (left <= 0) { return { flagged: true }; }
+	if (left <= 0) { return { flagged: true, lag }; }
 	clock[key] = Math.min(left, clock[key]) + (startParams(gameData).time_control?.increment || 0) * 1000;
+	clock[budgetKey] = Math.min(budget - lag + LAG_REFILL_MS, LAG_BUDGET_MS);
+	clock.lag = lag;
 	return clock;
 }
 
@@ -407,9 +418,9 @@ function newGameId() {
 }
 
 module.exports = {
-	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
+	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, DELETED_NAME, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
 	gameOpen, gamePending, openSeat, turnColor, pickSides, timeoutWinner, watchable, WATCH_AFTER_END,
-	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
+	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, LAG_BUDGET_MS, LAG_REFILL_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
 	newStartParams, startParams, takebacksLeft, DAYS_PER_MOVE, TIME_CONTROLS, readTimeControl,
 	chatAllowed, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES, REPORT_REASONS,
 	NOTIFY_EVENTS, NOTIFY_FIELDS, PUSH_MAX_SUBSCRIPTIONS, LANGUAGES, isThemeName,

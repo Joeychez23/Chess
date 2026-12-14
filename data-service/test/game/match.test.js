@@ -47,7 +47,12 @@ test("the same id twice, a bad id or an unknown clock is 400", async () => {
 		const refused = await match(body);
 		assert.equal(refused.http, 400, JSON.stringify(body));
 	}
-	assert.equal((await match({ players: ["alice", "nobody"] })).http, 404);
+});
+
+test("a missing player is 404 and named in missing", async () => {
+	const refused = await match({ players: ["alice", "nobody"] });
+	assert.equal(refused.http, 404);
+	assert.deepEqual(refused.missing, ["nobody"]);
 });
 
 test("a blocked pair is 403 with blocked: true", async () => {

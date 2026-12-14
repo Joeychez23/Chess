@@ -2,7 +2,7 @@
  *  db.prune.js  --  data service
  *	Game Lists
  *  Reading the games in a player's game lists: drops the ones TTL deleted, closes the ones that ran out of time, and splits them
- *  for Home (open games, finished games, invites). Delete my data reads the lists here too, to expire or anonymize those games first
+ *  for Home (open games, finished games, invites)
  *
  */
 
@@ -10,14 +10,12 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { overdue, isAiGame, AI_PLAYER_ID } = require("../utils/games.js");
+const { overdue, AI_PLAYER_ID } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
-const dbChat = require("./db.chat.js");
 
-const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games only grows
-const DELETED_NAME = "Deleted player"; // A deleted player's name in their finished friend games, the space means no username can be it
+const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
 
 /* ---------------------------------------------------------------- */
 // Prune open games
@@ -115,64 +113,6 @@ async function pruneInvites(userData) {
 }
 
 /* ---------------------------------------------------------------- */
-// Expire finished AI games (PUT)
-/* ---------------------------------------------------------------- */
-/**
- * @description Puts the 25 day expiry back on a player's finished AI games, before Delete my data drops the lists that find them.
- * Nobody else can see those games
- * @param  {[object]} userData [user item from retrieveUser]
- * @throws when a game can't be read or saved, before the row is gone so Delete my data can run again
- */
-async function expireFinishedAiGames(userData) {
-	// A list save that failed leaves a finished game in open_games
-	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
-	const finishedAiGames = games.filter((game) => game.state?.S == "CLOSED" && isAiGame(game));
-	for (const game of finishedAiGames) {
-		await updateIfExists(game, "SET expireAt = :expireAt", { ":expireAt": { N: dbClient.expireTime() } });
-	}
-}
-
-/* ---------------------------------------------------------------- */
-// Anonymize friend games (PUT)
-/* ---------------------------------------------------------------- */
-/**
- * @description Replaces a player's name in their finished friend games & takes their chat messages out of them (db.chat.js removeChat),
- * before Delete my account drops the lists that find them. Their opponents keep the game, its result & their own messages
- * @param  {[object]} userData [user item from retrieveUser]
- * @throws when a game can't be read or saved, before the row is gone so Delete my account can run again
- */
-async function anonymizeFriendGames(userData) {
-	const userId = userData.user_id.S;
-	// A list save that failed leaves a finished game in open_games
-	const games = [...await pruneGameList(userData, "closed_games"), ...await pruneGameList(userData, "open_games")];
-	for (const game of games) {
-		if (isAiGame(game)) { continue; } // AI games have no names
-		const removed = await dbChat.removeChat(game.game_id.S, game.white_player_id.S == userId ? "w" : "b"); // Their messages go with their name (#107)
-		if (removed.status == 500) { throw new Error(removed.message); } // A 404 is fine: TTL took the game
-		const nameField = game.white_player_id.S == userId ? "white_name" : "black_name";
-		if (!game[nameField]) { continue; }
-		await updateIfExists(game, `SET ${nameField} = :name`, { ":name": { S: DELETED_NAME } });
-	}
-}
-
-/**
- * @description Updates a game only while it's still there: TTL may have deleted it since the read, and an update would make a new item
- * @param  {[object]} game [a game item, its game_id is the key]
- * @param  {[string]} UpdateExpression [the update]
- * @param  {[object]} ExpressionAttributeValues [its values]
- * @throws any error but the item being gone
- */
-async function updateIfExists(game, UpdateExpression, ExpressionAttributeValues) {
-	await dbClient.conditional("updateItem", {
-		TableName: dbClient.CHESS_TABLE,
-		Key: { game_id: game.game_id },
-		UpdateExpression,
-		ConditionExpression: "attribute_exists(game_id)",
-		ExpressionAttributeValues
-	});
-}
-
-/* ---------------------------------------------------------------- */
 // Prune a game list
 /* ---------------------------------------------------------------- */
 /**
@@ -244,6 +184,5 @@ module.exports = {
 	pruneOpenGames,
 	pruneClosedGames,
 	pruneInvites,
-	expireFinishedAiGames,
-	anonymizeFriendGames
+	isTheirGame
 };

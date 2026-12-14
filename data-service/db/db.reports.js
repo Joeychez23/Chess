@@ -83,5 +83,4 @@ async function listReports() {
 		}));
 }
 
-
 module.exports = { saveReport, listReports };

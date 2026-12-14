@@ -27,6 +27,7 @@ const dbNotify = require("./db.notify.js");
 const dbReview = require("./db.review.js");
 const dbExplorer = require("./db.explorer.js");
 const dbPuzzles = require("./db.puzzles.js");
+const dbErase = require("./db.erase.js");
 
 module.exports = {
 	// Health
@@ -79,12 +80,10 @@ module.exports = {
 	loadExplorer: dbExplorer.loadExplorer,
 	saveExplorer: dbExplorer.saveExplorer,
 
-	// A player's game lists, read for Home and for Delete my data
+	// A player's game lists, read for Home
 	pruneOpenGames: dbPrune.pruneOpenGames,
 	pruneClosedGames: dbPrune.pruneClosedGames,
 	pruneInvites: dbPrune.pruneInvites,
-	expireFinishedAiGames: dbPrune.expireFinishedAiGames,
-	anonymizeFriendGames: dbPrune.anonymizeFriendGames,
 
 	// Usernames and friends
 	findUsername: dbFriends.findUsername,
@@ -118,6 +117,12 @@ module.exports = {
 	hasPushSub: dbNotify.hasPushSub,
 	unsubscribeEmail: dbNotify.unsubscribeEmail,
 	claimDueWarnings: dbNotify.claimDueWarnings,
+
+	// Delete my account: erasing a player from every table before their row goes
+	erasePlayer: dbErase.erasePlayer,
+	leaveBlockedLists: dbErase.leaveBlockedLists,
+	eraseGamesOf: dbErase.eraseGamesOf,
+	deleteReportsOf: dbErase.deleteReportsOf,
 
 	// Puzzles
 	randomPuzzle: dbPuzzles.randomPuzzle,

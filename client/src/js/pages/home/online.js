@@ -83,7 +83,7 @@ function search(value) {
 	startSeek(readTimeSelect(value), {
 		onAck(response) {
 			if (response.status == 200) { friendOpen = friendOpen && !replace; return; } // Queued, the open game forfeited first when asked
-			stopSearching(response.status == 503 && replace ? t("Your other game couldn't be closed. Try again.") : seekNote(response.status)); // Nothing queued
+			stopSearching(response.status == 503 && replace ? t("Your other game couldn't be closed. Try again.") : seekNote(response.status, response.wait_ms)); // Nothing queued
 			if (response.status == 409) { friendOpen = confirmForfeit = true; } // One opened since (another tab): the note asked, the next press forfeits it
 		},
 		onMatched(data) { location.href = "/play/" + encodeURIComponent(data.game_id); },
@@ -103,22 +103,36 @@ function stopSearching(note) {
 }
 
 /**
+ * @description A time as minutes & seconds
+ * @param  {[number]} seconds [whole seconds]
+ * @return {[string]} time ["0:07", "2:05"]
+ */
+function minutesSeconds(seconds) {
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/**
  * @description The search line & its timer
  * @param  {[number]} elapsedMs [time since the search started]
  * @return {[string]} text ["Searching for an opponent… 0:07"]
  */
 export function searchText(elapsedMs) {
 	const seconds = Math.floor(elapsedMs / 1000);
-	return t("Searching for an opponent… {time}", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` });
+	return t("Searching for an opponent… {time}", { time: minutesSeconds(seconds) });
 }
 
 /**
  * @description Why a search ended
  * @param  {[string|number]} reason [409 (a friend game is open: the first press's warning), seek-ended's "busy" | "replaced" | "error", or the ack's other status
  * (400 | 401 | 503, 0 = no answer in 5 s)]
+ * @param  {[number]} waitMs [a 429's wait_ms: the wait after letting a matched game end without moving. A 429 without it is the join limit]
  * @return {[string]} note
  */
-export function seekNote(reason) {
+export function seekNote(reason, waitMs) {
+	if (reason == 429 && waitMs) {
+		const seconds = Math.ceil(waitMs / 1000);
+		return t("Your last game ended because you didn't move. You can search again in {time}.", { time: minutesSeconds(seconds) });
+	}
 	if (reason == 409) { return t("This forfeits your current game. Press again to search."); }
 	if (reason == "busy") { return t("You're already in a game."); }
 	if (reason == "replaced") { return t("Searching in another tab."); }

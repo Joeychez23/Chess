@@ -1,7 +1,7 @@
 /*
  *  securityHeaders.test.js  --  chess server tests
  *	Security Headers (server/middleware/securityHeaders.js, #191)
- *  Every response has the CSP (this site, the assets domain & Google Fonts, no framing), nosniff & Referrer-Policy, no
+ *  Every response has the CSP (this site & the assets domain, no framing), nosniff & Referrer-Policy, no
  *  X-Powered-By, & HSTS only in production
  *
  */
@@ -66,14 +66,15 @@ describe("security headers", () => {
 		assert.equal(h.get("x-content-type-options"), "nosniff");
 	});
 
-	test("the CSP allows this site's scripts only, the assets domain & Google Fonts", () => {
+	test("the CSP allows this site's scripts, styles & fonts only, & the assets domain", () => {
 		const csp = contentSecurityPolicy();
 		const assets = new URL(config.assetsUrl).origin;
 		assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'(;|$)/); // WASM ONLY (THE 3D PIECES' DECODER), NO JS eval
 		assert.ok(csp.includes(`img-src 'self' data: ${assets}`));
 		assert.ok(csp.includes(`media-src 'self' ${assets}`));
-		assert.match(csp, /style-src [^;]*https:\/\/fonts\.googleapis\.com/);
-		assert.match(csp, /font-src [^;]*https:\/\/fonts\.gstatic\.com/);
+		assert.match(csp, /style-src 'self' 'unsafe-inline'(;|$)/);
+		assert.match(csp, /font-src 'self'(;|$)/);
+		assert.doesNotMatch(csp, /fonts\.googleapis|fonts\.gstatic/); // THE FONT IS BUNDLED, NOTHING LOADS FROM GOOGLE FONTS
 		assert.ok(csp.includes(`connect-src 'self' ${assets}`));
 		assert.match(csp, /object-src 'none'/);
 	});

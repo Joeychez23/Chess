@@ -47,6 +47,24 @@ describe("checkStartFen", () => {
 		assert.match(checkStartFen("4k3/8/8/8/8/8/8/4R1K1 w - - 0 1").message, /isn't moving is in check/); // WHITE COULD TAKE THE KING
 	});
 
+	test("drops castling rights whose king or rook isn't at home", () => {
+		assert.deepEqual(checkStartFen("4k3/8/8/8/8/8/4P3/4K3 w KQkq - 0 1"), { fen: "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" });
+		assert.deepEqual(checkStartFen("r3k3/8/8/8/8/8/4P3/4K2R w KQkq - 0 1"), { fen: "r3k3/8/8/8/8/8/4P3/4K2R w Kq - 0 1" });
+		assert.deepEqual(checkStartFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"), { fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" });
+	});
+
+	test("drops a dash typed among the castling rights", () => {
+		assert.deepEqual(checkStartFen("r3k3/8/8/8/8/8/4P3/4K2R w Kq- - 0 1"), { fen: "r3k3/8/8/8/8/8/4P3/4K2R w Kq - 0 1" });
+		assert.deepEqual(checkStartFen("4k3/8/8/8/8/8/4P3/4K3 w -K - 0 1"), { fen: "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" });
+	});
+
+	test("keeps an en passant square only when a pawn just passed it", () => {
+		const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+		assert.deepEqual(checkStartFen(afterE4), { fen: afterE4 });
+		assert.deepEqual(checkStartFen("4k3/8/8/8/8/3P4/8/4K3 b - d3 1 19"), { fen: "4k3/8/8/8/8/3P4/8/4K3 b - - 1 19" }); // A PAWN STANDING ON THE SQUARE
+		assert.deepEqual(checkStartFen("4k3/8/8/8/3P4/8/3P4/4K3 b - d3 0 1"), { fen: "4k3/8/8/8/3P4/8/3P4/4K3 b - - 0 1" }); // ITS START SQUARE ISN'T EMPTY
+	});
+
 	test("turns down positions that are already over", () => {
 		assert.match(checkStartFen("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1").message, /already over/); // CHECKMATE
 		assert.match(checkStartFen("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1").message, /already over/); // STALEMATE

@@ -13,6 +13,7 @@
 const { retrieveGame, retrieveLiveGames } = require("../../db/index.js");
 const { watchable } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
+const { closedOnRead } = require("./game.shared.js");
 
 /* ---------------------------------------------------------------- */
 // Watch Game (GET)
@@ -29,7 +30,7 @@ async function watchGame(req, res) {
 	// Game not found
 	if (!response.game_data) { return res.json(response); }
 	// A read that closed the game on time: the chess server tells both players, even when this spectator is refused
-	const closed = response.timed_out ? { timed_out: true, closed_game: response.game_data } : {};
+	const closed = closedOnRead(response) || {};
 	if (!watchable(response.game_data)) { return refuse(req, res, 403, "This game can't be watched", closed); }
 	return res.json(response);
 }

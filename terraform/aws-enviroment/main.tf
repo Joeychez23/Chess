@@ -4,6 +4,17 @@
 # ---------------------------------------------------------------- #
 
 terraform {
+  required_version = ">= 1.11.0" # use_lockfile NEEDS IT
+
+  # THE STATE LIVES IN S3, NOT ON ONE MACHINE (terraform/README.md -> State)
+  backend "s3" {
+    bucket       = "aws-prac-chess-tfstate" # MADE BY HAND, VERSIONED, NOT PUBLIC
+    key          = "aws-enviroment/terraform.tfstate"
+    region       = "us-west-2"
+    encrypt      = true
+    use_lockfile = true # A .tflock OBJECT NEXT TO THE STATE STOPS TWO APPLIES AT ONCE
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -49,6 +60,8 @@ module "data_service_module" {
   rating_index_arn         = module.dynamodb_module.rating_index_arn
   live_index_arn           = module.dynamodb_module.live_index_arn
   due_index_arn            = module.dynamodb_module.due_index_arn
+  chess_table_arn          = module.dynamodb_module.chess_table_arn
+  user_table_arn           = module.dynamodb_module.user_table_arn
   report_table_arn         = module.dynamodb_module.report_table_arn
   puzzle_table_arn         = module.dynamodb_module.puzzle_table_arn
   maintenance              = var.maintenance

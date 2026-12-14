@@ -16,6 +16,7 @@ const { pages } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
+const CLOSED_GAMES_KEPT = 500; // Newest ids closed_games keeps, so the row stays far under DynamoDB's 400 KB item limit (Home reads 20, a profile 100)
 const SETTINGS_SAVE_TRIES = 3; // A settings save that lost a race (an unsubscribe link at the same instant) reads the row again
 
 /* ---------------------------------------------------------------- */
@@ -202,11 +203,45 @@ async function movePlayersGame(gameData, gameId, fromList, toList) {
 async function moveUserGame(userId, gameId, fromList, toList) {
 	if (!hasGameList(userId, gameId)) { return; }
 
+	let dropped = []; // The ids the saved try cut from closed_games (a try that lost its race sets it again)
 	const response = await changeUserGames(userId, function moveGame(gameLists) {
 		if (fromList) { gameLists[fromList] = gameLists[fromList].filter((listGameId) => listGameId != gameId); }
 		if (toList && !gameLists[toList].includes(gameId)) { gameLists[toList][gameLists[toList].length] = gameId; } // Added once, a restart keeps the same game_id
+		dropped = toList == "closed_games" ? trimClosedGames(gameLists) : [];
 	});
 	if (response.status != 200) { throw new Error(response.message); }
+	if (dropped.length) { expireDroppedAiGames(dropped); } // Not awaited: a row from before the cap drops hundreds at once
+}
+
+/**
+ * @description Cuts closed_games to its newest CLOSED_GAMES_KEPT ids, in place
+ * @param  {[object]} gameLists [a row's game lists, as changeUserGames' change gets them]
+ * @return {[array]} dropped [the ids cut, oldest first]
+ */
+function trimClosedGames(gameLists) {
+	return gameLists.closed_games.splice(0, Math.max(0, gameLists.closed_games.length - CLOSED_GAMES_KEPT));
+}
+
+/**
+ * @description Puts the 25 day expiry back on the AI games that fell off a player's closed_games: nothing can find them any more,
+ * and nobody else sees them. A dropped friend game is kept, its opponent's list may still show it
+ * @param  {[array]} gameIds [the game ids dropped from closed_games, oldest first]
+ */
+async function expireDroppedAiGames(gameIds) {
+	for (const gameId of gameIds) {
+		try {
+			await dbClient.conditional("updateItem", {
+				TableName: dbClient.CHESS_TABLE,
+				Key: { game_id: { S: gameId } },
+				UpdateExpression: "SET expireAt = :expireAt",
+				// Never makes an item TTL already deleted, and leaves friend games alone
+				ConditionExpression: "attribute_exists(game_id) AND (white_player_id = :ai OR black_player_id = :ai)",
+				ExpressionAttributeValues: { ":expireAt": { N: dbClient.expireTime() }, ":ai": { S: AI_PLAYER_ID } }
+			});
+		} catch (err) {
+			console.log(`Dropped AI game not expired: ${gameId}: ${err.message}`); // It's only kept, as before the cap
+		}
+	}
 }
 
 /**
@@ -434,8 +469,8 @@ function freeNameItem(userId, oldUsername) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Deletes a player's user_db row, their game lists, settings & rating (Delete my data, after leaveAllGames), their puzzle attempts, & frees their username.
- * The friend games stay in chess_db: a friend's finished games still show the result, with their name replaced (anonymizeFriendGames,
- * their AI games expire, expireFinishedAiGames)
+ * The friend games stay in chess_db: a friend's finished games still show the result, with their name & id replaced (eraseGamesOf in db.erase.js,
+ * which deletes their AI games)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status, message }]
  */

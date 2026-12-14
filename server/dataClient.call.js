@@ -22,6 +22,7 @@ const { serviceDown, sessionExpired, isDown, isSessionExpired } = require("./err
 // (503 "Try again in a moment"). Writes wait longer: a closing move, an accept or a rematch is many DynamoDB calls, and
 // throttling backoff can slow them down. Exported as an object the tests shorten while they run.
 const timeouts = { GET: 3000, POST: 10000, PUT: 10000 };
+const DELETE_ACCOUNT_WAIT = 30000; // ms: DELETE MY ACCOUNT SCANS chess_db, user_db & report_db & ERASES EACH GAME, SO IT WAITS LONGER THAN OTHER WRITES
 
 // The 401s from data-service/middleware/signature.js. These mean the two services are set up wrong;
 // any other 401 is an answer about the player or their session.
@@ -99,9 +100,10 @@ function playerHeaders(req) {
  * @param  {[string]} method ["GET", "POST" or "PUT"]
  * @param  {[string]} path [e.g. "/games/<id>/move", ids already encoded]
  * @param  {[object]} body [sent as JSON, left out = none]
+ * @param  {[number]} wait [ms to wait for the answer, left out = timeouts[method]]
  * @return {[object]} answer [the data service's JSON]
  */
-async function call(method, path, body) {
+async function call(method, path, body, wait = timeouts[method]) {
 	const text = body === undefined ? "" : JSON.stringify(body);
 	const store = context.getStore();
 	const headers = { ...store?.headers, ...signedHeaders(config.dataServiceSecret, method, path, text) };
@@ -116,12 +118,12 @@ async function call(method, path, body) {
 			method,
 			headers,
 			body: text || undefined,
-			signal: AbortSignal.timeout(timeouts[method]),
+			signal: AbortSignal.timeout(wait),
 		});
 		answer = await res.json();
 	} catch (err) {
 		const timedOut = err.name == "TimeoutError";
-		const failed = down(`${method} ${path}: ${timedOut ? `no answer in ${timeouts[method] / 1000} seconds` : err.message}`);
+		const failed = down(`${method} ${path}: ${timedOut ? `no answer in ${wait / 1000} seconds` : err.message}`);
 		// A write that got no answer may still have saved: ifSaved checks
 		failed.unanswered = timedOut && method != "GET";
 		throw failed;
@@ -139,7 +141,21 @@ async function call(method, path, body) {
 	if (res.status == 401 && store?.signedIn && PLAYER_REFUSALS.includes(answer?.message) && !path.startsWith("/session/")) {
 		throw sessionExpired();
 	}
+	// A read closed a game on time: both players are told here, for every route & every caller (#565)
+	for (const gameData of closedOnTime(answer)) { require("./socket.js").tellTimeout(gameData); } // REQUIRED HERE: socket.js IS LOADED AFTER THE DATA CLIENT
 	return answer;
+}
+
+/**
+ * @description The games an answer says its read closed on time: a refused (or non-game) answer's closed_game, an answered read's
+ * game_data, a game list's timed_out_games. closed_game comes first, so an answer carrying it & game_data is told once
+ * @param  {[object]} answer [the data service's JSON]
+ * @return {[array]} games [closed game items, empty when none]
+ */
+function closedOnTime(answer) {
+	if (answer?.closed_game) { return [answer.closed_game]; }
+	if (answer?.timed_out && answer.game_data) { return [answer.game_data]; }
+	return answer?.user_data?.timed_out_games || [];
 }
 
 /**
@@ -208,4 +224,4 @@ function dataServiceDown(err, req, res, next) {
 }
 
 
-module.exports = { timeouts, playerContext, withRequest, withAccessToken, call, serverCall, down, ifSaved, dataServiceDown };
+module.exports = { timeouts, DELETE_ACCOUNT_WAIT, playerContext, withRequest, withAccessToken, call, serverCall, down, ifSaved, dataServiceDown };
