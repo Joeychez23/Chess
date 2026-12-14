@@ -79,12 +79,11 @@ module.exports = {
 	loadExplorer: dbExplorer.loadExplorer,
 	saveExplorer: dbExplorer.saveExplorer,
 
-	// A player's game lists, read for Home and for Delete my data
+	// A player's game lists, read for Home, and every game of theirs, erased by Delete my account
 	pruneOpenGames: dbPrune.pruneOpenGames,
 	pruneClosedGames: dbPrune.pruneClosedGames,
 	pruneInvites: dbPrune.pruneInvites,
-	expireFinishedAiGames: dbPrune.expireFinishedAiGames,
-	anonymizeFriendGames: dbPrune.anonymizeFriendGames,
+	eraseGamesOf: dbPrune.eraseGamesOf,
 
 	// Usernames and friends
 	findUsername: dbFriends.findUsername,
@@ -93,6 +92,7 @@ module.exports = {
 	blockedEither: dbFriends.blockedEither,
 	retrieveFriends: dbFriends.retrieveFriends,
 	leaveFriends: dbFriends.leaveFriends,
+	leaveBlockedLists: dbFriends.leaveBlockedLists,
 
 	// Records, profiles and the leaderboard
 	addToRecords: dbRecords.addToRecords,
@@ -110,6 +110,7 @@ module.exports = {
 	removeChat: dbChat.removeChat,
 	saveReport: dbReports.saveReport,
 	listReports: dbReports.listReports,
+	deleteReportsOf: dbReports.deleteReportsOf,
 
 	// Notifications
 	retrieveNotifyTarget: dbNotify.retrieveNotifyTarget,

@@ -13,7 +13,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http");
 const testServer = require("../helpers/server.js");
-const { call, player, named, peek, listen, engineWillPlay, dataServiceWillAnswer, dataServiceWillStall } = testServer;
+const { call, player, named, peek, listen, engineWillPlay, dataServiceWillAnswer, dataServiceWillStall, dataServiceWillWait } = testServer;
 const { friendGame } = require("../helpers/games.js");
 const { sleep } = require("../helpers/testKit.js");
 const { timeouts, withRequest, retrieveGame, newCardsGame, saveCardsState } = require("../../dataClient.js");
@@ -233,6 +233,21 @@ describe("a write that saves but answers too late", () => {
 		const pressed = await withShortWrites(() => call("POST", `/api/chess/game/${gameId}/rematch`, { as: alice }));
 		assert.equal(pressed.http, 200);
 		assert.equal(pressed.waiting, true);
+	});
+
+	test("Delete my account waits longer than other writes for its answer", async () => {
+		const alice = player("alice");
+		await call("GET", "/api/chess/user/alice", { as: alice }); // MAKES ALICE'S ROW
+		const hold = dataServiceWillWait("/users/me/delete");
+		const deleted = withShortWrites(async () => {
+			const answer = call("DELETE", "/api/user", { as: alice });
+			await hold.reached;
+			await sleep(600); // TWICE THE SHORTENED WRITE TIMEOUT
+			hold.release();
+			return answer;
+		});
+		assert.equal((await deleted).status, 200);
+		assert.equal(peek("user_db", "alice"), undefined);
 	});
 });
 

@@ -99,9 +99,10 @@ function playerHeaders(req) {
  * @param  {[string]} method ["GET", "POST" or "PUT"]
  * @param  {[string]} path [e.g. "/games/<id>/move", ids already encoded]
  * @param  {[object]} body [sent as JSON, left out = none]
+ * @param  {[number]} wait [ms to wait for the answer, left out = timeouts[method]]
  * @return {[object]} answer [the data service's JSON]
  */
-async function call(method, path, body) {
+async function call(method, path, body, wait = timeouts[method]) {
 	const text = body === undefined ? "" : JSON.stringify(body);
 	const store = context.getStore();
 	const headers = { ...store?.headers, ...signedHeaders(config.dataServiceSecret, method, path, text) };
@@ -116,12 +117,12 @@ async function call(method, path, body) {
 			method,
 			headers,
 			body: text || undefined,
-			signal: AbortSignal.timeout(timeouts[method]),
+			signal: AbortSignal.timeout(wait),
 		});
 		answer = await res.json();
 	} catch (err) {
 		const timedOut = err.name == "TimeoutError";
-		const failed = down(`${method} ${path}: ${timedOut ? `no answer in ${timeouts[method] / 1000} seconds` : err.message}`);
+		const failed = down(`${method} ${path}: ${timedOut ? `no answer in ${wait / 1000} seconds` : err.message}`);
 		// A write that got no answer may still have saved: ifSaved checks
 		failed.unanswered = timedOut && method != "GET";
 		throw failed;

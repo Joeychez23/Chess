@@ -438,18 +438,17 @@ describe("game lists", () => {
 		assert.deepEqual(await closedList(), []);
 	});
 
-	test("Delete my data puts the expiry back on finished AI games only", async () => {
+	test("Delete my account deletes the player's AI games, finished or open, and keeps their friend games", async () => {
 		await finishGames(2);
 		const friendGame = (await db.initializeGame("friend1", "alice", "bob", false, {})).game_data;
 		await db.closeGame(friendGame, "w", "checkmate");
 		await db.initializeGame("open1", "alice", "CHESS_AI", 3, {});
-		const openExpiry = fakeDynamo.peek("chess_db", "open1").expireAt.N;
 
-		await db.expireFinishedAiGames((await db.retrieveUser("alice")).user_data);
-		assert.ok(fakeDynamo.peek("chess_db", "game1").expireAt);
-		assert.ok(fakeDynamo.peek("chess_db", "game2").expireAt);
-		assert.equal(fakeDynamo.peek("chess_db", "friend1").expireAt, undefined);
-		assert.equal(fakeDynamo.peek("chess_db", "open1").expireAt.N, openExpiry);
+		await db.eraseGamesOf("alice");
+		assert.equal(fakeDynamo.peek("chess_db", "game1"), undefined);
+		assert.equal(fakeDynamo.peek("chess_db", "game2"), undefined);
+		assert.equal(fakeDynamo.peek("chess_db", "open1"), undefined);
+		assert.ok(fakeDynamo.peek("chess_db", "friend1"));
 	});
 
 	test("Delete my account replaces only the player's own name, in finished friend games", async () => {
@@ -459,12 +458,12 @@ describe("game lists", () => {
 		await db.closeGame(asBlack, "w", "checkmate");
 		await db.initializeGame("ai1", "alice", "CHESS_AI", 3, {});
 
-		await db.anonymizeFriendGames((await db.retrieveUser("alice")).user_data);
+		await db.eraseGamesOf("alice");
 		assert.equal(fakeDynamo.peek("chess_db", "friend1").white_name.S, "Deleted player");
 		assert.equal(fakeDynamo.peek("chess_db", "friend1").black_name.S, "Bob");
 		assert.equal(fakeDynamo.peek("chess_db", "friend2").white_name.S, "Bob");
 		assert.equal(fakeDynamo.peek("chess_db", "friend2").black_name.S, "Deleted player");
-		assert.equal(fakeDynamo.peek("chess_db", "ai1").white_name, undefined);
+		assert.equal(fakeDynamo.peek("chess_db", "ai1"), undefined);
 	});
 
 	test("a finished game left in open_games isn't the open game", async () => {

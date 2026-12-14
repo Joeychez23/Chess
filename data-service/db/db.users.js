@@ -460,8 +460,8 @@ function freeNameItem(userId, oldUsername) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Deletes a player's user_db row, their game lists, settings & rating (Delete my data, after leaveAllGames), their puzzle attempts, & frees their username.
- * The friend games stay in chess_db: a friend's finished games still show the result, with their name replaced (anonymizeFriendGames,
- * their AI games expire, expireFinishedAiGames)
+ * The friend games stay in chess_db: a friend's finished games still show the result, with their name & id replaced (eraseGamesOf in db.prune.js,
+ * which deletes their AI games)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status, message }]
  */

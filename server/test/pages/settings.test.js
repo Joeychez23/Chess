@@ -206,8 +206,8 @@ describe("delete my data", () => {
 		assert.equal(friend.reason, "forfeit");
 		assert.deepEqual(list(peek("user_db", "bob"), "closed_games"), [gameId]); // BOB'S LISTS STILL HAVE THE GAME
 
-		assert.equal(peek("chess_db", aiGame.game_id).state.S, "CLOSED");
-		assert.ok(peek("chess_db", aiGame.game_id).expireAt); // THE LISTS THAT FIND IT ARE GONE, SO IT EXPIRES
+		assert.equal(peek("chess_db", aiGame.game_id), undefined); // NOBODY ELSE SEES AN AI GAME, SO IT'S DELETED
+		assert.equal(peek("chess_db", gameId).white_player_id.S, "DELETED_PLAYER"); // ALICE'S ID IS OUT OF BOB'S GAME
 		assert.equal(peek("chess_db", gameId).expireAt, undefined); // BOB KEEPS THE FINISHED GAME
 		assert.equal(peek("chess_db", carolsInvite.game_id), undefined); // DECLINED
 		assert.deepEqual((await call("GET", "/api/chess/user/carol", { as: carol })).sent_invite, null);
