@@ -26,6 +26,7 @@ export function openRefusalMenu(title, auth, guestLogin = false) {
 		document.getElementById(id).parentElement.hidden = true;
 	}
 	if (guestLogin) {
+		optExitBtn.textContent = t("Login/Signup"); // AS ON THE GAME PAGE ITSELF
 		optExitBtn.addEventListener("click", function () { auth.login(window.location.pathname + window.location.search); }); // BACK HERE AFTER
 	} else {
 		optExitBtn.textContent = t("Logout");
