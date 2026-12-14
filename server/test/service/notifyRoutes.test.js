@@ -16,11 +16,13 @@ const dataClient = require("../../dataClient.js");
 const { takeTokens, resetLimits, PUSH_LIMITS, UNSUBSCRIBE_LIMITS } = require("../../middleware/rateLimit.js");
 const { call, send, player, ourOrigin } = testServer;
 const { useConfig } = require("../helpers/testKit.js");
+const { stubPages } = require("../helpers/pages.js");
 
 const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "p256dh-key", auth: "auth-key" } };
 const ORIGIN = () => ({ Origin: ourOrigin(), "Content-Type": "application/json" });
 
 let server, saved;
+const pages = stubPages(); // THE TESTS DON'T BUILD client/dist: THE PAGE ROUTE'S sendFile ANSWERS 200 & RECORDS THE FILE
 before(async () => { server = await testServer.start(); });
 after(() => server.close());
 beforeEach(() => {
@@ -179,8 +181,8 @@ describe("unsubscribe", () => {
 	test("/unsubscribe serves its page to a signed-out visitor", async () => {
 		const res = await send("GET", "/unsubscribe?t=abc", {}, { headers: {} });
 		assert.equal(res.location, null); // NO SIGN-IN REDIRECT
-		// THE FILE ITSELF NEEDS client/dist, WHICH THE TESTS DON'T BUILD: THEN sendFile'S JSON 404, NOT EXPRESS'S "Cannot GET" PAGE FOR A ROUTE THAT ISN'T THERE
-		assert.ok(res.http == 200 || (res.http == 404 && res.body?.error), `got ${res.http}`);
+		assert.equal(res.http, 200);
+		assert.equal(pages.sent, "unsubscribe.html");
 	});
 });
 
