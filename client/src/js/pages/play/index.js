@@ -70,8 +70,8 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
  */
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
-	if ((gameId || replay) && !sessionUser) { return auth.login(window.location.pathname); } // SIGNED OUT ON A GAME LINK: LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
-	if (!gameId && sessionUser) { return window.location.replace("/"); } // SIGNED IN PLAYERS PICK THEIR GAME ON HOME
+	if ((gameId || replay || watching) && !sessionUser) { return auth.login(window.location.pathname); } // SIGNED OUT ON A GAME LINK (A BARE /watch/ TOO, NEVER A GUEST GAME): LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
+	if (!gameId && sessionUser && !watching) { return window.location.replace("/"); } // SIGNED IN PLAYERS PICK THEIR GAME ON HOME. A BARE /watch/ SAYS IT CAN'T BE WATCHED BELOW
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
 
 	let playerData;
@@ -79,7 +79,7 @@ window.addEventListener("load", async function () {
 	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
 		const playerId = playerIdOf(sessionUser);
-		const response = watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
+		const response = watching ? (gameId ? await getWatchGame(CHESS_URL, gameId) : null) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
 			: await getGame(CHESS_URL, gameId, playerId); // IS IT THEIR GAME?
 		if (response?.status != 200) { return gameNotFound(sessionUser, watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
