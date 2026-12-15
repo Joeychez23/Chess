@@ -333,7 +333,7 @@ Every alarm emails when it fires and again when it clears:
 - `chess-site-down`: `GET /api/health` is failing, about 3 minutes after it starts.
 - `chess-stockfish-failed`: a `STOCKFISH FAILED` line in 5 minutes.
 - `chess-server-5xx`: 5 or more 5xx answers in 5 minutes. Not 1, because a deploy's restart can cause a few.
-- `chess-dynamodb-throttled-chess_db`, `-user_db` and `-puzzle_db`: any throttled request in 5 minutes.
+- `chess-dynamodb-throttled-chess_db`, `-user_db`, `-report_db` and `-puzzle_db` (one per table, from the DynamoDB module's `table_names`): any throttled request in 5 minutes.
 
 The two log alarms stay quiet if the agent stops, because no lines looks the same as no errors.
 `chess-site-down` doesn't depend on the agent.

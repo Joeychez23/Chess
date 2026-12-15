@@ -71,7 +71,7 @@ module "monitoring_module" {
   source           = "../modules/monitoring"
   alert_email      = var.alert_email
   site_domain_name = local.server_domain_names[0]
-  table_names      = [local.chess_table_name, local.user_table_name, local.puzzle_table_name]
+  table_names      = module.dynamodb_module.table_names
   server_role_name = local.server_role_name
 }
 

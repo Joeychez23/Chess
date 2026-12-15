@@ -16,6 +16,10 @@ output "table_arns" {
   value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn, aws_dynamodb_table.puzzle_table.arn] # THE DATA SERVICE'S POLICIES ARE LIMITED TO THESE
 }
 
+output "table_names" {
+  value = [aws_dynamodb_table.chess_table.name, aws_dynamodb_table.user_table.name, aws_dynamodb_table.report_table.name, aws_dynamodb_table.puzzle_table.name] # EVERY TABLE, EACH GETS A THROTTLING ALARM (modules/monitoring)
+}
+
 output "chess_table_arn" {
   value = aws_dynamodb_table.chess_table.arn # THE DATA SERVICE CAN ALSO Scan THIS (DELETE MY ACCOUNT FINDS THE PLAYER'S GAMES)
 }
