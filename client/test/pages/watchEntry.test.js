@@ -18,6 +18,6 @@ test("a signed-in player on a bare /watch/ stays on the page instead of going Ho
 });
 
 test("a bare /watch/ asks the server nothing and shows This game can't be watched", () => {
-	assert.match(page, /const response = watching \? \(gameId \? await getWatchGame\(CHESS_URL, gameId\) : null\)/);
+	assert.match(page, /const response = !gameId \? null [^\n]*\n\s*: watching \? await getWatchGame\(CHESS_URL, gameId\)/);
 	assert.match(page, /if \(response\?\.status != 200\) \{ return gameNotFound\(sessionUser, watching \? t\("This game can't be watched"\)/);
 });

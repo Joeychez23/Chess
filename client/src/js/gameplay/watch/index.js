@@ -14,10 +14,11 @@ const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE'S SIDE, NO PLAYER IDS (GET /api/chess/game/:gameId/watch)
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/board.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
 const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
-const { showStatus, showRetry, clearStatus, retrying } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE & WHETHER A FAILED READ WAITS FOR ITS NEXT TRY
+const { showStatus, showRetry, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
-const { socketHandlers, OFFLINE_POLL } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM, & HOW OFTEN THE GAME IS READ WITH THE SOCKET DOWN
+const { socketHandlers } = require("../menu/index.js"); // THE WATCHER COUNT, AS A PLAYER SEES IT
+const { connectionHandlers } = require("../menu/connection.js"); // THE CONNECTION'S MESSAGES & THE READS WHILE IT'S DOWN, AS A PLAYER'S
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
 const { syncClocks, setClockNames } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL & THE NAMES BY THEM
@@ -28,36 +29,32 @@ let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING 
 let busy = false; // A FETCH OR A SLIDE IS GOING: ANOTHER EVENT ONLY MARKS again, SO THE BOARD ENDS ON THE NEWEST GAME & NEVER A HALF-APPLIED ONE
 let again = false;
 let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
-let offlinePoll = null; // READS THE GAME EVERY OFFLINE_POLL WHILE THE SOCKET IS DOWN (#567)
 
 /* ---------------------------------------------------------------- */
 // Start
 /* ---------------------------------------------------------------- */
 /**
- * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. The
- * connection's messages & the watcher count are the players' own (menu socketHandlers), a player leaving isn't shown. A draw offer fetches
- * the game again for its line (showOffers)
+ * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. A move,
+ * a result, a takeback or a draw offer (made or declined, for its line: showOffers) fetches the game again, a player leaving isn't shown.
+ * The connection's messages & the watcher count are the players' own (menu/connection.js, menu/index.js): with the socket down the game is read every few
+ * seconds, a rejoin fetches it itself (rules.js catchesUpOnJoin)
  * @param  {[object]} response [the game, from renderCanvas()]
  */
 export function startWatch(response) {
 	shown = shownOf(response);
-	syncClocks(response);
-	setClockNames(watchClockNames(response)); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
 	showOffers(response);
-	if (response.state == "CLOSED") { showEnd(response); }
+	showAround(response);
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
 	const nothing = function () { };
 	watchGame(game.GAME_ID, {
-		move: function () { refresh(); },
-		gameOver: function () { refresh(); },
-		takeback: function () { refresh(); },
+		move: refresh, // WHATEVER THE EVENT SAYS, THE GAME IS READ
+		gameOver: refresh,
+		takeback: refresh,
+		drawOffer: refresh,
 		rematch: function (newId) { window.location.replace("/watch/" + encodeURIComponent(newId)); },
-		drawOffer: function () { refresh(); }, // OFFERED OR DECLINED
 		opponentLeft: nothing,
 		opponentBack: nothing,
-		connectionLost: function () { socketHandlers.connectionLost(); setOffline(true); },
-		reconnected: function () { socketHandlers.reconnected(); setOffline(false); }, // THE REJOIN FETCHES THE GAME ITSELF (rules.js catchesUpOnJoin)
-		connectionFailed: function () { socketHandlers.connectionFailed(); setOffline(true); },
+		...connectionHandlers(refresh),
 		watchers: socketHandlers.watchers,
 	});
 }
@@ -74,16 +71,6 @@ function shownOf(response) {
 /* ---------------------------------------------------------------- */
 // Refresh
 /* ---------------------------------------------------------------- */
-/**
- * @description With the socket down nothing says a player moved, forfeited or ran out of time, so the game is read every OFFLINE_POLL instead,
- * like a player's board (menu/index.js setOffline). Not once the game is over, nor while a failed read waits for its own next try
- * @param  {[boolean]} lost [true while it's trying to reconnect, or won't without a reload]
- */
-function setOffline(lost) {
-	clearInterval(offlinePoll);
-	offlinePoll = lost ? setInterval(() => { if (!game.gameOver && !retrying("server")) { refresh(); } }, OFFLINE_POLL) : null;
-}
-
 /**
  * @description Fetches the game again & brings the board to it: one new move slides, anything else is set at once. While a fetch or a slide
  * is going it only marks again, & runs once more when that's done. A fetch with no answer says so & tries again (showRetry); a
@@ -185,8 +172,16 @@ function show(fetched) {
 	setMoves(fetched.moves, fetched.start_params?.fen);
 	showOpening(fetched.opening);
 	shown = shownOf(fetched);
+	showAround(fetched);
+}
+
+/**
+ * @description What stands around the board: the clocks, the names & ratings by them & a result
+ * @param  {[object]} fetched [game from the server]
+ */
+function showAround(fetched) {
 	syncClocks(fetched);
-	setClockNames(watchClockNames(fetched)); // THE RATINGS CHANGE WHEN A RATED GAME ENDS
+	setClockNames(watchClockNames(fetched)); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME. THE RATINGS CHANGE WHEN A RATED GAME ENDS
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
 }
 

@@ -17,7 +17,7 @@ const { gameOpen, isAiGame, playerColor, opponentId, playerName, startParams, re
 const { buildPgn } = require("../../utils/pgn.js");
 const config = require("../../config.js");
 const { setGuestCookie } = require("../../middleware/auth.js");
-const { ratingSummary } = require("../../utils/rating.js");
+const { ratingSummary, playerRating } = require("../../utils/rating.js");
 const { retrieveRatings, forfeit, newAiGame, newGuestGame } = require("../../dataClient.js");
 const { nullIfDown } = require("../../errors.js");
 const chessGuards = require("./chess.guards.js");
@@ -312,14 +312,14 @@ async function getRatings(req, res) {
 	}
 
 	// Both players, only for a player in the game
-	const ratings = (await retrieveRatings(gameData.game_id)).ratings || {};
+	const { ratings } = await retrieveRatings(gameData.game_id);
 	let change = null;
 	try { change = JSON.parse(gameData.ratings || "{}")[myColor] || null; } catch { }
 	return res.json({
 		status: 200,
 		rated: true,
-		player_rating: ratingSummary(ratings[playerId] || readRating(null)),
-		opponent_rating: ratingSummary(ratings[theirId] || readRating(null)),
+		player_rating: playerRating(ratings, playerId),
+		opponent_rating: playerRating(ratings, theirId),
 		opponent_name: playerName(gameData, opponentColor),
 		rating_change: change,
 		message: "Ratings",

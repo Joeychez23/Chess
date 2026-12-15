@@ -24,6 +24,7 @@ const { getProfile, getFriends, friendAction, getGauntlets, cardAction } = requi
 const { drawCard, drawBoxes } = require("../../gameplay/puzzle/card.js");
 const { cardLine } = require("../../gameplay/puzzle/gauntlet.js");
 const { reasonTail } = require("../utils/gameText.js"); // A FINISHED GAME'S REASON AS HOME'S RECENT GAMES SAY IT
+const { ratingText } = require("../utils/ratingText.js"); // 1431, OR 1431? WHILE PROVISIONAL
 const { startBoxNav, startLogoutButtons, showPageWhenDrawn, botLevels, botName } = require("../utils/index.js");
 const { chartPoints, chartLabel, chartAt, chartTicks, chartWash, chartIndex, chartTip, chartRange, chartOffset } = require("./chart.js");
 const { resultWord, recordScore, recordCounts, ratingCaption, trendLine, resultMark, formLabel } = require("./text.js");
@@ -177,7 +178,7 @@ function showMissing(text) {
  */
 function showRating(rating, history, whole) {
 	if (!rating) { return; }
-	ratingNumber.textContent = `${rating.rating}${rating.provisional ? "?" : ""}`;
+	ratingNumber.textContent = ratingText(rating);
 	profileRating.title = rating.provisional
 		? t("Provisional until 10 rated games ({count} so far). Friend games change it, AI games don't", { count: rating.rated_games })
 		: t("Friend games change it, AI games don't");

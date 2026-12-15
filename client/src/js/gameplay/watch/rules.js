@@ -12,6 +12,7 @@
 const { buildPositions } = require("../replay/positions.js"); // EVERY POSITION OF A GAME, WITH THE MOVE THAT LED TO IT
 const { t, tn } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (ENGLISH IN NODE)
 const { noAnswer } = require("../status/answer.js"); // NO USABLE ANSWER: THE NETWORK OR A 5xx
+const { ratingText } = require("../../pages/utils/ratingText.js"); // "1480", OR "1480?" WHILE PROVISIONAL
 
 /* ---------------------------------------------------------------- */
 // Watch Step
@@ -81,7 +82,7 @@ function offerText(fetched) {
  * @return {[object]} names [{ top, bottom }, for clock/index.js setClockNames]
  */
 function watchClockNames(fetched) {
-	const caption = (name, rating) => `${name || t("Player")}${rating ? ` ${rating.rating}${rating.provisional ? "?" : ""}` : ""}`;
+	const caption = (name, rating) => `${name || t("Player")}${rating ? ` ${ratingText(rating)}` : ""}`;
 	return { top: caption(fetched.black_name, fetched.black_rating), bottom: caption(fetched.white_name, fetched.white_rating) };
 }
 

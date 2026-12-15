@@ -11,8 +11,8 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveWatchGame, retrieveLiveGames } = require("../../dataClient.js");
-const { playerName, readRating } = require("../../utils/plainItems.js");
-const { ratingSummary } = require("../../utils/rating.js");
+const { playerName } = require("../../utils/plainItems.js");
+const { playerRating } = require("../../utils/rating.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
@@ -40,13 +40,12 @@ async function getWatchGame(req, res) {
  */
 function spectatorGame(response) {
 	const gameData = response.game_data;
-	const rating = (playerId) => ratingSummary(response.ratings?.[playerId] || readRating(null)); // BY COLOR, NEVER THE ID
 	return {
 		...chessShapers.playerGame(response, gameData.white_player_id),
 		white_name: playerName(gameData, "w"),
 		black_name: playerName(gameData, "b"),
-		white_rating: rating(gameData.white_player_id),
-		black_rating: rating(gameData.black_player_id),
+		white_rating: playerRating(response.ratings, gameData.white_player_id), // BY COLOR, NEVER THE ID
+		black_rating: playerRating(response.ratings, gameData.black_player_id),
 		watching: true,
 		takebacks_left: null, // draw_offer & takeback_request STAY: COLORS, NO IDS (#520)
 		chat: false, // SPECTATORS NEVER SEE CHAT

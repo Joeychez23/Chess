@@ -99,5 +99,15 @@ function ratingSummary(rating) {
 	return { rating: rating.rating, provisional: rating.rated_games < PROVISIONAL_GAMES, rated_games: rating.rated_games };
 }
 
+/**
+ * @description One player's summary out of the data service's ratings, the starting rating for a player it sent none for
+ * @param  {[object]} ratings [{ player id: { rating, rated_games } }, missing = none]
+ * @param  {[string]} playerId [the player]
+ * @return {[object]} summary [ratingSummary's]
+ */
+function playerRating(ratings, playerId) {
+	return ratingSummary(ratings?.[playerId] || readRating(null));
+}
 
-module.exports = { expectedScore, newRating, scoreFor, isRated, readRating, ratingSummary, START_RATING, PROVISIONAL_GAMES, K_PROVISIONAL, K_SETTLED, MIN_RATING };
+
+module.exports = { expectedScore, newRating, scoreFor, isRated, readRating, ratingSummary, playerRating, START_RATING, PROVISIONAL_GAMES, K_PROVISIONAL, K_SETTLED, MIN_RATING };

@@ -150,8 +150,9 @@ function rating(history, whole, provisional = false) {
 	const page = { ratingNumber: element(), profileRating: element(), ratingCaptionLine: element(), ratingTrendLine: element() };
 	page.profileRating.hidden = true;
 	const { ratingCaption, trendLine } = require("../../src/js/pages/profile/text.js");
-	new Function("document", "t", "ratingCaption", "trendLine", "ratingNumber", "profileRating", "ratingCaptionLine", "ratingTrendLine", "rating", "history", "whole", body("showRating"))(
-		document, t, ratingCaption, trendLine, page.ratingNumber, page.profileRating, page.ratingCaptionLine, page.ratingTrendLine, { rating: 1431, provisional, rated_games: history.length - 1 }, history, whole);
+	const { ratingText } = require("../../src/js/pages/utils/ratingText.js");
+	new Function("document", "t", "ratingText", "ratingCaption", "trendLine", "ratingNumber", "profileRating", "ratingCaptionLine", "ratingTrendLine", "rating", "history", "whole", body("showRating"))(
+		document, t, ratingText, ratingCaption, trendLine, page.ratingNumber, page.profileRating, page.ratingCaptionLine, page.ratingTrendLine, { rating: 1431, provisional, rated_games: history.length - 1 }, history, whole);
 	return page;
 }
 

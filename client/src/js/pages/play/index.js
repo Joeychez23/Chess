@@ -36,6 +36,7 @@ const { showStatusDisplay } = require("../../gameplay/menu/index.js"); // ITS ME
 const { startChat } = require("../../gameplay/chat/index.js"); // FRIEND GAMES: THE CHAT TAB (#107)
 const { chatStarts } = require("../../gameplay/chat/rules.js"); // WHEN IT STARTS
 const { setClockNames } = require("../../gameplay/clock/index.js"); // A TIMED GAME: THE NAMES & RATINGS BY THE CLOCKS
+const { ratingText } = require("../utils/ratingText.js"); // 1520, OR 1520? WHILE PROVISIONAL
 const { showPlayers } = require("../../gameplay/movelist/players.js"); // BOARD ON THE LEFT: THE SIDE PANEL'S PLAYER ROWS (THE BOT NAMES ITS OWN, bots/say.js)
 const { InternalAuth } = require("../../auth/index.js");
 const { playerIdOf } = require("../utils/sitePage.js"); // THE PLAYER'S ID AS THE CHESS ROUTES TAKE IT
@@ -79,7 +80,8 @@ window.addEventListener("load", async function () {
 	let chatGame = null; // A FRIEND GAME WITH CHAT ON: { gameId, playerColor, opponentName }
 	if (sessionUser) {
 		const playerId = playerIdOf(sessionUser);
-		const response = watching ? (gameId ? await getWatchGame(CHESS_URL, gameId) : null) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
+		const response = !gameId ? null // A BARE /watch/: NO GAME TO ASK FOR
+			: watching ? await getWatchGame(CHESS_URL, gameId) // CAN IT BE WATCHED? (THE SERVER SENDS ITS PLAYERS TO /play)
 			: await getGame(CHESS_URL, gameId, playerId); // IS IT THEIR GAME?
 		if (response?.status != 200) { return gameNotFound(sessionUser, watching ? t("This game can't be watched") : undefined); }
 		if (watching) { opponentDisplay.innerText = watchTitle(response.white_name, response.black_name); opponentDisplay.hidden = false; } // innerText, THE NAMES ARE NEVER READ AS HTML
@@ -129,13 +131,12 @@ window.addEventListener("load", async function () {
 async function showRatings(gameId) {
 	const ratings = await getRatings(CHESS_URL, gameId);
 	if (ratings?.status != 200 || !ratings.rated) { return; } // AI GAMES AREN'T RATED
-	const text = (rating) => `${rating.rating}${rating.provisional ? "?" : ""}`; // 1520, OR 1520? WHILE PROVISIONAL
 	const change = ratings.rating_change ? ratings.rating_change.after - ratings.rating_change.before : null;
 	const changeText = change == null ? "" : ` (${change >= 0 ? "+" : "-"}${Math.abs(change)})`;
 	const name = ratings.opponent_name || t("Opponent");
-	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: text(ratings.player_rating) + changeText, name, them: text(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
+	ratingDisplay.innerText = t("You {you} // {name} {them}", { you: ratingText(ratings.player_rating) + changeText, name, them: ratingText(ratings.opponent_rating) }); // THE NAME ONLY AS A VAR, NEVER LOOKED UP
 	ratingDisplay.hidden = false;
-	setClockNames({ top: `${name} ${text(ratings.opponent_rating)}`, bottom: `${t("You")} ${text(ratings.player_rating)}${changeText}` }); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
+	setClockNames({ top: `${name} ${ratingText(ratings.opponent_rating)}`, bottom: `${t("You")} ${ratingText(ratings.player_rating)}${changeText}` }); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
 }
 
 /* ---------------------------------------------------------------- */
