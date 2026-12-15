@@ -16,17 +16,20 @@ const css = readSrc("css/homeLayout.css");
 const all = rules(css);
 const find = (selector, media) => all.filter(r => r.selector == selector && r.media == media);
 
-test("the main column, Play the AI & Play online are size containers", () => {
-	for (const box of [".homeMain", "#soloBox", "#onlineBox"]) {
+test("Play the AI & Play online are size containers", () => {
+	for (const box of ["#soloBox", "#onlineBox"]) {
 		assert.ok(find(box, "").some(r => /container-type:\s*inline-size/.test(r.body)), box);
 	}
 });
 
-test("AI & Online sit side by side only when the main column is 720px or wider", () => {
-	assert.ok(find(".playRow", "").some(r => /grid-template-columns:\s*minmax\(0, 1fr\);/.test(r.body)));
-	assert.ok(find(".playRow", "@container (min-width: 720px)").some(r => /minmax\(0, 1\.75fr\) minmax\(0, 1fr\)/.test(r.body)));
-	assert.ok(!all.some(r => r.selector == ".playRow" && r.media.startsWith("@media")), "no screen-width split left");
-	assert.ok(find("#friendBox", "").some(r => /grid-column:\s*1 \/ -1/.test(r.body)));
+test("AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
+	const row = find(".playRow", "");
+	assert.ok(row.some(r => /display:\s*flex/.test(r.body) && /flex-wrap:\s*wrap/.test(r.body)));
+	assert.ok(find(".playRow > .box", "").some(r => /min-width:\s*0/.test(r.body)));
+	assert.ok(find("#soloBox", "").some(r => /flex:\s*7 1 448px/.test(r.body)), "7:4 bases & growth keep the 1.75 ratio");
+	assert.ok(find("#onlineBox", "").some(r => /flex:\s*4 1 256px/.test(r.body)), "448 + 256 + 16px gap = 720px");
+	assert.ok(find("#friendBox", "").some(r => /flex:\s*1 1 100%/.test(r.body)));
+	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split left");
 });
 
 test("Play the AI keeps its board beside the settings from a 400px box, the board shrinking first", () => {

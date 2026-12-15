@@ -89,10 +89,9 @@ test("the waiting line is one row: Play a friend's mark, its text, then a gold a
 	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
 });
 
-test("the flattened wrappers stop being containers and the grid takes over", () => {
+test("one column flattens the rail top & main wrappers so the grid orders their boxes", () => {
 	const flat = find(".homeRailTop, .homeMain", ONE_COLUMN);
-	assert.ok(flat.some(r => /display:\s*contents/.test(r.body) && /container-type:\s*normal/.test(r.body)));
-	assert.ok(find(".homeGrid", ONE_COLUMN).some(r => /container-type:\s*inline-size/.test(r.body)));
+	assert.ok(flat.some(r => /display:\s*contents/.test(r.body)));
 });
 
 test("your move is a gold wash at or under 18%", () => {

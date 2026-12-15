@@ -160,9 +160,10 @@ test("Play online's five clocks keep their data-time in order, inside the clock 
 	assert.ok(kids.indexOf(one("onlineSearching")) > kids.indexOf(grid));
 });
 
-test("Recent games ends with a hidden foot: the count and All recent games", () => {
+test("Recent games ends with a hidden foot: the count and All recent games, held at the box's bottom", () => {
 	const foot = one("recentFoot");
 	assert.ok(classes(foot).includes("boxFoot") && "hidden" in foot.attrs && inside(foot, one("finished")));
+	assert.ok(classes(foot).includes("boxBottom"), "a stretched Recent Games keeps its foot on the bottom line");
 	const kids = one("finished").children;
 	assert.ok(kids.indexOf(foot) > kids.indexOf(one("finishedList")));
 	assert.equal(one("recentCount").tag, "span");

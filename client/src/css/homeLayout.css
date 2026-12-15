@@ -77,7 +77,8 @@
 }
 
 /* THE GRID: ONE COLUMN (HOME'S ORDER IS SET IN openGames.css; GUEST'S IS DOM ORDER).
-   FROM 800px (TABLETS UP) THE MAIN COLUMN & A RAIL THAT DON'T SHARE ROWS, SO NO BOX STRETCHES TO MATCH A TALLER NEIGHBOUR */
+   FROM 800px (TABLETS UP) THE MAIN COLUMN & THE RAIL SHARE TWO ROWS: THE WAYS TO PLAY BESIDE OPEN GAMES, RECENT GAMES BESIDE PUZZLES.
+   THE SHORTER SIDE OF A ROW STRETCHES, SO BOTH ROWS END ON ONE LINE; A BOX'S .boxBottom CONTROLS RIDE DOWN WITH IT */
 .homeGrid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -105,51 +106,56 @@
 @media (min-width: 800px) {
 	.homeGrid {
 		grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 440px); /* 280px ON A TABLET, UP TO 440px ON A BIG SCREEN */
-		grid-template-rows: auto 1fr;
+		grid-template-rows: auto auto;
 		gap: 16px;
 	}
 	.homeMain,
 	.homeRailTop,
-	.homeRailBottom {
+	.homeRailBottom,
+	.playRow {
 		gap: 16px;
 	}
 	.homeMain {
 		grid-column: 1;
 		grid-row: 1 / span 2;
+		grid-template-rows: subgrid; /* THE PLAY ROW IN ROW 1, RECENT GAMES IN ROW 2. A SIZE CONTAINER CAN'T BE A SUBGRID, SO THE PLAY ROW SPLITS BY flex-wrap (BELOW) */
 	}
 	.homeRailTop {
 		grid-column: 2;
 		grid-row: 1;
+		grid-template-rows: 1fr; /* OPEN GAMES (OR SIGN IN) TAKES THE ROW'S SPARE HEIGHT; THE WAITING LINE UNDER IT STAYS ONE LINE */
+		align-content: stretch;
 	}
 	.homeRailBottom {
 		grid-column: 2;
 		grid-row: 2;
-		align-self: start;
+		align-content: stretch; /* PUZZLES (GUEST: ANALYSIS & PUZZLES) FILL THE ROW */
 	}
 }
 
 /* THE THREE WAYS TO START A GAME: AI WIDE, ONLINE NARROW, FRIEND FULL WIDTH UNDER THEM.
-   THE SPLIT GOES BY THE MAIN COLUMN'S WIDTH, NOT THE SCREEN'S: BESIDE THE RAIL IT'S NARROWER THAN THE SCREEN SUGGESTS.
-   UNDER 720px AI & ONLINE EACH TAKE THE FULL WIDTH, SO NEITHER IS SQUEEZED OR STRETCHED TO MATCH THE OTHER */
-.homeMain {
-	container-type: inline-size;
-}
-
+   THE SPLIT GOES BY THE ROW'S OWN WIDTH, NOT THE SCREEN'S: BESIDE THE RAIL IT'S NARROWER THAN THE SCREEN SUGGESTS.
+   THE BASES ARE 7:4 LIKE THE GROWTH, SO SIDE BY SIDE AI STAYS 1.75x ONLINE; UNDER 448 + 256 + THE GAP (720px FROM 800px) THEY WRAP & EACH TAKES THE FULL WIDTH */
 .playRow {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
+	display: flex;
+	flex-wrap: wrap;
 	gap: 12px;
 }
 
-#friendBox {
-	grid-column: 1 / -1;
+.playRow > .box {
+	min-width: 0; /* AS minmax(0, ...): A BOX'S CONTENT NEVER WIDENS IT PAST THE ROW */
 }
 
-@container (min-width: 720px) {
-	.playRow {
-		grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-		gap: 16px;
-	}
+#soloBox {
+	flex: 7 1 448px;
+}
+
+#onlineBox {
+	flex: 4 1 256px;
+}
+
+#friendBox {
+	flex: 1 1 100%;
 }
 
 /* PLAY THE AI: THE OPEN GAME'S BOARD ON THE LEFT, CONTINUE & THE SETTINGS ON THE RIGHT. NO GAME, THE SETTINGS TAKE THE BOX.

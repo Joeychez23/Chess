@@ -40,7 +40,16 @@ test("the grid is one column below 800px", () => {
 test("from 800px the grid is the main column & a rail of 280 to 440px, in two rows", () => {
 	const grid = rules(wide, ".homeGrid");
 	assert.ok(has(grid, /grid-template-columns:\s*minmax\(0, 1fr\) clamp\(280px, 28vw, 440px\);/));
-	assert.ok(has(grid, /grid-template-rows:\s*auto 1fr;/));
+	assert.ok(has(grid, /grid-template-rows:\s*auto auto;/));
+});
+
+test("from 800px both sides share the two rows, so each row's boxes end on one line", () => {
+	const main = rules(wide, ".homeMain");
+	assert.ok(has(main, /grid-template-rows:\s*subgrid;/), "the play row in row 1, Recent Games in row 2");
+	assert.ok(!has(rules(css, ".homeMain"), /container-type/), "a size container can't be a subgrid");
+	const top = rules(wide, ".homeRailTop");
+	assert.ok(has(top, /grid-template-rows:\s*1fr;/) && has(top, /align-content:\s*stretch;/), "Open Games takes the spare height, the waiting line stays one line");
+	assert.ok(has(rules(wide, ".homeRailBottom"), /align-content:\s*stretch;/));
 });
 
 test("from 800px the main column spans both rows & the rail blocks stack in column 2", () => {
@@ -49,7 +58,7 @@ test("from 800px the main column spans both rows & the rail blocks stack in colu
 	const top = rules(wide, ".homeRailTop");
 	assert.ok(has(top, /grid-column:\s*2;/) && has(top, /grid-row:\s*1;/));
 	const bottom = rules(wide, ".homeRailBottom");
-	assert.ok(has(bottom, /grid-column:\s*2;/) && has(bottom, /grid-row:\s*2;/) && has(bottom, /align-self:\s*start;/));
+	assert.ok(has(bottom, /grid-column:\s*2;/) && has(bottom, /grid-row:\s*2;/) && !has(bottom, /align-self/), "it stretches to its row");
 });
 
 test("the rail's boxes don't stretch", () => {

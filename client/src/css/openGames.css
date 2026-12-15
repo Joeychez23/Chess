@@ -252,8 +252,7 @@ li:first-child > .gameCard { margin-top: -6px; }
    WHAT'S WAITING ON YOU LEADS, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
    FROM 800px IT'S DOM ORDER: OPEN GAMES & THE WAITING LINE AT THE TOP OF THE RAIL, PUZZLES UNDER THEM */
 @media (max-width: 799px) {
-	.homeRailTop, .homeMain { display: contents; container-type: normal; } /* A display: contents BOX CAN'T BE A CONTAINER */
-	.homeGrid { container-type: inline-size; } /* THE PLAY ROW'S 720px SPLIT NOW MEASURES THE GRID, AS WIDE AS homeMain WAS */
+	.homeRailTop, .homeMain { display: contents; }
 	.waitingLink { order: 1; }
 	.playRow { order: 2; }
 	.homeRailBottom { order: 3; }
