@@ -14,7 +14,6 @@
 // The game's shared state, the board that's drawn & the scratch board
 const { game, chessInst, fillTiles } = require("../state/index.js");
 const { validate, getGame, newGuestAiGame, getWatchGame } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
-const { playAi } = require("../ai/index.js");
 const { giveAiTurn, aiTurnAfter } = require("../ai/turn.js"); // The AI's turn: now, or after a wait
 const { setTiles, countStartPieces } = require("../utils/index.js");
 const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
@@ -35,8 +34,7 @@ import { setLastOpponentMove, updateOpponentStateSlide, checkOpponentMove } from
 /* ---------------------------------------------------------------- */
 /**
  * @description Sets initial data. Gets the game from the server & sets the player's color & the board.
- * Guests get a new AI game first if they don't have one. If it's the AI's turn its move is asked for here & slid in by
- * renderLoop()
+ * Guests get a new AI game first if they don't have one. If it's the AI's turn renderLoop() asks for its move & slides it in
  * @param  {[object]} loaded [the game when a takeback's answer already has it: a read right after the save could return the
  * old board. Left out = gets it from the server]
  * @return {[boolean]} false [the game couldn't be loaded]
@@ -78,19 +76,10 @@ export async function setInitialData(loaded) {
 		game.opposingMove = chessInst.turn() != game.playerColor; // The board is locked on the opponent's turn
 		if (game.response.ai) {
 			game.ai = true;
-			if (game.opponentColor == chessInst.turn()) { // Play the AI's move
-				try {
-					// The server picks & saves the AI's move (renderLoop asks again, gets the same move & slides it in)
-					game.moveObj = await playAi(game.GAME_URL, game.GAME_ID);
-				} catch (err) { // renderLoop keeps asking, the game still opens
-					console.log(err);
-					showStatus("ai", t("The AI isn't answering. Trying again…"));
-				}
+			if (game.opponentColor == chessInst.turn()) { // renderLoop asks for the AI's move once & slides it in (startAiSlide)
 				game.tiles = setTiles();
 				giveAiTurn();
-				return;
 			}
-
 		}
 	} else {
 		console.log(game.response?.message || "The game didn't load");

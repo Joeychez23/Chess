@@ -51,8 +51,10 @@ export function createRetry(again, stopped, after, redraw) {
 			retry.timer = setTimeout(retry.ask, wait);
 			redraw();
 		},
-		/** Asks again now. The message stays until there's an answer */
-		async ask() {
+		/** Asks again now, unless a try is already out (only the timer asks then, & it never fires during one). The message stays until there's an answer */
+		async ask(pressed = false) {
+			if (retry.at === null) { return; }
+			retry.pressed = pressed; // A PRESS COUNTS FOR ITS OWN TRY ONLY
 			clearTimeout(retry.timer);
 			retry.at = null;
 			redraw();
@@ -63,9 +65,9 @@ export function createRetry(again, stopped, after, redraw) {
 		},
 		/** The Retry Now button */
 		press() {
-			retry.pressed = true;
+			if (retry.at === null) { return; }
 			retry.lockedUntil = Date.now() + PRESS_GAP;
-			retry.ask();
+			retry.ask(true);
 		},
 		/** Back online: asks at once & starts the waits over */
 		restart() {

@@ -44,7 +44,8 @@ function removeMessage(kind) {
 }
 
 /**
- * @description Shows a message, replacing the last one of its kind
+ * @description Shows a message, replacing the last one of its kind. A waiting retry of that kind (showRetry) ends for good with its
+ * "Trying again…": the plain messages of a retry's kind are final ("Reload the page"), & sockets & the offline poll still bring the game up to date
  * @param  {[string]} kind ["move", "server", "ai", "action", "connection" or "view" (3D board loading)]
  * @param  {[string]} text [what the player reads]
  * @param  {[number]} clearAfter [ms until it goes away, leave it out to keep it until clearStatus(kind)]

@@ -2,7 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { THREE, deskInView, buttonLayout, plaqueAnchor, tableSpots, duelLayout, DUEL_STACK, BOARD_RECT, DESK_AVOID, HAND_Z, CARD_SIZE, CARD_Y, openingCamera, DESK_Y, S, fromFen, mountTable, plaques, cardRect, box, clear, LIST, laidBoxes, laidAt, handRows } = require("../helpers/cardButtons.js");
-const { plaqueCorners } = require("../helpers/cardTableHarness.js");
+const { assertPlaqueOnScreen } = require("../helpers/cardTableHarness.js");
 
 // THE PLAQUES LIE INSIDE THE DESK THE CAMERA SHOWS (buttonLayout's within: cardTable.buttons.js deskInView), SHIFTED ALONG
 // & WRAPPED TO MORE ROWS WHEN TOO WIDE. THE END-TO-END CHECK CHAINS openingCamera -> deskInView -> plaqueAnchor -> buttonLayout WITH THE REAL LABELS (select.js promptButtons) & THE VIEW'S
@@ -188,11 +188,7 @@ test("in the opening view & orbited about its target, a prompt's plaques lie on 
 		up++;
 		if (az) { orbitedUp++; }
 		s.room.updateMatrixWorld(true);
-		for (const m of plaques(s.room)) {
-			for (const q of plaqueCorners(m, cam)) {
-				assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} at ndc (${q.x.toFixed(3)}, ${q.y.toFixed(3)})`);
-			}
-		}
+		for (const m of plaques(s.room)) { assertPlaqueOnScreen(m, cam, where); }
 		s.table.dispose();
 	}
 	assert.ok(up >= 80 && orbitedUp >= 50 && shown2D > 0, `plaques up ${up} (orbited ${orbitedUp}), 2D ${shown2D}`); // NOT EVERY PROMPT SENT TO ITS 2D BUTTONS (80: THE USER'S CLOSER OPENING VIEW, 2026-11-25, LEAVES LESS DESK ON SCREEN)
