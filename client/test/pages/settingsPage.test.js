@@ -135,10 +135,23 @@ test("an Unblock whose reload fails still counts the player gone", async () => {
 		showState: () => shown.push(scope.BLOCKED_COUNT)
 	});
 	scope.loadBlocked = () => run("loadBlocked", scope);
-	await run("handleUnblock", scope, { username: "a", button: el({ closest: () => row }) });
+	await run("handleUnblock", scope, { player: { username: "a" }, button: el({ closest: () => row }) });
 	assert.equal(row.removed, true);
 	assert.equal(scope.BLOCKED_COUNT, 1);
 	assert.deepEqual(shown, [1], "the People & data summary says 1 blocked");
+});
+
+test("a blocked player without a username is unblocked by its ref and named Player", async () => {
+	const sent = [];
+	const blockedNote = el();
+	const scope = pageScope({
+		friendAction: async (...args) => { sent.push(args.slice(1)); return { status: 200 }; },
+		loadBlocked: async () => {},
+		blockedList: el(), noBlocked: el(), blockedNote, BLOCKED_COUNT: 1, showState: () => {}
+	});
+	await run("handleUnblock", scope, { player: { username: null, ref: "r123" }, button: el({ closest: () => ({ remove() {} }) }) });
+	assert.deepEqual(sent, [["unblock", undefined, "r123"]]);
+	assert.equal(blockedNote.innerText, "Player is unblocked.");
 });
 
 /** startSaving() through the real autosave.js, the page's other functions on stubs, on a mocked setTimeout so the waits don't ride on the machine's load */

@@ -489,7 +489,8 @@ async function handleDevice() {
 // Blocked Players
 /* ---------------------------------------------------------------- */
 /**
- * @description Lists the blocked players from GET /api/user/friends (blocked: [{ username }]), each with Unblock
+ * @description Lists the blocked players from GET /api/user/friends (blocked: [{ username } | { username: null, ref }]), each with Unblock.
+ * One without a username shows as Player & is unblocked by its ref
  */
 async function loadBlocked() {
 	const friends = await getFriends(USER_URL);
@@ -503,12 +504,13 @@ async function loadBlocked() {
 		const listElement = document.createElement("li");
 		const name = document.createElement("span");
 		const unblock = document.createElement("button");
-		name.innerText = player.username;
+		const shown = player.username || t("Player");
+		name.innerText = shown;
 		unblock.className = "btn btnLine";
 		unblock.type = "button";
 		unblock.innerText = t("Unblock");
-		unblock.setAttribute("aria-label", t("Unblock {name}", { name: player.username }));
-		unblock.addEventListener("click", () => handleUnblock(player.username, unblock));
+		unblock.setAttribute("aria-label", t("Unblock {name}", { name: shown }));
+		unblock.addEventListener("click", () => handleUnblock(player, unblock));
 		listElement.append(name, unblock);
 		return listElement;
 	});
@@ -521,18 +523,18 @@ async function loadBlocked() {
 
 /**
  * @description Unblocks a player (POST /api/user/friends/unblock), then redraws the list
- * @param  {[string]} username [the blocked player's username]
+ * @param  {[object]} player [the blocked player, { username } | { username: null, ref }]
  * @param  {[object]} button [their Unblock button, disabled while it sends]
  */
-async function handleUnblock(username, button) {
+async function handleUnblock(player, button) {
 	button.disabled = true;
 	blockedNote.innerText = "";
-	const response = await friendAction(USER_URL, "unblock", username);
+	const response = await friendAction(USER_URL, "unblock", player.username || undefined, player.ref);
 	if (response?.status != 200) {
 		button.disabled = false;
 		return blockedNote.innerText = tm(response?.message) || t("Couldn't reach the server. Try again.");
 	}
-	blockedNote.innerText = t("{name} is unblocked.", { name: username });
+	blockedNote.innerText = t("{name} is unblocked.", { name: player.username || t("Player") });
 	button.closest("li").remove(); // GONE EVEN IF THE RELOAD BELOW FAILS
 	BLOCKED_COUNT = Math.max(0, BLOCKED_COUNT - 1); // THE PEOPLE & DATA SUMMARY TOO
 	showState();

@@ -259,6 +259,14 @@ function tellHomes(gameData) {
 	emitToPlayer(gameData.black_player_id, "games", { game_id: gameData.game_id });
 }
 
+/**
+ * @description Tells players their friends, requests or blocked players changed (socket "friends"): Home, Friends & the settings page redraw
+ * @param  {[...string]} playerIds [auth0 user ids without "auth0|"]
+ */
+function tellFriends(...playerIds) {
+	for (const playerId of playerIds) { emitToPlayer(playerId, "friends", {}); }
+}
+
 /* ---------------------------------------------------------------- */
 // Is Online
 /* ---------------------------------------------------------------- */
@@ -322,5 +330,5 @@ function socketById(socketId) {
 
 module.exports = {
 	createIo, leaveGames, countWatchers, tellWatchers, startLag, stopLag,
-	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellHomes, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, socketById,
+	emitToGame, emitToPlayer, emitToRoom, tellTimeout, tellHomes, tellFriends, isOnline, isInGameRoom, playerLag, lastSeen, disconnectPlayer, socketById,
 };
