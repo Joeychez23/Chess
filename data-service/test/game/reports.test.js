@@ -61,7 +61,7 @@ test("the same message reported twice answers 409 Already reported", async () =>
 	await friendGame(); seed();
 	await report(alice, { at: 12, reason: "abuse" });
 	const again = await report(alice, { at: 12, reason: "spam" });
-	assert.deepEqual([again.http, again.message], [409, "Already reported"]);
+	assert.deepEqual([again.http, again.message, again.player_id], [409, "Already reported", undefined]); // NO BLOCK ASKED
 	assert.equal(savedReport("game1#w#12").reason.S, "abuse");
 	await report(alice, { reason: "abuse" });
 	assert.equal((await report(alice, { reason: "spam" })).http, 409);
@@ -90,9 +90,10 @@ test("someone not in the game, and a game without chat, can't report", async () 
 
 test("block: true also blocks the reported player", async () => {
 	await friendGame(); seed();
-	assert.equal((await report(alice, { at: 12, reason: "abuse", block: true })).status, 200);
+	const blocked = await report(alice, { at: 12, reason: "abuse", block: true });
+	assert.deepEqual([blocked.status, blocked.player_id], [200, "bob"]); // FOR THE CHESS SERVER TO REDRAW BOTH HOMES
 	assert.deepEqual(JSON.parse(peek("user_db", "alice").friend_lists.S).blocked, ["bob"]);
-	await report(bob, { reason: "spam", block: false });
+	assert.equal((await report(bob, { reason: "spam", block: false })).player_id, undefined);
 	assert.deepEqual(JSON.parse(peek("user_db", "bob").friend_lists?.S || '{"blocked":[]}').blocked, []);
 });
 
@@ -100,7 +101,7 @@ test("block: true on a report already made still blocks, then answers 409 Alread
 	await friendGame(); seed();
 	assert.equal((await report(alice, { reason: "abuse" })).status, 200);
 	const again = await report(alice, { reason: "abuse", block: true });
-	assert.deepEqual([again.http, again.message], [409, "Already reported"]);
+	assert.deepEqual([again.http, again.message, again.player_id], [409, "Already reported", "bob"]);
 	assert.deepEqual(JSON.parse(peek("user_db", "alice").friend_lists.S).blocked, ["bob"]);
 });
 
@@ -109,7 +110,7 @@ test("a report saved with a block the block list refuses answers 200 and says th
 	service.signIn("alice");
 	poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ friends: [], sent: [], received: [], blocked: Array.from({ length: 50 }, (_, i) => `p${i}`) }) } });
 	const sent = await report(alice, { reason: "abuse", block: true });
-	assert.deepEqual([sent.http, sent.status, sent.message], [200, 200, "Reported. Your block list is full"]);
+	assert.deepEqual([sent.http, sent.status, sent.message, sent.player_id], [200, 200, "Reported. Your block list is full", undefined]);
 	assert.ok(savedReport("game1#w#player"));
 	assert.ok(!JSON.parse(peek("user_db", "alice").friend_lists.S).blocked.includes("bob"));
 });

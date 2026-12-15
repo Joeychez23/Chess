@@ -224,14 +224,15 @@ describe("accept with an open friend game", () => {
 		await friendGame("invite1", "alice", "bob", { pending: true });
 		await friendGame("game1", "bob", "carol");
 		await friendGame("invite2", "bob", "dave", { pending: true }); // BOB'S SENT INVITE
-		const update = DynamoDB.prototype.updateItem;
-		// KEYED TO db/ ACCEPTING AN INVITE: ITS UPDATE'S ":open" VALUE NAME
-		const cancelFirst = t.mock.method(DynamoDB.prototype, "updateItem", async (params) => { // ALICE CANCELS JUST BEFORE BOB'S ACCEPT LANDS
-			if (params.Key.game_id?.S == "invite1" && params.ExpressionAttributeValues?.[":open"]) {
+		const transact = DynamoDB.prototype.transactWriteItems;
+		// KEYED TO db/ ACCEPTING AN INVITE: ITS UPDATE'S ":open" VALUE NAME, FIRST IN THE TRANSACTION WITH THE PLAYERS' CLAIMS
+		const cancelFirst = t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => { // ALICE CANCELS JUST BEFORE BOB'S ACCEPT LANDS
+			const accept = params.TransactItems[0].Update;
+			if (accept?.Key.game_id?.S == "invite1" && accept.ExpressionAttributeValues?.[":open"]) {
 				cancelFirst.mock.restore();
 				await db.deleteInvite((await db.retrieveGame("invite1", true)).game_data);
 			}
-			return update(params);
+			return transact(params);
 		});
 		const kept = () => [peek("chess_db", "game1"), peek("chess_db", "invite2"), peek("user_db", "carol"), list("bob", "open_games"), list("bob", "closed_games")]; // THE CANCEL ITSELF DROPS invite1 FROM BOB'S requested_games
 		const before = kept();

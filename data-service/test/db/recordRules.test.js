@@ -9,7 +9,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { recordField, readRecord } = require("../../utils/record.js");
 
-const game = (white, black, extra = {}) => ({ white_player_id: { S: white }, black_player_id: { S: black }, moves: { S: ["e4", "e5"] }, ...extra }); // AS retrieveGame READS IT: moves PARSED
+const game = (white, black, extra = {}) => ({ game_id: { S: "game-1" }, white_player_id: { S: white }, black_player_id: { S: black }, moves: { S: ["e4", "e5"] }, ...extra }); // AS retrieveGame READS IT: moves PARSED
 
 test("a friend game adds to the friend totals, an AI game to the AI totals", () => {
 	assert.equal(recordField(game("alice", "bob"), "w", "w"), "friend_wins");
@@ -19,8 +19,10 @@ test("a friend game adds to the friend totals, an AI game to the AI totals", () 
 	assert.equal(recordField(game("CHESS_AI", "alice"), "b", "b"), "ai_wins");
 });
 
-test("the AI's side and a card game add nothing", () => {
+test("the AI's side, a guest and a card game add nothing", () => {
 	assert.equal(recordField(game("alice", "CHESS_AI"), "b", "b"), null);
+	assert.equal(recordField(game("game-1", "CHESS_AI"), "w", "w"), null); // A GUEST'S PLAYER ID IS THEIR GAME ID, THEY HAVE NO ROW
+	assert.equal(recordField(game("CHESS_AI", "GUEST_USER"), "b", "b"), null); // OLDER GUEST GAMES
 	assert.equal(recordField(game("alice", "bob", { mode: { S: "cards" } }), "w", "w"), null);
 });
 

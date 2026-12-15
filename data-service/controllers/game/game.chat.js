@@ -85,7 +85,8 @@ async function postChat(req, res) {
  * around it (db/db.reports.js). block: true also blocks them, even on a repeat report
  * @param  {[string]} req.params.gameId [game id]
  * @param  {[object]} req.body [{ at (optional, the message's epoch ms), reason (REPORT_REASONS), note (optional, up to 300 characters), block (optional) }]
- * @return {[object]} response [{ status: 200, message } (message "Reported. <why>" when the block was refused) | 400 | 403 | 404 | 409 "Already reported"]
+ * @return {[object]} response [{ status: 200, message } (message "Reported. <why>" when the block was refused) | 400 | 403 | 404 | 409 "Already reported"],
+ * with player_id (the blocked player, the chess server tells both players, never the browser) whenever the block saved
  */
 async function reportGame(req, res) {
 	const { at, reason, note, block } = req.body || {};
@@ -118,9 +119,10 @@ async function reportGame(req, res) {
 		messages: context
 	});
 	const blocked = block ? await blockPlayer(game.playerId, game.otherId) : { status: 200 }; // A repeat report still blocks, as its form said
-	if (saved.status != 200) { return refuse(req, res, saved.status, saved.message); }
+	const them = block && blocked.status === 200 ? { player_id: game.otherId } : {}; // A repeat report's block saves too
+	if (saved.status != 200) { return refuse(req, res, saved.status, saved.message, them); }
 	if (blocked.status != 200) { return res.json({ status: 200, message: `Reported. ${blocked.message}` }); } // The report is in, only the block failed
-	return res.json(saved);
+	return res.json({ ...saved, ...them });
 }
 
 /* ---------------------------------------------------------------- */

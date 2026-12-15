@@ -1,11 +1,12 @@
 /*
  *  cardTableHarness.js  --  chess frontend test helper
  *	The card table with real three.js in node: a stub page whose canvases record what is drawn, a stand-in card template, the table mounted
- *	with its animations stepped by hand, a ray straight down, & the screen corners of a plaque. Sets global.document only: each test file
+ *	with its animations stepped by hand, a ray straight down, & a check that a plaque is on screen. Sets global.document only: each test file
  *	sets its own global.window first, because constants.js reads it as it loads.
  *
  */
 
+const assert = require("node:assert/strict");
 const THREE = require("../../../node_modules/three/build/three.module.js"); // THE SAME COPY cardTable/ IMPORTS
 
 // A 2D CONTEXT THAT DRAWS NOTHING BUT KEEPS WHAT IS SET ON IT. record "text": canvas.seen, THE TEXT DRAWN SINCE ITS LAST clearRect;
@@ -69,4 +70,13 @@ function plaqueCorners(m, cam) {
 	return out;
 }
 
-module.exports = { THREE, recordingContext, installDocument, template, mountTable, rayDown, plaqueCorners };
+// EVERY CORNER OF A PLAQUE IS ON cam'S SCREEN. where: THE CASE BEING CHECKED, FOR THE MESSAGE. THE ROOM'S WORLD MATRICES MUST BE CURRENT
+function assertPlaqueOnScreen(m, cam, where) {
+	const corners = plaqueCorners(m, cam);
+	assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
+	for (const q of corners) {
+		assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(3)}, ${q.y.toFixed(3)})`);
+	}
+}
+
+module.exports = { THREE, recordingContext, installDocument, template, mountTable, rayDown, assertPlaqueOnScreen };

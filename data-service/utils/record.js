@@ -10,7 +10,7 @@
 /* ---------------------------------------------------------------- */
 
 const { scoreFor } = require("./rating.js");
-const { AI_PLAYER_ID } = require("./games.js");
+const { AI_PLAYER_ID, hasUserRow } = require("./games.js");
 
 /* ---------------------------------------------------------------- */
 // Record Field
@@ -20,13 +20,13 @@ const { AI_PLAYER_ID } = require("./games.js");
  * @param  {[object]} gameData [game item]
  * @param  {[string]} color ["w" or "b"]
  * @param  {[string]} winner ["w", "b" or "draw"]
- * @return {[string]} field [friend_wins, friend_losses, friend_draws, ai_wins, ai_losses or ai_draws (numbers on a user_db row), null when nothing is counted: a card game, a game that ended before both sides moved, or the AI's side]
+ * @return {[string]} field [friend_wins, friend_losses, friend_draws, ai_wins, ai_losses or ai_draws (numbers on a user_db row), null when nothing is counted: a card game, a game that ended before both sides moved, or a side with no user_db row (the AI, a guest)]
  */
 function recordField(gameData, color, winner) {
 	if (gameData.mode?.S == "cards") { return null; }
 	if (moveCount(gameData) < 2) { return null; } // BOTH SIDES MOVED, AS isRated ASKS (utils/rating.js)
 	const playerId = color == "w" ? gameData.white_player_id.S : gameData.black_player_id.S;
-	if (playerId == AI_PLAYER_ID) { return null; }
+	if (!hasUserRow(playerId, gameData.game_id.S)) { return null; } // ITS CONDITIONAL WRITE WOULD ALWAYS FAIL, & A FAILED ONE IS STILL BILLED
 	const opponentId = color == "w" ? gameData.black_player_id.S : gameData.white_player_id.S;
 	const score = scoreFor(winner, color);
 	return `${opponentId == AI_PLAYER_ID ? "ai" : "friend"}_${score == 1 ? "wins" : score == 0 ? "losses" : "draws"}`;

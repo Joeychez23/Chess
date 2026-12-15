@@ -14,7 +14,7 @@ const { userPlayerId, httpStatus } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
-const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
+const { disconnectPlayer, tellFriends, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 const { isDown } = require("../errors.js");
 
@@ -154,7 +154,7 @@ async function searchPlayers(req, res) {
 /**
  * @description The Friends page & Home's waiting line. Names only, never an email or Auth0 id. online is read when this is asked: a socket open on Home, Friends or in a friend game
  * @return {[object]} response [{ status: 200, friends: [{ username, online, watch_game_id (their friend game anyone can watch | null) }], sent: [{ username }], received: [{ username }],
- * blocked: [{ username }] (the players they blocked) }]
+ * blocked: [{ username } | { username: null, ref }] (the players they blocked, ref for one without a username) }]
  */
 async function getFriends(req, res) {
 	const response = await retrieveFriends();
@@ -165,22 +165,20 @@ async function getFriends(req, res) {
 		friends: response.friends.map(({ player_id, username, watch_game_id }) => ({ username, online: isOnline(player_id), watch_game_id: watch_game_id || null })),
 		sent: names(response.sent),
 		received: names(response.received),
-		blocked: names(response.blocked || [])
+		blocked: (response.blocked || []).map(({ username, ref }) => (username ? { username } : { username: null, ref }))
 	});
 }
 
 /**
  * @description One friend action on the player holding a username, then both players' tabs redraw (socket "friends")
  * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock"]
- * @return {[function]} route [req.body: { username }, answers { status, message }]
+ * @return {[function]} route [req.body: { username }, or for unblock { ref } (getFriends' blocked), answers { status, message }]
  */
 function friendAction(action) {
 	return async function (req, res) {
-		const response = await changeFriend(action, req.body?.username);
-		if (response.status == 200) {
-			emitToPlayer(userPlayerId(req.user), "friends", {});
-			emitToPlayer(response.player_id, "friends", {});
-		}
+		const ref = action === "unblock" && typeof req.body?.ref === "string" ? req.body.ref.slice(0, 64) : undefined;
+		const response = await changeFriend(action, req.body?.username, ref);
+		if (response.status == 200) { tellFriends(userPlayerId(req.user), response.player_id); }
 		return res.status(response.status).json({ status: response.status, message: response.message });
 	};
 }
@@ -205,7 +203,7 @@ async function deleteUserData(req, res) {
 	}
 	await leaveAllGames(playerId);
 	const response = await deleteUser(); // THE DATA SERVICE REFUSES IT WHILE A GAME OR INVITE IS LEFT
-	for (const friendId of response.friend_ids || []) { emitToPlayer(friendId, "friends", {}); }
+	tellFriends(...(response.friend_ids || []));
 	if (response.status == 200) { disconnectPlayer(playerId); } // THEIR SESSION IS OVER, THEIR OPEN SOCKETS ON EVERY DEVICE ARE CLOSED (#298)
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), message: response.message });
 }

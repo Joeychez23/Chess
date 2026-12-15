@@ -16,7 +16,7 @@ router.route('/me/settings').post(requireSignedIn, onlyFields(["ai_level", "ai_c
 router.route('/me/username').post(requireSignedIn, onlyFields(["username"]), saveUsername);                             // POST /users/me/username -> THEIR USERNAME, 409 WHEN SOMEONE HAS IT
 router.route('/me/friends').get(requireSignedIn, onlyFields([]), getFriends);                                           // GET /users/me/friends   -> THEIR FRIENDS & REQUESTS WITH CURRENT NAMES
 for (const action of ["request", "accept", "decline", "cancel", "remove", "block", "unblock"]) {                                      // POST /users/me/friends/<action> -> SAVED ON BOTH PLAYERS' ROWS
-	router.route(`/me/friends/${action}`).post(requireSignedIn, onlyFields(["username"]), friendAction(action));
+	router.route(`/me/friends/${action}`).post(requireSignedIn, onlyFields(action === "unblock" ? ["username", "ref"] : ["username"]), friendAction(action));
 }
 router.route('/me/delete').post(requireSignedIn, onlyFields([]), deleteMe);                                             // POST /users/me/delete   -> DELETE MY DATA, ONCE THEY'VE LEFT EVERY GAME
 router.route('/named/:username').get(requireSignedIn, onlyFields([]), findByUsername);                                   // GET /users/named/:name  -> WHO HOLDS IT, A FRIEND INVITE BY USERNAME

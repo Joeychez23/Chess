@@ -11,8 +11,8 @@
 
 const { readRating } = require("../utils/rating.js");
 const { usernameKey, searchFields } = require("../utils/username.js");
-const { OPEN_SEAT, AI_PLAYER_ID } = require("../utils/games.js");
-const { pages } = require("../utils/dynamo.js");
+const { AI_PLAYER_ID, hasUserRow } = require("../utils/games.js");
+const { pages, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
@@ -88,21 +88,14 @@ async function retrieveUser(userId, consistent) {
 /**
  * @description Gets players' ratings, for the game menu (GET /api/chess/game/:gameId/ratings)
  * @param  {[array]} userIds [auth0 user ids without "auth0|"]
- * @return {[object]} ratings [{ userId: { rating, rated_games } }, players without a row get the starting rating]
+ * @return {[object]} ratings [{ userId: { rating, rated_games } }, players without a row (or still unread when DynamoDB throttles) get the starting rating]
  */
 async function retrieveRatings(userIds) {
 	const ids = [...new Set(userIds)];
-	const params = {
-		RequestItems: {
-			[dbClient.USER_TABLE]: {
-				Keys: ids.map((userId) => ({ user_id: { S: userId } })),
-				ProjectionExpression: "user_id, rating, rated_games"
-			}
-		}
-	};
-	const response = await dbClient.connection.batchGetItem(params);
-	const items = response.Responses?.[dbClient.USER_TABLE] || [];
-	let ratings = {};
+	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, ids.map((userId) => ({ user_id: { S: userId } })), { ProjectionExpression: "user_id, rating, rated_games" });
+	// Only the menu shows them: a player still unread after the retries gets the starting rating, the other keeps theirs
+	if (unread) { console.log(`Ratings throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	const ratings = {};
 	for (const id of ids) { ratings[id] = readRating(items.find((item) => item.user_id.S == id)); }
 	return ratings;
 }
@@ -173,6 +166,59 @@ async function changeUserGames(userId, change) {
 }
 
 /* ---------------------------------------------------------------- */
+// One open friend game at a time (issue 577)
+/* ---------------------------------------------------------------- */
+/**
+ * @description Saves a friend game's start (a match, an accept, a join or a rematch) & each player's claim on it in one transaction.
+ * A claim sets the row's open_friend_game to this game, only while it still holds the value the busy check read
+ * (gameShared.friendGameCheck), so two starts that both passed the check can't both save. No claims: the start alone, as before
+ * @param  {[object]} start [{ Put: params } or { Update: params }, a conditional write to chess_db]
+ * @param  {[array]} claims [[{ playerId, seen (open_friend_game as read, null when the row had none) }], left out = no claims]
+ * @param  {[string]} gameId [the game starting]
+ * @param  {[string]} conflictMessage [the message when the start's own condition failed]
+ * @return {[object]} saved [{ status: 200 } | { status: 409, message: conflictMessage } | { status: 409, message: "Player in another game", busy: [ids] }]
+ * @throws any other error, or a cancelled transaction no condition explains
+ */
+async function startWithClaims(start, claims, gameId, conflictMessage) {
+	const conflict = { status: 409, message: conflictMessage };
+	if (!claims?.length) {
+		const saved = await dbClient.conditional(start.Put ? "putItem" : "updateItem", start.Put || start.Update);
+		return saved === null ? conflict : { status: 200 };
+	}
+	try {
+		await dbClient.connection.transactWriteItems({ TransactItems: [start, ...claims.map((claim) => claimGameItem(claim, gameId))] }); // All or none
+		return { status: 200 };
+	} catch (err) {
+		if (err.name !== "TransactionCanceledException") { throw err; }
+		// A failed condition, or another transaction on the item right now: both are a lost race
+		const lost = (err.CancellationReasons || []).map((reason) => ["ConditionalCheckFailed", "TransactionConflict"].includes(reason.Code));
+		if (lost[0]) { return conflict; } // Checked first: a rematch the other press saved also moved the claims
+		const busy = claims.filter((claim, i) => lost[i + 1]).map((claim) => claim.playerId);
+		if (!busy.length) { throw err; }
+		return { status: 409, message: "Player in another game", busy };
+	}
+}
+
+/**
+ * @description The transaction item for one player's claim: their row's open_friend_game becomes this game, only while it's still as read
+ * @param  {[object]} claim [{ playerId, seen }]
+ * @param  {[string]} gameId [the game starting]
+ * @return {[object]} item [a transaction Update]
+ */
+function claimGameItem({ playerId, seen }, gameId) {
+	return {
+		Update: {
+			TableName: dbClient.USER_TABLE,
+			Key: { user_id: { S: playerId } },
+			UpdateExpression: "SET open_friend_game = :game",
+			// attribute_exists: never makes a bare row (initializeUser would then skip the game lists)
+			ConditionExpression: `attribute_exists(user_id) AND ${seen ? "open_friend_game = :seen" : "attribute_not_exists(open_friend_game)"}`,
+			ExpressionAttributeValues: { ":game": { S: gameId }, ...(seen ? { ":seen": { S: seen } } : {}) },
+		},
+	};
+}
+
+/* ---------------------------------------------------------------- */
 // Move a game between game lists
 /* ---------------------------------------------------------------- */
 /**
@@ -201,7 +247,7 @@ async function movePlayersGame(gameData, gameId, fromList, toList) {
  * @throws when the lists couldn't be saved (changeUserGames' 500 after LIST_SAVE_TRIES), so the route never answers 200 with stale lists
  */
 async function moveUserGame(userId, gameId, fromList, toList) {
-	if (!hasGameList(userId, gameId)) { return; }
+	if (!hasUserRow(userId, gameId)) { return; } // The AI, a guest & an open seat have no game lists
 
 	let dropped = []; // The ids the saved try cut from closed_games (a try that lost its race sets it again)
 	const response = await changeUserGames(userId, function moveGame(gameLists) {
@@ -242,16 +288,6 @@ async function expireDroppedAiGames(gameIds) {
 			console.log(`Dropped AI game not expired: ${gameId}: ${err.message}`); // It's only kept, as before the cap
 		}
 	}
-}
-
-/**
- * @description Whether a player id has game lists: the AI, guests and an open seat don't
- * @param  {[string]} userId [a player id from a game]
- * @param  {[string]} gameId [the game's id, a guest's player id is their game id ("GUEST_USER" on older games)]
- * @return {[boolean]} hasList
- */
-function hasGameList(userId, gameId) {
-	return !(userId == AI_PLAYER_ID || userId == "GUEST_USER" || userId == OPEN_SEAT || userId == gameId);
 }
 
 /* ---------------------------------------------------------------- */
@@ -519,12 +555,12 @@ async function deleteUser(userId) {
 }
 
 /**
- * @description Deletes a player's puzzle items, attempts and gauntlet cards (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem)
+ * @description Deletes a player's puzzle items, attempts and gauntlet cards (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem), WRITE_GROUP at once (inGroups)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  */
 async function deletePuzzleItems(userId) {
 	for await (const page of pages(dbClient.connection, "query", { TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk" })) {
-		for (const Key of page.Items) { await dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }); }
+		await inGroups(page.Items, (Key) => dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }));
 	}
 }
 
@@ -534,6 +570,7 @@ module.exports = {
 	retrieveRatings,
 	updateUser,
 	changeUserGames,
+	startWithClaims,
 	movePlayersGame,
 	saveLastColor,
 	updateUserSettings,

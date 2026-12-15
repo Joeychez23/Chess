@@ -186,13 +186,10 @@ async function getManagementToken() {
 async function getAuth0User(email) {
 	if (!email) { return null; }
 
-	const userSearchResponse = await managementCall("user search", "GET", `/api/v2/users-by-email?email=${encodeURIComponent(email)}`); // EXACT EMAIL MATCH
-
-	const userResponse = userSearchResponse.body;
-	for (let i = 0; i < userResponse.length; i++) { // SAME EMAIL CAN EXIST ON OTHER CONNECTIONS (GOOGLE ETC), ONLY USE OURS
-		if (userResponse[i].identities?.[0]?.connection == config.auth0Connection) { return userResponse[i]; }
-	}
-	return null;
+	const { body: users } = await managementCall("user search", "GET", `/api/v2/users-by-email?email=${encodeURIComponent(email)}`); // EXACT EMAIL MATCH
+	if (!Array.isArray(users)) { throw new Error("Auth0 user search failed: the answer wasn't a list"); } // A 200 that isn't JSON reads as null
+	// SAME EMAIL CAN EXIST ON OTHER CONNECTIONS (GOOGLE ETC), ONLY USE OURS
+	return users.find((user) => user.identities?.[0]?.connection == config.auth0Connection) || null;
 }
 
 /* ---------------------------------------------------------------- */

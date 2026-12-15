@@ -14,7 +14,6 @@
 // The game's shared state, the board that's drawn & the scratch board
 const { game, chessInst, fillTiles } = require("../state/index.js");
 const { validate, getGame, newGuestAiGame, getWatchGame } = require("../validate/index.js"); // Requests to the chess server (/api/chess)
-const { playAi } = require("../ai/index.js");
 const { giveAiTurn, aiTurnAfter } = require("../ai/turn.js"); // The AI's turn: now, or after a wait
 const { setTiles, countStartPieces } = require("../utils/index.js");
 const { showGameOver, syncDrawOffer } = require("../menu/offers.js");
@@ -35,8 +34,7 @@ import { setLastOpponentMove, updateOpponentStateSlide, checkOpponentMove } from
 /* ---------------------------------------------------------------- */
 /**
  * @description Sets initial data. Gets the game from the server & sets the player's color & the board.
- * Guests get a new AI game first if they don't have one. If it's the AI's turn its move is asked for here & slid in by
- * renderLoop()
+ * Guests get a new AI game first if they don't have one. If it's the AI's turn renderLoop() asks for its move & slides it in
  * @param  {[object]} loaded [the game when a takeback's answer already has it: a read right after the save could return the
  * old board. Left out = gets it from the server]
  * @return {[boolean]} false [the game couldn't be loaded]
@@ -44,13 +42,13 @@ import { setLastOpponentMove, updateOpponentStateSlide, checkOpponentMove } from
 export async function setInitialData(loaded) {
 	clearPremove(); // A new board (reload, restart, rematch, a takeback): never played into it
 	game.premovePromotion = null; // & a premove's picker held for the old board
-	if (!loaded && game.PLAYER_ID === game.GAME_ID && game.PLAYER_ID && game.GAME_ID) { // A guest (a guest's player id is their game id)
-		game.response = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
-		if (!game.response?.game_board) { // No game yet: a new game against the AI
-			game.response = await newGuestAiGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
-		}
+	const isGuest = game.PLAYER_ID && game.PLAYER_ID === game.GAME_ID; // A guest's player id is their game id
+	let read = loaded || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+	if (!loaded && isGuest && !read?.game_board) { // No game yet: a new game against the AI, read again (the new game's answer has no player_color)
+		await newGuestAiGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+		read = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
 	}
-	game.response = loaded || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+	game.response = read;
 	game.playerColor = game.response?.player_color || null;
 	if (!loaded) { game.viewColor = game.playerColor; } // A new game starts from the player's side, a takeback stays flipped
 	game.flipPending = false;
@@ -78,19 +76,10 @@ export async function setInitialData(loaded) {
 		game.opposingMove = chessInst.turn() != game.playerColor; // The board is locked on the opponent's turn
 		if (game.response.ai) {
 			game.ai = true;
-			if (game.opponentColor == chessInst.turn()) { // Play the AI's move
-				try {
-					// The server picks & saves the AI's move (renderLoop asks again, gets the same move & slides it in)
-					game.moveObj = await playAi(game.GAME_URL, game.GAME_ID);
-				} catch (err) { // renderLoop keeps asking, the game still opens
-					console.log(err);
-					showStatus("ai", t("The AI isn't answering. Trying again…"));
-				}
+			if (game.opponentColor == chessInst.turn()) { // renderLoop asks for the AI's move once & slides it in (startAiSlide)
 				game.tiles = setTiles();
 				giveAiTurn();
-				return;
 			}
-
 		}
 	} else {
 		console.log(game.response?.message || "The game didn't load");
@@ -283,7 +272,8 @@ function moveFailed(response) {
 	if (noAnswer(response)) { // Stays until a request works
 		showStatus("server", t("The server isn't answering. The board was reset. Try your move again."));
 	}
-	else { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
+	// A move after the game ended (out of time, #562) says nothing: the result screen that follows explains it
+	else if (response.message !== "Game is over") { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board
 	clearPremove(); // Queued on top of the move that was turned down
 	game.opposingMove = false;

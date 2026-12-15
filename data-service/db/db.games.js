@@ -12,7 +12,7 @@
 const { Chess } = require("chess.js");
 const { startPieces } = require("../utils/validate.js");
 const { newRating, scoreFor, isRated, readRating, PROVISIONAL_GAMES } = require("../utils/rating.js");
-const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, turnColor, readTimeControl, abortAt, ABORT_MS, otherColor } = require("../utils/games.js");
+const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, turnColor, readTimeControl, abortAt, ABORT_MS, otherColor, isGuest } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbInvites = require("./db.invites.js");
 const dbUsers = require("./db.users.js");
@@ -42,8 +42,10 @@ const OFFER_ATTRIBUTES = ["draw_offer_player_id", "draw_offered_w", "draw_offere
  * reset_player: a guest's reset, their player id: the stored game is replaced only while it's still theirs (or it expired),
  * cards: a Chess Cards game, { state (the engine's state as a JSON string, never read here), fen (its board, game_board mirrors it) },
  * starts at cards_version 1,
- * online: a matched online game (always timed), aborted unless white moves by abort_at (ABORT_MS from now) }]
- * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game id already in use" }]
+ * online: a matched online game (always timed), aborted unless white moves by abort_at (ABORT_MS from now),
+ * claims: an open friend game, both players' claims saved with it (db.users.js startWithClaims) }]
+ * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game id already in use" }
+ * | { status: 409, message: "Player in another game", busy: [ids] } (a claim lost)]
  * @throws when a player's game list couldn't be saved, so a game is only reported as created once it's on both lists
  * (the route answers 500, the chess server 503)
  */
@@ -61,8 +63,9 @@ async function initializeGame(existingGameId, playerId1, playerId2, aiLevel, opt
 	}
 	else { params.ConditionExpression = 'attribute_not_exists(game_id)'; } // A new game never replaces one (two creates of one id at once)
 
-	// Lost the race, the other game stays
-	if (await dbClient.conditional("putItem", params) === null) { return { status: 409, message: "Game id already in use" }; }
+	// Lost the race, the other game stays. A match or a rematch saves its claims with it (startWithClaims)
+	const saved = await dbUsers.startWithClaims({ Put: params }, options?.claims, gameId, "Game id already in use");
+	if (saved.status !== 200) { return saved; }
 
 	const listError = await dbUsers.movePlayersGame(params.Item, gameId, null, pending ? "requested_games" : "open_games");
 	if (listError) {
@@ -324,11 +327,10 @@ async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy,
  * @description Whether a game is kept once it's finished, for Finished games on Home.
  * Only a guest's AI game isn't: they have no game list to find it in
  * @param  {[object]} gameData [game item]
- * @return {[boolean]} keep [false for a guest's game, their player id is the game id ("GUEST_USER" on older games)]
+ * @return {[boolean]} keep [false for a guest's game (utils/games.js isGuest)]
  */
 function keepsFinished(gameData) {
-	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
-	return !players.includes(gameData.game_id.S) && !players.includes("GUEST_USER");
+	return ![gameData.white_player_id.S, gameData.black_player_id.S].some((playerId) => isGuest(playerId, gameData.game_id.S));
 }
 
 /**
@@ -442,6 +444,32 @@ async function saveCardsState(gameData, version, state, fen, result) {
  * @return {[object]} response [{ status, game_data, message }]
  */
 async function closeGame(gameData, winner, reason, offeredBy) {
+	const saved = await saveClose(gameData, winner, reason, offeredBy);
+	// A forfeit or a draw on a running clock that lost to a move: the move started a new turn, so read it & close once more
+	if (saved.status == 200 || !runningClock(gameData) || reason == "timeout" || reason == "abort") { return saved; }
+	const latest = await retrieveGame(gameData.game_id.S, true, true);
+	return latest.status === 200 ? saveClose(latest.game_data, winner, reason, offeredBy) : saved;
+}
+
+/**
+ * @description The clock that's counting down in a timed game
+ * @param  {[object]} gameData [game item]
+ * @return {[string]} attribute ["white_ms" or "black_ms" (the side to move's), null when no clock is running]
+ */
+function runningClock(gameData) {
+	return gameData.turn_started_at && gameData.white_ms ? `${turnColor(gameData) == "w" ? "white" : "black"}_ms` : null;
+}
+
+/**
+ * @description One try at closeGame's write, then finishClosedGame. It only saves on the game that was read:
+ * a close that already saved, or a move saved since the read, turns it down
+ * @param  {[object]} gameData [as closeGame]
+ * @param  {[string]} winner [as closeGame]
+ * @param  {[string]} reason [as closeGame]
+ * @param  {[string]} offeredBy [as closeGame]
+ * @return {[object]} response [{ status, game_data, message }]
+ */
+async function saveClose(gameData, winner, reason, offeredBy) {
 	const gameId = gameData.game_id.S;
 	const keepForever = keepsFinished(gameData);
 	const params = {
@@ -459,12 +487,8 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 		}
 	}
 
-	if (offeredBy) {
-		params.ConditionExpression = `draw_offer_player_id = :offered_by AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":offered_by"] = { S: offeredBy };
-	}
 	// A running clock: the side to move's time stops where it is (0 on time), so a reload & the watch page show the play page's final times
-	const flaggedMs = gameData.turn_started_at && gameData.white_ms ? `${turnColor(gameData) == "w" ? "white" : "black"}_ms` : null;
+	const flaggedMs = runningClock(gameData);
 	const leftMs = reason == "timeout" ? 0 : Math.max(0, Number(gameData[flaggedMs]?.N) - Math.max(0, Date.now() - Number(gameData.turn_started_at?.N)));
 	const set = ["#state = :closed", "#winner = :winner", "#reason = :reason", "ended_at = :ended_at"];
 	if (flaggedMs) {
@@ -474,18 +498,16 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 	// No expireAt means TTL never deletes it
 	const remove = [...OFFER_ATTRIBUTES, "live", "live_at", "#due", "warn_at", "turn_started_at", "abort_at", ...(keepForever ? ["expireAt"] : [])];
 	params.UpdateExpression = `SET ${set.join(", ")} REMOVE ${remove.join(", ")}`;
-	if (flaggedMs && reason == "timeout") { // A timed game: a move saved since the read started a new turn. The side to move's clock ran out
-		params.ConditionExpression = `turn_started_at = :started AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":started"] = gameData.turn_started_at;
-	}
-	else if (reason == "timeout") { // A move saved since the read pushed the deadline back
-		params.ConditionExpression = `move_deadline = :deadline AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":deadline"] = gameData.move_deadline;
-	}
-	if (reason == "abort") { // A move saved since the read moved abort_at on or removed it
-		params.ConditionExpression = `abort_at = :abort_at AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":abort_at"] = gameData.abort_at;
-	}
+	// The close only saves on the game that was read: a move saved since the read changes each of these
+	const onlyIf = (attribute, value) => {
+		params.ConditionExpression = `${attribute} = :${attribute} AND (${params.ConditionExpression})`;
+		params.ExpressionAttributeValues[`:${attribute}`] = value;
+	};
+	if (offeredBy) { onlyIf("draw_offer_player_id", { S: offeredBy }); } // The move ended the offer
+	if (reason == "abort") { onlyIf("abort_at", gameData.abort_at); } // The move moved abort_at on or removed it
+	// A timed game: the move started a new turn. On time the old side to move's clock ran out; a forfeit or a draw would charge the wrong side (closeGame tries again)
+	else if (flaggedMs) { onlyIf("turn_started_at", gameData.turn_started_at); }
+	else if (reason == "timeout") { onlyIf("move_deadline", gameData.move_deadline); } // The move pushed the deadline back
 
 	const saved = await dbClient.updateOrConflict(params, `Game is already over: ${gameId}`);
 	if (saved.status != 200) { return saved; }

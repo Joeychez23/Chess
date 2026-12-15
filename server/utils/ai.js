@@ -325,7 +325,7 @@ function analyzePosition(fen) {
 		analyses.delete(fen);
 	} else {
 		answer = askAnalysis(fen);
-		answer.catch(() => analyses.delete(fen));
+		answer.catch(() => { if (analyses.get(fen) === answer) { analyses.delete(fen); } }); // Not a newer answer for the same board
 		if (analyses.size >= MAX_ANALYSES) {
 			analyses.delete(analyses.keys().next().value);
 		}

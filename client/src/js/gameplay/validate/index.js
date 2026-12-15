@@ -615,13 +615,14 @@ export async function getLeaderboard(userUrl) {
  * @param  {[string]} userUrl [user api, "/api/user"]
  * @param  {[string]} action ["request", "accept", "decline", "cancel" or "remove"]
  * @param  {[string]} username [their username]
+ * @param  {[string]} ref [unblock only: a blocked player without a username, from GET /api/user/friends blocked]
  * @return {[object]} response [{ status, message }, status 400, 404 or 409 says why it can't, 429 when a limit is hit]
  */
-export async function friendAction(userUrl, action, username) {
+export async function friendAction(userUrl, action, username, ref) {
 	const options = {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ username })
+		body: JSON.stringify({ username, ref })
 	};
 	return request(`${userUrl}/friends/${action}`, options);
 }
