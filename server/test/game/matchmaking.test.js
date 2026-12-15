@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { createQueue, ratingWindow, REPEAT_WAIT_MS } = require("../../utils/matchmaking.js");
+const { createQueue, ratingWindow, REPEAT_WAIT_MS, MEMORY_MS } = require("../../utils/matchmaking.js");
 
 const BLITZ = { initial: 180, increment: 2 };
 const RAPID = { initial: 600, increment: 0 };
@@ -128,6 +128,20 @@ test("an unpairable pair is never returned", () => {
 	clock.t = 600000;
 	assert.deepEqual(queue.pairs(), []);
 	assert.equal(queue.size(), 2);
+});
+
+test("a last opponent and an unpairable pair are forgotten an hour later, on a tick", () => {
+	const { clock, queue, seek, ids } = setup();
+	queue.played("a", "b");
+	queue.unpairable("c", "d");
+	clock.t = MEMORY_MS - 1;
+	queue.pairs();
+	assert.equal(queue.remembered(), 3);
+	clock.t = MEMORY_MS;
+	seek("c", 1500);
+	seek("d", 1500);
+	assert.deepEqual(ids(queue.pairs()), [["c", "d"]]); // A LIFTED BLOCK PAIRS AGAIN
+	assert.equal(queue.remembered(), 0);
 });
 
 test("pairs() removes what it returns; a re-add keeps its since", () => {
