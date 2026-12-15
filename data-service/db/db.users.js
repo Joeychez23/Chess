@@ -170,7 +170,7 @@ async function changeUserGames(userId, change) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Saves a friend game's start (a match, an accept, a join or a rematch) & each player's claim on it in one transaction.
- * A claim sets the row's open_friend_game to this game, only while it still holds the value read before the busy check
+ * A claim sets the row's open_friend_game to this game, only while it still holds the value the busy check read
  * (gameShared.friendGameCheck), so two starts that both passed the check can't both save. No claims: the start alone, as before
  * @param  {[object]} start [{ Put: params } or { Update: params }, a conditional write to chess_db]
  * @param  {[array]} claims [[{ playerId, seen (open_friend_game as read, null when the row had none) }], left out = no claims]
@@ -180,12 +180,33 @@ async function changeUserGames(userId, change) {
  * @throws any other error, or a cancelled transaction no condition explains
  */
 async function startWithClaims(start, claims, gameId, conflictMessage) {
-	const [type, params] = Object.entries(start)[0];
+	const conflict = { status: 409, message: conflictMessage };
 	if (!claims?.length) {
-		const saved = await dbClient.conditional(type === "Put" ? "putItem" : "updateItem", params);
-		return saved === null ? { status: 409, message: conflictMessage } : { status: 200 };
+		const saved = await dbClient.conditional(start.Put ? "putItem" : "updateItem", start.Put || start.Update);
+		return saved === null ? conflict : { status: 200 };
 	}
-	const claimItems = claims.map(({ playerId, seen }) => ({
+	try {
+		await dbClient.connection.transactWriteItems({ TransactItems: [start, ...claims.map((claim) => claimGameItem(claim, gameId))] }); // All or none
+		return { status: 200 };
+	} catch (err) {
+		if (err.name !== "TransactionCanceledException") { throw err; }
+		// A failed condition, or another transaction on the item right now: both are a lost race
+		const lost = (err.CancellationReasons || []).map((reason) => ["ConditionalCheckFailed", "TransactionConflict"].includes(reason.Code));
+		if (lost[0]) { return conflict; } // Checked first: a rematch the other press saved also moved the claims
+		const busy = claims.filter((claim, i) => lost[i + 1]).map((claim) => claim.playerId);
+		if (!busy.length) { throw err; }
+		return { status: 409, message: "Player in another game", busy };
+	}
+}
+
+/**
+ * @description The transaction item for one player's claim: their row's open_friend_game becomes this game, only while it's still as read
+ * @param  {[object]} claim [{ playerId, seen }]
+ * @param  {[string]} gameId [the game starting]
+ * @return {[object]} item [a transaction Update]
+ */
+function claimGameItem({ playerId, seen }, gameId) {
+	return {
 		Update: {
 			TableName: dbClient.USER_TABLE,
 			Key: { user_id: { S: playerId } },
@@ -194,19 +215,7 @@ async function startWithClaims(start, claims, gameId, conflictMessage) {
 			ConditionExpression: `attribute_exists(user_id) AND ${seen ? "open_friend_game = :seen" : "attribute_not_exists(open_friend_game)"}`,
 			ExpressionAttributeValues: { ":game": { S: gameId }, ...(seen ? { ":seen": { S: seen } } : {}) },
 		},
-	}));
-	try {
-		await dbClient.connection.transactWriteItems({ TransactItems: [start, ...claimItems] }); // All or none
-		return { status: 200 };
-	} catch (err) {
-		if (err.name !== "TransactionCanceledException") { throw err; }
-		// A failed condition, or another transaction on the item right now: both are a lost race
-		const lost = (err.CancellationReasons || []).map((reason) => ["ConditionalCheckFailed", "TransactionConflict"].includes(reason.Code));
-		if (lost[0]) { return { status: 409, message: conflictMessage }; } // Checked first: a rematch the other press saved also moved the claims
-		const busy = claims.filter((claim, i) => lost[i + 1]).map((claim) => claim.playerId);
-		if (!busy.length) { throw err; }
-		return { status: 409, message: "Player in another game", busy };
-	}
+	};
 }
 
 /* ---------------------------------------------------------------- */

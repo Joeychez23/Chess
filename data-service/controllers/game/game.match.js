@@ -51,8 +51,9 @@ async function matchGame(req, res) {
 		names: { w: names[0], b: names[1] },
 		start_params: params,
 		online: true,
-		claims: checks.map((check) => check.claim), // A start that saved since the check: 409 { busy } (created)
+		claims: checks.map((check) => check.claim),
 	});
+	if (response.busy) { return refuse(req, res, 409, response.message, { busy: response.busy }); } // A friend game that started since the check
 	if (response.status == 200) { await gameShared.saveFriendColors(response.game_data); }
 	return gameShared.created(req, res, response);
 }

@@ -23,6 +23,7 @@ const NAME_LENGTH = 50;
 // A block either way (#111): the blocked player is never told, so these say nothing about why
 const BLOCKED_INVITE = "You can't invite this player";
 const BLOCKED_GAME = "This game isn't open to you";
+const THEIR_GAME = "They're in another game now"; // The chess server declines the invite on this message (chess.invites.js)
 
 /* ---------------------------------------------------------------- */
 // Invite (POST)
@@ -219,15 +220,14 @@ async function acceptGame(req, res) {
  */
 async function startFriendGame(req, res, gameData, playerId, replaceCurrent, start, lost) {
 	// One friend game at a time
-	const mine = await gameShared.friendGameCheck(playerId);
-	const current = mine.current;
+	const { current, claim } = await gameShared.friendGameCheck(playerId);
 	if (current && replaceCurrent !== true) { return friendGameOpen(res, current); }
 	const theirs = await gameShared.friendGameCheck(inviterId(gameData));
-	if (theirs.current) { return refuse(req, res, 409, "They're in another game now"); }
+	if (theirs.current) { return refuse(req, res, 409, THEIR_GAME); }
 
-	const started = await start([mine.claim, theirs.claim]);
+	const started = await start([claim, theirs.claim]);
 	if (started.busy) { // Another friend game started since the checks
-		if (!started.busy.includes(playerId)) { return refuse(req, res, 409, "They're in another game now"); }
+		if (!started.busy.includes(playerId)) { return refuse(req, res, 409, THEIR_GAME); }
 		const now = (await gameShared.friendGameCheck(playerId)).current;
 		return now ? friendGameOpen(res, now) : refuse(req, res, 409, started.message);
 	}

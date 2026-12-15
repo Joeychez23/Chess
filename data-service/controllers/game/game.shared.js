@@ -26,7 +26,7 @@ const CARDS_STATE_BYTES = 300000;
  * @param  {[object]} response [initializeGame's { status, game_data, message }]
  */
 function created(req, res, response) {
-	if (response.status === 409) { return refuse(req, res, 409, response.message, response.busy ? { busy: response.busy } : {}); } // busy: A CLAIM LOST (startWithClaims)
+	if (response.status == 409) { return refuse(req, res, 409, response.message); }
 	return res.json(response);
 }
 
@@ -83,32 +83,41 @@ async function saveFriendColors(gameData) {
  * @return {[object]} gameData [the game item, null when there's none open]
  */
 async function currentGame(playerId, ai) {
-	const user = await retrieveUser(playerId, true);
-	// No games yet
-	if (!user.user_data) { return null; }
-	const userData = await pruneOpenGames(user.user_data);
-	const gameId = ai ? userData.ai_game_id : userData.friend_game_id;
-	if (!gameId) { return null; }
-	const response = await retrieveGame(gameId, true);
-	if (!response.game_data || !gameOpen(response.game_data)) { return null; }
-	return response.game_data;
+	const userData = (await retrieveUser(playerId, true)).user_data;
+	return userData ? listedGame(userData, ai) : null; // No row: no games yet
+}
+
+/**
+ * @description currentGame from a row that's already read
+ * @param  {[object]} userData [user_db item, its open games are pruned here]
+ * @param  {[boolean]} ai [true = the AI game, false = the friend game]
+ * @return {[object]} gameData [the game item, null when there's none open]
+ */
+async function listedGame(userData, ai) {
+	const pruned = await pruneOpenGames(userData);
+	return readOpenGame(ai ? pruned.ai_game_id : pruned.friend_game_id);
+}
+
+/**
+ * @param  {[string]} gameId [a game id, or none]
+ * @return {[object]} gameData [the game item while it's open, null otherwise]
+ */
+async function readOpenGame(gameId) {
+	const gameData = gameId && (await retrieveGame(gameId, true)).game_data;
+	return gameData && gameOpen(gameData) ? gameData : null;
 }
 
 /**
  * @description currentGame's friend game check before a friend game starts, plus the claim the start saves with it (db.users.js startWithClaims).
- * open_friend_game is read first, so a start that saves after this read fails this claim instead of slipping past the check. A game it
- * names that's open counts even before it's on the game lists. A missing row is made, the claim needs one
+ * open_friend_game comes from the same read as the game lists, so a start that saves after it fails this claim instead of slipping past
+ * the check. A game it names that's open counts even before it's on the game lists. A missing row is made, the claim needs one
  * @param  {[string]} playerId [auth0 user id without "auth0|"]
  * @return {[object]} check [{ current (their open friend game, null when there's none), claim: { playerId, seen } }]
  */
 async function friendGameCheck(playerId) {
-	const user = (await retrieveUser(playerId, true)).user_data || (await initializeUser(playerId)).user_data;
-	const seen = user.open_friend_game?.S || null;
-	let current = await currentGame(playerId, false);
-	if (!current && seen) {
-		const claimed = (await retrieveGame(seen, true)).game_data;
-		if (claimed && gameOpen(claimed)) { current = claimed; }
-	}
+	const userData = (await retrieveUser(playerId, true)).user_data || (await initializeUser(playerId)).user_data;
+	const seen = userData.open_friend_game?.S || null; // Read before the prune, which can read the row again
+	const current = (await listedGame(userData, false)) || (await readOpenGame(seen));
 	return { current, claim: { playerId, seen } };
 }
 

@@ -28,6 +28,7 @@ const BLITZ = { initial: 180, increment: 2 };
 const seek = (tab, timeControl) => new Promise((resolve) => tab.emit("seek", timeControl, resolve));
 const within = (promise, ms) => raceTimeout(promise, ms, () => "nothing");
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const disarm = (gameId) => { clearTimeout(timers.get(gameId)?.timer); timers.delete(gameId); }; // A MATCH'S ABORT TIMER, SO IT DOESN'T FIRE AFTER THE TEST
 
 /**
  * @description Runs fn with writes that time out after 300 ms, so a stalled match is unanswered quickly
@@ -185,8 +186,7 @@ test("a seek shares the join limit: past its burst of 5 it answers 429", async (
 test("a match arms the game's abort timer and redraws both players' Homes", async () => {
 	const { gameId, whiteTab, blackTab } = await matchedPair("nia", "omar");
 	assert.ok(timers.has(gameId), "the abort timer is armed");
-	clearTimeout(timers.get(gameId).timer);
-	timers.delete(gameId);
+	disarm(gameId);
 	for (const tab of [whiteTab, blackTab]) { assert.deepEqual(await within(tab.heard("games"), 1000), { game_id: gameId }); }
 });
 
@@ -220,6 +220,5 @@ test("a match whose player's socket drops just before its answer still makes the
 	assert.equal(peek("chess_db", gameId).state.S, "OPEN");
 	assert.ok(JSON.parse(peek("user_db", rita.id).open_games.S).includes(gameId), "it's rita's open game too");
 	assert.equal(ritaTab.events.some((seen) => seen.event === "matched"), false);
-	clearTimeout(timers.get(gameId)?.timer);
-	timers.delete(gameId);
+	disarm(gameId);
 });
