@@ -2,7 +2,9 @@
  *  seekSocket.test.js  --  chess server tests
  *	Play Online Over The Socket (server/socket.js, #86)
  *  Two signed in players who seek the same clock are matched into one online game, a seek dies with its socket, a match
- *  with no answer is read back, and a player who let a matched game abort waits before the next seek
+ *  with no answer is read back, and a player who let a matched game abort waits before the next seek.
+ *  A seek shares the join limit, a match arms the abort timer & redraws both Homes, a seek's read tells both players of a game it
+ *  closed on time, and a match whose player dropped just before its answer still stands (issue 579)
  *
  */
 
@@ -10,11 +12,12 @@ require("../helpers/env.js");
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, listen, peek, poke, dataServiceWillStall, dataServiceWillAnswer } = testServer;
+const { call, player, listen, peek, poke, dataServiceWillStall, dataServiceWillAnswer, dataServiceWillHandle } = testServer;
 const { sleep, raceTimeout } = require("../helpers/testKit.js");
 const { move, load } = require("../helpers/games.js");
 const { timeouts } = require("../../dataClient.js");
 const socket = require("../../socket.js");
+const { timers } = require("../../utils/clockTimers.js");
 
 let server;
 before(async () => { server = await testServer.start(); });
@@ -171,4 +174,52 @@ test("a matched game past both first moves clears the wait", async () => {
 	assert.equal((await call("POST", `/api/chess/game/${gameId}/forfeit`, { as: white })).http, 200);
 	assert.deepEqual(await seek(whiteTab, BLITZ), { status: 200 });
 	await new Promise((resolve) => whiteTab.emit("cancel-seek", resolve));
+});
+
+test("a seek shares the join limit: past its burst of 5 it answers 429", async () => {
+	const tab = await listen(player("mia"));
+	for (let i = 0; i < 5; i++) { await tab.join("no-such-game"); }
+	assert.deepEqual(await seek(tab, BLITZ), { status: 429 });
+});
+
+test("a match arms the game's abort timer and redraws both players' Homes", async () => {
+	const { gameId, whiteTab, blackTab } = await matchedPair("nia", "omar");
+	assert.ok(timers.has(gameId), "the abort timer is armed");
+	clearTimeout(timers.get(gameId).timer);
+	timers.delete(gameId);
+	for (const tab of [whiteTab, blackTab]) { assert.deepEqual(await within(tab.heard("games"), 1000), { game_id: gameId }); }
+});
+
+test("a seek whose read closes a game on time tells both of its players", async () => {
+	const rosaTab = await listen(player("rosa"));
+	const tomTab = await listen(player("tom"));
+	const late = { game_id: "late", state: "CLOSED", winner: "w", reason: "timeout", game_board: START_FEN, white_player_id: "tom", black_player_id: "rosa" };
+	dataServiceWillHandle(/^\/users\/me/, async (url, options, pass) => { // THE SEEK'S READ OF ROSA'S GAMES CLOSED ONE ON TIME
+		const answer = await (await pass()).json();
+		answer.user_data.timed_out_games = [late];
+		return Response.json(answer);
+	});
+	assert.deepEqual(await seek(rosaTab, BLITZ), { status: 200 });
+	for (const tab of [rosaTab, tomTab]) { assert.deepEqual(await within(tab.heard("games"), 1000), { game_id: "late" }); }
+	await new Promise((resolve) => rosaTab.emit("cancel-seek", resolve));
+});
+
+test("a match whose player's socket drops just before its answer still makes the game", async () => {
+	const rita = player("rita");
+	const ritaTab = await listen(rita);
+	const samTab = await listen(player("sam"));
+	dataServiceWillHandle(/^\/games\/match$/, async (url, options, pass) => {
+		const answer = await pass(); // THE GAME IS SAVED
+		ritaTab.disconnect();
+		await sleep(100); // THE SERVER SEES THE DISCONNECT BEFORE THE ANSWER
+		return answer;
+	});
+	await seek(ritaTab, BLITZ);
+	await seek(samTab, BLITZ);
+	const { game_id: gameId } = await within(samTab.heard("matched"), 3000);
+	assert.equal(peek("chess_db", gameId).state.S, "OPEN");
+	assert.ok(JSON.parse(peek("user_db", rita.id).open_games.S).includes(gameId), "it's rita's open game too");
+	assert.equal(ritaTab.events.some((seen) => seen.event === "matched"), false);
+	clearTimeout(timers.get(gameId)?.timer);
+	timers.delete(gameId);
 });
