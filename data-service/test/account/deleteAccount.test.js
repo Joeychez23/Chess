@@ -7,7 +7,7 @@
  */
 
 require("../helpers/env.js");
-const { test, describe } = require("node:test");
+const { test, describe, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const service = require("../helpers/service.js");
@@ -208,6 +208,29 @@ test("a blocked list save that loses every race is a 500 and keeps the row, so t
 
 	assert.equal((await deleteMe()).status, 200);
 	assert.deepEqual(JSON.parse(peek("user_db", "bob").friend_lists.S).blocked, []);
+});
+
+test("many AI games & puzzle attempts are all deleted, a few at a time", async () => {
+	await signIn();
+	for (let i = 0; i < 25; i++) {
+		await putGame(`ai${i}`, "alice", "CHESS_AI", { ai_level: { N: "3" } });
+		await client.putItem({ TableName: "puzzle_db", Item: { pk: { S: "u#alice" }, sk: { S: `a#${i}` } } });
+	}
+	const original = DynamoDB.prototype.deleteItem;
+	let running = 0, most = 0;
+	const deletes = mock.method(DynamoDB.prototype, "deleteItem", async function (...args) {
+		most = Math.max(most, ++running);
+		await new Promise((resolve) => setImmediate(resolve));
+		try { return await original.apply(this, args); } finally { running--; }
+	});
+	const answer = await deleteMe();
+	deletes.mock.restore();
+	assert.equal(answer.status, 200);
+	for (let i = 0; i < 25; i++) {
+		assert.equal(peek("chess_db", `ai${i}`), undefined);
+		assert.equal(peek("puzzle_db", `u#alice/a#${i}`), undefined);
+	}
+	assert.equal(most, 10); // WRITE_GROUP at once, not one after another & not all 25
 });
 
 describe("eraseGamesOf", () => {

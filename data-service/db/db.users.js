@@ -12,7 +12,7 @@
 const { readRating } = require("../utils/rating.js");
 const { usernameKey, searchFields } = require("../utils/username.js");
 const { OPEN_SEAT, AI_PLAYER_ID } = require("../utils/games.js");
-const { pages } = require("../utils/dynamo.js");
+const { pages, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
@@ -512,12 +512,12 @@ async function deleteUser(userId) {
 }
 
 /**
- * @description Deletes a player's puzzle items, attempts and gauntlet cards (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem)
+ * @description Deletes a player's puzzle items, attempts and gauntlet cards (pk u#<user_id> on puzzle_db), a page at a time, one DeleteItem each (the service may not BatchWriteItem), WRITE_GROUP at once (inGroups)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  */
 async function deletePuzzleItems(userId) {
 	for await (const page of pages(dbClient.connection, "query", { TableName: dbClient.PUZZLE_TABLE, KeyConditionExpression: "pk = :pk", ExpressionAttributeValues: { ":pk": { S: `u#${userId}` } }, ProjectionExpression: "pk, sk" })) {
-		for (const Key of page.Items) { await dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }); }
+		await inGroups(page.Items, (Key) => dbClient.connection.deleteItem({ TableName: dbClient.PUZZLE_TABLE, Key }));
 	}
 }
 

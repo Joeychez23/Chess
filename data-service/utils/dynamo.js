@@ -6,6 +6,7 @@
  */
 
 const BATCH_GET_KEYS = 100; // The most keys one DynamoDB batch get takes
+const WRITE_GROUP = 10; // Writes sent at once by inGroups: a long delete finishes in a tenth of the time without a burst on the table
 
 /**
  * @description Reads items by key, BATCH_GET_KEYS per batch get, one batch after another. Keys DynamoDB didn't read (UnprocessedKeys, when it's
@@ -59,4 +60,16 @@ async function* scanItems(connection, params) {
 	for await (const page of pages(connection, "scan", params)) { yield* page.Items || []; }
 }
 
-module.exports = { BATCH_GET_KEYS, batchGetAll, pages, scanItems };
+/**
+ * @description Runs run on every item, WRITE_GROUP at once, one group after another
+ * @param  {[array]} items [what to run it on]
+ * @param  {[function]} run [async (item) => ...]
+ * @throws the first error of a group, after the items before that group are done
+ */
+async function inGroups(items, run) {
+	for (let start = 0; start < items.length; start += WRITE_GROUP) {
+		await Promise.all(items.slice(start, start + WRITE_GROUP).map(run));
+	}
+}
+
+module.exports = { BATCH_GET_KEYS, WRITE_GROUP, batchGetAll, inGroups, pages, scanItems };
