@@ -2,6 +2,7 @@
  *  lostMoveAnswer.test.js  --  chess frontend tests
  *	A move the server saved but whose answer was lost (#640): the page catches up on the saved game instead of freezing on the old board.
  *	A friend's landed move whose read fails goes back to the old board with its old facing (issue 670)
+ *	A move refused because the game ended on time skips the not-accepted line (issue 562)
  *
  */
 
@@ -122,4 +123,9 @@ test("a failed move asks for the saved game after going back to the old board, w
 	assert.notEqual(check, -1, "it checks the server");
 	assert.ok(check > reset, "after the old board is back");
 	assert.doesNotMatch(failed, /if \(noAnswer\(response\)\) \{ checkOpponentMove/, "a refusal checks too: the board may be behind the server's");
+});
+
+test("a move refused because the game is over (out of time) skips the not-accepted line", () => {
+	const failed = functionSource(readSrc("js/gameplay/moves/index.js"), "moveFailed");
+	assert.match(failed, /else if \(response\.message !== "Game is over"\) \{ showStatus\("move", t\("That move wasn't accepted/);
 });
