@@ -19,7 +19,8 @@ const { clearRemoteSelection } = require("../input/keys.js"); // NOT VIA input/i
 const { refreshData, moveInFlight } = require("../moves/board.js"); // RESETS THE BOARD, A MOVE BEING SLID OR SAVED
 const { revertUnfinishedMove } = require("../moves/index.js"); // TAKES BACK A MOVE THAT ISN'T FINISHED
 const { checkOpponentMove } = require("../moves/opponent.js"); // A FRIEND'S MOVE FROM THE SOCKET
-const { showStatus, retrying, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, clearStatus, MESSAGE_TIME } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { connectionHandlers } = require("./connection.js"); // THE SOCKET DROPPED OR CAME BACK: ITS MESSAGE & THE READS WHILE IT'S DOWN
 const { showHint } = require("../analysis/index.js"); // THE HINT, WHAT A GAME FROM THE SERVER MEANS FOR THE HINT & THE EVALUATION BAR
 const { createNav, placeBefore } = require("../../pages/utils/nav.js"); // OPENS & CLOSES THE MENU, LIKE THE OTHER PAGES
 const { setUnavailable, setFill, stopFill } = require("../../pages/utils/menuItem.js"); // THE MENU ITEMS' STATES, LIKE THE OTHER PAGES
@@ -51,8 +52,6 @@ const SOUND_KEY = "SOUND"; // localStorage: "off" WHEN THE PLAYER TURNED SOUND O
 const AUTO_LEAN_KEY = "AUTO_LEAN"; // localStorage: "on" WHEN THE PLAYER TURNED AUTO LEAN ON, OFF OTHERWISE
 const DEADLINE_TICK = 30 * 1000; // HOW OFTEN THE TIME LEFT IS REDRAWN (ms)
 const moveDeadlineText = document.getElementById("moveDeadline");
-const OFFLINE_POLL = 5000; // HOW OFTEN THE GAME IS READ WHILE THE SOCKET IS DOWN (ms)
-let offlinePoll = null; // THE TIMER FOR THAT
 let deadlineTimer = null; // REDRAWS THE TIME LEFT WHILE A GAME WITH A TIME LIMIT IS GOING
 let pgnLoading = false; // A SECOND PRESS WHILE THE PGN LOADS WOULD SAVE TWO FILES
 let copiedTimer = null; // PUTS "Copy Watch Link" BACK AFTER "Copied"
@@ -66,9 +65,7 @@ export const socketHandlers = { // SOCKET EVENT -> HANDLER
 	rematch: loadRematch,
 	opponentLeft: showOpponentLeft,
 	opponentBack: function () { clearStatus("rematch"); },
-	connectionLost: function () { setOffline(true); showStatus("connection", t("Connection lost. Reconnecting…")); },
-	reconnected: function () { setOffline(false); showStatus("connection", t("Reconnected"), 3000); },
-	connectionFailed: function () { setOffline(true); showStatus("connection", t("Connection lost. Reload the page to reconnect.")); },
+	...connectionHandlers(function () { if (!moveInFlight()) { checkOpponentMove(); } }), // NOT MID MOVE OR SLIDE: THE PLAYER'S OWN MOVE WOULD READ AS THEIRS
 	watchers: showWatchers,
 };
 
@@ -82,20 +79,6 @@ export const socketHandlers = { // SOCKET EVENT -> HANDLER
 function showWatchers(count) {
 	watcherDisplay.textContent = watcherText(count);
 	watcherDisplay.hidden = !watcherDisplay.textContent;
-}
-
-/* ---------------------------------------------------------------- */
-// Connection
-/* ---------------------------------------------------------------- */
-/**
- * @description Marks the friend game's socket as up or down, the next frame sends it to the 3D monitor (renderer/index.js)
- * @param  {[boolean]} lost [true while it's trying to reconnect, or won't without a reload]
- */
-function setOffline(lost) {
-	game.offline = lost;
-	game.refresh = true;
-	clearInterval(offlinePoll); // WITH THE SOCKET DOWN NOTHING SAYS THE OPPONENT MOVED, FORFEITED OR RAN OUT OF TIME: THE GAME IS READ INSTEAD
-	offlinePoll = lost && !game.watching ? setInterval(() => { if (!game.gameOver && !moveInFlight() && !retrying("server")) { checkOpponentMove(); } }, OFFLINE_POLL) : null; // NOT MID MOVE OR SLIDE: THE PLAYER'S OWN MOVE WOULD READ AS THEIRS. NOT WHILE A FAILED READ WAITS FOR ITS OWN NEXT TRY
 }
 
 /* ---------------------------------------------------------------- */

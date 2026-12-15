@@ -11,10 +11,11 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveWatchGame, retrieveLiveGames } = require("../../dataClient.js");
-const { playerName } = require("../../utils/plainItems.js");
+const { playerName, playerRating } = require("../../utils/plainItems.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
+const { armClock } = require("../../utils/clockTimers.js");
 
 /* ---------------------------------------------------------------- */
 // Watch Game (GET)
@@ -27,13 +28,14 @@ const { refusal } = require("../answers.js");
 async function getWatchGame(req, res) {
 	const response = await retrieveWatchGame(req.params.gameId);
 	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
+	armClock(response.game_data); // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), LIKE A PLAYER'S READ & THE SPECTATOR'S SOCKET JOIN
 	return res.json(spectatorGame(response));
 }
 
 /**
- * @description The whole game from white's side with both names, nothing that's only a player's (offers, requests, takebacks left)
- * @param  {[object]} response [{ status, game_data, message }]
- * @return {[object]} body [playerGame's, plus white_name, black_name, watching: true]
+ * @description The whole game from white's side with both names. A standing draw offer or takeback request by color, nothing else that's only a player's (takebacks left)
+ * @param  {[object]} response [{ status, game_data, ratings ({ player id: { rating, rated_games } }), message }]
+ * @return {[object]} body [playerGame's, plus white_name, black_name, white_rating & black_rating ({ rating, provisional, rated_games }), watching: true]
  */
 function spectatorGame(response) {
 	const gameData = response.game_data;
@@ -41,10 +43,10 @@ function spectatorGame(response) {
 		...chessShapers.playerGame(response, gameData.white_player_id),
 		white_name: playerName(gameData, "w"),
 		black_name: playerName(gameData, "b"),
+		white_rating: playerRating(response.ratings, gameData.white_player_id), // BY COLOR, NEVER THE ID
+		black_rating: playerRating(response.ratings, gameData.black_player_id),
 		watching: true,
-		draw_offer: null,
-		takeback_request: null,
-		takebacks_left: null,
+		takebacks_left: null, // draw_offer & takeback_request STAY: COLORS, NO IDS (#520)
 		chat: false, // SPECTATORS NEVER SEE CHAT
 	};
 }
@@ -66,4 +68,4 @@ async function getLiveGames(req, res) {
 }
 
 
-module.exports = { getWatchGame, spectatorGame, getLiveGames };
+module.exports = { getWatchGame, getLiveGames };

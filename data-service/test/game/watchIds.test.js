@@ -103,3 +103,22 @@ test("a game the viewer is playing in has no watch id", async () => {
 	assert.equal((await db.retrieveProfile("alice", "Alice", "carol")).watch_game_id, null);
 	assert.equal((await db.retrieveProfile("alice", "Alice", "dave")).watch_game_id, "game1");
 });
+
+test("a player with an AI game and a friend game open has the friend game's id", async () => {
+	players();
+	await friendGameData("game1", "alice", "bob");
+	await db.initializeGame("ai1", "alice", "CHESS_AI", 3, { start_params: { color: "w" } }); // NEWER, SO LAST IN open_games
+	assert.deepEqual(JSON.parse(peek("user_db", "alice").open_games.S), ["game1", "ai1"]);
+	assert.deepEqual(await db.watchGameIds([peek("user_db", "alice")]), { alice: "game1" });
+	assert.equal((await friendOf("carol", "alice")).watch_game_id, "game1");
+});
+
+test("a player whose only game is an invite nobody answered has null", async () => {
+	players();
+	await friendGame("invite1", "alice", "bob", { pending: true });
+	assert.equal((await friendOf("carol", "alice")).watch_game_id, null);
+	assert.equal((await db.retrieveProfile("alice", "Alice")).watch_game_id, null);
+	// EVEN LISTED AS OPEN, A PENDING GAME IS NEVER THE ONE TO WATCH
+	poke("user_db", "alice", { open_games: { S: JSON.stringify(["invite1"]) } });
+	assert.deepEqual(await db.watchGameIds([peek("user_db", "alice")]), { alice: null });
+});

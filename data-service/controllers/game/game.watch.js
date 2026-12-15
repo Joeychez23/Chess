@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveGame, retrieveLiveGames } = require("../../db/index.js");
+const { retrieveGame, retrieveLiveGames, retrieveRatings } = require("../../db/index.js");
 const { watchable } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
 const { closedOnRead } = require("./game.shared.js");
@@ -20,9 +20,10 @@ const { closedOnRead } = require("./game.shared.js");
 /* ---------------------------------------------------------------- */
 /**
  * @description A game for any signed in player, only when it can be watched. Every game that can't answers one refusal, whatever the reason.
- * Always a consistent read: a spectator reads right after a room event & must see the save that sent it
+ * Always a consistent read: a spectator reads right after a room event & must see the save that sent it. Both players' ratings come with it,
+ * for the names by the clocks (#582)
  * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} response [retrieveGame's { status, game_data, message, timed_out? }, "Game data not found" is { status: 404, message } |
+ * @return {[object]} response [retrieveGame's { status, game_data, message, timed_out? } plus ratings ({ player id: { rating, rated_games } }), "Game data not found" is { status: 404, message } |
  * { status: 403, message: "This game can't be watched", timed_out?, closed_game? }]
  */
 async function watchGame(req, res) {
@@ -32,7 +33,8 @@ async function watchGame(req, res) {
 	// A read that closed the game on time: the chess server tells both players, even when this spectator is refused
 	const closed = closedOnRead(response) || {};
 	if (!watchable(response.game_data)) { return refuse(req, res, 403, "This game can't be watched", closed); }
-	return res.json(response);
+	const players = [response.game_data.white_player_id.S, response.game_data.black_player_id.S];
+	return res.json({ ...response, ratings: await retrieveRatings(players) });
 }
 
 /* ---------------------------------------------------------------- */

@@ -26,6 +26,7 @@ const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Prof
 const { newAiGame, getUserGameData, getFriends, startGauntlet, saveLanguage, saveTheme } = require("../../gameplay/validate/index.js");
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
 const { resultWord, reasonTail } = require("../utils/gameText.js"); // A finished game's result & reason, as the profile words them
+const { ratingText } = require("../utils/ratingText.js"); // 1520, or 1520? while provisional
 const { preloadImages } = require("../../gameplay/images/index.js");
 const { THEMES, puzzlesHref } = require("../../gameplay/puzzle/themes.js"); // The Puzzles box: its theme list & Unlimited's page
 const { readRangeParam } = require("../../gameplay/puzzle/gauntlet.js"); // Difficulty's "1400-1600" back to its min
@@ -197,7 +198,7 @@ function showRating(rating) {
 	if (!rating) { return; }
 	const value = document.createElement("span");
 	value.className = "num";
-	value.textContent = `${rating.rating}${rating.provisional ? "?" : ""}`;
+	value.textContent = ratingText(rating);
 	playerRating.replaceChildren(t("Rating"), " ", value);
 	playerRating.title = rating.provisional
 		? t("Provisional until 10 rated games ({games} so far). Friend games change it, AI games don't", { games: rating.rated_games })
