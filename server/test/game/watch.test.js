@@ -17,6 +17,7 @@ const { call, callBody: body, page, player, named, poke, listen } = testServer;
 const { friendGame, move } = require("../helpers/games.js");
 const { stubPages } = require("../helpers/pages.js");
 const { raceTimeout } = require("../helpers/testKit.js");
+const { timers } = require("../../utils/clockTimers.js");
 
 let server;
 const pages = stubPages();
@@ -64,6 +65,16 @@ describe("watching a game", () => {
 		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], ["b", "w", null]);
 		assert.equal((await move(gameId, bob, "e7", "e5")).status, 200);
 		assert.equal((await watch(player("carol"), gameId)).draw_offer, null);
+	});
+
+	test("a watch read of a timed game arms its flag timer, as a player's read does", async () => {
+		const { gameId, white: alice } = await watchedGame("alice", "bob", { time_control: { initial: 300, increment: 0 } });
+		assert.equal((await move(gameId, alice, "e2", "e4")).status, 200); // BLACK'S CLOCK RUNS
+		const disarm = () => { clearTimeout(timers.get(gameId)?.timer); timers.delete(gameId); };
+		disarm(); // THE MOVE ARMED IT: AS IF A DEPLOY LOST IT
+		assert.equal((await watch(player("carol"), gameId)).http, 200);
+		assert.ok(timers.has(gameId), "the watch read armed the timer");
+		disarm();
 	});
 
 	test("the body names no player id", async () => {

@@ -16,6 +16,7 @@ const { ratingSummary } = require("../../utils/rating.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
+const { armClock } = require("../../utils/clockTimers.js");
 
 /* ---------------------------------------------------------------- */
 // Watch Game (GET)
@@ -28,6 +29,7 @@ const { refusal } = require("../answers.js");
 async function getWatchGame(req, res) {
 	const response = await retrieveWatchGame(req.params.gameId);
 	if (!response.game_data) { return chessGuards.reply(res, refusal(response)); }
+	armClock(response.game_data); // A TIMED GAME'S FLAG GETS ITS TIMER (utils/clockTimers.js), LIKE A PLAYER'S READ & THE SPECTATOR'S SOCKET JOIN
 	return res.json(spectatorGame(response));
 }
 
