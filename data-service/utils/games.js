@@ -325,7 +325,7 @@ function newStartParams(color, fen, takebacks, daysPerMove, spectators, timeCont
  */
 function startParams(gameData) {
 	let params = {};
-	try { params = JSON.parse(gameData.start_params?.S || "{}"); } catch { }
+	try { params = JSON.parse(gameData.start_params?.S || "{}") || {}; } catch { } // JSON null would make every read of params throw
 	return newStartParams(params.color, params.fen || false, params.takebacks, params.days_per_move, params.spectators, params.time_control);
 }
 

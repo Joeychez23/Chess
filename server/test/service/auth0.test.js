@@ -103,6 +103,11 @@ describe("other answers keep working", () => {
 		const { auth0 } = load(t, (url, options) => managementToken(url, options, () => new Response("<html>Bad Gateway</html>", { status: 502 })));
 		await assert.rejects(auth0.getAuth0User("alice@test"), { message: "Auth0 user search failed: 502" });
 	});
+
+	test("a user search that answers 200 with something that isn't JSON is a named Auth0 error", async (t) => {
+		const { auth0 } = load(t, (url, options) => managementToken(url, options, () => new Response("<html>OK</html>", { status: 200 })));
+		await assert.rejects(auth0.getAuth0User("alice@test"), { message: "Auth0 user search failed: the answer wasn't a list" });
+	});
 });
 
 /* ---------------------------------------------------------------- */

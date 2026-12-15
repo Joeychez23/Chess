@@ -240,8 +240,7 @@ async function validateMove(playerData, gameData) {
  * @return {[string]} fen [games from before start_params started from the standard position]
  */
 function startFen(gameData) {
-	try { return startParams(gameData).fen || DEFAULT_POSITION; }
-	catch { return DEFAULT_POSITION; } // start_params SAVED AS JSON null MAKES startParams THROW
+	return startParams(gameData).fen || DEFAULT_POSITION;
 }
 
 /* ---------------------------------------------------------------- */

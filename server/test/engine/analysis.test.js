@@ -254,6 +254,22 @@ describe("engine failures", () => {
 		engineWillPlay("e2", "e4");
 		assert.equal((await analyze(gameId)).status, 503);
 	});
+
+	test("a failed answer that was evicted doesn't take a newer answer for the same board out of the cache", async (t) => {
+		const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+		const first = heldAnswer();
+		let calls = 0;
+		t.mock.method(globalThis, "fetch", async () => (++calls == 1 ? first.wait.then(() => reply({ type: "bestmove", from: "e2", to: "e4" }))
+			: reply({ type: "bestmove", from: "e2", to: "e4", winChance: 50 })));
+		const failing = analyzePosition(START);
+		while (calls < 1) { await new Promise((resolve) => setTimeout(resolve, 5)); }
+		clearAnalyses(); // As an eviction: the failing answer leaves the cache while it's still out
+		assert.equal((await analyzePosition(START)).winChance, 50);
+		first.release();
+		await assert.rejects(failing, { message: "Engine sent no win chance" });
+		await analyzePosition(START);
+		assert.equal(calls, 2); // The newer answer is still cached
+	});
 });
 
 /* ---------------------------------------------------------------- */

@@ -189,6 +189,7 @@ async function getAuth0User(email) {
 	const userSearchResponse = await managementCall("user search", "GET", `/api/v2/users-by-email?email=${encodeURIComponent(email)}`); // EXACT EMAIL MATCH
 
 	const userResponse = userSearchResponse.body;
+	if (!Array.isArray(userResponse)) { throw new Error("Auth0 user search failed: the answer wasn't a list"); } // A 200 that isn't JSON reads as null
 	for (let i = 0; i < userResponse.length; i++) { // SAME EMAIL CAN EXIST ON OTHER CONNECTIONS (GOOGLE ETC), ONLY USE OURS
 		if (userResponse[i].identities?.[0]?.connection == config.auth0Connection) { return userResponse[i]; }
 	}
