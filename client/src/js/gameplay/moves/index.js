@@ -272,7 +272,8 @@ function moveFailed(response) {
 	if (noAnswer(response)) { // Stays until a request works
 		showStatus("server", t("The server isn't answering. The board was reset. Try your move again."));
 	}
-	else { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
+	// A move after the game ended (out of time, #562) says nothing: the result screen that follows explains it
+	else if (response.message !== "Game is over") { showStatus("move", t("That move wasn't accepted. The board was reset."), MESSAGE_TIME); }
 	game.response = game.revert; // The failed answer has no board
 	clearPremove(); // Queued on top of the move that was turned down
 	game.opposingMove = false;
