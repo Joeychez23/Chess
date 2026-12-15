@@ -52,6 +52,20 @@ function onPlainSeat(check) {
 	return (playerId, item) => check(playerId, toItem(item));
 }
 
+/* ---------------------------------------------------------------- */
+// Ratings
+/* ---------------------------------------------------------------- */
+/**
+ * @description One player's summary out of the data service's ratings, the starting rating for a player it sent none for. Here, not in
+ * rating.js: only the server reads that answer, & rating.js is the same file as the data service's copy
+ * @param  {[object]} ratings [{ player id: { rating, rated_games } }, missing = none]
+ * @param  {[string]} playerId [the player]
+ * @return {[object]} summary [rating.js ratingSummary's { rating, provisional, rated_games }]
+ */
+function playerRating(ratings, playerId) {
+	return rating.ratingSummary(ratings?.[playerId] || rating.readRating(null));
+}
+
 module.exports = {
 	gameOpen: onPlain(games.gameOpen),
 	gamePending: onPlain(games.gamePending),
@@ -69,5 +83,6 @@ module.exports = {
 	abortAt: onPlain(games.abortAt),
 	turnColor: onPlain(games.turnColor),
 	readRating: onPlain(rating.readRating),
+	playerRating,
 	toItem
 };

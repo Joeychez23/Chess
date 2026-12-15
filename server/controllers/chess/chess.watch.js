@@ -11,8 +11,7 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveWatchGame, retrieveLiveGames } = require("../../dataClient.js");
-const { playerName } = require("../../utils/plainItems.js");
-const { playerRating } = require("../../utils/rating.js");
+const { playerName, playerRating } = require("../../utils/plainItems.js");
 const chessShapers = require("./chess.shapers.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");

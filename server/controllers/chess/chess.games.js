@@ -13,11 +13,11 @@
 const { checkStartFen } = require("../../utils/validate.js");
 const { levelList, readLevel } = require("../../utils/ai.js");
 const { OPEN_SEAT, AI_PLAYER_ID, otherColor } = require("../../utils/games.js");
-const { gameOpen, isAiGame, playerColor, opponentId, playerName, startParams, readRating } = require("../../utils/plainItems.js");
+const { gameOpen, isAiGame, playerColor, opponentId, playerName, startParams, readRating, playerRating } = require("../../utils/plainItems.js");
 const { buildPgn } = require("../../utils/pgn.js");
 const config = require("../../config.js");
 const { setGuestCookie } = require("../../middleware/auth.js");
-const { ratingSummary, playerRating } = require("../../utils/rating.js");
+const { ratingSummary } = require("../../utils/rating.js");
 const { retrieveRatings, forfeit, newAiGame, newGuestGame } = require("../../dataClient.js");
 const { nullIfDown } = require("../../errors.js");
 const chessGuards = require("./chess.guards.js");
