@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------- */
 /* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
-   A narrow box (the rail, a phone) lists them as rows, a small board on the left; a wide box (560px+) sets tiles, board beside words;
+   A narrow box (a phone) lists them as rows, a small board on the left; a wide box (560px+) sets tiles, board beside words;
    odd count: first game takes the row.
-   From 800px it's at the top of the rail; on a phone it follows Puzzles. No open games: the box shrinks to a short note, in the same place.
+   From 800px it runs across the page under the ways to play; on a phone it follows Puzzles. No open games: the box shrinks to a short note, in the same place.
    The waiting line ("3 waiting on you", a link to /friends) is here too, under Open games */
 /* ---------------------------------------------------------------- */
 
@@ -215,7 +215,19 @@ li:first-child > .gameCard { margin-top: -6px; }
 	.gameCard:hover .gameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
 }
 
-#notifyPrompt .btn { /* A TABLET'S 280px RAIL: "NOTIFY ME WHEN IT'S MY TURN" WRAPS INSIDE THE BOX INSTEAD OF RUNNING OUT OF IT */
+@media (min-width: 800px) { /* OPEN GAMES RUNS ACROSS THE PAGE THERE: THE TWO BUTTONS SHARE A ROW */
+	#notifyPrompt:not([hidden]) { /* :not([hidden]): display WOULD SHOW AN EMPTIED PROMPT */
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	#notifyPrompt .note { /* "COULDN'T TURN ON NOTIFICATIONS" TAKES ITS OWN ROW (EMPTY: homeLayout.css) */
+		flex: 1 1 100%;
+	}
+}
+
+#notifyPrompt .btn { /* A NARROW PHONE: "NOTIFY ME WHEN IT'S MY TURN" WRAPS INSIDE THE BOX INSTEAD OF RUNNING OUT OF IT */
 	max-width: 100%;
 	white-space: normal;
 	text-align: center;
@@ -248,14 +260,14 @@ li:first-child > .gameCard { margin-top: -6px; }
 	margin: 0;
 }
 
-/* ONE COLUMN (PHONES): THE RAIL & MAIN WRAPPERS STEP ASIDE SO EACH BOX TAKES ITS OWN PLACE.
-   WHAT'S WAITING ON YOU LEADS, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
-   FROM 800px IT'S DOM ORDER: OPEN GAMES & THE WAITING LINE AT THE TOP OF THE RAIL, PUZZLES UNDER THEM */
+/* ONE COLUMN (PHONES): OPEN GAMES' WRAPPER STEPS ASIDE SO THE WAITING LINE CAN LEAD.
+   WHAT'S WAITING ON YOU, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
+   FROM 800px THE ROWS ARE SET IN homeLayout.css (.homeBand) */
 @media (max-width: 799px) {
-	.homeRailTop, .homeMain { display: contents; }
+	.homeGames { display: contents; }
 	.waitingLink { order: 1; }
 	.playRow { order: 2; }
-	.homeRailBottom { order: 3; }
+	#puzzlesBox { order: 3; }
 	#games { order: 4; }
 	#finished { order: 5; }
 }

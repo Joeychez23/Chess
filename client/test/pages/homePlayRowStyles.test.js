@@ -22,14 +22,14 @@ test("Play the AI & Play online are size containers", () => {
 	}
 });
 
-test("AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
+test("on a phone & the guest Home, AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
 	const row = find(".playRow", "");
 	assert.ok(row.some(r => /display:\s*flex/.test(r.body) && /flex-wrap:\s*wrap/.test(r.body)));
 	assert.ok(find(".playRow > .box", "").some(r => /min-width:\s*0/.test(r.body)));
 	assert.ok(find("#soloBox", "").some(r => /flex:\s*7 1 448px/.test(r.body)), "7:4 bases & growth keep the 1.75 ratio");
 	assert.ok(find("#onlineBox", "").some(r => /flex:\s*4 1 256px/.test(r.body)), "448 + 256 + 16px gap = 720px");
 	assert.ok(find("#friendBox", "").some(r => /flex:\s*1 1 100%/.test(r.body)));
-	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split left");
+	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split of the bare row (the signed-in Home's is .homeBand .playRow)");
 });
 
 test("Play the AI keeps its board beside the settings from a 400px box, the board shrinking first", () => {
@@ -52,4 +52,32 @@ test("the rail starts at 800px, so tablets get it too: 280px wide there, up to 4
 
 test("Puzzles' Difficulty & Length sit side by side, and stack when a 280px rail can't fit two 140px pickers", () => {
 	assert.ok(find(".puzzlePair", "").some(r => /grid-template-columns:\s*repeat\(auto-fit, minmax\(min\(100%, 140px\), 1fr\)\)/.test(r.body)));
+});
+
+/* ---------------------------------------------------------------- */
+// The signed-in Home (.homeBand) from 800px: what stretches so no box is left half empty
+/* ---------------------------------------------------------------- */
+const WIDE = "@media (min-width: 800px)";
+
+test("signed in from 800px, the clocks stay two, two & one at every box width and their rows grow with the box", () => {
+	const grid = find(".homeBand .clockGrid", WIDE);
+	assert.ok(grid.some(r => /flex:\s*1;/.test(r.body) && /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/.test(r.body) && /grid-auto-rows:\s*minmax\(58px, 1fr\)/.test(r.body)));
+	assert.ok(find(".homeBand .clockGrid .btn:last-child", WIDE).some(r => /grid-column:\s*1 \/ -1/.test(r.body)), "15+10 spans the row in a wide box too");
+});
+
+test("signed in from 800px, Recent Games' rows share the list's spare height, up to 64px each", () => {
+	assert.ok(find(".homeBand #finishedList", WIDE).some(r => /flex:\s*1;/.test(r.body)));
+	assert.ok(find(".homeBand #finishedList li", WIDE).some(r => /flex:\s*1 1 auto/.test(r.body) && /max-height:\s*64px/.test(r.body)));
+});
+
+test("signed in from 800px, Start gauntlet & Unlimited share a row when both fit; from 1150px Puzzles has one picker a row", () => {
+	assert.ok(find(".homeBand #puzzleStart", WIDE).some(r => /flex-direction:\s*row/.test(r.body) && /flex-wrap:\s*wrap/.test(r.body)));
+	assert.ok(find(".homeBand #puzzleStart > *", WIDE).some(r => /flex:\s*1 1 100%/.test(r.body)), "the pickers keep the full width");
+	assert.ok(find(".homeBand #puzzleStart > .btn", WIDE).some(r => /flex:\s*1 1 auto/.test(r.body) && /width:\s*auto/.test(r.body)));
+	assert.ok(find(".homeBand .puzzlePair", "@media (min-width: 1150px)").some(r => /grid-template-columns:\s*minmax\(0, 1fr\)/.test(r.body)));
+});
+
+test("beside the opened list of all recent games (800 to 1149px), Puzzles keeps its own height", () => {
+	const open = find('.homeBand:has(#recentToggle[aria-expanded="true"]) #puzzlesBox', "@media (min-width: 800px) and (max-width: 1149px)");
+	assert.ok(open.some(r => /align-self:\s*start/.test(r.body)), "stretched, it was 20 rows tall & mostly empty");
 });

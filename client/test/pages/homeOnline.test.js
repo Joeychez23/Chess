@@ -38,7 +38,7 @@ test("each way a search ends has its note, in English and Spanish", () => {
 
 test("the box's five clock buttons keep their times, after Play the AI", () => {
 	const html = src("pages/home/home.html");
-	const box = /<div class="box boxWalnut" id="onlineBox">([\s\S]*?)\n\t\t\t\t\t<\/div>/.exec(html)[1];
+	const box = /<div class="box boxWalnut" id="onlineBox">([\s\S]*?)\n\t\t\t\t<\/div>/.exec(html)[1];
 	assert.ok(html.indexOf('id="soloBox"') < html.indexOf('id="onlineBox"'));
 	const times = [...box.matchAll(/<button class="btn btnCream onlineTime" type="button" data-time="([^"]+)">([^<]+)<small>([^<]+)<\/small><\/button>/g)];
 	assert.deepEqual(times.map((m) => m[1]), ["60+0", "180+2", "300+0", "600+0", "900+10"]);

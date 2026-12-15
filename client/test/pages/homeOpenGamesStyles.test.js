@@ -65,7 +65,7 @@ test("the empty state shrinks Open games but never moves it", () => {
 
 test("on phones: the waiting line, the ways to play, Puzzles, Open games, Recent games, and Invites is gone", () => {
 	const order = (selector) => Number(find(selector, ONE_COLUMN).map(r => r.body.match(/order:\s*(\d+)/)).find(Boolean)?.[1]);
-	assert.deepEqual([".waitingLink", ".playRow", ".homeRailBottom", "#games", "#finished"].map(order), [1, 2, 3, 4, 5]);
+	assert.deepEqual([".waitingLink", ".playRow", "#puzzlesBox", "#games", "#finished"].map(order), [1, 2, 3, 4, 5]);
 	assert.ok(!all.some(r => r.selector.includes("#invites") || r.selector.includes("#noInvites")));
 });
 
@@ -73,7 +73,16 @@ test("a game's board is small in a row: 76 to 96px", () => {
 	assert.ok(find(".gameCard", "").some(r => /grid-template-columns:\s*clamp\(76px, 24cqi, 96px\) minmax\(0, 1fr\)/.test(r.body)));
 });
 
-test("the notify buttons wrap their words inside a narrow rail", () => {
+test("from 800px the notify buttons share a row, & the shown prompt alone is a flex row so a hidden one stays hidden", () => {
+	const FROM_TABLET = "@media (min-width: 800px)";
+	const row = find("#notifyPrompt:not([hidden])", FROM_TABLET).map(r => r.body).join("\n");
+	for (const re of [/display:\s*flex/, /flex-wrap:\s*wrap/, /gap:\s*8px/]) { assert.ok(re.test(row), String(re)); }
+	assert.ok(!all.some(r => r.selector == "#notifyPrompt" && /display:/.test(r.body)), "display on the bare id would show an emptied prompt");
+	assert.ok(find("#notifyPrompt .note", FROM_TABLET).some(r => /flex:\s*1 1 100%/.test(r.body)), "its status line takes its own row");
+	assert.ok(!all.some(r => r.media == "" && r.selector.startsWith("#notifyPrompt:not")), "phones keep the prompt as it was");
+});
+
+test("the notify buttons wrap their words inside a narrow box", () => {
 	const body = find("#notifyPrompt .btn", "").map(r => r.body).join("\n");
 	for (const re of [/max-width:\s*100%/, /white-space:\s*normal/]) { assert.ok(re.test(body), String(re)); }
 });
@@ -89,8 +98,8 @@ test("the waiting line is one row: Play a friend's mark, its text, then a gold a
 	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
 });
 
-test("one column flattens the rail top & main wrappers so the grid orders their boxes", () => {
-	const flat = find(".homeRailTop, .homeMain", ONE_COLUMN);
+test("one column flattens Open games' wrapper so the grid orders the waiting line & Open games apart", () => {
+	const flat = find(".homeGames", ONE_COLUMN);
 	assert.ok(flat.some(r => /display:\s*contents/.test(r.body)));
 });
 
