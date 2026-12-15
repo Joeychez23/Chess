@@ -438,9 +438,10 @@ async function saveCardsState(gameData, version, state, fen, result) {
  * "agreement", "timeout" or "abort" (a matched online game without its first moves: a draw that saves only on the abort_at that was read)]
  * @param  {[string]} offeredBy [a draw by agreement: the player whose offer was accepted,
  * the close only saves while that offer stands (a move ends it)]
+ * @param  {[boolean]} retried [this is the one retry after a move saved since the read]
  * @return {[object]} response [{ status, game_data, message }]
  */
-async function closeGame(gameData, winner, reason, offeredBy) {
+async function closeGame(gameData, winner, reason, offeredBy, retried) {
 	const gameId = gameData.game_id.S;
 	const keepForever = keepsFinished(gameData);
 	const params = {
@@ -473,7 +474,8 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 	// No expireAt means TTL never deletes it
 	const remove = [...OFFER_ATTRIBUTES, "live", "live_at", "#due", "warn_at", "turn_started_at", "abort_at", ...(keepForever ? ["expireAt"] : [])];
 	params.UpdateExpression = `SET ${set.join(", ")} REMOVE ${remove.join(", ")}`;
-	if (flaggedMs && reason == "timeout") { // A timed game: a move saved since the read started a new turn. The side to move's clock ran out
+	// A timed game: a move saved since the read started a new turn. On time the side to move's clock ran out; a forfeit or a draw would charge the wrong side (retried below)
+	if (flaggedMs && reason !== "abort") {
 		params.ConditionExpression = `turn_started_at = :started AND (${params.ConditionExpression})`;
 		params.ExpressionAttributeValues[":started"] = gameData.turn_started_at;
 	}
@@ -487,7 +489,13 @@ async function closeGame(gameData, winner, reason, offeredBy) {
 	}
 
 	const saved = await dbClient.updateOrConflict(params, `Game is already over: ${gameId}`);
-	if (saved.status != 200) { return saved; }
+	if (saved.status != 200) {
+		if (flaggedMs && reason !== "timeout" && reason !== "abort" && !retried) { // A forfeit or a draw that lost to a move: read the new turn & close once more
+			const latest = await retrieveGame(gameId, true, true);
+			if (latest.status === 200) { return closeGame(latest.game_data, winner, reason, offeredBy, true); }
+		}
+		return saved;
+	}
 
 	await finishClosedGame(gameData, winner);
 

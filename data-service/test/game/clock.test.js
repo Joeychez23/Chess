@@ -368,6 +368,25 @@ describe("a draw or a forfeit on a running clock", () => {
 		assert.equal((await call("POST", "/games/game2/forfeit", { as: bob })).http, 200);
 		assert.deepEqual([stored("game2").white_ms.N, stored("game2").black_ms.N], ["180000", "180000"]);
 	});
+
+	test("a forfeit that loses to a move saved since its read reads again and charges the new side to move", async (t) => {
+		const { at } = await blackToMove(t);
+		at(60000);
+		// BLACK'S e5 SAVES BETWEEN THE FORFEIT'S READ & ITS CLOSE: 30s ON BLACK'S CLOCK, WHITE'S TURN STARTED 10s AGO
+		const updateOrConflict = dbClient.updateOrConflict;
+		let moved = false;
+		t.mock.method(dbClient, "updateOrConflict", (params, message) => {
+			if (params.ExpressionAttributeValues?.[":flagged_ms"] && !moved) {
+				moved = true;
+				poke("chess_db", "game1", { game_board: { S: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2" }, black_ms: { N: "150000" }, turn_started_at: { N: String(Date.now() - 10000) } });
+			}
+			return updateOrConflict(params, message);
+		});
+		const forfeit = await call("POST", "/games/game1/forfeit", { as: alice });
+		assert.equal(forfeit.http, 200, forfeit.message);
+		const item = stored("game1");
+		assert.deepEqual([item.reason.S, item.winner.S, item.black_ms.N, item.white_ms.N], ["forfeit", "b", "150000", "170000"]);
+	});
 });
 
 /* ---------------------------------------------------------------- */
