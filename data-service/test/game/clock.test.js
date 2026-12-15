@@ -37,6 +37,19 @@ async function blackToMove(t, gameId = "game1", options) {
 	return time;
 }
 
+/**
+ * @description Runs change on the stored game just before each close that stops a running clock writes (a late move's close on time,
+ * a forfeit), the way a timer, a read or another tab gets in first
+ */
+// KEYED TO db/ STOPPING THE CLOCK: ITS ":flagged_ms" VALUE NAME, AND ITS CALLING dbClient.updateOrConflict THROUGH THE MODULE OBJECT
+function beforeClockClose(t, change) {
+	const updateOrConflict = dbClient.updateOrConflict;
+	t.mock.method(dbClient, "updateOrConflict", (params, message) => {
+		if (params.ExpressionAttributeValues?.[":flagged_ms"]) { change(); }
+		return updateOrConflict(params, message);
+	});
+}
+
 /* ---------------------------------------------------------------- */
 // Starting a timed game
 /* ---------------------------------------------------------------- */
@@ -145,22 +158,10 @@ describe("the clock on a move", () => {
 		assert.equal(Number(item.black_ms.N), 100 + 2000);
 	});
 
-	/**
-	 * @description Runs change on the stored game just before the late move's close on time writes, the way a timer, a read or another tab gets in first
-	 */
-	// KEYED TO db/ CLOSING ON TIME: ITS ":flagged_ms" VALUE NAME, AND updateGame CALLING dbClient.updateOrConflict THROUGH THE MODULE OBJECT
-	const beforeFlagClose = (t, change) => {
-		const updateOrConflict = dbClient.updateOrConflict;
-		t.mock.method(dbClient, "updateOrConflict", (params, message) => {
-			if (params.ExpressionAttributeValues?.[":flagged_ms"]) { change(); }
-			return updateOrConflict(params, message);
-		});
-	};
-
 	test("a late move whose close on time lost to another close is refused: Game is over", async (t) => {
 		const { at } = await blackToMove(t);
 		at(FULL + 300); // Inside the read's wait past the flag: only the move's own close on time can close it
-		beforeFlagClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "forfeit" } }));
+		beforeClockClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "forfeit" } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.message, late.timed_out], [409, "Game is over", undefined]);
 	});
@@ -169,7 +170,7 @@ describe("the clock on a move", () => {
 		const { at } = await blackToMove(t);
 		const board = stored("game1").game_board.S;
 		at(FULL + 300);
-		beforeFlagClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "timeout" } }));
+		beforeClockClose(t, () => poke("chess_db", "game1", { state: { S: "CLOSED" }, winner: { S: "w" }, reason: { S: "timeout" } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.timed_out, stored("game1").game_board.S], [200, true, board]); // BOTH PLAYERS ARE TOLD, THE MOVE ISN'T PLAYED
 	});
@@ -177,7 +178,7 @@ describe("the clock on a move", () => {
 	test("a late move whose close on time lost to another move is refused: Board changed", async (t) => {
 		const { at } = await blackToMove(t);
 		at(FULL + 300); // Inside the read's wait past the flag: only the move's own close on time can close it
-		beforeFlagClose(t, () => poke("chess_db", "game1", { turn_started_at: { N: String(Date.now()) } }));
+		beforeClockClose(t, () => poke("chess_db", "game1", { turn_started_at: { N: String(Date.now()) } }));
 		const late = await move(bob, "game1", "e7", "e5");
 		assert.deepEqual([late.http, late.message, late.timed_out], [409, "Board changed before the move saved", undefined]);
 		assert.equal(stored("game1").state.S, "OPEN");
@@ -372,16 +373,8 @@ describe("a draw or a forfeit on a running clock", () => {
 	test("a forfeit that loses to a move saved since its read reads again and charges the new side to move", async (t) => {
 		const { at } = await blackToMove(t);
 		at(60000);
-		// BLACK'S e5 SAVES BETWEEN THE FORFEIT'S READ & ITS CLOSE: 30s ON BLACK'S CLOCK, WHITE'S TURN STARTED 10s AGO
-		const updateOrConflict = dbClient.updateOrConflict;
-		let moved = false;
-		t.mock.method(dbClient, "updateOrConflict", (params, message) => {
-			if (params.ExpressionAttributeValues?.[":flagged_ms"] && !moved) {
-				moved = true;
-				poke("chess_db", "game1", { game_board: { S: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2" }, black_ms: { N: "150000" }, turn_started_at: { N: String(Date.now() - 10000) } });
-			}
-			return updateOrConflict(params, message);
-		});
+		// BLACK'S e5 SAVES BETWEEN THE FORFEIT'S READ & ITS CLOSE: 30s ON BLACK'S CLOCK, WHITE'S TURN STARTED 10s AGO (THE SECOND CLOSE'S POKE CHANGES NOTHING: TIME STANDS STILL)
+		beforeClockClose(t, () => poke("chess_db", "game1", { game_board: { S: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2" }, black_ms: { N: "150000" }, turn_started_at: { N: String(Date.now() - 10000) } }));
 		const forfeit = await call("POST", "/games/game1/forfeit", { as: alice });
 		assert.equal(forfeit.http, 200, forfeit.message);
 		const item = stored("game1");

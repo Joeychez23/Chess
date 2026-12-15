@@ -438,10 +438,35 @@ async function saveCardsState(gameData, version, state, fen, result) {
  * "agreement", "timeout" or "abort" (a matched online game without its first moves: a draw that saves only on the abort_at that was read)]
  * @param  {[string]} offeredBy [a draw by agreement: the player whose offer was accepted,
  * the close only saves while that offer stands (a move ends it)]
- * @param  {[boolean]} retried [this is the one retry after a move saved since the read]
  * @return {[object]} response [{ status, game_data, message }]
  */
-async function closeGame(gameData, winner, reason, offeredBy, retried) {
+async function closeGame(gameData, winner, reason, offeredBy) {
+	const saved = await saveClose(gameData, winner, reason, offeredBy);
+	// A forfeit or a draw on a running clock that lost to a move: the move started a new turn, so read it & close once more
+	if (saved.status == 200 || !runningClock(gameData) || reason == "timeout" || reason == "abort") { return saved; }
+	const latest = await retrieveGame(gameData.game_id.S, true, true);
+	return latest.status === 200 ? saveClose(latest.game_data, winner, reason, offeredBy) : saved;
+}
+
+/**
+ * @description The clock that's counting down in a timed game
+ * @param  {[object]} gameData [game item]
+ * @return {[string]} attribute ["white_ms" or "black_ms" (the side to move's), null when no clock is running]
+ */
+function runningClock(gameData) {
+	return gameData.turn_started_at && gameData.white_ms ? `${turnColor(gameData) == "w" ? "white" : "black"}_ms` : null;
+}
+
+/**
+ * @description One try at closeGame's write, then finishClosedGame. It only saves on the game that was read:
+ * a close that already saved, or a move saved since the read, turns it down
+ * @param  {[object]} gameData [as closeGame]
+ * @param  {[string]} winner [as closeGame]
+ * @param  {[string]} reason [as closeGame]
+ * @param  {[string]} offeredBy [as closeGame]
+ * @return {[object]} response [{ status, game_data, message }]
+ */
+async function saveClose(gameData, winner, reason, offeredBy) {
 	const gameId = gameData.game_id.S;
 	const keepForever = keepsFinished(gameData);
 	const params = {
@@ -459,12 +484,8 @@ async function closeGame(gameData, winner, reason, offeredBy, retried) {
 		}
 	}
 
-	if (offeredBy) {
-		params.ConditionExpression = `draw_offer_player_id = :offered_by AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":offered_by"] = { S: offeredBy };
-	}
 	// A running clock: the side to move's time stops where it is (0 on time), so a reload & the watch page show the play page's final times
-	const flaggedMs = gameData.turn_started_at && gameData.white_ms ? `${turnColor(gameData) == "w" ? "white" : "black"}_ms` : null;
+	const flaggedMs = runningClock(gameData);
 	const leftMs = reason == "timeout" ? 0 : Math.max(0, Number(gameData[flaggedMs]?.N) - Math.max(0, Date.now() - Number(gameData.turn_started_at?.N)));
 	const set = ["#state = :closed", "#winner = :winner", "#reason = :reason", "ended_at = :ended_at"];
 	if (flaggedMs) {
@@ -474,28 +495,19 @@ async function closeGame(gameData, winner, reason, offeredBy, retried) {
 	// No expireAt means TTL never deletes it
 	const remove = [...OFFER_ATTRIBUTES, "live", "live_at", "#due", "warn_at", "turn_started_at", "abort_at", ...(keepForever ? ["expireAt"] : [])];
 	params.UpdateExpression = `SET ${set.join(", ")} REMOVE ${remove.join(", ")}`;
-	// A timed game: a move saved since the read started a new turn. On time the side to move's clock ran out; a forfeit or a draw would charge the wrong side (retried below)
-	if (flaggedMs && reason !== "abort") {
-		params.ConditionExpression = `turn_started_at = :started AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":started"] = gameData.turn_started_at;
-	}
-	else if (reason == "timeout") { // A move saved since the read pushed the deadline back
-		params.ConditionExpression = `move_deadline = :deadline AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":deadline"] = gameData.move_deadline;
-	}
-	if (reason == "abort") { // A move saved since the read moved abort_at on or removed it
-		params.ConditionExpression = `abort_at = :abort_at AND (${params.ConditionExpression})`;
-		params.ExpressionAttributeValues[":abort_at"] = gameData.abort_at;
-	}
+	// The close only saves on the game that was read: a move saved since the read changes each of these
+	const onlyIf = (attribute, value) => {
+		params.ConditionExpression = `${attribute} = :${attribute} AND (${params.ConditionExpression})`;
+		params.ExpressionAttributeValues[`:${attribute}`] = value;
+	};
+	if (offeredBy) { onlyIf("draw_offer_player_id", { S: offeredBy }); } // The move ended the offer
+	if (reason == "abort") { onlyIf("abort_at", gameData.abort_at); } // The move moved abort_at on or removed it
+	// A timed game: the move started a new turn. On time the old side to move's clock ran out; a forfeit or a draw would charge the wrong side (closeGame tries again)
+	else if (flaggedMs) { onlyIf("turn_started_at", gameData.turn_started_at); }
+	else if (reason == "timeout") { onlyIf("move_deadline", gameData.move_deadline); } // The move pushed the deadline back
 
 	const saved = await dbClient.updateOrConflict(params, `Game is already over: ${gameId}`);
-	if (saved.status != 200) {
-		if (flaggedMs && reason !== "timeout" && reason !== "abort" && !retried) { // A forfeit or a draw that lost to a move: read the new turn & close once more
-			const latest = await retrieveGame(gameId, true, true);
-			if (latest.status === 200) { return closeGame(latest.game_data, winner, reason, offeredBy, true); }
-		}
-		return saved;
-	}
+	if (saved.status != 200) { return saved; }
 
 	await finishClosedGame(gameData, winner);
 
