@@ -200,10 +200,12 @@ async function readBlocked(userId, blockedIds) {
 }
 
 /**
- * @description Takes players off one row's blocked list in one conditional save (changeFriendLists): their rows are gone, or are being deleted
+ * @description Takes players off one row's blocked list, saved like changeFriendLists (read again & retried when the row changed): their rows
+ * are gone, or are being deleted
  * @param  {[string]} userId [the row's player]
  * @param  {[array]} goneIds [the player ids to take off]
- * @return {[object]} response [changeFriendLists' { status, message }, { status: 200 } with nothing saved when none of them is on the list any more]
+ * @return {[object]} response [changeFriendLists' { status: 200 | 404 (the row is gone) | 500 (lost every try) }, { status: 200 } with nothing
+ * saved when none of them is on the list any more]
  */
 function dropBlocked(userId, goneIds) {
 	return changeFriendLists(userId, (lists) => {
@@ -238,7 +240,7 @@ async function batchReadPlayers(userIds) {
  * @description Reads players' rows in one batch get, asking again with backoff for the keys DynamoDB didn't read
  * @param  {[array]} userIds [player ids, no duplicates]
  * @param  {[string]} fields [the ProjectionExpression, with user_id]
- * @param  {[string]} whose [whose names they are, for the error: "Friend" or "Blocked"]
+ * @param  {[string]} whose [whose names they are, "Friend" or "Blocked", the first word of what it throws]
  * @return {[object]} rows [Map: player id -> the row as DynamoDB returns it, every player with a row, named or not]
  * @throws when some keys are still unread after BATCH_READ_TRIES (a row left unread must not count as gone)
  */
