@@ -1,6 +1,7 @@
 /*
  *  lostMoveAnswer.test.js  --  chess frontend tests
- *	A move the server saved but whose answer was lost (#640): the page catches up on the saved game instead of freezing on the old board
+ *	A move the server saved but whose answer was lost (#640): the page catches up on the saved game instead of freezing on the old board.
+ *	A friend's landed move whose read fails goes back to the old board with its old facing (issue 670)
  *
  */
 
@@ -11,9 +12,9 @@ const { readSrc, functionSource } = require("../helpers/source.js");
 
 /* ---- opponent.js on stubs ---- */
 
-const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], retries: [], over: [], inFlight: false, duringRead: null };
+const S = globalThis.__LOST_MOVE = { game: {}, reads: [], loaded: [], slides: [], retries: [], over: [], refreshed: [], inFlight: false, duringRead: null };
 const STUBS = {
-	"../state/index.js": "const S = globalThis.__LOST_MOVE; export const game = S.game, chessInst = {}, validateState = { load() {}, get: () => ({ color: 'b', type: 'p' }), move() {} };",
+	"../state/index.js": "const S = globalThis.__LOST_MOVE; export const game = S.game, chessInst = { move: () => ({ san: 'Nf3' }) }, validateState = { load() {}, get: () => ({ color: 'b', type: 'p' }), move() {} };",
 	"../validate/index.js": "const S = globalThis.__LOST_MOVE; export async function getGame() { S.duringRead?.(); return S.reads.shift(); }",
 	"../utils/index.js": "export function lastMoveBy() {}",
 	"../menu/offers.js": "const S = globalThis.__LOST_MOVE; export function showGameOver(read) { S.over.push(read); } export function syncDrawOffer() {} export async function loadTakeback(read) { S.loaded.push(read); }",
@@ -23,8 +24,8 @@ const STUBS = {
 	"../movelist/index.js": "export function addMove() {} export function showOpening() {}",
 	"../premove/index.js": "export function firePremove() {}",
 	"../premove/clicks.js": "export function dropPremovePicker() {}",
-	"./facing.js": "export function trackMove() {}",
-	"./board.js": "const S = globalThis.__LOST_MOVE; export function startSlide(from, to) { S.slides.push([from, to]); } export function playMoveSound() {} export function refreshData() {} export function moveInFlight() { return S.inFlight; }",
+	"./facing.js": "export function trackMove(response) { response.w_knight = 'tracked'; }", // THE LISTS CHANGE IN PLACE, AS THE REAL ONE DOES
+	"./board.js": "const S = globalThis.__LOST_MOVE; export function startSlide(from, to) { S.slides.push([from, to]); } export function playMoveSound() {} export function refreshData(response) { S.refreshed.push(response); } export function moveInFlight() { return S.inFlight; }",
 };
 const IS_OPPONENT = (url) => url && url.endsWith("/gameplay/moves/opponent.js");
 registerHooks({
@@ -37,7 +38,7 @@ registerHooks({
 		return { ...out, format: "module", source };
 	},
 });
-const { checkOpponentMove } = require("../../src/js/gameplay/moves/opponent.js");
+const { checkOpponentMove, updateOpponentStateSlide } = require("../../src/js/gameplay/moves/opponent.js");
 
 const OLD = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const SAVED = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
@@ -46,7 +47,7 @@ const read = (board) => ({ status: 200, state: "OPEN", game_board: board, prev_m
 beforeEach(() => {
 	for (const key of Object.keys(S.game)) { delete S.game[key]; }
 	Object.assign(S.game, { response: read(OLD), opposingMove: false, gameOver: false });
-	S.retries = []; S.over = []; S.reads = []; S.loaded = []; S.slides = []; S.inFlight = false; S.duringRead = null;
+	S.retries = []; S.over = []; S.reads = []; S.loaded = []; S.slides = []; S.refreshed = []; S.inFlight = false; S.duringRead = null;
 });
 
 test("the player's own move was saved but its answer was lost: the saved game is loaded", async () => {
@@ -108,6 +109,17 @@ test("no answer asks again through the retry row, a refusal doesn't", async () =
 	assert.equal(S.retries[0][2], checkOpponentMove);
 	S.reads.push({ status: 404 });
 	await checkOpponentMove();
+	assert.equal(S.retries.length, 1);
+});
+
+test("a friend's move that landed but whose read fails goes back to the old board, facing the way it did", async () => {
+	const before = { ...read(OLD), w_knight: '[{"from":null,"to":"g1"}]' };
+	Object.assign(S.game, { response: before, opponentColor: "w", ai: false, moveObj: { from: "g1", to: "f3" }, tiles: [{}] });
+	S.reads.push(undefined); // NO ANSWER
+	await updateOpponentStateSlide(0);
+	assert.equal(S.game.response.w_knight, '[{"from":null,"to":"g1"}]', "the knight's entry is still on g1");
+	assert.deepEqual(S.refreshed, [S.game.response]);
+	assert.equal(S.game.opposingMove, true, "still their turn");
 	assert.equal(S.retries.length, 1);
 });
 

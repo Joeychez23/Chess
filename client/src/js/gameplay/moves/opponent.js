@@ -95,15 +95,16 @@ export async function updateOpponentStateSlide(index) {
 		const playedMove = chessInst.move(game.moveObj); // LOCAL BOARD
 		game.annotations = []; // ANY MOVE CLEARS THE MARKS & ARROWS
 
+		game.revert = { ...game.response }; // GO BACK TO THIS IF THE READ FAILS (A COPY: trackMove CHANGES THE LISTS IN response)
 		trackMove(game.response, game.opponentColor, game.moveObj, chessInst); // KEEP THE LOCAL KNIGHT & PIECE LISTS IN STEP
 
-		game.revert = game.response;
 		let savedGame;
 		if (game.ai) { savedGame = await new Promise((resolve) => setTimeout(() => resolve(game.moveObj.response))); } // ALREADY SAVED BY THE SERVER (NO PUT), WAITS A TICK LIKE A PUT WOULD SO THE FRAME FINISHES DRAWING BEFORE refreshData() RESETS THE TILES
 		else { savedGame = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); }
 		if (savedGame?.status != 200) { // BACK TO THE PREVIOUS BOARD, STILL THEIR TURN
 			game.opposingMove = true;
 			opponentMoveFailed(savedGame);
+			game.response = game.revert; // THE 2D BOARD DRAWS THE FACING FROM response
 			return refreshData(game.revert);
 		}
 		chessInst.load(savedGame.game_board); // UPDATE BOARD
