@@ -66,4 +66,4 @@ async function getLiveGames(req, res) {
 }
 
 
-module.exports = { getWatchGame, spectatorGame, getLiveGames };
+module.exports = { getWatchGame, getLiveGames };
