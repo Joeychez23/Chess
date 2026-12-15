@@ -21,7 +21,7 @@ const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESS
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
 const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
-const { watchStep, refetchOutcome, slideStarted, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN & WHETHER A SLIDE STARTED
+const { watchStep, refetchOutcome, slideStarted, offerText, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN, WHETHER A SLIDE STARTED & A STANDING OFFER'S LINE
 
 let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
 let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
@@ -34,12 +34,14 @@ let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
 /* ---------------------------------------------------------------- */
 /**
  * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. The
- * connection's messages & the watcher count are the players' own (menu socketHandlers), a draw offer or a player leaving isn't shown
+ * connection's messages & the watcher count are the players' own (menu socketHandlers), a player leaving isn't shown. A draw offer fetches
+ * the game again for its line (showOffers)
  * @param  {[object]} response [the game, from renderCanvas()]
  */
 export function startWatch(response) {
 	shown = shownOf(response);
 	syncClocks(response);
+	showOffers(response);
 	if (response.state == "CLOSED") { showEnd(response); }
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
 	const nothing = function () { };
@@ -48,7 +50,7 @@ export function startWatch(response) {
 		gameOver: function () { refresh(); },
 		takeback: function () { refresh(); },
 		rematch: function (newId) { window.location.replace("/watch/" + encodeURIComponent(newId)); },
-		drawOffer: nothing,
+		drawOffer: function () { refresh(); }, // OFFERED OR DECLINED
 		opponentLeft: nothing,
 		opponentBack: nothing,
 		connectionLost: socketHandlers.connectionLost,
@@ -95,6 +97,7 @@ async function refresh() {
 		return;
 	}
 	clearStatus("server");
+	showOffers(fetched); // ON THE FETCH, NOT WHEN A SLIDE LANDS: THE MOVE ENDED THE OFFER
 	const step = watchStep(shown, fetched);
 	if (step.kind === "slide") { // SLIDES LIKE THE OPPONENT'S MOVE IN A GAME (KNIGHTS HOP), THE GAME IS SHOWN WHEN IT LANDS
 		sliding = fetched;
@@ -172,6 +175,16 @@ function show(fetched) {
 	shown = shownOf(fetched);
 	syncClocks(fetched);
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
+}
+
+/**
+ * @description A standing draw offer or takeback request in the message area, taken away when none stands (a move, a decline, the game over)
+ * @param  {[object]} fetched [game from the server]
+ */
+function showOffers(fetched) {
+	const text = offerText(fetched);
+	if (text) { showStatus("offer", text); }
+	else { clearStatus("offer"); }
 }
 
 /**

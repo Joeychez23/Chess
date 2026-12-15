@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, DEFAULT_POSITION } = require("chess.js");
-const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
+const { watchStep, watcherText, watchTitle, offerText, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
 
 const START = DEFAULT_POSITION;
 
@@ -108,4 +108,13 @@ test("no tile on the from square, or none sliding, means it never started", () =
 });
 test("the slide time limit is longer than the longest slide", () => {
 	assert.ok(SLIDE_LIMIT_MS > 7 * 263 + 100);
+});
+
+test("a standing draw offer & takeback request name who made them, and nothing standing says nothing", () => {
+	const names = { white_name: "Alice", black_name: "Bob" };
+	assert.equal(offerText({ ...names, draw_offer: "b", takeback_request: null }), "Bob offers a draw");
+	assert.equal(offerText({ ...names, draw_offer: null, takeback_request: "w" }), "Alice asks for a takeback");
+	assert.equal(offerText({ ...names, draw_offer: "w", takeback_request: "b" }), "Alice offers a draw. Bob asks for a takeback");
+	assert.equal(offerText({ draw_offer: "w", takeback_request: null }), "Player offers a draw");
+	assert.equal(offerText({ ...names, draw_offer: null, takeback_request: null }), "");
 });

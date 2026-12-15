@@ -54,6 +54,17 @@ describe("watching a game", () => {
 		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], [null, null, null]);
 	});
 
+	test("a standing draw offer & takeback request show as colors, and a move ends the draw offer", async () => {
+		const { gameId, white: alice, black: bob } = await watchedGame();
+		assert.equal((await move(gameId, alice, "e2", "e4")).status, 200);
+		assert.equal((await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob })).http, 200);
+		assert.equal((await call("POST", `/api/chess/game/${gameId}/takeback`, { as: alice })).http, 200);
+		const seen = await watch(player("carol"), gameId);
+		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], ["b", "w", null]);
+		assert.equal((await move(gameId, bob, "e7", "e5")).status, 200);
+		assert.equal((await watch(player("carol"), gameId)).draw_offer, null);
+	});
+
 	test("the body names no player id", async () => {
 		const { gameId } = await watchedGame();
 		const sent = JSON.stringify(await watch(player("carol"), gameId));

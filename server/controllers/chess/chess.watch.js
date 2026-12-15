@@ -31,7 +31,7 @@ async function getWatchGame(req, res) {
 }
 
 /**
- * @description The whole game from white's side with both names, nothing that's only a player's (offers, requests, takebacks left)
+ * @description The whole game from white's side with both names. A standing draw offer or takeback request by color, nothing else that's only a player's (takebacks left)
  * @param  {[object]} response [{ status, game_data, message }]
  * @return {[object]} body [playerGame's, plus white_name, black_name, watching: true]
  */
@@ -42,9 +42,7 @@ function spectatorGame(response) {
 		white_name: playerName(gameData, "w"),
 		black_name: playerName(gameData, "b"),
 		watching: true,
-		draw_offer: null,
-		takeback_request: null,
-		takebacks_left: null,
+		takebacks_left: null, // draw_offer & takeback_request STAY: COLORS, NO IDS (#520)
 		chat: false, // SPECTATORS NEVER SEE CHAT
 	};
 }

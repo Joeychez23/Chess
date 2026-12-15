@@ -2,7 +2,7 @@
  *  rules.js  --  chess frontend
  *	Spectator Board Rules (#104)
  *	What the spectator board (/watch/:gameId, watch/index.js) does with a game it just fetched again: slide its one new move in,
- *	set it at once or change nothing. Plus the watcher count's & the title's texts. No page state, the client tests run it
+ *	set it at once or change nothing. Plus the watcher count's, the title's & a standing offer's texts. No page state, the client tests run it
  *
  */
 
@@ -61,6 +61,20 @@ function watchTitle(white, black) {
 	return `${white || t("Player")} vs ${black || t("Player")}`;
 }
 
+/**
+ * @description The spectator's line for a standing draw offer & takeback request (#520), empty when neither stands. A move ends them, so the
+ * next fetch clears the line
+ * @param  {[object]} fetched [the game from the server: { draw_offer, takeback_request ("w" | "b" | null), white_name, black_name }]
+ * @return {[string]} "Alice offers a draw", "Bob asks for a takeback", both, or ""
+ */
+function offerText(fetched) {
+	const name = (color) => (color === "w" ? fetched.white_name : fetched.black_name) || t("Player");
+	const lines = [];
+	if (fetched.draw_offer) { lines.push(t("{name} offers a draw", { name: name(fetched.draw_offer) })); }
+	if (fetched.takeback_request) { lines.push(t("{name} asks for a takeback", { name: name(fetched.takeback_request) })); }
+	return lines.join(". ");
+}
+
 /* ---------------------------------------------------------------- */
 // Room Events & Refetches
 /* ---------------------------------------------------------------- */
@@ -111,4 +125,4 @@ function slideStarted(tiles, from) {
 }
 
 
-module.exports = { watchStep, watcherText, watchTitle, othersEvent, catchesUpOnJoin, refetchOutcome, slideStarted, SLIDE_LIMIT_MS };
+module.exports = { watchStep, watcherText, watchTitle, offerText, othersEvent, catchesUpOnJoin, refetchOutcome, slideStarted, SLIDE_LIMIT_MS };
