@@ -14,7 +14,7 @@ const { userPlayerId, httpStatus } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
-const { disconnectPlayer, emitToPlayer, isOnline } = require("../socket.js");
+const { disconnectPlayer, tellFriends, isOnline } = require("../socket.js");
 const { deleteAuth0User } = require("../utils/auth0.js");
 const { isDown } = require("../errors.js");
 
@@ -178,10 +178,7 @@ function friendAction(action) {
 	return async function (req, res) {
 		const ref = action === "unblock" && typeof req.body?.ref === "string" ? req.body.ref.slice(0, 64) : undefined;
 		const response = await changeFriend(action, req.body?.username, ref);
-		if (response.status == 200) {
-			emitToPlayer(userPlayerId(req.user), "friends", {});
-			emitToPlayer(response.player_id, "friends", {});
-		}
+		if (response.status == 200) { tellFriends(userPlayerId(req.user), response.player_id); }
 		return res.status(response.status).json({ status: response.status, message: response.message });
 	};
 }
@@ -206,7 +203,7 @@ async function deleteUserData(req, res) {
 	}
 	await leaveAllGames(playerId);
 	const response = await deleteUser(); // THE DATA SERVICE REFUSES IT WHILE A GAME OR INVITE IS LEFT
-	for (const friendId of response.friend_ids || []) { emitToPlayer(friendId, "friends", {}); }
+	tellFriends(...(response.friend_ids || []));
 	if (response.status == 200) { disconnectPlayer(playerId); } // THEIR SESSION IS OVER, THEIR OPEN SOCKETS ON EVERY DEVICE ARE CLOSED (#298)
 	return res.status(httpStatus(response)).json({ status: httpStatus(response), message: response.message });
 }

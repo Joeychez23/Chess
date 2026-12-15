@@ -154,7 +154,7 @@ async function getFriends(req, res) {
 }
 
 /**
- * @description One friend action on the player holding a username, saved on both rows (changeFriends)
+ * @description One friend action on another player (friendTarget), saved on both rows (changeFriends)
  * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock", utils/friends.js]
  * @return {[function]} route [req.body: { username }, or for unblock { ref } (a blocked player without a username, retrieveFriends),
  * answers { status, player_id (the chess server tells them), message } | { status: 400 | 404 | 409, message }]
@@ -162,19 +162,31 @@ async function getFriends(req, res) {
 function friendAction(action) {
 	return async function (req, res) {
 		const me = req.player.id;
-		const ref = action === "unblock" && !req.body?.username && typeof req.body?.ref === "string" ? req.body.ref : null;
-		if (ref) {
-			const blocked = await findBlocked(me, ref);
-			if (!blocked) { return res.json({ status: 404, message: "You haven't blocked them" }); }
-			return res.json({ ...(await changeFriends(me, blocked, (mine, theirs) => FRIEND_ACTIONS.unblock(mine, theirs, me, blocked))), player_id: blocked });
-		}
-		const checked = checkUsername(req.body?.username);
-		const found = checked.username ? await findUsername(checked.username) : null;
-		if (!found?.player_id) { return res.json({ status: 404, message: "No player has that username" }); }
-		const them = found.player_id;
-		if (them == me) { return res.json({ status: 400, message: "That's your username" }); }
+		const target = await friendTarget(action, me, req.body);
+		if (!target.them) { return res.json(target); }
+		const { them } = target;
 		return res.json({ ...(await changeFriends(me, them, (mine, theirs) => FRIEND_ACTIONS[action](mine, theirs, me, them))), player_id: them });
 	};
+}
+
+/**
+ * @description Who a friend action is on: the player holding the username, or for an unblock without one, the player its ref names on the
+ * requester's own blocked list (findBlocked)
+ * @param  {[string]} action [the friend action, only "unblock" takes a ref]
+ * @param  {[string]} me [the requester's id]
+ * @param  {[object]} body [req.body: { username } | { ref }, untrusted]
+ * @return {[object]} target [{ them (their player id) } | the refusal: { status: 400 | 404, message }]
+ */
+async function friendTarget(action, me, body) {
+	if (action === "unblock" && !body?.username && typeof body?.ref === "string" && body.ref) {
+		const them = await findBlocked(me, body.ref);
+		return them ? { them } : { status: 404, message: "You haven't blocked them" };
+	}
+	const checked = checkUsername(body?.username);
+	const found = checked.username ? await findUsername(checked.username) : null;
+	if (!found?.player_id) { return { status: 404, message: "No player has that username" }; }
+	if (found.player_id == me) { return { status: 400, message: "That's your username" }; }
+	return { them: found.player_id };
 }
 
 /* ---------------------------------------------------------------- */

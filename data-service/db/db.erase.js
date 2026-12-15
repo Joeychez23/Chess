@@ -44,7 +44,7 @@ async function erasePlayer(userId) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Takes a player off every other row's blocked list. Blocks are one way, so only a scan of user_db finds them.
- * Each row is saved only if its lists haven't changed since the read, else read again (db.friends.js changeFriendLists)
+ * Each row is saved only if its lists haven't changed since the read, else read again (db.friends.js dropBlocked)
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @throws when user_db can't be read, or a row's save lost every try, before the row is gone so Delete my account can run again
  */
@@ -52,10 +52,7 @@ async function leaveBlockedLists(userId) {
 	// shortcut: a Scan of the whole table on every account delete, fine while deletes are rare; keep a blocked_by list on the row when they aren't
 	for await (const row of scanItems(dbClient.connection, { TableName: dbClient.USER_TABLE, ProjectionExpression: "user_id, friend_lists" })) {
 		if (row.user_id.S == userId || !dbFriends.readFriendLists(row).blocked.includes(userId)) { continue; }
-		const saved = await dbFriends.changeFriendLists(row.user_id.S, (lists) => {
-			if (!lists.blocked.includes(userId)) { return { status: 200 }; } // Unblocked since the scan
-			lists.blocked = lists.blocked.filter((id) => id != userId);
-		});
+		const saved = await dbFriends.dropBlocked(row.user_id.S, [userId]); // Nothing is saved when they were unblocked since the scan
 		// A 404 means the row is gone, nothing to take them off
 		if (saved.status == 500) { throw new Error(`Blocked list save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${row.user_id.S}`); }
 	}

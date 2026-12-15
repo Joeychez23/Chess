@@ -12,7 +12,7 @@
 
 const config = require("../../config");
 const dataClient = require("../../dataClient.js");
-const { emitToPlayer } = require("../../socket.js");
+const { tellFriends } = require("../../socket.js");
 const chessGuards = require("./chess.guards.js");
 const { refusal } = require("../answers.js");
 
@@ -44,10 +44,7 @@ async function getChat(req, res) {
 async function reportGame(req, res) {
 	const { at, reason, note, block } = req.body || {};
 	const response = await dataClient.reportGame(req.params.gameId, { at, reason, note, block }); // ONLY THESE FIELDS: THE DATA SERVICE REFUSES ANY OTHER
-	if (response.player_id) { // THE BLOCK SAVED, EVEN ON A REPEAT REPORT'S 409
-		emitToPlayer(chessGuards.userPlayerId(req.user), "friends", {});
-		emitToPlayer(response.player_id, "friends", {});
-	}
+	if (response.player_id) { tellFriends(chessGuards.userPlayerId(req.user), response.player_id); } // THE BLOCK SAVED, EVEN ON A REPEAT REPORT'S 409
 	return chessGuards.reply(res, refusal(response));
 }
 
@@ -61,10 +58,7 @@ async function reportGame(req, res) {
  */
 async function blockOpponent(req, res) {
 	const response = await dataClient.blockOpponent(req.params.gameId);
-	if (response.status == 200) {
-		emitToPlayer(chessGuards.userPlayerId(req.user), "friends", {});
-		emitToPlayer(response.player_id, "friends", {});
-	}
+	if (response.status == 200) { tellFriends(chessGuards.userPlayerId(req.user), response.player_id); }
 	return chessGuards.reply(res, refusal(response));
 }
 

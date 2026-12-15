@@ -9,11 +9,11 @@
 // Global
 /* ---------------------------------------------------------------- */
 
+const crypto = require("crypto");
+
 const MAX_FRIENDS = 50; // WITH THE REQUESTS BELOW, AT MOST 100 NAMES TO LOOK UP: ONE BATCH GET
 const MAX_REQUESTS = 25; // SENT & RECEIVED EACH, SO NOBODY'S ROW CAN BE FILLED WITH REQUESTS
 const MAX_BLOCKED = 50; // BLOCKED PLAYERS ON ONE ROW (#111), READ BY THEMSELVES IN A SECOND BATCH GET
-
-const crypto = require("crypto");
 
 const drop = (list, id) => { const at = list.indexOf(id); if (at >= 0) { list.splice(at, 1); } return at >= 0; };
 const blocks = (mine, theirs, me, them) => mine.blocked.includes(them) || theirs.blocked.includes(me); // EITHER WAY, THE BLOCKED PLAYER IS NEVER TOLD

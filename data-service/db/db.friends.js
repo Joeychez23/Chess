@@ -169,7 +169,7 @@ async function retrieveFriends(userId) {
 	const user = await dbUsers.retrieveUser(userId, true); // Consistent: Home reads it right after a save
 	const lists = readFriendLists(user.user_data);
 	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
-	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
+	const names = usernames(rows);
 	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)), userId);
 	return {
 		status: 200,
@@ -184,27 +184,33 @@ async function retrieveFriends(userId) {
 /**
  * @description The blocked players for the settings page (#536): by username, then the ones without a username as { username: null, ref }
  * (unblocked by ref, utils/friends.js blockRef). Ids whose row is gone (deleted before Delete my data cleared blocked lists) are dropped
- * from the row in one conditional save, so they free their slot. Its own batch get: the friends' one can already hold 100 keys
+ * from the row (dropBlocked), so they free their slot. Its own batch get: the friends' one can already hold 100 keys
  * @param  {[string]} userId [the blocker]
  * @param  {[array]} blockedIds [their blocked list]
  * @return {[array]} blocked [[{ username } sorted by name..., { username: null, ref }...]]
  * @throws when some keys are still unread after BATCH_READ_TRIES (a row left unread must not count as gone)
  */
 async function readBlocked(userId, blockedIds) {
-	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, blockedIds.map((id) => ({ user_id: { S: id } })), { ProjectionExpression: "user_id, username" });
-	if (unread) { throw new Error(`Blocked names throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	const rows = new Map(items.map((item) => [item.user_id.S, item]));
+	const rows = await readPlayerRows(blockedIds, "user_id, username", "Blocked");
 	const gone = blockedIds.filter((id) => !rows.has(id));
-	if (gone.length) {
-		await changeFriendLists(userId, (lists) => { // A lost save only leaves them for the next read
-			const kept = lists.blocked.filter((id) => !gone.includes(id));
-			if (kept.length === lists.blocked.length) { return { status: 200 }; }
-			lists.blocked = kept;
-		});
-	}
-	const names = new Map([...rows].filter(([, row]) => row.username).map(([id, row]) => [id, row.username.S]));
+	if (gone.length) { await dropBlocked(userId, gone); } // A lost save only leaves them for the next read
+	const names = usernames(rows);
 	const unnamed = blockedIds.filter((id) => rows.has(id) && !names.has(id)).map((id) => ({ username: null, ref: blockRef(userId, id) }));
 	return [...namedPlayers(blockedIds, names).map(({ username }) => ({ username })), ...unnamed];
+}
+
+/**
+ * @description Takes players off one row's blocked list in one conditional save (changeFriendLists): their rows are gone, or are being deleted
+ * @param  {[string]} userId [the row's player]
+ * @param  {[array]} goneIds [the player ids to take off]
+ * @return {[object]} response [changeFriendLists' { status, message }, { status: 200 } with nothing saved when none of them is on the list any more]
+ */
+function dropBlocked(userId, goneIds) {
+	return changeFriendLists(userId, (lists) => {
+		const kept = lists.blocked.filter((id) => !goneIds.includes(id));
+		if (kept.length === lists.blocked.length) { return { status: 200 }; }
+		lists.blocked = kept;
+	});
 }
 
 /**
@@ -225,9 +231,30 @@ async function findBlocked(userId, ref) {
  * @throws when some keys are still unread after BATCH_READ_TRIES (the route answers 500, the chess server 503)
  */
 async function batchReadPlayers(userIds) {
-	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, userIds.map((userId) => ({ user_id: { S: userId } })), { ProjectionExpression: "user_id, username, open_games" });
-	if (unread) { throw new Error(`Friend names throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
-	return new Map(items.filter((item) => item.username).map((item) => [item.user_id.S, item]));
+	return new Map([...await readPlayerRows(userIds, "user_id, username, open_games", "Friend")].filter(([, row]) => row.username));
+}
+
+/**
+ * @description Reads players' rows in one batch get, asking again with backoff for the keys DynamoDB didn't read
+ * @param  {[array]} userIds [player ids, no duplicates]
+ * @param  {[string]} fields [the ProjectionExpression, with user_id]
+ * @param  {[string]} whose [whose names they are, for the error: "Friend" or "Blocked"]
+ * @return {[object]} rows [Map: player id -> the row as DynamoDB returns it, every player with a row, named or not]
+ * @throws when some keys are still unread after BATCH_READ_TRIES (a row left unread must not count as gone)
+ */
+async function readPlayerRows(userIds, fields, whose) {
+	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, userIds.map((userId) => ({ user_id: { S: userId } })), { ProjectionExpression: fields });
+	if (unread) { throw new Error(`${whose} names throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	return new Map(items.map((item) => [item.user_id.S, item]));
+}
+
+/**
+ * @description The usernames of the rows that have one
+ * @param  {[object]} rows [Map: player id -> row (readPlayerRows)]
+ * @return {[object]} names [Map: player id -> username]
+ */
+function usernames(rows) {
+	return new Map([...rows].filter(([, row]) => row.username).map(([id, row]) => [id, row.username.S]));
 }
 
 /**
@@ -262,6 +289,7 @@ module.exports = {
 	searchUsernames,
 	changeFriends,
 	changeFriendLists,
+	dropBlocked,
 	readFriendLists,
 	blockedEither,
 	retrieveFriends,
