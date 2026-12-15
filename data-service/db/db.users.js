@@ -539,5 +539,6 @@ module.exports = {
 	updateUserSettings,
 	storedSettings,
 	claimUsername,
-	deleteUser
+	deleteUser,
+	hasGameList
 };
