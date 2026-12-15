@@ -166,6 +166,7 @@ export function run(line, { data, handlers, term } = {}) {
 		call("forfeit");
 		return [];
 	case "init":
+		if (!d.over && d.watching) { return [WATCHING]; }
 		if (!d.over) { return [dim(t("Session open. Type resign first."))]; }
 		if (!action(d, "restart").enabled) { return [dim(t("Not available."))]; }
 		call("restart");

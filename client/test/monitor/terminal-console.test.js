@@ -456,8 +456,8 @@ group("commands", () => {
 		assert.equal(go("status", { ...WATCH, moves, fen: "x b - - 0 1" }).out[0][0], "Move 1. Awaiting [bob].");
 	});
 
-	test("move and resign on a watched game play nothing and ask nothing", () => {
-		for (const line of ["e2e4", "move e2e4", "resign"]) {
+	test("move, resign and init on a watched game play nothing and ask nothing", () => {
+		for (const line of ["e2e4", "move e2e4", "resign", "init"]) {
 			const { out, calls, term } = go(line, WATCH);
 			assert.deepEqual(out, [["Watching only.", "dim"]], line);
 			assert.deepEqual(calls, [], line);
