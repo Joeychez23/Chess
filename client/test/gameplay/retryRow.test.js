@@ -174,6 +174,16 @@ test("a press counts for its own try only: the next automatic failure makes the 
 	assert.equal(count(), "Next try in 10s");
 });
 
+test("a plain message of the same kind ends a waiting retry for good", () => {
+	showRetry("server", "No answer", fail);
+	showStatus("server", "Reload the page");
+	assert.equal(retrying("server"), false);
+	assert.equal(area.children.length, 0);
+	mock.timers.tick(120000);
+	assert.equal(asks, 0);
+	assert.equal(area.textContent, "Reload the page");
+});
+
 /* ---- the callers ---- */
 
 test("the AI, Card Guy, the opponent's move & a watched game use the row", () => {
