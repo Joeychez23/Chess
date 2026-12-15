@@ -72,7 +72,7 @@ module "monitoring_module" {
   alert_email      = var.alert_email
   site_domain_name = local.server_domain_names[0]
   table_names      = module.dynamodb_module.table_names
-  server_role_name = local.server_role_name
+  server_role_name = module.server_module.role_name
 }
 
 # WHERE THE ALERTS GO. SET IT IN terraform.auto.tfvars (NOT COMMITTED): alert_email = "you@example.com"
