@@ -156,7 +156,7 @@ function sendChat(gameId, text) {
 /**
  * @description Reports the opponent, or one of their chat messages (#110)
  * @param  {[object]} body [{ at (the message's time, left out for the player), reason, note, block }]
- * @return {[object]} response [{ status } | 400 | 403 | 409 "Already reported"]
+ * @return {[object]} response [{ status } | 400 | 403 | 409 "Already reported"], with player_id (the blocked player, to tell their Home) when block saved
  */
 function reportGame(gameId, body) {
 	return call("POST", `/games/${encodeURIComponent(gameId)}/report`, body);

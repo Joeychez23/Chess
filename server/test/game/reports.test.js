@@ -80,6 +80,15 @@ describe("reports", () => {
 		assert.equal(pages.sent, "reports.html");
 	});
 
+	test("a report that also blocks redraws both players' Homes", async () => {
+		const { gameId, alice, bob, at } = await chattedGame();
+		const alicesHome = await listen(alice);
+		const bobsHome = await listen(bob);
+		assert.equal((await report(bob, gameId, { at, reason: "abuse", block: true })).status, 200);
+		assert.deepEqual(await alicesHome.heard("friends"), {});
+		assert.deepEqual(await bobsHome.heard("friends"), {});
+	});
+
 	test("no report answer carries a player id", async () => {
 		const { gameId, bob, at } = await chattedGame();
 		const answers = [

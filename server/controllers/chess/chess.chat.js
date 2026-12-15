@@ -39,11 +39,15 @@ async function getChat(req, res) {
 /**
  * @description Reports the other player of a friend game, or one of their messages. limitReports runs first
  * @param  {[object]} req.body [{ at (the message's time, left out for the player), reason ("abuse" | "spam" | "cheating" | "other"), note (up to 300 characters), block (also blocks them) }]
- * @return {[object]} response [{ status, message }: 200 | 400 bad body | 403 | 409 "Already reported"]
+ * @return {[object]} response [{ status, message }: 200 | 400 bad body | 403 | 409 "Already reported"]. When it also blocked, both players' Homes redraw (socket "friends")
  */
 async function reportGame(req, res) {
 	const { at, reason, note, block } = req.body || {};
 	const response = await dataClient.reportGame(req.params.gameId, { at, reason, note, block }); // ONLY THESE FIELDS: THE DATA SERVICE REFUSES ANY OTHER
+	if (response.player_id) { // THE BLOCK SAVED, EVEN ON A REPEAT REPORT'S 409
+		emitToPlayer(chessGuards.userPlayerId(req.user), "friends", {});
+		emitToPlayer(response.player_id, "friends", {});
+	}
 	return chessGuards.reply(res, refusal(response));
 }
 
