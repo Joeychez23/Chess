@@ -7,17 +7,15 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const { SRC, readSrc, functionSource } = require("../helpers/source.js");
+const { walk } = require("../helpers/i18nScan.js"); // EVERY FILE UNDER A FOLDER
 
 const body = (file, name) => functionSource(readSrc(`js/gameplay/${file}`), name);
-const jsFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true })
-	.flatMap((entry) => entry.isDirectory() ? jsFiles(path.join(dir, entry.name)) : entry.name.endsWith(".js") ? [path.join(dir, entry.name)] : []);
 
 test("only the render loop's startAiSlide asks for the AI's move (one /ai-move request a turn)", () => {
-	const callers = jsFiles(path.join(SRC, "js"))
-		.flatMap((file) => (fs.readFileSync(file, "utf8").match(/(?<!function )\bplayAi\(/g) || []).map(() => path.relative(SRC, file)));
+	const callers = walk(path.join(SRC, "js"), ".js").map((file) => path.relative(SRC, file))
+		.flatMap((rel) => (readSrc(rel).match(/(?<!function )\bplayAi\(/g) || []).map(() => rel));
 	assert.deepEqual(callers, ["js/gameplay/index.js"]);
 	assert.match(body("index.js", "startAiSlide"), /await playAi\(/);
 });
@@ -25,5 +23,5 @@ test("only the render loop's startAiSlide asks for the AI's move (one /ai-move r
 test("a game that loads on the AI's turn hands the turn to the render loop without asking itself", () => {
 	const load = body("moves/index.js", "setInitialData");
 	assert.doesNotMatch(load, /playAi|aiMove/);
-	assert.match(load, /if \(game\.opponentColor == chessInst\.turn\(\)\) \{[^\n]*\n\t+game\.tiles = setTiles\(\);\n\t+giveAiTurn\(\);\n\t+return;/);
+	assert.match(load, /if \(game\.opponentColor == chessInst\.turn\(\)\) \{[^\n]*\n\t+game\.tiles = setTiles\(\);\n\t+giveAiTurn\(\);\n\t+\}/);
 });

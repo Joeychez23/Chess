@@ -13,7 +13,7 @@ const { tableSpots } = require("../../src/js/gameplay/three/cardTable/tableLayou
 const { CARD_SIZE } = require("../../src/js/gameplay/three/cardLayout.js");
 const { BOARD_SIZE, PIECE_TOP, DESK_Y, FOV, SMALL_FOV, FIT_NDC, MAX_DISTANCE } = require("../../src/js/gameplay/three/constants.js");
 const camera = require("../../src/js/gameplay/three/camera/index.js");
-const { installDocument, template, plaqueCorners } = require("../helpers/cardTableHarness.js");
+const { installDocument, template, assertPlaqueOnScreen } = require("../helpers/cardTableHarness.js");
 
 const BOTTOM_Z = 21.6, TOLERANCE = 0.05; // ON THE LEATHER EDGE, JUST PAST THE GREEN (THE USER'S PICKED VIEW, 2026-11-25; WAS 26.6)
 const DESK_EDGE = 32, CEILING = 96, SOUTH_WALL = 115 - 2.6; // generator/build_library.py: DESK y0 -32 -> z 32, CEIL 96, ROOM y0 -115 -> z 115 LESS ITS WAINSCOT RAIL (2.6)
@@ -276,13 +276,7 @@ test("a narrow-to-wide resize lays the plaques again after the settle moves the 
 			if (cam.position.distanceTo(from) > 1e-6) { moved++; }
 			assert.ok(relays > 0, `${where}: laid again`);
 			room.updateMatrixWorld(true);
-			for (const m of room.children.filter((o) => o.userData.button !== undefined)) {
-				const corners = plaqueCorners(m, cam);
-				assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
-				for (const q of corners) {
-					assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
-				}
-			}
+			for (const m of room.children.filter((o) => o.userData.button !== undefined)) { assertPlaqueOnScreen(m, cam, where); }
 			board.setRelay(() => {});
 			table.dispose();
 		}
@@ -337,13 +331,7 @@ test("a Flip Board turn from an orbited camera lays the plaques again where it l
 				assert.equal(s.cameraTurn, null, `${where}: landed`);
 				assert.equal(shown2D, up.length === 0, `${where}: the 2D buttons show exactly when no plaque is up (${up.length} up)`);
 				room.updateMatrixWorld(true);
-				for (const m of up) {
-					const corners = plaqueCorners(m, cam);
-					assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
-					for (const q of corners) {
-						assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
-					}
-				}
+				for (const m of up) { assertPlaqueOnScreen(m, cam, where); }
 				if (!az && up.length) { straightUp++; }
 				board.setRelay(() => {});
 				table.dispose();

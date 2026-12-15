@@ -79,9 +79,7 @@ export async function setInitialData(loaded) {
 			if (game.opponentColor == chessInst.turn()) { // renderLoop asks for the AI's move once & slides it in (startAiSlide)
 				game.tiles = setTiles();
 				giveAiTurn();
-				return;
 			}
-
 		}
 	} else {
 		console.log(game.response?.message || "The game didn't load");
