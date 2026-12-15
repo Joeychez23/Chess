@@ -1,7 +1,7 @@
 /*
  *  homeLayoutStyles.test.js  --  chess frontend tests
  *	Home's layout (client/src/css/homeLayout.css): one column on phones; from 800px (tablets up) the guest's main column & two rail blocks,
- *	& the signed-in Home's rows (.homeBand): the ways to play, Open Games across the page, Recent Games & Puzzles
+ *	& the signed-in Home's rows (.homeBand): its order on phones, then the ways to play, Open Games across the page, Recent Games & Puzzles
  *
  */
 
@@ -42,6 +42,14 @@ test("from 800px the grid is the main column & a rail of 280 to 440px, in two ro
 	const grid = rules(wide, ".homeGrid");
 	assert.ok(has(grid, /grid-template-columns:\s*minmax\(0, 1fr\) clamp\(280px, 28vw, 440px\);/));
 	assert.ok(has(grid, /grid-template-rows:\s*auto auto;/));
+});
+
+test("one gap between boxes at every level of the grid: 12px, 16px from 800px", () => {
+	assert.ok(has(rules(topLevel(), ".homeGrid"), /--home-gap:\s*12px;/) && has(rules(wide, ".homeGrid"), /--home-gap:\s*16px;/));
+	for (const selector of [".homeGrid", ".homeMain", ".homeGames", ".playRow"]) {
+		assert.ok(has(rules(topLevel(), selector), /(^|[\s;])gap:\s*var\(--home-gap\);/), selector);
+	}
+	assert.doesNotMatch(`${wide}\n${mediaBlocks("@media (min-width: 1150px)").join("\n")}`, /(^|[\s;{])gap:/, "no level sets a gap of its own from 800px");
 });
 
 test("from 800px both sides share the two rows, so each row's boxes end on one line", () => {
@@ -100,8 +108,14 @@ test("a press goes through the sign-in list's status line", () => {
 	assert.ok(has(rules(topLevel(), ".railList .who .spec"), /pointer-events:\s*none;/), "a press on the status line goes through to what's under it");
 });
 
-test("the boxes keep their DOM order: no order: anywhere", () => {
-	assert.doesNotMatch(css, /(^|[\s;{])order\s*:/);
+test("signed in, on phones: the waiting line, the ways to play, Puzzles, Open games, Recent games; nothing else is reordered", () => {
+	const [phone, ...more] = mediaBlocks("@media (max-width: 799px)");
+	assert.equal(more.length, 0);
+	const order = (selector) => Number(rules(phone, selector).map((body) => body.match(/order:\s*(\d+)/)).find(Boolean)?.[1]);
+	assert.deepEqual([".homeBand .waitingLink", ".homeBand .playRow", ".homeBand #puzzlesBox", ".homeBand #games", ".homeBand #finished"].map(order), [1, 2, 3, 4, 5]);
+	assert.ok(has(rules(phone, ".homeBand .homeGames"), /display:\s*contents;/), "Open games' wrapper steps aside, so the grid orders the waiting line & Open games apart");
+	assert.doesNotMatch(css.replace(phone, ""), /(^|[\s;{])order\s*:/, "the guest & every wider screen keep their DOM order");
+	for (const [, selector] of phone.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) { assert.match(selector.trim(), /^\.homeBand /, "the guest loads this sheet too"); }
 });
 
 test("the head's title is clamp(30px, 2.8vw, 38px)", () => {
@@ -123,39 +137,26 @@ test("every colour is a theme variable or a color-mix of them", () => {
 const WIDER = "@media (min-width: 1150px)";
 const wider = mediaBlocks(WIDER).join("\n");
 
+/** A rule's grid-template-areas as its rows of area names */
+const areas = (bodies) => [...(bodies.join("\n").match(/grid-template-areas:([^;]+);/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, row]) => row.trim().split(/\s+/));
+
 test("signed in, from 800px: the ways to play, Open Games across the page, then Recent Games beside Puzzles", () => {
-	assert.ok(has(rules(wide, ".homeBand"), /grid-template-rows:\s*auto auto auto;/));
+	assert.deepEqual(areas(rules(wide, ".homeBand")), [["play", "play"], ["games", "games"], ["recent", "puzzles"]]);
+	const placed = { ".homeBand .playRow": "play", ".homeBand .homeGames": "games", ".homeBand #finished": "recent", ".homeBand #puzzlesBox": "puzzles" };
+	for (const [selector, area] of Object.entries(placed)) { assert.ok(has(rules(wide, selector), new RegExp(`grid-area:\\s*${area};`)), selector); }
 	const row = rules(wide, ".homeBand .playRow");
-	assert.ok(has(row, /grid-column:\s*1 \/ span 2;/) && has(row, /grid-row:\s*1;/));
-	assert.ok(has(row, /display:\s*grid;/) && has(row, /grid-template-columns:\s*subgrid;/) && has(row, /gap:\s*16px;/), "AI & Online take the grid's own columns & gap, so they line up with the boxes under them");
-	const games = rules(wide, ".homeGames");
-	assert.ok(has(games, /grid-column:\s*1 \/ -1;/) && has(games, /grid-row:\s*2;/));
-	const recent = rules(wide, ".homeBand #finished");
-	assert.ok(has(recent, /grid-column:\s*1;/) && has(recent, /grid-row:\s*3;/));
-	const puzzles = rules(wide, ".homeBand #puzzlesBox");
-	assert.ok(has(puzzles, /grid-column:\s*2;/) && has(puzzles, /grid-row:\s*3;/));
+	assert.ok(has(row, /display:\s*grid;/) && has(row, /grid-template-columns:\s*subgrid;/), "AI & Online take the grid's own columns, so they line up with the boxes under them");
 });
 
 test("signed in, from 1150px: three columns, Puzzles beside the ways to play & Recent Games alone in the last row", () => {
-	assert.ok(has(rules(wider, ".homeBand"), /grid-template-columns:\s*minmax\(0, 7fr\) minmax\(0, 4fr\) clamp\(280px, 28vw, 440px\);/), "AI stays 1.75x Online");
-	const puzzles = rules(wider, ".homeBand #puzzlesBox");
-	assert.ok(has(puzzles, /grid-column:\s*3;/) && has(puzzles, /grid-row:\s*1;/));
-	assert.ok(has(rules(wider, ".homeBand #finished"), /grid-column:\s*1 \/ -1;/));
-	assert.ok(!rules(wider, ".homeGames").length, "Open Games stays in row 2, across the page");
+	const band = rules(wider, ".homeBand");
+	assert.ok(has(band, /grid-template-columns:\s*minmax\(0, 7fr\) minmax\(0, 4fr\) clamp\(280px, 28vw, 440px\);/), "AI stays 1.75x Online");
+	assert.deepEqual(areas(band), [["play", "play", "puzzles"], ["games", "games", "games"], ["recent", "recent", "recent"]]);
+	assert.doesNotMatch(wider, /grid-(area|row|column):/, "the areas alone move the boxes");
 });
 
-test("the signed-in rows leave the guest's grid alone: every rule of theirs is under .homeBand or .homeGames", () => {
-	for (const block of [wide, wider]) {
-		for (const [, selector] of block.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
-			if (selector.includes("#notifyPrompt")) { continue; } // HOME ONLY BY ITS ID
-			if (/#finished|#puzzlesBox|#puzzleStart|\.clockGrid|\.puzzlePair|\.playRow \{|#finishedList/.test(selector + "{") && !/^\.homeMain|^\.homeRail/.test(selector.trim())) {
-				assert.match(selector, /\.homeBand|\.homeGames/, selector.trim());
-			}
-		}
+test("the signed-in rows leave the guest's grid alone: from 800px every rule is the grid's, a guest wrapper's, or under .homeBand", () => {
+	for (const [, selector] of `${wide}\n${wider}`.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+		assert.match(selector.trim(), /^\.home(Grid|Main|RailTop|RailBottom|Band)\b/, selector.trim());
 	}
-});
-
-test("from 800px an empty notify status line takes no room under the buttons", () => {
-	const note = rules(wide, "#notifyPrompt .note:empty");
-	assert.ok(has(note, /min-height:\s*0;/) && has(note, /margin-top:\s*-8px;/), "the margin takes back the prompt's 8px row gap");
 });

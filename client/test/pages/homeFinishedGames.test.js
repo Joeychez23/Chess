@@ -27,8 +27,8 @@ test("an aborted finished game reads Aborted once, with no Draw and no repeated 
 	const node = () => { const parts = {}; return { set innerHTML(v) {}, querySelector: (q) => (parts[q] ||= {}), parts }; };
 	const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
 	const document = { createElement: () => ({ ...node(), append(child) { this.child = child; } }) };
-	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "showRecentRows", "recentExpanded", "resultWord", "fitRecentRows", body("listFinishedGames"))(
-		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, false, resultWord, () => {});
+	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", body("listFinishedGames"))(
+		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, resultWord);
 	const link = finishedList.rows[0].child;
 	assert.equal(link.parts[".label"].innerText, "Aborted");
 	assert.equal(link.parts[".gameInfo"].innerText, "vs Bob // You play white");

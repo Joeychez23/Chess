@@ -294,26 +294,40 @@ function listFinishedGames(gameData, levels) {
 		return listElement;
 	});
 	finishedList.replaceChildren(...rows); // Built first, then swapped in one step, as in listGames
-	showRecentRows(rows, recentExpanded);
 	noFinished.hidden = games.length > 0;
 	if (!games.length) { noFinished.innerText = t("No finished games yet. They show up here when a game ends."); }
-	fitRecentRows();
+	fitRecentRows(); // Last: it measures the list as the box now lays it out
 }
 
 /**
- * @description Recent games shows RECENT_SHOWN rows (more where they fit, fitRecentRows), or all of them after All recent games.
- * The foot ("5 of 20" & the button) shows only when there are more
+ * @description Recent games shows RECENT_SHOWN rows, more where they fit, or all of them after All recent games. Run when the games are
+ * listed, when the toggle is pressed & when the box changes size.
+ * More where they fit: beside a taller Puzzles box (homeLayout.css, 800 to 1149px) it shows as many rows as fit instead of a gap over
+ * its foot. Measured with RECENT_SHOWN rows showing: there the list is as tall as its row of the page leaves it. Anywhere else the list
+ * is only as tall as its five rows, so it stays at five
+ */
+function fitRecentRows() {
+	const rows = [...finishedList.children];
+	showRecentRows(rows, RECENT_SHOWN);
+	if (recentExpanded || rows.length <= RECENT_SHOWN) { return; }
+	const rowHeight = Math.max(...rows.slice(0, RECENT_SHOWN).map((row) => row.firstElementChild.getBoundingClientRect().height)) + 1; // THE LINK, NOT ITS STRETCHED <li>, & THE 1px RULE
+	const fits = Math.floor(finishedList.getBoundingClientRect().height / rowHeight);
+	if (fits > RECENT_SHOWN) { showRecentRows(rows, fits); }
+}
+
+/**
+ * @description Shows the first `shown` rows of Recent games, or every row while All recent games is open (recentExpanded).
+ * The foot ("5 of 20" & the button) shows only when there are more than `shown`
  * @param  {[array]} rows [the list's <li>s]
- * @param  {[boolean]} expanded [true: all of them]
  * @param  {[number]} shown [rows shown while not expanded]
  */
-function showRecentRows(rows, expanded, shown = RECENT_SHOWN) {
-	rows.forEach(function (row, i) { row.hidden = !expanded && i >= shown; });
+function showRecentRows(rows, shown) {
+	rows.forEach(function (row, i) { row.hidden = !recentExpanded && i >= shown; });
 	recentFoot.hidden = rows.length <= shown;
-	recentToggle.setAttribute("aria-expanded", String(expanded)); // A SCREEN READER HEARS THE LIST OPEN
+	recentToggle.setAttribute("aria-expanded", String(recentExpanded)); // A SCREEN READER HEARS THE LIST OPEN
 	if (recentFoot.hidden) { return; }
-	recentCount.textContent = t("{shown} of {total}", { shown: expanded ? rows.length : shown, total: rows.length });
-	recentToggle.textContent = expanded ? t("Fewer recent games") : t("All recent games");
+	recentCount.textContent = t("{shown} of {total}", { shown: recentExpanded ? rows.length : shown, total: rows.length });
+	recentToggle.textContent = recentExpanded ? t("Fewer recent games") : t("All recent games");
 }
 
 /**
@@ -321,22 +335,7 @@ function showRecentRows(rows, expanded, shown = RECENT_SHOWN) {
  */
 function toggleRecentGames() {
 	recentExpanded = !recentExpanded;
-	showRecentRows([...finishedList.children], recentExpanded);
 	fitRecentRows();
-}
-
-/**
- * @description Beside a taller Puzzles box (homeLayout.css, 800 to 1149px) Recent games shows as many rows as fit instead of a gap over
- * its foot. Measured with RECENT_SHOWN rows showing: there the list is as tall as its row of the page leaves it. Anywhere else the list
- * is only as tall as its five rows, so it stays at five
- */
-function fitRecentRows() {
-	const rows = [...finishedList.children];
-	if (recentExpanded || rows.length <= RECENT_SHOWN) { return; }
-	showRecentRows(rows, false);
-	const rowHeight = Math.max(...rows.slice(0, RECENT_SHOWN).map((row) => row.firstElementChild.getBoundingClientRect().height)) + 1; // THE LINK, NOT ITS STRETCHED <li>, & THE 1px RULE
-	const fits = Math.floor(finishedList.getBoundingClientRect().height / rowHeight);
-	if (fits > RECENT_SHOWN) { showRecentRows(rows, false, fits); }
 }
 
 /**

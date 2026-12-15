@@ -1,7 +1,7 @@
 /*
  *  homeOpenGamesStyles.test.js  --  client tests
- *	openGames.css: Home's Open games rows with small boards & its tiles, the one-line empty state, the phone order (the waiting line,
- *	the ways to play, Puzzles, Open games, Recent games), and the waiting line to /friends
+ *	openGames.css: Home's Open games rows with small boards & its tiles, the one-line empty state, the notify prompt,
+ *	and the waiting line to /friends
  *
  */
 
@@ -14,7 +14,6 @@ const css = readSrc("css/openGames.css");
 
 const all = rulesSquashed(css);
 const find = (selector, media) => all.filter(r => r.selector == selector && r.media == media);
-const ONE_COLUMN = "@media (max-width: 799px)";
 const EMPTY = '#games[data-state="empty"]';
 
 const WIDE = "@container games (min-width: 560px)";
@@ -71,14 +70,13 @@ test("Open games is a baize box until it has a game to show", () => {
 
 test("the empty state shrinks Open games but never moves it", () => {
 	assert.ok(all.length > 0, "openGames.css has rules");
-	assert.ok(!all.some(r => r.selector.includes(":empty")), "no :empty selector");
+	assert.ok(!all.some(r => /#games|#gameList|\.gameCards/.test(r.selector) && r.selector.includes(":empty")), "the box & its list are never keyed on :empty");
 	assert.ok(!all.some(r => r.selector.includes(EMPTY) && /order:/.test(r.body)), "no order for an empty box");
 	assert.ok(find(EMPTY, "").some(r => /min-height:\s*0/.test(r.body)));
 });
 
-test("on phones: the waiting line, the ways to play, Puzzles, Open games, Recent games, and Invites is gone", () => {
-	const order = (selector) => Number(find(selector, ONE_COLUMN).map(r => r.body.match(/order:\s*(\d+)/)).find(Boolean)?.[1]);
-	assert.deepEqual([".waitingLink", ".playRow", "#puzzlesBox", "#games", "#finished"].map(order), [1, 2, 3, 4, 5]);
+test("the page's order is homeLayout.css's, and Invites is gone", () => {
+	assert.ok(!all.some(r => /(^|[\s;{])order\s*:/.test(r.body) || r.selector.includes(".homeGames")), "this sheet is the box & the waiting line, not where they go");
 	assert.ok(!all.some(r => r.selector.includes("#invites") || r.selector.includes("#noInvites")));
 });
 
@@ -92,6 +90,7 @@ test("from 800px the notify buttons share a row, & the shown prompt alone is a f
 	for (const re of [/display:\s*flex/, /flex-wrap:\s*wrap/, /gap:\s*8px/]) { assert.ok(re.test(row), String(re)); }
 	assert.ok(!all.some(r => r.selector == "#notifyPrompt" && /display:/.test(r.body)), "display on the bare id would show an emptied prompt");
 	assert.ok(find("#notifyPrompt .note", FROM_TABLET).some(r => /flex:\s*1 1 100%/.test(r.body)), "its status line takes its own row");
+	assert.ok(find("#notifyPrompt .note:empty", FROM_TABLET).some(r => /min-height:\s*0/.test(r.body) && /margin-top:\s*-8px/.test(r.body)), "empty, it takes no room: the margin takes back the prompt's 8px row gap");
 	assert.ok(!all.some(r => r.media == "" && r.selector.startsWith("#notifyPrompt:not")), "phones keep the prompt as it was");
 });
 
@@ -109,11 +108,6 @@ test("the waiting line is one row: Play a friend's mark, its text, then a gold a
 	assert.ok(find(".waitingLink .boxMark", "").some(r => /width:\s*48px/.test(r.body) && /height:\s*48px/.test(r.body)));
 	assert.ok(!all.some(r => r.selector == ".waitingLink svg"), "the arrow's gold stroke stays off the mark");
 	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
-});
-
-test("one column flattens Open games' wrapper so the grid orders the waiting line & Open games apart", () => {
-	const flat = find(".homeGames", ONE_COLUMN);
-	assert.ok(flat.some(r => /display:\s*contents/.test(r.body)));
 });
 
 test("your move is a gold wash at or under 18%", () => {

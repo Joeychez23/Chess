@@ -2,7 +2,7 @@
 /* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
    A narrow box (a phone) lists them as rows, a small board on the left; a wide box (560px+) sets tiles, board beside words;
    odd count: first game takes the row.
-   From 800px it runs across the page under the ways to play; on a phone it follows Puzzles. No open games: the box shrinks to a short note, in the same place.
+   From 800px it runs across the page under the ways to play; on a phone it follows Puzzles (the page's rows & order: homeLayout.css). No open games: the box shrinks to a short note, in the same place.
    The waiting line ("3 waiting on you", a link to /friends) is here too, under Open games */
 /* ---------------------------------------------------------------- */
 
@@ -225,8 +225,12 @@ li:first-child > .gameCard { margin-top: -6px; }
 		align-items: center;
 		gap: 8px;
 	}
-	#notifyPrompt .note { /* "COULDN'T TURN ON NOTIFICATIONS" TAKES ITS OWN ROW (EMPTY: homeLayout.css) */
+	#notifyPrompt .note { /* "COULDN'T TURN ON NOTIFICATIONS" TAKES ITS OWN ROW */
 		flex: 1 1 100%;
+	}
+	#notifyPrompt .note:empty { /* NOTHING TO SAY: NO BLANK ROW UNDER THE BUTTONS. NO HEIGHT, & THE MARGIN TAKES BACK ITS ROW GAP. IT STAYS IN THE PAGE FOR SCREEN READERS */
+		min-height: 0;
+		margin-top: -8px;
 	}
 }
 
@@ -270,18 +274,6 @@ li:first-child > .gameCard { margin-top: -6px; }
 #games[data-state="empty"] .gamesEmpty {
 	flex: 1 1 240px;
 	margin: 0;
-}
-
-/* ONE COLUMN (PHONES): OPEN GAMES' WRAPPER STEPS ASIDE SO THE WAITING LINE CAN LEAD.
-   WHAT'S WAITING ON YOU, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
-   FROM 800px THE ROWS ARE SET IN homeLayout.css (.homeBand) */
-@media (max-width: 799px) {
-	.homeGames { display: contents; }
-	.waitingLink { order: 1; }
-	.playRow { order: 2; }
-	#puzzlesBox { order: 3; }
-	#games { order: 4; }
-	#finished { order: 5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
