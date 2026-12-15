@@ -92,5 +92,5 @@ test("nothing is fitted while all the games show, or with five or fewer", () => 
 
 test("Home fits the rows after listing them and whenever Recent Games changes size", () => {
 	assert.match(body("listFinishedGames"), /fitRecentRows\(\);\s*$/);
-	assert.match(source, /new ResizeObserver\(fitRecentRows\)\.observe\(document\.getElementById\("finished"\)\)/);
+	assert.match(source, /new ResizeObserver\(\(\) => requestAnimationFrame\(fitRecentRows\)\)\.observe\(document\.getElementById\("finished"\)\)/, "a frame later: fitting inside the observer resizes the box it watches, a ResizeObserver loop error");
 });

@@ -95,7 +95,7 @@ preloadImages(); // The game's images, as soon as the page opens, so the game op
 startGameLinks(); // Continue current game & Open games say Loading too
 optNewSoloBtn.addEventListener("click", handleNewSoloGame);
 recentToggle.addEventListener("click", toggleRecentGames);
-new ResizeObserver(fitRecentRows).observe(document.getElementById("finished")); // Its width & the height Puzzles gives it change with the window
+new ResizeObserver(() => requestAnimationFrame(fitRecentRows)).observe(document.getElementById("finished")); // Its width & the height Puzzles gives it change with the window. The next frame: resizing the box inside its own observer is a "ResizeObserver loop" error
 puzzleStartForm.addEventListener("submit", handlePuzzleStart);
 puzzleRangeSelect.addEventListener("change", showUnlimitedHref);
 puzzleThemeSelect.addEventListener("change", showUnlimitedHref);
