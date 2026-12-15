@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, DEFAULT_POSITION } = require("chess.js");
-const { watchStep, watcherText, watchTitle, offerText, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
+const { watchStep, watcherText, watchTitle, offerText, watchClockNames, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
 
 const START = DEFAULT_POSITION;
 
@@ -117,4 +117,10 @@ test("a standing draw offer & takeback request name who made them, and nothing s
 	assert.equal(offerText({ ...names, draw_offer: "w", takeback_request: "b" }), "Alice offers a draw. Bob asks for a takeback");
 	assert.equal(offerText({ draw_offer: "w", takeback_request: null }), "Player offers a draw");
 	assert.equal(offerText({ ...names, draw_offer: null, takeback_request: null }), "");
+});
+
+test("a spectator's clock captions put black by the top clock, with a ? while a rating is provisional", () => {
+	const fetched = { white_name: "Alice", black_name: "Bob", white_rating: { rating: 1520, provisional: false }, black_rating: { rating: 1480, provisional: true } };
+	assert.deepEqual(watchClockNames(fetched), { top: "Bob 1480?", bottom: "Alice 1520" });
+	assert.deepEqual(watchClockNames({}), { top: "Player", bottom: "Player" });
 });

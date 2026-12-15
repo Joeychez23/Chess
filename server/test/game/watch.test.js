@@ -52,6 +52,7 @@ describe("watching a game", () => {
 		assert.deepEqual(seen.moves, ["e4"]);
 		for (const list of ["w_knight", "b_knight", "w_piece", "b_piece"]) { assert.ok(list in seen, `no ${list}`); }
 		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], [null, null, null]);
+		assert.deepEqual([seen.white_rating, seen.black_rating], [{ rating: 1500, provisional: true, rated_games: 0 }, { rating: 1500, provisional: true, rated_games: 0 }]);
 	});
 
 	test("a standing draw offer & takeback request show as colors, and a move ends the draw offer", async () => {

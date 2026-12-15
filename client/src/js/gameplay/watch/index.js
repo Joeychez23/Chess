@@ -20,8 +20,8 @@ const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SE
 const { socketHandlers, OFFLINE_POLL } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM, & HOW OFTEN THE GAME IS READ WITH THE SOCKET DOWN
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
-const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
-const { watchStep, refetchOutcome, slideStarted, offerText, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN, WHETHER A SLIDE STARTED & A STANDING OFFER'S LINE
+const { syncClocks, setClockNames } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL & THE NAMES BY THEM
+const { watchStep, refetchOutcome, slideStarted, offerText, watchClockNames, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN, WHETHER A SLIDE STARTED & A STANDING OFFER'S LINE
 
 let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
 let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
@@ -42,6 +42,7 @@ let offlinePoll = null; // READS THE GAME EVERY OFFLINE_POLL WHILE THE SOCKET IS
 export function startWatch(response) {
 	shown = shownOf(response);
 	syncClocks(response);
+	setClockNames(watchClockNames(response)); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME
 	showOffers(response);
 	if (response.state == "CLOSED") { showEnd(response); }
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
@@ -185,6 +186,7 @@ function show(fetched) {
 	showOpening(fetched.opening);
 	shown = shownOf(fetched);
 	syncClocks(fetched);
+	setClockNames(watchClockNames(fetched)); // THE RATINGS CHANGE WHEN A RATED GAME ENDS
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
 }
 

@@ -36,7 +36,7 @@ describe("watching a game", () => {
 		assert.equal(response.http, 200);
 		assert.equal(response.game_data.game_id, "game1");
 		assert.deepEqual(response.game_data.moves, ["e4"]);
-
+		assert.deepEqual(response.ratings, { alice: { rating: 1500, rated_games: 0 }, bob: { rating: 1500, rated_games: 0 } }); // THE NAMES BY THE CLOCKS
 	});
 
 	test("a finished game can be watched for 10 minutes after it ends, then never", async () => {

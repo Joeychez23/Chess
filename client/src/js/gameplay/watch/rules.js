@@ -75,6 +75,16 @@ function offerText(fetched) {
 	return lines.join(". ");
 }
 
+/**
+ * @description The names & ratings by a spectator's clocks (#582): the board is white's side, so black's by the top clock. "Bob 1480?" while provisional
+ * @param  {[object]} fetched [the game from the server: { white_name, black_name, white_rating, black_rating ({ rating, provisional } | missing) }]
+ * @return {[object]} names [{ top, bottom }, for clock/index.js setClockNames]
+ */
+function watchClockNames(fetched) {
+	const caption = (name, rating) => `${name || t("Player")}${rating ? ` ${rating.rating}${rating.provisional ? "?" : ""}` : ""}`;
+	return { top: caption(fetched.black_name, fetched.black_rating), bottom: caption(fetched.white_name, fetched.white_rating) };
+}
+
 /* ---------------------------------------------------------------- */
 // Room Events & Refetches
 /* ---------------------------------------------------------------- */
@@ -125,4 +135,4 @@ function slideStarted(tiles, from) {
 }
 
 
-module.exports = { watchStep, watcherText, watchTitle, offerText, othersEvent, catchesUpOnJoin, refetchOutcome, slideStarted, SLIDE_LIMIT_MS };
+module.exports = { watchStep, watcherText, watchTitle, offerText, watchClockNames, othersEvent, catchesUpOnJoin, refetchOutcome, slideStarted, SLIDE_LIMIT_MS };
