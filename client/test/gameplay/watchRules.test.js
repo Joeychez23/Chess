@@ -124,3 +124,8 @@ test("a spectator's clock captions put black by the top clock, with a ? while a 
 	assert.deepEqual(watchClockNames(fetched), { top: "Bob 1480?", bottom: "Alice 1520" });
 	assert.deepEqual(watchClockNames({}), { top: "Player", bottom: "Player" });
 });
+
+test("the same moves and state on a different board jump", () => {
+	const B1 = board(["e4"]);
+	assert.equal(watchStep({ moves: ["e4"], board: B1, state: "OPEN" }, { moves: ["e4"], game_board: board(["d4"]), state: "OPEN" }).kind, "jump");
+});

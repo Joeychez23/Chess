@@ -247,8 +247,17 @@ test("a redraw puts an unconfirmed Remove friend back", async () => {
 
 test("a profile's watch link", () => {
 	const watchLink = new Function("gameId", body("watchLink"));
-	assert.equal(watchLink("abc"), "/watch/abc");
+	assert.equal(watchLink("a b/c?d"), "/watch/a%20b%2Fc%3Fd"); // AN ID THAT NEEDS ENCODING
 	assert.equal(watchLink(null), null);
+});
+
+test("your own profile never shows Watch: its button stays hidden in the hidden actions row", () => {
+	const load = body("loadProfile");
+	assert.ok(load.indexOf("if (profile.is_me) { return") < load.indexOf("watchButton.hidden = !watchHref;"), "the own-profile return comes before Watch is shown");
+	assert.ok(load.indexOf("if (profile.is_me) { return") < load.indexOf("profileActions.hidden = false;"));
+	const html = readSrc("js/pages/profile/profile.html");
+	assert.match(html, /<div class="actions" id="profileActions" hidden>/);
+	assert.match(html, /<a class="btn btnLine" id="watchLink" href="\/" hidden>/);
 });
 
 test("a card game you played in links to its final board", () => {

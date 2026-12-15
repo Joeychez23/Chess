@@ -72,6 +72,20 @@ describe("watching a game", () => {
 		}
 	});
 
+	test("a read that closes an overdue game says it timed out, refused or not", async () => {
+		const past = { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } }; // PAST ITS MOVE DEADLINE
+		await friendGame("game1", "alice", "bob", { params: { days_per_move: 1 } });
+		poke("chess_db", "game1", past);
+		const read = await watch("game1");
+		assert.deepEqual([read.http, read.timed_out, read.game_data.state, read.game_data.reason], [200, true, "CLOSED", "timeout"]);
+
+		await friendGame("off1", "alice", "bob", { params: { days_per_move: 1, spectators: 0 } });
+		poke("chess_db", "off1", past);
+		const refused = await watch("off1");
+		assert.deepEqual([refused.http, refused.timed_out, refused.closed_game.game_id, refused.closed_game.reason], [403, true, "off1", "timeout"]);
+		assert.equal(refused.game_data, undefined); // THE CHESS SERVER TELLS BOTH PLAYERS, THE SPECTATOR STILL SEES NOTHING
+	});
+
 	test("a game that isn't there answers as a read of it does", async () => {
 		const read = await call("GET", "/games/missing", { as: carol });
 		assert.deepEqual(await watch("missing"), read);

@@ -13,11 +13,12 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, callBody: body, page, player, named, poke, listen } = testServer;
+const { call, callBody: body, page, player, named, peek, poke, listen } = testServer;
 const { friendGame, move } = require("../helpers/games.js");
 const { stubPages } = require("../helpers/pages.js");
 const { raceTimeout } = require("../helpers/testKit.js");
 const { timers } = require("../../utils/clockTimers.js");
+const fakeDynamo = require("../../../data-service/test/helpers/fakeDynamo.js");
 
 let server;
 const pages = stubPages();
@@ -210,6 +211,19 @@ describe("the watch and live pages", () => {
 		await page(`/watch/${gameId}`, { as: player("carol") });
 		assert.equal(pages.sent, "play.html");
 		assert.equal((await page(`/watch/${gameId}`, { as: alice })).location, `/play/${gameId}`);
+	});
+
+	test("a player's redirect from a hostile game id stays a same-site /play/<encoded id> path", async () => {
+		const { gameId, white: alice } = await watchedGame();
+		const hostile = ["a/b", "../../evil", "//evil.example", "\\\\evil.example", `x"'<script>alert(1)</script>`, "a\r\nSet-Cookie: x=1", "%2F"];
+		for (const id of hostile) {
+			await fakeDynamo.client.putItem({ TableName: "chess_db", Item: { ...peek("chess_db", gameId), game_id: { S: id } } }); // ALICE'S GAME UNDER THE HOSTILE ID, SO SHE GETS THE PLAYER'S REDIRECT
+			const { location } = await page(`/watch/${encodeURIComponent(id)}`, { as: alice });
+			assert.equal(location, `/play/${encodeURIComponent(id)}`, id);
+			const target = new URL(location, "https://chess.example");
+			assert.equal(target.origin, "https://chess.example", id);
+			assert.equal(target.pathname.split("/").length, 3, id); // ONE SEGMENT AFTER /play/
+		}
 	});
 
 	test("a game that can't be watched or isn't there still sends the page", async () => {
