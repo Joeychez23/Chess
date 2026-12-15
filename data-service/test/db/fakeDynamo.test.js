@@ -48,6 +48,8 @@ test("the rating index lists only rows with board, highest rating first, by numb
 	assert.deepEqual(page.Items[0], { username: { S: "b" }, rating: { N: "1500" }, rated_games: { N: "12" } });
 });
 
+// THIS PROVES THE FAKE ONLY, NOT REAL DYNAMODB: THE INDEX IS DEFINED IN terraform/modules/dynamodb, SO A CHANGE TO ITS KEYS OR PROJECTION
+// NEEDS A CHECK AGAINST DYNAMODB LOCAL OR THE REAL TABLE
 test("the live-games index returns only items with live, newest live_at first, with the limit", async () => {
 	const game = (id, liveAt) => connection.putItem({ TableName: "chess_db", Item: { game_id: { S: id }, white_name: { S: "alice" }, black_name: { S: "bob" }, white_player_id: { S: "alice" },
 		...(liveAt ? { live: { S: "friend" }, live_at: { N: `${liveAt}` } } : {}) } });

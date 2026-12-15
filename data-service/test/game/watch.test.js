@@ -36,7 +36,7 @@ describe("watching a game", () => {
 		assert.equal(response.http, 200);
 		assert.equal(response.game_data.game_id, "game1");
 		assert.deepEqual(response.game_data.moves, ["e4"]);
-
+		assert.deepEqual(response.ratings, { alice: { rating: 1500, rated_games: 0 }, bob: { rating: 1500, rated_games: 0 } }); // THE NAMES BY THE CLOCKS
 	});
 
 	test("a finished game can be watched for 10 minutes after it ends, then never", async () => {
@@ -70,6 +70,20 @@ describe("watching a game", () => {
 			assert.equal(response.message, "This game can't be watched", gameId);
 			assert.equal(response.game_data, undefined, gameId);
 		}
+	});
+
+	test("a read that closes an overdue game says it timed out, refused or not", async () => {
+		const past = { move_deadline: { N: `${Math.floor(Date.now() / 1000) - 10}` } }; // PAST ITS MOVE DEADLINE
+		await friendGame("game1", "alice", "bob", { params: { days_per_move: 1 } });
+		poke("chess_db", "game1", past);
+		const read = await watch("game1");
+		assert.deepEqual([read.http, read.timed_out, read.game_data.state, read.game_data.reason], [200, true, "CLOSED", "timeout"]);
+
+		await friendGame("off1", "alice", "bob", { params: { days_per_move: 1, spectators: 0 } });
+		poke("chess_db", "off1", past);
+		const refused = await watch("off1");
+		assert.deepEqual([refused.http, refused.timed_out, refused.closed_game.game_id, refused.closed_game.reason], [403, true, "off1", "timeout"]);
+		assert.equal(refused.game_data, undefined); // THE CHESS SERVER TELLS BOTH PLAYERS, THE SPECTATOR STILL SEES NOTHING
 	});
 
 	test("a game that isn't there answers as a read of it does", async () => {

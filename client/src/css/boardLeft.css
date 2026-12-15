@@ -460,7 +460,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerTop { grid-area: top; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelPrompts { grid-area: prompts; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelHead { grid-area: head; }
-body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 10px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 3px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #panelStatus { grid-area: status; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])) #playerBottom { grid-area: bottom; }
 
@@ -471,7 +471,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPane
 }
 
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S OWN SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
-	scroll-padding-bottom: calc(var(--steps-h) + 10px);
+	scroll-padding-bottom: calc(var(--steps-h) + 3px);
 }
 
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#analysisPanel:not([hidden]), #puzzlePanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) #moveListRows { /* THE KEYS SHOWN: THE MOVES RUN DOWN TO THEIR FOOT, SO THE KEYS LIE OVER THE MOVES' OWN END, WHICH SCROLLS CLEAR OF THEM (scrollToNewest & A STEP). NO KEYS (/puzzles): AS BEFORE */
@@ -534,7 +534,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyz
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #moveListTabs { grid-area: tabs; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #reviewBox { grid-area: review; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #replayAnalyze { grid-area: link; }
-body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 10px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
+body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelSteps { grid-area: steps; grid-row-start: rows; align-self: end; position: sticky; bottom: 3px; z-index: 1; background-image: linear-gradient(var(--walnut), var(--walnut)); background-position: left 10px top 0; background-size: calc(100% - 10px) 100%; background-repeat: no-repeat; } /* THE KEYS STAY AT THE FOOT OF THE VIEW WHILE THE PANEL SCROLLS: THE AREA REACHES UP OVER THE MOVES SO sticky HAS ROOM TO HOLD THEM. 10PX UP & OPAQUE RIGHT OF A 10PX LEFT STRIP, AS IN ONE COLUMN: THE SLAB'S LINE SHOWS ROUND THEM; THE RIGHT EDGE IS THE COLUMNS' RULE */
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #panelStatus { grid-area: status; }
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) #playerBottom { grid-area: bottom; }
 
@@ -545,7 +545,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyz
 }
 
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S OWN SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
-	scroll-padding-bottom: calc(var(--steps-h) + 10px);
+	scroll-padding-bottom: calc(var(--steps-h) + 3px);
 }
 
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) #moveListRows { /* THE KEYS SHOWN: THE MOVES RUN DOWN TO THEIR FOOT, SO THE KEYS LIE OVER THE MOVES' OWN END, WHICH SCROLLS CLEAR OF THEM (scrollToNewest & A STEP). NO KEYS (/puzzles): AS BEFORE */
@@ -588,7 +588,7 @@ body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMe
 /* /analysis IN ONE COLUMN: THE KEYS STAY UNDER THE MOVES (NO order) BUT STICK TO THE PANEL'S FOOT THE SAME WAY, SO A SHORT WINDOW (1366x768) STILL SHOWS THEM. A STEP STOPS THE MOVE ABOVE THEM (scroll-padding, BELOW) */
 body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden])) #panelSteps {
 	position: sticky;
-	bottom: 10px; /* panel.css'S ::after SPACER: WHERE THEY END SCROLLED TO THE END, CLEAR OF THE STRINGING & KEYS */
+	bottom: 3px; /* 10PX UP WITH panel.css'S 7PX BORDER: panel.css'S ::after SPACER: WHERE THEY END SCROLLED TO THE END, CLEAR OF THE STRINGING & KEYS */
 	z-index: 1;
 	background-image: linear-gradient(var(--walnut), var(--walnut)); /* OPAQUE BETWEEN ITS 10PX SIDE STRIPS, AS #panelPeek: panel.css'S LINE (6-7PX IN) SHOWS BESIDE IT */
 	background-position: left 10px top 0;
@@ -597,7 +597,7 @@ body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMe
 }
 
 body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden]), #analysisPanel:not([hidden])):has(#panelSteps > #replayBar:not([hidden])) { /* THE KEYS STICK 10PX UP OVER THE PANEL'S SCROLL: A STEP (movelist setCurrentPly, scrollIntoView nearest) STOPS THE MOVE ABOVE THEM */
-	scroll-padding-bottom: calc(var(--steps-h) + 10px);
+	scroll-padding-bottom: calc(var(--steps-h) + 3px);
 }
 
 body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.below):not(.inMenu):not(.peek):has(#replayAnalyze:not([hidden])) #panelStatus { /* AFTER THE KEYS (LATER IN THE MARKUP), BEFORE THE BOTTOM ROW (order: 2) */

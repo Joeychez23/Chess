@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, DEFAULT_POSITION } = require("chess.js");
-const { watchStep, watcherText, watchTitle, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
+const { watchStep, watcherText, watchTitle, offerText, watchClockNames, othersEvent, refetchOutcome, catchesUpOnJoin, slideStarted, SLIDE_LIMIT_MS } = require("../../src/js/gameplay/watch/rules.js");
 
 const START = DEFAULT_POSITION;
 
@@ -108,4 +108,24 @@ test("no tile on the from square, or none sliding, means it never started", () =
 });
 test("the slide time limit is longer than the longest slide", () => {
 	assert.ok(SLIDE_LIMIT_MS > 7 * 263 + 100);
+});
+
+test("a standing draw offer & takeback request name who made them, and nothing standing says nothing", () => {
+	const names = { white_name: "Alice", black_name: "Bob" };
+	assert.equal(offerText({ ...names, draw_offer: "b", takeback_request: null }), "Bob offers a draw");
+	assert.equal(offerText({ ...names, draw_offer: null, takeback_request: "w" }), "Alice asks for a takeback");
+	assert.equal(offerText({ ...names, draw_offer: "w", takeback_request: "b" }), "Alice offers a draw. Bob asks for a takeback");
+	assert.equal(offerText({ draw_offer: "w", takeback_request: null }), "Player offers a draw");
+	assert.equal(offerText({ ...names, draw_offer: null, takeback_request: null }), "");
+});
+
+test("a spectator's clock captions put black by the top clock, with a ? while a rating is provisional", () => {
+	const fetched = { white_name: "Alice", black_name: "Bob", white_rating: { rating: 1520, provisional: false }, black_rating: { rating: 1480, provisional: true } };
+	assert.deepEqual(watchClockNames(fetched), { top: "Bob 1480?", bottom: "Alice 1520" });
+	assert.deepEqual(watchClockNames({}), { top: "Player", bottom: "Player" });
+});
+
+test("the same moves and state on a different board jump", () => {
+	const B1 = board(["e4"]);
+	assert.equal(watchStep({ moves: ["e4"], board: B1, state: "OPEN" }, { moves: ["e4"], game_board: board(["d4"]), state: "OPEN" }).kind, "jump");
 });

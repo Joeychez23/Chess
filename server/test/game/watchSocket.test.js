@@ -2,7 +2,8 @@
  *  watchSocket.test.js  --  chess server tests
  *	Spectating over Socket.IO (server/socket.js watch-game, #104)
  *  A spectator's tab joins the game's watch room ("watch:<game_id>") & hears its events without the players' ids, every game that can't be
- *  watched is refused, a spectator never looks like a player coming or going, everyone hears how many are watching, and a tab is in one game at a time
+ *  watched is refused, a spectator never looks like a player coming or going, everyone hears how many are watching, and a tab is in one game at a time.
+ *  watch-game shares join-game's limit, and a run out session (401) or a data service that's down (503) is answered without watching
  *
  */
 
@@ -10,7 +11,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, listen, poke } = testServer;
+const { call, player, listen, poke, dataServiceWillAnswer, dataServiceWillHandle } = testServer;
 const { friendGame, move } = require("../helpers/games.js");
 const { sleep, until } = require("../helpers/testKit.js");
 
@@ -153,11 +154,107 @@ describe("watch-game", () => {
 		assert.ok(!alices.events.some(({ event, data }) => event == "move" && data.game_id == first.gameId));
 	});
 
-	test("watch-game shares the join limit", async () => {
-		const { gameId } = await watchedGame();
-		const carol = await listen(player("carol"));
+	test("watch-game and join-game share one join limit", async () => {
+		const watched = await watchedGame("alice", "bob");
+		const own = await watchedGame("carol", "dave");
+		const carols = await listen(own.white);
 		const answers = [];
-		for (let i = 0; i < 6; i++) { answers.push((await carol.watch(gameId)).status); }
-		assert.deepEqual(answers, [200, 200, 200, 200, 200, 429]);
+		for (const ask of ["watch", "join", "watch", "join", "watch", "join", "watch"]) { // 4 WATCHES & 3 JOINS: NEITHER ALONE PASSES THE BURST OF 5
+			answers.push((await carols[ask](ask === "watch" ? watched.gameId : own.gameId)).status);
+		}
+		assert.deepEqual(answers, [200, 200, 200, 200, 200, 429, 429]);
+	});
+
+	test("a spectator's second tab coming and going never looks like a player", async () => {
+		const { gameId, white, black } = await watchedGame();
+		const alices = await listen(white, gameId);
+		const bobs = await listen(black, gameId);
+		await alices.heard("player-back"); // BOB'S JOIN, BEFORE THE SNAPSHOT
+		const before = [presence(alices).length, presence(bobs).length];
+		const carol = player("carol");
+		const tabs = [await listen(carol), await listen(carol)];
+		await tabs[0].watch(gameId);
+		await tabs[1].watch(gameId);
+		tabs[0].disconnect();
+		assert.equal((await tabs[1].watch(gameId)).watchers, 1);
+		tabs[1].disconnect();
+		await counted(alices, gameId, 0);
+		await sleep(100);
+		assert.deepEqual([presence(alices).length, presence(bobs).length], before);
+	});
+
+	test("a spectator switching between two watched games never looks like a player", async () => {
+		const first = await watchedGame("alice", "bob");
+		const second = await watchedGame("erin", "frank");
+		const players = [
+			await listen(first.white, first.gameId), await listen(first.black, first.gameId),
+			await listen(second.white, second.gameId), await listen(second.black, second.gameId),
+		];
+		await Promise.all([players[0].heard("player-back"), players[2].heard("player-back")]); // EACH GAME'S SECOND JOIN, BEFORE THE SNAPSHOT
+		const before = players.map((tab) => presence(tab).length);
+		const carols = await listen(player("carol"));
+		await carols.watch(first.gameId);
+		await carols.watch(second.gameId);
+		await counted(players[0], first.gameId, 0);
+		await carols.watch(first.gameId);
+		await counted(players[2], second.gameId, 0);
+		carols.disconnect();
+		await counted(players[0], first.gameId, 0);
+		await sleep(100);
+		assert.deepEqual(players.map((tab) => presence(tab).length), before);
+	});
+
+	test("a spectator switching between watching and playing is only seen coming and going in their own game", async () => {
+		const first = await watchedGame("alice", "bob");
+		const second = await watchedGame("carol", "dave");
+		const alices = await listen(first.white, first.gameId);
+		const bobs = await listen(first.black, first.gameId);
+		const daves = await listen(second.black, second.gameId);
+		await alices.heard("player-back");
+		const before = [presence(alices).length, presence(bobs).length];
+		const carols = await listen(second.white);
+		await carols.watch(first.gameId);
+		assert.equal((await carols.join(second.gameId)).status, 200);
+		await carols.watch(first.gameId);
+		carols.disconnect();
+		await counted(alices, first.gameId, 0);
+		await sleep(100);
+		assert.deepEqual([presence(alices).length, presence(bobs).length], before);
+		assert.deepEqual(presence(daves), [
+			{ event: "player-back", data: { game_id: second.gameId, player_id: "carol" } },
+			{ event: "player-left", data: { game_id: second.gameId, player_id: "carol" } }, // GOING BACK TO WATCH LEFT HER GAME, HER DISCONNECT FROM THE WATCH ROOM SAYS NOTHING
+		]);
+	});
+
+	test("a session that ran out mid-read is answered 401 and the tab doesn't watch", async () => {
+		const { gameId, black } = await watchedGame();
+		const carols = await listen(player("carol"));
+		dataServiceWillAnswer(`/games/${gameId}/watch`, 401, "No player");
+		assert.deepEqual(await carols.watch(gameId), { status: 401, message: "SESSION EXPIRED" });
+		assert.equal((await (await listen(black)).join(gameId)).watchers, 0);
+	});
+
+	test("a handshake whose session ran out is answered 401 before the data service is asked", async (t) => {
+		const { gameId } = await watchedGame();
+		const carols = await listen(player("carol"));
+		let asked = false;
+		dataServiceWillHandle(/\/watch$/, (url, options, pass) => { asked = true; return pass(); });
+		const realNow = Date.now;
+		t.mock.method(Date, "now", () => (new Error().stack.includes("checkJoin") ? realNow() + 24 * 60 * 60 * 1000 : realNow())); // ONLY THE JOIN CHECK'S CLOCK: THE CLIENT DROPS A SOCKET WHOSE PING LOOKS A DAY LATE
+		const answer = await carols.watch(gameId);
+		t.mock.restoreAll();
+		assert.deepEqual(answer, { status: 401, message: "SESSION EXPIRED" });
+		assert.equal(asked, false);
+	});
+
+	test("a data service that's down is answered 503 and the tab doesn't watch", async (t) => {
+		const { gameId, black } = await watchedGame();
+		const carols = await listen(player("carol"));
+		const logged = t.mock.method(console, "error", () => {}); // THE HANDLER LOGS THE OUTAGE
+		dataServiceWillAnswer(`/games/${gameId}/watch`, 503, "Down");
+		assert.deepEqual(await carols.watch(gameId), { status: 503, message: "Try again in a moment" });
+		assert.equal(logged.mock.callCount(), 1);
+		t.mock.restoreAll();
+		assert.equal((await (await listen(black)).join(gameId)).watchers, 0);
 	});
 });

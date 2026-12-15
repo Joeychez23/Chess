@@ -107,6 +107,10 @@ body:has(.siteBar)::-webkit-scrollbar-track { /* THE PAGE'S SCROLLBAR (CHROME TA
 	margin-block: 11px; /* STOPS SHORT OF THE KEYS (4-9PX IN) & THE LINE'S CORNERS */
 }
 
+#moveList:not(.sheet)::-webkit-scrollbar-track { /* panel.css'S 7PX TOP & BOTTOM BORDER ALREADY HOLDS IT IN: THE SAME 11PX FROM THE EDGE */
+	margin-block: 4px;
+}
+
 #moveList:not(.sheet)::-webkit-scrollbar-thumb,
 .dropdownList::-webkit-scrollbar-thumb {
 	border-right: 4px solid transparent;

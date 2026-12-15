@@ -9,6 +9,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc, functionBody } = require("../helpers/source.js");
 const { stripComments } = require("../helpers/cssRules.js");
+const { ratingText } = require("../../src/js/pages/utils/ratingText.js");
 
 const read = readSrc;
 let html = read("js/pages/home/home.html");
@@ -63,7 +64,7 @@ test("the rating reads Rating then the number as mono, and who is signed in read
 	assert.doesNotMatch(script, /Rating \/\/ \{rating\}|Signed in \/\/ \{email\}/);
 	const num = { className: "", textContent: "" };
 	const out = { title: "", hidden: true, kids: [], replaceChildren(...kids) { this.kids = kids; } };
-	new Function("rating", "playerRating", "t", "document", rating)({ rating: 1520, provisional: true, rated_games: 3 }, out, (text) => text, { createElement: () => num });
+	new Function("rating", "playerRating", "t", "document", "ratingText", rating)({ rating: 1520, provisional: true, rated_games: 3 }, out, (text) => text, { createElement: () => num }, ratingText);
 	assert.deepEqual(out.kids, ["Rating", " ", num]); // A REAL SPACE, SO COPIED TEXT & SCREEN READERS GET "Rating 1520?"
 	assert.equal(num.textContent, "1520?");
 	assert.equal(num.className, "num");

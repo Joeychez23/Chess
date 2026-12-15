@@ -255,6 +255,7 @@ client/
     utils/username.js        The username rule on the client: Create account's check, said as it is typed, & the Friends page's yes or no
     utils/guestGame.js       A guest's one AI game, its id saved in localStorage: the guest page's Play AI & the play page read & save it
     utils/gameText.js        How Home's Recent games & the profile word a finished game: its result & the reason after it
+    utils/ratingText.js      ratingText(): a rating's number, with a ? while it's provisional (Home, the profile, the game menu, the names by the clocks)
     utils/boardRefusal.js    A board page whose board never starts (Game not found, analysis & puzzles refusing): the menu open with the reason
     utils/backButton.js      #siteBack in the top bar, the installed app's back button
     utils/reportErrors.js    startErrorReports(): uncaught errors, rejected promises & failed requests to POST /api/client-errors (#194)
@@ -301,6 +302,7 @@ client/
     menu/boardBar.js         The board pages' bar in 2D & the menu (in 3D there is no bar)
     menu/tabs.js             The overlay's tabs when the side panel has no room beside the board: the side panel (#moveList.inMenu) or the menu, opened on the tab used last
     menu/toggleLabel.js      A two-state or choice item's name with its current state on the right (Sound On, View 2D)
+    menu/connection.js       connectionHandlers(): a friend game's socket dropped or came back, for a player's board & a spectator's: the message & the game read every 5 s while it's down
     status/index.js          The play page's message area (#gameStatus): refused moves, lost connection, server or AI not answering
     status/answer.js         Whether a request to the chess server got a usable answer (no page state)
     captures/index.js        The pieces taken to reach the shown position, from the move history (the 3D room piles them on the desk)

@@ -13,10 +13,12 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, callBody: body, page, player, named, poke, listen } = testServer;
+const { call, callBody: body, page, player, named, peek, poke, listen } = testServer;
 const { friendGame, move } = require("../helpers/games.js");
 const { stubPages } = require("../helpers/pages.js");
 const { raceTimeout } = require("../helpers/testKit.js");
+const { timers } = require("../../utils/clockTimers.js");
+const fakeDynamo = require("../../../data-service/test/helpers/fakeDynamo.js");
 
 let server;
 const pages = stubPages();
@@ -52,6 +54,28 @@ describe("watching a game", () => {
 		assert.deepEqual(seen.moves, ["e4"]);
 		for (const list of ["w_knight", "b_knight", "w_piece", "b_piece"]) { assert.ok(list in seen, `no ${list}`); }
 		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], [null, null, null]);
+		assert.deepEqual([seen.white_rating, seen.black_rating], [{ rating: 1500, provisional: true, rated_games: 0 }, { rating: 1500, provisional: true, rated_games: 0 }]);
+	});
+
+	test("a standing draw offer & takeback request show as colors, and a move ends the draw offer", async () => {
+		const { gameId, white: alice, black: bob } = await watchedGame();
+		assert.equal((await move(gameId, alice, "e2", "e4")).status, 200);
+		assert.equal((await call("POST", `/api/chess/game/${gameId}/draw`, { as: bob })).http, 200);
+		assert.equal((await call("POST", `/api/chess/game/${gameId}/takeback`, { as: alice })).http, 200);
+		const seen = await watch(player("carol"), gameId);
+		assert.deepEqual([seen.draw_offer, seen.takeback_request, seen.takebacks_left], ["b", "w", null]);
+		assert.equal((await move(gameId, bob, "e7", "e5")).status, 200);
+		assert.equal((await watch(player("carol"), gameId)).draw_offer, null);
+	});
+
+	test("a watch read of a timed game arms its flag timer, as a player's read does", async () => {
+		const { gameId, white: alice } = await watchedGame("alice", "bob", { time_control: { initial: 300, increment: 0 } });
+		assert.equal((await move(gameId, alice, "e2", "e4")).status, 200); // BLACK'S CLOCK RUNS
+		const disarm = () => { clearTimeout(timers.get(gameId)?.timer); timers.delete(gameId); };
+		disarm(); // THE MOVE ARMED IT: AS IF A DEPLOY LOST IT
+		assert.equal((await watch(player("carol"), gameId)).http, 200);
+		assert.ok(timers.has(gameId), "the watch read armed the timer");
+		disarm();
 	});
 
 	test("the body names no player id", async () => {
@@ -187,6 +211,19 @@ describe("the watch and live pages", () => {
 		await page(`/watch/${gameId}`, { as: player("carol") });
 		assert.equal(pages.sent, "play.html");
 		assert.equal((await page(`/watch/${gameId}`, { as: alice })).location, `/play/${gameId}`);
+	});
+
+	test("a player's redirect from a hostile game id stays a same-site /play/<encoded id> path", async () => {
+		const { gameId, white: alice } = await watchedGame();
+		const hostile = ["a/b", "../../evil", "//evil.example", "\\\\evil.example", `x"'<script>alert(1)</script>`, "a\r\nSet-Cookie: x=1", "%2F"];
+		for (const id of hostile) {
+			await fakeDynamo.client.putItem({ TableName: "chess_db", Item: { ...peek("chess_db", gameId), game_id: { S: id } } }); // ALICE'S GAME UNDER THE HOSTILE ID, SO SHE GETS THE PLAYER'S REDIRECT
+			const { location } = await page(`/watch/${encodeURIComponent(id)}`, { as: alice });
+			assert.equal(location, `/play/${encodeURIComponent(id)}`, id);
+			const target = new URL(location, "https://chess.example");
+			assert.equal(target.origin, "https://chess.example", id);
+			assert.equal(target.pathname.split("/").length, 3, id); // ONE SEGMENT AFTER /play/
+		}
 	});
 
 	test("a game that can't be watched or isn't there still sends the page", async () => {

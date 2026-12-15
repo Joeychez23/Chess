@@ -25,6 +25,7 @@
 }
 
 #moveList:not(.sheet) { /* BESIDE OR BELOW THE BOARD & IN THE BOARD MENU: CONTENT TALLER THAN ITS ROOM (placeMoveList'S max-height, OR THE OPEN MENU) SCROLLS THE WHOLE PANEL, SO THE OPEN EXPLORER & LOAD FOLD STAY REACHABLE. THE SCROLLBAR'S LOOK IS nav.css'S */
+	border-block: 7px solid transparent; /* THE SCROLL CLIPS AT THE PADDING BOX: SCROLLED CONTENT STOPS AT THE TOP & BOTTOM LINE (6-7PX IN), NOT IN THE STRIP OUTSIDE IT. THE KEYS STILL SHOW THROUGH (background-origin & -clip: border-box) */
 	overflow-y: auto;
 	overscroll-behavior: contain;
 }
@@ -35,7 +36,7 @@
 	order: 9; /* AFTER EVERY PART, WHATEVER order THEY HAVE (boardLeft.css: UP TO 2) */
 	grid-column: 1 / -1; /* TWO COLUMNS (boardLeft.css): A ROW OF ITS OWN AFTER THE GRID'S LAST */
 	grid-row: -1;
-	height: 10px;
+	height: 3px; /* + THE 7PX BORDER ABOVE: 10PX FROM THE BOX'S FOOT */
 }
 
 #moveList:not(.sheet) #moveListRows:not(:empty) { /* TWO ROWS BEFORE THE PANEL SCROLLS, NONE WHILE THERE ARE NO MOVES (THE FOLDS STAY IN VIEW ON A SHORT SCREEN); WHEN ALL FITS THE ROWS FILL THE REST & SCROLL INSIDE */

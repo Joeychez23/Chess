@@ -7,7 +7,7 @@
 const { test, beforeEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { registerHooks } = require("node:module");
-const { readSrc, functionSource } = require("../helpers/source.js");
+const { readSrc, functionSource, runFunctions } = require("../helpers/source.js");
 
 class El {
 	constructor() { this.children = []; this.attrs = {}; this.handlers = {}; this.parentNode = null; this.text = ""; }
@@ -202,8 +202,48 @@ test("the AI, Card Guy, the opponent's move & a watched game use the row", () =>
 	}
 });
 
-test("the socket-down poll leaves a failed read to its own next try", () => {
-	assert.match(functionSource(readSrc("js/gameplay/menu/index.js"), "setOffline"), /!retrying\("server"\)\) \{ checkOpponentMove\(\)/);
+/**
+ * @description menu/connection.js connectionHandlers cut from its source & run on stubs: the game it marks, its one timer & how often read ran
+ */
+function connection({ gameOver = false, waiting = false } = {}) {
+	const page = { game: { gameOver }, timer: null, reads: 0, said: [] };
+	const scope = {
+		game: page.game, t: (text) => text, OFFLINE_POLL: 5000, retrying: (kind) => kind === "server" && waiting,
+		showStatus: (kind, text) => page.said.push([kind, text]),
+		setInterval: (run, ms) => (page.timer = { run, ms }), clearInterval: (timer) => { if (timer === page.timer) { page.timer = null; } },
+	};
+	const { connectionHandlers } = runFunctions(readSrc("js/gameplay/menu/connection.js"), ["connectionHandlers"], scope);
+	return Object.assign(page, connectionHandlers(() => page.reads++));
+}
+
+test("the socket-down poll reads the game every OFFLINE_POLL, and leaves a failed read to its own next try & a finished game alone", () => {
+	for (const lost of ["connectionLost", "connectionFailed"]) {
+		const page = connection();
+		page[lost]();
+		assert.equal(page.timer.ms, 5000, lost);
+		page.timer.run();
+		assert.equal(page.reads, 1, lost);
+		assert.equal(page.game.offline, true, lost);
+		assert.equal(page.game.refresh, true, lost); // THE NEXT FRAME TELLS THE 3D MONITOR
+	}
+	for (const state of [{ waiting: true }, { gameOver: true }]) {
+		const page = connection(state);
+		page.connectionLost();
+		page.timer.run();
+		assert.equal(page.reads, 0, JSON.stringify(state));
+	}
+});
+
+test("a player's board & a spectator's poll through the same handlers, each with its own read, and stop when the socket reconnects", () => {
+	const page = connection();
+	page.connectionLost();
+	page.reconnected();
+	assert.equal(page.timer, null);
+	assert.equal(page.game.offline, false);
+	assert.deepEqual(page.said.map(([kind]) => kind), ["connection", "connection"]);
+	assert.match(readSrc("js/gameplay/menu/index.js"), /\.\.\.connectionHandlers\(function \(\) \{ if \(!moveInFlight\(\)\) \{ checkOpponentMove\(\); \} \}\)/); // NOT MID MOVE OR SLIDE
+	const watch = functionSource(readSrc("js/gameplay/watch/index.js"), "startWatch");
+	assert.match(watch, /\.\.\.connectionHandlers\(refresh\)/);
 });
 
 test("the AI's turn after a wait: renderLoop is told once the wait is over", () => {

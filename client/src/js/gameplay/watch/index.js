@@ -17,11 +17,12 @@ const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE L
 const { showStatus, showRetry, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
-const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
+const { socketHandlers } = require("../menu/index.js"); // THE WATCHER COUNT, AS A PLAYER SEES IT
+const { connectionHandlers } = require("../menu/connection.js"); // THE CONNECTION'S MESSAGES & THE READS WHILE IT'S DOWN, AS A PLAYER'S
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
-const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
-const { watchStep, refetchOutcome, slideStarted, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN & WHETHER A SLIDE STARTED
+const { syncClocks, setClockNames } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL & THE NAMES BY THEM
+const { watchStep, refetchOutcome, slideStarted, offerText, watchClockNames, SLIDE_LIMIT_MS } = require("./rules.js"); // SLIDE, JUMP OR NOTHING, WHETHER A FAILED FETCH TRIES AGAIN, WHETHER A SLIDE STARTED & A STANDING OFFER'S LINE
 
 let shown = null; // WHAT THE BOARD SHOWS: { moves, board, state }
 let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING SLIDES
@@ -33,27 +34,27 @@ let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
 // Start
 /* ---------------------------------------------------------------- */
 /**
- * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. The
- * connection's messages & the watcher count are the players' own (menu socketHandlers), a draw offer or a player leaving isn't shown
+ * @description Starts following the game once the read-only board has loaded it (pages/play/index.js): opens the spectator's socket. A move,
+ * a result, a takeback or a draw offer (made or declined, for its line: showOffers) fetches the game again, a player leaving isn't shown.
+ * The connection's messages & the watcher count are the players' own (menu/connection.js, menu/index.js): with the socket down the game is read every few
+ * seconds, a rejoin fetches it itself (rules.js catchesUpOnJoin)
  * @param  {[object]} response [the game, from renderCanvas()]
  */
 export function startWatch(response) {
 	shown = shownOf(response);
-	syncClocks(response);
-	if (response.state == "CLOSED") { showEnd(response); }
+	showOffers(response);
+	showAround(response);
 	onReadOnlySlide(land); // A MOVE'S SLIDE LANDED (gameplay/draw)
 	const nothing = function () { };
 	watchGame(game.GAME_ID, {
-		move: function () { refresh(); },
-		gameOver: function () { refresh(); },
-		takeback: function () { refresh(); },
+		move: refresh, // WHATEVER THE EVENT SAYS, THE GAME IS READ
+		gameOver: refresh,
+		takeback: refresh,
+		drawOffer: refresh,
 		rematch: function (newId) { window.location.replace("/watch/" + encodeURIComponent(newId)); },
-		drawOffer: nothing,
 		opponentLeft: nothing,
 		opponentBack: nothing,
-		connectionLost: socketHandlers.connectionLost,
-		reconnected: socketHandlers.reconnected,
-		connectionFailed: socketHandlers.connectionFailed,
+		...connectionHandlers(refresh),
 		watchers: socketHandlers.watchers,
 	});
 }
@@ -95,6 +96,7 @@ async function refresh() {
 		return;
 	}
 	clearStatus("server");
+	showOffers(fetched); // ON THE FETCH, NOT WHEN A SLIDE LANDS: THE MOVE ENDED THE OFFER
 	const step = watchStep(shown, fetched);
 	if (step.kind === "slide") { // SLIDES LIKE THE OPPONENT'S MOVE IN A GAME (KNIGHTS HOP), THE GAME IS SHOWN WHEN IT LANDS
 		sliding = fetched;
@@ -170,8 +172,27 @@ function show(fetched) {
 	setMoves(fetched.moves, fetched.start_params?.fen);
 	showOpening(fetched.opening);
 	shown = shownOf(fetched);
+	showAround(fetched);
+}
+
+/**
+ * @description What stands around the board: the clocks, the names & ratings by them & a result
+ * @param  {[object]} fetched [game from the server]
+ */
+function showAround(fetched) {
 	syncClocks(fetched);
+	setClockNames(watchClockNames(fetched)); // HIDDEN WITH THE CLOCKS IN AN UNTIMED GAME. THE RATINGS CHANGE WHEN A RATED GAME ENDS
 	if (fetched.state == "CLOSED") { showEnd(fetched); }
+}
+
+/**
+ * @description A standing draw offer or takeback request in the message area, taken away when none stands (a move, a decline, the game over)
+ * @param  {[object]} fetched [game from the server]
+ */
+function showOffers(fetched) {
+	const text = offerText(fetched);
+	if (text) { showStatus("offer", text); }
+	else { clearStatus("offer"); }
 }
 
 /**
