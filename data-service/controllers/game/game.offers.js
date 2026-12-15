@@ -295,6 +295,7 @@ async function finishRematch(req, res, gameData, rematchId) {
 			names: { w: names[sides.white], b: names[sides.black] },
 			start_params: params,
 			inviter_id: inviter,
+			online: gameData.online?.BOOL === true, // A MATCHED GAME'S REMATCH ABORTS WITHOUT ITS FIRST MOVES TOO, SO A PLAYER WHO WALKS AWAY DOESN'T HOLD THE OTHER'S SLOT (issue 581)
 			claims, // A friend game that started since the check: refused (issue 577)
 		});
 		if (made.busy) { return refuse(req, res, 409, "A player is in another friend game"); }

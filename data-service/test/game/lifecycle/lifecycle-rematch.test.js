@@ -10,7 +10,7 @@ require("../../helpers/env.js");
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../../helpers/service.js");
-const { useService, players, call, peek, client } = service;
+const { useService, players, call, peek, poke, client } = service;
 const db = require("../../../db/index.js");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const { list, friendGame, refused } = require("../../helpers/games.js");
@@ -68,6 +68,20 @@ describe("rematch", () => {
 		assert.equal(peek("chess_db", "invite1"), undefined);
 		assert.deepEqual(second.dropped_invites.map((invite) => invite.game_id), ["invite1"]);
 		assert.equal((await call("POST", "/games/game1/rematch", { as: alice })).new_game_id, second.new_game_id); // PRESSED AGAIN: THE SAME GAME
+	});
+
+	test("a matched online game's rematch is online too, with an abort time; a friend game's isn't", async () => {
+		await closedFriendGame("game1", "alice", "bob");
+		poke("chess_db", "game1", { online: { BOOL: true } });
+		await closedFriendGame("game2", "carol", "mallory");
+		const rematched = [];
+		for (const [gameId, a, b] of [["game1", alice, bob], ["game2", carol, mallory]]) {
+			await call("POST", `/games/${gameId}/rematch`, { as: a });
+			rematched.push(peek("chess_db", (await call("POST", `/games/${gameId}/rematch`, { as: b })).new_game_id));
+		}
+		assert.equal(rematched[0].online.BOOL, true);
+		assert.ok(Number(rematched[0].abort_at.N) > Date.now());
+		assert.deepEqual([rematched[1].online, rematched[1].abort_at], [undefined, undefined]);
 	});
 
 	for (const failing of ["alice", "bob"]) {
