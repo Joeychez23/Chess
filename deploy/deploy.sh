@@ -153,8 +153,11 @@ answers() {
 }
 
 # NO -f: THE ROUTE ANSWERS 503 WHEN ONLY THE ENGINE IS DOWN, WHICH ISN'T THIS DEPLOY'S
+# THE BODY IS READ WHOLE FIRST: A grep -q IN A PIPE CAN SIGPIPE curl UNDER pipefail. THE MATCH ALLOWS PRETTY JSON
 signed_calls_ok() {
-	curl -sS -m 3 "$HEALTH_URL" 2>/dev/null | grep -q '"dynamodb":"ok"'
+	local body
+	body=$(curl -sS -m 3 "$HEALTH_URL" 2>/dev/null) || return 1
+	[[ $body =~ \"dynamodb\":[[:space:]]*\"ok\" ]]
 }
 
 check_data_service() {

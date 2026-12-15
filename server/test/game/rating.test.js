@@ -75,6 +75,7 @@ describe("which games are rated", () => {
 		assert.equal(isRated(friendGameItem([])), false);
 		assert.equal(isRated(friendGameItem(["Ra2", "Kd8"], { color: "w", fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1" })), false); // A SET POSITION
 		assert.equal(isRated({ ...friendGameItem(["e4", "e5"]), black_player_id: { S: "CHESS_AI" } }), false);
+		assert.equal(isRated({ ...friendGameItem(["e4", "e5"]), start_params: { S: "null" } }), true); // JSON null READS AS THE STANDARD POSITION, IT DOESN'T THROW
 		const old = friendGameItem(["e4", "e5"]);
 		delete old.start_params; // GAMES FROM BEFORE start_params STARTED FROM THE STANDARD POSITION
 		assert.equal(isRated(old), true);

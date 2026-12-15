@@ -69,6 +69,15 @@ test("a player whose row is gone gets no new row", async () => {
 	assert.equal(peek("user_db", "alice").friend_losses.N, "1");
 });
 
+test("a guest's AI game sends no update (they have no row)", async () => {
+	const writes = mock.method(DynamoDB.prototype, "updateItem");
+	const guestGame = (guestId) => ({ ...friendGameItem("e4 e5", "CHESS_AI"), game_id: { S: "guest-1" }, white_player_id: { S: guestId } });
+	await addToRecords(guestGame("guest-1"), "w");
+	await addToRecords(guestGame("GUEST_USER"), "b"); // OLDER GUEST GAMES
+	writes.mock.restore();
+	assert.equal(writes.mock.callCount(), 0);
+});
+
 test("a failed write is logged, not thrown", async () => {
 	const failing = mock.method(DynamoDB.prototype, "updateItem", async () => { throw fakeDynamo.dynamoError("ProvisionedThroughputExceededException", "Throughput exceeded"); });
 	const logged = mock.method(console, "log", () => {});

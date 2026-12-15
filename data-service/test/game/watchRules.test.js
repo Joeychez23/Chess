@@ -61,3 +61,9 @@ describe("the spectators start setting", () => {
 		assert.equal(startParams({ start_params: { S: '{"color":"w","spectators":0}' } }).spectators, 0);
 	});
 });
+
+test("start_params saved as JSON null reads as the defaults, it doesn't throw", () => {
+	const item = friendGameItem({ start_params: { S: "null" } });
+	assert.deepEqual(startParams(item), startParams(friendGameItem({ start_params: undefined })));
+	assert.equal(watchable(item), true);
+});
