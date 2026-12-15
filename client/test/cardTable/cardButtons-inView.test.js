@@ -189,7 +189,9 @@ test("in the opening view & orbited about its target, a prompt's plaques lie on 
 		if (az) { orbitedUp++; }
 		s.room.updateMatrixWorld(true);
 		for (const m of plaques(s.room)) {
-			for (const q of plaqueCorners(m, cam)) {
+			const corners = plaqueCorners(m, cam);
+			assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
+			for (const q of corners) {
 				assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} at ndc (${q.x.toFixed(3)}, ${q.y.toFixed(3)})`);
 			}
 		}

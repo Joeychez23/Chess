@@ -6,6 +6,7 @@
 
 const { test, beforeEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const { registerHooks } = require("node:module");
 const { readSrc, functionSource } = require("../helpers/source.js");
 
 class El {
@@ -27,6 +28,15 @@ mock.method(Math, "random", () => 0); // THE FULL WAITS
 
 const { showStatus, showRetry, clearStatus, retrying } = require("../../src/js/gameplay/status/index.js");
 const { retryWait } = require("../../src/js/gameplay/status/retry.js");
+const game = globalThis.__AI_TURN_GAME = {}; // ai/turn.js GETS THIS FOR state/index.js, WHICH ONLY LOADS IN THE BROWSER
+const STATE_STUB = "stub:ai-turn-state";
+registerHooks({
+	resolve: (specifier, context, next) => (specifier === "../state/index.js" && context.parentURL?.endsWith("/gameplay/ai/turn.js")
+		? { url: STATE_STUB, shortCircuit: true } : next(specifier, context)),
+	load: (url, context, next) => (url === STATE_STUB
+		? { format: "module", source: "export const game = globalThis.__AI_TURN_GAME;", shortCircuit: true } : next(url, context)),
+});
+const { aiTurnAfter, cancelAiTurn } = require("../../src/js/gameplay/ai/turn.js");
 const row = () => area.children[0];
 const button = () => row().children[0], count = () => row().children[1].textContent;
 const settle = async () => { for (let i = 0; i < 5; i++) { await null; } };
@@ -196,6 +206,24 @@ test("the socket-down poll leaves a failed read to its own next try", () => {
 	assert.match(functionSource(readSrc("js/gameplay/menu/index.js"), "setOffline"), /!retrying\("server"\)\) \{ checkOpponentMove\(\)/);
 });
 
-test("a takeback or a forfeit stops the AI's retry, the button too", () => {
-	assert.match(functionSource(readSrc("js/gameplay/ai/turn.js"), "cancelAiTurn"), /clearStatus\("ai"\)/);
+test("the AI's turn after a wait: renderLoop is told once the wait is over", () => {
+	Object.assign(game, { aiTurn: false, refresh: false });
+	game.aiTimer = aiTurnAfter(500);
+	mock.timers.tick(499);
+	assert.equal(game.aiTurn, false);
+	mock.timers.tick(1);
+	assert.equal(game.aiTurn, true);
+	assert.equal(game.refresh, true);
+});
+
+test("a takeback or a forfeit stops the AI's waiting turn & its retry, the button too", () => {
+	Object.assign(game, { aiTurn: false, refresh: false });
+	game.aiTimer = aiTurnAfter(500);
+	showRetry("ai", "No answer", fail);
+	cancelAiTurn();
+	assert.equal(retrying("ai"), false);
+	assert.equal(area.children.length, 0);
+	mock.timers.tick(120000);
+	assert.equal(game.aiTurn, false);
+	assert.equal(asks, 0);
 });

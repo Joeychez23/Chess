@@ -277,7 +277,9 @@ test("a narrow-to-wide resize lays the plaques again after the settle moves the 
 			assert.ok(relays > 0, `${where}: laid again`);
 			room.updateMatrixWorld(true);
 			for (const m of room.children.filter((o) => o.userData.button !== undefined)) {
-				for (const q of plaqueCorners(m, cam)) {
+				const corners = plaqueCorners(m, cam);
+				assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
+				for (const q of corners) {
 					assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
 				}
 			}
@@ -336,7 +338,9 @@ test("a Flip Board turn from an orbited camera lays the plaques again where it l
 				assert.equal(shown2D, up.length === 0, `${where}: the 2D buttons show exactly when no plaque is up (${up.length} up)`);
 				room.updateMatrixWorld(true);
 				for (const m of up) {
-					for (const q of plaqueCorners(m, cam)) {
+					const corners = plaqueCorners(m, cam);
+					assert.equal(corners.length, 8, `${m.userData.button}: every corner checked`);
+					for (const q of corners) {
 						assert.ok(Math.abs(q.x) <= 1 + 1e-6 && Math.abs(q.y) <= 1 + 1e-6, `${where}: ${m.userData.button} off screen at ndc (${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
 					}
 				}
