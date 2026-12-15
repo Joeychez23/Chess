@@ -105,3 +105,31 @@ describe("rateGame", () => {
 		assert.equal(saved.status, 409);
 	});
 });
+
+/* ---------------------------------------------------------------- */
+// retrieveRatings
+/* ---------------------------------------------------------------- */
+
+describe("retrieveRatings", () => {
+	test("a throttled read asks again for the player it didn't get", async () => {
+		fakeDynamo.signIn("alice"); fakeDynamo.signIn("bob");
+		fakeDynamo.poke("user_db", "bob", { rating: { N: "1620" }, rated_games: { N: "30" } });
+		fakeDynamo.throttleBatchReads(1); // BOB, THE LAST KEY, COMES BACK UNPROCESSED
+		const ratings = await db.retrieveRatings(["alice", "bob"]);
+		assert.equal(ratings.bob.rating, 1620);
+		assert.equal(ratings.bob.rated_games, 30);
+	});
+
+	test("a player still unread after every try gets the starting rating & the other keeps theirs", async () => {
+		fakeDynamo.signIn("alice"); fakeDynamo.signIn("bob");
+		fakeDynamo.poke("user_db", "alice", { rating: { N: "1620" }, rated_games: { N: "30" } });
+		fakeDynamo.throttleBatchReads(Infinity);
+		const logged = mock.method(console, "log", () => {});
+		const ratings = await db.retrieveRatings(["alice", "bob"]);
+		logged.mock.restore();
+		assert.equal(ratings.alice.rating, 1620);
+		assert.equal(ratings.bob.rating, 1500);
+		assert.equal(ratings.bob.rated_games, 0);
+		assert.match(logged.mock.calls[0].arguments[0], /^Ratings throttled: 1 unread/);
+	});
+});

@@ -88,21 +88,14 @@ async function retrieveUser(userId, consistent) {
 /**
  * @description Gets players' ratings, for the game menu (GET /api/chess/game/:gameId/ratings)
  * @param  {[array]} userIds [auth0 user ids without "auth0|"]
- * @return {[object]} ratings [{ userId: { rating, rated_games } }, players without a row get the starting rating]
+ * @return {[object]} ratings [{ userId: { rating, rated_games } }, players without a row (or still unread when DynamoDB throttles) get the starting rating]
  */
 async function retrieveRatings(userIds) {
 	const ids = [...new Set(userIds)];
-	const params = {
-		RequestItems: {
-			[dbClient.USER_TABLE]: {
-				Keys: ids.map((userId) => ({ user_id: { S: userId } })),
-				ProjectionExpression: "user_id, rating, rated_games"
-			}
-		}
-	};
-	const response = await dbClient.connection.batchGetItem(params);
-	const items = response.Responses?.[dbClient.USER_TABLE] || [];
-	let ratings = {};
+	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, ids.map((userId) => ({ user_id: { S: userId } })), { ProjectionExpression: "user_id, rating, rated_games" });
+	// Only the menu shows them: a player still unread after the retries gets the starting rating, the other keeps theirs
+	if (unread) { console.log(`Ratings throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	const ratings = {};
 	for (const id of ids) { ratings[id] = readRating(items.find((item) => item.user_id.S == id)); }
 	return ratings;
 }
