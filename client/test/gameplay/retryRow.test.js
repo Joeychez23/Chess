@@ -151,6 +151,29 @@ test("back online asks at once & starts the waits over", () => {
 	assert.equal(count(), "Next try in 5s");
 });
 
+test("a press or coming back online while a try is out doesn't ask a second time", () => {
+	showRetry("server", "No answer", () => { asks++; return new Promise(() => {}); }); // A STUCK REQUEST
+	mock.timers.tick(5000);
+	assert.equal(asks, 1);
+	mock.timers.tick(5500);
+	assert.equal(button().getAttribute("aria-disabled"), "false");
+	button().handlers.click();
+	onWindow.online();
+	assert.equal(asks, 1);
+	assert.equal(count(), "Trying…");
+});
+
+test("a press counts for its own try only: the next automatic failure makes the wait grow", async () => {
+	const again = () => { asks++; if (asks === 1) { return Promise.resolve(); } showRetry("server", "No answer", again); }; // THE PRESSED TRY GIVES UP
+	showRetry("server", "No answer", again);
+	button().handlers.click();
+	await settle();
+	assert.equal(count(), "Next try in 5s");
+	mock.timers.tick(5000);
+	assert.equal(asks, 2);
+	assert.equal(count(), "Next try in 10s");
+});
+
 /* ---- the callers ---- */
 
 test("the AI, Card Guy, the opponent's move & a watched game use the row", () => {
