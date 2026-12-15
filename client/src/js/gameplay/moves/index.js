@@ -42,13 +42,15 @@ import { setLastOpponentMove, updateOpponentStateSlide, checkOpponentMove } from
 export async function setInitialData(loaded) {
 	clearPremove(); // A new board (reload, restart, rematch, a takeback): never played into it
 	game.premovePromotion = null; // & a premove's picker held for the old board
-	if (!loaded && game.PLAYER_ID === game.GAME_ID && game.PLAYER_ID && game.GAME_ID) { // A guest (a guest's player id is their game id)
-		game.response = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
-		if (!game.response?.game_board) { // No game yet: a new game against the AI
-			game.response = await newGuestAiGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+	let read = loaded;
+	if (!read && game.PLAYER_ID === game.GAME_ID && game.PLAYER_ID && game.GAME_ID) { // A guest (a guest's player id is their game id)
+		read = await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+		if (!read?.game_board) { // No game yet: a new game against the AI, read below (the new game's answer has no player_color)
+			await newGuestAiGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+			read = null;
 		}
 	}
-	game.response = loaded || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID);
+	game.response = read || await getGame(game.GAME_URL, game.GAME_ID, game.PLAYER_ID); // A guest's game that was there is read once
 	game.playerColor = game.response?.player_color || null;
 	if (!loaded) { game.viewColor = game.playerColor; } // A new game starts from the player's side, a takeback stays flipped
 	game.flipPending = false;
