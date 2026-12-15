@@ -42,8 +42,10 @@ const OFFER_ATTRIBUTES = ["draw_offer_player_id", "draw_offered_w", "draw_offere
  * reset_player: a guest's reset, their player id: the stored game is replaced only while it's still theirs (or it expired),
  * cards: a Chess Cards game, { state (the engine's state as a JSON string, never read here), fen (its board, game_board mirrors it) },
  * starts at cards_version 1,
- * online: a matched online game (always timed), aborted unless white moves by abort_at (ABORT_MS from now) }]
- * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game id already in use" }]
+ * online: a matched online game (always timed), aborted unless white moves by abort_at (ABORT_MS from now),
+ * claims: an open friend game, both players' claims saved with it (db.users.js startWithClaims) }]
+ * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game id already in use" }
+ * | { status: 409, message: "Player in another game", busy: [ids] } (a claim lost)]
  * @throws when a player's game list couldn't be saved, so a game is only reported as created once it's on both lists
  * (the route answers 500, the chess server 503)
  */
@@ -61,8 +63,9 @@ async function initializeGame(existingGameId, playerId1, playerId2, aiLevel, opt
 	}
 	else { params.ConditionExpression = 'attribute_not_exists(game_id)'; } // A new game never replaces one (two creates of one id at once)
 
-	// Lost the race, the other game stays
-	if (await dbClient.conditional("putItem", params) === null) { return { status: 409, message: "Game id already in use" }; }
+	// Lost the race, the other game stays. A match or a rematch saves its claims with it (startWithClaims)
+	const saved = await dbUsers.startWithClaims({ Put: params }, options?.claims, gameId, "Game id already in use");
+	if (saved.status !== 200) { return saved; }
 
 	const listError = await dbUsers.movePlayersGame(params.Item, gameId, null, pending ? "requested_games" : "open_games");
 	if (listError) {

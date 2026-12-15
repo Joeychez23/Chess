@@ -28,6 +28,7 @@ const REMATCH_TIME = 5 * 60 * 1000;
 const REMATCH_REPAIR_TIME = 60 * 60 * 1000;
 // The refusals of a route that needs the game going (gameShared.loadGame)
 const OPEN_GAME = { pending: "Invite not accepted yet", open: "Game is over" };
+const OTHER_FRIEND_GAME = "A player is in another friend game";
 
 /* ---------------------------------------------------------------- */
 // Takeback (POST)
@@ -235,7 +236,7 @@ async function rematchGame(req, res) {
 
 	// One friend game at a time
 	if ((await gameShared.currentGame(players[0], false)) || (await gameShared.currentGame(players[1], false))) {
-		return refuse(req, res, 409, "A player is in another friend game");
+		return refuse(req, res, 409, OTHER_FRIEND_GAME);
 	}
 
 	// The first press waits
@@ -275,10 +276,12 @@ async function finishRematch(req, res, gameData, rematchId) {
 		// rematch_expires stops changing once claimed, and no value counts as old. This press's own claim is never old
 		const claimTooOld = gameData.rematch_game_id && !(Number(gameData.rematch_expires?.N) + REMATCH_REPAIR_TIME > Date.now());
 		if (claimTooOld) { return refuse(req, res, 409, "Rematch ended"); }
-		for (const playerId of players) {
-			const current = await gameShared.currentGame(playerId, false);
+		const claims = [];
+		for (const playerId of players) { // One at a time: a busy first player is refused before the second is read
+			const { current, claim } = await gameShared.friendGameCheck(playerId);
 			// One friend game at a time
-			if (current && current.game_id.S != rematchId) { return refuse(req, res, 409, "A player is in another friend game"); }
+			if (current && current.game_id.S != rematchId) { return refuse(req, res, 409, OTHER_FRIEND_GAME); }
+			claims.push(claim);
 		}
 		// Sides follow the inviter's pick. Alternate: the opposite of this game
 		const params = startParams(gameData);
@@ -293,7 +296,10 @@ async function finishRematch(req, res, gameData, rematchId) {
 			names: { w: names[sides.white], b: names[sides.black] },
 			start_params: params,
 			inviter_id: inviter,
+			online: gameData.online?.BOOL === true, // A MATCHED GAME'S REMATCH ABORTS WITHOUT ITS FIRST MOVES TOO, SO A PLAYER WHO WALKS AWAY DOESN'T HOLD THE OTHER'S SLOT (issue 581)
+			claims, // A friend game that started since the check: refused (issue 577)
 		});
+		if (made.busy) { return refuse(req, res, 409, OTHER_FRIEND_GAME); }
 		// A 409: the other press saved it first, and its sides stand
 		game = made.game_data || (await retrieveGame(rematchId, true)).game_data;
 		if (!game) { return res.json({ status: 500, message: "Rematch failed" }); }

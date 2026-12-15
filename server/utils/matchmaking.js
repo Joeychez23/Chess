@@ -14,6 +14,7 @@ const WINDOW_START = 100; // RATING POINTS
 const WINDOW_STEP = 50; // RATING POINTS ADDED EVERY WINDOW_STEP_MS
 const WINDOW_STEP_MS = 5000;
 const REPEAT_WAIT_MS = 20000; // ms BOTH LAST OPPONENTS WAIT BEFORE THEY CAN MEET AGAIN
+const MEMORY_MS = 3600000; // ms A LAST OPPONENT OR AN UNPAIRABLE PAIR IS KEPT, THEN pairs() DROPS IT (issue 583). A BLOCK STILL IN FORCE IS LEARNED AGAIN FROM THE NEXT REFUSED MATCH
 
 /**
  * @description The rating difference a seeker accepts after waiting waitedMs
@@ -33,12 +34,12 @@ const pairKey = (idA, idB) => JSON.stringify([idA, idB].sort());
 /**
  * @description A new empty queue
  * @param  {[function]} now [ms clock, a fake in tests]
- * @return {[object]} [{ add, remove, removeSocket, has, size, pairs, played, unpairable }]
+ * @return {[object]} [{ add, remove, removeSocket, has, size, pairs, played, unpairable, remembered }]
  */
 function createQueue({ now = Date.now } = {}) {
 	const entries = new Map(); // playerId -> { playerId, socketId, rating, timeControl, since }
-	const lastOpponent = new Map(); // playerId -> playerId
-	const blocked = new Set(); // pairKey
+	const lastOpponent = new Map(); // playerId -> { playerId, at }
+	const blocked = new Map(); // pairKey -> at
 
 	function add({ playerId, socketId, rating, timeControl, since = now() }) {
 		const replaced = entries.get(playerId) ?? null;
@@ -62,13 +63,22 @@ function createQueue({ now = Date.now } = {}) {
 
 	function canPair(a, b, t) {
 		if (blocked.has(pairKey(a.playerId, b.playerId))) { return false; }
-		const repeat = lastOpponent.get(a.playerId) === b.playerId || lastOpponent.get(b.playerId) === a.playerId;
+		const repeat = lastOpponent.get(a.playerId)?.playerId === b.playerId || lastOpponent.get(b.playerId)?.playerId === a.playerId;
 		if (repeat && (t - a.since < REPEAT_WAIT_MS || t - b.since < REPEAT_WAIT_MS)) { return false; }
 		return Math.abs(a.rating - b.rating) <= Math.max(ratingWindow(t - a.since), ratingWindow(t - b.since));
 	}
 
+	/**
+	 * @description Drops last opponents & unpairable pairs older than MEMORY_MS, so the maps don't grow until a restart
+	 */
+	function forget(t) {
+		for (const [playerId, last] of lastOpponent) { if (t - last.at >= MEMORY_MS) { lastOpponent.delete(playerId); } }
+		for (const [key, at] of blocked) { if (t - at >= MEMORY_MS) { blocked.delete(key); } }
+	}
+
 	function pairs() {
 		const t = now();
+		forget(t); // EACH TICK
 		const byClock = new Map(); // "initial+increment" -> [entry]
 		for (const entry of entries.values()) {
 			const key = `${entry.timeControl.initial}+${entry.timeControl.increment}`;
@@ -105,9 +115,10 @@ function createQueue({ now = Date.now } = {}) {
 		has: (playerId) => entries.has(playerId),
 		size: () => entries.size,
 		pairs,
-		played(idA, idB) { lastOpponent.set(idA, idB); lastOpponent.set(idB, idA); },
-		unpairable(idA, idB) { blocked.add(pairKey(idA, idB)); },
+		played(idA, idB) { const at = now(); lastOpponent.set(idA, { playerId: idB, at }); lastOpponent.set(idB, { playerId: idA, at }); },
+		unpairable(idA, idB) { blocked.set(pairKey(idA, idB), now()); },
+		remembered: () => lastOpponent.size + blocked.size, // TESTS
 	};
 }
 
-module.exports = { WINDOW_START, WINDOW_STEP, WINDOW_STEP_MS, REPEAT_WAIT_MS, ratingWindow, createQueue };
+module.exports = { WINDOW_START, WINDOW_STEP, WINDOW_STEP_MS, REPEAT_WAIT_MS, MEMORY_MS, ratingWindow, createQueue };

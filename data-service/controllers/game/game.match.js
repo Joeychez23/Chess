@@ -37,8 +37,8 @@ async function matchGame(req, res) {
 	const missing = players.filter((id, i) => !rows[i].user_data); // A ROW DELETED WHILE QUEUED (DELETE MY DATA): ONLY THEY STOP SEEKING
 	if (missing.length) { return refuse(req, res, 404, "Player not found", { missing }); }
 	if (await blockedEither(idA, idB)) { return refuse(req, res, 403, "These players can't be matched", { blocked: true }); }
-	const current = await Promise.all(players.map((id) => gameShared.currentGame(id, false)));
-	const busy = players.filter((id, i) => current[i]);
+	const checks = await Promise.all(players.map((id) => gameShared.friendGameCheck(id)));
+	const busy = players.filter((id, i) => checks[i].current);
 	if (busy.length) { return refuse(req, res, 409, "Player in another game", { busy }); }
 
 	const params = newStartParams("random", false, undefined, undefined, undefined, control);
@@ -51,7 +51,9 @@ async function matchGame(req, res) {
 		names: { w: names[0], b: names[1] },
 		start_params: params,
 		online: true,
+		claims: checks.map((check) => check.claim),
 	});
+	if (response.busy) { return refuse(req, res, 409, response.message, { busy: response.busy }); } // A friend game that started since the check
 	if (response.status == 200) { await gameShared.saveFriendColors(response.game_data); }
 	return gameShared.created(req, res, response);
 }
