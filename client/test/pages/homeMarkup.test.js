@@ -105,6 +105,13 @@ test("the grid holds the play row, Puzzles, Open games' wrapper and Recent games
 	for (const id of ["invites", "friendBox", "friends"]) { assert.equal(byId(id).length, 0, id); } // ON /friends NOW
 });
 
+test("Open games is the one cream box: Recent games is walnut", () => {
+	assert.ok(classes(one("games")).includes("boxMaple"));
+	assert.ok(classes(one("finished")).includes("boxWalnut") && !classes(one("finished")).includes("boxMaple"));
+	const cream = els.filter((el) => inside(el, main) && classes(el).includes("boxMaple"));
+	assert.deepEqual(cream, [one("games")]);
+});
+
 test("Open games' wrapper is Open games then the waiting line, which links to /friends and starts hidden", () => {
 	const link = one("waitingLink");
 	const top = els.find((el) => classes(el).includes("homeGames"));

@@ -53,7 +53,20 @@ test("Continue game shows only in a wide tile", () => {
 	assert.ok(find(".gameGo::after", WIDE_TILE).some(r => /transform:\s*rotate\(-45deg\)/.test(r.body)));
 	assert.ok(find(".gameTop", WIDE_TILE).some(r => /justify-content:\s*flex-start/.test(r.body)));
 	assert.ok(find(".yourMove .gameGo", WIDE_TILE).some(r => /border-color:\s*var\(--walnut\)/.test(r.body)));
+	// YOUR MOVE'S IS A WALNUT KEY WITH CREAM WORDS, & ITS HOVER KEEPS A DARK FILL UNDER THEM
+	assert.ok(find(".yourMove .gameGo", WIDE_TILE).some(r => /background-color:\s*var\(--walnut\)/.test(r.body) && /(^|[^-])color:\s*var\(--maple\)/.test(r.body)));
+	assert.ok(find(".gameCard.yourMove:hover .gameGo", "@media (hover: hover)").some(r => /background-color:\s*var\(--walnut-3\)/.test(r.body)));
 	assert.ok(find(".gameCard:hover .gameGo", "@media (hover: hover)").some(r => /background-color:\s*color-mix\(in srgb, var\(--walnut\) 10%, transparent\)/.test(r.body)));
+});
+
+test("Open games is a baize box until it has a game to show", () => {
+	const quiet = find('#games:not([data-state="list"])', "").map(r => r.body).join("\n");
+	const baize = rulesSquashed(readSrc("css/home.css")).find(r => r.selector == ".boxBaize" && r.media == "").body;
+	for (const name of ["--inlay", "--key", "--ink2", "--rule", "background-color"]) { // .boxBaize's OWN VALUES, SO THE TWO NEVER DRIFT
+		const value = new RegExp(`(^|[;{\\s])${name}:\\s*([^;]+);`).exec(baize)[2].replace(/\s*\/\*.*$/, "");
+		assert.ok(quiet.includes(`${name}: ${value}`), name);
+	}
+	assert.match(quiet, /(^|[^-])color:\s*var\(--maple\)/);
 });
 
 test("the empty state shrinks Open games but never moves it", () => {

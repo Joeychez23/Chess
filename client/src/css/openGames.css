@@ -205,14 +205,17 @@ li:first-child > .gameCard { margin-top: -6px; }
 		border-bottom: 2px solid currentColor;
 		transform: rotate(-45deg);
 	}
-	.yourMove .gameGo {
+	.yourMove .gameGo { /* THE CREAM SLAB'S ONE WALNUT KEY (.btnWalnut's FILL & EDGE): YOUR MOVE IS THE BUTTON TO PRESS */
 		border-color: var(--walnut);
-		background-color: color-mix(in srgb, var(--walnut) 6%, transparent);
+		background-color: var(--walnut);
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.55);
+		color: var(--maple);
 	}
 }
 
 @media (hover: hover) {
 	.gameCard:hover .gameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
+	.gameCard.yourMove:hover .gameGo { background-color: var(--walnut-3); } /* AS .btnWalnut: THE 10% WASH ABOVE WOULD LEAVE CREAM TEXT ON CREAM */
 }
 
 @media (min-width: 800px) { /* OPEN GAMES RUNS ACROSS THE PAGE THERE: THE TWO BUTTONS SHARE A ROW */
@@ -231,6 +234,15 @@ li:first-child > .gameCard { margin-top: -6px; }
 	max-width: 100%;
 	white-space: normal;
 	text-align: center;
+}
+
+#games:not([data-state="list"]) { /* NO GAME TO SHOW (LOADING OR NONE): .boxBaize's MATERIAL (home.css). CREAM ARRIVES WITH THE GAMES, SO AN EMPTY STRIP ISN'T THE BRIGHTEST THING ON THE PAGE */
+	--inlay: color-mix(in srgb, var(--maple) 26%, transparent);
+	--key: var(--maple);
+	--ink2: color-mix(in srgb, var(--maple) 78%, var(--baize-2));
+	--rule: var(--line);
+	background-color: var(--baize-2);
+	color: var(--maple);
 }
 
 #games:not([data-state]) #gameList { /* WHILE LOADING THE EMPTY LIST WOULD ADD THE BOX'S GAP UNDER "LOADING..." */
