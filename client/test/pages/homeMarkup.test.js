@@ -64,14 +64,14 @@ test("an old challenge link goes to /friends", () => {
 // The layout after the redesign
 /* ---------------------------------------------------------------- */
 
-const BOXES = { games: null, waitingLink: null, soloBox: null, onlineBox: "Paired near your rating", finished: "Kept 25 days after the last move", puzzlesBox: "A gauntlet keeps its card" };
+const BOXES = { soloBox: null, onlineBox: "Paired near your rating", puzzlesBox: "A gauntlet keeps its card", games: null, waitingLink: null, finished: "Kept 25 days after the last move" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
 	assert.ok(!els.some((el) => classes(el).includes("heroImage")));
 });
 
-test("the boxes come in the wide order: open games and the waiting line at the top of the rail, the ways to play, recent games, then puzzles", () => {
+test("the boxes come in the wide order: the ways to play, puzzles, open games and the waiting line, then recent games", () => {
 	const order = els.filter((el) => classes(el).includes("box")).map((el) => el.attrs.id);
 	assert.deepEqual(order, Object.keys(BOXES));
 });
@@ -92,23 +92,29 @@ test("Home's boxes open on their controls: no Play the AI paragraph and no drawn
 	assert.deepEqual(els.filter((el) => classes(el).includes("boxMark")).map((el) => el.parent.attrs.id), ["waitingLink"]);
 });
 
-test("the grid holds the rail's top, the main column and the rail's bottom, in that order", () => {
+test("the grid holds the play row, Puzzles, Open games' wrapper and Recent games, in that order, each its own grid item", () => {
 	const grid = els.find((el) => classes(el).includes("homeGrid"));
 	assert.ok(grid && inside(grid, main));
-	assert.deepEqual(grid.children.map((el) => classes(el)[0]), ["homeRailTop", "homeMain", "homeRailBottom"]);
-	const [top, middle, bottom] = grid.children;
-	for (const id of ["games", "waitingLink"]) { assert.ok(inside(one(id), top), id); }
-	for (const id of ["soloBox", "onlineBox", "finished"]) { assert.ok(inside(one(id), middle), id); }
-	assert.ok(inside(one("puzzlesBox"), bottom));
-	const playRow = els.find((el) => el.tag === "section" && classes(el).includes("playRow"));
-	for (const id of ["soloBox", "onlineBox"]) { assert.ok(inside(one(id), playRow), id); }
-	assert.deepEqual(middle.children.map((el) => el.attrs.id || classes(el)[0]), ["playRow", "finished"]);
+	assert.ok(classes(grid).includes("homeBand"), "the signed-in rows (homeLayout.css)");
+	assert.deepEqual(grid.children.map((el) => el.attrs.id || classes(el)[0]), ["playRow", "puzzlesBox", "homeGames", "finished"]);
+	const [playRow, , games] = grid.children;
+	assert.equal(playRow.tag, "section");
+	assert.deepEqual(playRow.children.map((el) => el.attrs.id), ["soloBox", "onlineBox"]);
+	for (const id of ["games", "waitingLink"]) { assert.ok(inside(one(id), games), id); }
+	for (const name of ["homeMain", "homeRailTop", "homeRailBottom"]) { assert.ok(!els.some((el) => classes(el).includes(name)), `${name} is the guest's`); }
 	for (const id of ["invites", "friendBox", "friends"]) { assert.equal(byId(id).length, 0, id); } // ON /friends NOW
 });
 
-test("the rail's top is Open games then the waiting line, which links to /friends and starts hidden", () => {
+test("Open games is the one cream box: Recent games is walnut", () => {
+	assert.ok(classes(one("games")).includes("boxMaple"));
+	assert.ok(classes(one("finished")).includes("boxWalnut") && !classes(one("finished")).includes("boxMaple"));
+	const cream = els.filter((el) => inside(el, main) && classes(el).includes("boxMaple"));
+	assert.deepEqual(cream, [one("games")]);
+});
+
+test("Open games' wrapper is Open games then the waiting line, which links to /friends and starts hidden", () => {
 	const link = one("waitingLink");
-	const top = els.find((el) => classes(el).includes("homeRailTop"));
+	const top = els.find((el) => classes(el).includes("homeGames"));
 	assert.deepEqual(top.children, [one("games"), link]);
 	assert.equal(link.tag, "a");
 	assert.equal(link.attrs.href, "/friends");
@@ -160,9 +166,10 @@ test("Play online's five clocks keep their data-time in order, inside the clock 
 	assert.ok(kids.indexOf(one("onlineSearching")) > kids.indexOf(grid));
 });
 
-test("Recent games ends with a hidden foot: the count and All recent games", () => {
+test("Recent games ends with a hidden foot: the count and All recent games, held at the box's bottom", () => {
 	const foot = one("recentFoot");
 	assert.ok(classes(foot).includes("boxFoot") && "hidden" in foot.attrs && inside(foot, one("finished")));
+	assert.ok(classes(foot).includes("boxBottom"), "a stretched Recent Games keeps its foot on the bottom line");
 	const kids = one("finished").children;
 	assert.ok(kids.indexOf(foot) > kids.indexOf(one("finishedList")));
 	assert.equal(one("recentCount").tag, "span");

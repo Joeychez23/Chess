@@ -14,8 +14,16 @@ permissions:
 
 jobs:
   server:
-    name: Server tests
+    name: Server tests (${{ matrix.part }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: # THE 500-GAME CARD FUZZ NEEDS ABOUT 4 CPU-MINUTES & SPREADS OVER THE CORES: ON ITS OWN RUNNER, BESIDE THE REST, IT DOESN'T SHARE THEM WITH EVERY OTHER TEST FILE
+        include:
+          - part: card fuzz
+            run: node --test test/cards/cards-fuzz.test.js
+          - part: rest # EVERY OTHER TEST FILE npm test RUNS
+            run: find test -name '*.test.js' ! -name 'cards-fuzz.test.js' -print0 | xargs -0 node --test
     defaults:
       run:
         working-directory: server
@@ -34,7 +42,7 @@ jobs:
         working-directory: data-service
       - run: npm ci --no-audit --no-fund # THE TESTS LOAD CLIENT MODULES, WHICH RESOLVE chess.js FROM THE ROOT node_modules
         working-directory: .
-      - run: npm test
+      - run: ${{ matrix.run }}
 
   data-service:
     name: Data service tests

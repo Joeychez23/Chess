@@ -269,15 +269,20 @@ const { variables, firstBlock, rgb, contrast, withRecipes } = require("../helper
 		for (const slab of ["#moveList:not(.sheet)", ".dropdownList"]) {
 			assert.match(body("nav.css", `${slab}::-webkit-scrollbar`), /width:\s*9px/, `${slab}: 5px of thumb plus 4px clear of the edge`);
 			assert.match(body("nav.css", `${slab}::-webkit-scrollbar-thumb`), /border-right:\s*4px solid transparent/, `${slab}: the thumb 4-9px in, as the keys`);
-			assert.match(body("nav.css", `${slab}::-webkit-scrollbar-track`), /margin-block:\s*11px/, `${slab}: clear of the keys, which end 9px in`);
 		}
+		assert.match(body("nav.css", ".dropdownList::-webkit-scrollbar-track"), /margin-block:\s*11px/, "clear of the keys, which end 9px in");
+		assert.match(body("nav.css", "#moveList:not(.sheet)::-webkit-scrollbar-track"), /margin-block:\s*4px/, "4px past the panel's 7px border: 11px in, clear of the keys");
+	});
+
+	test("scrolled content is clipped at the top and bottom line, not drawn in the strip outside it", () => {
+		assert.match(body("panel.css", "#moveList:not(.sheet)"), /border-block:\s*7px solid transparent/, "the scroll clips at the padding box, the line's inner edge");
 	});
 
 	test("the panel's content ends 10px clear of the bottom line and keys, in one column or two", () => {
 		const end = squash(body("panel.css", "#moveList:not(.sheet)::after"));
 		assert.match(end, /content:\s*""/);
 		assert.match(end, /flex:\s*none/);
-		assert.match(end, /height:\s*10px/);
+		assert.match(end, /height:\s*3px/, "plus the 7px border");
 		assert.match(end, /order:\s*9/, "after every part, whatever order the panel gives them (boardLeft.css up to 2)");
 		assert.match(end, /grid-column:\s*1 \/ -1/);
 		assert.match(end, /grid-row:\s*-1/, "two columns: a row of its own after the grid's last one");

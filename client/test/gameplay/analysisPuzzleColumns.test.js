@@ -106,7 +106,7 @@ test("the last moves scroll clear of the stuck keys, and a step stops the move a
 	const rows = bodyOf(`${KEYED} #moveListRows`);
 	assert.match(rows, /padding-bottom:\s*calc\(var\(--steps-h\) \+ 12px\)/, "the last row scrolls up over the keys, 12px clear as panel.css's padding");
 	assert.match(rows, /scroll-padding-bottom:\s*var\(--steps-h\)/, "the moves' own scroll (scrollIntoView nearest, movelist setCurrentPly)");
-	assert.match(bodyOf(KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 10px\)/, "the panel's scroll too: the keys stick 10px up");
+	assert.match(bodyOf(KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 3px\)/, "the panel's scroll too: the keys stick 10px up");
 });
 
 test("/puzzles' moves are as before: with no keys, no stretch and no padding for them", () => {
@@ -117,7 +117,7 @@ test("/puzzles' moves are as before: with no keys, no stretch and no padding for
 test("the stuck keys clear the slab's inlaid line: 10px up, opaque only right of the left strip, the column's rule on the right", () => {
 	const steps = bodyOf(`${GRID} #panelSteps`);
 	assert.match(steps, /position:\s*sticky/);
-	assert.match(steps, /bottom:\s*10px/);
+	assert.match(steps, /bottom:\s*3px/);
 	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/);
 	assert.match(steps, /background-position:\s*left 10px top 0/);
 	assert.match(steps, /background-size:\s*calc\(100% - 10px\) 100%/);
@@ -213,13 +213,13 @@ const ONE = "body.boardLeft:not(.boardSheet) #moveList:not(.twoColumns):not(.bel
 test("/analysis in one column: the step keys stick to the panel's foot, so a short window (1366x768) still shows them", () => {
 	const steps = bodyOf(`${ONE} #panelSteps`);
 	assert.match(steps, /position:\s*sticky/);
-	assert.match(steps, /bottom:\s*10px/);
+	assert.match(steps, /bottom:\s*3px/);
 	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/, "opaque: the moves pass under them");
 	assert.doesNotMatch(steps, /order:/, "they stay under the moves; only a replay moves them after the explorer");
 });
 
 test("/analysis in one column: a step stops the move above the stuck keys", () => {
-	assert.match(bodyOf(`${ONE}:has(#panelSteps > #replayBar:not([hidden]))`), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 10px\)/);
+	assert.match(bodyOf(`${ONE}:has(#panelSteps > #replayBar:not([hidden]))`), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 3px\)/);
 });
 
 test("the moves' column title sticks over the list's 4px top padding, so no scrolled row shows above it", () => {

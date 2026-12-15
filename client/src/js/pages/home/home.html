@@ -60,9 +60,76 @@
 			</div>
 		</div>
 
-		<!-- ONE COLUMN (PHONES): WHAT'S WAITING ON YOU, THE WAYS TO PLAY, PUZZLES, OPEN GAMES, RECENT GAMES (openGames.css SETS THE ORDER). FRIENDS & INVITES ARE ON /friends. FROM 800px THE TWO RAIL BLOCKS SIT IN COLUMN 2, OPEN GAMES AT THE TOP (homeLayout.css) -->
-		<div class="homeGrid">
-			<div class="homeRailTop">
+		<!-- ONE COLUMN (PHONES): WHAT'S WAITING ON YOU, THE WAYS TO PLAY, PUZZLES, OPEN GAMES, RECENT GAMES (homeLayout.css SETS THE ORDER). FRIENDS & INVITES ARE ON /friends. FROM 800px: THE WAYS TO PLAY, OPEN GAMES ACROSS THE PAGE UNDER THEM, THEN RECENT GAMES BESIDE PUZZLES; FROM 1150px PUZZLES JOINS THE WAYS TO PLAY & RECENT GAMES TAKES THE LAST ROW (homeLayout.css) -->
+		<div class="homeGrid homeBand">
+			<section class="playRow" aria-label="New game">
+				<div class="box boxBaize" id="soloBox">
+					<div class="boxHead"><h2 class="label">Play the AI</h2></div>
+					<div class="aiBody">
+						<figure class="boardPicture" hidden>
+							<canvas role="img" aria-label="The board of your current AI game"></canvas>
+							<figcaption class="spec"></figcaption>
+						</figure>
+						<div class="aiSettings">
+							<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
+							<div class="field fieldStack">
+								<select id="aiLevel" aria-label="AI level"></select>
+								<select id="aiColor" aria-label="Your color">
+									<option value="alternate" selected>Alternate colors</option>
+									<option value="random">Random color</option>
+									<option value="w">Play white</option>
+									<option value="b">Play black</option>
+								</select>
+								<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="aiFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
+								<button class="btn btnCream" id="optNewSolo" type="button">Play AI</button>
+							</div>
+						</div>
+					</div>
+					<p class="spec note" id="soloNote" role="status"></p>
+				</div>
+				<div class="box boxWalnut" id="onlineBox">
+					<div class="boxHead"><h2 class="label">Play Online</h2><span class="spec">Paired near your rating</span></div>
+					<div class="clockGrid boxBottom">
+						<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0<small>Bullet</small></button>
+						<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2<small>Blitz</small></button>
+						<button class="btn btnCream onlineTime" type="button" data-time="300+0">5+0<small>Blitz</small></button>
+						<button class="btn btnCream onlineTime" type="button" data-time="600+0">10+0<small>Rapid</small></button>
+						<button class="btn btnCream onlineTime" type="button" data-time="900+10">15+10<small>Rapid</small></button>
+					</div>
+					<div id="onlineSearching" hidden>
+						<p class="spec" id="onlineStatus"></p>
+						<button class="btn btnLine" id="onlineCancel" type="button">Cancel</button>
+					</div>
+					<p class="spec note" id="onlineNote" role="status"></p>
+				</div>
+			</section>
+
+			<div class="box boxBaize" id="puzzlesBox">
+				<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">A gauntlet keeps its card</span></div>
+				<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- START GAUNTLET POSTS THE PICKS (index.js); UNLIMITED'S HREF FOLLOWS THEM -->
+					<div class="puzzlePair">
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
+							<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
+						</div>
+						<div class="puzzlePick">
+							<span class="puzzlePickName" aria-hidden="true">Length</span>
+							<select id="puzzleLength" name="length" aria-label="Length"></select>
+						</div>
+					</div>
+					<div class="puzzlePick">
+						<span class="puzzlePickName" aria-hidden="true">Theme</span>
+						<select id="puzzleTheme" name="theme" aria-label="Theme">
+							<option value="">Any theme</option>
+						</select>
+					</div>
+					<button class="btn btnCream" type="submit">Start gauntlet</button>
+					<a class="btn btnLine" id="puzzleUnlimited" href="/puzzles?mode=unlimited">Unlimited</a>
+				</form>
+				<p class="spec note" id="puzzleNote" role="status"></p>
+			</div>
+
+			<div class="homeGames">
 				<div class="box boxMaple" id="games">
 					<div class="boxHead"><h2 class="label">Open Games</h2><span class="spec gamesCount" id="gamesCount" hidden></span></div> <!-- "2 YOUR MOVE" OR "3 OPEN", openGames.js -->
 					<p id="loadingDiv" class="gamesEmpty">Loading...</p>
@@ -72,84 +139,13 @@
 				<a class="box boxWalnut waitingLink" id="waitingLink" href="/friends" hidden><svg class="boxMark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"> <rect x="1" y="1" width="62" height="62" rx="10" class="pmFrame"/><circle cx="19" cy="29" r="5" class="pmLight"/><path d="M15 35 H23 L25 45 H28 V51 H10 V45 H13 Z" class="pmLight"/><circle cx="45" cy="29" r="5" class="pmDark"/><path d="M41 35 H49 L51 45 H54 V51 H36 V45 H39 Z" class="pmDark"/><path d="M19 19 Q32 6 45 19" class="pmMove"/><path d="M40 17.6 L45 19 L45.6 13.9" class="pmMove"/><circle cx="19" cy="19" r="3.2" class="pmDot"/></svg><span class="stripText"><span class="label" id="waitingTitle"></span><span class="spec" id="waitingDetail"></span></span><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a> <!-- "3 WAITING ON YOU // 2 GAME INVITES" (waiting.js), ONLY WHILE SOMETHING WAITS -->
 			</div>
 
-			<div class="homeMain">
-				<section class="playRow" aria-label="New game">
-					<div class="box boxBaize" id="soloBox">
-						<div class="boxHead"><h2 class="label">Play the AI</h2></div>
-						<div class="aiBody">
-							<figure class="boardPicture" hidden>
-								<canvas role="img" aria-label="The board of your current AI game"></canvas>
-								<figcaption class="spec"></figcaption>
-							</figure>
-							<div class="aiSettings">
-								<a class="btn btnCream continueGame" href="/" hidden>Continue current game</a>
-								<div class="field fieldStack">
-									<select id="aiLevel" aria-label="AI level"></select>
-									<select id="aiColor" aria-label="Your color">
-										<option value="alternate" selected>Alternate colors</option>
-										<option value="random">Random color</option>
-										<option value="w">Play white</option>
-										<option value="b">Play black</option>
-									</select>
-									<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="aiFen" placeholder="Start position (FEN), optional" aria-label="Start position as a FEN, optional">
-									<button class="btn btnCream" id="optNewSolo" type="button">Play AI</button>
-								</div>
-							</div>
-						</div>
-						<p class="spec note" id="soloNote" role="status"></p>
-					</div>
-					<div class="box boxWalnut" id="onlineBox">
-						<div class="boxHead"><h2 class="label">Play Online</h2><span class="spec">Paired near your rating</span></div>
-						<div class="clockGrid boxBottom">
-							<button class="btn btnCream onlineTime" type="button" data-time="60+0">1+0<small>Bullet</small></button>
-							<button class="btn btnCream onlineTime" type="button" data-time="180+2">3+2<small>Blitz</small></button>
-							<button class="btn btnCream onlineTime" type="button" data-time="300+0">5+0<small>Blitz</small></button>
-							<button class="btn btnCream onlineTime" type="button" data-time="600+0">10+0<small>Rapid</small></button>
-							<button class="btn btnCream onlineTime" type="button" data-time="900+10">15+10<small>Rapid</small></button>
-						</div>
-						<div id="onlineSearching" hidden>
-							<p class="spec" id="onlineStatus"></p>
-							<button class="btn btnLine" id="onlineCancel" type="button">Cancel</button>
-						</div>
-						<p class="spec note" id="onlineNote" role="status"></p>
-					</div>
-				</section>
-
-				<div class="box boxMaple" id="finished">
-					<div class="boxHead"><h2 class="label">Recent Games</h2><span class="spec">Kept 25 days after the last move</span></div>
-					<p id="noFinished">Loading...</p>
-					<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
-					<div class="boxFoot" id="recentFoot" hidden>
-						<span class="spec" id="recentCount"></span>
-						<button class="btn btnLine" id="recentToggle" type="button">All recent games</button>
-					</div>
-				</div>
-			</div>
-
-			<div class="homeRailBottom">
-				<div class="box boxBaize" id="puzzlesBox">
-					<div class="boxHead"><h2 class="label">Puzzles</h2><span class="spec">A gauntlet keeps its card</span></div>
-					<form class="field fieldStack boxBottom" id="puzzleStart" action="/puzzles"> <!-- START GAUNTLET POSTS THE PICKS (index.js); UNLIMITED'S HREF FOLLOWS THEM -->
-						<div class="puzzlePair">
-							<div class="puzzlePick">
-								<span class="puzzlePickName" aria-hidden="true">Difficulty</span> <!-- THE DROPDOWN TAKES ITS NAME FROM aria-label -->
-								<select id="puzzleRange" name="range" aria-label="Difficulty"></select>
-							</div>
-							<div class="puzzlePick">
-								<span class="puzzlePickName" aria-hidden="true">Length</span>
-								<select id="puzzleLength" name="length" aria-label="Length"></select>
-							</div>
-						</div>
-						<div class="puzzlePick">
-							<span class="puzzlePickName" aria-hidden="true">Theme</span>
-							<select id="puzzleTheme" name="theme" aria-label="Theme">
-								<option value="">Any theme</option>
-							</select>
-						</div>
-						<button class="btn btnCream" type="submit">Start gauntlet</button>
-						<a class="btn btnLine" id="puzzleUnlimited" href="/puzzles?mode=unlimited">Unlimited</a>
-					</form>
-					<p class="spec note" id="puzzleNote" role="status"></p>
+			<div class="box boxWalnut" id="finished">
+				<div class="boxHead"><h2 class="label">Recent Games</h2><span class="spec">Kept 25 days after the last move</span></div>
+				<p id="noFinished">Loading...</p>
+				<ul id="finishedList" class="gameRows" aria-label="Your last 20 finished games"></ul>
+				<div class="boxFoot boxBottom" id="recentFoot" hidden>
+					<span class="spec" id="recentCount"></span>
+					<button class="btn btnLine" id="recentToggle" type="button">All recent games</button>
 				</div>
 			</div>
 		</div>

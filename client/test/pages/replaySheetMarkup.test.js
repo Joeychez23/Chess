@@ -146,7 +146,7 @@ test("a replay's opening name sits under the top player's row in every layout, n
 test("a replay in one column beside the board: the step keys held at the panel's foot, the explorer above them, status and bottom row below", () => {
 	const steps = bodyOf(LEFT, ONE_STUCK);
 	assert.match(steps, /position:\s*sticky/);
-	assert.match(steps, /bottom:\s*10px/, "where they end scrolled to the end, over panel.css's 10px spacer");
+	assert.match(steps, /bottom:\s*3px/, "10px up with panel.css's 7px border: where they end scrolled to the end, over its spacer");
 	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/, "opaque: what scrolls passes under them");
 	assert.match(bodyOf(LEFT, `${ONE} #panelSteps`), /order:\s*1/, "after the explorer (order 0, later in the markup)");
 	assert.match(bodyOf(LEFT, `${ONE} #panelStatus`), /order:\s*1/, "the status after the keys (later in the markup), before the bottom row (order 2)");
@@ -164,13 +164,13 @@ test("a replay in two columns: the last moves scroll clear of the stuck keys, an
 	const rows = bodyOf(LEFT, `${KEYED} #moveListRows`);
 	assert.match(rows, /padding-bottom:\s*calc\(var\(--steps-h\) \+ 12px\)/);
 	assert.match(rows, /scroll-padding-bottom:\s*var\(--steps-h\)/);
-	assert.match(bodyOf(LEFT, KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 10px\)/);
+	assert.match(bodyOf(LEFT, KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 3px\)/);
 });
 
 test("a replay in two columns: the stuck keys clear the slab's inlaid line, as in one column, the column's rule on the right", () => {
 	const steps = bodyOf(LEFT, `${REPLAY} #panelSteps`);
 	assert.match(steps, /position:\s*sticky/);
-	assert.match(steps, /bottom:\s*10px/);
+	assert.match(steps, /bottom:\s*3px/);
 	assert.match(steps, /background-image:\s*linear-gradient\(var\(--walnut\), var\(--walnut\)\)/);
 	assert.match(steps, /background-position:\s*left 10px top 0/);
 	assert.match(steps, /background-size:\s*calc\(100% - 10px\) 100%/);

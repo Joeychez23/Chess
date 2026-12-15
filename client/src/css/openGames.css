@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------- */
 /* Open games (Home only, guest shares homeLayout.css & stays as it is): each game is its board picture, who it's against & whose move it is.
-   A narrow box (the rail, a phone) lists them as rows, a small board on the left; a wide box (560px+) sets tiles, board beside words;
+   A narrow box (a phone) lists them as rows, a small board on the left; a wide box (560px+) sets tiles, board beside words;
    odd count: first game takes the row.
-   From 800px it's at the top of the rail; on a phone it follows Puzzles. No open games: the box shrinks to a short note, in the same place.
+   From 800px it runs across the page under the ways to play; on a phone it follows Puzzles (the page's rows & order: homeLayout.css). No open games: the box shrinks to a short note, in the same place.
    The waiting line ("3 waiting on you", a link to /friends) is here too, under Open games */
 /* ---------------------------------------------------------------- */
 
@@ -205,20 +205,48 @@ li:first-child > .gameCard { margin-top: -6px; }
 		border-bottom: 2px solid currentColor;
 		transform: rotate(-45deg);
 	}
-	.yourMove .gameGo {
+	.yourMove .gameGo { /* THE CREAM SLAB'S ONE WALNUT KEY (.btnWalnut's FILL & EDGE): YOUR MOVE IS THE BUTTON TO PRESS */
 		border-color: var(--walnut);
-		background-color: color-mix(in srgb, var(--walnut) 6%, transparent);
+		background-color: var(--walnut);
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.55);
+		color: var(--maple);
 	}
 }
 
 @media (hover: hover) {
 	.gameCard:hover .gameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
+	.gameCard.yourMove:hover .gameGo { background-color: var(--walnut-3); } /* AS .btnWalnut: THE 10% WASH ABOVE WOULD LEAVE CREAM TEXT ON CREAM */
 }
 
-#notifyPrompt .btn { /* A TABLET'S 280px RAIL: "NOTIFY ME WHEN IT'S MY TURN" WRAPS INSIDE THE BOX INSTEAD OF RUNNING OUT OF IT */
+@media (min-width: 800px) { /* OPEN GAMES RUNS ACROSS THE PAGE THERE: THE TWO BUTTONS SHARE A ROW */
+	#notifyPrompt:not([hidden]) { /* :not([hidden]): display WOULD SHOW AN EMPTIED PROMPT */
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	#notifyPrompt .note { /* "COULDN'T TURN ON NOTIFICATIONS" TAKES ITS OWN ROW */
+		flex: 1 1 100%;
+	}
+	#notifyPrompt .note:empty { /* NOTHING TO SAY: NO BLANK ROW UNDER THE BUTTONS. NO HEIGHT, & THE MARGIN TAKES BACK ITS ROW GAP. IT STAYS IN THE PAGE FOR SCREEN READERS */
+		min-height: 0;
+		margin-top: -8px;
+	}
+}
+
+#notifyPrompt .btn { /* A NARROW PHONE: "NOTIFY ME WHEN IT'S MY TURN" WRAPS INSIDE THE BOX INSTEAD OF RUNNING OUT OF IT */
 	max-width: 100%;
 	white-space: normal;
 	text-align: center;
+}
+
+#games:not([data-state="list"]) { /* NO GAME TO SHOW (LOADING OR NONE): .boxBaize's MATERIAL (home.css). CREAM ARRIVES WITH THE GAMES, SO AN EMPTY STRIP ISN'T THE BRIGHTEST THING ON THE PAGE */
+	--inlay: color-mix(in srgb, var(--maple) 26%, transparent);
+	--key: var(--maple);
+	--ink2: color-mix(in srgb, var(--maple) 78%, var(--baize-2));
+	--rule: var(--line);
+	background-color: var(--baize-2);
+	color: var(--maple);
 }
 
 #games:not([data-state]) #gameList { /* WHILE LOADING THE EMPTY LIST WOULD ADD THE BOX'S GAP UNDER "LOADING..." */
@@ -246,19 +274,6 @@ li:first-child > .gameCard { margin-top: -6px; }
 #games[data-state="empty"] .gamesEmpty {
 	flex: 1 1 240px;
 	margin: 0;
-}
-
-/* ONE COLUMN (PHONES): THE RAIL & MAIN WRAPPERS STEP ASIDE SO EACH BOX TAKES ITS OWN PLACE.
-   WHAT'S WAITING ON YOU LEADS, THEN THE WAYS TO PLAY & PUZZLES, THEN OPEN GAMES & RECENT GAMES. EMPTY OR NOT, OPEN GAMES STAYS PUT.
-   FROM 800px IT'S DOM ORDER: OPEN GAMES & THE WAITING LINE AT THE TOP OF THE RAIL, PUZZLES UNDER THEM */
-@media (max-width: 799px) {
-	.homeRailTop, .homeMain { display: contents; container-type: normal; } /* A display: contents BOX CAN'T BE A CONTAINER */
-	.homeGrid { container-type: inline-size; } /* THE PLAY ROW'S 720px SPLIT NOW MEASURES THE GRID, AS WIDE AS homeMain WAS */
-	.waitingLink { order: 1; }
-	.playRow { order: 2; }
-	.homeRailBottom { order: 3; }
-	#games { order: 4; }
-	#finished { order: 5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
