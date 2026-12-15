@@ -14,10 +14,10 @@ const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { getWatchGame } = require("../validate/index.js"); // THE GAME FROM WHITE'S SIDE, NO PLAYER IDS (GET /api/chess/game/:gameId/watch)
 const { showPosition, startSlide, onReadOnlySlide, playMoveSound, facingLists } = require("../moves/board.js"); // DRAWS A POSITION ON THE READ-ONLY BOARD, SLIDES A MOVE & ITS SOUND
 const { setMoves, showOpening } = require("../movelist/index.js"); // THE MOVE LIST PANEL & THE OPENING UNDER IT
-const { showStatus, showRetry, clearStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE
+const { showStatus, showRetry, clearStatus, retrying } = require("../status/index.js"); // THE MESSAGE AREA ON THE PLAY PAGE & WHETHER A FAILED READ WAITS FOR ITS NEXT TRY
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { skipNextAnimation3D } = require("../renderer/index.js"); // A JUMP IS SET AT ONCE ON 3D TOO
-const { socketHandlers } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM
+const { socketHandlers, OFFLINE_POLL } = require("../menu/index.js"); // THE CONNECTION'S MESSAGES & THE WATCHER COUNT, AS A PLAYER SEES THEM, & HOW OFTEN THE GAME IS READ WITH THE SOCKET DOWN
 const { showResult, resultDisplay, resultReason } = require("../menu/endGame.js"); // THE RESULT IN THE MENU'S TITLE & THE LINE UNDER IT
 const { watchGame } = require("../../socket/index.js"); // JOINS THE GAME'S ROOM AS A SPECTATOR
 const { syncClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
@@ -28,6 +28,7 @@ let sliding = null; // THE FETCHED GAME A SLIDE IS GOING TO, null WHILE NOTHING 
 let busy = false; // A FETCH OR A SLIDE IS GOING: ANOTHER EVENT ONLY MARKS again, SO THE BOARD ENDS ON THE NEWEST GAME & NEVER A HALF-APPLIED ONE
 let again = false;
 let slideTimer = null; // SETS THE GAME AT ONCE IF A SLIDE NEVER LANDS
+let offlinePoll = null; // READS THE GAME EVERY OFFLINE_POLL WHILE THE SOCKET IS DOWN (#567)
 
 /* ---------------------------------------------------------------- */
 // Start
@@ -53,9 +54,9 @@ export function startWatch(response) {
 		drawOffer: function () { refresh(); }, // OFFERED OR DECLINED
 		opponentLeft: nothing,
 		opponentBack: nothing,
-		connectionLost: socketHandlers.connectionLost,
-		reconnected: socketHandlers.reconnected,
-		connectionFailed: socketHandlers.connectionFailed,
+		connectionLost: function () { socketHandlers.connectionLost(); setOffline(true); },
+		reconnected: function () { socketHandlers.reconnected(); setOffline(false); }, // THE REJOIN FETCHES THE GAME ITSELF (rules.js catchesUpOnJoin)
+		connectionFailed: function () { socketHandlers.connectionFailed(); setOffline(true); },
 		watchers: socketHandlers.watchers,
 	});
 }
@@ -72,6 +73,16 @@ function shownOf(response) {
 /* ---------------------------------------------------------------- */
 // Refresh
 /* ---------------------------------------------------------------- */
+/**
+ * @description With the socket down nothing says a player moved, forfeited or ran out of time, so the game is read every OFFLINE_POLL instead,
+ * like a player's board (menu/index.js setOffline). Not once the game is over, nor while a failed read waits for its own next try
+ * @param  {[boolean]} lost [true while it's trying to reconnect, or won't without a reload]
+ */
+function setOffline(lost) {
+	clearInterval(offlinePoll);
+	offlinePoll = lost ? setInterval(() => { if (!game.gameOver && !retrying("server")) { refresh(); } }, OFFLINE_POLL) : null;
+}
+
 /**
  * @description Fetches the game again & brings the board to it: one new move slides, anything else is set at once. While a fetch or a slide
  * is going it only marks again, & runs once more when that's done. A fetch with no answer says so & tries again (showRetry); a

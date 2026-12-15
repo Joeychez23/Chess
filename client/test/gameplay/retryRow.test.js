@@ -206,6 +206,14 @@ test("the socket-down poll leaves a failed read to its own next try", () => {
 	assert.match(functionSource(readSrc("js/gameplay/menu/index.js"), "setOffline"), /!retrying\("server"\)\) \{ checkOpponentMove\(\)/);
 });
 
+test("a spectator's board reads the game every OFFLINE_POLL while its socket is down, and stops when it reconnects", () => {
+	const watch = readSrc("js/gameplay/watch/index.js");
+	assert.match(functionSource(watch, "setOffline"), /offlinePoll = lost \? setInterval\(\(\) => \{ if \(!game\.gameOver && !retrying\("server"\)\) \{ refresh\(\); \} \}, OFFLINE_POLL\) : null/);
+	assert.match(watch, /connectionLost: function \(\) \{ socketHandlers\.connectionLost\(\); setOffline\(true\); \}/);
+	assert.match(watch, /reconnected: function \(\) \{ socketHandlers\.reconnected\(\); setOffline\(false\); \}/);
+	assert.match(watch, /connectionFailed: function \(\) \{ socketHandlers\.connectionFailed\(\); setOffline\(true\); \}/);
+});
+
 test("the AI's turn after a wait: renderLoop is told once the wait is over", () => {
 	Object.assign(game, { aiTurn: false, refresh: false });
 	game.aiTimer = aiTurnAfter(500);
