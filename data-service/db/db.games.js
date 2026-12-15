@@ -12,7 +12,7 @@
 const { Chess } = require("chess.js");
 const { startPieces } = require("../utils/validate.js");
 const { newRating, scoreFor, isRated, readRating, PROVISIONAL_GAMES } = require("../utils/rating.js");
-const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, turnColor, readTimeControl, abortAt, ABORT_MS, otherColor } = require("../utils/games.js");
+const { newGameId, moveDeadline, overdue, timeoutWinner, watchable, deadlineWarnAt, turnColor, readTimeControl, abortAt, ABORT_MS, otherColor, isGuest } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbInvites = require("./db.invites.js");
 const dbUsers = require("./db.users.js");
@@ -324,11 +324,10 @@ async function updateGame(gameData, prevBoard, result, clearOpening, takebackBy,
  * @description Whether a game is kept once it's finished, for Finished games on Home.
  * Only a guest's AI game isn't: they have no game list to find it in
  * @param  {[object]} gameData [game item]
- * @return {[boolean]} keep [false for a guest's game, their player id is the game id ("GUEST_USER" on older games)]
+ * @return {[boolean]} keep [false for a guest's game (utils/games.js isGuest)]
  */
 function keepsFinished(gameData) {
-	const players = [gameData.white_player_id.S, gameData.black_player_id.S];
-	return !players.includes(gameData.game_id.S) && !players.includes("GUEST_USER");
+	return ![gameData.white_player_id.S, gameData.black_player_id.S].some((playerId) => isGuest(playerId, gameData.game_id.S));
 }
 
 /**

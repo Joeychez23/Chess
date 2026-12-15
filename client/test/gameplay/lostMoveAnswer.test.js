@@ -7,7 +7,7 @@
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { registerHooks } = require("node:module");
+const { stubImportsOf } = require("../helpers/importStubs.js");
 const { readSrc, functionSource } = require("../helpers/source.js");
 
 /* ---- opponent.js on stubs ---- */
@@ -27,17 +27,7 @@ const STUBS = {
 	"./facing.js": "export function trackMove(response) { response.w_knight = 'tracked'; }", // THE LISTS CHANGE IN PLACE, AS THE REAL ONE DOES
 	"./board.js": "const S = globalThis.__LOST_MOVE; export function startSlide(from, to) { S.slides.push([from, to]); } export function playMoveSound() {} export function refreshData(response) { S.refreshed.push(response); } export function moveInFlight() { return S.inFlight; }",
 };
-const IS_OPPONENT = (url) => url && url.endsWith("/gameplay/moves/opponent.js");
-registerHooks({
-	resolve: (specifier, context, next) => (IS_OPPONENT(context.parentURL) && STUBS[specifier]
-		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
-	load: (url, context, next) => {
-		const out = next(url, context);
-		if (!IS_OPPONENT(url)) { return out; }
-		const source = String(out.source).replace(/const (\{[^}]*\}) = require\(("[^"]+")\);/g, "import $1 from $2;"); // ESM CAN'T require
-		return { ...out, format: "module", source };
-	},
-});
+stubImportsOf("/gameplay/moves/opponent.js", STUBS);
 const { checkOpponentMove, updateOpponentStateSlide } = require("../../src/js/gameplay/moves/opponent.js");
 
 const OLD = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

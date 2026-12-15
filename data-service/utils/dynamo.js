@@ -1,7 +1,8 @@
 /*
  *  dynamo.js  --  data service
- *	DynamoDB Reads
- *  The read loops db/ and the backfill script share. Config-free (the scripts run without .env): each takes the DynamoDB client to use
+ *	DynamoDB Loops
+ *  The read loops db/ and the backfill script share, each taking the DynamoDB client to use, & the write groups a long delete runs in (inGroups).
+ *  Config-free (the scripts run without .env)
  *
  */
 

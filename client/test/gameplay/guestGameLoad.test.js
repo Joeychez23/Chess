@@ -1,13 +1,13 @@
 /*
  *  guestGameLoad.test.js  --  chess frontend tests
  *	A guest's game is read once on load (issue 653): setInitialData reads it again only after making a new one, whose answer
- *	has no player_color. moves/index.js mixes require & export, so it runs here on stubs
+ *	has no player_color. moves/index.js mixes require & export, so it runs here on stubs (helpers/importStubs.js)
  *
  */
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { registerHooks } = require("node:module");
+const { stubImportsOf } = require("../helpers/importStubs.js");
 
 /* ---- moves/index.js on stubs ---- */
 
@@ -29,17 +29,7 @@ const STUBS = {
 	"./board.js": "export function playMoveSound() {} export function refreshData() {} export function showPosition() {} export function facingLists() {} export function landReadOnly() {}",
 	"./opponent.js": "export function setLastOpponentMove() {} export function updateOpponentStateSlide() {} export function checkOpponentMove() {}",
 };
-const IS_MOVES = (url) => url && url.endsWith("/gameplay/moves/index.js");
-registerHooks({
-	resolve: (specifier, context, next) => (IS_MOVES(context.parentURL) && STUBS[specifier]
-		? { url: "data:text/javascript," + encodeURIComponent(STUBS[specifier]), shortCircuit: true } : next(specifier, context)),
-	load: (url, context, next) => {
-		const out = next(url, context);
-		if (!IS_MOVES(url)) { return out; }
-		const source = String(out.source).replace(/const (\{[^}]*\}) = require\(("[^"]+")\);/g, "import $1 from $2;"); // ESM CAN'T require
-		return { ...out, format: "module", source };
-	},
-});
+stubImportsOf("/gameplay/moves/index.js", STUBS);
 const { setInitialData } = require("../../src/js/gameplay/moves/index.js");
 
 const saved = { status: 200, state: "CLOSED", game_board: "saved", player_color: "w" };

@@ -11,7 +11,7 @@
 
 const { readRating } = require("../utils/rating.js");
 const { usernameKey, searchFields } = require("../utils/username.js");
-const { OPEN_SEAT, AI_PLAYER_ID } = require("../utils/games.js");
+const { AI_PLAYER_ID, hasUserRow } = require("../utils/games.js");
 const { pages, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 
@@ -194,7 +194,7 @@ async function movePlayersGame(gameData, gameId, fromList, toList) {
  * @throws when the lists couldn't be saved (changeUserGames' 500 after LIST_SAVE_TRIES), so the route never answers 200 with stale lists
  */
 async function moveUserGame(userId, gameId, fromList, toList) {
-	if (!hasGameList(userId, gameId)) { return; }
+	if (!hasUserRow(userId, gameId)) { return; } // The AI, a guest & an open seat have no game lists
 
 	let dropped = []; // The ids the saved try cut from closed_games (a try that lost its race sets it again)
 	const response = await changeUserGames(userId, function moveGame(gameLists) {
@@ -235,16 +235,6 @@ async function expireDroppedAiGames(gameIds) {
 			console.log(`Dropped AI game not expired: ${gameId}: ${err.message}`); // It's only kept, as before the cap
 		}
 	}
-}
-
-/**
- * @description Whether a player id has game lists: the AI, guests and an open seat don't
- * @param  {[string]} userId [a player id from a game]
- * @param  {[string]} gameId [the game's id, a guest's player id is their game id ("GUEST_USER" on older games)]
- * @return {[boolean]} hasList
- */
-function hasGameList(userId, gameId) {
-	return !(userId == AI_PLAYER_ID || userId == "GUEST_USER" || userId == OPEN_SEAT || userId == gameId);
 }
 
 /* ---------------------------------------------------------------- */
@@ -532,6 +522,5 @@ module.exports = {
 	updateUserSettings,
 	storedSettings,
 	claimUsername,
-	deleteUser,
-	hasGameList
+	deleteUser
 };

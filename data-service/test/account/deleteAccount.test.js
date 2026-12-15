@@ -13,6 +13,7 @@ const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const service = require("../helpers/service.js");
 const { useService, players, call, peek, poke, client, dynamoError } = service;
 const db = require("../../db/index.js");
+const { WRITE_GROUP } = require("../../utils/dynamo.js");
 
 useService();
 
@@ -230,7 +231,7 @@ test("many AI games & puzzle attempts are all deleted, a few at a time", async (
 		assert.equal(peek("chess_db", `ai${i}`), undefined);
 		assert.equal(peek("puzzle_db", `u#alice/a#${i}`), undefined);
 	}
-	assert.equal(most, 10); // WRITE_GROUP at once, not one after another & not all 25
+	assert.equal(most, WRITE_GROUP); // Not one after another & not all 25
 });
 
 describe("eraseGamesOf", () => {

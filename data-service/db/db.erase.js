@@ -85,26 +85,34 @@ async function gamesOfPlayer(userId) {
 }
 
 /**
- * @description Erases a player from every game they're in: an AI game, or one whose other player was deleted too, is deleted. In a friend game
- * their chat messages go (db.chat.js removeChat), then one update puts DELETED_NAME for their name & DELETED_PLAYER_ID in their seat fields, & removes their offers.
- * The id goes last, so a delete that stops halfway still finds the game when it runs again. Their opponents keep the game, its result & their own messages.
- * WRITE_GROUP games at once (utils/dynamo.js inGroups), so a long game list finishes inside the chess server's timeout
+ * @description Erases a player from every game they're in (eraseFromGame), WRITE_GROUP games at once (utils/dynamo.js inGroups, issue 652),
+ * so a long game list finishes inside the chess server's timeout. Each game's own steps stay in order
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @throws when a game can't be read or saved, before the row is gone so Delete my account can run again
  */
 async function eraseGamesOf(userId) {
-	await inGroups(await gamesOfPlayer(userId), async (game) => { // A few games at once (issue 652), each game's own steps stay in order
-		const color = game.white_player_id?.S == userId ? "w" : "b";
-		const otherId = game[SIDES[color].other]?.S;
-		if (!otherId || NOBODY_ELSE.has(otherId)) { // Nobody else sees it (an unjoined challenge link, or an item with no other side, has nobody else)
-			await dbClient.connection.deleteItem({ TableName: dbClient.CHESS_TABLE, Key: { game_id: game.game_id } });
-			return;
-		}
-		const removed = await dbChat.removeChat(game.game_id.S, color); // Their messages go with their name (#107)
-		if (removed.status == 500) { throw new Error(removed.message); }
-		if (removed.status == 404) { return; } // TTL took the game
-		await updateIfExists(game, erasureUpdate(game, userId, SIDES[color].name));
-	});
+	await inGroups(await gamesOfPlayer(userId), (game) => eraseFromGame(game, userId));
+}
+
+/**
+ * @description Erases a player from one game: an AI game, or one whose other player was deleted too, is deleted. In a friend game
+ * their chat messages go (db.chat.js removeChat), then one update puts DELETED_NAME for their name & DELETED_PLAYER_ID in their seat fields, & removes their offers.
+ * The id goes last, so a delete that stops halfway still finds the game when it runs again. Their opponents keep the game, its result & their own messages
+ * @param  {[object]} game [a game item from gamesOfPlayer]
+ * @param  {[string]} userId [the player]
+ * @throws when the game can't be read or saved
+ */
+async function eraseFromGame(game, userId) {
+	const color = game.white_player_id?.S == userId ? "w" : "b";
+	const otherId = game[SIDES[color].other]?.S;
+	if (!otherId || NOBODY_ELSE.has(otherId)) { // Nobody else sees it (an unjoined challenge link, or an item with no other side, has nobody else)
+		await dbClient.connection.deleteItem({ TableName: dbClient.CHESS_TABLE, Key: { game_id: game.game_id } });
+		return;
+	}
+	const removed = await dbChat.removeChat(game.game_id.S, color); // Their messages go with their name (#107)
+	if (removed.status == 500) { throw new Error(removed.message); }
+	if (removed.status == 404) { return; } // TTL took the game
+	await updateIfExists(game, erasureUpdate(game, userId, SIDES[color].name));
 }
 
 /**

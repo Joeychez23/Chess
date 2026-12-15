@@ -12,12 +12,16 @@ output "live_index_arn" {
   value = "${aws_dynamodb_table.chess_table.arn}/index/live-games" # THE LIVE GAMES LIST, THE DATA SERVICE CAN ALSO Query THIS
 }
 
+locals {
+  tables = [aws_dynamodb_table.chess_table, aws_dynamodb_table.user_table, aws_dynamodb_table.report_table, aws_dynamodb_table.puzzle_table] # EVERY TABLE: A NEW ONE IS ADDED HERE, ONCE
+}
+
 output "table_arns" {
-  value = [aws_dynamodb_table.chess_table.arn, aws_dynamodb_table.user_table.arn, aws_dynamodb_table.report_table.arn, aws_dynamodb_table.puzzle_table.arn] # THE DATA SERVICE'S POLICIES ARE LIMITED TO THESE
+  value = local.tables[*].arn # THE DATA SERVICE'S POLICIES ARE LIMITED TO THESE
 }
 
 output "table_names" {
-  value = [aws_dynamodb_table.chess_table.name, aws_dynamodb_table.user_table.name, aws_dynamodb_table.report_table.name, aws_dynamodb_table.puzzle_table.name] # EVERY TABLE, EACH GETS A THROTTLING ALARM (modules/monitoring)
+  value = local.tables[*].name # EACH GETS A THROTTLING ALARM (modules/monitoring)
 }
 
 output "chess_table_arn" {

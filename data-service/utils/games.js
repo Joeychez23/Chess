@@ -133,6 +133,26 @@ function isAiGame(gameData) {
 	return gameData.white_player_id.S == AI_PLAYER_ID || gameData.black_player_id.S == AI_PLAYER_ID;
 }
 
+/**
+ * @description Whether a player id from a game is a guest's
+ * @param  {[string]} userId [a player id from a game]
+ * @param  {[string]} gameId [the game's id, a guest's player id is their game id ("GUEST_USER" on older games)]
+ * @return {[boolean]} guest
+ */
+function isGuest(userId, gameId) {
+	return userId == gameId || userId == "GUEST_USER";
+}
+
+/**
+ * @description Whether a player id from a game has a user_db row (game lists, a record): the AI, guests and an open seat don't
+ * @param  {[string]} userId [a player id from a game]
+ * @param  {[string]} gameId [the game's id (isGuest)]
+ * @return {[boolean]} hasRow
+ */
+function hasUserRow(userId, gameId) {
+	return !(userId == AI_PLAYER_ID || userId == OPEN_SEAT || isGuest(userId, gameId));
+}
+
 /* ---------------------------------------------------------------- */
 // State
 /* ---------------------------------------------------------------- */
@@ -418,7 +438,7 @@ function newGameId() {
 }
 
 module.exports = {
-	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, DELETED_NAME, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
+	playerInGame, playerColor, otherColor, opponentId, aiColor, inviterId, playerName, isAiGame, isGuest, hasUserRow, isColor, isId, newGameId, OPEN_SEAT, AI_PLAYER_ID, DELETED_PLAYER_ID, DELETED_NAME, AI_LEVELS, DEFAULT_LEVEL, readAiLevel,
 	gameOpen, gamePending, openSeat, turnColor, pickSides, timeoutWinner, watchable, WATCH_AFTER_END,
 	moveDeadline, overdue, flagAt, abortAt, ABORT_MS, clockAfterMove, LAG_CAP_MS, LAG_BUDGET_MS, LAG_REFILL_MS, deadlineWarnAt, DEADLINE_WARN_LEAD,
 	newStartParams, startParams, takebacksLeft, DAYS_PER_MOVE, TIME_CONTROLS, readTimeControl,
