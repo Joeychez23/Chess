@@ -10,7 +10,7 @@
 /* ---------------------------------------------------------------- */
 
 const { usernameKey, searchFields } = require("../utils/username.js");
-const { unlinkFriends } = require("../utils/friends.js");
+const { unlinkFriends, blockRef } = require("../utils/friends.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
@@ -162,7 +162,7 @@ function saveFriendLists(userData, lists) {
  * @description A player's friends & requests with each one's current username (a rename shows straight away). A row that's gone isn't listed
  * @param  {[string]} userId [auth0 user id without "auth0|"]
  * @return {[object]} response [{ status: 200, friends, sent, received, blocked, message },
- * each list [{ player_id, username }] sorted by name, ignoring capitals, except blocked: [{ username }] (no ids, the browser unblocks by name). A friend also has watch_game_id: their open friend game when it can be
+ * each list [{ player_id, username }] sorted by name, ignoring capitals, except blocked (readBlocked: no ids). A friend also has watch_game_id: their open friend game when it can be
  * watched, else null (db.watch.js)]
  */
 async function retrieveFriends(userId) {
@@ -171,16 +171,50 @@ async function retrieveFriends(userId) {
 	const rows = await batchReadPlayers([...new Set([...lists.friends, ...lists.sent, ...lists.received])]);
 	const names = new Map([...rows].map(([id, row]) => [id, row.username.S]));
 	const watchIds = await dbWatch.watchGameIds(lists.friends.filter((id) => rows.has(id)).map((id) => rows.get(id)), userId);
-	const blockedRows = await batchReadPlayers(lists.blocked); // ITS OWN BATCH GET: THE ONE ABOVE CAN ALREADY HOLD 100 KEYS
-	const blockedNames = new Map([...blockedRows].map(([id, row]) => [id, row.username.S]));
 	return {
 		status: 200,
 		friends: namedPlayers(lists.friends, names).map((friend) => ({ ...friend, watch_game_id: watchIds[friend.player_id] })),
 		sent: namedPlayers(lists.sent, names),
 		received: namedPlayers(lists.received, names),
-		blocked: namedPlayers(lists.blocked, blockedNames).map(({ username }) => ({ username })),
+		blocked: await readBlocked(userId, lists.blocked),
 		message: `Retrieved friends: ${userId}`
 	};
+}
+
+/**
+ * @description The blocked players for the settings page (#536): by username, then the ones without a username as { username: null, ref }
+ * (unblocked by ref, utils/friends.js blockRef). Ids whose row is gone (deleted before Delete my data cleared blocked lists) are dropped
+ * from the row in one conditional save, so they free their slot. Its own batch get: the friends' one can already hold 100 keys
+ * @param  {[string]} userId [the blocker]
+ * @param  {[array]} blockedIds [their blocked list]
+ * @return {[array]} blocked [[{ username } sorted by name..., { username: null, ref }...]]
+ * @throws when some keys are still unread after BATCH_READ_TRIES (a row left unread must not count as gone)
+ */
+async function readBlocked(userId, blockedIds) {
+	const { items, unread } = await dbClient.readKeys(dbClient.USER_TABLE, blockedIds.map((id) => ({ user_id: { S: id } })), { ProjectionExpression: "user_id, username" });
+	if (unread) { throw new Error(`Blocked names throttled: ${unread} unread after ${dbClient.BATCH_READ_TRIES} tries`); }
+	const rows = new Map(items.map((item) => [item.user_id.S, item]));
+	const gone = blockedIds.filter((id) => !rows.has(id));
+	if (gone.length) {
+		await changeFriendLists(userId, (lists) => { // A lost save only leaves them for the next read
+			const kept = lists.blocked.filter((id) => !gone.includes(id));
+			if (kept.length === lists.blocked.length) { return { status: 200 }; }
+			lists.blocked = kept;
+		});
+	}
+	const names = new Map([...rows].filter(([, row]) => row.username).map(([id, row]) => [id, row.username.S]));
+	const unnamed = blockedIds.filter((id) => rows.has(id) && !names.has(id)).map((id) => ({ username: null, ref: blockRef(userId, id) }));
+	return [...namedPlayers(blockedIds, names).map(({ username }) => ({ username })), ...unnamed];
+}
+
+/**
+ * @description The blocked player a settings page ref names (readBlocked), from the requester's own blocked list
+ * @param  {[string]} userId [the blocker]
+ * @param  {[string]} ref [from the browser, untrusted]
+ * @return {[string]} playerId [or undefined when nobody on their list has that ref]
+ */
+async function findBlocked(userId, ref) {
+	return readFriendLists((await dbUsers.retrieveUser(userId, true)).user_data).blocked.find((id) => blockRef(userId, id) === ref);
 }
 
 /**
@@ -231,6 +265,7 @@ module.exports = {
 	readFriendLists,
 	blockedEither,
 	retrieveFriends,
+	findBlocked,
 	leaveFriends,
 	batchReadPlayers
 };

@@ -13,6 +13,8 @@ const MAX_FRIENDS = 50; // WITH THE REQUESTS BELOW, AT MOST 100 NAMES TO LOOK UP
 const MAX_REQUESTS = 25; // SENT & RECEIVED EACH, SO NOBODY'S ROW CAN BE FILLED WITH REQUESTS
 const MAX_BLOCKED = 50; // BLOCKED PLAYERS ON ONE ROW (#111), READ BY THEMSELVES IN A SECOND BATCH GET
 
+const crypto = require("crypto");
+
 const drop = (list, id) => { const at = list.indexOf(id); if (at >= 0) { list.splice(at, 1); } return at >= 0; };
 const blocks = (mine, theirs, me, them) => mine.blocked.includes(them) || theirs.blocked.includes(me); // EITHER WAY, THE BLOCKED PLAYER IS NEVER TOLD
 
@@ -82,5 +84,16 @@ function unlinkFriends(mine, theirs, me, them) {
 	}
 }
 
+/**
+ * @description The handle the settings page unblocks a player without a username by (#536), never their id. It hashes both ids, so it only
+ * matches on the blocker's own list & doesn't give the blocked id away
+ * @param  {[string]} me [the blocker's id]
+ * @param  {[string]} them [the blocked player's id]
+ * @return {[string]} ref [16 base64url characters]
+ */
+function blockRef(me, them) {
+	return crypto.createHash("sha256").update(`${me}:${them}`).digest("base64url").slice(0, 16);
+}
 
-module.exports = { FRIEND_ACTIONS, unlinkFriends, MAX_FRIENDS, MAX_REQUESTS, MAX_BLOCKED };
+
+module.exports = { FRIEND_ACTIONS, unlinkFriends, blockRef, MAX_FRIENDS, MAX_REQUESTS, MAX_BLOCKED };

@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveUser, pruneOpenGames, pruneClosedGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, leaveFriends, erasePlayer, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
+const { retrieveUser, pruneOpenGames, pruneClosedGames, pruneInvites, updateUserSettings, claimUsername, findUsername, searchUsernames, deleteUser, changeFriends, retrieveFriends, findBlocked, leaveFriends, erasePlayer, retrieveProfile, retrieveLeaderboard } = require("../db/index.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { readAiLevel, isColor, NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
 const { currentGame } = require("./game/index.js");
@@ -147,7 +147,7 @@ async function getLeaderboard(req, res) {
 /**
  * @description The requester's friends & friend requests
  * @return {[object]} response [retrieveFriends' { status: 200, friends, sent, received, blocked, message }, each list [{ player_id, username }],
- * blocked [{ username }]]
+ * blocked [{ username } | { username: null, ref }]]
  */
 async function getFriends(req, res) {
 	return res.json(await retrieveFriends(req.player.id));
@@ -156,14 +156,21 @@ async function getFriends(req, res) {
 /**
  * @description One friend action on the player holding a username, saved on both rows (changeFriends)
  * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock", utils/friends.js]
- * @return {[function]} route [req.body: { username }, answers { status, player_id (the chess server tells them), message } | { status: 400 | 404 | 409, message }]
+ * @return {[function]} route [req.body: { username }, or for unblock { ref } (a blocked player without a username, retrieveFriends),
+ * answers { status, player_id (the chess server tells them), message } | { status: 400 | 404 | 409, message }]
  */
 function friendAction(action) {
 	return async function (req, res) {
+		const me = req.player.id;
+		const ref = action === "unblock" && !req.body?.username && typeof req.body?.ref === "string" ? req.body.ref : null;
+		if (ref) {
+			const blocked = await findBlocked(me, ref);
+			if (!blocked) { return res.json({ status: 404, message: "You haven't blocked them" }); }
+			return res.json({ ...(await changeFriends(me, blocked, (mine, theirs) => FRIEND_ACTIONS.unblock(mine, theirs, me, blocked))), player_id: blocked });
+		}
 		const checked = checkUsername(req.body?.username);
 		const found = checked.username ? await findUsername(checked.username) : null;
 		if (!found?.player_id) { return res.json({ status: 404, message: "No player has that username" }); }
-		const me = req.player.id;
 		const them = found.player_id;
 		if (them == me) { return res.json({ status: 400, message: "That's your username" }); }
 		return res.json({ ...(await changeFriends(me, them, (mine, theirs) => FRIEND_ACTIONS[action](mine, theirs, me, them))), player_id: them });

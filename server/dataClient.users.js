@@ -130,10 +130,12 @@ function retrieveFriends() {
 /**
  * @description One friend action on the player holding a username, saved on both rows
  * @param  {[string]} action ["request", "accept", "decline", "cancel", "remove", "block" or "unblock"]
+ * @param  {[string]} username [the other player's username]
+ * @param  {[string]} ref [unblock only: a blocked player without a username, from retrieveFriends' blocked]
  * @return {[object]} response [{ status: 200, player_id, message } | { status: 400 | 404 | 409, message }]
  */
-function changeFriend(action, username) {
-	return call("POST", `/users/me/friends/${action}`, { username });
+function changeFriend(action, username, ref) {
+	return call("POST", `/users/me/friends/${action}`, { username, ref });
 }
 
 /**

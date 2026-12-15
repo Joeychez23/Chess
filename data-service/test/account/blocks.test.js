@@ -9,7 +9,7 @@ require("../helpers/env.js");
 const { test, describe, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
-const { useService, players, call, peek } = service;
+const { useService, players, call, peek, poke, signIn } = service;
 const { friendGame } = require("../helpers/games.js");
 const { readFriendLists } = require("../../db/db.friends.js");
 const { FRIEND_ACTIONS, MAX_BLOCKED } = require("../../utils/friends.js");
@@ -106,6 +106,36 @@ describe("block routes", () => {
 		const friends = await call("GET", "/users/me/friends", { as: alice });
 		assert.ok(!JSON.stringify(friends.blocked).includes("bob\""), JSON.stringify(friends.blocked));
 		assert.deepEqual(Object.keys(friends.blocked[0]), ["username"]);
+	});
+
+	test("a blocked player whose row is gone is dropped from the list and frees the slot", async () => {
+		const blockedIds = ["bob", "ghost"];
+		poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ ...lists(), blocked: blockedIds }) } });
+		const friends = await call("GET", "/users/me/friends", { as: alice });
+		assert.deepEqual(friends.blocked, [{ username: "Bobby" }]);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").friend_lists.S).blocked, ["bob"]);
+	});
+
+	test("a blocked player without a username is listed by ref, never by id, and unblocked by it", async () => {
+		signIn("carol"); // A ROW WITH NO USERNAME
+		poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ ...lists(), blocked: ["carol", "bob"] }) } });
+		const friends = await call("GET", "/users/me/friends", { as: alice });
+		assert.equal(friends.blocked.length, 2);
+		assert.deepEqual(friends.blocked[0], { username: "Bobby" });
+		const [{ username, ref }] = friends.blocked.slice(1);
+		assert.equal(username, null);
+		assert.match(ref, /^[\w-]{16}$/);
+		assert.ok(!JSON.stringify(friends.blocked).includes("carol"), JSON.stringify(friends.blocked));
+		assert.equal(peek("user_db", "carol").user_id.S, "carol"); // STILL THERE: NOT DROPPED AS GONE
+		const wrong = await call("POST", "/users/me/friends/unblock", { as: alice, body: { ref: "x".repeat(16) } });
+		assert.deepEqual([wrong.status, wrong.message], [404, "You haven't blocked them"]);
+		const asBob = await call("POST", "/users/me/friends/unblock", { as: bob, body: { ref } }); // ONLY MATCHES ON ALICE'S OWN LIST
+		assert.equal(asBob.status, 404);
+		const unblocked = await call("POST", "/users/me/friends/unblock", { as: alice, body: { ref } });
+		assert.deepEqual([unblocked.status, unblocked.player_id], [200, "carol"]);
+		assert.deepEqual(JSON.parse(peek("user_db", "alice").friend_lists.S).blocked, ["bob"]);
+		const refOnBlock = await call("POST", "/users/me/friends/block", { as: alice, body: { username: "Bobby", ref } }); // ONLY UNBLOCK TAKES A REF
+		assert.deepEqual([refOnBlock.status, refOnBlock.message], [400, "Not allowed: ref"]);
 	});
 
 	test("GET /users/profile/:username says whether the requester blocked them", async () => {

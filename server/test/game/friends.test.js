@@ -10,7 +10,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
-const { call, player, peek, listen, throttleBatchReads } = testServer;
+const { call, player, peek, poke, listen, throttleBatchReads } = testServer;
 const { FRIEND_ACTIONS, MAX_FRIENDS, MAX_REQUESTS } = require("../../../data-service/utils/friends.js");
 const { FRIEND_LIMITS } = require("../../middleware/rateLimit.js");
 
@@ -252,5 +252,28 @@ describe("delete my data", () => {
 		await call("DELETE", "/api/user", { as: alice });
 		assert.deepEqual(await list(alice), { status: 200, ...NONE });
 		assert.deepEqual(await list(bob), { status: 200, ...NONE });
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Blocked players without a username
+/* ---------------------------------------------------------------- */
+
+describe("blocked players without a username", () => {
+	test("are listed by ref with no id, and unblocking by ref saves and tells both players", async () => {
+		const { alice } = await twoPlayers();
+		const carol = player("carol");
+		await call("GET", "/api/user", { as: carol }); // HER ROW, NO USERNAME
+		poke("user_db", "alice", { friend_lists: { S: JSON.stringify({ ...NONE, blocked: ["carol"] }) } });
+		const { blocked } = await list(alice);
+		assert.equal(blocked.length, 1);
+		assert.deepEqual(Object.keys(blocked[0]), ["username", "ref"]);
+		assert.equal(blocked[0].username, null);
+		assert.ok(!JSON.stringify(blocked).includes("carol"), JSON.stringify(blocked));
+		const carolsTab = await listen(carol);
+		const unblocked = await call("POST", "/api/user/friends/unblock", { as: alice, body: { ref: blocked[0].ref } });
+		assert.equal(unblocked.http, 200, unblocked.message);
+		assert.deepEqual(lists("alice").blocked, []);
+		assert.deepEqual(await carolsTab.heard("friends"), {});
 	});
 });

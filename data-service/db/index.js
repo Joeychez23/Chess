@@ -91,6 +91,7 @@ module.exports = {
 	changeFriends: dbFriends.changeFriends,
 	blockedEither: dbFriends.blockedEither,
 	retrieveFriends: dbFriends.retrieveFriends,
+	findBlocked: dbFriends.findBlocked,
 	leaveFriends: dbFriends.leaveFriends,
 
 	// Records, profiles and the leaderboard
