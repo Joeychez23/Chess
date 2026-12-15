@@ -19,9 +19,10 @@ const dbUsers = require("./db.users.js");
 /**
  * @description The invited player accepted: PENDING -> OPEN & the game moves from requested_games to open_games for both players
  * @param  {[object]} gameData [PENDING game item from retrieveGame]
- * @return {[object]} response [{ status, game_data, message }]
+ * @param  {[array]} claims [both players' claims, saved with the accept (db.users.js startWithClaims)]
+ * @return {[object]} response [{ status, game_data, message } | { status: 409, message, busy: [ids] } (a claim lost)]
  */
-async function acceptInvite(gameData) {
+async function acceptInvite(gameData, claims) {
 	const gameId = gameData.game_id.S;
 	const deadline = moveDeadline(gameData); // The first move's time starts now
 	const params = {
@@ -45,7 +46,7 @@ async function acceptInvite(gameData) {
 	const due = addToDueList(params, set, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
 	params.UpdateExpression = `SET ${set.join(", ")}`;
 
-	const saved = await dbClient.updateOrConflict(params, `Invite was already answered: ${gameId}`);
+	const saved = await dbUsers.startWithClaims({ Update: params }, claims, gameId, `Invite was already answered: ${gameId}`);
 	if (saved.status != 200) { return saved; }
 
 	const listError = await dbUsers.movePlayersGame(gameData, gameId, "requested_games", "open_games");
@@ -70,9 +71,11 @@ async function acceptInvite(gameData) {
  * @param  {[string]} seat [openSeat(gameData), "w" or "b"]
  * @param  {[string]} playerId [the player taking it]
  * @param  {[string]} name [their username or screenname, left out = the game has no name for them]
- * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game is taken" }]
+ * @param  {[array]} claims [both players' claims, saved with the seat (db.users.js startWithClaims)]
+ * @return {[object]} response [{ status, game_data, message } | { status: 409, message: "Game is taken" }
+ * | { status: 409, message, busy: [ids] } (a claim lost)]
  */
-async function takeOpenSeat(gameData, seat, playerId, name) {
+async function takeOpenSeat(gameData, seat, playerId, name, claims) {
 	const gameId = gameData.game_id.S;
 	const side = seat == "w" ? "white" : "black";
 	const deadline = moveDeadline(gameData); // The first move's time starts now
@@ -103,7 +106,7 @@ async function takeOpenSeat(gameData, seat, playerId, name) {
 	const due = addToDueList(params, set, { ...gameData, state: { S: "OPEN" }, ...(deadline ? { move_deadline: { N: deadline } } : {}) });
 	params.UpdateExpression = `SET ${set.join(", ")}`;
 
-	const taken = await dbClient.updateOrConflict(params, "Game is taken");
+	const taken = await dbUsers.startWithClaims({ Update: params }, claims, gameId, "Game is taken");
 	if (taken.status != 200) { return taken; }
 
 	const game = { ...gameData, ...due, state: { S: "OPEN" }, [`${side}_player_id`]: { S: playerId } };

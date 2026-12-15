@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveGame, retrieveUser, saveLastColor, pruneOpenGames, pruneInvites, deleteInvite } = require("../../db/index.js");
+const { retrieveGame, retrieveUser, initializeUser, saveLastColor, pruneOpenGames, pruneInvites, deleteInvite } = require("../../db/index.js");
 const { checkStartFen } = require("../../utils/validate.js");
 const { gameOpen, gamePending, playerInGame } = require("../../utils/games.js");
 const { refuse } = require("../../utils/refuse.js");
@@ -26,7 +26,7 @@ const CARDS_STATE_BYTES = 300000;
  * @param  {[object]} response [initializeGame's { status, game_data, message }]
  */
 function created(req, res, response) {
-	if (response.status == 409) { return refuse(req, res, 409, response.message); }
+	if (response.status === 409) { return refuse(req, res, 409, response.message, response.busy ? { busy: response.busy } : {}); } // busy: A CLAIM LOST (startWithClaims)
 	return res.json(response);
 }
 
@@ -92,6 +92,24 @@ async function currentGame(playerId, ai) {
 	const response = await retrieveGame(gameId, true);
 	if (!response.game_data || !gameOpen(response.game_data)) { return null; }
 	return response.game_data;
+}
+
+/**
+ * @description currentGame's friend game check before a friend game starts, plus the claim the start saves with it (db.users.js startWithClaims).
+ * open_friend_game is read first, so a start that saves after this read fails this claim instead of slipping past the check. A game it
+ * names that's open counts even before it's on the game lists. A missing row is made, the claim needs one
+ * @param  {[string]} playerId [auth0 user id without "auth0|"]
+ * @return {[object]} check [{ current (their open friend game, null when there's none), claim: { playerId, seen } }]
+ */
+async function friendGameCheck(playerId) {
+	const user = (await retrieveUser(playerId, true)).user_data || (await initializeUser(playerId)).user_data;
+	const seen = user.open_friend_game?.S || null;
+	let current = await currentGame(playerId, false);
+	if (!current && seen) {
+		const claimed = (await retrieveGame(seen, true)).game_data;
+		if (claimed && gameOpen(claimed)) { current = claimed; }
+	}
+	return { current, claim: { playerId, seen } };
 }
 
 /**
@@ -167,4 +185,4 @@ async function loadGame(req, res, { consistent = true, pending, open } = {}) {
 }
 
 
-module.exports = { loadGame, closedOnRead, created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, dropSentInvite, username };
+module.exports = { loadGame, closedOnRead, created, readStartFen, isCardsState, lastColor, saveFriendColors, currentGame, friendGameCheck, dropSentInvite, username };

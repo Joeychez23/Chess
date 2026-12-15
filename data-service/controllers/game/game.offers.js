@@ -275,10 +275,12 @@ async function finishRematch(req, res, gameData, rematchId) {
 		// rematch_expires stops changing once claimed, and no value counts as old. This press's own claim is never old
 		const claimTooOld = gameData.rematch_game_id && !(Number(gameData.rematch_expires?.N) + REMATCH_REPAIR_TIME > Date.now());
 		if (claimTooOld) { return refuse(req, res, 409, "Rematch ended"); }
+		const claims = [];
 		for (const playerId of players) {
-			const current = await gameShared.currentGame(playerId, false);
+			const { current, claim } = await gameShared.friendGameCheck(playerId);
 			// One friend game at a time
 			if (current && current.game_id.S != rematchId) { return refuse(req, res, 409, "A player is in another friend game"); }
+			claims.push(claim);
 		}
 		// Sides follow the inviter's pick. Alternate: the opposite of this game
 		const params = startParams(gameData);
@@ -293,7 +295,9 @@ async function finishRematch(req, res, gameData, rematchId) {
 			names: { w: names[sides.white], b: names[sides.black] },
 			start_params: params,
 			inviter_id: inviter,
+			claims, // A friend game that started since the check: refused (issue 577)
 		});
+		if (made.busy) { return refuse(req, res, 409, "A player is in another friend game"); }
 		// A 409: the other press saved it first, and its sides stand
 		game = made.game_data || (await retrieveGame(rematchId, true)).game_data;
 		if (!game) { return res.json({ status: 500, message: "Rematch failed" }); }

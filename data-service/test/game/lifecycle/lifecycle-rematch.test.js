@@ -100,10 +100,10 @@ describe("rematch", () => {
 	async function pressWithGameSaveFailing(t) { // THE CLAIM SAVES, THE NEW GAME DOESN'T
 		await closedFriendGame("game1", "alice", "bob");
 		await call("POST", "/games/game1/rematch", { as: alice });
-		const putItem = DynamoDB.prototype.putItem;
-		const failingSave = t.mock.method(DynamoDB.prototype, "putItem", async (params) => {
-			if (params.Item.game_id) { throw new Error("Save failed"); }
-			return putItem(params);
+		const transact = DynamoDB.prototype.transactWriteItems;
+		const failingSave = t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => { // THE GAME IS SAVED WITH BOTH PLAYERS' CLAIMS
+			if (params.TransactItems[0].Put?.Item.game_id) { throw new Error("Save failed"); }
+			return transact(params);
 		});
 		assert.equal((await call("POST", "/games/game1/rematch", { as: bob })).http, 500);
 		failingSave.mock.restore();
@@ -132,11 +132,11 @@ describe("rematch", () => {
 	test("the other press saves the game first: this press uses it", async (t) => {
 		await closedFriendGame("game1", "alice", "bob");
 		await call("POST", "/games/game1/rematch", { as: alice });
-		const putItem = DynamoDB.prototype.putItem;
-		const otherSavesFirst = t.mock.method(DynamoDB.prototype, "putItem", async (params) => { // ONLY THIS PRESS'S FIRST putItem
+		const transact = DynamoDB.prototype.transactWriteItems;
+		const otherSavesFirst = t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => { // ONLY THIS PRESS'S GAME SAVE (WITH BOTH CLAIMS)
 			otherSavesFirst.mock.restore();
-			await friendGame(params.Item.game_id.S, "alice", "bob");
-			return putItem(params);
+			await friendGame(params.TransactItems[0].Put.Item.game_id.S, "alice", "bob");
+			return transact(params);
 		});
 		const second = await call("POST", "/games/game1/rematch", { as: bob });
 		assert.equal(second.status, 200);

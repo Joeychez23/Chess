@@ -171,9 +171,9 @@ async function joinGame(req, res) {
 	const seat = openSeat(gameData);
 	if (!seat) { return refuse(req, res, 409, "Game is taken"); }
 
-	return startFriendGame(req, res, gameData, playerId, replace_current, async () => {
+	return startFriendGame(req, res, gameData, playerId, replace_current, async (claims) => {
 		const name = (await gameShared.username(playerId)) || req.player.user.user_metadata?.screenname;
-		return takeOpenSeat(gameData, seat, playerId, name);
+		return takeOpenSeat(gameData, seat, playerId, name, claims);
 	}, (joined) => refuse(req, res, joined.status, joined.message));
 }
 
@@ -202,7 +202,7 @@ async function acceptGame(req, res) {
 	if (playerId == inviterId(gameData)) { return refuse(req, res, 403, "Only the invited player can accept"); }
 	if (await blockedEither(playerId, inviterId(gameData))) { return refuse(req, res, 403, BLOCKED_GAME); }
 
-	return startFriendGame(req, res, gameData, playerId, replace_current, () => acceptInvite(gameData), (accepted) => res.json(accepted));
+	return startFriendGame(req, res, gameData, playerId, replace_current, (claims) => acceptInvite(gameData, claims), (accepted) => res.json(accepted));
 }
 
 /**
@@ -212,17 +212,25 @@ async function acceptGame(req, res) {
  * @param  {[object]} gameData [the PENDING game]
  * @param  {[string]} playerId [the requester]
  * @param  {[boolean]} replaceCurrent [the body's replace_current, true = forfeit their open friend game]
- * @param  {[function]} start [() => the conditional start's { status, game_data, message } (acceptInvite, takeOpenSeat)]
+ * @param  {[function]} start [(claims) => the conditional start's { status, game_data, message } (acceptInvite, takeOpenSeat), saved with both
+ * players' claims, so a start that saved since these checks fails it (issue 577)]
  * @param  {[function]} lost [(started) => the answer when the start lost: accept answers it as it is, join refuses it (logged)]
  * @return {[object]} response [the start's answer plus forfeited & dropped_invites | { status: 409, game_id, open: true, message: "Friend game already open" }]
  */
 async function startFriendGame(req, res, gameData, playerId, replaceCurrent, start, lost) {
 	// One friend game at a time
-	const current = await gameShared.currentGame(playerId, false);
+	const mine = await gameShared.friendGameCheck(playerId);
+	const current = mine.current;
 	if (current && replaceCurrent !== true) { return friendGameOpen(res, current); }
-	if (await gameShared.currentGame(inviterId(gameData), false)) { return refuse(req, res, 409, "They're in another game now"); }
+	const theirs = await gameShared.friendGameCheck(inviterId(gameData));
+	if (theirs.current) { return refuse(req, res, 409, "They're in another game now"); }
 
-	const started = await start();
+	const started = await start([mine.claim, theirs.claim]);
+	if (started.busy) { // Another friend game started since the checks
+		if (!started.busy.includes(playerId)) { return refuse(req, res, 409, "They're in another game now"); }
+		const now = (await gameShared.friendGameCheck(playerId)).current;
+		return now ? friendGameOpen(res, now) : refuse(req, res, 409, started.message);
+	}
 	if (started.status != 200) { return lost(started); }
 	// Only now: an invite or a link that's never played doesn't count as a game
 	await gameShared.saveFriendColors(started.game_data);
