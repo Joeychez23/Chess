@@ -99,6 +99,7 @@ function marks3D() {
 		chess: chessInst,
 		premove: game.premove,
 		held: held && !game.currPromotion ? held.square : null,
+		player: game.playerColor,
 		premoving: canPremoveNow(),
 	});
 	const marks = { last: game.lastOpponentMove || [], hint: game.hint || [], check: [], legal, capture, focus: [], premove };
