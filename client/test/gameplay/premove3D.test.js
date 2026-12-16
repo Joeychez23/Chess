@@ -24,9 +24,12 @@ globalThis.require = (specifier) => { if (specifier === "../movelist/index.js") 
 const { drawBoard } = require("../../src/js/gameplay/renderer/renderer.draw.js");
 const rendererState = require("../../src/js/gameplay/renderer/renderer.state.js");
 
+const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+const g1 = Object.freeze({ type: "n", color: "w", square: "g1", originX: 6, originY: 7 }); // WHITE'S KNIGHT AS A HELD TILE, SHARED: NO TEST MAY CHANGE IT
+
 /** Draws one frame of a white player's board on black's turn & returns what the 3D board was told */
 function frame({ premoveOpen, changes = {} }) {
-	R.chess = new Chess("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+	R.chess = new Chess(AFTER_E4);
 	R.premoveOpen = premoveOpen;
 	for (const key of Object.keys(R.game)) { delete R.game[key]; }
 	Object.assign(R.game, { playerColor: "w", viewColor: "w", opposingMove: true, response: { state: "OPEN" }, mousedownTile: false, clickedTile: false,
@@ -42,7 +45,7 @@ function frame({ premoveOpen, changes = {} }) {
 	return told;
 }
 
-const WHITE_PIECES = new Chess("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1").board().flat().filter((p) => p && p.color === "w").map((p) => p.square);
+const WHITE_PIECES = new Chess(AFTER_E4).board().flat().filter((p) => p && p.color === "w").map((p) => p.square);
 
 test("on the opponent's turn the player's pieces can be picked while a premove may be queued, none otherwise", () => {
 	assert.deepEqual(frame({ premoveOpen: true }).setPickable, [WHITE_PIECES, "w"]);
@@ -50,14 +53,12 @@ test("on the opponent's turn the player's pieces can be picked while a premove m
 });
 
 test("a piece held for a premove stays lifted on the opponent's turn, and is put down when no premove may be queued", () => {
-	const g1 = { type: "n", color: "w", square: "g1", originX: 6, originY: 7 };
 	assert.deepEqual(frame({ premoveOpen: true, changes: { clickedTile: g1 } }).setHeld, ["g1", false]);
 	assert.deepEqual(frame({ premoveOpen: true, changes: { mousedownTile: g1 } }).setHeld, ["g1", true], "pressed: a drag");
 	assert.deepEqual(frame({ premoveOpen: false, changes: { clickedTile: g1 } }).setHeld, [null, null]);
 });
 
 test("the held piece shows its premove squares as legal, none as captures, and the queued premove marks its two squares", () => {
-	const g1 = { type: "n", color: "w", square: "g1", originX: 6, originY: 7 };
 	const told = frame({ premoveOpen: true, changes: { clickedTile: g1, premove: { from: "d2", to: "d4" } } });
 	assert.deepEqual([...told.highlight.legal].sort(), ["e2", "f3", "h3"]);
 	assert.deepEqual(told.highlight.capture, []);
@@ -65,7 +66,6 @@ test("the held piece shows its premove squares as legal, none as captures, and t
 });
 
 test("with the promotion picker up nothing is held and no premove squares show", () => {
-	const g1 = { type: "n", color: "w", square: "g1", originX: 6, originY: 7 };
 	const told = frame({ premoveOpen: true, changes: { clickedTile: g1, currPromotion: true } });
 	assert.deepEqual(told.highlight.legal, []);
 	assert.deepEqual(told.setPickable, [null, "w"]);

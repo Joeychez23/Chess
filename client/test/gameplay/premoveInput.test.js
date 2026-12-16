@@ -2,6 +2,7 @@
  *  premoveInput.test.js  --  chess frontend tests
  *	The premove input handlers loaded & run (input/index.js, input/keys.js choosePromotion): a click or a drag queues a premove, a click off
  *	the player's pieces or a right click cancels it, a pawn to the last rank opens the picker & the picked piece is queued with it.
+ *	Remote-only mode's Enter clicks the select box's square the same way (input/keys.js handleKeyPress).
  *	The page's neighbours are stubbed; the board (chess.js), the premove queue (premove/queue.js) & its rules are the real ones
  *
  */
@@ -14,39 +15,31 @@ const { Chess } = require("chess.js");
 const { stubImportsOf } = require("../helpers/importStubs.js");
 const { SRC } = require("../helpers/source.js");
 
-const P = globalThis.__PREMOVE_INPUT = { game: {}, chess: new Chess(), slides: [], picked: [], refreshed: [] };
+const P = globalThis.__PREMOVE_INPUT = { game: {}, chess: new Chess(), slides: [], refreshed: [] };
 const QUEUE = pathToFileURL(path.join(SRC, "js/gameplay/premove/queue.js")).href;
-const PREMOVE = `import queue from "${QUEUE}"; const P = globalThis.__PREMOVE_INPUT;
-	const premove = queue.createPremove({ game: P.game, chessInst: new Proxy({}, { get: (t, name) => (...args) => P.chess[name](...args) }), startSlide: (from, to) => P.slides.push([from, to]) });
-	export const canPremoveNow = premove.canPremoveNow, queuePremove = premove.queuePremove, clearPremove = premove.clearPremove, firePremove = premove.firePremove;`;
-const STATE = "const P = globalThis.__PREMOVE_INPUT; export const game = P.game; export const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) };"
-	+ " export const validateState = new Proxy({}, { get: () => () => null }); export const chessInst = new Proxy({}, { get: (t, name) => (...args) => P.chess[name](...args) });";
+const HEAD = "const P = globalThis.__PREMOVE_INPUT; const chess = new Proxy({}, { get: (t, name) => (...args) => P.chess[name](...args) });"; // THE BOARD OF THE TEST THAT RUNS
 
-stubImportsOf("/gameplay/input/index.js", {
-	"../state/index.js": STATE,
-	"../renderer/index.js": "export const VIEWS = { TWO_D: '2d', THREE_D: '3d' }; export function currentView() { return '2d'; } export function squareUnder3D() { return null; } export function isCameraGesture() { return false; } export function monitorState3D() { return null; }",
+// input/index.js & input/keys.js load each other for real; these are the neighbours either of them reaches
+const STUBS = {
+	"../state/index.js": `${HEAD} export const game = P.game; export const OVERRIDE_REMOTE_ONLY = false; export const chessInst = chess;
+		export const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) }; export const validateState = new Proxy({}, { get: () => () => null });`,
+	"../renderer/index.js": `export const VIEWS = { TWO_D: '2d', THREE_D: '3d' }; export function currentView() { return '2d'; } export function squareUnder3D() { return null; }
+		export function isCameraGesture() { return false; } export function monitorState3D() { return null; } export function onCardPick() {}`,
 	"../moves/index.js": "export async function validateMove() { globalThis.__PREMOVE_INPUT.sent = true; }",
 	"../moves/board.js": "export function refreshData(r) { globalThis.__PREMOVE_INPUT.refreshed.push(r); } export function startSlide() {}",
-	"../menu/index.js": "export function closeMenu() { globalThis.__PREMOVE_INPUT.game.menuToggled = false; }",
-	"../premove/index.js": PREMOVE,
-	"./keys.js": "const P = globalThis.__PREMOVE_INPUT; export const remoteNavBox = null; export async function choosePromotion(type) { P.picked.push(type); } export function holdPremovePromotion(move) { P.game.premovePromotion = { from: move.from, to: move.to }; }",
+	"../menu/index.js": "export function closeMenu() { globalThis.__PREMOVE_INPUT.game.menuToggled = false; } export function openMenu() {}",
+	"../premove/index.js": `import queue from "${QUEUE}"; ${HEAD}
+		export const { canPremoveNow, queuePremove, clearPremove, firePremove } = queue.createPremove({ game: P.game, chessInst: chess, startSlide: (from, to) => P.slides.push([from, to]) });`,
 	"../draw/trays.js": "export function trayNudge() { return 0; }",
-});
-stubImportsOf("/gameplay/input/keys.js", {
-	"../state/index.js": STATE + " export const OVERRIDE_REMOTE_ONLY = false;",
-	"../renderer/index.js": "export function isCameraGesture() { return false; } export function onCardPick() {}",
-	"../moves/index.js": "export async function validateMove() { globalThis.__PREMOVE_INPUT.sent = true; }",
-	"../moves/board.js": "export function refreshData(r) { globalThis.__PREMOVE_INPUT.refreshed.push(r); }",
-	"../menu/index.js": "export function openMenu() {}",
-	"../../pages/utils/nav.js": "export function menuItems() { return []; } export function itemForKey() { return null; } export function typedIn() { return false; }",
-	"../premove/index.js": PREMOVE,
-	"./index.js": "export function handleCanvasClick() {}",
-});
+};
+stubImportsOf("/gameplay/input/index.js", STUBS);
+stubImportsOf("/gameplay/input/keys.js", STUBS);
 
 global.window = { addEventListener() { }, removeEventListener() { } };
 global.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
 const input = require("../../src/js/gameplay/input/index.js");
-const { choosePromotion } = require("../../src/js/gameplay/input/keys.js");
+const keys = require("../../src/js/gameplay/input/keys.js");
+const { choosePromotion } = keys;
 
 const SIZE = 10; // A SQUARE IS 10 PIXELS, THE BOARD AT 0, 0: A POINTER AT A SQUARE'S MIDDLE IS (column * 10 + 5, row * 10 + 5)
 
@@ -62,7 +55,7 @@ function page(fen, changes = {}) {
 	Object.assign(P.game, { playerColor: "w", opponentColor: "b", viewColor: "w", tiles: drawnTiles(P.chess), premove: null, premovePromotion: null,
 		menuToggled: false, opposingMove: true, currSlide: false, currPromotion: false, clickedTile: false, mousedownTile: false, annotations: [],
 		tileWidth: SIZE, tileHeight: SIZE, xBoardOff: 0, yBoardOff: 0, response: { state: "OPEN" }, refresh: false }, changes);
-	P.slides = []; P.picked = []; P.refreshed = []; P.sent = false;
+	P.slides = []; P.refreshed = []; P.sent = false;
 }
 
 function at(square, button = 0) {
@@ -136,6 +129,20 @@ test("a right click cancels the queued premove and draws no mark; with the menu 
 	page(AFTER_E4, { premove: { from: "g1", to: "f3" }, menuToggled: true });
 	await input.handleMouseUp(at("e5", 2));
 	assert.deepEqual(P.game.premove, { from: "g1", to: "f3" });
+});
+
+test("remote-only mode's Enter clicks the select box's square: it picks up a piece, queues its premove and cancels it on an empty square", async () => {
+	const enterOn = (square) => {
+		Object.assign(keys.remoteNavBox, { x: square.charCodeAt(0) - 97, y: 8 - Number(square[1]), menuHover: false });
+		return keys.handleKeyPress({ keyCode: 13, target: { tagName: "BODY" }, preventDefault() { }, stopPropagation() { } }); // NO clientX: THE SQUARE IS THE SELECT BOX'S
+	};
+	await enterOn("g1");
+	assert.equal(P.game.clickedTile.square, "g1", "picked up");
+	await enterOn("f3");
+	assert.deepEqual(P.game.premove, { from: "g1", to: "f3" });
+	await enterOn("e5");
+	assert.equal(P.game.premove, null, "an empty square cancels it");
+	assert.equal(P.sent, false);
 });
 
 test("a pawn premoved to the last rank opens the picker and the piece picked is queued with it", async () => {

@@ -7,14 +7,13 @@
 
 const { test, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 const { startNav } = require("../../src/js/pages/utils/nav.js");
 
 /** handleEscapeKey from its file, with a stub game & clearPremove that records the cancel */
 function loadEscape(game) {
 	const scope = { game, typedIn: (t) => t?.tagName == "INPUT", clearPremove: () => { game.premove = null; } };
-	const text = cutFunction(readSrc("js/gameplay/input/keys.js"), "handleEscapeKey");
-	return new Function(...Object.keys(scope), `return ${text}`)(...Object.values(scope));
+	return runFunctions(readSrc("js/gameplay/input/keys.js"), ["handleEscapeKey"], scope).handleEscapeKey;
 }
 
 function keydown(key, extra = {}) {

@@ -180,6 +180,7 @@ async function runTimers() { const timers = G.timers.splice(0); for (const fn of
 /* ---- the frames ---- */
 
 const OPEN = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"; // BLACK TO MOVE: WHITE MAY PREMOVE
 const MIDDLE = "r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 4";
 
 const SCENARIOS = {
@@ -420,11 +421,12 @@ test("the blue premove squares are drawn under the pieces", async () => {
 /** The squares (screen column, row) the move dots were drawn on in this frame's log, top to bottom */
 function dotTiles() {
 	return G.log.filter(([name, image]) => name === "ctx.drawImage" && image === "img:moveHighlight")
-		.map(([, , x, y]) => ({ x: (x - 13) / 80, y: (y + 7 - 17) / 70 })).sort((a, b) => a.y - b.y || a.x - b.x);
+		.map(([, , x, y]) => ({ x: (x - G.game.xBoardOff) / G.game.tileWidth, y: (y + G.game.tileHeight / 10 - G.game.yBoardOff) / G.game.tileHeight })) // A TENTH OF A SQUARE UP, LIKE THE PIECES
+		.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 test("the same held piece switches from its legal moves to its premove squares when a premove becomes possible", async () => {
-	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w");
+	reset(AFTER_E4, "w");
 	try {
 		G.game.clickedTile = { type: "n", square: "g1", color: "w" };
 		G.game.tiles[tileIndex("g1")].isClicked = true;
@@ -437,7 +439,7 @@ test("the same held piece switches from its legal moves to its premove squares w
 });
 
 test("a piece held for a premove shows its dots while the opponent's piece slides in", async () => {
-	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true });
+	reset(AFTER_E4, "w", { opposingMove: true });
 	G.premoveOpen = true;
 	try {
 		slide("e7", "e5", 0.5);
@@ -457,7 +459,7 @@ test("no premove, no blue squares", async () => {
 });
 
 test("a piece held for a premove shows its premove squares, not its legal moves", async () => {
-	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true });
+	reset(AFTER_E4, "w", { opposingMove: true });
 	G.premoveOpen = true;
 	try {
 		const q = tileIndex("g1");
@@ -475,7 +477,7 @@ test("a piece held for a premove shows its premove squares, not its legal moves"
 test("the opponent's slide lands and is drawn once a premove's picker is dropped", async () => {
 	const { dropPremovePicker } = require("../../src/js/gameplay/premove/clicks.js");
 	for (const [from, to] of [["e7", "e5"], ["c8", "f5"]]) {
-		reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true, currPromotion: true, premovePromotion: { from: "a7", to: "a8" } });
+		reset(AFTER_E4, "w", { opposingMove: true, currPromotion: true, premovePromotion: { from: "a7", to: "a8" } });
 		const q = slide(from, to, 1);
 		G.log.length = 0;
 		await frame(`premove picker open, ${from}-${to} landed`);

@@ -154,8 +154,9 @@ export async function handleKeyPress(e) {
  * @param  {[KeyboardEvent]} e [a keydown]
  */
 export function handleEscapeKey(e) {
-	if ((e.key !== "Escape" && e.keyCode !== 27) || e.defaultPrevented || game.menuToggled || !game.premove || e.altKey || e.ctrlKey || e.metaKey || typedIn(e.target)) { return; }
-	clearPremove();
+	const escape = e.key === "Escape" || e.keyCode === 27; // A REMOTE'S ESCAPE COMES AS ITS KEY CODE
+	const used = e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typedIn(e.target);
+	if (escape && !used && !game.menuToggled) { clearPremove(); }
 }
 
 /* ---------------------------------------------------------------- */
