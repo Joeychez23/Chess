@@ -152,7 +152,10 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 			const key = arrowKey(e); // W, A, S & D are the arrows
 			// The page's boxes take the key, an open menu keeps its own
 			if (boxKeys && menu.style.display != "flex" && boxKeys(e, key)) { return; }
-			if (e.key == "Escape") { toggleNav(false); }
+			if (e.key == "Escape") {
+				if (menu.style.display == "flex") { e.preventDefault(); } // USED: THE BOARD'S ESCAPE (gameplay/input/keys.js handleEscapeKey) LEAVES A QUEUED PREMOVE
+				toggleNav(false);
+			}
 			else if (e.key == "Delete" || e.key == "Backspace") { closeWithDelete(e); }
 			else if (e.key == "Tab") { moveTab(e); }
 			else if (MOVE_KEYS.includes(key)) { moveFocus(e, key); }
