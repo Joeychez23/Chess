@@ -158,7 +158,7 @@ function renderPiecesToBoard(inst, clickX, clickY, lightObstruction) {
 		}
 	}
 
-	drawSlide.redrawInFront(drawState);
+	if (!game.currPromotion) { drawSlide.redrawInFront(drawState); } // No pieces while the picker is up: the hopping knight was drawn on top of it
 	if (!game.currSlide) { game.refresh = true; drawState.overlapSlideObj = null; } // Nothing sliding, clear the overlap
 }
 
@@ -354,6 +354,7 @@ function selectedMoves(moves) {
  * @param  {[number]} knightIndex [the knight's tile]
  */
 function drawHoppingKnight(knightIndex, x, y) {
+	if (game.currPromotion) { return; } // No pieces on the board while the promotion picker is up
 	const knight = game.tiles[knightIndex];
 	setKnightSide(knight.color, rightFromFiles(drawSlide.face().from, drawSlide.face().to, game.viewColor) ? 'right' : 'left');
 	const sprites = layers(knight.color, "n");

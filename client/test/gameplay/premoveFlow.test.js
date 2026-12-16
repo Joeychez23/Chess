@@ -112,7 +112,7 @@ test("clearing throws the queued move away, and is nothing when there is none", 
 
 /* ---- where the page throws it away & plays it: read from the source (these functions need the page) ---- */
 
-const { readSrc, functionSource } = require("../helpers/source.js");
+const { readSrc, functionSource, cutFunction } = require("../helpers/source.js");
 
 /** A top-level function's text in a gameplay file, from its function keyword */
 const body = (file, name) => functionSource(readSrc(`js/gameplay/${file}`), name);
@@ -155,6 +155,16 @@ test("the held premove promotion is forgotten when its picker closes or a new bo
 	assert.match(body("input/keys.js", "choosePromotion"), /game\.premovePromotion = null/);
 	// THE OPPONENT'S MOVE STARTS LANDING: THE PICKER CLOSES BEFORE THE MOVE IS PLAYED ON THE BOARD
 	assert.match(between(body("moves/opponent.js", "updateOpponentStateSlide"), "try {", "chessInst.move(game.moveObj)"), /game\.premovePromotion = null; game\.currPromotion = false;/);
+});
+
+test("a board that won't load still closes the picker and puts the held piece down", () => {
+	const game = { clickedTile: { square: "e2" }, mousedownTile: { square: "e2" }, currPromotion: true, premovePromotion: { from: "a7", to: "a8" }, currSlide: true, slideStart: true, refresh: false };
+	const scope = { game, chessInst: { load() { throw new Error("malformed FEN"); } }, setTiles: () => ["new tiles"], console: { log() { } } };
+	const refreshData = new Function(...Object.keys(scope), `return ${cutFunction(readSrc("js/gameplay/moves/board.js"), "refreshData")}`)(...Object.values(scope));
+	const response = { game_board: "not a board" };
+	assert.equal(refreshData(response), response);
+	assert.deepEqual(game, { clickedTile: false, mousedownTile: false, currPromotion: false, premovePromotion: null, currSlide: false, slideStart: false, refresh: true,
+		tiles: ["new tiles"], availableMovesData: { piece: null, square: null } });
 });
 
 test("the player's move puts every piece down before it's saved, and an AI game's new tiles hold nothing", () => {

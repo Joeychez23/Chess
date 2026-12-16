@@ -447,6 +447,19 @@ test("the opponent's slide lands and is drawn once a premove's picker is dropped
 	}
 });
 
+test("the opponent's knight hopping in under a premove's picker is not drawn over it", async () => {
+	for (const view of ["w", "b"]) {
+		reset(OPEN, view, { opposingMove: true, currPromotion: true, premovePromotion: { from: "a7", to: "a8" } });
+		for (const progress of [0.3, 0.5, 0.8]) {
+			slide("b8", "c6", progress); // OVER OTHER SQUARES: DRAWN IN THEIR TURN & AGAIN IN FRONT
+			G.log.length = 0;
+			await frame(`hop under the picker ${progress} ${view}`);
+			const knights = G.log.filter(([name, img]) => name === "ctx.drawImage" && /^img:b(Right|Left)KnightImg$/.test(img));
+			assert.equal(knights.length, 0, `${view} ${progress}: the hopping knight is drawn while the picker is up`);
+		}
+	}
+});
+
 test("while a landed knight's move saves, every piece is drawn once: nothing around it is drawn again on top", async () => {
 	for (const view of ["w", "b"]) {
 		reset(null, view);
