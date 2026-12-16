@@ -163,7 +163,9 @@ export async function handleCanvasClick(e) {
 		}
 		const clicked = game.tiles[game.tileY * 8 + game.tileX]; // The square's tile (tiles go row by row on screen)
 		const holding = game.tiles.some(function (tile) { return tile.isClicked; });
-		if (clickCancels({ premove: game.premove, holding, pieceColor: clicked?.color, playerColor: game.playerColor })) {
+		// The piece from the drawn board: while the player's own move saves, its landed piece's tile still sits at its old index
+		const onSquare = chessInst.get(tileToSquare(game.tileX, game.tileY, game.viewColor));
+		if (clickCancels({ premove: game.premove, holding, pieceColor: onSquare?.color, playerColor: game.playerColor })) {
 			return clearPremove();
 		}
 		for (let i = 0; i < game.tiles.length; i++) {
