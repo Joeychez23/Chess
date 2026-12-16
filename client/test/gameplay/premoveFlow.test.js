@@ -128,7 +128,9 @@ test("a new board, the end of the game and a refused move each throw the premove
 test("the opponent's move landing plays the premove a tick later", () => {
 	const landing = body("moves/opponent.js", "updateOpponentStateSlide");
 	assert.match(landing, /setTimeout\(firePremove\)/);
-	assert.ok(landing.indexOf("setTimeout(firePremove)") > landing.indexOf("game.opposingMove = false;\n\t\trefreshData(game.response);"), "after the board is the player's again");
+	const back = landing.indexOf("game.opposingMove = false;\n\t\trefreshData(game.response);");
+	assert.notEqual(back, -1, "the board goes back to the player");
+	assert.ok(landing.indexOf("setTimeout(firePremove)") > back, "after the board is the player's again");
 });
 
 /** The text between two anchors in a function body, each anchor checked so the test fails if it disappears */

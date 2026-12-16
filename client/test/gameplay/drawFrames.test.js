@@ -407,6 +407,48 @@ test("a queued premove fills its two squares blue, from either side of the board
 	}
 });
 
+test("the blue premove squares are drawn under the pieces", async () => {
+	reset(OPEN, "w", { premove: { from: "g1", to: "f3" } });
+	G.log.length = 0;
+	await frame("premove under the pieces");
+	const lastFill = G.log.findLastIndex(([name]) => name === "ctx.fillRect");
+	const firstPiece = G.log.findIndex(([name, image]) => name === "ctx.drawImage" && /(Pawn|Knight|Bishop|Rook|Queen|King)/.test(image));
+	assert.ok(lastFill > -1 && firstPiece > -1, "both are drawn");
+	assert.ok(lastFill < firstPiece, "the fills come before the first piece");
+});
+
+/** The squares (screen column, row) the move dots were drawn on in this frame's log, top to bottom */
+function dotTiles() {
+	return G.log.filter(([name, image]) => name === "ctx.drawImage" && image === "img:moveHighlight")
+		.map(([, , x, y]) => ({ x: (x - 13) / 80, y: (y + 7 - 17) / 70 })).sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+test("the same held piece switches from its legal moves to its premove squares when a premove becomes possible", async () => {
+	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w");
+	try {
+		G.game.clickedTile = { type: "n", square: "g1", color: "w" };
+		G.game.tiles[tileIndex("g1")].isClicked = true;
+		await frame("held on the player's turn"); // CACHES ITS MOVES FOR g1 (BLACK TO MOVE: NONE)
+		G.premoveOpen = true;
+		G.log.length = 0;
+		await frame("held, now premoving");
+		assert.deepEqual(dotTiles(), [{ x: 5, y: 5 }, { x: 7, y: 5 }, { x: 4, y: 6 }]); // f3, h3 & e2: NOT THE CACHED LIST
+	} finally { G.premoveOpen = false; }
+});
+
+test("a piece held for a premove shows its dots while the opponent's piece slides in", async () => {
+	reset("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "w", { opposingMove: true });
+	G.premoveOpen = true;
+	try {
+		slide("e7", "e5", 0.5);
+		G.game.clickedTile = { type: "n", square: "g1", color: "w" };
+		G.game.tiles[tileIndex("g1")].isClicked = true;
+		G.log.length = 0;
+		await frame("held during the opponent's slide");
+		assert.deepEqual(dotTiles(), [{ x: 5, y: 5 }, { x: 7, y: 5 }, { x: 4, y: 6 }]);
+	} finally { G.premoveOpen = false; }
+});
+
 test("no premove, no blue squares", async () => {
 	reset(OPEN, "w");
 	G.log.length = 0;
