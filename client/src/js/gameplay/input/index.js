@@ -156,14 +156,16 @@ export async function handleCanvasClick(e) {
 		}
 	} else if (!game.currSlide || canPremoveNow()) { // Not while the player's own piece slides
 		// Let go or clicked off the board: not a move, the piece goes back to its square
-		if (e.clientX !== undefined && !tileToSquare(game.tileX, game.tileY, game.viewColor)) {
+		const square = tileToSquare(game.tileX, game.tileY, game.viewColor);
+		if (e.clientX !== undefined && !square) {
 			clearHeld();
 			game.refresh = true;
 			return;
 		}
 		const clicked = game.tiles[game.tileY * 8 + game.tileX]; // The square's tile (tiles go row by row on screen)
 		const holding = game.tiles.some(function (tile) { return tile.isClicked; });
-		if (clickCancels({ premove: game.premove, holding, pieceColor: clicked?.color, playerColor: game.playerColor })) {
+		// The piece from the drawn board: while the player's own move saves, its landed piece's tile still sits at its old index
+		if (clickCancels({ premove: game.premove, holding, pieceColor: chessInst.get(square)?.color, playerColor: game.playerColor })) {
 			return clearPremove();
 		}
 		for (let i = 0; i < game.tiles.length; i++) {

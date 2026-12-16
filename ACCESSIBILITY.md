@@ -28,6 +28,7 @@ Chess should be playable by as many people as possible, including people who use
 
 - Move pieces by dragging, or by clicking a piece and then a square. Both work with a mouse or touch.
 - Legal moves are highlighted when you pick up a piece, and a king in check is highlighted.
+- A move queued on your opponent's turn (a premove) is cancelled by a right click, a click on a square without one of your pieces, or Escape while the menu is closed. With the menu open, Escape only closes the menu.
 - The board fits phones in portrait and landscape, and tablets and desktops.
 - Friend games are saved after every move. An invite can set a clock or a number of days per move; without either there's no time limit on making one.
 - The site follows your device's "reduce motion" setting: pieces appear on their new squares without sliding or hopping, Restart and Rematch set the pieces straight away, and pages change without fading.

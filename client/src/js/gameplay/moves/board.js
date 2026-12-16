@@ -147,23 +147,16 @@ export function moveInFlight() {
  * @return {[object]} response
  */
 export function refreshData(response) {
-	try {
-		chessInst.load(response.game_board);
-		game.tiles = setTiles(); // A new tile array, the old one is dropped
-		game.clickedTile = false;
-		game.mousedownTile = false;
-		game.currPromotion = false;
-		game.premovePromotion = null; // The picker it was held for closed
-		game.currSlide = false;
-		game.slideStart = false;
-		game.refresh = true;
-		game.availableMovesData = { piece: null, square: null }
-
-		return response;
-	} catch (err) {
-		console.log(err);
-		game.tiles = setTiles();
-		game.refresh = true;
-		return response;
-	}
+	try { chessInst.load(response.game_board); }
+	catch (err) { console.log(err); } // A board that won't load (a malformed FEN): the old one stays, everything below is still cleared
+	game.tiles = setTiles(); // A new tile array, the old one is dropped
+	game.clickedTile = false;
+	game.mousedownTile = false;
+	game.currPromotion = false;
+	game.premovePromotion = null; // The picker it was held for closed
+	game.currSlide = false;
+	game.slideStart = false;
+	game.refresh = true;
+	game.availableMovesData = { piece: null, square: null }
+	return response;
 }

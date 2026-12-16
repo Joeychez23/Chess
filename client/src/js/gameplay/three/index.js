@@ -99,8 +99,8 @@ export function stopMotion() {
 /**
  * @description Marks squares in one style, replacing that style's last marks. highlight([], kind) clears it
  * @param  {[string[]]} squares [["e4", ...]]
- * @param  {[string]} kind ["legal", "capture", "last" (last move), "check", "hint" or "focus" (the keyboard's square, a
- * ring)]
+ * @param  {[string]} kind [a HIGHLIGHTS kind (constants.js): "legal", "capture", "last" (last move), "hint", "premove" (the queued
+ * premove's two squares), "check", "cards" (a Chess Cards play's next squares), "cardFocus" or "focus" (the keyboard's square, a ring)]
  */
 export function highlight(squares, kind) {
 	if (!HIGHLIGHTS[kind]) { throw new Error(`Bad highlight kind: ${kind}`); }

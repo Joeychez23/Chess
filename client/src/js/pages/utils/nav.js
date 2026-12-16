@@ -63,6 +63,8 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	const optBtn = document.getElementById("optBtn"); // Menu button (3 lines)
 	const menu = document.getElementById("menuContainer");
 
+	function isOpen() { return menu.style.display == "flex"; }
+
 	function isAlsoInside(target) { return alsoInside().some((element) => element.contains(target)); }
 
 	function toggleNav(open, force) { // True opens the menu, false closes it
@@ -78,7 +80,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	}
 
 	function moveFocus(e, key) {
-		if (menu.style.display != "flex" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isAlsoInside(e.target)) { return; }
+		if (!isOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isAlsoInside(e.target)) { return; }
 		const focused = document.activeElement;
 		// The arrows stay with a text box or dropdown on the page
 		if (!menu.contains(focused) && focused != optBtn && focused != document.body) { return; }
@@ -87,7 +89,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	}
 
 	function closeWithDelete(e) {
-		if (menu.style.display != "flex" || typedIn(document.activeElement) || isAlsoInside(e.target)) { return; } // A text box keeps its Delete
+		if (!isOpen() || typedIn(document.activeElement) || isAlsoInside(e.target)) { return; } // A text box keeps its Delete
 		e.preventDefault();
 		toggleNav(false);
 	}
@@ -95,7 +97,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	function moveTab(e) {
 		if (e.altKey || e.ctrlKey || e.metaKey) { return; }
 		const focused = document.activeElement;
-		if (menu.style.display == "flex") { // Around the items, nothing behind the menu
+		if (isOpen()) { // Around the items, nothing behind the menu
 			e.preventDefault();
 			const items = [...menuItems(), ...extraItems()];
 			const index = items.indexOf(focused);
@@ -113,7 +115,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 	function moveSide(e, key) {
 		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
 		const focused = document.activeElement;
-		if (menu.style.display == "flex") {
+		if (isOpen()) {
 			if (typedIn(focused) || isAlsoInside(e.target)) { return; }
 			e.preventDefault();
 			const items = menuItems();
@@ -134,7 +136,7 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		optBtn.addEventListener("click", function (e) {
 			e.preventDefault();
 			e.stopPropagation();
-			const opening = menu.style.display != "flex";
+			const opening = !isOpen();
 			toggleNav(opening);
 			if (opening && e.detail === 0) { menuItems()[0]?.focus(); } // A key pressed it (a mouse or finger's click counts from 1)
 		});
@@ -151,13 +153,16 @@ export function createNav({ onOpen, onClose, canClose, arrowStops = pageElements
 		document.addEventListener("keydown", function (e) {
 			const key = arrowKey(e); // W, A, S & D are the arrows
 			// The page's boxes take the key, an open menu keeps its own
-			if (boxKeys && menu.style.display != "flex" && boxKeys(e, key)) { return; }
-			if (e.key == "Escape") { toggleNav(false); }
+			if (boxKeys && !isOpen() && boxKeys(e, key)) { return; }
+			if (e.key == "Escape") {
+				if (isOpen()) { e.preventDefault(); } // USED: A PAGE'S OWN ESCAPE DOES NOTHING MORE WITH IT (THE BOARD KEEPS A QUEUED PREMOVE, gameplay/input/keys.js)
+				toggleNav(false);
+			}
 			else if (e.key == "Delete" || e.key == "Backspace") { closeWithDelete(e); }
 			else if (e.key == "Tab") { moveTab(e); }
 			else if (MOVE_KEYS.includes(key)) { moveFocus(e, key); }
 			else if (SIDE_KEYS.includes(key)) { moveSide(e, key); }
-			else if (e.key == "Enter" && menu.style.display != "flex" && document.body && document.activeElement == document.body) {
+			else if (e.key == "Enter" && !isOpen() && document.body && document.activeElement == document.body) {
 				// Nothing has the focus (Escape dropped it): the menu button first, the next Enter opens it
 				e.preventDefault();
 				optBtn.focus();

@@ -110,8 +110,7 @@ export async function handleKeyPress(e) {
 			}
 		}
 
-		if (code == 27 && !game.menuToggled) { // ESCAPE (THE ZOOMED MONITOR KEEPS ITS OWN): DROP THE 3D RING & ITS HOVER UNTIL THE NEXT KEY, & CANCEL A QUEUED PREMOVE
-			clearPremove();
+		if (code == 27 && !game.menuToggled) { // ESCAPE (THE ZOOMED MONITOR KEEPS ITS OWN): DROP THE 3D RING & ITS HOVER UNTIL THE NEXT KEY. handleEscapeKey CANCELS A QUEUED PREMOVE
 			game.tiles.forEach((tile) => { tile.isHovering = false; });
 			game.keyboardTile = null;
 			game.refresh = true;
@@ -146,6 +145,18 @@ export async function handleKeyPress(e) {
 		game.keyboardTile = remoteNavBox.menuHover ? null : { x: remoteNavBox.x, y: remoteNavBox.y }; // THE 3D BOARD RINGS THE SELECTED SQUARE
 		game.refresh = true
 	}
+}
+
+/**
+ * @description Escape cancels a queued premove, on every device. On the window in the bubble phase, before handleKeyPress: an Escape something
+ * else used never gets here (the panels, the chat & the type-move box stop it, the zoomed monitor too) or comes marked (nav.js closing the
+ * open menu), so one Escape does one thing
+ * @param  {[KeyboardEvent]} e [a keydown]
+ */
+export function handleEscapeKey(e) {
+	const escape = e.key === "Escape" || e.keyCode === 27; // A REMOTE'S ESCAPE COMES AS ITS KEY CODE
+	const used = e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typedIn(e.target);
+	if (escape && !used && !game.menuToggled) { clearPremove(); }
 }
 
 /* ---------------------------------------------------------------- */
