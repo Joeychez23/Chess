@@ -17,7 +17,10 @@ const { tidyChat } = require("./chatTidy.js");
 const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" };
 // CYRILLIC & GREEK LETTERS DRAWN LIKE LATIN ONES, SO "dаrn" WITH A CYRILLIC а IS STILL "darn"
 const LOOKALIKE = { а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", і: "i", ј: "j", ѕ: "s", к: "k", α: "a", ο: "o", ι: "i", κ: "k", ρ: "p", ν: "v" };
-const SPELLED = /(?<![\p{L}\p{N}])\p{L}(?:[ .\-_]\p{L}(?![\p{L}\p{N}]))+/gu; // SINGLE LETTERS WITH ONE SEPARATOR BETWEEN: "d a r n", "d.a.r.n"
+const GAP = /[ .\-_]/; // WHAT MAY SIT BETWEEN SPELLED-OUT LETTERS
+const SPELLED = new RegExp(String.raw`(?<![\p{L}\p{N}])\p{L}(?:${GAP.source}\p{L}(?![\p{L}\p{N}]))+`, "gu"); // SINGLE LETTERS WITH ONE SEPARATOR BETWEEN: "d a r n", "d.a.r.n"
+const NUMBER = new RegExp(String.raw`^(?:\p{N}|${GAP.source})+$`, "u"); // ONLY DIGITS & SEPARATORS
+const ESCAPE = /[.*+?^${}()|[\]\\]/g; // A REGEX'S OWN CHARACTERS
 const LINK = /(?:https?:\/\/|\bwww\.)\S+/gi;
 const patterns = new Map(); // WORD LIST ("|" JOINED) -> ITS REGEX, BUILT ONCE PER LIST
 const MAX_RAW = CHAT_MAX_LENGTH * 20; // UTF-16 UNITS, REFUSED BEFORE ANY REGEX WORK SO A HUGE STRING COSTS NOTHING
@@ -56,37 +59,32 @@ function cleanChat(text, words = CHAT_WORDS) {
 function maskWords(text, words) {
 	if (!words.length) { return text; }
 	const pattern = wordPattern(words);
-	const hidden = new Array(text.length).fill(false); // PER UTF-16 UNIT OF THE MESSAGE
+	const chars = [...text]; // BY CHARACTER (CODE POINT), SO AN EMOJI IS ONE *
+	const masked = [...chars];
 	// TWICE: WITH LEETSPEAK UNDONE ("d4rn"), & AS TYPED, WHERE "@" & "$" ARE SYMBOLS NEXT TO THE WORD ("@darn"), NOT LETTERS OF IT
 	for (const leet of [true, false]) {
-		const { folded, starts, ends } = foldText(text, leet);
+		const { folded, source } = foldText(chars, leet);
 		for (const match of folded.matchAll(pattern)) {
-			const from = starts[match.index];
-			const to = ends[match.index + match[0].length - 1];
-			if (/^[\p{N} .\-_]+$/u.test(text.slice(from, to))) { continue; } // A NUMBER THAT FOLDS INTO A WORD ("455") IS A NUMBER
-			hidden.fill(true, from, to);
+			const from = source[match.index];
+			const to = source[match.index + match[0].length - 1] + 1;
+			if (NUMBER.test(chars.slice(from, to).join(""))) { continue; } // A NUMBER THAT FOLDS INTO A WORD ("455") IS A NUMBER
+			masked.fill("*", from, to);
 		}
 	}
-	let masked = "";
-	let at = 0;
-	for (const char of text) {
-		masked += hidden[at] ? "*" : char;
-		at += char.length;
-	}
-	return masked;
+	return masked.join("");
 }
 
 /**
  * @description The regex for a word list: each word folded like the message, each run of one letter matching that many or more ("ass" is
- * a+s{2,}, so "asss" is masked & "as" isn't), only as a whole word
+ * a{1,}s{2,}, so "asss" is masked & "as" isn't), only as a whole word
  * @param  {[array]} words [the lowercase words]
  * @return {[RegExp]} pattern
  */
 function wordPattern(words) {
 	const key = words.join("|");
 	if (!patterns.has(key)) {
-		const list = words.map((word) => [...word].map((char) => foldChar(char, false)).join("").match(/(.)\1*/gu)
-			.map((run) => run[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (run.length > 1 ? `{${run.length},}` : "+")).join("")).join("|");
+		const list = words.filter(Boolean).map((word) => [...word].map((char) => foldChar(char, false)).join("") // AN EMPTY WORD WOULD MATCH EVERYWHERE
+			.replace(/(.)\1*/gu, (run, char) => `${char.replace(ESCAPE, "\\$&")}{${run.length / char.length},}`)).join("|"); // BOTH LENGTHS IN UTF-16 UNITS: HOW MANY OF char
 		patterns.set(key, new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, "gu"));
 	}
 	return patterns.get(key);
@@ -106,26 +104,20 @@ function foldChar(char, leet) {
 }
 
 /**
- * @description The message folded (foldChar) with spelled-out letters joined, & where each folded unit came from in the message, so a
- * match masks the right characters however the folding changed the length
- * @param  {[string]} text [a cleaned message]
+ * @description The message folded (foldChar) with spelled-out letters joined, & which of the message's characters each folded unit came
+ * from, so a match masks the right characters however the folding changed the length
+ * @param  {[array]} chars [a cleaned message's characters (code points)]
  * @param  {[boolean]} leet [undo leetspeak]
- * @return {[object]} { folded, starts, ends } [starts[i] & ends[i]: the message's UTF-16 span folded unit i came from]
+ * @return {[object]} { folded, source } [source[i]: the index in chars that folded's UTF-16 unit i came from]
  */
-function foldText(text, leet) {
-	const units = [];
-	let at = 0;
-	for (const char of text) {
-		for (const unit of foldChar(char, leet).split("")) { units.push({ unit, start: at, end: at + char.length }); }
-		at += char.length;
+function foldText(chars, leet) {
+	const units = chars.flatMap((char, from) => foldChar(char, leet).split("").map((unit) => ({ unit, from })));
+	const join = (list) => list.map(({ unit }) => unit).join("");
+	for (const match of join(units).matchAll(SPELLED)) {
+		for (let i = match.index; i < match.index + match[0].length; i++) { units[i].gap = GAP.test(units[i].unit); } // THE SEPARATORS INSIDE A SPELLED-OUT WORD GO
 	}
-	const joined = units.map(({ unit }) => unit).join("");
-	const dropped = new Set(); // THE SEPARATORS INSIDE A SPELLED-OUT WORD
-	for (const match of joined.matchAll(SPELLED)) {
-		for (let i = match.index; i < match.index + match[0].length; i++) { if (/[ .\-_]/.test(joined[i])) { dropped.add(i); } }
-	}
-	const kept = units.filter((_, i) => !dropped.has(i));
-	return { folded: kept.map(({ unit }) => unit).join(""), starts: kept.map(({ start }) => start), ends: kept.map(({ end }) => end) };
+	const kept = units.filter(({ gap }) => !gap);
+	return { folded: join(kept), source: kept.map(({ from }) => from) };
 }
 
 module.exports = { cleanChat };

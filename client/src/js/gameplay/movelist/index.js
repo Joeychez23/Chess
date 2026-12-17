@@ -230,13 +230,6 @@ function handleMoveListToggle(e) {
  * @description Escape closes the open panel & gives focus to the toggle, stopped so an open menu stays as it is, unless the panel is in the menu. Up, Down, Home & End move between the rows
  */
 function handlePanelKey(e) {
-	if ((e.key == "ArrowLeft" || e.key == "ArrowRight") && !chatTab.hidden && (e.target == toggleBtn || e.target == chatTab)) { // THE TABS: EITHER KEY GOES TO THE OTHER (TWO TABS)
-		e.preventDefault();
-		e.stopPropagation(); // THE PAGE'S OWN LEFT & RIGHT (pages/utils/nav.js, THE REPLAY'S STEPS) WOULD MOVE TOO
-		const chat = e.target == toggleBtn;
-		selectTab(chat);
-		return (chat ? chatTab : toggleBtn).focus();
-	}
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
 	if (e.target.closest?.("#replayBar")) { return; } // THE STEP BAR DOCKED IN THE PANEL (/analysis & A REPLAY, layout/dock.js #panelSteps): ITS KEYS ARE THE REPLAY'S (replay/index.js)
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return; } // THE CLOSED SHEET'S ROWS ARE HIDDEN: THE KEYS ARE THE PAGE'S, ESCAPE THE MENU'S
@@ -259,6 +252,7 @@ function handlePanelKey(e) {
 export function addMoveListListeners() {
 	toggleBtn.addEventListener("click", handleMoveListToggle);
 	panel.addEventListener("keydown", handlePanelKey);
+	tablist.addEventListener("keydown", handleTabKey);
 	chatInput.addEventListener("blur", function () { game.refresh = true; }); // placeMoveList SKIPPED WHILE IT HAD FOCUS (THE PHONE'S KEYBOARD): PLACED AGAIN NOW
 }
 
@@ -281,7 +275,7 @@ function selectTab(chat) {
 }
 
 /**
- * @description Which tab is selected: only it is in the Tab order, the arrow keys reach the other (handlePanelKey)
+ * @description Which tab is selected: only it is in the Tab order, the arrow keys reach the other (handleTabKey)
  * @param  {[boolean]} chat [true: the Chat tab]
  */
 function markTabs(chat) {
@@ -296,15 +290,27 @@ function markTabs(chat) {
  * @param  {[boolean]} on
  */
 function setTabRoles(on) {
-	for (const [el, role] of [[tablist, "tablist"], [toggleBtn, "tab"]]) {
+	const roles = [[tablist, "tablist"], [toggleBtn, "tab"]];
+	if (!rowList.hasAttribute("data-title")) { roles.push([rowList, "tabpanel"]); } // IN TWO COLUMNS layout/dock.js MAKES THE ROWS A GROUP, & GIVES THEIR ROLE BACK FROM THE TOGGLE'S AFTER
+	for (const [el, role] of roles) {
 		if (on) { el.setAttribute("role", role); } else { el.removeAttribute("role"); }
-	}
-	if (!rowList.hasAttribute("data-title")) { // IN TWO COLUMNS layout/dock.js MAKES THE ROWS A GROUP, & GIVES THEIR ROLE BACK FROM THE TOGGLE'S AFTER
-		if (on) { rowList.setAttribute("role", "tabpanel"); } else { rowList.removeAttribute("role"); }
 	}
 	if (on) { return markTabs(!chatPane.hidden); }
 	toggleBtn.removeAttribute("aria-selected");
 	toggleBtn.removeAttribute("tabindex");
+}
+
+/**
+ * @description Left & Right on a tab select & focus the other (two tabs), stopped so the page's own Left & Right (pages/utils/nav.js, the replay's steps)
+ * don't move too. Without the chat tab the toggle is a plain button: the keys go on to the panel & the page
+ */
+function handleTabKey(e) {
+	if ((e.key != "ArrowLeft" && e.key != "ArrowRight") || chatTab.hidden) { return; }
+	e.preventDefault();
+	e.stopPropagation();
+	const chat = e.target == toggleBtn;
+	selectTab(chat);
+	(chat ? chatTab : toggleBtn).focus();
 }
 
 /**

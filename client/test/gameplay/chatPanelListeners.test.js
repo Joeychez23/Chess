@@ -101,10 +101,11 @@ test("coming back to the browser tab marks the chat seen only when it is on scre
 
 test("the panel is placed again when the chat box loses focus (it was skipped while the phone's keyboard was up)", () => {
 	const focused = [];
-	const [chatInput, toggleBtn, panel] = ["chatInput", "toggleBtn", "panel"].map((name) => node(name, focused));
+	const [chatInput, toggleBtn, panel, tablist] = ["chatInput", "toggleBtn", "panel", "tablist"].map((name) => node(name, focused));
 	const game = { refresh: false };
-	const { addMoveListListeners } = runFunctions(readSrc("js/gameplay/movelist/index.js"), ["addMoveListListeners"], { chatInput, toggleBtn, panel, game, handleMoveListToggle() {}, handlePanelKey() {} });
+	const { addMoveListListeners } = runFunctions(readSrc("js/gameplay/movelist/index.js"), ["addMoveListListeners"], { chatInput, toggleBtn, panel, tablist, game, handleMoveListToggle() {}, handlePanelKey() {}, handleTabKey() {} });
 	addMoveListListeners();
+	assert.deepEqual([panel.listens("keydown"), tablist.listens("keydown")], [1, 1], "the rows' keys on the panel, the tabs' on their row");
 	chatInput.fire("blur");
 	assert.equal(game.refresh, true);
 });

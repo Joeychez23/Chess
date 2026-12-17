@@ -86,6 +86,7 @@ test("chat keys older than a game lasts are swept, the current game's and other 
 /* ---- chat/index.js's functions, cut from the file & run with stubs (the file needs the page) ---- */
 
 const { readSrc, cutFunction } = require("../helpers/source.js");
+const { panelKey } = require("../helpers/movelistRig.js");
 const source = (file) => readSrc(`js/${file}`);
 const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
 
@@ -218,9 +219,9 @@ function tabRig({ chatShown = false, twoColumns = false } = {}) {
 	els.chatTab.hidden = !chatShown;
 	els.chatPane.hidden = true;
 	if (twoColumns) { els.rowList.attrs["data-title"] = "Moves"; els.rowList.attrs.role = "group"; }
-	const scope = { ...els, document: { activeElement: null }, chatOpened: null, setCollapsed() {}, savedCollapsed: () => false, typedIn: () => false, peekSheet: () => ({ isActive: () => false }), inMenu: false, MOVE_KEYS: [], arrowKey: (e) => e.key, itemForKey: () => null, saveCollapsed() {} };
+	const scope = { ...els, chatOpened: null, setCollapsed() {}, savedCollapsed: () => false };
 	const src = source("gameplay/movelist/index.js");
-	const fns = new Function(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handlePanelKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handlePanelKey };`)(...Object.values(scope));
+	const fns = new Function(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handleTabKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handleTabKey };`)(...Object.values(scope));
 	return { els, focused, ...fns };
 }
 
@@ -244,11 +245,11 @@ test("in two columns the tab roles leave the rows' group role alone (layout/dock
 });
 
 test("Left & Right on a tab select & focus the other tab, and stop there", () => {
-	const { els, focused, setTabRoles, handlePanelKey } = tabRig({ chatShown: true });
+	const { els, focused, setTabRoles, handleTabKey } = tabRig({ chatShown: true });
 	setTabRoles(true);
 	for (const [key, target, want] of [["ArrowRight", "toggleBtn", "chatTab"], ["ArrowLeft", "chatTab", "toggleBtn"], ["ArrowLeft", "toggleBtn", "chatTab"]]) {
 		const e = { key, target: els[target], stopped: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
-		handlePanelKey(e);
+		handleTabKey(e);
 		assert.equal(focused.at(-1), els[want], `${key} on ${target}`);
 		assert.equal(els[want].attrs["aria-selected"], "true");
 		assert.equal(els.chatPane.hidden, want !== "chatTab");
@@ -257,11 +258,13 @@ test("Left & Right on a tab select & focus the other tab, and stop there", () =>
 });
 
 test("without the chat tab Left & Right on the toggle are the page's", () => {
-	const { els, focused, handlePanelKey } = tabRig();
+	const { els, focused, handleTabKey } = tabRig();
 	const e = { key: "ArrowRight", target: els.toggleBtn, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-	handlePanelKey(e);
+	const acted = [];
+	handleTabKey(e);
+	panelKey(acted, { rowList: { hidden: false, children: [], contains: () => false } })(e); // THE KEY GOES ON TO THE PANEL (handlePanelKey), FOCUS ON THE TOGGLE & NOT IN THE ROWS
 	assert.equal(e.stopped, false);
-	assert.deepEqual(focused, []);
+	assert.deepEqual([focused, acted], [[], []]);
 });
 
 test("the play page's Moves toggle and rows have no tab roles until the chat starts", () => {
