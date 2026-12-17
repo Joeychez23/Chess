@@ -57,7 +57,8 @@ async function saveReport(report) {
  * messages: [{ color, at, text }] }, newest first, at most LISTED_REPORTS]
  */
 async function listReports() {
-	// shortcut: a Scan of the whole table, fine for a few thousand reports; add an index on created_at when it grows past that
+	// shortcut: a Scan of the whole table, paged (test/game/reports.test.js runs the loop). Reports expire after 90 days, so it holds a few hundred at most for
+	// now; add an index on created_at (one fixed partition key, sorted by created_at, Limit LISTED_REPORTS) once it passes a few thousand
 	const items = [];
 	for await (const page of pages(dbClient.connection, "scan", {
 		TableName: dbClient.REPORT_TABLE,

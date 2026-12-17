@@ -19,6 +19,7 @@ const previous = new Map(); // TABLE NAME -> Map(KEY -> THE ITEM BEFORE ITS LAST
 let lagging = false; // staleReads()
 let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
+let scanPage = Infinity; // scanPageSize(): ITEMS PER Scan PAGE (DYNAMODB CUTS A PAGE AT 1 MB)
 const failingWrites = new Set(); // failTransactionWrite()
 const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
 const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id", puzzle_db: "pk" }; // HASH KEYS, MATCH terraform/modules/dynamodb
@@ -63,6 +64,7 @@ function reset() {
 	lagging = false;
 	throttledReads = 0;
 	failingReads = false;
+	scanPage = Infinity;
 	failingWrites.clear();
 	batchGets.clear();
 }
@@ -274,11 +276,26 @@ async function query({ TableName, IndexName, KeyConditionExpression, ProjectionE
 }
 
 /**
- * @description A whole table in one page (no LastEvaluatedKey), each item cut to the ProjectionExpression
+ * @description Makes a Scan answer in pages of this many items, as DynamoDB does past 1 MB, so a caller's LastEvaluatedKey loop runs
+ * @param  {[number]} size [items per page until reset()]
  */
-async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames }) {
-	const Items = [...table(TableName).values()].map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
-	return { Items, Count: Items.length };
+function scanPageSize(size) {
+	scanPage = size;
+}
+
+/**
+ * @description A table's items from ExclusiveStartKey on, at most Limit & scanPageSize() of them, each cut to the ProjectionExpression.
+ * LastEvaluatedKey (the last item's key) while items are left. One page by default
+ */
+async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames, Limit = Infinity, ExclusiveStartKey }) {
+	const keys = [...table(TableName).keys()];
+	const start = ExclusiveStartKey ? keys.indexOf(keyOf(TableName, ExclusiveStartKey)) + 1 : 0;
+	const page = keys.slice(start, start + Math.min(Limit, scanPage));
+	const Items = page.map((key) => project(table(TableName).get(key), { ProjectionExpression, ExpressionAttributeNames }));
+	if (!page.length || start + page.length >= keys.length) { return { Items, Count: Items.length }; }
+	const last = table(TableName).get(page.at(-1));
+	const keyNames = [KEYS[TableName], RANGES[TableName]].filter(Boolean);
+	return { Items, Count: Items.length, LastEvaluatedKey: Object.fromEntries(keyNames.map((name) => [name, structuredClone(last[name])])) };
 }
 
 /**
@@ -397,4 +414,4 @@ function attributeName(name, names) {
 }
 
 
-module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, failTransactionWrite, peek, poke, signIn, batchGetCount, dynamoError, client };
+module.exports = { install, reset, staleReads, throttleBatchReads, failBatchReads, scanPageSize, failTransactionWrite, peek, poke, signIn, batchGetCount, dynamoError, client };
