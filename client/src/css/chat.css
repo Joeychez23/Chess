@@ -485,6 +485,7 @@
 }
 
 #chatReport { /* REPORT A MESSAGE OR THE PLAYER */
+	margin: auto; /* CENTRED, AS A MODAL DIALOG IS BY DEFAULT: THE SITE'S * { margin: 0 } PINNED IT TO THE TOP LEFT */
 	width: min(320px, calc(100vw - 32px));
 	box-sizing: border-box;
 	border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);

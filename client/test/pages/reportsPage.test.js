@@ -31,10 +31,16 @@ test("a player report marks no line", () => {
 	assert.deepEqual(reportRows([report({ message_at: null })])[0].lines, ["alice: hi", "bob: <b>go away</b>", "alice: ok"]);
 });
 
-test("an empty list shows No reports", () => {
+test("an empty list shows No reports", async () => {
 	assert.deepEqual(reportRows([]), []);
 	assert.deepEqual(reportRows(undefined), []);
-	assert.match(source, /"No reports\."/);
+	for (const reports of [[], undefined]) {
+		const noReports = { hidden: false, innerText: "Loading..." };
+		const reportList = { children: ["old"], replaceChildren(...kids) { this.children = kids; } };
+		const scope = { getReports: async () => ({ status: 200, reports }), ADMIN_URL: "/api/admin", noReports, reportList, reportRows, document: {}, window: {} };
+		await new Function(...Object.keys(scope), `return (async () => {${functionBody(source, "loadReports")}\n})();`)(...Object.values(scope));
+		assert.deepEqual([noReports.hidden, noReports.innerText, reportList.children], [false, "No reports.", []]);
+	}
 });
 
 test("a report with no note or messages still makes a row", () => {

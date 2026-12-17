@@ -198,6 +198,20 @@ describe("chat", () => {
 		}
 	});
 
+	test("a data service that is down answers 503 Try again in a moment, and nothing is emitted or saved", async (t) => {
+		const { gameId, white: alice, black: bob } = await friendGame(CHAT_GAME);
+		const alices = await listen(alice, gameId);
+		const bobs = await listen(bob, gameId);
+		const logged = t.mock.method(console, "error", () => {});
+		dataServiceWillAnswer(`/games/${gameId}/chat`, 503, "Tables not ready");
+		assert.deepEqual(await alices.chat(gameId, "hello"), { status: 503, message: "Try again in a moment" });
+		t.mock.restoreAll();
+		assert.match(logged.mock.calls[0].arguments[0], /503 Tables not ready/);
+		await sleep(50);
+		assert.deepEqual([chats(alices), chats(bobs)], [[], []]);
+		assert.deepEqual(await saved(alice, gameId), []);
+	});
+
 	test("an unexpected error inside the handler answers 500", async (t) => {
 		const { gameId, white: alice } = await friendGame(CHAT_GAME);
 		const alices = await listen(alice, gameId);
