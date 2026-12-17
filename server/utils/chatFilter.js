@@ -12,19 +12,19 @@
 
 const { CHAT_MAX_LENGTH, QUICK_MESSAGES } = require("./games.js");
 const { CHAT_WORDS } = require("./chatWords.js");
+const { tidyChat } = require("./chatTidy.js");
 
 const FOLD = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" }; // LEETSPEAK, ONE CHARACTER TO ONE SO A MATCH'S INDEXES FIT THE CLEANED TEXT
 const LINK = /(?:https?:\/\/|\bwww\.)\S+/gi;
 const patterns = new Map(); // WORD LIST -> ITS REGEX, BUILT ONCE PER LIST
 const MAX_RAW = CHAT_MAX_LENGTH * 20; // UTF-16 UNITS, REFUSED BEFORE ANY REGEX WORK SO A HUGE STRING COSTS NOTHING
-const INVISIBLE = /(?!\ufe0f)[\p{Default_Ignorable_Code_Point}\u2800]/gu; // DRAWN AS NOTHING (HANGUL FILLERS, BRAILLE BLANK). NOT U+FE0F, IT MAKES AN EMOJI AN EMOJI
 const BLANK = /[\s\p{Default_Ignorable_Code_Point}\u2800]/gu; // LOOKS EMPTY ON SCREEN (HANGUL FILLERS, BRAILLE BLANK)
 
 /* ---------------------------------------------------------------- */
 // Clean Chat
 /* ---------------------------------------------------------------- */
 /**
- * @description Cleans a message a player typed. Format characters (zero-width ones too) are dropped first so they can't split a listed word
+ * @description Cleans a message a player typed: tidied first (utils/chatTidy.js), so format characters can't split a listed word
  * @param  {[string]} text [the message as sent]
  * @param  {[array]} words [the lowercase words to mask, CHAT_WORDS unless a test passes its own]
  * @return {[object]} result [{ text } the cleaned message | { status: 400, message } why it can't be sent]
@@ -32,7 +32,7 @@ const BLANK = /[\s\p{Default_Ignorable_Code_Point}\u2800]/gu; // LOOKS EMPTY ON 
 function cleanChat(text, words = CHAT_WORDS) {
 	if (typeof text !== "string") { return { status: 400, message: "Empty message" }; }
 	if (text.length > MAX_RAW) { return { status: 400, message: "Message too long" }; }
-	const cleaned = text.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/(?!\s)\p{Cc}/gu, "").replace(INVISIBLE, "").replace(/\s+/gu, " ").trim(); // NFKC FIRST: IT TURNS U+3164 INTO U+1160, A "LETTER" THAT WOULD HIDE A LISTED WORD'S EDGE
+	const cleaned = tidyChat(text);
 	if (!cleaned.replace(BLANK, "")) { return { status: 400, message: "Empty message" }; }
 	if (QUICK_MESSAGES.includes(cleaned)) { return { text: cleaned }; }
 	const linked = cleaned.replace(LINK, "[link]"); // CHECKED AFTER: "www.a" (5) GROWS INTO "[link]" (6)

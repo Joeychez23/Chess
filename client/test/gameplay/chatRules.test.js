@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, parseSent, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, tooLong, parseSent, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -263,6 +263,34 @@ test("sendWait agrees with the server's check for the same sends", () => {
 		assert.equal(sendWait(sent, text, at).wait > 0, refused !== null, `${text} at ${at}`);
 		if (!refused) { sent.push({ at, text }); }
 	}
+});
+
+test("sendWait counts a repeat the way the server does: spaces, full-width forms and invisible characters don't make it new", () => {
+	const { cleanChat } = require("../../../server/utils/chatFilter.js");
+	for (const text of ["gg ", " gg", "g\u200bg", "\uff47\uff47"]) {
+		assert.deepEqual(sendWait([{ at: 0, text: "gg" }], text, 2000), { wait: 28000, message: "You already said that" }, JSON.stringify(text));
+		assert.equal(cleanChat(text, []).text, "gg", "the server cleans it to the same text");
+	}
+	assert.equal(sendWait([{ at: 0, text: "good  game" }], "good game", 2000).message, "You already said that", "two spaces inside");
+	assert.equal(sendWait([{ at: 0, text: "gg" }], "ggg", 2000).wait, 0);
+});
+
+test("tooLong counts characters after tidying, as the server does: 200 emoji fit, 201 don't, spaces around don't count", () => {
+	const { cleanChat } = require("../../../server/utils/chatFilter.js");
+	for (const text of ["😀".repeat(CHAT_MAX_LENGTH), "a".repeat(CHAT_MAX_LENGTH), `  ${"a".repeat(CHAT_MAX_LENGTH)}\u200b `, "👍🏽".repeat(CHAT_MAX_LENGTH / 2)]) {
+		assert.equal(tooLong(text), false, text.length);
+		assert.equal(cleanChat(text, []).status, undefined, "the server keeps it");
+	}
+	for (const text of ["😀".repeat(CHAT_MAX_LENGTH + 1), "a".repeat(CHAT_MAX_LENGTH + 1)]) {
+		assert.equal(tooLong(text), true);
+		assert.equal(cleanChat(text, []).message, "Message too long", "the server refuses it");
+	}
+});
+
+test("the chat box has no maxlength: it would count an emoji as two", () => {
+	const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+	assert.match(html, /<input id="chatInput"[^>]*>/);
+	assert.doesNotMatch(html.match(/<input id="chatInput"[^>]*>/)[0], /maxlength/);
 });
 
 test("parseSent reads back the stored sends: well formed entries only, the newest 8, junk reads as none", () => {
