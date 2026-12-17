@@ -13,7 +13,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText, reportNote } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
+const { QUICK_MESSAGES, SEND_WINDOW, shown, unread, sendWait, tooLong, parseSent, groupMessages, canSend, refetchOnMessage, formDisabled, addMessage, staleChatKeys, sheetBottom, messageText, reportNote } = require("./rules.js"); // WHAT'S SHOWN & WHAT MAY BE SENT
 const { t, tn, tm, lang } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE. A NAME OR A TYPED MESSAGE IS NEVER LOOKED UP
 const { request } = require("../validate/index.js"); // fetch() FOR THE CHESS ROUTES, RE-UPS THE SESSION ONCE ON A 401
 const { confirmPress, disarmConfirm } = require("../../pages/utils/confirm.js"); // BLOCK NEEDS A SECOND PRESS, LIKE FORFEIT & LOGOUT
@@ -272,6 +272,10 @@ function syncMenuItem() {
  */
 async function send(text, fromBox) {
 	if (!chat || sending || !text.trim()) { return; }
+	if (tooLong(text)) { // NO maxlength ON THE BOX: IT COUNTS AN EMOJI AS TWO
+		refusal = tm("Message too long");
+		return render();
+	}
 	const hold = sendWait(readSent(), text, Date.now()); // ENTER WHILE SEND WAITS, OR THE SAME QUICK MESSAGE TWICE: THE SERVER WOULD REFUSE IT
 	if (hold.wait) {
 		refusal = hold.message ? tm(hold.message) : "";
@@ -488,6 +492,7 @@ function addChatListeners() {
 	optChat.addEventListener("click", handleOpenSheet);
 	chatClose.addEventListener("click", handleCloseSheet);
 	// THE PANEL IS PLACED, HIDDEN (NO ROOM) OR MOVED TO THE 3D MONITOR: THE MENU'S CHAT ITEM FOLLOWS, & A CHAT THAT CAME ON SCREEN IS SEEN
+	document.addEventListener("visibilitychange", function () { if (chatOnScreen()) { markSeen(); } }); // BACK ON THE BROWSER TAB: WHAT CAME WHILE IT WAS HIDDEN IS SEEN NOW
 	new MutationObserver(function () { if (chatOnScreen()) { markSeen(); } else { syncMenuItem(); } }).observe(panel, { attributes: true, attributeFilter: ["hidden", "data-on-monitor", "class"] }); // class: THE PEEK SHEET OPENS & CLOSES BY ITS CLASS (movelist/peekSheet.js)
 }
 

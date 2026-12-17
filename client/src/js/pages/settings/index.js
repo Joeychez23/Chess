@@ -522,7 +522,7 @@ async function loadBlocked() {
 }
 
 /**
- * @description Unblocks a player (POST /api/user/friends/unblock), then redraws the list
+ * @description Unblocks a player (POST /api/user/friends/unblock), then redraws the list. Focus goes to the next Unblock, or the note when none are left
  * @param  {[object]} player [the blocked player, { username } | { username: null, ref }]
  * @param  {[object]} button [their Unblock button, disabled while it sends]
  */
@@ -530,15 +530,22 @@ async function handleUnblock(player, button) {
 	button.disabled = true;
 	blockedNote.innerText = "";
 	const response = await friendAction(USER_URL, "unblock", player.username || undefined, player.ref);
+	const lost = () => !document.activeElement || document.activeElement === document.body; // THE PLAYER HASN'T MOVED ON: DISABLED OR REMOVED, THE BUTTON DROPPED FOCUS
 	if (response?.status != 200) {
 		button.disabled = false;
+		if (lost()) { button.focus(); }
 		return blockedNote.innerText = tm(response?.message) || t("Couldn't reach the server. Try again.");
 	}
 	blockedNote.innerText = t("{name} is unblocked.", { name: player.username || t("Player") });
+	const row = [...blockedList.children].indexOf(button.closest("li"));
 	button.closest("li").remove(); // GONE EVEN IF THE RELOAD BELOW FAILS
 	BLOCKED_COUNT = Math.max(0, BLOCKED_COUNT - 1); // THE PEOPLE & DATA SUMMARY TOO
 	showState();
 	await loadBlocked();
+	if (lost()) { // THE NEXT ROW'S UNBLOCK (THE LAST ROW'S WHEN IT WAS THE LAST), OR THE NOTE WHEN NONE ARE LEFT
+		const buttons = blockedList.querySelectorAll("button");
+		(buttons[Math.min(row, buttons.length - 1)] || blockedNote).focus();
+	}
 }
 
 /* ---------------------------------------------------------------- */

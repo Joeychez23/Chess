@@ -68,3 +68,33 @@ test("an invisible filler stuck to a listed word doesn't save it", () => {
 test("an emoji keeps its variation selector", () => {
 	assert.deepEqual(cleanChat("❤️", ["darn"]), { text: "❤️" });
 });
+
+test("a listed word spelled out with spaces, dots, dashes or underscores is masked", () => {
+	for (const value of ["d a r n", "d.a.r.n", "d-a_r n", "D A R N"]) { assert.deepEqual(cleanChat(value, ["darn"]), { text: "*******" }, value); }
+});
+test("a listed word with letters repeated is masked", () => {
+	assert.deepEqual(cleanChat("daaarn ddarnnn d a a r n", ["darn"]), { text: "****** ******* *********" });
+	assert.deepEqual(cleanChat("asss", ["ass"]), { text: "****" });
+});
+test("a word with fewer of a doubled letter than the listed word is left alone", () => assert.deepEqual(cleanChat("as a s", ["ass"]), { text: "as a s" }));
+test("look-alike letters from other scripts and accents don't save a listed word", () => {
+	assert.deepEqual(cleanChat("dаrn dαrn dárn DÁRN", ["darn"]), { text: "**** **** **** ****" });
+});
+test("ñ is its own letter, not n", () => assert.deepEqual(cleanChat("año", ["ano"]), { text: "año" }));
+test("an accented word in the list matches with or without its accent", () => assert.deepEqual(cleanChat("dárn darn", ["dárn"]), { text: "**** ****" }));
+test("a number that folds into a listed word stays a number", () => assert.deepEqual(cleanChat("455 points, a55", ["ass"]), { text: "455 points, ***" }));
+test("separate letters and words around a listed word are left alone", () => {
+	for (const value of ["the s hit list", "plan a s soon", "d a rn", "b x c 4 then K x f 7", "1. e4 e5 2. Nf3 Nc6", "assess the class pass"]) {
+		assert.deepEqual(cleanChat(value, ["shit", "ass", "darn"]), { text: value }, value);
+	}
+});
+test("the same word list passed as a new array is still used", () => {
+	assert.deepEqual(cleanChat("darn", ["darn"]), { text: "****" });
+	assert.deepEqual(cleanChat("darn", ["darn"]), { text: "****" });
+});
+test("emoji joined by a zero-width joiner stay joined", () => {
+	for (const value of ["\u{1f468}‍\u{1f469}‍\u{1f467}", "\u{1f3f3}️‍\u{1f308}", "\u{1f9d1}\u{1f3fd}‍\u{1f4bb}", "❤️‍\u{1f525}"]) {
+		assert.deepEqual(cleanChat(value, ["darn"]), { text: value }, value);
+	}
+});
+test("a zero-width joiner anywhere else is dropped", () => assert.deepEqual(cleanChat("da‍rn a‍\u{1f469}", ["darn"]), { text: "**** a\u{1f469}" }));

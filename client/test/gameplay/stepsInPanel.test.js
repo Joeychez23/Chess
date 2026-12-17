@@ -74,7 +74,7 @@ function columnsPage() {
 	const listClasses = new Set(["twoColumns"]);
 	const els = {
 		moveList: attrNode({}, { classList: { contains: (name) => listClasses.has(name) } }),
-		moveListRows: attrNode({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
+		moveListRows: attrNode({ "aria-labelledby": "moveListToggle" }), // NO CHAT ON /analysis & /puzzles: NO TAB ROLES (movelist/index.js setTabRoles)
 		moveListToggle: attrNode({}, { childNodes: [{ nodeType: 3, textContent: "Moves" }] }),
 		chatPane: attrNode({ role: "tabpanel", "aria-labelledby": "chatTab" }),
 		chatTab: attrNode({}, { hidden: true, childNodes: [{ nodeType: 3, textContent: "Chat" }] }),
@@ -91,7 +91,7 @@ test("a shown analysis or puzzle panel makes two columns: the moves get their ti
 		const { els } = columnsPage();
 		classes.add("boardLeft");
 		dockModule.syncDock();
-		assert.equal(els.moveListRows.getAttribute("role"), "tabpanel", "no second column: the tabs stay");
+		assert.equal(els.moveListRows.getAttribute("role"), null, "no second column: the rows stay as they are");
 		els[panel].hidden = false;
 		dockModule.syncDock();
 		assert.equal(els.moveListRows.getAttribute("data-title"), "Moves");
@@ -100,7 +100,7 @@ test("a shown analysis or puzzle panel makes two columns: the moves get their ti
 		assert.equal(els.moveListRows.getAttribute("aria-labelledby"), null);
 		els[panel].hidden = true;
 		dockModule.syncDock();
-		assert.deepEqual(els.moveListRows.attrs, { role: "tabpanel", "aria-labelledby": "moveListToggle" });
+		assert.deepEqual(els.moveListRows.attrs, { "aria-labelledby": "moveListToggle" });
 	}
 });
 
@@ -110,7 +110,8 @@ test("a shown analysis panel under 500px (no #moveList.twoColumns) keeps one col
 	els.analysisPanel.hidden = false;
 	classes.add("boardLeft");
 	dockModule.syncDock();
-	assert.equal(els.moveListRows.getAttribute("role"), "tabpanel");
+	assert.equal(els.moveListRows.getAttribute("data-title"), null);
+	assert.equal(els.moveListRows.getAttribute("role"), null);
 });
 
 /** renderBoard's opening lines up to the usable area, run with stand-ins */

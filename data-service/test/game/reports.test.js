@@ -142,6 +142,22 @@ test("GET /reports lists the newest first for an admin and answers 403 for anyon
 	assert.equal((await call("GET", "/reports", { guest: "guest1" })).http, 403);
 });
 
+test("GET /reports reads every page of the Scan and lists the newest 100 across them", async (t) => {
+	const { saveReport } = require("../../db/db.reports.js");
+	let clock = 1_000_000;
+	t.mock.method(Date, "now", () => clock);
+	for (let i = 0; i < 230; i++) {
+		clock += 1000; // SAVED OLDEST FIRST: THE NEWEST SIT IN THE SCAN'S LAST PAGES
+		await saveReport({ report_id: `r${i}`, game_id: "game1", reporter: "Alice", reported: "Bobby", reported_color: "b", reason: "spam", note: "", message_at: null, messages: [] });
+	}
+	service.scanPageSize(40);
+	const scan = t.mock.method(DynamoDB.prototype, "scan"); // A SPY: THE FAKE'S scan RUNS
+	const listed = await call("GET", "/reports", { as: carol });
+	assert.equal(scan.mock.callCount(), 6, "230 reports in pages of 40");
+	assert.equal(listed.status, 200, listed.message);
+	assert.deepEqual(listed.reports.map((item) => item.report_id), Array.from({ length: 100 }, (_, i) => `r${229 - i}`));
+});
+
 test("a listed report has names and no ids", async () => {
 	await friendGame(); seed();
 	await report(alice, { at: 12, reason: "abuse", note: "rude" });

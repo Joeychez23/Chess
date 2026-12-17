@@ -154,6 +154,31 @@ test("a blocked player without a username is unblocked by its ref and named Play
 	assert.equal(blockedNote.innerText, "Player is unblocked.");
 });
 
+test("after an Unblock focus goes to the next row's Unblock, the last row's when it was the last, or the note when none are left", async () => {
+	for (const [rows, picked, want] of [[3, 0, 1], [3, 2, 1], [1, 0, "note"]]) { // want: THE NAME OF THE ROW WHOSE BUTTON GETS FOCUS
+		const list = Array.from({ length: rows }, (_, i) => ({ button: el({ name: i }), remove() { list.splice(list.indexOf(this), 1); } }));
+		const blockedList = el({ children: list });
+		const blockedNote = el();
+		const scope = pageScope({ friendAction: async () => ({ status: 200 }), loadBlocked: async () => {}, blockedList, noBlocked: el(), blockedNote, BLOCKED_COUNT: rows, showState: () => {} });
+		scope.document = { activeElement: null }; // THE REMOVED BUTTON TOOK FOCUS WITH IT
+		const row = list[picked];
+		await run("handleUnblock", scope, { player: { username: "a" }, button: el({ closest: () => row }) });
+		const focused = [...list.map((item) => item.button), blockedNote].filter((item) => item.focused);
+		assert.deepEqual(focused, [want === "note" ? blockedNote : list.find((item) => item.button.name === want).button], `${rows} rows, Unblock ${picked}`);
+	}
+});
+
+test("a refused Unblock gives focus back to its button, unless the player moved on", async () => {
+	for (const [active, want] of [[null, true], [{ id: "elsewhere" }, undefined]]) {
+		const button = el({ closest: () => ({ remove() {} }) });
+		const scope = pageScope({ friendAction: async () => ({ status: 500 }), blockedList: el(), noBlocked: el(), blockedNote: el(), BLOCKED_COUNT: 1, showState: () => {} });
+		scope.document = { activeElement: active };
+		await run("handleUnblock", scope, { player: { username: "a" }, button });
+		assert.equal(button.focused, want);
+		assert.equal(button.disabled, false);
+	}
+});
+
 /** startSaving() through the real autosave.js, the page's other functions on stubs, on a mocked setTimeout so the waits don't ride on the machine's load */
 async function realSaving(t, over = {}) {
 	t.mock.timers.enable({ apis: ["setTimeout"] });

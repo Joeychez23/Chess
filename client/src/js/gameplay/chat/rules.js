@@ -14,6 +14,8 @@
 const { CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, QUICK_MESSAGES } = require("../../../../../server/utils/games.js");
 // ms BETWEEN ONE PLAYER'S MESSAGES, MESSAGES IN A WINDOW & HOW LONG THE SAME TEXT WAITS: THE SERVER'S FLOOD LIMITS (NO REQUIRES IN IT)
 const { GAP_MS: SEND_GAP, WINDOW: SEND_WINDOW, REPEAT_MS } = require("../../../../../server/utils/chatLimits.js");
+// THE SERVER'S FIRST CLEANING STEP (NO REQUIRES IN IT): A REPEAT & A MESSAGE'S LENGTH ARE CHECKED ON THE TEXT THE SERVER CHECKS
+const { tidyChat } = require("../../../../../server/utils/chatTidy.js");
 const CHAT_KEY_TIME = 25 * 24 * 60 * 60 * 1000; // A GAME'S localStorage KEYS GO AFTER THIS LONG (ms): THE GAME ITSELF EXPIRES 25 DAYS AFTER ITS LAST MOVE (data-service GAME_TTL)
 const GROUP_GAP = 5 * 60 * 1000; // A PAUSE THIS LONG BETWEEN ONE PLAYER'S MESSAGES STARTS A NEW GROUP: THE NAME & TIME SHOW AGAIN (ms)
 const CHAT_KEYS = ["chat-seen:", "chat-muted:"]; // THE KEYS' PREFIXES (+ GAME ID), chat/index.js
@@ -49,7 +51,7 @@ function unread(messages, myColor, muted, seenAt) {
  * @description How long until the server's flood limits (server/utils/chatLimits.js) would take a message, so Send waits instead of being
  * refused. Counts this page's sends only: the server still refuses one from another tab
  * @param  {[array]} sent [this page's sent messages { at, text }, oldest first]
- * @param  {[string]} text [the message, "" for any]
+ * @param  {[string]} text [the message, "" for any. Compared tidied (server/utils/chatTidy.js): "gg " repeats "gg"]
  * @param  {[number]} now [epoch ms]
  * @return {[object]} { wait: ms, 0 = now, message: the server's own words, "" for the second between messages (Send just waits it out) }
  */
@@ -58,8 +60,18 @@ function sendWait(sent, text, now) {
 	if (last && now - last.at < SEND_GAP) { return { wait: SEND_GAP - (now - last.at), message: "" }; }
 	const recent = sent.filter((message) => now - message.at < SEND_WINDOW.ms);
 	if (recent.length >= SEND_WINDOW.count) { return { wait: SEND_WINDOW.ms - (now - recent[recent.length - SEND_WINDOW.count].at), message: "Slow down" }; }
-	if (text && last && last.text === text && now - last.at < REPEAT_MS) { return { wait: REPEAT_MS - (now - last.at), message: "You already said that" }; }
+	if (text && last && tidyChat(last.text) === tidyChat(text) && now - last.at < REPEAT_MS) { return { wait: REPEAT_MS - (now - last.at), message: "You already said that" }; }
 	return { wait: 0, message: "" };
+}
+
+/**
+ * @description Is a message over the server's length? Counted in characters (code points) after tidying, as the server counts it, not in
+ * UTF-16 units as an input's maxlength would (an emoji is two). Links that grow into [link] are left to the server
+ * @param  {[string]} text [the message as typed]
+ * @return {[boolean]}
+ */
+function tooLong(text) {
+	return [...tidyChat(text)].length > CHAT_MAX_LENGTH;
 }
 
 /**
@@ -174,11 +186,12 @@ function chatStarts(response, watching, replay) {
  * @description Is the chat on screen (its messages count as seen)? The open sheet always is, even with the panel on the 3D monitor.
  * Otherwise its pane in a panel that's shown & not on the monitor: the selected tab's, or beside the moves whichever tab was last
  * selected when the panel has two columns (#moveList.twoColumns) & the chat has its tab
- * @param  {[object]} state [{ sheet, paneShown, panelShown, onMonitor, twoColumns?, chatTab? } (twoColumns & chatTab absent: false)]
+ * A hidden browser tab (document.hidden) shows nothing: messages that come then stay unread
+ * @param  {[object]} state [{ hidden?, sheet, paneShown, panelShown, onMonitor, twoColumns?, chatTab? } (hidden, twoColumns & chatTab absent: false)]
  * @return {[boolean]}
  */
-function chatOnScreen({ sheet, paneShown, panelShown, onMonitor, twoColumns, chatTab }) {
-	return Boolean(sheet || ((paneShown || (twoColumns && chatTab)) && panelShown && !onMonitor));
+function chatOnScreen({ hidden, sheet, paneShown, panelShown, onMonitor, twoColumns, chatTab }) {
+	return !hidden && Boolean(sheet || ((paneShown || (twoColumns && chatTab)) && panelShown && !onMonitor));
 }
 
 /* ---------------------------------------------------------------- */
@@ -235,4 +248,4 @@ function reportNote(response, blocked, name, { t, tm }) {
 	return reported ? tm(response.message) : t("Report sent");
 }
 
-module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, parseSent, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom, reportNote };
+module.exports = { QUICK_MESSAGES, CHAT_MAX_LENGTH, CHAT_MAX_MESSAGES, CHAT_KEY_TIME, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, shown, unread, sendWait, tooLong, parseSent, groupMessages, addMessage, messageText, canSend, refetchOnMessage, formDisabled, chatStarts, chatOnScreen, staleChatKeys, sheetBottom, reportNote };

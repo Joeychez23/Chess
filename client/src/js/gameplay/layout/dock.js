@@ -21,11 +21,10 @@ const SHEET_DOCK = [["#panelPeekClocks", ["clockTop", "clockBottom"]]]; // THE S
 
 const STEPS_SLOT = "#panelSteps"; // THE STEP BAR OF /analysis & A REPLAY, IN THE SIDE PANEL LAYOUT ONLY (body.stepsInPanel)
 
-const COLUMNS = [["moveListRows", "moveListToggle"], ["chatPane", "chatTab"]]; // EACH LIST & THE TAB THAT NAMES IT
+const COLUMNS = [["moveListRows", "moveListToggle"], ["chatPane", "chatTab"]]; // EACH LIST & THE TAB THAT NAMES IT (ITS aria-labelledby IN play.html)
 
 let docked = []; // { el, slot, parent, next } OF EACH DOCKED ELEMENT, IN THE ORDER IT WAS DOCKED
 let added = []; // setDock'S PAIRS, [slot, element]
-const tabRoles = new Map(); // EACH LIST'S role & aria-labelledby BEFORE TWO COLUMNS, PUT BACK AFTER
 let pageMaps = {}; // syncDock'S MAP FOR EACH LAYOUT, MADE ON ITS FIRST DOCK
 let dockedFor = null; // THE LAYOUT THE DOCKED ELEMENTS WERE PLACED FOR: "left" OR "sheet"
 
@@ -95,7 +94,8 @@ function setDock(slotSelector, element) {
 
 /**
  * @description Two columns (css/boardLeft.css: #moveList.twoColumns with the chat tab, the bot's bio, or the analysis or puzzle panel, shown & not in the menu) have no
- * tabs, so each list is a titled group: its tab's own words (not the chat's unread count), which follow the language. Its tab role comes back after
+ * tabs, so each list is a titled group: its tab's own words (not the chat's unread count), which follow the language. After, a list that has its
+ * title (data-title, movelist/index.js setTabRoles reads it too) is its tab's again: labelled by it, & a tabpanel only under a tab
  */
 function syncColumns() {
 	const list = document.getElementById("moveList");
@@ -109,18 +109,15 @@ function syncColumns() {
 		if (!pane || !tab) { continue; }
 		if (two) {
 			const title = [...tab.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join("").trim();
-			if (!tabRoles.has(pane)) { tabRoles.set(pane, { role: pane.getAttribute("role"), "aria-labelledby": pane.getAttribute("aria-labelledby") }); }
 			for (const [name, value] of [["data-title", title], ["role", "group"], ["aria-label", title]]) {
 				if (pane.getAttribute(name) !== value) { pane.setAttribute(name, value); } // EVERY FRAME: ONLY WHAT CHANGED
 			}
 			pane.removeAttribute("aria-labelledby");
-		} else if (tabRoles.has(pane)) {
+		} else if (pane.getAttribute("data-title") !== null) {
 			pane.removeAttribute("data-title");
 			pane.removeAttribute("aria-label");
-			for (const [name, value] of Object.entries(tabRoles.get(pane))) {
-				if (value === null) { pane.removeAttribute(name); } else { pane.setAttribute(name, value); }
-			}
-			tabRoles.delete(pane);
+			pane.setAttribute("aria-labelledby", tabId);
+			if (tab.getAttribute("role") === "tab") { pane.setAttribute("role", "tabpanel"); } else { pane.removeAttribute("role"); }
 		}
 	}
 }
