@@ -1,7 +1,8 @@
 /*
  *  chatWords.js  --  chess server
  *	Chat Word List
- *  The words chat masks (utils/chatFilter.js), in lowercase, matched as whole words after folding 0 1 3 4 5 7 @ $.
+ *  The words chat masks (utils/chatFilter.js), in lowercase, matched as whole words after folding 0 1 3 4 5 7 @ $, accents & look-alike
+ *  letters, with spelled-out letters joined (d a r n) & repeated letters allowed (daaarn).
  *  A starter list: Joe reviews it before it is committed (the repo is public).
  *
  */
