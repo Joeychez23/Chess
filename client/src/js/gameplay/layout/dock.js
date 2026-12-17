@@ -25,7 +25,7 @@ const COLUMNS = [["moveListRows", "moveListToggle"], ["chatPane", "chatTab"]]; /
 
 let docked = []; // { el, slot, parent, next } OF EACH DOCKED ELEMENT, IN THE ORDER IT WAS DOCKED
 let added = []; // setDock'S PAIRS, [slot, element]
-const tabRoles = new Map(); // EACH LIST'S role & aria-labelledby BEFORE TWO COLUMNS, PUT BACK AFTER
+const labelledBy = new Map(); // EACH LIST'S aria-labelledby BEFORE TWO COLUMNS, PUT BACK AFTER. ITS role COMES BACK FROM ITS TAB'S: A tabpanel ONLY UNDER A tab
 let pageMaps = {}; // syncDock'S MAP FOR EACH LAYOUT, MADE ON ITS FIRST DOCK
 let dockedFor = null; // THE LAYOUT THE DOCKED ELEMENTS WERE PLACED FOR: "left" OR "sheet"
 
@@ -109,18 +109,18 @@ function syncColumns() {
 		if (!pane || !tab) { continue; }
 		if (two) {
 			const title = [...tab.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join("").trim();
-			if (!tabRoles.has(pane)) { tabRoles.set(pane, { role: pane.getAttribute("role"), "aria-labelledby": pane.getAttribute("aria-labelledby") }); }
+			if (!labelledBy.has(pane)) { labelledBy.set(pane, pane.getAttribute("aria-labelledby")); }
 			for (const [name, value] of [["data-title", title], ["role", "group"], ["aria-label", title]]) {
 				if (pane.getAttribute(name) !== value) { pane.setAttribute(name, value); } // EVERY FRAME: ONLY WHAT CHANGED
 			}
 			pane.removeAttribute("aria-labelledby");
-		} else if (tabRoles.has(pane)) {
+		} else if (labelledBy.has(pane)) {
 			pane.removeAttribute("data-title");
 			pane.removeAttribute("aria-label");
-			for (const [name, value] of Object.entries(tabRoles.get(pane))) {
+			for (const [name, value] of [["role", tab.getAttribute("role") === "tab" ? "tabpanel" : null], ["aria-labelledby", labelledBy.get(pane)]]) {
 				if (value === null) { pane.removeAttribute(name); } else { pane.setAttribute(name, value); }
 			}
-			tabRoles.delete(pane);
+			labelledBy.delete(pane);
 		}
 	}
 }

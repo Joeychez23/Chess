@@ -25,6 +25,7 @@ const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
+const tablist = document.getElementById("moveListTablist"); // THE MOVES & CHAT TABS' ROW
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
 const botDisplay = document.getElementById("botDisplay"); // AI GAMES: THE BOT'S ROW, SHOWN ONCE GET /levels ANSWERS (bots/say.js)
@@ -229,6 +230,13 @@ function handleMoveListToggle(e) {
  * @description Escape closes the open panel & gives focus to the toggle, stopped so an open menu stays as it is, unless the panel is in the menu. Up, Down, Home & End move between the rows
  */
 function handlePanelKey(e) {
+	if ((e.key == "ArrowLeft" || e.key == "ArrowRight") && !chatTab.hidden && (e.target == toggleBtn || e.target == chatTab)) { // THE TABS: EITHER KEY GOES TO THE OTHER (TWO TABS)
+		e.preventDefault();
+		e.stopPropagation(); // THE PAGE'S OWN LEFT & RIGHT (pages/utils/nav.js, THE REPLAY'S STEPS) WOULD MOVE TOO
+		const chat = e.target == toggleBtn;
+		selectTab(chat);
+		return (chat ? chatTab : toggleBtn).focus();
+	}
 	if (rowList.hidden || typedIn(e.target)) { return; } // THE CHAT BOX'S LETTERS, ARROWS & ESCAPE ARE ITS OWN
 	if (e.target.closest?.("#replayBar")) { return; } // THE STEP BAR DOCKED IN THE PANEL (/analysis & A REPLAY, layout/dock.js #panelSteps): ITS KEYS ARE THE REPLAY'S (replay/index.js)
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return; } // THE CLOSED SHEET'S ROWS ARE HIDDEN: THE KEYS ARE THE PAGE'S, ESCAPE THE MENU'S
@@ -263,14 +271,40 @@ export function addMoveListListeners() {
  */
 function selectTab(chat) {
 	chatPane.hidden = !chat;
-	toggleBtn.setAttribute("aria-selected", chat ? "false" : "true");
-	chatTab.setAttribute("aria-selected", chat ? "true" : "false");
+	markTabs(chat);
 	if (chat) {
 		rowList.hidden = true;
 		chatOpened?.();
 	} else {
 		setCollapsed(savedCollapsed());
 	}
+}
+
+/**
+ * @description Which tab is selected: only it is in the Tab order, the arrow keys reach the other (handlePanelKey)
+ * @param  {[boolean]} chat [true: the Chat tab]
+ */
+function markTabs(chat) {
+	toggleBtn.setAttribute("aria-selected", String(!chat));
+	chatTab.setAttribute("aria-selected", String(chat));
+	toggleBtn.tabIndex = chat ? -1 : 0;
+	chatTab.tabIndex = chat ? 0 : -1;
+}
+
+/**
+ * @description The Moves & Chat titles are tabs only while the chat has its tab. Without it (an AI game, analysis, a replay) the toggle is a plain button that collapses the moves
+ * @param  {[boolean]} on
+ */
+function setTabRoles(on) {
+	for (const [el, role] of [[tablist, "tablist"], [toggleBtn, "tab"]]) {
+		if (on) { el.setAttribute("role", role); } else { el.removeAttribute("role"); }
+	}
+	if (!rowList.hasAttribute("data-title")) { // IN TWO COLUMNS layout/dock.js MAKES THE ROWS A GROUP, & GIVES THEIR ROLE BACK FROM THE TOGGLE'S AFTER
+		if (on) { rowList.setAttribute("role", "tabpanel"); } else { rowList.removeAttribute("role"); }
+	}
+	if (on) { return markTabs(!chatPane.hidden); }
+	toggleBtn.removeAttribute("aria-selected");
+	toggleBtn.removeAttribute("tabindex");
 }
 
 /**
@@ -289,6 +323,7 @@ export function showChatTab(onOpen) {
 	if (!chatOpened) { chatTab.addEventListener("click", handleChatTab); }
 	chatOpened = onOpen;
 	chatTab.hidden = false;
+	setTabRoles(true);
 	game.refresh = true; // TWO COLUMNS (css/boardLeft.css): THE NEXT FRAME TITLES THE CHAT'S COLUMN (layout/dock.js syncDock)
 }
 
@@ -300,6 +335,7 @@ export function hideChatTab() {
 	chatTab.hidden = true;
 	game.refresh = true; // TWO COLUMNS: THE NEXT FRAME GIVES THE MOVES THEIR TAB BACK
 	if (!chatPane.hidden) { selectTab(false); }
+	setTabRoles(false);
 }
 
 /**
@@ -308,7 +344,7 @@ export function hideChatTab() {
  */
 export function chatOnScreen() {
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return false; } // IN THE CLOSED PEEK SHEET: HIDDEN, SO UNREAD
-	return chatShowing({ sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor"), twoColumns: panel.classList.contains("twoColumns"), chatTab: !chatTab.hidden }); // TWO COLUMNS (BOARD ON THE LEFT): THE CHAT IS ON SCREEN WHICHEVER TAB WAS LAST PICKED, WHEN THE GAME HAS ONE
+	return chatShowing({ hidden: document.hidden, sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor"), twoColumns: panel.classList.contains("twoColumns"), chatTab: !chatTab.hidden }); // TWO COLUMNS (BOARD ON THE LEFT): THE CHAT IS ON SCREEN WHICHEVER TAB WAS LAST PICKED, WHEN THE GAME HAS ONE
 }
 
 /**

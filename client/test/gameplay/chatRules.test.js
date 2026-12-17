@@ -203,11 +203,72 @@ const el = () => ({ hidden: false, attrs: {}, setAttribute(name, value) { this.a
 test("going back to the Moves tab keeps the saved collapse", () => {
 	const collapsed = [];
 	const selectTab = load("gameplay/movelist/index.js", "selectTab", {
-		chatPane: el(), toggleBtn: el(), chatTab: el(), rowList: el(), chatOpened: null,
+		chatPane: el(), toggleBtn: el(), chatTab: el(), rowList: el(), chatOpened: null, markTabs: () => {},
 		setCollapsed: (value) => collapsed.push(value), savedCollapsed: () => true,
 	});
 	selectTab(false);
 	assert.deepEqual(collapsed, [true]);
+});
+
+/** movelist/index.js's tab functions together, on stub elements */
+function tabRig({ chatShown = false, twoColumns = false } = {}) {
+	const node = () => ({ ...el(), tabIndex: 0, removeAttribute(name) { delete this.attrs[name]; if (name === "tabindex") { this.tabIndex = 0; } }, getAttribute(name) { return this.attrs[name] ?? null; }, contains: () => false, focus() { focused.push(this); } });
+	const focused = [];
+	const els = { tablist: node(), toggleBtn: node(), chatTab: node(), rowList: node(), chatPane: node() };
+	els.chatTab.hidden = !chatShown;
+	els.chatPane.hidden = true;
+	if (twoColumns) { els.rowList.attrs["data-title"] = "Moves"; els.rowList.attrs.role = "group"; }
+	const scope = { ...els, document: { activeElement: null }, chatOpened: null, setCollapsed() {}, savedCollapsed: () => false, typedIn: () => false, peekSheet: () => ({ isActive: () => false }), inMenu: false, MOVE_KEYS: [], arrowKey: (e) => e.key, itemForKey: () => null, saveCollapsed() {} };
+	const src = source("gameplay/movelist/index.js");
+	const fns = new Function(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handlePanelKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handlePanelKey };`)(...Object.values(scope));
+	return { els, focused, ...fns };
+}
+
+test("the Moves toggle is a tab only while the chat has its tab: roles, the selected tab & the Tab order", () => {
+	const { els, setTabRoles } = tabRig({ chatShown: true });
+	setTabRoles(true);
+	assert.deepEqual([els.tablist.attrs.role, els.toggleBtn.attrs.role, els.rowList.attrs.role], ["tablist", "tab", "tabpanel"]);
+	assert.deepEqual([els.toggleBtn.attrs["aria-selected"], els.chatTab.attrs["aria-selected"]], ["true", "false"]);
+	assert.deepEqual([els.toggleBtn.tabIndex, els.chatTab.tabIndex], [0, -1], "only the selected tab is a Tab stop");
+	setTabRoles(false);
+	assert.deepEqual([els.tablist.attrs.role, els.toggleBtn.attrs.role, els.rowList.attrs.role, els.toggleBtn.attrs["aria-selected"]], [undefined, undefined, undefined, undefined]);
+	assert.equal(els.toggleBtn.tabIndex, 0);
+});
+
+test("in two columns the tab roles leave the rows' group role alone (layout/dock.js gives it back)", () => {
+	const { els, setTabRoles } = tabRig({ chatShown: true, twoColumns: true });
+	setTabRoles(true);
+	assert.equal(els.rowList.attrs.role, "group");
+	setTabRoles(false);
+	assert.equal(els.rowList.attrs.role, "group");
+});
+
+test("Left & Right on a tab select & focus the other tab, and stop there", () => {
+	const { els, focused, setTabRoles, handlePanelKey } = tabRig({ chatShown: true });
+	setTabRoles(true);
+	for (const [key, target, want] of [["ArrowRight", "toggleBtn", "chatTab"], ["ArrowLeft", "chatTab", "toggleBtn"], ["ArrowLeft", "toggleBtn", "chatTab"]]) {
+		const e = { key, target: els[target], stopped: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+		handlePanelKey(e);
+		assert.equal(focused.at(-1), els[want], `${key} on ${target}`);
+		assert.equal(els[want].attrs["aria-selected"], "true");
+		assert.equal(els.chatPane.hidden, want !== "chatTab");
+		assert.ok(e.stopped && e.prevented);
+	}
+});
+
+test("without the chat tab Left & Right on the toggle are the page's", () => {
+	const { els, focused, handlePanelKey } = tabRig();
+	const e = { key: "ArrowRight", target: els.toggleBtn, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
+	handlePanelKey(e);
+	assert.equal(e.stopped, false);
+	assert.deepEqual(focused, []);
+});
+
+test("the play page's Moves toggle and rows have no tab roles until the chat starts", () => {
+	const html = readSrc("js/pages/play/play.html");
+	assert.doesNotMatch(html.match(/<div id="moveListTablist"[^>]*>/)[0], /role=/);
+	assert.doesNotMatch(html.match(/<button id="moveListToggle"[^>]*>/)[0], /role=|aria-selected/);
+	assert.doesNotMatch(html.match(/<ol id="moveListRows"[^>]*>/)[0], /role=/);
 });
 
 test("closing the sheet asks for a frame, so the panel is placed for the page as it is now", () => {

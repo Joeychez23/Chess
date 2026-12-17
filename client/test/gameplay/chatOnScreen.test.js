@@ -36,6 +36,18 @@ test("outside two columns the chat is on screen only on its own tab", () => {
 	assert.equal(chatOnScreen({ ...shownPanel, paneShown: true, twoColumns: false, chatTab: true }), true); // THE CHAT TAB
 });
 
+test("a hidden browser tab shows no chat, even the open sheet: its messages stay unread", () => {
+	assert.equal(chatOnScreen({ ...shownPanel, hidden: true, paneShown: true }), false);
+	assert.equal(chatOnScreen({ ...shownPanel, hidden: true, sheet: true, paneShown: false }), false);
+	assert.equal(chatOnScreen({ ...shownPanel, hidden: true, paneShown: false, twoColumns: true, chatTab: true }), false);
+	assert.equal(chatOnScreen({ ...shownPanel, hidden: false, paneShown: true }), true);
+});
+
+test("coming back to the browser tab marks the chat seen when it is on screen", () => {
+	const source = readSrc("js/gameplay/chat/index.js");
+	assert.match(source, /document\.addEventListener\("visibilitychange", function \(\) \{ if \(chatOnScreen\(\)\) \{ markSeen\(\); \} \}\)/);
+});
+
 test("without the two columns state the chat is on screen as before", () => {
 	assert.equal(chatOnScreen({ ...shownPanel, paneShown: false }), false);
 	assert.equal(chatOnScreen({ ...shownPanel, paneShown: true }), true);
@@ -84,6 +96,7 @@ describe("chat inside the peek sheet", () => {
 		const scope = {
 			peekSheet: () => sheetState,
 			chatShowing: () => true, // THE PANEL SHOWN WITH ITS CHAT PANE
+			document: { hidden: false },
 			sheet: false, chatPane: { hidden: false }, panel: { hidden: false, hasAttribute: () => false, classList: { contains: () => false } }, chatTab: { hidden: true },
 		};
 		return new Function(...Object.keys(scope), `${body} return chatOnScreen;`)(...Object.values(scope));

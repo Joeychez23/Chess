@@ -186,11 +186,12 @@ function chatStarts(response, watching, replay) {
  * @description Is the chat on screen (its messages count as seen)? The open sheet always is, even with the panel on the 3D monitor.
  * Otherwise its pane in a panel that's shown & not on the monitor: the selected tab's, or beside the moves whichever tab was last
  * selected when the panel has two columns (#moveList.twoColumns) & the chat has its tab
- * @param  {[object]} state [{ sheet, paneShown, panelShown, onMonitor, twoColumns?, chatTab? } (twoColumns & chatTab absent: false)]
+ * A hidden browser tab (document.hidden) shows nothing: messages that come then stay unread
+ * @param  {[object]} state [{ hidden?, sheet, paneShown, panelShown, onMonitor, twoColumns?, chatTab? } (hidden, twoColumns & chatTab absent: false)]
  * @return {[boolean]}
  */
-function chatOnScreen({ sheet, paneShown, panelShown, onMonitor, twoColumns, chatTab }) {
-	return Boolean(sheet || ((paneShown || (twoColumns && chatTab)) && panelShown && !onMonitor));
+function chatOnScreen({ hidden, sheet, paneShown, panelShown, onMonitor, twoColumns, chatTab }) {
+	return !hidden && Boolean(sheet || ((paneShown || (twoColumns && chatTab)) && panelShown && !onMonitor));
 }
 
 /* ---------------------------------------------------------------- */

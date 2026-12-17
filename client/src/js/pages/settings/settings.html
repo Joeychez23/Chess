@@ -108,9 +108,9 @@
 						</div>
 						<p class="saveNote" id="friendColorNote" role="status"></p>
 					</fieldset>
-					<fieldset class="field" id="chatField">
+					<fieldset class="field" id="chatField" aria-describedby="chatFieldNote">
 						<legend class="label">Chat in friend games</legend>
-						<p class="note">Quick messages: Good luck, Good game and a few more.</p>
+						<p class="note" id="chatFieldNote">Quick messages: Good luck, Good game and a few more.</p>
 						<div class="seg">
 							<label><input type="radio" name="chat" value="on" checked><span>On</span></label>
 							<label><input type="radio" name="chat" value="quick"><span>Quick messages</span></label>
@@ -178,7 +178,7 @@
 							<p class="note">They can't chat with you, send you a request, invite you or open your challenge links. Block someone from their profile.</p>
 							<p class="note" id="noBlocked">Loading...</p>
 							<ul id="blockedList" class="blockedList" aria-label="Blocked players"></ul>
-							<p class="saveNote" id="blockedNote" role="status"></p>
+							<p class="saveNote" id="blockedNote" role="status" tabindex="-1"></p> <!-- tabindex: FOCUS COMES HERE WHEN THE LAST UNBLOCK GOES WITH ITS ROW (pages/settings/index.js handleUnblock) -->
 						</div>
 					</div>
 					<div class="linkRow">

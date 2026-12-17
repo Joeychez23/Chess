@@ -223,13 +223,13 @@
 		</section>
 		<a id="replayAnalyze" hidden><span id="replayAnalyzeTitle">Try other moves from here</span> <span id="replayAnalyzeNote">Opens this position on the Analysis board</span></a> <!-- /replay ONLY: THIS POSITION ON THE ANALYSIS BOARD, /analysis/:gameId?ply= (gameplay/replay/index.js). A LINK ROW UNDER THE REVIEW, NOT A KEY IN THE STEP BAR: IT LEAVES THE PAGE -->
 		<div id="moveListTabs">
-			<div id="moveListTablist" role="tablist" aria-label="Moves and chat">
-				<button id="moveListToggle" type="button" role="tab" aria-selected="true" aria-controls="moveListRows" aria-expanded="true">Moves</button> <!-- THE MOVES TAB, IT KEEPS THE COLLAPSE -->
+			<div id="moveListTablist" aria-label="Moves and chat"> <!-- A tablist, THE TOGGLE A tab & THE ROWS A tabpanel ONLY WHILE THE CHAT HAS ITS TAB (gameplay/movelist/index.js setTabRoles) -->
+				<button id="moveListToggle" type="button" aria-controls="moveListRows" aria-expanded="true">Moves</button> <!-- THE MOVES TAB, IT KEEPS THE COLLAPSE -->
 				<button id="chatTab" type="button" role="tab" aria-selected="false" aria-controls="chatPane" hidden data-chess-only>Chat<span id="chatUnread"></span></button>
 			</div>
 			<button id="chatClose" type="button" hidden>Close</button> <!-- THE SHEET ONLY, NOT A TAB -->
 		</div>
-		<ol id="moveListRows" role="tabpanel" aria-labelledby="moveListToggle"></ol>
+		<ol id="moveListRows" aria-labelledby="moveListToggle"></ol>
 		<div id="panelSteps" data-slot="steps"></div> <!-- /analysis & /replay (body.stepsInPanel) IN THE BOARD-ON-THE-LEFT LAYOUT: #replayBar DOCKS HERE, UNDER THE MOVES (gameplay/layout/dock.js). EMPTY EVERYWHERE ELSE -->
 		<button id="chatStrip" type="button" hidden><span id="chatStripCount" class="srOnly"></span><span id="chatStripName"></span><span id="chatStripText"></span></button> <!-- ON THE MOVES TAB: THE OPPONENT'S NEWEST UNREAD MESSAGE, OPENS THE CHAT (gameplay/chat/index.js) -->
 		<div id="chatPane" role="tabpanel" aria-labelledby="chatTab" hidden>
