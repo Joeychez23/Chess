@@ -15,7 +15,7 @@ describe("kit", () => {
 	const { textCells, textWidth, HEIGHT } = require("../../src/js/gameplay/three/pixelFont.js");
 
 	const { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, btn, meter, lamp, drawPointer, sentence, chrome } = kit;
-	const { TAB_NAMES } = require("../../src/js/gameplay/three/monitor/windows.js");
+	const { TABBED, TITLES } = require("../../src/js/gameplay/three/monitor/windows.js");
 	const { win, closeBox } = require("../../src/js/gameplay/three/monitor/boot.js");
 
 	const T = testTheme();
@@ -31,12 +31,27 @@ describe("kit", () => {
 	// THE TITLE'S TEXT CELLS: 1 x 1 FILLS IN THE TITLE BAR LEFT OF THE CLOSE BOX, INSIDE THE BORDER
 	const titleCells = (ctx, p) => ctx.calls.filter((c) => c.w === 1 && c.h === 1 && inside(c, { x: p.title.x + 1, y: p.title.y + 1, w: p.close.x - p.title.x - 1, h: p.title.h - 2 }));
 
+	describe("wrapText", () => {
+		test("breaks between words so every line fits the width", () => {
+			const lines = kit.wrapText("Find the best move for White. One wrong move turns this box red.", 100);
+			assert.ok(lines.length > 1);
+			for (const line of lines) { assert.ok(textWidth(line) <= 100, line); }
+			assert.equal(lines.join(" "), "Find the best move for White. One wrong move turns this box red.");
+		});
+		test("empty or missing text gives no lines, and a word wider than the width is cut to fit", () => {
+			assert.deepEqual(kit.wrapText("", 100), []);
+			assert.deepEqual(kit.wrapText(null, 100), []);
+			const [line] = kit.wrapText("W".repeat(60), 50);
+			assert.ok(textWidth(line) <= 50);
+		});
+	});
+
 	describe("drawing kit", () => {
 		test("the grid, the line pitch and the layout match the brief", () => {
 			assert.deepEqual([W, H, LINE], [426, 240, 9]);
 			assert.deepEqual(BAR, { x: 16, y: 4, w: 394, h: 11 });
 			assert.deepEqual(FOOT, { x: 16, y: 219, tabW: 55, pitch: 56, h: 12, brand: { x: 350, y: 219, w: 60, h: 12 } });
-			assert.deepEqual(TAB_NAMES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS" });
+			assert.deepEqual(TABBED.map((id) => TITLES[id]), ["SESSION", "LOG", "MAIL", "SYSTEMS"]);
 		});
 
 		test("px rounds to whole pixels and sets the colour", () => {
@@ -93,7 +108,7 @@ describe("kit", () => {
 		});
 
 		test("footer fills the lit tab with the bar colour and draws MERIDIAN over the brand block", () => {
-			const tabs = ["session", "log", "mail", "systems"].map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TAB_NAMES[id], lit: id === "log" }));
+			const tabs = ["session", "log", "mail", "systems"].map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TITLES[id], lit: id === "log" }));
 			const ctx = fakeCtx();
 			footer(ctx, T, tabs);
 			const second = tabs[1], first = tabs[0];
@@ -258,7 +273,7 @@ describe("kit", () => {
 		});
 
 		test("footer lights every tab that carries lit", () => {
-			const tabs = ["session", "log", "mail"].map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TAB_NAMES[id], lit: id !== "log" }));
+			const tabs = ["session", "log", "mail"].map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TITLES[id], lit: id !== "log" }));
 			const ctx = fakeCtx();
 			footer(ctx, T, tabs);
 			assert.ok(ctx.calls.some((c) => c.color === T.bar && same(c, tabs[0])));

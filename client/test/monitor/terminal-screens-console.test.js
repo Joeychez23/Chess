@@ -7,7 +7,7 @@
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { testTheme, fakeCtx } = require("../helpers/monitorCanvas.js");
+const { testTheme, fakeCtx, overlaps } = require("../helpers/monitorCanvas.js");
 
 // /
 describe("screens-session", () => {
@@ -315,7 +315,6 @@ describe("screens-mail", () => {
 		return { h, calls };
 	}
 	const ids = (v) => buttons(v).map((b) => b.id);
-	const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 	describe("mail screen", () => {
 		test("with no mail it says No mail. and offers no accept", () => {
@@ -420,7 +419,7 @@ describe("screens-mail", () => {
 			assert.deepEqual(b.map((x) => x.id), ["msg:5", "msg:4", "msg:3", "msg:2", "msg:1", "msg:0", "req:hint", "req:takeback", "req:draw", "accept", "decline"]);
 			const { w, h } = size(v);
 			for (const x of b) { assert.ok(x.x >= 0 && x.y >= 0 && x.x + x.w <= w && x.y + x.h <= h, x.id); }
-			for (let i = 0; i < b.length; i++) { for (let j = i + 1; j < b.length; j++) { assert.ok(!overlap(b[i], b[j]), `${b[i].id} overlaps ${b[j].id}`); } }
+			for (let i = 0; i < b.length; i++) { for (let j = i + 1; j < b.length; j++) { assert.ok(!overlaps(b[i], b[j]), `${b[i].id} overlaps ${b[j].id}`); } }
 			const s = spy();
 			press("close", s.h, v);
 			assert.deepEqual(s.calls, []);

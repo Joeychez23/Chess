@@ -21,7 +21,7 @@ const connection = new DynamoDB({ region: config.dynamoRegion });
 const CHESS_TABLE = "chess_db"; // Key: game_id (S)
 const REPORT_TABLE = process.env.REPORT_TABLE || "report_db"; // Key: report_id (S). Reported chat messages & players (#110)
 const USER_TABLE = "user_db"; // Key: user_id (S). Players' rows, and the username#<name> items that hold each username (claimUsername)
-const PUZZLE_TABLE = "puzzle_db"; // Key: pk (S) & sk (S). Puzzles (p#<id> / p), their pick items by band (b#<band>[#<theme>] / 8 hex) & players' attempts (u#<user_id> / <puzzle id>)
+const PUZZLE_TABLE = "puzzle_db"; // Key: pk (S) & sk (S). Puzzles (p#<id> / p), their pick items by band (b#<band>[#<theme>] / <8 hex>#<id>) & players' attempts (u#<user_id> / <puzzle id>)
 
 const GAME_TTL = 60 * 60 * 24 * 25; // Games expire 25 days after the last move (seconds)
 const LIST_SAVE_TRIES = 5; // A save that lost a race reads the row again and retries

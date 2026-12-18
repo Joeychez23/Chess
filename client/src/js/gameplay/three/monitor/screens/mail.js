@@ -10,8 +10,8 @@
  *
  */
 
-import { LINE, px, drawText, box, btn, boxW, isLit } from "../kit.js";
-import { fitText, textWidth } from "../../pixelFont.js";
+import { LINE, px, drawText, box, btn, boxW, isLit, wrapText } from "../kit.js";
+import { ADVANCE, fitText, textWidth } from "../../pixelFont.js";
 import { tagOf, actionOf, whoOf } from "../events.js";
 import { insideOf } from "../windows.js";
 import { t, tn } from "../../../../i18n/index.js";
@@ -102,16 +102,7 @@ function openOffer(mail, v) {
  * @return {[string[]]}
  */
 function wrap(text, letters = LETTERS) {
-	const lines = [];
-	let line = "";
-	for (const word of String(text || "").split(/\s+/).filter(Boolean)) {
-		const next = line ? `${line} ${word}` : word;
-		if ([...next].length <= letters) { line = next; continue; }
-		if (line) { lines.push(line); }
-		line = [...word].length > letters ? fitText(word, letters * 6 - 1) : word;
-	}
-	if (line) { lines.push(line); }
-	return lines;
+	return wrapText(text, letters * ADVANCE - 1);
 }
 
 /**

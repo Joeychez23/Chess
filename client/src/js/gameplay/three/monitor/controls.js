@@ -7,7 +7,7 @@
  */
 
 import { W, H, FOOT, sentence } from "./kit.js";
-import { TABBED, TAB_NAMES } from "./windows.js";
+import { TABBED, TITLES, tabIds } from "./windows.js";
 import { drawable } from "../pixelFont.js";
 import { t } from "../../../i18n/index.js";
 
@@ -35,12 +35,16 @@ export function uvToGrid(u, v) {
 // Buttons
 /* ---------------------------------------------------------------- */
 
+const PAGE_TAB_W = FOOT.tabW + 10; // THE PAGE WINDOW'S TAB: "ANALYSIS" & "ANÁLISIS" NEED 47 px, STILL CLEAR OF THE MAKER'S BLOCK
+
 /**
- * @description The footer's four screen tabs (kit.js footer draws them at the same places)
+ * @description The footer's four screen tabs, & a fifth for the page's own window (Puzzle or Analysis) when there is one (kit.js footer
+ * draws them at the same places)
+ * @param  {[string|null]} page [the page window's id, or null on a game]
  * @return {[object[]]} buttons, { id: "tab:<screen>", x, y, w, h, label, enabled: true }
  */
-export function tabButtons() {
-	return TABBED.map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: FOOT.tabW, h: FOOT.h, label: TAB_NAMES[id], enabled: true }));
+export function tabButtons(page = null) {
+	return tabIds(page).map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: i < TABBED.length ? FOOT.tabW : PAGE_TAB_W, h: FOOT.h, label: TITLES[id], enabled: true }));
 }
 
 // How far a point is from a button's box (Chebyshev distance), 0 inside it.
@@ -106,11 +110,12 @@ export function nextFocus(buttons, fromId, dir) {
  * @description What a key does on the zoomed terminal
  * @param  {[string]} key [KeyboardEvent.key]
  * @param  {[boolean]} typing [whether the console's input has the keys]
+ * @param  {[string|null]} page [the page window's id (tab 5), or null on a game]
  * @return {[object|null]} { type: "leave" } on Escape always. Typing: run (Enter), erase (Backspace), cancel ("Cancel": Control + C), move up or down
  * (the up & down arrows, Tab as down), char (a single letter the font draws, space included). Not typing: move (W, A, S, D
- * & the arrows), press (Enter or space), tab (1 to 4, { id } a screen). Else null, so the browser keeps the key
+ * & the arrows), press (Enter or space), tab (1 to 4, & 5 with a page window; { id } a screen). Else null, so the browser keeps the key
  */
-export function keyAction(key, typing) {
+export function keyAction(key, typing, page = null) {
 	if (typeof key !== "string") { return null; }
 	if (key === "Escape") { return { type: "leave" }; }
 	if (typing) {
@@ -124,12 +129,13 @@ export function keyAction(key, typing) {
 	if (key.length === 1 && KEYS[key.toLowerCase()]) { return { type: "move", dir: KEYS[key.toLowerCase()] }; }
 	if (ARROWS[key]) { return { type: "move", dir: ARROWS[key] }; }
 	if (key === "Enter" || key === " ") { return { type: "press" }; }
-	return /^[1-4]$/.test(key) ? { type: "tab", id: TABBED[key - 1] } : null; // SESSION, LOG, MAIL, SYSTEMS: THE FOOTER'S ORDER
+	const id = /^[1-9]$/.test(key) ? tabIds(page)[key - 1] : null; // SESSION, LOG, MAIL, SYSTEMS, THE PAGE'S: THE FOOTER'S ORDER
+	return id ? { type: "tab", id } : null;
 }
 
 /**
  * @description What the screen reader says for a button
- * @param  {[object]} button
+ * @param  {[object]} button [its say, when it has one, is read in place of its label]
  * @param  {[object[]]} buttons [the footer tabs & the screen's buttons it is among]
  * @return {[string]} e.g. "Takeback, button, 2 of 4" or "Mail, tab, 3 of 4", with ", selected" when the button says so
  * & ", unavailable" when disabled
@@ -144,7 +150,7 @@ export function describe(button, buttons) {
 		if (button.selected) { text = t("{text}, selected", { text }); }
 	} else {
 		const own = buttons.filter((b) => b.id !== "back" && !b.id.startsWith("tab:"));
-		text = t("{label}, button, {n} of {total}", { label: sentence(button.label), n: own.findIndex((b) => b.id === button.id) + 1, total: own.length });
+		text = t("{label}, button, {n} of {total}", { label: sentence(button.say || button.label), n: own.findIndex((b) => b.id === button.id) + 1, total: own.length });
 	}
 	return button.enabled ? text : t("{text}, unavailable", { text });
 }

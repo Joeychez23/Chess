@@ -117,14 +117,23 @@ async function finish(userId, open, results) {
 // Cards
 /* ---------------------------------------------------------------- */
 /**
+ * @description The sort key of the player's featured card, read again from user_db
+ * @param  {[string]} userId [the player's id]
+ * @return {[string]} sk [g#<completedAt ms>#<gauntlet id>, or undefined when none is featured]
+ */
+async function featuredSk(userId) {
+	return (await retrieveUser(userId, true)).user_data?.gauntlet_featured?.S;
+}
+
+/**
  * @description The player's cards, newest first, and their featured card's id
  * @return {[object]} response [{ status: 200, cards, featured (id | null) }]
  */
 async function getCards(req, res) {
-	const row = (await retrieveUser(req.player.id, true)).user_data;
+	const featuredKey = await featuredSk(req.player.id);
 	const { Items } = await gauntlets.queryCards(req.player.id);
 	const cards = Items.map(cardOf).filter(Boolean);
-	const featured = idOf(row?.gauntlet_featured?.S);
+	const featured = idOf(featuredKey);
 	return res.json({ status: 200, cards, featured: cards.some((card) => card.id == featured) ? featured : null });
 }
 
@@ -141,11 +150,11 @@ function postCard(action) {
 		const { Item } = await gauntlets.readCard(Key);
 		const card = Item && cardOf(Item);
 		if (!card) { return res.json(NOT_FOUND); }
-		const row = (await retrieveUser(userId, true)).user_data;
-		let featured = row?.gauntlet_featured?.S;
+		let featured = await featuredSk(userId);
 		if (action == "unsave" && featured == Key.sk.S) {
-			await gauntlets.unfeature(userId, Key.sk.S); // ONLY WHILE IT'S STILL THIS CARD
-			featured = null;
+			const off = await gauntlets.unfeature(userId, Key.sk.S); // ONLY WHILE IT'S STILL THIS CARD
+			// A 409: ANOTHER TAB FEATURED A CARD SINCE THE READ, SO ANSWER WITH THE ONE FEATURED NOW
+			featured = off.status == 200 ? null : await featuredSk(userId);
 		}
 		const keep = action != "unsave";
 		const saved = await gauntlets.markSaved(Key, keep, expiresAt(card.completedAt));

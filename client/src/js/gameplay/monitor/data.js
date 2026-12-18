@@ -10,6 +10,7 @@ const { t } = require("../../i18n"); // THE FALLBACK WORDS ONLY; A NAME IS NEVER
 
 // THE LETTERS OF A NAME THE MONITOR'S FONT DRAWS: a-z PLUS THE KEYS OF GLYPHS IN three/pixelFont.js, WITHOUT ITS ARROWS & ELLIPSIS (THOSE ARE THE SCREEN'S OWN). KEPT HERE, NOT IMPORTED, SO THIS FILE STAYS PURE
 const DRAWN = new Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-_':/+#=%()");
+const SPANISH = new Set("áéíóúüñÁÉÍÓÚÜÑ¿¡"); // THE FONT'S SPANISH GLYPHS, KEPT IN PANEL TEXT (drawnText); A NAME STAYS PLAIN
 const ACTION_IDS = ["hint", "takeback", "draw", "restart", "pgn"]; // THE MONITOR'S ACTIONS, IN ITS ORDER (THE MENU'S optHint, optTakeback, optDraw, optRestart, optPgn)
 
 /* ---------------------------------------------------------------- */
@@ -102,6 +103,21 @@ function whoFrom(username) {
 }
 
 /* ---------------------------------------------------------------- */
+// Panel Text
+/* ---------------------------------------------------------------- */
+/**
+ * @description A page panel's text as the monitor draws it (gameplay/monitor/panels.js): the ellipsis as three stops, a dash as a hyphen, "&" as "+", the Spanish letters the font draws kept (á, ñ, ¿, ¡...), other accents dropped,
+ * every other letter the font lacks a space, the spaces closed up
+ * @param  {[string]} text ["Magnus · 2850 Elo", "Loading…"]
+ * @return {[string]} drawn ["Magnus 2850 Elo", "Loading...", "" for nothing]
+ */
+function drawnText(text) {
+	const plain = String(text ?? "").replace(/…/g, "...").replace(/[–—]/g, "-").replace(/&/g, "+").normalize("NFC");
+	return Array.from(plain, (c) => (SPANISH.has(c) ? c : c.normalize("NFD").replace(/\p{M}/gu, "")))
+		.map((c) => (SPANISH.has(c) || DRAWN.has(c) ? c : " ")).join("").replace(/ +/g, " ").trim();
+}
+
+/* ---------------------------------------------------------------- */
 // Offers
 /* ---------------------------------------------------------------- */
 /**
@@ -115,4 +131,4 @@ function offerFrom(sent, incoming) {
 	return sent ? "sent" : null;
 }
 
-module.exports = { actionsFrom, resultText, materialText, plyOf, startPlyFor, trimScores, whoFrom, offerFrom };
+module.exports = { actionsFrom, resultText, materialText, plyOf, startPlyFor, trimScores, whoFrom, offerFrom, drawnText };

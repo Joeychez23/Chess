@@ -10,7 +10,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const { call, player, named, peek } = testServer;
-const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, BOT_MOVE_LIMITS, SEARCH_LIMITS, ACCOUNT_DELETE_LIMITS } = require("../../middleware/rateLimit.js");
+const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, BOT_MOVE_LIMITS, SEARCH_LIMITS, ACCOUNT_DELETE_LIMITS, PUZZLE_LIMITS } = require("../../middleware/rateLimit.js");
 const { guestToken } = require("../../../data-service/test/helpers/keys.js");
 
 let server;
@@ -186,6 +186,23 @@ describe("player search limits", () => {
 		assert.match(limited.message, /^Too many searches. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0);
 		assert.equal((await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } })).http, 200);
+	});
+});
+
+describe("puzzle limits", () => {
+	test("a signed in player gets a burst of puzzle requests, then 429 on both puzzle routes", async () => {
+		// A PLAYER WITH NO GUEST COOKIE HAS A SESSION KEY ONLY ONCE optionalAuth HAS RUN, SO A 429 AT THE SESSION'S BURST SHOWS IT RAN FIRST
+		const alice = player("alice");
+		for (let i = 0; i < PUZZLE_LIMITS.puzzleSession.burst; i++) {
+			assert.notEqual((await call("GET", "/api/chess/puzzle/next?range=1400-1600", { as: alice })).http, 429, `request ${i}`);
+		}
+		for (const [method, path, body] of [["GET", "/api/chess/puzzle/next?range=1400-1600"], ["POST", "/api/chess/puzzle/abcd1/move", { move: "e2e4" }]]) {
+			const limited = await call(method, path, { as: alice, body });
+			assert.equal(limited.http, 429, path);
+			assert.match(limited.message, /^Too many puzzle requests. Try again in \d+ seconds?$/);
+			assert.ok(Number(limited.retry_after) > 0);
+		}
+		assert.notEqual((await call("GET", "/api/chess/puzzle/next?range=1400-1600", { as: player("bob") })).http, 429); // ANOTHER PLAYER ISN'T TOUCHED
 	});
 });
 

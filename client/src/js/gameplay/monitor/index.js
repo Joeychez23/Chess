@@ -32,6 +32,7 @@ const { forfeit } = require("../menu/endGame.js"); // The console's resign asks 
 const { typeMove } = require("../movebox/index.js"); // A move typed in the console plays as one typed in the move box
 const { t } = require("../../i18n");
 const { actionsFrom, resultText, materialText, whoFrom } = require("./data.js"); // The pure part (client/test/monitor/monitorData.test.js)
+const { panelData, panelPress, watchPanels } = require("./panels.js"); // /puzzles & /analysis: their panels on the monitor (client/test/monitor/monitorPanels.test.js)
 const optBtn = document.getElementById("optBtn"); // Menu button (3 lines): at the monitor it zooms out first
 const optMonitorBtn = document.getElementById("optMonitor"); // Menu: Monitor, zooms in
 const resultDisplay = document.getElementById("resultDisplay"); // Menu title ("Chess" or the result)
@@ -74,7 +75,7 @@ let said = []; // The texts waiting to be written to the live region (announce)
  * @description What the monitor's terminal reads (the shared data shape: every screen, the console and the session's events).
  * renderer/index.js sends it when it changed
  * @return {[object]} { gameId, who, signedIn, cards, ai, over, yourTurn, playerColor, offline, thinking, saving, fen, check,
- * result, material, moves, opening, opponent, hint, offers, sound, eval, actions, watching, white, black }
+ * result, material, moves, opening, opponent, hint, offers, sound, eval, actions, watching, white, black, page, puzzle, analysis }
  */
 function monitorData() {
 	const over = Boolean(game.gameOver);
@@ -112,6 +113,7 @@ function monitorData() {
 		watching,
 		white: watching ? whoFrom(game.response?.white_name || t("Player")) : null,
 		black: watching ? whoFrom(game.response?.black_name || t("Player")) : null,
+		...panelData(), // page, puzzle & analysis (panels.js)
 	};
 }
 
@@ -292,6 +294,7 @@ export function startMonitor() {
 			sound() { pressOther("sound"); },
 			forfeit() { forfeit(); }, // The console asked twice (three/monitor/commands.js); forfeit() keeps the menu's guards
 			move: typeMove, // { san } or { reason }
+			panel: panelPress, // A press on the puzzle or analysis panel's real control (panels.js)
 		},
 		announce,
 		onChange({ ready: up, state }) {
@@ -316,6 +319,7 @@ export function startMonitor() {
 	Object.values(OTHER_BUTTONS).forEach((button) => observer.observe(button, { childList: true, characterData: true, subtree: true })); // Sound's words change with it
 	[document.getElementById("drawPrompt"), document.getElementById("takebackPrompt")].forEach((prompt) => observer.observe(prompt, { attributes: true, attributeFilter: ["hidden"] })); // An offer came or went
 	[resultDisplay, resultReason].forEach((element) => observer.observe(element, { childList: true, characterData: true, subtree: true }));
+	watchPanels(function () { game.refresh = true; }); // The puzzle & analysis panels, off the page while the monitor is up
 
 	// Runs after startGame's own listener has set game.reduceMotion
 	window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", syncHideRules);

@@ -9,7 +9,7 @@
 
 import { px, box, drawText, boxW, isLit } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
-import { actionOf, REVERSAL_GRANTED } from "../events.js";
+import { actionOf, REVERSAL_GRANTED, freeBoard } from "../events.js";
 import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
@@ -43,6 +43,7 @@ function request(v) {
  * @return {[object]} { line, enabled, asking }
  */
 function override(v) {
+	if (freeBoard(v)) { return { line: t("Not available."), enabled: false, asking: false }; } // A PUZZLE OR THE ANALYSIS BOARD: NO SESSION TO END
 	if (v.over) { return { line: t("Session closed."), enabled: false, asking: false }; }
 	const asking = Boolean(v.ui && v.ui.confirm);
 	return { line: asking ? t("End session - confirm?") : t("End session"), enabled: true, asking };

@@ -248,8 +248,8 @@ async function startGame(view) {
 		document.getElementById("drawAccept").addEventListener("click", handleOfferDraw); // The same press accepts
 		document.getElementById("drawDecline").addEventListener("click", handleDeclineDraw);
 	}
-	if (game.freeBoard) { // The analysis board isn't a game: nothing to hint, take back, offer, restart, replay, save or watch, & 2D only
-		for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
+	if (game.freeBoard) { // The analysis board isn't a game: nothing to hint, take back, offer, restart, replay, save or watch. Its view can still be switched (2D or 3D)
+		for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink"]) {
 			document.getElementById(id).parentElement.hidden = true;
 		}
 	}

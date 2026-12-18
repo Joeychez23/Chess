@@ -2,7 +2,7 @@
  *  puzzleData.js  --  data service
  *	Puzzle Rows (#134)
  *  Turns a row of Lichess's puzzle CSV into a puzzle and the puzzle_db items scripts/importPuzzles.js writes: one puzzle item
- *  (p#<id> / p) and one pick item per rating band and per band & theme (b#<band>[#<theme>] / 8 hex), so a random key picks a puzzle
+ *  (p#<id> / p) and one pick item per rating band and per band & theme (b#<band>[#<theme>] / <8 hex>#<id>), so a random key picks a puzzle
  *
  */
 
@@ -49,12 +49,31 @@ function bandOf(rating) {
 }
 
 /**
- * @description A puzzle's sort key in its bands: the same id always gets the same key, so running the import twice writes the same items
+ * @description The start of a puzzle's pick key, and the whole pick key before #607
  * @param  {[string]} id [puzzle id]
- * @return {[string]} key [first 8 hex characters of sha256(id)]
+ * @return {[string]} hash [first 8 hex characters of sha256(id)]
+ */
+function pickHash(id) {
+	return createHash("sha256").update(id).digest("hex").slice(0, 8);
+}
+
+/**
+ * @description A puzzle's sort key in its bands: the same id always gets the same key, so running the import twice writes the same items.
+ *  The id makes it unique, since two puzzles of a band can share the hash's 8 hex characters (#607)
+ * @param  {[string]} id [puzzle id]
+ * @return {[string]} key [pickHash(id), "#", id]
  */
 function pickKey(id) {
-	return createHash("sha256").update(id).digest("hex").slice(0, 8);
+	return `${pickHash(id)}#${id}`;
+}
+
+/**
+ * @description The smallest key after a puzzle's pick key: a band read from here starts at the next puzzle
+ * @param  {[string]} id [puzzle id]
+ * @return {[string]} key [pickKey(id), "#"]
+ */
+function pickKeyAfter(id) {
+	return `${pickKey(id)}#`; // PUZZLE_ID IS LETTERS AND DIGITS, ALL AFTER "#"
 }
 
 /**
@@ -171,4 +190,4 @@ function nextSendAt(recent, count, rate, now) {
 	return at;
 }
 
-module.exports = { THEMES, LENGTHS, FIRST_KEY, shuffle, rangeBands, validRange, MAX_BAND, PUZZLE_ID, bandOf, pickKey, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };
+module.exports = { THEMES, LENGTHS, FIRST_KEY, shuffle, rangeBands, validRange, MAX_BAND, PUZZLE_ID, bandOf, pickHash, pickKey, pickKeyAfter, bandKey, parseRow, keepBest, finish, puzzleItems, nextSendAt };
