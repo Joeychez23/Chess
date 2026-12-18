@@ -20,7 +20,7 @@ import { IDS, TABBED, TITLES, open as openWin, close as closeWin, shown, front, 
 import { SCREEN, NAMES } from "./screens/index.js";
 import { t } from "../../../i18n/index.js";
 
-const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move"];
+const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move", "panel"];
 
 // A storage read that falls back when the storage throws
 function attempt(fn, fallback) {
@@ -32,6 +32,22 @@ const inside = (r, x, y) => Boolean(r) && x >= r.x && x < r.x + r.w && y >= r.y 
 // (one longer than the view shows its start)
 const showing = (pos, len, s, size) => (pos < s || len > size ? pos : pos + len > s + size ? pos + len - size : s);
 
+/**
+ * @description Whether a window is on this page: Puzzle only on /puzzles, Analysis & Explorer only on /analysis, every other always
+ * @param  {[string]} id [a window id]
+ * @param  {[object]} data [the game data; a missing data.page is a game]
+ * @return {[boolean]}
+ */
+export function available(id, data) {
+	const page = (data && data.page) || "game";
+	if (id === "puzzle") { return page === "puzzle"; }
+	if (id === "analysis" || id === "explorer") { return page === "analysis"; }
+	return true;
+}
+
+// The page's own window, footer tab 5: Puzzle on /puzzles, Analysis on /analysis, none on a game
+const pageWindow = (data) => (data && (data.page === "puzzle" || data.page === "analysis") ? data.page : null);
+
 /* ---------------------------------------------------------------- */
 // Monitor
 /* ---------------------------------------------------------------- */
@@ -39,7 +55,7 @@ const showing = (pos, len, s, size) => (pos < s || len > size ? pos : pos + len 
 /**
  * @description Makes the monitor's state machine
  * @param  {[object]} deps [show() when view() changed, announce(text) for the screen reader, handlers (the game's: hint, takeback, draw,
- *                          declineDraw, declineTakeback, restart, forfeit, sound, move), loadPrefs() & savePrefs(prefs) (prefs.js's),
+ *                          declineDraw, declineTakeback, restart, forfeit, sound, move, panel(id, value) for the board windows), loadPrefs() & savePrefs(prefs) (prefs.js's),
  *                          loadTerm() & saveTerm(term) (store.js's), reduce() whether motion is reduced, now() ms (Date.now)]
  * @return {[object]} monitor: state, handlers, update, enter, arrived, leave, left, reset, pointer, deskFocus, key, view
  */
@@ -71,6 +87,7 @@ export function createMonitor(deps) {
 	const phases = createPhases({ now, on: booting(), lines: bootCount });
 	const startedAt = now();
 	let movedAt = null;
+	let pageShown = false; // THE PAGE WINDOW HAS OPENED THIS LOAD: IT OPENS BY ITSELF ONLY ONCE
 
 	const monitor = { state: "idle" };
 
@@ -79,7 +96,9 @@ export function createMonitor(deps) {
 	// The screen reader hears nothing on the desk.
 	const say = (text) => { if (text && zoomedNow()) { deps.announce(text); } };
 	const winOf = (id) => term.wins.find((w) => w.id === id);
-	const frontId = () => (front(term.wins) || {}).id || null;
+	const wins = () => term.wins.filter((w) => available(w.id, data)); // THE WINDOWS ON THIS PAGE: NO OTHER SHOWS, TAKES A PRESS OR HAS THE FRONT
+	const pageWin = () => pageWindow(data);
+	const frontId = () => (front(wins()) || {}).id || null;
 	const announceWindow = (L) => say(t("{name} window. {text}", { name: NAMES[L.id], text: SCREEN[L.id].speak(L.v) }));
 	const advance = () => phases.advance(Boolean(data && data.offline));
 
@@ -123,11 +142,11 @@ export function createMonitor(deps) {
 		return [...own, { id: "win:close", ...L.p.close, label: t("Close"), enabled: true }];
 	}
 
-	const frontLayout = () => (front(term.wins) ? layout(front(term.wins)) : null);
+	const frontLayout = () => (front(wins()) ? layout(front(wins())) : null);
 	const frontButtons = () => { const L = frontLayout(); return L ? winButtons(L) : []; };
 
 	// The footer tabs: lit while their window is open, selected for the front window
-	const tabs = () => tabButtons().map(function (b) {
+	const tabs = () => tabButtons(pageWin()).map(function (b) {
 		const w = winOf(b.id.slice(4));
 		return { ...b, lit: w.open, selected: b.id === `tab:${frontId()}` };
 	});
@@ -165,10 +184,10 @@ export function createMonitor(deps) {
 	// Where the focus rests on the front window: the console on Session, its tab, or its close box (Diagnostics, Theme);
 	// with no window showing, the tab of `fallback` (else Session's)
 	function home(fallback) {
-		const id = frontId();
-		if (!id) { return `tab:${TABBED.includes(fallback) ? fallback : "session"}`; }
+		const id = frontId(), tabbed = (x) => TABBED.includes(x) || (x !== null && x === pageWin());
+		if (!id) { return `tab:${tabbed(fallback) ? fallback : "session"}`; }
 		if (id === "session") { return "console"; }
-		return TABBED.includes(id) ? `tab:${id}` : "win:close";
+		return tabbed(id) ? `tab:${id}` : "win:close";
 	}
 
 	// Keeps the focus & the hover on what exists: a focus on a button that is gone goes home
@@ -186,7 +205,7 @@ export function createMonitor(deps) {
 
 	// Opens a window or brings it to the front, focused & announced; one already in front stays as it is
 	function bring(id, later = false) {
-		if (!SCREEN[id] || frontId() === id) { return; }
+		if (!SCREEN[id] || !available(id, data) || frontId() === id) { return; }
 		term.wins = openWin(term.wins, id);
 		if (later) { raised = true; } else { save(); }
 		const L = layout(winOf(id));
@@ -224,7 +243,7 @@ export function createMonitor(deps) {
 	/* ---------------- Pointer ---------------- */
 
 	// The tab under a point: the footer is below the desk, so no window covers it
-	const tabAt = (x, y) => (winAt(term.wins, x, y) ? null : hit(tabs(), x, y));
+	const tabAt = (x, y) => (winAt(wins(), x, y) ? null : hit(tabs(), x, y));
 
 	// The content button of a laid-out window drawn under a grid point: the point in its view (not on the grip), never a button scrolled out of it
 	function contentAt(L, x, y) {
@@ -239,7 +258,7 @@ export function createMonitor(deps) {
 		if (phases.phase) { return null; }
 		const tab = tabAt(x, y);
 		if (tab) { return tab.id; }
-		const w = winAt(term.wins, x, y);
+		const w = winAt(wins(), x, y);
 		if (!w || w.id !== frontId()) { return null; }
 		const L = layout(winOf(w.id));
 		if (inside(L.p.close, x, y)) { return "win:close"; }
@@ -249,7 +268,7 @@ export function createMonitor(deps) {
 
 	// The topmost window under a point brought to the front, laid out; null when there is none
 	function grab(x, y, later = false) {
-		const w = winAt(term.wins, x, y);
+		const w = winAt(wins(), x, y);
 		if (!w) { return null; }
 		bring(w.id, later);
 		return layout(winOf(w.id));
@@ -417,6 +436,12 @@ export function createMonitor(deps) {
 				if (plies(prev).length !== plies(d).length) { movedAt = now(); }
 				if (prev.offline && !d.offline) { phases.online(); }
 			}
+			const pw = pageWin();
+			if (!pageShown && pw && d[pw]) { // THE PAGE WINDOW OPENS IN FRONT THE FIRST TIME ITS DATA COMES; CLOSED AFTER THAT, IT STAYS CLOSED
+				pageShown = true;
+				if (zoomedNow()) { bring(pw); } else { term.wins = openWin(term.wins, pw); }
+				changed = true;
+			}
 			if (d.offline && !(prev && prev.offline)) {
 				if (!prev) { con.record(t("Line fault."), "hot", "fault"); } // LATER DROPS COME THROUGH eventsFrom
 				con.drop();
@@ -508,7 +533,7 @@ export function createMonitor(deps) {
 			if (kind === "down") { down(x, y); show(); return null; }
 			if (kind === "drag") { if (drag) { dragTo(x, y); show(); } return null; }
 			if (kind === "wheel") {
-				const w = winAt(term.wins, x, y), e = extra || {};
+				const w = winAt(wins(), x, y), e = extra || {};
 				if (w) {
 					const { p } = layout(winOf(w.id));
 					if (scrollTo(w.id, { x: p.scroll.x + (Number(e.dx) || 0), y: p.scroll.y + (Number(e.dy) || 0) })) { show(); }
@@ -535,7 +560,7 @@ export function createMonitor(deps) {
 		/**
 		 * @description A key while zoomed, or Escape while zooming in
 		 * @param  {[string]} key [KeyboardEvent.key]
-		 * @param  {[boolean]} repeat [a held key; a held Enter runs nothing]
+		 * @param  {[boolean]} repeat [a held key; a held Enter runs nothing & presses a button once]
 		 * @return {[boolean]} whether the monitor used it
 		 */
 		key(key, repeat = false) {
@@ -550,12 +575,13 @@ export function createMonitor(deps) {
 				return true;
 			}
 			const typing = focus === "console" && frontId() === "session";
-			const action = keyAction(key, typing);
+			const action = keyAction(key, typing, pageWin());
 			if (!action) { return false; }
 			if (action.type === "leave") { monitor.leave(); return true; }
 			if (!zoomedNow() || phases.phase) { return false; }
 			keys = true;
 			if (typing) { return action.type === "run" && repeat ? true : typingKey(action); }
+			if (action.type === "press" && repeat) { return true; } // A HELD Enter OR Space PRESSES ONCE: A REPEAT WOULD STEP THE DEPTH AGAIN OR CONFIRM A FORFEIT
 			const all = allButtons();
 			if (action.type === "move") {
 				const to = nextFocus(all, focus, action.dir);
@@ -582,8 +608,8 @@ export function createMonitor(deps) {
 			repair();
 			const zoomed = zoomedNow();
 			const d = baseData();
-			const wins = shown(term.wins).map((w) => layout(w, d));
-			const f = wins.find((w) => w.front);
+			const laid = shown(wins()).map((w) => layout(w, d));
+			const f = laid.find((w) => w.front);
 			return {
 				state: monitor.state,
 				zoomed,
@@ -591,7 +617,7 @@ export function createMonitor(deps) {
 				elapsed: phases.elapsed(),
 				lines: phases.phase === "boot" ? bootLines(data) : [],
 				tabs: tabs(),
-				wins,
+				wins: laid,
 				buttons: f && !phases.phase ? winButtons(f) : [],
 				focus,
 				keys, // WHETHER THE FOCUS SHOWS: A POINTER PRESS MOVES IT WITHOUT LIGHTING ANYTHING

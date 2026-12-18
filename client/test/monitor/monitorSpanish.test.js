@@ -56,7 +56,7 @@ const FIT = [
 		"No guidance available.", "Guidance requested.", "Reversal not permitted.", "Reversal granted.", "Reversal requested.", "Terms not available.", "Terms accepted.",
 		"Propose a draw? Type draw again to confirm.", "Terms sent.", "End the session? Type resign again to confirm.", "Session open. Type resign first.", "Rematch requested.",
 		"No clock in this session.", "{name} [clearance: standard]", "GUEST [clearance: none]"].map((k) => [[k], CONSOLE]),
-	...["Session closed.", "Notice: check.", "New session opened.", "Asset lost.", "Moves taken back. Noted.", "Reversal granted. Noted.", "Line fault.", "Link restarted.",
+	...["Session closed.", "Notice: check.", "New session opened.", "Puzzle loaded.", "Asset lost.", "Moves taken back. Noted.", "Reversal granted. Noted.", "Line fault.", "Link restarted.",
 		"{tag} proposes terms.", "Terms sent. {tag} declines.", "Terms sent to {tag}.", "{tag} requests a reversal.", "Guidance: {move}"].map((k) => [[k], EVENT]),
 	[["[UNIT]"], EVENT], [["[REMOTE]"], EVENT], [["GUEST"], MAIL_PANE - 6 * ADVANCE], [["Player"], MAIL_PANE - 6 * ADVANCE],
 	...["Reversal - under review", "Reversal - answer in Mail", "Reversal - granted. Noted.", "Reversal - press to request", "Reversal - not permitted", "End session - confirm?",

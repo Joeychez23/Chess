@@ -278,4 +278,63 @@ function sentence(text) {
 	return String(text || "").replace(/[◀▶]/g, "").trim().toLowerCase().replace(/(^|[.!?]\s+)([¡¿]?\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase()); // "¡" & "¿" LEAD, SO THE LETTER AFTER THEM IS RAISED
 }
 
-export { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, crossBox, chrome, grip, btn, boxW, meter, lamp, toneColor, isLit, drawPointer, sentence };
+/* ---------------------------------------------------------------- */
+// Flowing content
+/* ---------------------------------------------------------------- */
+
+/**
+ * @description Text word wrapped to a width by textWidth; a word wider than the width alone is cut with fitText
+ * @param  {[string]} text
+ * @param  {[number]} width [grid pixels]
+ * @return {[string[]]} [the lines; none for empty text]
+ */
+function wrapText(text, width) {
+	const lines = [];
+	let line = "";
+	for (const word of String(text ?? "").split(/\s+/).filter(Boolean)) {
+		const next = line ? `${line} ${word}` : word;
+		if (textWidth(next) <= width) { line = next; continue; }
+		if (line) { lines.push(line); }
+		line = textWidth(word) <= width ? word : fitText(word, width);
+	}
+	if (line) { lines.push(line); }
+	return lines;
+}
+
+const FLOW_PAD = 6, FLOW_BTN = 12, FLOW_GAP = 3;
+
+/**
+ * @description A window's content laid out top to bottom, FLOW_PAD in from the sides: wrapped text & rows of buttons sharing the width.
+ * The board windows (screens/puzzle.js, analysis.js, explorer.js) build theirs with it; f.y ends below the last thing placed
+ * @param  {[number]} w [the content's width]
+ * @return {[object]} { w, y, room, texts ([{ text, x, y, tone }]), buttons ([{ ...item, x, y, w, h }]), text(text, tone), row(items), gap(n) }
+ */
+function flow(w) {
+	const f = { w, y: FLOW_PAD, room: w - 2 * FLOW_PAD, texts: [], buttons: [] };
+	f.text = function (text, tone = "ink") {
+		for (const line of wrapText(text, f.room)) { f.texts.push({ text: line, x: FLOW_PAD, y: f.y, tone }); f.y += LINE; }
+	};
+	f.row = function (items) {
+		const list = items.filter(Boolean);
+		if (!list.length) { return; }
+		const bw = Math.floor((f.room - FLOW_GAP * (list.length - 1)) / list.length);
+		list.forEach((b, i) => f.buttons.push({ ...b, x: FLOW_PAD + i * (bw + FLOW_GAP), y: f.y, w: bw, h: FLOW_BTN }));
+		f.y += FLOW_BTN + FLOW_GAP;
+	};
+	f.gap = function (n = FLOW_GAP) { f.y += n; };
+	return f;
+}
+
+/**
+ * @description Draws a flow's texts in their tones & its buttons, lit when focused or hovered
+ * @param  {[CanvasRenderingContext2D]} ctx
+ * @param  {[object]} v [screen data]
+ * @param  {[object]} f [flow()]
+ */
+function drawFlow(ctx, v, f) {
+	const T = v.T || {};
+	for (const { text, x, y, tone } of f.texts) { drawText(ctx, text, x, y, toneColor(T, tone)); }
+	for (const b of f.buttons) { btn(ctx, T, b, isLit(v, b.id)); }
+}
+
+export { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, crossBox, chrome, grip, btn, boxW, meter, lamp, toneColor, isLit, drawPointer, sentence, wrapText, flow, drawFlow, FLOW_PAD };

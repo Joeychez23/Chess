@@ -25,6 +25,15 @@ export function tagOf(d) {
 }
 
 /**
+ * @description A free board (/puzzles, /analysis): no game, so no remote side, no loss & no session to end. A data without page is a game's
+ * @param {object} d game data
+ * @return {boolean}
+ */
+export function freeBoard(d) {
+	return Boolean(d.page) && d.page !== "game";
+}
+
+/**
  * @description The game's moves as one list
  * @param {object} d game data
  * @return {string[]} SAN in order, White's first
@@ -105,10 +114,17 @@ export function eventsFrom(prev, next) {
 	// The first ply that differs: anything before the old end changed is a takeback, everything after it is new
 	let from = 0;
 	while (from < before.length && from < after.length && before[from].san === after[from].san) { from++; }
-	const reversal = from < before.length && !next.over;
+	// A PUZZLE'S FIRST PLY IS THE OPPONENT'S, PLAYED FOR IT: ONLY NEXT OR RETRY STARTS THE LIST OVER
+	if (next.page === "puzzle" && prev.page === "puzzle" && from === 0 && before.length) {
+		say(t("Puzzle loaded."), "ink");
+		return out;
+	}
+	const reversal = from < before.length && !next.over && !freeBoard(next); // A FREE BOARD'S STEP BACK OR CUT LINE IS NO TAKEBACK
 	for (const { san, side } of after.slice(from)) {
 		if (next.watching) {
 			say(`${sideTag(next, side)} ${san}`, "ink"); // A watcher owns no side: no loss is theirs
+		} else if (freeBoard(next)) {
+			say(`[${side === "w" ? t("White") : t("Black")}] ${san}`, "ink"); // Both sides are the player's board: no remote side, no loss
 		} else if (side === next.playerColor) {
 			say(`[${whoOf(next)}] ${san}`, "ink");
 		} else {
@@ -118,7 +134,7 @@ export function eventsFrom(prev, next) {
 	}
 	// Mate is told by the closing line; a takeback onto check is not a new check, so it is not mailed
 	const moved = next.fen !== prev.fen || from < Math.max(before.length, after.length);
-	if (next.check && moved && !next.over) { say(t("Notice: check."), "hot", toMove(next) === next.playerColor && !reversal && !next.watching ? "check" : null); }
+	if (next.check && moved && !next.over) { say(t("Notice: check."), "hot", toMove(next) === next.playerColor && !reversal && !next.watching && !freeBoard(next) ? "check" : null); }
 	if (reversal) { say(next.watching ? t("Moves taken back. Noted.") : REVERSAL_GRANTED, "ink"); }
 	if (next.over && !prev.over) {
 		const result = next.result ? sentence(next.result).replace(/[.\s]+$/, "") : "";

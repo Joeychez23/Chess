@@ -191,7 +191,7 @@ async function handleForfeit() {
  * that's over, a new board loading or a request already out (setFill marks the button busy before the await, so a second call sends nothing)
  */
 export async function forfeit() {
-	if (game.readOnly || game.gameOver || game.boardReset || isBusy(optRestartBtn)) { return; } // A REPLAY: THE MENU HIDES ITS BUTTON THERE, THE TERMINAL HAS NONE TO HIDE
+	if (game.readOnly || game.freeBoard || game.gameOver || game.boardReset || isBusy(optRestartBtn)) { return; } // A REPLAY, A PUZZLE OR THE ANALYSIS BOARD: THE MENU HIDES ITS BUTTON THERE, THE TERMINAL HAS NONE TO HIDE
 	if (game.ai && ((game.aiTurn && !game.cardGame) || moveInFlight())) { return showStatus("action", t("Wait for the AI's move to finish."), MESSAGE_TIME); }
 	if (game.ai) { cancelAiTurn(); }
 	setFill(optRestartBtn);

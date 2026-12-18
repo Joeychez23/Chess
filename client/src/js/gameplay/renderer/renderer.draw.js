@@ -26,7 +26,7 @@ let pickableNow = null; // ...and the squares
 /**
  * @description Draws one frame of the board that's on. The render loop and a window resize call it instead of game.drawScreen().
  * 3D only follows chessInst, which only the move path (gameplay/moves) and the replay change: one move from what it shows slides,
- * a replay's step back slides in reverse, anything else (load, takeback, restart, reconnect, a turned down move, a replay's jump)
+ * a replay's or a free board's step back slides in reverse, anything else (load, takeback, restart, reconnect, a turned down move, a replay's jump)
  * is set at once. A move that wasn't legal never changes chessInst, so the piece stays
  */
 export function drawBoard() {
@@ -49,7 +49,7 @@ export function drawBoard() {
 		rendererState.state.skipAnimation = false;
 		rendererState.state.shownFen = fen;
 		if (step?.kind === "forward") { rendererState.state.board3D.animateMove(step.move.from, step.move.to, step.move.promotion); }
-		else if (step?.kind === "back" && game.readOnly) { rendererState.state.board3D.animateUndo(step.move, facings3D()); } // syncFacing3D turns it back
+		else if (step?.kind === "back" && (game.readOnly || game.freeBoard)) { rendererState.state.board3D.animateUndo(step.move, facings3D()); } // syncFacing3D turns it back
 		else { rendererState.state.board3D.syncFromBoard(chessInst); }
 	}
 	syncTaken3D(fen);
@@ -87,7 +87,7 @@ function syncMarks3D() {
 }
 
 /**
- * @description The squares the 2D board highlights, by 3D highlight kind: the opponent's last move, the hint, the king in check
+ * @description The squares the 2D board highlights, by 3D highlight kind: the opponent's last move, the hint (else on a free board the engine's best move, game.engineArrow; a review sets it too), the king in check
  * and the held piece's moves (captures apart), like drawLastMove, drawHint, the check highlight and checkAvailableMoves. focus is
  * the keyboard's (remote-only mode's) selected square while the menu is closed: 2D only lifts the piece on it, 3D needs a visible ring.
  * premove is the queued premove's two squares; a piece held for one shows its premove squares as legal (premove/marks.js)
@@ -102,7 +102,7 @@ function marks3D() {
 		player: game.playerColor,
 		premoving: canPremoveNow(),
 	});
-	const marks = { last: game.lastOpponentMove || [], hint: game.hint || [], check: [], legal, capture, focus: [], premove };
+	const marks = { last: game.lastOpponentMove || [], hint: game.hint || (game.freeBoard && game.engineArrow) || [], check: [], legal, capture, focus: [], premove };
 	const keyboard = game.keyboardTile && !game.menuToggled && tileToSquare(game.keyboardTile.x, game.keyboardTile.y, game.viewColor);
 	if (keyboard) { marks.focus.push(keyboard); }
 	if (chessInst.isCheck()) {

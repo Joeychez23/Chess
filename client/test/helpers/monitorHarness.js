@@ -15,7 +15,7 @@ const { SCREEN } = require("../../src/js/gameplay/three/monitor/screens/index.js
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const T0 = new Date(2026, 10, 27, 14, 5).getTime(); // 14:05 LOCAL
 const ALL = ["hint", "takeback", "draw", "restart", "pgn"].map((id) => ({ id, label: id, shown: true, enabled: true }));
-const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move"];
+const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move", "panel"];
 const HINT = ["Type help for commands.", "dim"];
 
 // A bot game, the player is White, nothing played yet

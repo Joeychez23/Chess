@@ -59,6 +59,7 @@
 	"Awaiting {tag}.": "Esperando a {tag}.",
 	"Moves are made on the board here.": "Aquí se juega en el tablero.",
 	"Not available.": "No disponible.",
+	"Puzzle loaded.": "Problema cargado.",
 	"Rejected: {move} is not legal.": "Rechazada: {move} no es legal.",
 	"Rejected: {reason}": "Rechazada: {reason}",
 	"Example: {command}": "Ejemplo: {command}",

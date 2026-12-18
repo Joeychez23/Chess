@@ -349,5 +349,19 @@
 		"one": "{count} pieza capturada",
 		"other": "{count} piezas capturadas"
 	},
-	"ahead by {lead}": "con {lead} de ventaja"
+	"ahead by {lead}": "con {lead} de ventaja",
+	"PUZZLE": "PROBLEMA",
+	"ANALYSIS": "ANÁLISIS",
+	"EXPLORER": "EXPLORADOR",
+	"Explorer": "Explorador",
+	"Waiting for the puzzle.": "Esperando el problema.",
+	"Waiting for the board.": "Esperando el tablero.",
+	"Accuracy {value}": "Precisión {value}",
+	"First": "Primera",
+	"Forward": "Adelante",
+	"Last": "Última",
+	"Look up": "Buscar",
+	"To load a FEN or PGN, switch to 2D.": "Para cargar un FEN o PGN, cambia a 2D.",
+	"Less depth": "Menos profundidad",
+	"More depth": "Más profundidad"
 }
