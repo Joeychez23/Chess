@@ -2,7 +2,7 @@
  *  puzzleData.js  --  data service
  *	Puzzle Rows (#134)
  *  Turns a row of Lichess's puzzle CSV into a puzzle and the puzzle_db items scripts/importPuzzles.js writes: one puzzle item
- *  (p#<id> / p) and one pick item per rating band and per band & theme (b#<band>[#<theme>] / 8 hex), so a random key picks a puzzle
+ *  (p#<id> / p) and one pick item per rating band and per band & theme (b#<band>[#<theme>] / <8 hex>#<id>), so a random key picks a puzzle
  *
  */
 
@@ -49,12 +49,13 @@ function bandOf(rating) {
 }
 
 /**
- * @description A puzzle's sort key in its bands: the same id always gets the same key, so running the import twice writes the same items
+ * @description A puzzle's sort key in its bands: the same id always gets the same key, so running the import twice writes the same items.
+ *  The id makes it unique, since two puzzles of a band can share the hash's 8 hex characters (#607)
  * @param  {[string]} id [puzzle id]
- * @return {[string]} key [first 8 hex characters of sha256(id)]
+ * @return {[string]} key [first 8 hex characters of sha256(id), "#", id]
  */
 function pickKey(id) {
-	return createHash("sha256").update(id).digest("hex").slice(0, 8);
+	return `${createHash("sha256").update(id).digest("hex").slice(0, 8)}#${id}`;
 }
 
 /**

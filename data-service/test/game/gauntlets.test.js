@@ -9,7 +9,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
 const { useService, players, failTransactionWrite, client } = service;
-const { puzzleItems } = require("../../utils/puzzleData.js");
+const { puzzleItems, pickKey } = require("../../utils/puzzleData.js");
 const { connection } = require("../../db/db.client.js");
 const { featuredCard } = require("../../db/db.gauntlets.js");
 
@@ -135,6 +135,36 @@ test("a run that needs more than one page of a band still finds every puzzle", a
 	await seedMany(50, 1400);
 	assert.equal((await start({ min: 1400, max: 1600, length: 50 })).http, 200);
 	assert.equal(new Set(stored().ids).size, 50);
+});
+
+test("two puzzles of a band whose pick keys share their 8 hex characters can both be picked", async () => {
+	for (const id of ["pz02gt", "pz1ehe"]) { // THEIR SHA256 BOTH START c489b059
+		for (const Item of puzzleItems({ id, fen: FEN, moves: ["f3e5", "c6e5"], rating: 1400, rd: 80, themes: [], url: `https://lichess.org/training/${id}` })) { await client.putItem({ TableName: "puzzle_db", Item }); }
+	}
+	await seedMany(3, 1450);
+	assert.equal((await start({ min: 1400, max: 1600, length: 5 })).http, 200);
+	assert.ok(stored().ids.includes("pz02gt") && stored().ids.includes("pz1ehe"));
+});
+
+test("a band still on the old 8 hex pick keys is read page by page", async () => {
+	const ids = await seedMany(50, 1400);
+	const { Items } = await client.scan({ TableName: "puzzle_db" });
+	for (const item of Items.filter((item) => item.pk.S.startsWith("b#") && ids.includes(item.id.S))) {
+		await client.deleteItem({ TableName: "puzzle_db", Key: { pk: item.pk, sk: item.sk } });
+		await client.putItem({ TableName: "puzzle_db", Item: { ...item, sk: { S: pickKey(item.id.S).slice(0, 8) } } });
+	}
+	assert.equal((await start({ min: 1400, max: 1600, length: 50 })).http, 200);
+	assert.equal(new Set(stored().ids).size, 50);
+});
+
+test("a puzzle under both its old and its new pick key is picked once", async () => {
+	const ids = await seedMany(5, 1400);
+	const { Items } = await client.scan({ TableName: "puzzle_db" });
+	for (const item of Items.filter((item) => item.pk.S.startsWith("b#") && ids.includes(item.id.S))) {
+		await client.putItem({ TableName: "puzzle_db", Item: { ...item, sk: { S: item.sk.S.slice(0, 8) } } });
+	}
+	assert.equal((await start({ min: 1400, max: 1600, length: 5 })).http, 200);
+	assert.deepEqual([...stored().ids].sort(), [...ids].sort());
 });
 
 test("a second start is refused", async () => {

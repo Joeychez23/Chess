@@ -53,8 +53,8 @@ async function nextPage(band, theme) {
 	let ids = await candidates(band.band, theme, band.at);
 	if (band.wrapped) { ids = ids.filter((id) => pickKey(id) < band.from); }
 	if (ids.length) {
-		band.at = `${pickKey(ids[ids.length - 1])}0`; // THE SMALLEST KEY AFTER THE LAST ONE READ
-		return ids;
+		band.at = `${pickKey(ids[ids.length - 1])}#`; // THE SMALLEST KEY AFTER THE LAST ONE READ: AN ID IS LETTERS AND DIGITS, ALL AFTER "#"
+		return [...new Set(ids)]; // WHILE AN IMPORT RUNS, A PUZZLE CAN SIT UNDER ITS OLD 8 HEX KEY AND ITS NEW ONE, SIDE BY SIDE (#607)
 	}
 	if (band.wrapped || band.from == FIRST_KEY) { band.done = true; return []; }
 	band.wrapped = true;
