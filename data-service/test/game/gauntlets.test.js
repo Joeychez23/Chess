@@ -11,7 +11,8 @@ const service = require("../helpers/service.js");
 const { useService, players, failTransactionWrite, client } = service;
 const { puzzleItems, pickKey } = require("../../utils/puzzleData.js");
 const { connection } = require("../../db/db.client.js");
-const { featuredCard } = require("../../db/db.gauntlets.js");
+const dbGauntlets = require("../../db/db.gauntlets.js");
+const { featuredCard } = dbGauntlets;
 
 useService();
 
@@ -398,6 +399,26 @@ test("unsaving the featured card unfeatures it", async () => {
 	assert.equal(res.card.saved, false);
 	assert.equal(res.featured, null);
 	assert.equal(service.peek("user_db", "alice").gauntlet_featured, undefined);
+});
+
+test("unsaving the featured card while another tab features a second one answers with the second", async () => {
+	const first = await finishedCard();
+	const second = await finishedCard();
+	await change(first.id, "feature");
+	const unfeature = dbGauntlets.unfeature;
+	dbGauntlets.unfeature = async (...args) => { // THE OTHER TAB'S FEATURE LANDS BETWEEN THE READ OF THE ROW AND THE UNFEATURE
+		await change(second.id, "feature");
+		return unfeature(...args);
+	};
+	try {
+		const res = await change(first.id, "unsave");
+		assert.equal(res.http, 200);
+		assert.equal(res.card.saved, false);
+		assert.equal(res.featured, second.id);
+	} finally {
+		dbGauntlets.unfeature = unfeature;
+	}
+	assert.equal(service.peek("user_db", "alice").gauntlet_featured.S, `g#${second.id.replace("-", "#")}`);
 });
 
 test("the list is newest first and skips expired cards", async () => {

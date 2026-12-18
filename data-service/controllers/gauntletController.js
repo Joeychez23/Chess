@@ -144,8 +144,9 @@ function postCard(action) {
 		const row = (await retrieveUser(userId, true)).user_data;
 		let featured = row?.gauntlet_featured?.S;
 		if (action == "unsave" && featured == Key.sk.S) {
-			await gauntlets.unfeature(userId, Key.sk.S); // ONLY WHILE IT'S STILL THIS CARD
-			featured = null;
+			const off = await gauntlets.unfeature(userId, Key.sk.S); // ONLY WHILE IT'S STILL THIS CARD
+			// A 409: ANOTHER TAB FEATURED A CARD SINCE THE READ, SO ANSWER WITH THE ONE FEATURED NOW
+			featured = off.status == 200 ? null : (await retrieveUser(userId, true)).user_data?.gauntlet_featured?.S;
 		}
 		const keep = action != "unsave";
 		const saved = await gauntlets.markSaved(Key, keep, expiresAt(card.completedAt));
