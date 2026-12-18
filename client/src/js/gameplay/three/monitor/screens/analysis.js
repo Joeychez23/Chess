@@ -8,13 +8,11 @@
  *
  */
 
-import { boxW, flow, drawFlow, FLOW_PAD } from "../kit.js";
+import { boxW, flow, flowScreen, pressPanel, spoken } from "../kit.js";
 import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
 const W = insideOf("analysis").w;
-const LINE_ID = "engineLine:"; // AN ENGINE LINE'S BUTTON id, ITS INDEX AFTER THE COLON
-const FIELDS = ["analysisBotSelect", "analysisSideSelect"];
 
 /**
  * @description Where everything goes for the window's width
@@ -33,7 +31,7 @@ function plan(v) {
 	f.text(`${t("Max depth")}: ${e.limit ?? ""}`, "dim");
 	f.row([e.toggle ? { id: "engineToggle", label: e.toggle, enabled: true } : null, { id: "engineShallower", label: "-", say: t("Less depth"), enabled: !(e.limit <= e.min) }, { id: "engineDeeper", label: "+", say: t("More depth"), enabled: !(e.limit >= e.max) }]);
 	if (e.sealed) { f.text(e.sealed, "dim"); }
-	else { (e.lines || []).forEach((l, i) => f.row([{ id: `${LINE_ID}${i}`, label: `${l.score}  ${l.moves}`, enabled: true }])); }
+	else { (e.lines || []).forEach((l, i) => f.row([{ id: `engineLine:${i}`, label: `${l.score}  ${l.moves}`, enabled: true }])); }
 	if (a.bot) {
 		f.gap();
 		f.row([{ id: "analysisBotSelect", label: `${t("Play against")}: ${a.bot.level}`, enabled: true }]);
@@ -47,44 +45,15 @@ function plan(v) {
 	return f;
 }
 
-/**
- * @description The content's size for the window's width
- * @param  {[object]} v [screen data]
- * @return {[object]} { w, h }
- */
-function size(v) {
-	const f = plan(v);
-	return { w: f.w, h: f.y + FLOW_PAD };
-}
+const { size, draw, buttons } = flowScreen(plan);
 
 /**
- * @description Draws the panel
- * @param  {[CanvasRenderingContext2D]} ctx
- * @param  {[object]} v [screen data]
- */
-function draw(ctx, v) {
-	drawFlow(ctx, v, plan(v));
-}
-
-/**
- * @description The screen's buttons, in the keyboard's order
- * @param  {[object]} v [screen data]
- * @return {[object[]]}
- */
-function buttons(v) {
-	return plan(v).buttons;
-}
-
-/**
- * @description A press: Explorer comes to the front, a line plays by its index, a field steps to its next option, the rest click
+ * @description A press: Explorer comes to the front, the rest go to the panel (pressPanel: a line plays by its index)
  * @param  {[string]} id
  * @param  {[object]} handlers
  */
 function press(id, handlers) {
-	if (id === "explorer") { handlers.screen("explorer"); }
-	else if (id.startsWith(LINE_ID)) { handlers.panel("engineLine", Number(id.slice(LINE_ID.length))); }
-	else if (FIELDS.includes(id)) { handlers.panel(id, "next"); }
-	else { handlers.panel(id); }
+	if (id === "explorer") { handlers.screen("explorer"); } else { pressPanel(id, handlers); }
 }
 
 /**
@@ -96,7 +65,7 @@ function speak(v) {
 	const a = v.analysis;
 	if (!a) { return t("Waiting for the board."); }
 	const e = a.engine || {};
-	return [a.step && a.step.label, e.score, e.depth].filter(Boolean).map((s) => String(s).replace(/[.!?]?$/, (end) => end || ".")).join(" ");
+	return spoken([a.step && a.step.label, e.score, e.depth]);
 }
 
 export { plan, size, draw, buttons, press, speak };

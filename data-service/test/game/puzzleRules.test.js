@@ -8,7 +8,7 @@
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseRow, rangeBands, validRange, bandOf, pickKey, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
+const { parseRow, rangeBands, validRange, bandOf, pickHash, pickKey, pickKeyAfter, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
 const { writeRequests } = require("../../scripts/importPuzzles.js");
 
 const SAME_HEX = ["pz02gt", "pz1ehe"]; // THEIR SHA256 BOTH START c489b059
@@ -44,6 +44,9 @@ test("two puzzles whose hashes start with the same 8 hex characters get differen
 	const [a, b] = SAME_HEX.map(pickKey);
 	assert.equal(a, "c489b059#pz02gt");
 	assert.equal(b, "c489b059#pz1ehe");
+	assert.equal(pickHash("pz02gt"), "c489b059");
+	assert.equal(pickKeyAfter("pz02gt"), "c489b059#pz02gt#");
+	assert.ok(pickKey("pz02gt") < pickKeyAfter("pz02gt") && pickKeyAfter("pz02gt") < "c489b059#pz02gt0", "before any longer id under the same 8 hex");
 });
 
 test("the import deletes each old 8 hex pick key once, right after its puzzle's new pick item", () => {

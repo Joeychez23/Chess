@@ -23,7 +23,7 @@ const PUZZLE_BUTTONS = ["puzzleShow", "puzzleRetry", "puzzleNext", "gauntletForf
 const PUZZLE_FIELDS = ["puzzleRange", "puzzleLength", "puzzleTheme"];
 const BOX_STATES = ["solved", "missed", "forfeited"]; // A GAUNTLET BOX'S CLASS (card.js drawBoxes)
 const CLICKS = new Set([...PUZZLE_BUTTONS, "replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "analysisBotMove", "explorerLichess", "explorerMasters"]);
-const CYCLES = new Set([...PUZZLE_FIELDS, "analysisBotSelect", "analysisSideSelect"]); // SELECTS: THE MONITOR'S "next" PICKS THE NEXT OPTION
+const CYCLES = new Set([...PUZZLE_FIELDS, "analysisBotSelect", "analysisSideSelect"]); // SELECTS: A MONITOR PRESS PICKS THE NEXT OPTION
 const DEPTH = { engineDeeper: 1, engineShallower: -1 };
 const WATCHED = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-pressed", "aria-selected", "open", "data-sealed"] };
 
@@ -104,6 +104,7 @@ function botOf() {
 }
 
 const percent = (row, side) => parseInt(row.querySelector(`.${side}`)?.style.width, 10) || 0;
+const shownLines = () => Array.from(el("engineLines").querySelectorAll(".engineLine")).filter((line) => !line.hidden);
 
 let heldEngine = null; // THE LAST ENGINE READ THAT HAD LINES
 
@@ -151,8 +152,6 @@ function analysisData() {
 	};
 }
 
-const shownLines = () => Array.from(el("engineLines").querySelectorAll(".engineLine")).filter((line) => !line.hidden);
-
 /**
  * @description The page panels as the monitor's data (merged into monitorData). A missing page is a game's
  * @return {[object]} { page: "game" | "puzzle" | "analysis", puzzle: null | {...}, analysis: null | {...} } (the shape: docs spec, boards in the 3D room)
@@ -165,14 +164,6 @@ function panelData() {
 /* ---------------------------------------------------------------- */
 // Pressing
 /* ---------------------------------------------------------------- */
-// The control an id presses, null for an unknown one
-function targetOf(id, value) {
-	if (id === "engineLine") { return shownLines()[value] || null; }
-	if (id === "explorerRow") { return Number.isInteger(value) ? el("explorerRows").children[value]?.querySelector(".explorerMove") || null : null; }
-	if (Object.hasOwn(DEPTH, id)) { return el("engineLimit"); }
-	if (id === "explorerOpen") { return el("explorerBox"); }
-	return CLICKS.has(id) || CYCLES.has(id) ? el(id) : null;
-}
 
 // The next option, the last wrapping to the first, heard as the player's own pick
 function cycle(select) {
@@ -189,27 +180,35 @@ function deepen(slider, by) {
 	["input", "change"].forEach((type) => slider.dispatchEvent(new Event(type, { bubbles: true })));
 }
 
+const click = (node) => node.click();
+const nth = (list, i) => (Number.isInteger(i) ? list[i] : null); // A LINE OR ROW BY ITS INDEX: "toString" IS NO INDEX
+
+// The explorer opened or closed, heard as the player's own toggle
+function flip(box) {
+	box.open = !box.open; // THE EXPLORER ONLY ASKS WHILE IT IS OPEN, AS ON 2D
+	box.dispatchEvent(new Event("toggle"));
+}
+
+// The control an id presses & what the press does to it; no control for an unknown id
+function controlOf(id, value) {
+	if (id === "engineLine") { return [nth(shownLines(), value), click]; }
+	if (id === "explorerRow") { return [nth(el("explorerRows").children, value)?.querySelector(".explorerMove"), click]; }
+	if (Object.hasOwn(DEPTH, id)) { return [el("engineLimit"), (slider) => deepen(slider, DEPTH[id])]; } // NOT `in`: "toString" WOULD MATCH
+	if (id === "explorerOpen") { return [el("explorerBox"), flip]; }
+	if (CYCLES.has(id)) { return [el(id), cycle]; }
+	return [CLICKS.has(id) ? el(id) : null, click];
+}
+
 /**
- * @description A monitor press on a page panel: clicks or changes the real control, so its own listener runs. Unknown ids & hidden or
- * disabled controls do nothing (the monitor's copy can be a frame old)
+ * @description A monitor press on a page panel: clicks or changes the real control, so its own listener runs; a select steps to its
+ * next option. Unknown ids & hidden or disabled controls do nothing (the monitor's copy can be a frame old)
  * @param  {[string]} id [a puzzle button's id, puzzleRange/Length/Theme, replayFirst/Back/Forward/Last, engineToggle, engineDeeper,
  * engineShallower, engineLine, analysisBotSelect, analysisSideSelect, analysisBotMove, explorerOpen, explorerLichess, explorerMasters, explorerRow]
- * @param  {[*]} value ["next" for a select, the line's or row's index for engineLine & explorerRow]
+ * @param  {[number]} value [the line's or row's index for engineLine & explorerRow; unused for the rest]
  */
 function panelPress(id, value) {
-	const target = targetOf(id, value);
-	if (!target || !shown(target) || target.disabled) { return; }
-	if (CYCLES.has(id)) {
-		if (value === "next") { cycle(target); }
-		return;
-	}
-	if (Object.hasOwn(DEPTH, id)) { return deepen(target, DEPTH[id]); } // NOT `in`: "toString" WOULD MATCH
-	if (id === "explorerOpen") {
-		target.open = !target.open; // THE EXPLORER ONLY ASKS WHILE IT IS OPEN, AS ON 2D
-		target.dispatchEvent(new Event("toggle"));
-		return;
-	}
-	target.click();
+	const [target, act] = controlOf(id, value);
+	if (target && shown(target) && !target.disabled) { act(target); }
 }
 
 /**

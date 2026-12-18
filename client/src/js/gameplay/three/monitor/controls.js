@@ -7,7 +7,7 @@
  */
 
 import { W, H, FOOT, sentence } from "./kit.js";
-import { TABBED, TITLES } from "./windows.js";
+import { TABBED, TITLES, tabIds } from "./windows.js";
 import { drawable } from "../pixelFont.js";
 import { t } from "../../../i18n/index.js";
 
@@ -44,7 +44,7 @@ const PAGE_TAB_W = FOOT.tabW + 10; // THE PAGE WINDOW'S TAB: "ANALYSIS" & "ANÁL
  * @return {[object[]]} buttons, { id: "tab:<screen>", x, y, w, h, label, enabled: true }
  */
 export function tabButtons(page = null) {
-	return [...TABBED, ...(page ? [page] : [])].map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: i < TABBED.length ? FOOT.tabW : PAGE_TAB_W, h: FOOT.h, label: TITLES[id], enabled: true }));
+	return tabIds(page).map((id, i) => ({ id: `tab:${id}`, x: FOOT.x + i * FOOT.pitch, y: FOOT.y, w: i < TABBED.length ? FOOT.tabW : PAGE_TAB_W, h: FOOT.h, label: TITLES[id], enabled: true }));
 }
 
 // How far a point is from a button's box (Chebyshev distance), 0 inside it.
@@ -129,8 +129,8 @@ export function keyAction(key, typing, page = null) {
 	if (key.length === 1 && KEYS[key.toLowerCase()]) { return { type: "move", dir: KEYS[key.toLowerCase()] }; }
 	if (ARROWS[key]) { return { type: "move", dir: ARROWS[key] }; }
 	if (key === "Enter" || key === " ") { return { type: "press" }; }
-	if (key === "5" && page) { return { type: "tab", id: page }; }
-	return /^[1-4]$/.test(key) ? { type: "tab", id: TABBED[key - 1] } : null; // SESSION, LOG, MAIL, SYSTEMS: THE FOOTER'S ORDER
+	const id = /^[1-9]$/.test(key) ? tabIds(page)[key - 1] : null; // SESSION, LOG, MAIL, SYSTEMS, THE PAGE'S: THE FOOTER'S ORDER
+	return id ? { type: "tab", id } : null;
 }
 
 /**

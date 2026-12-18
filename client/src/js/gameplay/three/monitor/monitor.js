@@ -16,7 +16,7 @@ import { eventsFrom, plies } from "./events.js";
 import { createConsole } from "./console.js";
 import { createPhases, bootLines } from "./boot.js";
 import { tabButtons, hit, nextFocus, keyAction, describe } from "./controls.js";
-import { IDS, TABBED, TITLES, open as openWin, close as closeWin, shown, front, at as winAt, move, resize, parts, thumbTo, page } from "./windows.js";
+import { IDS, TITLES, open as openWin, close as closeWin, shown, front, at as winAt, move, resize, parts, thumbTo, page, available, pageTab, tabIds } from "./windows.js";
 import { SCREEN, NAMES } from "./screens/index.js";
 import { t } from "../../../i18n/index.js";
 
@@ -32,21 +32,7 @@ const inside = (r, x, y) => Boolean(r) && x >= r.x && x < r.x + r.w && y >= r.y 
 // (one longer than the view shows its start)
 const showing = (pos, len, s, size) => (pos < s || len > size ? pos : pos + len > s + size ? pos + len - size : s);
 
-/**
- * @description Whether a window is on this page: Puzzle only on /puzzles, Analysis & Explorer only on /analysis, every other always
- * @param  {[string]} id [a window id]
- * @param  {[object]} data [the game data; a missing data.page is a game]
- * @return {[boolean]}
- */
-export function available(id, data) {
-	const page = (data && data.page) || "game";
-	if (id === "puzzle") { return page === "puzzle"; }
-	if (id === "analysis" || id === "explorer") { return page === "analysis"; }
-	return true;
-}
-
-// The page's own window, footer tab 5: Puzzle on /puzzles, Analysis on /analysis, none on a game
-const pageWindow = (data) => (data && (data.page === "puzzle" || data.page === "analysis") ? data.page : null);
+export { available }; // THE TESTS READ IT HERE (windows.js)
 
 /* ---------------------------------------------------------------- */
 // Monitor
@@ -97,7 +83,7 @@ export function createMonitor(deps) {
 	const say = (text) => { if (text && zoomedNow()) { deps.announce(text); } };
 	const winOf = (id) => term.wins.find((w) => w.id === id);
 	const wins = () => term.wins.filter((w) => available(w.id, data)); // THE WINDOWS ON THIS PAGE: NO OTHER SHOWS, TAKES A PRESS OR HAS THE FRONT
-	const pageWin = () => pageWindow(data);
+	const pageWin = () => pageTab(data);
 	const frontId = () => (front(wins()) || {}).id || null;
 	const announceWindow = (L) => say(t("{name} window. {text}", { name: NAMES[L.id], text: SCREEN[L.id].speak(L.v) }));
 	const advance = () => phases.advance(Boolean(data && data.offline));
@@ -184,7 +170,7 @@ export function createMonitor(deps) {
 	// Where the focus rests on the front window: the console on Session, its tab, or its close box (Diagnostics, Theme);
 	// with no window showing, the tab of `fallback` (else Session's)
 	function home(fallback) {
-		const id = frontId(), tabbed = (x) => TABBED.includes(x) || (x !== null && x === pageWin());
+		const id = frontId(), tabbed = (x) => tabIds(pageWin()).includes(x);
 		if (!id) { return `tab:${tabbed(fallback) ? fallback : "session"}`; }
 		if (id === "session") { return "console"; }
 		return tabbed(id) ? `tab:${id}` : "win:close";

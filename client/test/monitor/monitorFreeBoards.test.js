@@ -1,29 +1,21 @@
 /*
  *  monitorFreeBoards.test.js  --  chess frontend tests
  *	The monitor on a free board (/puzzles & /analysis, data.page "puzzle" or "analysis"): the drawable text of the panels, the Log's lines,
- *	the console's resign & init, the admin window's override & the menu's forfeit. A data without page is a game's, as before.
+ *	the console's resign & init, & the admin window's override. A data without page is a game's, as before.
  *	Run with npm run test:client
  *
  */
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, runFunctions } = require("../helpers/source.js");
 const { drawnText } = require("../../src/js/gameplay/monitor/data.js");
 const { eventsFrom } = require("../../src/js/gameplay/three/monitor/events.js");
 const { run } = require("../../src/js/gameplay/three/monitor/commands.js");
 const admin = require("../../src/js/gameplay/three/monitor/screens/admin.js");
-
-const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const ALL = ["hint", "takeback", "draw", "restart", "pgn"].map((id) => ({ id, label: id, shown: true, enabled: true }));
+const h = require("../helpers/monitorHarness.js");
 
 // A friend game, the player is White, nothing played yet; over: the fields that differ
-function data(over = {}) {
-	return {
-		gameId: null, who: "GUEST", signedIn: false, ai: false, over: false, yourTurn: true, playerColor: "w", offline: false, fen: START, check: false,
-		moves: [], offers: { draw: null, takeback: null }, actions: ALL, ...over,
-	};
-}
+const data = (over = {}) => h.base({ gameId: null, ai: false, ...over });
 
 const line = (text, tone = "ink", mail = null) => ({ text, tone, mail });
 
@@ -157,27 +149,5 @@ describe("the admin window on a free board", () => {
 	test("a game's override is on as before", () => {
 		assert.deepEqual(admin.override(v({})), { line: "End session", enabled: true, asking: false });
 		assert.deepEqual(admin.override(v({ page: "game" })), { line: "End session", enabled: true, asking: false });
-	});
-});
-
-describe("the menu's forfeit on a free board", () => {
-	function forfeitRig(game) {
-		const calls = [];
-		const scope = {
-			game, optRestartBtn: {}, isBusy: () => false, moveInFlight: () => false, showStatus: (slot, text) => calls.push(["status", text]), MESSAGE_TIME: 1,
-			cancelAiTurn() {}, setFill: () => calls.push("fill"), stopFill() {}, forfeitGame: async () => { calls.push("ask"); return { state: "CLOSED" }; },
-			showGameOver: () => calls.push("gameOver"), chessInst: { turn: () => "w" }, giveAiTurn() {}, console: { log() {} }, t: (text) => text,
-		};
-		return { calls, ...runFunctions(readSrc("js/gameplay/menu/endGame.js"), ["forfeit"], scope) };
-	}
-	test("a free board's forfeit asks the server nothing", async () => {
-		const { calls, forfeit } = forfeitRig({ freeBoard: true, puzzle: true, GAME_ID: null });
-		await forfeit();
-		assert.deepEqual(calls, []);
-	});
-	test("a game's forfeit still asks the server", async () => {
-		const { calls, forfeit } = forfeitRig({ GAME_ID: "g1" });
-		await forfeit();
-		assert.deepEqual(calls, ["fill", "ask", "gameOver"]);
 	});
 });

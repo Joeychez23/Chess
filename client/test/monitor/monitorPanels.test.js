@@ -24,6 +24,7 @@ Module._load = function (request, parent, ...rest) {
 };
 const { panelData, panelPress, watchPanels } = require("../../src/js/gameplay/monitor/panels.js");
 Module._load = origLoad;
+const h = require("../helpers/monitorHarness.js"); // THE PANEL FIXTURES THE SCREEN TESTS DRAW FROM: KEPT IN STEP WITH panelData HERE
 
 let log = []; // WHAT THE CONTROLS HEARD: "click id", "change id", ...
 
@@ -134,7 +135,8 @@ describe("panelData's puzzle", () => {
 		assert.deepEqual([puzzle.status, puzzle.info, puzzle.count, puzzle.line, puzzle.note, puzzle.showNote], ["Correct!", "Find the best move for White. Nothing here is recorded.", "", "", "", false]);
 		assert.deepEqual(puzzle.boxes, []);
 		assert.equal(puzzle.card, null);
-		assert.deepEqual(puzzle.buttons.map((b) => b.id), ["puzzleShow", "puzzleRetry", "puzzleNext", "gauntletForfeit", "puzzleSource", "gauntletResume", "gauntletSignIn", "modeGauntlet", "modeUnlimited", "puzzleStart", "gauntletSave", "gauntletFeature", "gauntletNew"]);
+		assert.deepEqual(puzzle.buttons.map((b) => b.id), h.PUZZLE_BUTTON_IDS);
+		assert.deepEqual(Object.keys(puzzle).sort(), Object.keys(h.puzzlePanel()).sort(), "the screen tests' puzzle panel has panelData's fields");
 		const by = Object.fromEntries(puzzle.buttons.map((b) => [b.id, b]));
 		assert.deepEqual(by.puzzleShow, { id: "puzzleShow", label: "See the move", shown: true, enabled: true });
 		assert.deepEqual(by.puzzleNext, { id: "puzzleNext", label: "Next puzzle", shown: true, enabled: false });
@@ -233,6 +235,7 @@ function explorerRow(san, games, [white, draws, black], playable = true) {
 describe("panelData's analysis", () => {
 	test("the step, the engine with its shown lines, no bot, the explorer closed with nothing asked", () => {
 		analysisPanel();
+		assert.deepEqual(Object.keys(panelData().analysis).sort(), Object.keys(h.analysisPanel()).sort(), "the screen tests' analysis panel has panelData's fields");
 		assert.deepEqual(panelData().analysis, {
 			step: { label: "12... Nxe4", first: false, back: false, forward: true, last: true },
 			engine: { score: "+0.31", depth: "Depth 14", toggle: "Stop", limit: 18, min: 10, max: 30, lines: [{ score: "+0.31", moves: "1. e4 e5 2. Nf3" }, { score: "+0.20", moves: "1. d4 d5" }], sealed: null },
@@ -308,21 +311,20 @@ describe("panelPress", () => {
 		for (const id of ["puzzleShow", "puzzleRetry", "gauntletSave", "gauntletResume", "nope", "puzzlePanel", "optRestart", "toString", "constructor"]) { assert.equal(panelPress(id), undefined); }
 		assert.deepEqual(log, []);
 	});
-	test("a puzzle list's next picks the next choice, wraps from the last to the first and says it changed", () => {
+	test("a press on a puzzle list picks the next choice, wraps from the last to the first and says it changed", () => {
 		unlimitedPanel();
-		panelPress("puzzleRange", "next");
+		panelPress("puzzleRange");
 		assert.equal(el("puzzleRange").selectedIndex, 0, "the last wraps to the first");
-		panelPress("puzzleTheme", "next");
+		panelPress("puzzleTheme");
 		assert.equal(el("puzzleTheme").selectedIndex, 0);
-		panelPress("puzzleLength", "next");
+		panelPress("puzzleLength");
 		assert.equal(el("puzzleLength").selectedIndex, 1);
 		assert.deepEqual(log, ["change puzzleRange", "change puzzleTheme", "change puzzleLength"]);
 	});
-	test("a list without next, or in a hidden form, is left as it is", () => {
+	test("a list in a hidden form is left as it is", () => {
 		unlimitedPanel();
-		panelPress("puzzleLength");
 		el("puzzleForm").hidden = true;
-		panelPress("puzzleLength", "next");
+		panelPress("puzzleLength");
 		assert.equal(el("puzzleLength").selectedIndex, 0);
 		assert.deepEqual(log, []);
 	});
@@ -350,20 +352,21 @@ describe("panelPress", () => {
 		panelPress("engineShallower");
 		assert.equal(el("engineLimit").value, "10");
 	});
-	test("an engine line is the nth shown line; one past them does nothing", () => {
+	test("an engine line is the nth shown line; one past them, or an index that is no number, does nothing", () => {
 		analysisPanel();
 		panelPress("engineLine", 1);
 		panelPress("engineLine", 2);
+		assert.doesNotThrow(() => panelPress("engineLine", "toString"));
 		assert.deepEqual(log, ["click button"]);
 	});
 	test("the bot's lists cycle like the puzzle's; the side only while its field shows", () => {
 		analysisPanel();
 		el("analysisBot").hidden = false;
-		panelPress("analysisBotSelect", "next");
+		panelPress("analysisBotSelect");
 		assert.equal(el("analysisBotSelect").selectedIndex, 1);
-		panelPress("analysisSideSelect", "next");
+		panelPress("analysisSideSelect");
 		el("analysisSideField").hidden = false;
-		panelPress("analysisSideSelect", "next");
+		panelPress("analysisSideSelect");
 		assert.equal(el("analysisSideSelect").selectedIndex, 1);
 		assert.deepEqual(log, ["change analysisBotSelect", "change analysisSideSelect"]);
 	});

@@ -8,42 +8,10 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { Chess } = require("chess.js");
 const { readSrc } = require("../helpers/source.js");
-const { stubImportsOf } = require("../helpers/importStubs.js");
+const { frame } = require("../helpers/drawBoardFrame.js");
 
-const R = globalThis.__FREE_BOARD_3D = { game: {}, chess: new Chess() };
-stubImportsOf("/gameplay/renderer/renderer.draw.js", {
-	"../state/index.js": "const R = globalThis.__FREE_BOARD_3D; export const game = R.game; export const chessInst = new Proxy({}, { get: (t, name) => (...args) => R.chess[name](...args) });",
-	"../captures/index.js": "export function capturesAt() { return []; }",
-	"../premove/index.js": "export function canPremoveNow() { return false; }",
-	"../cards/statusPref.js": "export function current() { return 'effects'; }",
-	"./renderer.table.js": "export function tableUp() {}",
-});
-// syncTaken3D requires the move list inside the function (an ES module has no require of its own): the frame's taken pieces aren't checked here
-globalThis.require = (specifier) => { if (specifier === "../movelist/index.js") { return { moveHistory: () => ({ moves: [], startFen: null }) }; } throw new Error(`not stubbed: ${specifier}`); };
-const { drawBoard } = require("../../src/js/gameplay/renderer/renderer.draw.js");
-const rendererState = require("../../src/js/gameplay/renderer/renderer.state.js");
-
-const START = new Chess().fen();
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-
-/** Draws one frame of the board at fen, the 3D board showing shown, & returns what the 3D board was told */
-function frame({ fen = START, shown = fen, changes = {} } = {}) {
-	R.chess = new Chess(fen);
-	for (const key of Object.keys(R.game)) { delete R.game[key]; }
-	Object.assign(R.game, { playerColor: "w", viewColor: "w", response: { state: "OPEN" }, mousedownTile: false, clickedTile: false,
-		premove: null, currPromotion: false, menuToggled: false, reduceMotion: false, drawScreen() { } }, changes);
-	const told = { highlight: {} };
-	Object.assign(rendererState.state, { shownMarks: null, shownFen: shown, skipAnimation: false });
-	rendererState.state.board3D = new Proxy({}, { get: (t, name) => (...args) => {
-		if (name === "highlight") { told.highlight[args[1]] = args[0]; }
-		else { told[name] = args; }
-		return name === "hasCards" ? false : undefined;
-	} });
-	drawBoard();
-	return told;
-}
 
 test("a free board keeps the view's menu items (Switch view, Reset view) and still hides the game's", () => {
 	const block = readSrc("js/gameplay/index.js").match(/\tif \(game\.freeBoard\) \{[^\n]*\n\t\tfor \(const id of \[([^\]]*)\]\)/);

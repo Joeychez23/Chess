@@ -22,7 +22,7 @@ group("termStore", () => {
 
 	const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("full"); } };
 
-	// ALL TEN WINDOWS, MOVED ABOUT: THE LOG OPEN & IN FRONT, SESSION MINIMIZED
+	// ALL THE WINDOWS, MOVED ABOUT: THE LOG OPEN & IN FRONT, SESSION MINIMIZED
 	function WINS() {
 		return windows.close(windows.open(windows.defaults(), "log"), "session");
 	}
@@ -86,7 +86,7 @@ group("termStore", () => {
 		assert.deepEqual(clean(full()).wins, WINS());
 		assert.deepEqual(clean({ ...full(), wins: "nope" }).wins, windows.defaults());
 		const far = clean({ ...full(), wins: [{ id: "log", x: 9999, y: -50, w: 5, h: 5, open: true, min: false }] }).wins;
-		assert.equal(far.length, 10);
+		assert.equal(far.length, windows.IDS.length);
 		const log = far.find((w) => w.id === "log");
 		assert.ok(log.x + log.w <= 426 && log.y >= 16 && log.w >= 60 && log.h >= 40);
 	});
@@ -212,10 +212,12 @@ group("windows", () => {
 	const w = require("../../src/js/gameplay/three/monitor/windows.js");
 
 	const { IDS, TABBED, TITLES, DESK, MIN_W, MIN_H, TITLE_H, BAR, GRIP } = w;
+	const { NAMES } = require("../../src/js/gameplay/three/monitor/screens/index.js");
 
 	const { inside, whole } = require("../helpers/monitorCanvas.js");
 	const onDesk = (r) => inside(r, DESK);
 	const ids = (wins) => wins.map((x) => x.id);
+	const byId = (wins, id) => wins.find((x) => x.id === id);
 	const WIN = { id: "log", x: 20, y: 20, w: 280, h: 194, open: true, min: false };
 	const RECTS = ["frame", "title", "close", "view", "grip", "vbar", "hbar", "vthumb", "hthumb"];
 
@@ -226,6 +228,7 @@ group("windows", () => {
 			assert.deepEqual(TITLES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL", puzzle: "PUZZLE", analysis: "ANALYSIS", explorer: "EXPLORER" });
 			assert.deepEqual(DESK, { x: 8, y: 16, w: 410, h: 202 });
 			assert.deepEqual([MIN_W, MIN_H, TITLE_H, BAR, GRIP], [60, 40, 13, 7, 7]);
+			for (const id of IDS) { assert.ok(NAMES[id], `${id} has a spoken name`); }
 		});
 	});
 
@@ -252,7 +255,7 @@ group("windows", () => {
 			assert.notEqual(a, b);
 			a.forEach((x, i) => assert.notEqual(x, b[i]));
 			a[0].x = 99;
-			assert.equal(w.defaults()[0].x, 133);
+			assert.equal(w.defaults()[0].x, b[0].x);
 		});
 		test("every default lies on the desk", () => w.defaults().forEach((x) => assert.ok(onDesk(x), x.id)));
 	});
@@ -311,22 +314,23 @@ group("windows", () => {
 
 	describe("stacking", () => {
 		const start = () => w.defaults();
+		const toFront = (id) => [...ids(start()).filter((x) => x !== id), id];
 		test("open brings it to the front, open, others in order", () => {
 			const wins = start();
 			const before = JSON.stringify(wins);
 			const out = w.open(wins, "log");
 			assert.equal(JSON.stringify(wins), before);
-			assert.deepEqual(ids(out), ["explorer", "analysis", "puzzle", "admin", "systems", "diag", "theme", "mail", "session", "log"]);
-			assert.deepEqual(out[9], { ...start()[5], open: true, min: false });
+			assert.deepEqual(ids(out), toFront("log"));
+			assert.deepEqual(out.at(-1), { ...byId(start(), "log"), open: true, min: false });
 		});
 		test("raise moves it to the front and changes nothing else", () => {
 			const wins = start();
 			const before = JSON.stringify(wins);
 			const out = w.raise(wins, "mail");
 			assert.equal(JSON.stringify(wins), before);
-			assert.deepEqual(ids(out), ["explorer", "analysis", "puzzle", "admin", "systems", "log", "diag", "theme", "session", "mail"]);
-			assert.deepEqual(out[9], wins[8]);
-			assert.notEqual(out[9], wins[8]);
+			assert.deepEqual(ids(out), toFront("mail"));
+			assert.deepEqual(out.at(-1), byId(wins, "mail"));
+			assert.notEqual(out.at(-1), byId(wins, "mail"));
 		});
 		test("close shuts it and clears min, order kept", () => {
 			const wins = start();
@@ -334,7 +338,7 @@ group("windows", () => {
 			const out = w.close(wins, "mail");
 			assert.equal(JSON.stringify(wins), before);
 			assert.deepEqual(ids(out), ids(wins));
-			assert.deepEqual(out[8], { ...wins[8], open: false, min: false });
+			assert.deepEqual(byId(out, "mail"), { ...byId(wins, "mail"), open: false, min: false });
 		});
 		test("an unknown id returns an equal list", () => {
 			for (const f of [w.open, w.raise, w.close]) assert.deepEqual(f(start(), "nope"), start());
@@ -379,18 +383,18 @@ group("windows", () => {
 		test("duplicates keep the first, unknown ids and non-objects are dropped, order kept", () => {
 			const raw = [null, "log", { id: "log", x: 30, y: 30, w: 100, h: 100, open: true, min: false }, { id: "zap" }, { id: "log", x: 1 }, ...w.defaults().filter((x) => x.id !== "log")];
 			const out = w.clean(raw);
-			assert.deepEqual(ids(out), ["log", "explorer", "analysis", "puzzle", "admin", "systems", "diag", "theme", "mail", "session"]);
+			assert.deepEqual(ids(out), ["log", ...ids(w.defaults()).filter((x) => x !== "log")]);
 			assert.deepEqual(out[0], { id: "log", x: 30, y: 30, w: 100, h: 100, open: true, min: false });
 		});
 		test("a missing id is added at the back at its default", () => {
 			const out = w.clean(w.defaults().filter((x) => x.id !== "mail"));
-			assert.deepEqual(ids(out), ["mail", "explorer", "analysis", "puzzle", "admin", "systems", "log", "diag", "theme", "session"]);
-			assert.deepEqual(out[0], w.defaults()[8]);
+			assert.deepEqual(ids(out), ["mail", ...ids(w.defaults()).filter((x) => x !== "mail")]);
+			assert.deepEqual(out[0], byId(w.defaults(), "mail"));
 		});
 		test("NaN or strings for numbers fall back, records are clamped, flags strictly boolean", () => {
 			const raw = [{ id: "theme", x: NaN, y: "5", w: 9999, h: 10, open: "yes", min: 1 }, { id: "diag", x: 500, y: -5, w: 100.6, h: 50, open: true, min: true }, { id: "log", open: false, min: true }];
 			const out = w.clean(raw);
-			assert.deepEqual(out.slice(7), [
+			assert.deepEqual(out.slice(-3), [
 				{ id: "theme", x: DESK.x, y: 60, w: DESK.w, h: 40, open: false, min: false },
 				{ id: "diag", x: DESK.x + DESK.w - 101, y: DESK.y, w: 101, h: 50, open: true, min: false }, // A KEPT min IS DROPPED: NOTHING MINIMIZES
 				{ id: "log", x: 73, y: 20, w: 280, h: 194, open: false, min: false },

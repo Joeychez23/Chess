@@ -79,6 +79,17 @@ export function sideTag(d, side) {
 }
 
 /**
+ * @description The tag of a side no player owns against a rival: a free board's by its colour (both sides are the player's board),
+ * a watched game's by its player's name
+ * @param {object} d game data
+ * @param {string} side "w" or "b"
+ * @return {string} "[White]" on a free board, else sideTag's
+ */
+export function boardTag(d, side) {
+	return freeBoard(d) ? `[${side === "w" ? t("White") : t("Black")}]` : sideTag(d, side);
+}
+
+/**
  * @description The colour to move, from the FEN's second field; without one, by whose turn it is
  * @param {object} d game data
  * @return {string} "w" or "b"
@@ -121,10 +132,8 @@ export function eventsFrom(prev, next) {
 	}
 	const reversal = from < before.length && !next.over && !freeBoard(next); // A FREE BOARD'S STEP BACK OR CUT LINE IS NO TAKEBACK
 	for (const { san, side } of after.slice(from)) {
-		if (next.watching) {
-			say(`${sideTag(next, side)} ${san}`, "ink"); // A watcher owns no side: no loss is theirs
-		} else if (freeBoard(next)) {
-			say(`[${side === "w" ? t("White") : t("Black")}] ${san}`, "ink"); // Both sides are the player's board: no remote side, no loss
+		if (next.watching || freeBoard(next)) {
+			say(`${boardTag(next, side)} ${san}`, "ink"); // A watcher owns no side, & a free board's are both the player's: no loss is theirs
 		} else if (side === next.playerColor) {
 			say(`[${whoOf(next)}] ${san}`, "ink");
 		} else {

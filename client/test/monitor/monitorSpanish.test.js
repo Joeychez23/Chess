@@ -1,6 +1,7 @@
 /*
  *  monitorSpanish.test.js  --  chess frontend tests
- *	The monitor's Spanish (client/src/js/i18n/es/monitor.json): every text fits where its English fits, & the font draws all of it.
+ *	The monitor's Spanish (client/src/js/i18n/es/monitor.json): every text fits where its English fits, & the font draws all of it,
+ *	the page texts the board windows share with 2D included.
  *	Run with npm run test:client
  *
  */
@@ -12,6 +13,9 @@ const { makeI18n } = require("../../src/js/i18n/index.js");
 const { textWidth, drawable, ADVANCE } = require("../../src/js/gameplay/three/pixelFont.js");
 const { FOOT, BAR } = require("../../src/js/gameplay/three/monitor/kit.js");
 const { defaults } = require("../../src/js/gameplay/three/monitor/windows.js");
+const { tabButtons } = require("../../src/js/gameplay/three/monitor/controls.js");
+const { SCREEN } = require("../../src/js/gameplay/three/monitor/screens/index.js");
+const { analysisPanel } = require("../helpers/monitorHarness.js");
 
 const es = makeI18n({ lang: "es", words });
 const en = makeI18n({ lang: "en" });
@@ -36,6 +40,10 @@ const READOUT = 122 - 9 - 6, GRAPH = 122 - 10, LAMP = 42 - 9 - 1; // systems.js 
 const LOG = { no: 39 - 9 - 1, time: 81 - 39 - 1, entry: 278 - 81 - 6, line: 278 - 9 - 6 }; // log.js COL & W
 const DIAG = { text: 266 - 3 - 45, plate: 122 - 8 }; // diagnostics.js W, TEXT_X; the header plates
 const THEME_BTN = 158 - 2 * 6 - 24; // theme.js W, PAD; the current theme carries the box
+const PAGE_TAB = tabButtons("puzzle")[4].w - 10; // controls.js: the page window's wider tab; kit.js footer()
+const firstBtn = (id) => SCREEN[id].buttons({ box: { w: winW(id) - 9 }, analysis: analysisPanel() })[0].w; // A BOARD WINDOW'S FIRST BUTTON AS DRAWN AT ITS START WIDTH, BESIDE THE SCROLL BAR
+const STEP_BTN = firstBtn("analysis") - 4; // First, Back, Forward & Last share a row; kit.js btn() keeps 4
+const LOOK_UP = firstBtn("explorer") - 24; // btn() keeps 24 for the on box
 
 // [texts drawn on one row (their widths summed), width, gap between them]
 const FIT = [
@@ -76,6 +84,8 @@ const FIT = [
 	[["Material", "even"], READOUT], [["Link", "down"], READOUT], [["Link", "stable"], READOUT], [["Record|recording", "saving"], READOUT], [["Record|recording", "idle"], READOUT],
 	[["READOUT"], GRAPH], [["Evaluation"], GRAPH - textWidth("100%") - 4], [["Not available."], GRAPH], [["No signal."], GRAPH], [["Standing by."], GRAPH],
 	[["LINK"], LAMP], [["REC"], LAMP], [["CHECK"], LAMP],
+	[["PUZZLE"], Math.min(PAGE_TAB, TITLE("puzzle"))], [["ANALYSIS"], Math.min(PAGE_TAB, TITLE("analysis"))], [["EXPLORER"], TITLE("explorer")],
+	...["First", "Forward", "Last"].map((k) => [[k], STEP_BTN]), [["Look up"], LOOK_UP],
 ];
 
 // THE ENGLISH IS ALREADY CUT HERE (THE CONSOLE DROPS "...to confirm."); THE SPANISH IS WRITTEN TO FIT WHOLE
@@ -97,6 +107,9 @@ const EXEMPT = {
 	"Theme. Current: {theme}.": "spoken only", "Request: {line}": "spoken only (the panel draws REQUEST and the line apart)", "Override: {line}": "spoken only",
 	"Your terms: a draw. Accept sends them, Decline drops them.": "spoken only", "{count} messages, {unread} unread. {subject}.": "spoken only",
 	"Link {link}, {moves} moves played, material {material}.": "spoken only",
+	"Explorer": "spoken only", "Less depth": "spoken only (the button draws -)", "More depth": "spoken only (the button draws +)",
+	"Waiting for the puzzle.": "the board windows wrap their text (kit.js wrapText)", "Waiting for the board.": "wraps (kit.js wrapText)",
+	"To load a FEN or PGN, switch to 2D.": "wraps (kit.js wrapText)", "Accuracy {value}": "wraps with the card's line (kit.js wrapText)",
 };
 
 const spanish = (key) => { const v = words[key]; return typeof v === "object" ? v.other : v; };
@@ -140,6 +153,15 @@ test("the font draws every Spanish monitor text and its upper case, with no box"
 				assert.deepEqual(missing, [], form);
 			}
 		}
+	}
+});
+
+test("the page texts the board windows share with 2D have Spanish the font draws", () => {
+	const page = makeI18n({ lang: "es", words: { ...require("../../src/js/i18n/es/pages.json"), ...require("../../src/js/i18n/es/game.json") } });
+	for (const k of ["Puzzle", "Analysis", "Back", "Masters", "Opening explorer", "Max depth", "Depth {depth}", "Play against", "You play", "Seeing the move marks the box missed."]) {
+		const text = page.t(k);
+		assert.notEqual(text, k, k);
+		assert.deepEqual([...text.replace(/\{\w+\}/g, "").toUpperCase()].filter((c) => !drawable(c)), [], k);
 	}
 });
 

@@ -6,7 +6,7 @@
  *
  */
 
-import { tagOf, plies, sideTag, toMove, actionOf, whoOf, freeBoard } from "./events.js";
+import { tagOf, plies, boardTag, toMove, actionOf, whoOf, freeBoard } from "./events.js";
 import { t } from "../../../i18n/index.js";
 
 export const INPUT_MAX = 36;
@@ -84,12 +84,9 @@ function moveLines(d) {
 	return lines.map((t) => [t, "ink"]);
 }
 
-// The side to move by its colour: a free board has no remote side ("[Black]")
-const colourTag = (d) => `[${toMove(d) === "w" ? t("White") : t("Black")}]`;
-
 function status(d) {
 	const n = Math.floor(plies(d).length / 2) + 1;
-	const tag = freeBoard(d) ? colourTag(d) : d.watching ? sideTag(d, toMove(d)) : d.yourTurn ? `[${whoOf(d)}]` : tagOf(d);
+	const tag = freeBoard(d) || d.watching ? boardTag(d, toMove(d)) : d.yourTurn ? `[${whoOf(d)}]` : tagOf(d);
 	const out = [[d.over ? t("Session closed.") : t("Move {n}. Awaiting {tag}.", { n, tag }), "ink"]];
 	if (d.check) { out.push([t("Notice: check."), "hot"]); }
 	if (d.opening && d.opening.name) { out.push(dim(t("Opening: {name}", { name: [d.opening.eco, d.opening.name].filter(Boolean).join(" ") }))); }
@@ -101,7 +98,7 @@ function move(m, d, h) {
 	if (!m) { return [dim(t("Usage: move e2e4"))]; }
 	if (d.over) { return [CLOSED]; }
 	if (d.watching) { return [WATCHING]; }
-	if (!d.yourTurn) { return [dim(t("Awaiting {tag}.", { tag: freeBoard(d) ? colourTag(d) : tagOf(d) }))]; }
+	if (!d.yourTurn) { return [dim(t("Awaiting {tag}.", { tag: freeBoard(d) ? boardTag(d, toMove(d)) : tagOf(d) }))]; }
 	if (d.cards) { return [dim(t("Moves are made on the board here."))]; }
 	let r;
 	try { r = (typeof h.move === "function" && h.move(m)) || { reason: "Not available." }; } catch { r = { reason: "Not available." }; } // A HANDLER THAT'S MISSING, ANSWERS NOTHING OR THROWS IS A REFUSAL, NEVER SILENCE

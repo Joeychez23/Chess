@@ -7,7 +7,7 @@
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { testTheme, fakeCtx, whole } = require("../helpers/monitorCanvas.js");
+const { testTheme, fakeCtx, whole, overlaps } = require("../helpers/monitorCanvas.js");
 
 // /
 describe("screens-systems", () => {
@@ -119,7 +119,7 @@ describe("screens-systems", () => {
 			for (let i = 0; i < bs.length; i++) {
 				for (let j = i + 1; j < bs.length; j++) {
 					const a = bs[i], b = bs[j];
-					assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.id} overlaps ${b.id}`);
+					assert.ok(!overlaps(a, b), `${a.id} overlaps ${b.id}`);
 				}
 			}
 			assert.deepEqual(bs.map(({ x, y, w, h }) => [x, y, w, h]), [[6, 60, 119, 12], [6, 75, 119, 12], [6, 90, 119, 12], [6, 162, 84, 12]]);

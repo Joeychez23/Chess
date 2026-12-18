@@ -15,7 +15,7 @@ const { randomBytes } = require("node:crypto");
 const dbClient = require("./db.client.js");
 const { retrieveUser } = require("./db.users.js");
 const { candidates, retrievePuzzle } = require("./db.puzzles.js");
-const { rangeBands, pickKey, shuffle, FIRST_KEY } = require("../utils/puzzleData.js");
+const { rangeBands, pickKey, pickKeyAfter, shuffle, FIRST_KEY } = require("../utils/puzzleData.js");
 const { cardOf } = require("../utils/gauntlets.js");
 
 /* ---------------------------------------------------------------- */
@@ -53,8 +53,10 @@ async function nextPage(band, theme) {
 	let ids = await candidates(band.band, theme, band.at);
 	if (band.wrapped) { ids = ids.filter((id) => pickKey(id) < band.from); }
 	if (ids.length) {
-		band.at = `${pickKey(ids[ids.length - 1])}#`; // THE SMALLEST KEY AFTER THE LAST ONE READ: AN ID IS LETTERS AND DIGITS, ALL AFTER "#"
-		return [...new Set(ids)]; // WHILE AN IMPORT RUNS, A PUZZLE CAN SIT UNDER ITS OLD 8 HEX KEY AND ITS NEW ONE, SIDE BY SIDE (#607)
+		band.at = pickKeyAfter(ids[ids.length - 1]);
+		// WHILE AN IMPORT RUNS, A PUZZLE CAN SIT UNDER ITS OLD 8 HEX KEY AND ITS NEW ONE, SIDE BY SIDE (#607)
+		// shortcut: only the first import after #607 leaves both keys, drop the Set with importPuzzles.js writeRequests' deletes
+		return [...new Set(ids)];
 	}
 	if (band.wrapped || band.from == FIRST_KEY) { band.done = true; return []; }
 	band.wrapped = true;

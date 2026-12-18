@@ -7,12 +7,11 @@
  *
  */
 
-import { boxW, flow, drawFlow, FLOW_PAD } from "../kit.js";
+import { boxW, flow, flowScreen, spoken } from "../kit.js";
 import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
 const W = insideOf("explorer").w;
-const ROW = "explorerRow:"; // A ROW'S BUTTON id, ITS INDEX AFTER THE COLON
 
 // A games count as the 2D panel shows it: kept as text when it already is
 const games = (n) => (typeof n !== "number" ? String(n ?? "") : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
@@ -32,46 +31,11 @@ function plan(v) {
 	]);
 	f.text(e.opening);
 	f.text(e.status, "dim");
-	(e.rows || []).forEach((r, i) => f.row([{ id: `${ROW}${i}`, label: `${r.san}  ${games(r.games)}  ${r.white}/${r.draws}/${r.black}`, enabled: true }]));
+	(e.rows || []).forEach((r, i) => f.row([{ id: `explorerRow:${i}`, label: `${r.san}  ${games(r.games)}  ${r.white}/${r.draws}/${r.black}`, enabled: true }]));
 	return f;
 }
 
-/**
- * @description The content's size for the window's width
- * @param  {[object]} v [screen data]
- * @return {[object]} { w, h }
- */
-function size(v) {
-	const f = plan(v);
-	return { w: f.w, h: f.y + FLOW_PAD };
-}
-
-/**
- * @description Draws the explorer
- * @param  {[CanvasRenderingContext2D]} ctx
- * @param  {[object]} v [screen data]
- */
-function draw(ctx, v) {
-	drawFlow(ctx, v, plan(v));
-}
-
-/**
- * @description The screen's buttons, in the keyboard's order
- * @param  {[object]} v [screen data]
- * @return {[object[]]}
- */
-function buttons(v) {
-	return plan(v).buttons;
-}
-
-/**
- * @description A press: a row clicks its move, the rest their controls
- * @param  {[string]} id
- * @param  {[object]} handlers
- */
-function press(id, handlers) {
-	if (id.startsWith(ROW)) { handlers.panel("explorerRow", Number(id.slice(ROW.length))); } else { handlers.panel(id); }
-}
+const { size, draw, buttons, press } = flowScreen(plan); // A ROW'S PRESS CLICKS ITS MOVE BY ITS INDEX
 
 /**
  * @description What a screen reader says: the opening, the status & the moves
@@ -82,7 +46,7 @@ function speak(v) {
 	const e = v.analysis && v.analysis.explorer;
 	if (!e) { return t("Waiting for the board."); }
 	const moves = (e.rows || []).map((r) => r.san).join(", ");
-	return [e.opening, e.status, moves].filter(Boolean).map((s) => String(s).replace(/[.!?]?$/, (end) => end || ".")).join(" ");
+	return spoken([e.opening, e.status, moves]);
 }
 
 export { plan, size, draw, buttons, press, speak };

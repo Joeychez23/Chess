@@ -9,7 +9,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../helpers/service.js");
 const { useService, players, failTransactionWrite, client } = service;
-const { puzzleItems, pickKey } = require("../../utils/puzzleData.js");
+const { puzzleItems, pickHash } = require("../../utils/puzzleData.js");
 const { connection } = require("../../db/db.client.js");
 const dbGauntlets = require("../../db/db.gauntlets.js");
 const { featuredCard } = dbGauntlets;
@@ -147,23 +147,24 @@ test("two puzzles of a band whose pick keys share their 8 hex characters can bot
 	assert.ok(stored().ids.includes("pz02gt") && stored().ids.includes("pz1ehe"));
 });
 
-test("a band still on the old 8 hex pick keys is read page by page", async () => {
-	const ids = await seedMany(50, 1400);
+// Writes the pick items of ids again under their 8 hex keys of before #607; keepNew: the new key's item stays too, as while an import runs
+async function underOldPickKeys(ids, { keepNew }) {
 	const { Items } = await client.scan({ TableName: "puzzle_db" });
 	for (const item of Items.filter((item) => item.pk.S.startsWith("b#") && ids.includes(item.id.S))) {
-		await client.deleteItem({ TableName: "puzzle_db", Key: { pk: item.pk, sk: item.sk } });
-		await client.putItem({ TableName: "puzzle_db", Item: { ...item, sk: { S: pickKey(item.id.S).slice(0, 8) } } });
+		if (!keepNew) { await client.deleteItem({ TableName: "puzzle_db", Key: { pk: item.pk, sk: item.sk } }); }
+		await client.putItem({ TableName: "puzzle_db", Item: { ...item, sk: { S: pickHash(item.id.S) } } });
 	}
+}
+
+test("a band still on the old 8 hex pick keys is read page by page", async () => {
+	await underOldPickKeys(await seedMany(50, 1400), { keepNew: false });
 	assert.equal((await start({ min: 1400, max: 1600, length: 50 })).http, 200);
 	assert.equal(new Set(stored().ids).size, 50);
 });
 
 test("a puzzle under both its old and its new pick key is picked once", async () => {
 	const ids = await seedMany(5, 1400);
-	const { Items } = await client.scan({ TableName: "puzzle_db" });
-	for (const item of Items.filter((item) => item.pk.S.startsWith("b#") && ids.includes(item.id.S))) {
-		await client.putItem({ TableName: "puzzle_db", Item: { ...item, sk: { S: item.sk.S.slice(0, 8) } } });
-	}
+	await underOldPickKeys(ids, { keepNew: true });
 	assert.equal((await start({ min: 1400, max: 1600, length: 5 })).http, 200);
 	assert.deepEqual([...stored().ids].sort(), [...ids].sort());
 });
@@ -401,23 +402,19 @@ test("unsaving the featured card unfeatures it", async () => {
 	assert.equal(service.peek("user_db", "alice").gauntlet_featured, undefined);
 });
 
-test("unsaving the featured card while another tab features a second one answers with the second", async () => {
+test("unsaving the featured card while another tab features a second one answers with the second", async (t) => {
 	const first = await finishedCard();
 	const second = await finishedCard();
 	await change(first.id, "feature");
 	const unfeature = dbGauntlets.unfeature;
-	dbGauntlets.unfeature = async (...args) => { // THE OTHER TAB'S FEATURE LANDS BETWEEN THE READ OF THE ROW AND THE UNFEATURE
+	t.mock.method(dbGauntlets, "unfeature", async (...args) => { // THE OTHER TAB'S FEATURE LANDS BETWEEN THE READ OF THE ROW AND THE UNFEATURE
 		await change(second.id, "feature");
 		return unfeature(...args);
-	};
-	try {
-		const res = await change(first.id, "unsave");
-		assert.equal(res.http, 200);
-		assert.equal(res.card.saved, false);
-		assert.equal(res.featured, second.id);
-	} finally {
-		dbGauntlets.unfeature = unfeature;
-	}
+	});
+	const res = await change(first.id, "unsave");
+	assert.equal(res.http, 200);
+	assert.equal(res.card.saved, false);
+	assert.equal(res.featured, second.id);
 	assert.equal(service.peek("user_db", "alice").gauntlet_featured.S, `g#${second.id.replace("-", "#")}`);
 });
 

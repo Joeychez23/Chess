@@ -12,7 +12,7 @@
 const fs = require("node:fs");
 const readline = require("node:readline");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-const { bandOf, parseRow, keepBest, finish, puzzleItems, nextSendAt } = require("../utils/puzzleData.js");
+const { bandOf, parseRow, keepBest, finish, puzzleItems, nextSendAt, pickHash } = require("../utils/puzzleData.js");
 
 const PUZZLE_TABLE = "puzzle_db";
 const BATCH_WRITE_ITEMS = 25; // DynamoDB's batch write limit
@@ -46,7 +46,7 @@ async function readPuzzles(path) {
 /**
  * @description Every puzzle's items as write requests. Each new pick item is followed by a delete of the pick item of its old key (8 hex, no id, #607),
  *  so no band holds a puzzle twice for long. A key two puzzles shared is deleted once, as one batch may not name a key twice.
- *  shortcut: the deletes only matter to the first import after #607 and cost a write each, drop them once that import has run
+ *  shortcut: the deletes only matter to the first import after #607 and cost a write each, drop them once that import has run, with db.gauntlets.js nextPage's Set
  * @param  {[array]} puzzles [from finish]
  * @return {[array]} requests [{ PutRequest } | { DeleteRequest }]
  */
@@ -54,8 +54,9 @@ function writeRequests(puzzles) {
 	const deleted = new Set();
 	return puzzles.flatMap(puzzleItems).flatMap((Item) => {
 		const put = { PutRequest: { Item } };
-		const old = { pk: Item.pk, sk: { S: Item.sk.S.slice(0, 8) } };
-		if (Item.sk.S == "p" || deleted.has(`${old.pk.S} ${old.sk.S}`)) { return [put]; }
+		if (!Item.id) { return [put]; } // THE PUZZLE ITEM: ONLY PICK ITEMS CARRY id
+		const old = { pk: Item.pk, sk: { S: pickHash(Item.id.S) } };
+		if (deleted.has(`${old.pk.S} ${old.sk.S}`)) { return [put]; }
 		deleted.add(`${old.pk.S} ${old.sk.S}`);
 		return [put, { DeleteRequest: { Key: old } }];
 	});

@@ -8,7 +8,7 @@
  *
  */
 
-import { px, box, boxW, flow, drawFlow, FLOW_PAD } from "../kit.js";
+import { px, box, boxW, flow, flowScreen, spoken, FLOW_PAD } from "../kit.js";
 import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
@@ -22,9 +22,9 @@ const as = (b) => ({ id: b.id, label: b.label, enabled: b.enabled !== false });
 const label = (f) => `${String(f.label || "").replace(/:\s*$/, "")}: ${f.text}`;
 
 // The boxes as squares at the flow's y, wrapped to its room; the flow moves below them
-function squares(f, list, marks) {
+function squares(f, list) {
 	const per = Math.max(1, Math.floor((f.room + SQ_PITCH - SQ) / SQ_PITCH));
-	(list || []).forEach((b, i) => marks.push({ ...b, x: FLOW_PAD + (i % per) * SQ_PITCH, y: f.y + Math.floor(i / per) * SQ_ROW }));
+	(list || []).forEach((b, i) => f.marks.push({ ...b, x: FLOW_PAD + (i % per) * SQ_PITCH, y: f.y + Math.floor(i / per) * SQ_ROW }));
 	if (list && list.length) { f.y += Math.ceil(list.length / per) * SQ_ROW + 2; }
 }
 
@@ -34,20 +34,20 @@ function squares(f, list, marks) {
  * @return {[object]} the flow (kit.js) with marks: the boxes [{ state, current, x, y }]
  */
 function plan(v) {
-	const p = v.puzzle, f = flow(boxW(v, W)), marks = [];
-	f.marks = marks;
+	const p = v.puzzle, f = flow(boxW(v, W));
+	f.marks = [];
 	if (!p) { f.text(t("Waiting for the puzzle."), "dim"); return f; }
 	const shown = (p.buttons || []).filter((b) => b.shown);
 	f.row(shown.filter((b) => TABS.includes(b.id)).map((b) => ({ ...as(b), on: p.tab === (b.id === "modeGauntlet" ? "gauntlet" : "unlimited") })));
 	f.text(p.count, "dim");
 	f.text(p.line, "dim");
-	squares(f, p.boxes, marks);
+	squares(f, p.boxes);
 	f.text(p.status);
 	f.text(p.info, "dim");
 	if (p.card) {
 		f.gap();
 		f.text(p.card.name);
-		squares(f, p.card.boxes, marks);
+		squares(f, p.card.boxes);
 		f.text([p.card.accuracy && t("Accuracy {value}", { value: p.card.accuracy }), p.card.length, p.card.date].filter(Boolean).join("  "), "dim");
 		f.text(p.card.keep, "dim");
 	}
@@ -61,24 +61,14 @@ function plan(v) {
 }
 
 /**
- * @description The content's size for the window's width
- * @param  {[object]} v [screen data]
- * @return {[object]} { w, h }
- */
-function size(v) {
-	const f = plan(v);
-	return { w: f.w, h: f.y + FLOW_PAD };
-}
-
-/**
- * @description Draws the panel; a box is told apart by its mark, not only its colour: solved filled, missed crossed, forfeited a dash,
- * the current one underlined
+ * @description Draws the boxes over the flow; a box is told apart by its mark, not only its colour: solved filled, missed crossed,
+ * forfeited a dash, the current one underlined
  * @param  {[CanvasRenderingContext2D]} ctx
  * @param  {[object]} v [screen data]
+ * @param  {[object]} f [plan(v)]
  */
-function draw(ctx, v) {
-	const T = v.T || {}, f = plan(v);
-	drawFlow(ctx, v, f);
+function drawMarks(ctx, v, f) {
+	const T = v.T || {};
 	for (const { state, current, x, y } of f.marks) {
 		box(ctx, x, y, SQ, SQ, current ? T.hot : T.dim);
 		if (state === "solved") { px(ctx, x + 1, y + 1, SQ - 2, SQ - 2, T.ink); }
@@ -88,23 +78,7 @@ function draw(ctx, v) {
 	}
 }
 
-/**
- * @description The screen's buttons, in the keyboard's order
- * @param  {[object]} v [screen data]
- * @return {[object[]]} [{ id, x, y, w, h, label, enabled, on }]
- */
-function buttons(v) {
-	return plan(v).buttons;
-}
-
-/**
- * @description A press: a field steps to its next option, anything else clicks its control
- * @param  {[string]} id
- * @param  {[object]} handlers
- */
-function press(id, handlers) {
-	if (FIELDS.includes(id)) { handlers.panel(id, "next"); } else { handlers.panel(id); }
-}
+const { size, draw, buttons, press } = flowScreen(plan, drawMarks); // A FIELD'S PRESS STEPS IT TO ITS NEXT OPTION (gameplay/monitor/panels.js)
 
 /**
  * @description What a screen reader says: the status, the info & the count
@@ -114,7 +88,7 @@ function press(id, handlers) {
 function speak(v) {
 	const p = v.puzzle;
 	if (!p) { return t("Waiting for the puzzle."); }
-	return [p.status, p.info, p.count].filter(Boolean).map((s) => String(s).replace(/[.!?]?$/, (end) => end || ".")).join(" ");
+	return spoken([p.status, p.info, p.count]);
 }
 
 export { plan, size, draw, buttons, press, speak };

@@ -9,41 +9,13 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess } = require("chess.js");
-const { stubImportsOf } = require("../helpers/importStubs.js");
-
-const R = globalThis.__PREMOVE_3D = { game: {}, chess: new Chess(), premoveOpen: false };
-stubImportsOf("/gameplay/renderer/renderer.draw.js", {
-	"../state/index.js": "const R = globalThis.__PREMOVE_3D; export const game = R.game; export const chessInst = new Proxy({}, { get: (t, name) => (...args) => R.chess[name](...args) });",
-	"../captures/index.js": "export function capturesAt() { return []; }",
-	"../premove/index.js": "export function canPremoveNow() { return globalThis.__PREMOVE_3D.premoveOpen; }",
-	"../cards/statusPref.js": "export function current() { return 'effects'; }",
-	"./renderer.table.js": "export function tableUp() {}",
-});
-// syncTaken3D requires the move list inside the function (an ES module has no require of its own): the frame's taken pieces aren't checked here
-globalThis.require = (specifier) => { if (specifier === "../movelist/index.js") { return { moveHistory: () => ({ moves: [], startFen: null }) }; } throw new Error(`not stubbed: ${specifier}`); };
-const { drawBoard } = require("../../src/js/gameplay/renderer/renderer.draw.js");
-const rendererState = require("../../src/js/gameplay/renderer/renderer.state.js");
+const { frame: drawFrame } = require("../helpers/drawBoardFrame.js");
 
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const g1 = Object.freeze({ type: "n", color: "w", square: "g1", originX: 6, originY: 7 }); // WHITE'S KNIGHT AS A HELD TILE, SHARED: NO TEST MAY CHANGE IT
 
 /** Draws one frame of a white player's board on black's turn & returns what the 3D board was told */
-function frame({ premoveOpen, changes = {} }) {
-	R.chess = new Chess(AFTER_E4);
-	R.premoveOpen = premoveOpen;
-	for (const key of Object.keys(R.game)) { delete R.game[key]; }
-	Object.assign(R.game, { playerColor: "w", viewColor: "w", opposingMove: true, response: { state: "OPEN" }, mousedownTile: false, clickedTile: false,
-		premove: null, currPromotion: false, menuToggled: false, reduceMotion: true, drawScreen() { } }, changes);
-	const told = { highlight: {} };
-	rendererState.state.shownMarks = null;
-	rendererState.state.board3D = new Proxy({}, { get: (t, name) => (...args) => {
-		if (name === "highlight") { told.highlight[args[1]] = args[0]; }
-		else { told[name] = args; }
-		return name === "hasCards" ? false : undefined;
-	} });
-	drawBoard();
-	return told;
-}
+const frame = ({ premoveOpen, changes = {} }) => drawFrame({ fen: AFTER_E4, premoveOpen, changes: { opposingMove: true, reduceMotion: true, ...changes } });
 
 const WHITE_PIECES = new Chess(AFTER_E4).board().flat().filter((p) => p && p.color === "w").map((p) => p.square);
 

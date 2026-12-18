@@ -294,7 +294,7 @@ export function startMonitor() {
 			sound() { pressOther("sound"); },
 			forfeit() { forfeit(); }, // The console asked twice (three/monitor/commands.js); forfeit() keeps the menu's guards
 			move: typeMove, // { san } or { reason }
-			panel(id, value) { panelPress(id, value); }, // A press on the puzzle or analysis panel's real control (panels.js)
+			panel: panelPress, // A press on the puzzle or analysis panel's real control (panels.js)
 		},
 		announce,
 		onChange({ ready: up, state }) {
