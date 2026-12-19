@@ -6,7 +6,7 @@
  *
  */
 
-import { tagOf, plies, sideTag, toMove, actionOf, whoOf } from "./events.js";
+import { tagOf, plies, boardTag, toMove, actionOf, whoOf, freeBoard } from "./events.js";
 import { t } from "../../../i18n/index.js";
 
 export const INPUT_MAX = 36;
@@ -86,7 +86,7 @@ function moveLines(d) {
 
 function status(d) {
 	const n = Math.floor(plies(d).length / 2) + 1;
-	const tag = d.watching ? sideTag(d, toMove(d)) : d.yourTurn ? `[${whoOf(d)}]` : tagOf(d);
+	const tag = freeBoard(d) || d.watching ? boardTag(d, toMove(d)) : d.yourTurn ? `[${whoOf(d)}]` : tagOf(d);
 	const out = [[d.over ? t("Session closed.") : t("Move {n}. Awaiting {tag}.", { n, tag }), "ink"]];
 	if (d.check) { out.push([t("Notice: check."), "hot"]); }
 	if (d.opening && d.opening.name) { out.push(dim(t("Opening: {name}", { name: [d.opening.eco, d.opening.name].filter(Boolean).join(" ") }))); }
@@ -98,7 +98,7 @@ function move(m, d, h) {
 	if (!m) { return [dim(t("Usage: move e2e4"))]; }
 	if (d.over) { return [CLOSED]; }
 	if (d.watching) { return [WATCHING]; }
-	if (!d.yourTurn) { return [dim(t("Awaiting {tag}.", { tag: tagOf(d) }))]; }
+	if (!d.yourTurn) { return [dim(t("Awaiting {tag}.", { tag: freeBoard(d) ? boardTag(d, toMove(d)) : tagOf(d) }))]; }
 	if (d.cards) { return [dim(t("Moves are made on the board here."))]; }
 	let r;
 	try { r = (typeof h.move === "function" && h.move(m)) || { reason: "Not available." }; } catch { r = { reason: "Not available." }; } // A HANDLER THAT'S MISSING, ANSWERS NOTHING OR THROWS IS A REFUSAL, NEVER SILENCE
@@ -160,12 +160,14 @@ export function run(line, { data, handlers, term } = {}) {
 		call("draw");
 		return [dim(t("Terms sent."))];
 	case "resign":
+		if (freeBoard(d)) { return [dim(t("Not available."))]; } // A PUZZLE OR THE ANALYSIS BOARD: NO GAME TO END
 		if (d.over) { return [CLOSED]; }
 		if (d.watching) { return [WATCHING]; }
 		if (pending !== "resign") { st.confirm = "resign"; return [[t("End the session? Type resign again to confirm."), "hot"]]; }
 		call("forfeit");
 		return [];
 	case "init":
+		if (freeBoard(d)) { return [dim(t("Not available."))]; }
 		if (!d.over) { return [d.watching ? WATCHING : dim(t("Session open. Type resign first."))]; }
 		if (!action(d, "restart").enabled) { return [dim(t("Not available."))]; }
 		call("restart");

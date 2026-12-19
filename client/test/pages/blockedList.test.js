@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc, functionBody: body } = require("../helpers/source.js");
-const { source: settings, html: settingsHtml } = require("../helpers/settingsPage.js");
+const { source: settings, html: settingsHtml, el, pageScope, run } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const read = (file) => readSrc(`js/pages/${file}`);
@@ -30,8 +30,12 @@ test("the settings page offers On, Quick messages and Off", () => {
 	assert.deepEqual(options, [["on", "On"], ["quick", "Quick messages"], ["off", "Off"]]);
 });
 
-test("no blocked players reads You haven't blocked anyone", () => {
-	assert.match(settings, /"You haven't blocked anyone\."/);
+test("no blocked players reads You haven't blocked anyone", async () => {
+	const noBlocked = el({ innerText: "Loading..." });
+	const blockedList = el({ children: ["old"] });
+	const scope = pageScope({ getFriends: async () => ({ status: 200, blocked: [] }), blockedList, noBlocked, BLOCKED_COUNT: null, showState() {} });
+	await run("loadBlocked", scope);
+	assert.deepEqual([noBlocked.hidden, noBlocked.innerText, blockedList.children, scope.BLOCKED_COUNT], [false, "You haven't blocked anyone.", [], 0]);
 });
 
 test("neither page writes server text as HTML", () => {

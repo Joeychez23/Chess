@@ -25,7 +25,7 @@ const { t, startLanguage } = require("../../i18n/index.js"); // THE PLAYER'S LAN
 startLanguage(); // BEFORE THE BOARD'S MODULES LOAD (SOME SET THEIR WORDS AS THEY LOAD)
 require("../../gameplay/movelist/peekSheet.js").addPeekListeners(require("../../gameplay/three/constants.js").DRAG_HOLD_MS); // THE PEEK'S TOGGLE, ITS DRAG (HELD AS LONG AS A PIECE BEFORE IT DRAGS), ITS BUTTON & ESCAPE (play.html #panelPeek)
 
-const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
+const { renderCanvas } = require("../../gameplay/index.js");
 const { preparePuzzle, startPuzzle, onPuzzleOver } = require("../../gameplay/puzzle/index.js"); // THE PUZZLE BOARD & ITS PANEL
 const { getGauntlet, getNextPuzzle } = require("../../gameplay/validate/index.js");
 const { panelOutOfRoom } = require("../../gameplay/movelist/index.js"); // NO ROOM BESIDE THE BOARD: A PHONE
@@ -75,7 +75,6 @@ window.addEventListener("load", async function () {
 	const loaded = await renderCanvas({
 		FREE_BOARD: true,
 		PUZZLE: true,
-		VIEW: VIEWS.TWO_D, // 2D ONLY FOR NOW
 		GAME_URL: CHESS_URL,
 		GAME_ID: null,
 		PLAYER_ID: playerId,

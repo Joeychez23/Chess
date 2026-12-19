@@ -112,7 +112,7 @@ test("clearing throws the queued move away, and is nothing when there is none", 
 
 /* ---- where the page throws it away & plays it: read from the source (these functions need the page) ---- */
 
-const { readSrc, functionSource } = require("../helpers/source.js");
+const { readSrc, functionSource, runFunctions } = require("../helpers/source.js");
 
 /** A top-level function's text in a gameplay file, from its function keyword */
 const body = (file, name) => functionSource(readSrc(`js/gameplay/${file}`), name);
@@ -128,7 +128,9 @@ test("a new board, the end of the game and a refused move each throw the premove
 test("the opponent's move landing plays the premove a tick later", () => {
 	const landing = body("moves/opponent.js", "updateOpponentStateSlide");
 	assert.match(landing, /setTimeout\(firePremove\)/);
-	assert.ok(landing.indexOf("setTimeout(firePremove)") > landing.indexOf("game.opposingMove = false;\n\t\trefreshData(game.response);"), "after the board is the player's again");
+	const back = landing.indexOf("game.opposingMove = false;\n\t\trefreshData(game.response);");
+	assert.notEqual(back, -1, "the board goes back to the player");
+	assert.ok(landing.indexOf("setTimeout(firePremove)") > back, "after the board is the player's again");
 });
 
 /** The text between two anchors in a function body, each anchor checked so the test fails if it disappears */
@@ -155,6 +157,16 @@ test("the held premove promotion is forgotten when its picker closes or a new bo
 	assert.match(body("input/keys.js", "choosePromotion"), /game\.premovePromotion = null/);
 	// THE OPPONENT'S MOVE STARTS LANDING: THE PICKER CLOSES BEFORE THE MOVE IS PLAYED ON THE BOARD
 	assert.match(between(body("moves/opponent.js", "updateOpponentStateSlide"), "try {", "chessInst.move(game.moveObj)"), /game\.premovePromotion = null; game\.currPromotion = false;/);
+});
+
+test("a board that won't load still closes the picker and puts the held piece down", () => {
+	const game = { clickedTile: { square: "e2" }, mousedownTile: { square: "e2" }, currPromotion: true, premovePromotion: { from: "a7", to: "a8" }, currSlide: true, slideStart: true, refresh: false };
+	const scope = { game, chessInst: { load() { throw new Error("malformed FEN"); } }, setTiles: () => ["new tiles"], console: { log() { } } };
+	const { refreshData } = runFunctions(readSrc("js/gameplay/moves/board.js"), ["refreshData"], scope);
+	const response = { game_board: "not a board" };
+	assert.equal(refreshData(response), response);
+	assert.deepEqual(game, { clickedTile: false, mousedownTile: false, currPromotion: false, premovePromotion: null, currSlide: false, slideStart: false, refresh: true,
+		tiles: ["new tiles"], availableMovesData: { piece: null, square: null } });
 });
 
 test("the player's move puts every piece down before it's saved, and an AI game's new tiles hold nothing", () => {

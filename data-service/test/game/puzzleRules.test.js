@@ -8,7 +8,10 @@
 require("../helpers/env.js");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseRow, rangeBands, validRange, bandOf, pickKey, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
+const { parseRow, rangeBands, validRange, bandOf, pickHash, pickKey, pickKeyAfter, puzzleItems, keepBest, finish, nextSendAt } = require("../../utils/puzzleData.js");
+const { writeRequests } = require("../../scripts/importPuzzles.js");
+
+const SAME_HEX = ["pz02gt", "pz1ehe"]; // THEIR SHA256 BOTH START c489b059
 
 const ROW = "00sHx,q3k1nr/1pp1nQpp/3p4/1P2p3/4P3/B1PP1b2/B5PP/5K2 b k - 0 17,e8d7 a2e6 d7d8 f7f8,1760,80,83,72,mate mateIn2 middlegame short,https://lichess.org/yyznGmXs/black#34,Italian_Game";
 test("a row becomes a puzzle with only the known themes", () => {
@@ -33,10 +36,26 @@ test("bands are 50 wide and clamped", () => {
 test("a puzzle is one puzzle item and a band item per theme plus one", () => {
 	const items = puzzleItems(parseRow(ROW));
 	assert.deepEqual(items.map((i) => i.pk.S), ["p#00sHx", "b#1750", "b#1750#mateIn2", "b#1750#middlegame"]);
-	assert.match(items[1].sk.S, /^[0-9a-f]{8}$/);
+	assert.match(items[1].sk.S, /^[0-9a-f]{8}#00sHx$/);
 	assert.equal(items[1].sk.S, pickKey("00sHx"));
 	assert.equal(items[0].moves.S, "e8d7 a2e6 d7d8 f7f8");
 });
+test("two puzzles whose hashes start with the same 8 hex characters get different pick keys", () => {
+	const [a, b] = SAME_HEX.map(pickKey);
+	assert.equal(a, "c489b059#pz02gt");
+	assert.equal(b, "c489b059#pz1ehe");
+	assert.equal(pickHash("pz02gt"), "c489b059");
+	assert.equal(pickKeyAfter("pz02gt"), "c489b059#pz02gt#");
+	assert.ok(pickKey("pz02gt") < pickKeyAfter("pz02gt") && pickKeyAfter("pz02gt") < "c489b059#pz02gt0", "before any longer id under the same 8 hex");
+});
+
+test("the import deletes each old 8 hex pick key once, right after its puzzle's new pick item", () => {
+	const puzzles = SAME_HEX.map((id) => ({ id, fen: "8/8/8/8/8/8/8/8 w - - 0 1", moves: ["a1a2", "a2a3"], rating: 1400, rd: 80, themes: [], url: "https://lichess.org/x" }));
+	const requests = writeRequests(puzzles);
+	const keys = requests.map((r) => r.PutRequest ? `put ${r.PutRequest.Item.pk.S} ${r.PutRequest.Item.sk.S}` : `delete ${r.DeleteRequest.Key.pk.S} ${r.DeleteRequest.Key.sk.S}`);
+	assert.deepEqual(keys, ["put p#pz02gt p", "put b#1400 c489b059#pz02gt", "delete b#1400 c489b059", "put p#pz1ehe p", "put b#1400 c489b059#pz1ehe"]);
+});
+
 test("each band keeps its most popular", () => {
 	const kept = new Map();
 	for (let i = 0; i < 50; i++) { keepBest(kept, { id: `p${i}`, rating: 1500, popularity: i, plays: 1 }, 5); }

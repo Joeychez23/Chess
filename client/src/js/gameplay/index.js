@@ -33,7 +33,7 @@ const {
 	handleCanvasClick, handleMouseMove, handleMouseDown, handleMouseUp,
 	handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel, handleHandKey
 } = require("./input/index.js");
-const { handleKeyPress, handleCardKey } = require("./input/keys.js"); // The keyboard & remote-only mode
+const { handleKeyPress, handleCardKey, handleEscapeKey } = require("./input/keys.js"); // The keyboard & remote-only mode
 const { setInitialData, loadReadOnly } = require("./moves/index.js"); // Loads the game from the server (to play, or read-only)
 const { startSlide } = require("./moves/board.js"); // Slides the AI's move in
 const { dropPremovePicker } = require("./premove/clicks.js"); // Closes a premove's open promotion picker when the AI's move starts to slide in
@@ -203,6 +203,7 @@ async function startGame(view) {
 		freeBoard: game.freeBoard
 	});
 	window.addEventListener("resize", handleWindowResize);
+	if (!game.readOnly) { window.addEventListener("keydown", handleEscapeKey); } // Escape cancels a queued premove. Before handleKeyPress, which marks every key it sees
 	if (listeners.remoteKeys) { window.addEventListener("keydown", handleKeyPress) }
 	// A Chess Cards game: the arrows, Enter & Escape play from the hand (cards/flow.js)
 	if (game.cardGame) { window.addEventListener("keydown", handleHandKey, true); }
@@ -247,8 +248,8 @@ async function startGame(view) {
 		document.getElementById("drawAccept").addEventListener("click", handleOfferDraw); // The same press accepts
 		document.getElementById("drawDecline").addEventListener("click", handleDeclineDraw);
 	}
-	if (game.freeBoard) { // The analysis board isn't a game: nothing to hint, take back, offer, restart, replay, save or watch, & 2D only
-		for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink", "optView", "optResetView"]) {
+	if (game.freeBoard) { // The analysis board isn't a game: nothing to hint, take back, offer, restart, replay, save or watch. Its view can still be switched (2D or 3D)
+		for (const id of ["optHint", "optTakeback", "optDraw", "optRestart", "optReplay", "optPgn", "optWatchLink"]) {
 			document.getElementById(id).parentElement.hidden = true;
 		}
 	}

@@ -120,8 +120,8 @@ function columnsPage() {
 		moveList: attrNode({}, { classList: { contains: (name) => classes.has(name) } }),
 		moveListRows: attrNode({ role: "tabpanel", "aria-labelledby": "moveListToggle" }),
 		chatPane: attrNode({ role: "tabpanel", "aria-labelledby": "chatTab" }),
-		moveListToggle: attrNode({}, { childNodes: [textNode("Jugadas")] }),
-		chatTab: attrNode({}, { childNodes: [textNode("Chat"), { nodeType: 1, textContent: "3" }] }), // ITS UNREAD PILL IS NOT THE TITLE
+		moveListToggle: attrNode({ role: "tab" }, { childNodes: [textNode("Jugadas")] }), // A FRIEND GAME'S CHAT: BOTH ARE TABS (movelist/index.js setTabRoles)
+		chatTab: attrNode({ role: "tab" }, { childNodes: [textNode("Chat"), { nodeType: 1, textContent: "3" }] }), // ITS UNREAD PILL IS NOT THE TITLE
 		botAboutTitle: attrNode({}, { textContent: "" }),
 	};
 	globalThis.document.getElementById = (id) => els[id] || null;
@@ -142,6 +142,17 @@ test("two columns: each list gets its tab's words as a title & a group label, an
 	dockModule.syncDock();
 	assert.deepEqual(els.moveListRows.attrs, { role: "tabpanel", "aria-labelledby": "moveListToggle" });
 	assert.deepEqual(els.chatPane.attrs, { role: "tabpanel", "aria-labelledby": "chatTab" });
+});
+
+test("a chat that stops during two columns leaves the rows with no role after: a tabpanel only under a tab", () => {
+	const { els, classes } = columnsPage();
+	globalThis.document.body.classList.add("boardLeft");
+	dockModule.syncDock();
+	els.moveListToggle.removeAttribute("role"); // hideChatTab
+	classes.delete("twoColumns");
+	dockModule.syncDock();
+	assert.deepEqual(els.moveListRows.attrs, { "aria-labelledby": "moveListToggle" });
+	assert.deepEqual(els.chatPane.attrs, { role: "tabpanel", "aria-labelledby": "chatTab" }, "the Chat tab keeps its role in the markup");
 });
 
 test("two columns need a second column: no chat tab and no bot keeps the tabs; the bot's bio is one", () => {

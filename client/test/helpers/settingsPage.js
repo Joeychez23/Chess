@@ -47,6 +47,8 @@ function el(extra = {}) {
 		append(...kids) { this.children.push(...kids); },
 		replaceChildren(...kids) { this.children = kids; },
 		setAttribute(name, value) { this[`@${name}`] = value; },
+		querySelectorAll() { return this.children.map((child) => child.button).filter(Boolean); },
+		focus() { this.focused = true; },
 		classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name) },
 		...extra
 	};

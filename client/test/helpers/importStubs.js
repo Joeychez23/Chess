@@ -19,7 +19,8 @@ function stubImportsOf(fileEnding, stubs) {
 		load: (url, context, next) => {
 			const out = next(url, context);
 			if (!isFile(url)) { return out; }
-			const source = String(out.source).replace(/const (\{[^}]*\}) = require\(("[^"]+")\);/g, "import $1 from $2;"); // ESM CAN'T require
+			const source = String(out.source).replace(/^const (\{[^}]*\}) = require\(("[^"]+")\);/gm, "import $1 from $2;") // ESM CAN'T require. TOP LEVEL ONLY: AN IMPORT CAN'T SIT IN A FUNCTION
+				.replace(/^const (\w+) = require\(("[^"]+")\);/gm, "import * as $1 from $2;"); // A WHOLE MODULE: ITS NAMES (CommonJS OR ESM)
 			return { ...out, format: "module", source };
 		},
 	});

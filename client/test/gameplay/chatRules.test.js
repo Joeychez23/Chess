@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, parseSent, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
+const { QUICK_MESSAGES, CHAT_MAX_LENGTH, GROUP_GAP, SEND_GAP, SEND_WINDOW, REPEAT_MS, sendWait, tooLong, parseSent, shown, unread, groupMessages, canSend, addMessage, sheetBottom, refetchOnMessage } = require("../../src/js/gameplay/chat/rules.js");
 
 const m = (color, at, text = "x") => ({ color, at, text });
 
@@ -86,6 +86,7 @@ test("chat keys older than a game lasts are swept, the current game's and other 
 /* ---- chat/index.js's functions, cut from the file & run with stubs (the file needs the page) ---- */
 
 const { readSrc, cutFunction } = require("../helpers/source.js");
+const { panelKey } = require("../helpers/movelistRig.js");
 const source = (file) => readSrc(`js/${file}`);
 const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
 
@@ -203,11 +204,74 @@ const el = () => ({ hidden: false, attrs: {}, setAttribute(name, value) { this.a
 test("going back to the Moves tab keeps the saved collapse", () => {
 	const collapsed = [];
 	const selectTab = load("gameplay/movelist/index.js", "selectTab", {
-		chatPane: el(), toggleBtn: el(), chatTab: el(), rowList: el(), chatOpened: null,
+		chatPane: el(), toggleBtn: el(), chatTab: el(), rowList: el(), chatOpened: null, markTabs: () => {},
 		setCollapsed: (value) => collapsed.push(value), savedCollapsed: () => true,
 	});
 	selectTab(false);
 	assert.deepEqual(collapsed, [true]);
+});
+
+/** movelist/index.js's tab functions together, on stub elements */
+function tabRig({ chatShown = false, twoColumns = false } = {}) {
+	const node = () => ({ ...el(), tabIndex: 0, removeAttribute(name) { delete this.attrs[name]; if (name === "tabindex") { this.tabIndex = 0; } }, getAttribute(name) { return this.attrs[name] ?? null; }, contains: () => false, focus() { focused.push(this); } });
+	const focused = [];
+	const els = { tablist: node(), toggleBtn: node(), chatTab: node(), rowList: node(), chatPane: node() };
+	els.chatTab.hidden = !chatShown;
+	els.chatPane.hidden = true;
+	if (twoColumns) { els.rowList.attrs["data-title"] = "Moves"; els.rowList.attrs.role = "group"; }
+	const scope = { ...els, chatOpened: null, setCollapsed() {}, savedCollapsed: () => false };
+	const src = source("gameplay/movelist/index.js");
+	const fns = new Function(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handleTabKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handleTabKey };`)(...Object.values(scope));
+	return { els, focused, ...fns };
+}
+
+test("the Moves toggle is a tab only while the chat has its tab: roles, the selected tab & the Tab order", () => {
+	const { els, setTabRoles } = tabRig({ chatShown: true });
+	setTabRoles(true);
+	assert.deepEqual([els.tablist.attrs.role, els.toggleBtn.attrs.role, els.rowList.attrs.role], ["tablist", "tab", "tabpanel"]);
+	assert.deepEqual([els.toggleBtn.attrs["aria-selected"], els.chatTab.attrs["aria-selected"]], ["true", "false"]);
+	assert.deepEqual([els.toggleBtn.tabIndex, els.chatTab.tabIndex], [0, -1], "only the selected tab is a Tab stop");
+	setTabRoles(false);
+	assert.deepEqual([els.tablist.attrs.role, els.toggleBtn.attrs.role, els.rowList.attrs.role, els.toggleBtn.attrs["aria-selected"]], [undefined, undefined, undefined, undefined]);
+	assert.equal(els.toggleBtn.tabIndex, 0);
+});
+
+test("in two columns the tab roles leave the rows' group role alone (layout/dock.js gives it back)", () => {
+	const { els, setTabRoles } = tabRig({ chatShown: true, twoColumns: true });
+	setTabRoles(true);
+	assert.equal(els.rowList.attrs.role, "group");
+	setTabRoles(false);
+	assert.equal(els.rowList.attrs.role, "group");
+});
+
+test("Left & Right on a tab select & focus the other tab, and stop there", () => {
+	const { els, focused, setTabRoles, handleTabKey } = tabRig({ chatShown: true });
+	setTabRoles(true);
+	for (const [key, target, want] of [["ArrowRight", "toggleBtn", "chatTab"], ["ArrowLeft", "chatTab", "toggleBtn"], ["ArrowLeft", "toggleBtn", "chatTab"]]) {
+		const e = { key, target: els[target], stopped: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+		handleTabKey(e);
+		assert.equal(focused.at(-1), els[want], `${key} on ${target}`);
+		assert.equal(els[want].attrs["aria-selected"], "true");
+		assert.equal(els.chatPane.hidden, want !== "chatTab");
+		assert.ok(e.stopped && e.prevented);
+	}
+});
+
+test("without the chat tab Left & Right on the toggle are the page's", () => {
+	const { els, focused, handleTabKey } = tabRig();
+	const e = { key: "ArrowRight", target: els.toggleBtn, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
+	const acted = [];
+	handleTabKey(e);
+	panelKey(acted, { rowList: { hidden: false, children: [], contains: () => false } })(e); // THE KEY GOES ON TO THE PANEL (handlePanelKey), FOCUS ON THE TOGGLE & NOT IN THE ROWS
+	assert.equal(e.stopped, false);
+	assert.deepEqual([focused, acted], [[], []]);
+});
+
+test("the play page's Moves toggle and rows have no tab roles until the chat starts", () => {
+	const html = readSrc("js/pages/play/play.html");
+	assert.doesNotMatch(html.match(/<div id="moveListTablist"[^>]*>/)[0], /role=/);
+	assert.doesNotMatch(html.match(/<button id="moveListToggle"[^>]*>/)[0], /role=|aria-selected/);
+	assert.doesNotMatch(html.match(/<ol id="moveListRows"[^>]*>/)[0], /role=/);
 });
 
 test("closing the sheet asks for a frame, so the panel is placed for the page as it is now", () => {
@@ -263,6 +327,34 @@ test("sendWait agrees with the server's check for the same sends", () => {
 		assert.equal(sendWait(sent, text, at).wait > 0, refused !== null, `${text} at ${at}`);
 		if (!refused) { sent.push({ at, text }); }
 	}
+});
+
+test("sendWait counts a repeat the way the server does: spaces, full-width forms and invisible characters don't make it new", () => {
+	const { cleanChat } = require("../../../server/utils/chatFilter.js");
+	for (const text of ["gg ", " gg", "g\u200bg", "\uff47\uff47"]) {
+		assert.deepEqual(sendWait([{ at: 0, text: "gg" }], text, 2000), { wait: 28000, message: "You already said that" }, JSON.stringify(text));
+		assert.equal(cleanChat(text, []).text, "gg", "the server cleans it to the same text");
+	}
+	assert.equal(sendWait([{ at: 0, text: "good  game" }], "good game", 2000).message, "You already said that", "two spaces inside");
+	assert.equal(sendWait([{ at: 0, text: "gg" }], "ggg", 2000).wait, 0);
+});
+
+test("tooLong counts characters after tidying, as the server does: 200 emoji fit, 201 don't, spaces around don't count", () => {
+	const { cleanChat } = require("../../../server/utils/chatFilter.js");
+	for (const text of ["😀".repeat(CHAT_MAX_LENGTH), "a".repeat(CHAT_MAX_LENGTH), `  ${"a".repeat(CHAT_MAX_LENGTH)}\u200b `, "👍🏽".repeat(CHAT_MAX_LENGTH / 2)]) {
+		assert.equal(tooLong(text), false, text.length);
+		assert.equal(cleanChat(text, []).status, undefined, "the server keeps it");
+	}
+	for (const text of ["😀".repeat(CHAT_MAX_LENGTH + 1), "a".repeat(CHAT_MAX_LENGTH + 1)]) {
+		assert.equal(tooLong(text), true);
+		assert.equal(cleanChat(text, []).message, "Message too long", "the server refuses it");
+	}
+});
+
+test("the chat box has no maxlength: it would count an emoji as two", () => {
+	const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/js/pages/play/play.html"), "utf8");
+	assert.match(html, /<input id="chatInput"[^>]*>/);
+	assert.doesNotMatch(html.match(/<input id="chatInput"[^>]*>/)[0], /maxlength/);
 });
 
 test("parseSent reads back the stored sends: well formed entries only, the newest 8, junk reads as none", () => {

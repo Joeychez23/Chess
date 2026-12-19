@@ -25,6 +25,7 @@ const { labelMark, labelName } = require("../review/view.js"); // THE GAME REVIE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const panel = document.getElementById("moveList"); // THE PANEL
 const toggleBtn = document.getElementById("moveListToggle"); // COLLAPSES & OPENS IT
+const tablist = document.getElementById("moveListTablist"); // THE MOVES & CHAT TABS' ROW
 const rowList = document.getElementById("moveListRows"); // THE NUMBERED ROWS, THIS PART SCROLLS
 const opponentDisplay = document.getElementById("opponentDisplay"); // FRIEND GAMES: "vs Bob"
 const botDisplay = document.getElementById("botDisplay"); // AI GAMES: THE BOT'S ROW, SHOWN ONCE GET /levels ANSWERS (bots/say.js)
@@ -251,6 +252,7 @@ function handlePanelKey(e) {
 export function addMoveListListeners() {
 	toggleBtn.addEventListener("click", handleMoveListToggle);
 	panel.addEventListener("keydown", handlePanelKey);
+	tablist.addEventListener("keydown", handleTabKey);
 	chatInput.addEventListener("blur", function () { game.refresh = true; }); // placeMoveList SKIPPED WHILE IT HAD FOCUS (THE PHONE'S KEYBOARD): PLACED AGAIN NOW
 }
 
@@ -263,14 +265,52 @@ export function addMoveListListeners() {
  */
 function selectTab(chat) {
 	chatPane.hidden = !chat;
-	toggleBtn.setAttribute("aria-selected", chat ? "false" : "true");
-	chatTab.setAttribute("aria-selected", chat ? "true" : "false");
+	markTabs(chat);
 	if (chat) {
 		rowList.hidden = true;
 		chatOpened?.();
 	} else {
 		setCollapsed(savedCollapsed());
 	}
+}
+
+/**
+ * @description Which tab is selected: only it is in the Tab order, the arrow keys reach the other (handleTabKey)
+ * @param  {[boolean]} chat [true: the Chat tab]
+ */
+function markTabs(chat) {
+	toggleBtn.setAttribute("aria-selected", String(!chat));
+	chatTab.setAttribute("aria-selected", String(chat));
+	toggleBtn.tabIndex = chat ? -1 : 0;
+	chatTab.tabIndex = chat ? 0 : -1;
+}
+
+/**
+ * @description The Moves & Chat titles are tabs only while the chat has its tab. Without it (an AI game, analysis, a replay) the toggle is a plain button that collapses the moves
+ * @param  {[boolean]} on
+ */
+function setTabRoles(on) {
+	const roles = [[tablist, "tablist"], [toggleBtn, "tab"]];
+	if (!rowList.hasAttribute("data-title")) { roles.push([rowList, "tabpanel"]); } // IN TWO COLUMNS layout/dock.js MAKES THE ROWS A GROUP, & GIVES THEIR ROLE BACK FROM THE TOGGLE'S AFTER
+	for (const [el, role] of roles) {
+		if (on) { el.setAttribute("role", role); } else { el.removeAttribute("role"); }
+	}
+	if (on) { return markTabs(!chatPane.hidden); }
+	toggleBtn.removeAttribute("aria-selected");
+	toggleBtn.removeAttribute("tabindex");
+}
+
+/**
+ * @description Left & Right on a tab select & focus the other (two tabs), stopped so the page's own Left & Right (pages/utils/nav.js, the replay's steps)
+ * don't move too. Without the chat tab the toggle is a plain button: the keys go on to the panel & the page
+ */
+function handleTabKey(e) {
+	if ((e.key != "ArrowLeft" && e.key != "ArrowRight") || chatTab.hidden) { return; }
+	e.preventDefault();
+	e.stopPropagation();
+	const chat = e.target == toggleBtn;
+	selectTab(chat);
+	(chat ? chatTab : toggleBtn).focus();
 }
 
 /**
@@ -289,6 +329,7 @@ export function showChatTab(onOpen) {
 	if (!chatOpened) { chatTab.addEventListener("click", handleChatTab); }
 	chatOpened = onOpen;
 	chatTab.hidden = false;
+	setTabRoles(true);
 	game.refresh = true; // TWO COLUMNS (css/boardLeft.css): THE NEXT FRAME TITLES THE CHAT'S COLUMN (layout/dock.js syncDock)
 }
 
@@ -300,6 +341,7 @@ export function hideChatTab() {
 	chatTab.hidden = true;
 	game.refresh = true; // TWO COLUMNS: THE NEXT FRAME GIVES THE MOVES THEIR TAB BACK
 	if (!chatPane.hidden) { selectTab(false); }
+	setTabRoles(false);
 }
 
 /**
@@ -308,7 +350,7 @@ export function hideChatTab() {
  */
 export function chatOnScreen() {
 	if (peekSheet().isActive() && !peekSheet().isOpen()) { return false; } // IN THE CLOSED PEEK SHEET: HIDDEN, SO UNREAD
-	return chatShowing({ sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor"), twoColumns: panel.classList.contains("twoColumns"), chatTab: !chatTab.hidden }); // TWO COLUMNS (BOARD ON THE LEFT): THE CHAT IS ON SCREEN WHICHEVER TAB WAS LAST PICKED, WHEN THE GAME HAS ONE
+	return chatShowing({ hidden: document.hidden, sheet, paneShown: !chatPane.hidden, panelShown: !panel.hidden, onMonitor: panel.hasAttribute("data-on-monitor"), twoColumns: panel.classList.contains("twoColumns"), chatTab: !chatTab.hidden }); // TWO COLUMNS (BOARD ON THE LEFT): THE CHAT IS ON SCREEN WHICHEVER TAB WAS LAST PICKED, WHEN THE GAME HAS ONE
 }
 
 /**

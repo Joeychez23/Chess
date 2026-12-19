@@ -152,13 +152,8 @@ test("a scan of the games that comes back in two pages is read to the end", asyn
 	await signIn();
 	await putGame("old1", "alice", "bob", { white_name: { S: "Alice" } });
 	await putGame("old2", "bob", "alice", { black_name: { S: "Alice" } });
-	const scan = DynamoDB.prototype.scan;
-	const paged = t.mock.method(DynamoDB.prototype, "scan", async function (params) {
-		if (params.TableName != "chess_db") { return scan.call(this, params); }
-		const { Items } = await scan.call(this, params);
-		const half = Math.ceil(Items.length / 2);
-		return params.ExclusiveStartKey ? { Items: Items.slice(half) } : { Items: Items.slice(0, half), LastEvaluatedKey: { game_id: Items[half - 1].game_id } };
-	});
+	service.scanPageSize(1); // ONE GAME A PAGE
+	const paged = t.mock.method(DynamoDB.prototype, "scan"); // A SPY: THE FAKE'S scan RUNS
 
 	assert.equal((await deleteMe()).status, 200);
 	assert.equal(paged.mock.calls.filter((c) => c.arguments[0].TableName == "chess_db").length, 2);

@@ -12,13 +12,18 @@ test("a queued premove marks its two squares", () => {
 });
 
 test("a piece held for a premove shows its premove squares, not its legal moves", () => {
-	const marks = premoveMarks({ chess: afterE4(), premove: null, held: "g1", premoving: true });
+	const marks = premoveMarks({ chess: afterE4(), premove: null, held: "g1", player: "w", premoving: true });
 	assert.deepEqual(marks.legal, premoveTargets({ type: "n", color: "w" }, "g1"));
 	assert.deepEqual(marks.capture, []);
 });
 
+test("a held piece that isn't the player's shows no premove squares", () => {
+	assert.deepEqual(premoveMarks({ chess: afterE4(), premove: null, held: "g8", player: "w", premoving: true }).legal, []);
+	assert.deepEqual(premoveMarks({ chess: afterE4(), premove: null, held: "g1", player: "b", premoving: true }).legal, []);
+});
+
 test("a premove held onto the player's own piece still marks that square as a target", () => {
-	const marks = premoveMarks({ chess: afterE4(), premove: null, held: "d1", premoving: true }); // THE QUEEN'S LINES GO THROUGH d2 & e2
+	const marks = premoveMarks({ chess: afterE4(), premove: null, held: "d1", player: "w", premoving: true }); // THE QUEEN'S LINES GO THROUGH d2 & e2
 	assert.ok(marks.legal.includes("d2"));
 	assert.ok(marks.legal.includes("h5"));
 	assert.deepEqual(marks.capture, []);

@@ -133,6 +133,19 @@ test("a card game with aiTurn left set still forfeits; a chess AI game still wai
 	assert.deepEqual(S.calls, [["status", "action", "Wait for the AI's move to finish."]]);
 });
 
+test("a free board's forfeit asks the server nothing", async () => {
+	Object.assign(S.game, { freeBoard: true, puzzle: true, GAME_ID: null });
+	await endGame.forfeit();
+	assert.deepEqual(S.calls, []);
+});
+
+test("a game's forfeit still asks the server", async () => {
+	Object.assign(S.game, { GAME_ID: "g1" });
+	S.forfeit.push({ state: "CLOSED" });
+	await endGame.forfeit();
+	assert.deepEqual(S.calls, ["forfeit", "gameOver"]);
+});
+
 test("a chess AI game's failed forfeit on the AI's turn still hands the turn back to the AI", async () => {
 	Object.assign(S.game, { ai: true, playerColor: "w", gameOver: false });
 	S.turn = "b";

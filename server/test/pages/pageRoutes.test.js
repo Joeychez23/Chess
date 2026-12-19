@@ -65,6 +65,17 @@ describe("the analysis page", () => {
 	});
 });
 
+describe("the puzzles page", () => {
+	test("/puzzles is sent to a signed out visitor and a signed in player", async () => {
+		const res = await page("/puzzles");
+		assert.equal(res.http, 200);
+		assert.equal(pages.sent, "puzzles.html");
+		pages.sent = null;
+		assert.equal((await page("/puzzles", { as: player("alice") })).http, 200);
+		assert.equal(pages.sent, "puzzles.html");
+	});
+});
+
 describe("the licenses page", () => {
 	test("/licenses is sent to anyone", async () => {
 		const res = await page("/licenses");

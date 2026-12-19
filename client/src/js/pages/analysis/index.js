@@ -32,7 +32,7 @@ require("stockfish/bin/stockfish-19.js"); // THE THREADED BUILD, FOR A CROSS-ORI
 require("stockfish/bin/stockfish-19.wasm");
 require("stockfish/Copying.txt");
 
-const { renderCanvas, VIEWS } = require("../../gameplay/index.js");
+const { renderCanvas } = require("../../gameplay/index.js");
 const { prepareFreeBoard, startFreeBoard, currentLine, onLineChange, playLineMove } = require("../../gameplay/freeboard/index.js"); // THE BOARD WHERE BOTH SIDES MOVE
 const { startEnginePanel } = require("../../gameplay/freeboard/enginePanel.js"); // STOCKFISH'S LINES, THE BAR & THE ARROW
 const { createLineToken, startExplorer } = require("../../gameplay/explorer/page.js"); // THE OPENING EXPLORER (#93)
@@ -98,7 +98,6 @@ window.addEventListener("load", async function () {
 	prepareFreeBoard({ line, viewColor }); // BEFORE startGame: IT DRAWS THE LINE FROM THIS SIDE AT ONCE
 	const loaded = await renderCanvas({
 		FREE_BOARD: true,
-		VIEW: VIEWS.TWO_D, // 2D ONLY FOR NOW
 		GAME_URL: CHESS_URL,
 		GAME_ID: gameId || null,
 		PLAYER_ID: playerId,

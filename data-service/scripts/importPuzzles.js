@@ -5,14 +5,14 @@
  *  Download https://database.lichess.org/lichess_db_puzzle.csv.zst, unpack it with zstd -d lichess_db_puzzle.csv.zst, then run once with an
  *  admin's AWS credentials after the Terraform apply that makes puzzle_db: node scripts/importPuzzles.js <path to lichess_db_puzzle.csv> [--dry-run] [--rate 500]
  *  (DYNAMODB_REGION, us-west-2 by default). --dry-run prints the counts and band sizes and writes nothing. Running it again writes the same items
- *  (a puzzle's pick key comes from its id), so a run that failed part way can just be run again
+ *  (a puzzle's pick key comes from its id), so a run that failed part way can just be run again. It also deletes the pick items of the 8 hex keys of before #607
  *
  */
 
 const fs = require("node:fs");
 const readline = require("node:readline");
 const { DynamoDB } = require("@aws-sdk/client-dynamodb");
-const { bandOf, parseRow, keepBest, finish, puzzleItems, nextSendAt } = require("../utils/puzzleData.js");
+const { bandOf, parseRow, keepBest, finish, puzzleItems, nextSendAt, pickHash } = require("../utils/puzzleData.js");
 
 const PUZZLE_TABLE = "puzzle_db";
 const BATCH_WRITE_ITEMS = 25; // DynamoDB's batch write limit
@@ -44,10 +44,29 @@ async function readPuzzles(path) {
 }
 
 /**
- * @description Writes items 25 a call (fewer when rate is under 25), resending what DynamoDB left unprocessed or throttled, never over rate items in any second.
+ * @description Every puzzle's items as write requests. Each new pick item is followed by a delete of the pick item of its old key (8 hex, no id, #607),
+ *  so no band holds a puzzle twice for long. A key two puzzles shared is deleted once, as one batch may not name a key twice.
+ *  shortcut: the deletes only matter to the first import after #607 and cost a write each, drop them once that import has run, with db.gauntlets.js nextPage's Set
+ * @param  {[array]} puzzles [from finish]
+ * @return {[array]} requests [{ PutRequest } | { DeleteRequest }]
+ */
+function writeRequests(puzzles) {
+	const deleted = new Set();
+	return puzzles.flatMap(puzzleItems).flatMap((Item) => {
+		const put = { PutRequest: { Item } };
+		if (!Item.id) { return [put]; } // THE PUZZLE ITEM: ONLY PICK ITEMS CARRY id
+		const old = { pk: Item.pk, sk: { S: pickHash(Item.id.S) } };
+		if (deleted.has(`${old.pk.S} ${old.sk.S}`)) { return [put]; }
+		deleted.add(`${old.pk.S} ${old.sk.S}`);
+		return [put, { DeleteRequest: { Key: old } }];
+	});
+}
+
+/**
+ * @description Sends write requests 25 a call (fewer when rate is under 25), resending what DynamoDB left unprocessed or throttled, never over rate items in any second.
  *  Stops after MAX_RESENDS resends of one batch in a row that wrote nothing, or on any other write error
  * @param  {[object]} connection [a DynamoDB client]
- * @param  {[array]} items [puzzle_db items]
+ * @param  {[array]} items [puzzle_db write requests, from writeRequests]
  * @param  {[number]} rate [items a second]
  */
 async function writeItems(connection, items, rate) {
@@ -56,7 +75,7 @@ async function writeItems(connection, items, rate) {
 	let written = 0;
 	const stop = (why) => new Error(`Stopped: ${why}. ${written} of ${items.length} items were written; the import is safe to run again`);
 	for (let i = 0; i < items.length; i += batchSize) {
-		let requests = items.slice(i, i + batchSize).map((Item) => ({ PutRequest: { Item } }));
+		let requests = items.slice(i, i + batchSize);
 		let idle = 0; // calls in a row that wrote nothing
 		let told = false;
 		for (let delay = 0; requests.length > 0; delay = Math.min(Math.max(delay * 2, RETRY_DELAY), MAX_RETRY_DELAY)) {
@@ -117,8 +136,10 @@ async function importPuzzles(args) {
 	console.log(`${read} rows read, ${puzzles.length} kept`);
 	for (const band of [...kept.keys()].sort((a, b) => a - b)) { console.log(`band ${band}: ${puzzles.filter((puzzle) => bandOf(puzzle.rating) == band).length}`); }
 	if (options.dryRun) { return; }
-	await writeItems(new DynamoDB({ region: process.env.DYNAMODB_REGION || "us-west-2" }), puzzles.flatMap(puzzleItems), options.rate);
+	await writeItems(new DynamoDB({ region: process.env.DYNAMODB_REGION || "us-west-2" }), writeRequests(puzzles), options.rate);
 }
+
+module.exports = { writeRequests };
 
 if (require.main === module) {
 	importPuzzles(process.argv.slice(2)).catch((err) => {

@@ -22,7 +22,7 @@ group("termStore", () => {
 
 	const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("full"); } };
 
-	// ALL SIX WINDOWS, MOVED ABOUT: THE LOG OPEN & IN FRONT, SESSION MINIMIZED
+	// ALL THE WINDOWS, MOVED ABOUT: THE LOG OPEN & IN FRONT, SESSION MINIMIZED
 	function WINS() {
 		return windows.close(windows.open(windows.defaults(), "log"), "session");
 	}
@@ -86,7 +86,7 @@ group("termStore", () => {
 		assert.deepEqual(clean(full()).wins, WINS());
 		assert.deepEqual(clean({ ...full(), wins: "nope" }).wins, windows.defaults());
 		const far = clean({ ...full(), wins: [{ id: "log", x: 9999, y: -50, w: 5, h: 5, open: true, min: false }] }).wins;
-		assert.equal(far.length, 7);
+		assert.equal(far.length, windows.IDS.length);
 		const log = far.find((w) => w.id === "log");
 		assert.ok(log.x + log.w <= 426 && log.y >= 16 && log.w >= 60 && log.h >= 40);
 	});
@@ -212,20 +212,23 @@ group("windows", () => {
 	const w = require("../../src/js/gameplay/three/monitor/windows.js");
 
 	const { IDS, TABBED, TITLES, DESK, MIN_W, MIN_H, TITLE_H, BAR, GRIP } = w;
+	const { NAMES } = require("../../src/js/gameplay/three/monitor/screens/index.js");
 
 	const { inside, whole } = require("../helpers/monitorCanvas.js");
 	const onDesk = (r) => inside(r, DESK);
 	const ids = (wins) => wins.map((x) => x.id);
+	const byId = (wins, id) => wins.find((x) => x.id === id);
 	const WIN = { id: "log", x: 20, y: 20, w: 280, h: 194, open: true, min: false };
 	const RECTS = ["frame", "title", "close", "view", "grip", "vbar", "hbar", "vthumb", "hthumb"];
 
 	describe("window constants", () => {
 		test("ids, tabbed ids, titles and sizes match the brief", () => {
-			assert.deepEqual(IDS, ["session", "log", "mail", "systems", "diag", "theme", "admin"]);
+			assert.deepEqual(IDS, ["session", "log", "mail", "systems", "diag", "theme", "admin", "puzzle", "analysis", "explorer"]);
 			assert.deepEqual(TABBED, ["session", "log", "mail", "systems"]);
-			assert.deepEqual(TITLES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL" });
+			assert.deepEqual(TITLES, { session: "SESSION", log: "LOG", mail: "MAIL", systems: "SYSTEMS", diag: "DIAGNOSTICS", theme: "THEME", admin: "ADMIN CONTROL", puzzle: "PUZZLE", analysis: "ANALYSIS", explorer: "EXPLORER" });
 			assert.deepEqual(DESK, { x: 8, y: 16, w: 410, h: 202 });
 			assert.deepEqual([MIN_W, MIN_H, TITLE_H, BAR, GRIP], [60, 40, 13, 7, 7]);
+			for (const id of IDS) { assert.ok(NAMES[id], `${id} has a spoken name`); }
 		});
 	});
 
@@ -233,8 +236,11 @@ group("windows", () => {
 		test("every window lies inside the desk", () => {
 			assert.ok(w.defaults().every(onDesk));
 		});
-		test("all seven back to front with mail and session open", () => {
+		test("all ten back to front with mail and session open", () => {
 			assert.deepEqual(w.defaults(), [
+				{ id: "explorer", x: 133, y: 24, w: 240, h: 170, open: false, min: false },
+				{ id: "analysis", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
+				{ id: "puzzle", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
 				{ id: "admin", x: 109, y: 62, w: 208, h: 106, open: false, min: false },
 				{ id: "systems", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
 				{ id: "log", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
@@ -249,7 +255,7 @@ group("windows", () => {
 			assert.notEqual(a, b);
 			a.forEach((x, i) => assert.notEqual(x, b[i]));
 			a[0].x = 99;
-			assert.equal(w.defaults()[0].x, 109);
+			assert.equal(w.defaults()[0].x, b[0].x);
 		});
 		test("every default lies on the desk", () => w.defaults().forEach((x) => assert.ok(onDesk(x), x.id)));
 	});
@@ -308,22 +314,23 @@ group("windows", () => {
 
 	describe("stacking", () => {
 		const start = () => w.defaults();
+		const toFront = (id) => [...ids(start()).filter((x) => x !== id), id];
 		test("open brings it to the front, open, others in order", () => {
 			const wins = start();
 			const before = JSON.stringify(wins);
 			const out = w.open(wins, "log");
 			assert.equal(JSON.stringify(wins), before);
-			assert.deepEqual(ids(out), ["admin", "systems", "diag", "theme", "mail", "session", "log"]);
-			assert.deepEqual(out[6], { ...start()[2], open: true, min: false });
+			assert.deepEqual(ids(out), toFront("log"));
+			assert.deepEqual(out.at(-1), { ...byId(start(), "log"), open: true, min: false });
 		});
 		test("raise moves it to the front and changes nothing else", () => {
 			const wins = start();
 			const before = JSON.stringify(wins);
 			const out = w.raise(wins, "mail");
 			assert.equal(JSON.stringify(wins), before);
-			assert.deepEqual(ids(out), ["admin", "systems", "log", "diag", "theme", "session", "mail"]);
-			assert.deepEqual(out[6], wins[5]);
-			assert.notEqual(out[6], wins[5]);
+			assert.deepEqual(ids(out), toFront("mail"));
+			assert.deepEqual(out.at(-1), byId(wins, "mail"));
+			assert.notEqual(out.at(-1), byId(wins, "mail"));
 		});
 		test("close shuts it and clears min, order kept", () => {
 			const wins = start();
@@ -331,7 +338,7 @@ group("windows", () => {
 			const out = w.close(wins, "mail");
 			assert.equal(JSON.stringify(wins), before);
 			assert.deepEqual(ids(out), ids(wins));
-			assert.deepEqual(out[5], { ...wins[5], open: false, min: false });
+			assert.deepEqual(byId(out, "mail"), { ...byId(wins, "mail"), open: false, min: false });
 		});
 		test("an unknown id returns an equal list", () => {
 			for (const f of [w.open, w.raise, w.close]) assert.deepEqual(f(start(), "nope"), start());
@@ -376,18 +383,18 @@ group("windows", () => {
 		test("duplicates keep the first, unknown ids and non-objects are dropped, order kept", () => {
 			const raw = [null, "log", { id: "log", x: 30, y: 30, w: 100, h: 100, open: true, min: false }, { id: "zap" }, { id: "log", x: 1 }, ...w.defaults().filter((x) => x.id !== "log")];
 			const out = w.clean(raw);
-			assert.deepEqual(ids(out), ["log", "admin", "systems", "diag", "theme", "mail", "session"]);
+			assert.deepEqual(ids(out), ["log", ...ids(w.defaults()).filter((x) => x !== "log")]);
 			assert.deepEqual(out[0], { id: "log", x: 30, y: 30, w: 100, h: 100, open: true, min: false });
 		});
 		test("a missing id is added at the back at its default", () => {
 			const out = w.clean(w.defaults().filter((x) => x.id !== "mail"));
-			assert.deepEqual(ids(out), ["mail", "admin", "systems", "log", "diag", "theme", "session"]);
-			assert.deepEqual(out[0], w.defaults()[5]);
+			assert.deepEqual(ids(out), ["mail", ...ids(w.defaults()).filter((x) => x !== "mail")]);
+			assert.deepEqual(out[0], byId(w.defaults(), "mail"));
 		});
 		test("NaN or strings for numbers fall back, records are clamped, flags strictly boolean", () => {
 			const raw = [{ id: "theme", x: NaN, y: "5", w: 9999, h: 10, open: "yes", min: 1 }, { id: "diag", x: 500, y: -5, w: 100.6, h: 50, open: true, min: true }, { id: "log", open: false, min: true }];
 			const out = w.clean(raw);
-			assert.deepEqual(out.slice(4), [
+			assert.deepEqual(out.slice(-3), [
 				{ id: "theme", x: DESK.x, y: 60, w: DESK.w, h: 40, open: false, min: false },
 				{ id: "diag", x: DESK.x + DESK.w - 101, y: DESK.y, w: 101, h: 50, open: true, min: false }, // A KEPT min IS DROPPED: NOTHING MINIMIZES
 				{ id: "log", x: 73, y: 20, w: 280, h: 194, open: false, min: false },
@@ -538,13 +545,13 @@ group("controls", () => {
 			assert.deepEqual(uvToGrid(0.5, 0.5), { x: 213, y: 120 });
 			assert.deepEqual(uvToGrid(1, 1), { x: 425, y: 239 });
 			assert.deepEqual(uvToGrid(-0.1, 1.2), { x: 0, y: 239 });
-			const tabs = tabButtons("session");
+			const tabs = tabButtons();
 			const mail = tabs.find((b) => b.id === "tab:mail");
 			const at = uvToGrid((mail.x + 1) / 426, (mail.y + 1) / 240);
 			assert.equal(hit(tabs, at.x, at.y).id, "tab:mail");
 		});
 		test("the four footer tabs sit at x 16 + i * 56, y 219, 55 by 12, in order with the kit's names", () => {
-			assert.deepEqual(tabButtons("log"), [
+			assert.deepEqual(tabButtons(), [
 				{ id: "tab:session", x: 16, y: 219, w: 55, h: 12, label: "SESSION", enabled: true },
 				{ id: "tab:log", x: 72, y: 219, w: 55, h: 12, label: "LOG", enabled: true },
 				{ id: "tab:mail", x: 128, y: 219, w: 55, h: 12, label: "MAIL", enabled: true },
@@ -635,7 +642,7 @@ group("controls", () => {
 			const own = [box("hint", 0, 20), { ...box("takeback", 0, 40), label: "TAKEBACK" }, box("draw", 0, 60, false), box("x", 0, 80)];
 			assert.equal(say(own[1], own), "Takeback, button, 2 of 4");
 			assert.equal(say(own[2], own), "Draw, button, 3 of 4, unavailable");
-			const tabs = tabButtons("mail");
+			const tabs = tabButtons();
 			assert.equal(say(tabs[2], [...tabs, ...own]), "Mail, tab, 3 of 4");
 			assert.equal(say({ ...tabs[2], selected: true }, tabs), "Mail, tab, 3 of 4, selected");
 			assert.equal(say(own[0], [...tabs, ...own]), "Hint, button, 1 of 4"); // TABS ARE NOT COUNTED AMONG A SCREEN'S BUTTONS

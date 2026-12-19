@@ -1,7 +1,7 @@
 /*
  *  monitorHarness.js  --  chess frontend test helper
  *	A Meridian terminal monitor with fake storage, a settable clock & recording show, announce & handlers, and the
- *	finders the monitor tests share (buttons, windows, focus walks).
+ *	finders the monitor tests share (buttons, windows, focus walks), & the page panels as panels.js reads them.
  *
  */
 
@@ -15,7 +15,7 @@ const { SCREEN } = require("../../src/js/gameplay/three/monitor/screens/index.js
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const T0 = new Date(2026, 10, 27, 14, 5).getTime(); // 14:05 LOCAL
 const ALL = ["hint", "takeback", "draw", "restart", "pgn"].map((id) => ({ id, label: id, shown: true, enabled: true }));
-const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move"];
+const OUTSIDE = ["hint", "takeback", "draw", "declineDraw", "declineTakeback", "restart", "forfeit", "sound", "move", "panel"];
 const HINT = ["Type help for commands.", "dim"];
 
 // A bot game, the player is White, nothing played yet
@@ -52,6 +52,37 @@ function make(opts = {}) {
 	});
 	return Object.assign(m, { clock, terms, prefsSaved, said, calls, shown: () => shown, last: () => terms[terms.length - 1] });
 }
+
+// THE PUZZLE PANEL'S BUTTONS, IN panels.js's ORDER
+const PUZZLE_BUTTON_IDS = ["puzzleShow", "puzzleRetry", "puzzleNext", "gauntletForfeit", "puzzleSource", "gauntletResume", "gauntletSignIn", "modeGauntlet", "modeUnlimited", "puzzleStart", "gauntletSave", "gauntletFeature", "gauntletNew"];
+
+// The puzzle panel as panels.js reads it: a gauntlet on its third box
+function puzzlePanel(over = {}) {
+	const shown = ["puzzleShow", "gauntletForfeit", "modeGauntlet", "modeUnlimited"];
+	return {
+		mode: "gauntlet", status: "Find the best move for White.", info: "Rating 1500", count: "Box 3 of 10", line: "", note: "", showNote: true,
+		boxes: [{ state: "solved", current: false }, { state: "missed", current: false }, { state: null, current: true }],
+		tab: "gauntlet",
+		buttons: PUZZLE_BUTTON_IDS.map((id) => ({ id, label: id, shown: shown.includes(id), enabled: true })),
+		fields: [{ id: "puzzleRange", label: "Difficulty", shown: true, text: "1400-1600" }, { id: "puzzleLength", label: "Length", shown: false, text: "10" }, { id: "puzzleTheme", label: "Theme", shown: true, text: "Any theme" }],
+		card: null,
+		...over,
+	};
+}
+
+// The analysis panel as panels.js reads it: the engine on, a bot picked, the explorer open
+function analysisPanel(over = {}) {
+	return {
+		step: { label: "Move 3, White", first: true, back: true, forward: false, last: false },
+		engine: { score: "+0.4", depth: "Depth 18", toggle: "Stop", limit: 20, min: 10, max: 30, lines: [{ score: "+0.4", moves: "e4 e5 Nf3" }, { score: "+0.2", moves: "d4 d5" }], sealed: null },
+		bot: { level: "Bot 1200", side: "White", note: "Bot plays Black.", act: "Move now" },
+		explorer: { open: true, db: "lichess", opening: "B20 Sicilian Defense", status: "", rows: [{ san: "e4", games: "12.4K", white: 52, draws: 30, black: 18 }, { san: "d4", games: 900, white: 50, draws: 30, black: 20 }] },
+		...over,
+	};
+}
+
+// A board page's data, its panel read
+const onPage = (page, over = {}) => base({ page, [page]: page === "puzzle" ? puzzlePanel() : analysisPanel(), ...over });
 
 const kept = (over = {}) => ({ ...blank(), gameId: "g1", ...over });
 
@@ -108,4 +139,4 @@ const logTerm = (n, r = {}) => ({
 	wins: raise(defaultWins().map((w) => (w.id === "log" ? { ...w, ...r, open: true } : w)), "log"),
 });
 
-module.exports = { T0, ALL, OUTSIDE, HINT, base, make, kept, zoomed, smallMail, logTerm, type, texts, centre, button, press, win, frontId, ids, valid, focusTo };
+module.exports = { T0, ALL, OUTSIDE, HINT, PUZZLE_BUTTON_IDS, base, puzzlePanel, analysisPanel, onPage, make, kept, zoomed, smallMail, logTerm, type, texts, centre, button, press, win, frontId, ids, valid, focusTo };
