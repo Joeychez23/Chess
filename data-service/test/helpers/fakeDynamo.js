@@ -258,9 +258,10 @@ function project(item, { ProjectionExpression, ExpressionAttributeNames = {} }) 
 /**
  * @description A query on an index, or with no IndexName on a table with a range key, with a key condition of "hash = :value",
  * optionally "AND begins_with(range, :prefix)", "AND range <= :value" or "AND range >= :value" (either key may be a #name). Items without both keys aren't in the index (sparse),
- * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false
+ * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false.
+ * Pages like scan: from ExclusiveStartKey on, LastEvaluatedKey (the last item's table & index keys) while items are left
  */
-async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
+async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit = Infinity, ScanIndexForward = true, ExclusiveStartKey }) {
 	const index = IndexName ? INDEXES[IndexName] : RANGES[TableName] && { table: TableName, hash: KEYS[TableName], range: RANGES[TableName] };
 	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) (<=|>=) (:\w+)))?$/);
 	const [hash, prefixRange, comparedRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
@@ -269,10 +270,13 @@ async function query({ TableName, IndexName, KeyConditionExpression, ProjectionE
 	const matches = [...table(TableName).values()]
 		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
 		.filter((item) => !comparedRange || compare(item[index.range], condition[6], ExpressionAttributeValues[condition[7]]))
-		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1))
-		.slice(0, Limit);
-	const Items = matches.map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
-	return { Items, Count: Items.length };
+		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1));
+	const start = ExclusiveStartKey ? matches.findIndex((item) => keyOf(TableName, item) == keyOf(TableName, ExclusiveStartKey)) + 1 : 0;
+	const page = matches.slice(start, start + Limit);
+	const Items = page.map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
+	if (!page.length || start + page.length >= matches.length) { return { Items, Count: Items.length }; }
+	const keyNames = [...new Set([KEYS[TableName], RANGES[TableName], index.hash, index.range].filter(Boolean))];
+	return { Items, Count: Items.length, LastEvaluatedKey: Object.fromEntries(keyNames.map((name) => [name, structuredClone(page.at(-1)[name])])) };
 }
 
 /**

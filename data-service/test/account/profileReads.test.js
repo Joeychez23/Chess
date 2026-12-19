@@ -157,6 +157,19 @@ test("the leaderboard lists rated players highest first and skips rows with no u
 	assert.deepEqual(board.players, [{ username: "b", rating: 1500, rated_games: 12 }, { username: "a", rating: 900, rated_games: 12 }]);
 });
 
+test("the leaderboard reads past unnamed rows until it has 50 named players", async (t) => {
+	const query = t.mock.method(DynamoDB.prototype, "query");
+	const row = (id, rating, named) => client.putItem({ TableName: "user_db", Item: { user_id: { S: id }, rating: { N: `${rating}` }, rated_games: { N: "12" },
+		board: { S: "rating" }, ...(named ? { username: { S: id } } : {}) } });
+	await row("unnamed", 2000, false);
+	for (let i = 0; i < 52; i++) { await row(`p${i}`, 1900 - i, true); }
+	const { players } = await retrieveLeaderboard();
+	assert.equal(players.length, 50);
+	assert.equal(players[0].username, "p0");
+	assert.equal(players.at(-1).username, "p49"); // THE 51ST RANKED ROW, PAST THE UNNAMED ONE
+	assert.equal(query.mock.callCount(), 2);
+});
+
 test("an empty leaderboard is an empty list", async () => {
 	assert.deepEqual((await retrieveLeaderboard()).players, []);
 });
