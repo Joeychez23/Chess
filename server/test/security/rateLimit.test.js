@@ -10,7 +10,7 @@ const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
 const { call, player, named, peek } = testServer;
-const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, BOT_MOVE_LIMITS, SEARCH_LIMITS, ACCOUNT_DELETE_LIMITS, PUZZLE_LIMITS } = require("../../middleware/rateLimit.js");
+const { takeTokens, ipKey, resetLimits, NEW_GAME_LIMITS, LOGIN_LIMITS, AI_MOVE_LIMITS, BOT_MOVE_LIMITS, SEARCH_LIMITS, PROFILE_LIMITS, ACCOUNT_DELETE_LIMITS, PUZZLE_LIMITS } = require("../../middleware/rateLimit.js");
 const { guestToken } = require("../../../data-service/test/helpers/keys.js");
 
 let server;
@@ -186,6 +186,24 @@ describe("player search limits", () => {
 		assert.match(limited.message, /^Too many searches. Try again in \d+ seconds?$/);
 		assert.ok(Number(limited.retry_after) > 0);
 		assert.equal((await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } })).http, 200);
+	});
+});
+
+describe("profile and leaderboard limits", () => {
+	test("a player's burst on either route, 404s included, ends in 429 with Retry-After on both", async () => {
+		// ALICE SPENDS HERS ON A NAME NOBODY HOLDS (EVERY ONE A 404), BOB HIS ON THE LEADERBOARD: THE TWO ROUTES SHARE ONE BUCKET
+		for (const [who, path, status] of [[player("alice"), "/api/user/profile/Nobody", 404], [player("bob"), "/api/user/leaderboard", 200]]) {
+			for (let i = 0; i < PROFILE_LIMITS.profileSession.burst; i++) {
+				assert.equal((await call("GET", path, { as: who })).http, status, `${path} request ${i}`);
+			}
+			for (const limitedPath of ["/api/user/profile/Nobody", "/api/user/leaderboard"]) {
+				const limited = await call("GET", limitedPath, { as: who });
+				assert.equal(limited.http, 429, `${limitedPath} after ${path}`);
+				assert.match(limited.message, /^Too many profile lookups. Try again in \d+ seconds?$/);
+				assert.ok(Number(limited.retry_after) > 0);
+			}
+		}
+		assert.equal((await call("GET", "/api/user/leaderboard", { as: player("carol") })).http, 200); // ANOTHER PLAYER ISN'T TOUCHED
 	});
 });
 
