@@ -12,8 +12,9 @@
 
 const config = require("../config");
 const dataClient = require("../dataClient.js"); // CALLED THROUGH THE MODULE, SO TESTS CAN STUB A CALL
-const { httpStatus } = require("./answers.js");
-const { pushAllowed, validSubscription } = require("../utils/notify/push.js");
+const { reply, refusal, answerSaved } = require("./answers.js");
+const { validSubscription } = require("../utils/notify/push.js");
+const { pushAllowed } = require("../utils/pushHosts.js");
 const { readUnsubToken } = require("../utils/notify/unsubToken.js");
 
 const MAX_ENDPOINT = 1000; // SAME AS validSubscription
@@ -43,7 +44,7 @@ async function savePushSubscription(req, res) {
 		const message = pushAllowed(req.body?.endpoint) && req.body.endpoint.length <= MAX_ENDPOINT ? "Invalid subscription" : "Unknown push service";
 		return res.status(400).json({ status: 400, message });
 	}
-	return answer(res, await dataClient.savePush(subscription), "Notifications are on for this device");
+	return answerSaved(res, await dataClient.savePush(subscription), "Notifications are on for this device");
 }
 
 /**
@@ -54,7 +55,7 @@ async function savePushSubscription(req, res) {
 async function removePushSubscription(req, res) {
 	const endpoint = req.body?.endpoint;
 	if (typeof endpoint != "string" || !endpoint || endpoint.length > MAX_ENDPOINT) { return res.status(400).json({ status: 400, message: "Invalid subscription" }); }
-	return answer(res, await dataClient.removePush(endpoint), "Notifications are off for this device");
+	return answerSaved(res, await dataClient.removePush(endpoint), "Notifications are off for this device");
 }
 
 /**
@@ -66,16 +67,8 @@ async function checkPushSubscription(req, res) {
 	const endpoint = req.body?.endpoint;
 	if (typeof endpoint != "string" || !endpoint || endpoint.length > MAX_ENDPOINT) { return res.status(400).json({ status: 400, message: "Invalid subscription" }); }
 	const response = await dataClient.checkPush(endpoint);
-	if (response.status != 200) { return answer(res, response); }
+	if (response.status != 200) { return reply(res, refusal(response)); }
 	return res.json({ status: 200, saved: response.saved === true });
-}
-
-/**
- * @description The data service's answer as the browser gets it: our own line on a 200, since the data service's can name the player id
- */
-function answer(res, response, saved) {
-	const status = httpStatus(response);
-	return res.status(status).json({ status, message: response.status == 200 ? saved : response.message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -91,7 +84,7 @@ async function unsubscribe(req, res) {
 	const playerId = readUnsubToken(req.body?.t ?? req.query.t);
 	if (!playerId) { return res.status(400).json({ status: 400, message: "That link isn't valid" }); }
 	const response = await dataClient.unsubscribeEmail(playerId);
-	if (response.status != 200 && response.status != 404) { return answer(res, response); }
+	if (response.status != 200 && response.status != 404) { return reply(res, refusal(response)); }
 	return res.json({ status: 200, message: "Email notifications are off" });
 }
 

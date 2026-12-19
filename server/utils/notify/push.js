@@ -64,4 +64,4 @@ async function sendPush(subscription, payload, send = webpush.sendNotification) 
 	}
 }
 
-module.exports = { pushAllowed, validSubscription, sendPush };
+module.exports = { validSubscription, sendPush };

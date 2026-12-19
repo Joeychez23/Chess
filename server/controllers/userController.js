@@ -10,7 +10,7 @@
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
 const { leaveAllGames, readSettings, isStatusDisplay } = require("./chess/index.js");
-const { userPlayerId, httpStatus } = require("./answers.js");
+const { userPlayerId, httpStatus, answerSaved } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
@@ -42,9 +42,7 @@ async function getUser(req, res) {
 async function saveSettings(req, res) {
 	const { status_display, chat, language, theme, ...settings } = readSettings(req.body); // NOT status_display, chat, language, theme OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
 	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
-	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
-	const message = response.status == 200 ? "Settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
+	return answerSaved(res, await updateUserSettings(settings), "Settings saved", { settings }); // THE REQUESTER'S ROW
 }
 
 /**
@@ -82,9 +80,7 @@ async function saveNotifySettings(req, res) {
 		return res.status(400).json({ status: 400, message: "Invalid settings" });
 	}
 	const settings = Object.fromEntries(fields.map((field) => [field, req.body[field]]));
-	const response = await updateUserSettings(settings); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
-	const message = response.status == 200 ? "Notification settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
+	return answerSaved(res, await updateUserSettings(settings), "Notification settings saved", { settings }); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
 }
 
 /**
@@ -104,18 +100,15 @@ const saveTheme = saveOneSetting({ field: "theme", valid: isThemeName, invalid: 
 /**
  * @description A handler that saves one setting: only that field, the data service merges it into the saved settings
  * @param  {[object]} setting [{ field (the body's & the settings' key), valid (value => boolean, left out = checked before), invalid (the 400's message),
- * saved (our own message on a 200, left out = the data service's), echo ("settings": { settings: { field } }, "field": { field }, left out = neither) }]
+ * saved (our own message on a 200, answerSaved), echo ("settings": { settings: { field } }, "field": { field }, left out = neither) }]
  * @return {[function]} handler [(req, res) => { status, ..., message } | { status: 400, message: invalid }]
  */
 function saveOneSetting({ field, valid, invalid, saved, echo }) {
 	return async function (req, res) {
 		if (valid && !valid(req.body?.[field])) { return res.status(400).json({ status: 400, message: invalid }); }
 		const settings = { [field]: req.body[field] };
-		const response = await updateUserSettings(settings);
-		const status = httpStatus(response);
-		const message = saved && response.status == 200 ? saved : response.message; // THE DATA SERVICE'S OWN LINE CAN NAME THE PLAYER ID
 		const echoed = echo == "settings" ? { settings } : echo == "field" ? settings : {};
-		return res.status(status).json({ status, ...echoed, message });
+		return answerSaved(res, await updateUserSettings(settings), saved, echoed);
 	};
 }
 

@@ -11,7 +11,8 @@ const { test, describe, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { useConfig } = require("../helpers/testKit.js");
 const config = require("../../config.js");
-const { pushAllowed, validSubscription, sendPush } = require("../../utils/notify/push.js");
+const { validSubscription, sendPush } = require("../../utils/notify/push.js");
+const { pushAllowed } = require("../../utils/pushHosts.js");
 
 const KEYS = { p256dh: "BL7ELU24fJTAlH5Kyl8N6BDCac8u8li_U5PIwG963MOvdYs9s7LSzj8x_7v7RFdLZ9Eap50PiiyF5K0TDAis7t0", auth: "juarI8x__VnHvsOgfeAPHg" };
 const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/abc123secret", keys: KEYS };

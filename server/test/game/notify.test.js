@@ -365,13 +365,12 @@ describe("devices & failures", () => {
 		assert.equal(unhandled, 0);
 	});
 
-	test("an event with no line pushes nothing and emails nothing, and never rejects", async () => {
+	test("an unknown event reads nothing, pushes nothing and emails nothing, and never rejects", async () => {
 		mock.method(console, "log", () => {});
-		({ notify } = createNotify({ ...fakes(), notifyLine: () => null, emailFor: () => null }));
-		for (const event of ["invite", "deadline", "turn"]) { await notify(event, { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 }); }
+		for (const event of ["move", "", undefined, null, "Turn", "toString"]) { await notify(event, { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 }); }
 		mock.timers.tick(TURN_EMAIL_DELAY);
 		await settle();
-		assert.equal(world.pushes.length + world.emails.length, 0);
+		assert.equal(world.targetCalls.length + world.pushes.length + world.emails.length, 0);
 		assert.equal(console.log.mock.callCount(), 0); // NOTHING TO SEND IS NOT A FAILURE
 	});
 

@@ -61,22 +61,23 @@ test("a switch stays enabled and keeps focus while it saves; a tick during the s
 	const rig = savingRig();
 	const box = rig.scope.notifyBoxes.find((b) => b.dataset.field === "email_invite");
 	const answers = [];
+	const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	const saver = saveOnChange({ ...rig.options.email_invite, send: (value) => new Promise((resolve) => answers.push({ value, resolve })), wait: 0 });
 	box.focus();
 	box.checked = true; saver.changed();
-	await new Promise((resolve) => setTimeout(resolve, 0));
+	await pause(0);
 	assert.deepEqual(answers.map((a) => a.value), ["true"]);
 	assert.equal(box.disabled, false);
 	assert.equal(box.focused, true);
 	box.checked = false; saver.changed(); // UNTICKED BEFORE THE FIRST SAVE ANSWERED
-	await new Promise((resolve) => setTimeout(resolve, 0));
+	await pause(0);
 	assert.equal(answers.length, 1, "one request at a time");
 	answers[0].resolve({ status: 200, settings: { email_invite: true } });
-	await new Promise((resolve) => setTimeout(resolve, 5));
+	await pause(5);
 	assert.deepEqual(answers.map((a) => a.value), ["true", "false"]);
 	assert.equal(box.checked, false, "the first answer doesn't tick it back");
 	answers[1].resolve({ status: 200, settings: { email_invite: false } });
-	await new Promise((resolve) => setTimeout(resolve, 5));
+	await pause(5);
 	assert.equal(saver.saved(), "false");
 	assert.doesNotMatch(body("startSaving"), /\.disabled\b|aria-busy/); // NOTHING IN THE SAVES DISABLES A CONTROL
 });
