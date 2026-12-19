@@ -305,6 +305,8 @@
 		["^Too many reports. Try again in (\\d+) seconds$", "Demasiadas denuncias. Vuelve a intentarlo en {1} segundos"],
 		["^Too many push changes. Try again in 1 second$", "Demasiados cambios de notificaciones. Vuelve a intentarlo en 1 segundo"],
 		["^Too many push changes. Try again in (\\d+) seconds$", "Demasiados cambios de notificaciones. Vuelve a intentarlo en {1} segundos"],
+		["^Too many push checks. Try again in 1 second$", "Demasiadas comprobaciones de notificaciones. Vuelve a intentarlo en 1 segundo"],
+		["^Too many push checks. Try again in (\\d+) seconds$", "Demasiadas comprobaciones de notificaciones. Vuelve a intentarlo en {1} segundos"],
 		["^Too many unsubscribe requests. Try again in 1 second$", "Demasiadas peticiones para darse de baja. Vuelve a intentarlo en 1 segundo"],
 		["^Too many unsubscribe requests. Try again in (\\d+) seconds$", "Demasiadas peticiones para darse de baja. Vuelve a intentarlo en {1} segundos"],
 		["^Too many .+. Try again in 1 second$", "Demasiados intentos. Vuelve a intentarlo en 1 segundo"],
