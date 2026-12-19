@@ -47,6 +47,40 @@ test("the box shows three events by two channels, checked from the player's sett
 	assert.deepEqual(boxes.map((b) => b.checked), [false, false, false, true, true, true]);
 });
 
+test("each switch's aria-label says its event and its channel", () => {
+	const labels = Object.fromEntries([...notifyBoxHtml.matchAll(/<input type="checkbox" data-field="([a-z_]+)" aria-label="([^"]+)"/g)].map((m) => [m[1], m[2]]));
+	assert.deepEqual(labels, {
+		email_turn: "Email when it's your turn", push_turn: "Push when it's your turn",
+		email_invite: "Email when a friend invites you", push_invite: "Push when a friend invites you",
+		email_deadline: "Email when your move's deadline is close", push_deadline: "Push when your move's deadline is close"
+	});
+});
+
+test("a switch stays enabled and keeps focus while it saves; a tick during the save is sent after it, never alongside", async () => {
+	const { saveOnChange } = await import("../../src/js/pages/settings/autosave.js");
+	const rig = savingRig();
+	const box = rig.scope.notifyBoxes.find((b) => b.dataset.field === "email_invite");
+	const answers = [];
+	const saver = saveOnChange({ ...rig.options.email_invite, send: (value) => new Promise((resolve) => answers.push({ value, resolve })), wait: 0 });
+	box.focus();
+	box.checked = true; saver.changed();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.deepEqual(answers.map((a) => a.value), ["true"]);
+	assert.equal(box.disabled, false);
+	assert.equal(box.focused, true);
+	box.checked = false; saver.changed(); // UNTICKED BEFORE THE FIRST SAVE ANSWERED
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(answers.length, 1, "one request at a time");
+	answers[0].resolve({ status: 200, settings: { email_invite: true } });
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.deepEqual(answers.map((a) => a.value), ["true", "false"]);
+	assert.equal(box.checked, false, "the first answer doesn't tick it back");
+	answers[1].resolve({ status: 200, settings: { email_invite: false } });
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal(saver.saved(), "false");
+	assert.doesNotMatch(body("startSaving"), /\.disabled\b|aria-busy/); // NOTHING IN THE SAVES DISABLES A CONTROL
+});
+
 test("the groups come in order, Notifications after Play", () => {
 	const ids = [...html.matchAll(/<details class="group" id="(\w+)"/g)].map((m) => m[1]);
 	assert.deepEqual(ids, ["boardGroup", "playGroup", "notifyGroup", "accountGroup", "peopleGroup"]);
@@ -68,13 +102,13 @@ test("a failed save puts the box back and says why", async () => {
 	assert.equal(result.options.revert ?? true, true); // autosave.js PUTS THE SAVED VALUE BACK
 	result.options.write("true");
 	assert.equal(result.box.checked, true);
-	assert.equal(result.note, "Invalid settings");
+	assert.equal(result.note, "Push when a friend invites you: Invalid settings"); // ONE NOTE FOR SIX SWITCHES: IT NAMES THIS ONE
 	result = await saveNotify("push_invite", true, null); // NO ANSWER
 	result.options.write("false");
 	assert.equal(result.box.checked, false);
-	assert.equal(result.note, "Couldn't save. Try again");
+	assert.equal(result.note, "Push when a friend invites you: Couldn't save. Try again");
 	result = await saveNotify("push_invite", true, { status: 429, message: "Too many" });
-	assert.match(result.note, /Too many changes/);
+	assert.match(result.note, /^Push when a friend invites you: Too many changes/);
 	assert.deepEqual(Object.keys(result.rig.options).filter((name) => FIELDS.includes(name)).sort(), [...FIELDS].sort(), "one save per switch");
 });
 

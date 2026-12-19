@@ -334,8 +334,9 @@ function startSaving() {
 			send: (value) => saveUserSetting(NOTIFY_URL, { [field]: value === "true" }), // ONLY THIS SWITCH
 			accept: (response, value) => typeof response.settings?.[field] === "boolean" ? `${response.settings[field]}` : value,
 			note: () => notifySettingNote,
-			refused: (response) => response?.status === 400 && response.message ? tm(response.message) : retry(response)
+			refused: (response) => t("{setting}: {reason}", { setting: box.getAttribute("aria-label"), reason: response?.status === 400 && response.message ? tm(response.message) : retry(response) }) // SIX SWITCHES SHARE ONE NOTE: IT NAMES THE ONE THAT DIDN'T SAVE
 		});
+		// NEVER DISABLED WHILE IT SAVES (A DISABLED BOX DROPS KEYBOARD FOCUS): autosave.js SENDS ONE REQUEST AT A TIME & SAVES A CHANGE MADE DURING IT AFTERWARDS
 		box.addEventListener("change", () => { notify.changed(); showState(); });
 	});
 	return saves;

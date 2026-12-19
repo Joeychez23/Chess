@@ -217,7 +217,7 @@ test("a refused save before the settings load puts the control back as the page 
 		assert.deepEqual(failures, []);
 		assert.equal(rig.scope.aiColorNote.textContent, "Couldn't save. Try again");
 		assert.equal(rig.scope.checkedValue("ai_color"), "alternate");
-		assert.equal(rig.scope.notifySettingNote.textContent, "Couldn't save. Try again");
+		assert.equal(rig.scope.notifySettingNote.textContent, "Push when it's your turn: Couldn't save. Try again");
 		assert.equal(pushTurn.checked, true, "not unticked");
 	} finally {
 		process.off("unhandledRejection", fail);
