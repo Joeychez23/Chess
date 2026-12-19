@@ -3,35 +3,16 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions } = require("../helpers/source.js");
+const { element } = require("../helpers/element.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
 const { resultWord, recordScore, recordCounts, resultMark, formLabel } = require("../../src/js/pages/profile/text.js");
+const { gauntletSections } = require("../../src/js/pages/profile/gauntlets.js");
 const { reasonTail } = require("../../src/js/pages/utils/gameText.js"); // reasonText's shared tail, as Home's
 const source = readSrc("js/pages/profile/index.js");
 const body = (name) => functionBody(source, name);
 
-/** A stand-in element: text, children, attributes, classes & style */
-function element(tag = "div") {
-	const node = {
-		tag, className: "", hidden: false, style: {}, attributes: {}, children: [], _text: "",
-		get textContent() { return this._text + this.children.map((child) => (typeof child == "string" ? child : child.textContent)).join(""); },
-		set textContent(value) { this._text = String(value); this.children = []; },
-		get innerText() { return this.textContent; }, set innerText(value) { this.textContent = value; },
-		append(...items) { this.children.push(...items); },
-		replaceChildren(...items) { this._text = ""; this.children = items; },
-		setAttribute(name, value) { this.attributes[name] = String(value); },
-		getAttribute(name) { return this.attributes[name]; },
-		classList: {
-			set: new Set(),
-			toggle(name) { if (this.set.has(name)) { this.set.delete(name); return false; } this.set.add(name); return true; },
-			remove(name) { this.set.delete(name); },
-			contains(name) { return this.set.has(name); },
-		},
-	};
-	node.classList = { ...node.classList, set: new Set() };
-	return node;
-}
 const document = { createElement: element };
 
 test("the friend line names a friend and says when they are online", () => {
@@ -67,6 +48,16 @@ test("an aborted game gets a dash mark and no reason", () => {
 	assert.equal(row.children[0].title, "Aborted"); // THE DASH SAYS SO ON HOVER
 	assert.equal(row.children[2].children[1].textContent, "White");
 	assert.equal(row.children.length, 3); // NO REPLAY OR BOARD: IT DOESN'T LINK
+});
+
+test("a row with can_replay links to its replay, a row without it is plain", () => {
+	const replay = gameRow({ game_id: "g 1", ai: true, player_color: "b", winner: "b", reason: "resign", can_replay: true });
+	assert.equal(replay.tag, "a");
+	assert.equal(replay.href, "/replay/g%201");
+	const plain = gameRow({ game_id: "g 1", ai: true, player_color: "b", winner: "b", reason: "resign", can_replay: false, can_open: false });
+	assert.equal(plain.tag, "div");
+	assert.equal(plain.className, "gameRow");
+	assert.equal(plain.href, undefined);
 });
 
 function recentGames(count) {
@@ -169,6 +160,12 @@ test("the rating shows its change in its own element, and no trend for a single 
 	assert.equal(alone.ratingTrendLine.children.length, 0);
 });
 
+test("the rating reads 1431? while provisional and 1431 after", () => {
+	const history = [{ at: 0, rating: 1500 }];
+	assert.equal(rating(history, true, true).ratingNumber.textContent, "1431?");
+	assert.equal(rating(history, true, false).ratingNumber.textContent, "1431");
+});
+
 test("the signed-in line shows on your own profile only", () => {
 	assert.match(body("loadProfile"), /signedInAs\.hidden = !profile\.is_me;/);
 });
@@ -261,21 +258,16 @@ test("your own profile never shows Watch: its button stays hidden in the hidden 
 	assert.match(html, /<a class="btn btnLine" id="watchLink" href="\/" hidden>/);
 });
 
+const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links)); // A LINK, OR ONE ANYWHERE INSIDE
+
 test("a card game you played in links to its final board", () => {
-	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
-	const { resultMark } = require("../../src/js/pages/profile/text.js");
-	const gameRow = gameRowFn;
-	const row = (game) => {
-		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "Chess Cards", game, {}).children[0];
-	};
 	const game = { game_id: "g 1", mode: "cards", opponent_name: "Bob", can_open: true, can_replay: false };
-	const link = row(game);
+	const link = gameRow(game);
 	assert.equal(link.tag, "a");
 	assert.equal(link.href, "/play/g%201");
-	const plain = row({ ...game, can_open: false });
+	const plain = gameRow({ ...game, can_open: false });
 	assert.equal(plain.tag, "div");
 	assert.equal(plain.className, "gameRow");
-	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
 	assert.ok(!plain.children.some(links));
 });
 
@@ -285,20 +277,66 @@ test("an aborted game's row says so only in its result word, the reason tail is 
 	assert.equal(reasonText("checkmate"), " · By Checkmate");
 });
 
-test("the page never writes server text as HTML", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+test("no file of the profile page writes server text as HTML", () => {
+	const files = srcFiles("js/pages/profile");
+	assert.ok(files.length >= 4); // index, chart, gauntlets, text
+	for (const file of files) { assert.doesNotMatch(readSrc(file), HTML_WRITES, file); }
 });
 
 test("an opponent who was deleted or has no name left is not linked", () => {
-	const element = (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
-	const { resultMark } = require("../../src/js/pages/profile/text.js");
-	const gameRow = gameRowFn;
-	const row = (game) => {
-		return gameRow({ createElement: element }, t, resultMark, () => "Won", () => "", () => "vs Friend", game, {}).children[0];
-	};
-	const links = (item) => typeof item == "object" && (item.tag == "a" || item.children.some(links));
 	const game = { game_id: "g1", mode: "chess", ai: false, can_open: false, can_replay: false };
-	assert.ok(row({ ...game, opponent_name: "Bob" }).children.some(links)); // A NAMED FRIEND IS LINKED
-	assert.ok(!row({ ...game, opponent_name: null }).children.some(links));
-	assert.ok(!row({ ...game, opponent_name: "Deleted player" }).children.some(links));
+	assert.ok(gameRow({ ...game, opponent_name: "Bob" }).children.some(links)); // A NAMED FRIEND IS LINKED
+	assert.ok(!gameRow({ ...game, opponent_name: null }).children.some(links));
+	assert.ok(!gameRow({ ...game, opponent_name: "Deleted player" }).children.some(links));
+});
+
+/* ---------------------------------------------------------------- */
+// loadProfile on stubs: own profile, someone else's, missing & no answer
+/* ---------------------------------------------------------------- */
+
+/** loadProfile, showMissing & watchLink run together on stub elements in the page's HTML starting state (all hidden), answering the GET with answer */
+async function loadedProfile(answer, username = "bob b") {
+	const calls = [];
+	const stub = () => ({ hidden: true, innerText: "", href: "" });
+	const page = { profileTitle: stub(), profileActions: stub(), profileBoxes: stub(), signedInAs: stub(), challengeLink: stub(), watchButton: stub(), recentGauntlets: stub() };
+	const { loadProfile } = runFunctions(source, ["loadProfile", "showMissing", "watchLink"], {
+		...page, t, gauntletSections, USER_URL: "/api/user", NOT_FOUND: source.match(/const NOT_FOUND = "(.*)";/)[1], USERNAME: null, BLOCKED: false, document: {},
+		getProfile: async (url, name) => { calls.push(`getProfile ${name}`); return answer; },
+		botLevels: async () => ({}), chartOffset: () => 0, showRating() {}, drawRecord() {}, drawChart() {}, listRecentGames() {}, showFeatured() {},
+		listGauntlets: async () => { calls.push("listGauntlets"); }, drawBlockButton: () => { calls.push("drawBlockButton"); }, drawFriendButton: async () => { calls.push("drawFriendButton"); },
+	});
+	await loadProfile(username);
+	return { ...page, calls };
+}
+const profile = (fields) => ({ status: 200, username: "Bob B", rating: { rating: 1500, provisional: true, rated_games: 0 }, rating_history: [], ...fields });
+
+test("your own profile hides Challenge and the friend button", async () => {
+	const page = await loadedProfile(profile({ is_me: true }));
+	assert.equal(page.profileTitle.innerText, "Bob B");
+	assert.equal(page.profileBoxes.hidden, false);
+	assert.equal(page.signedInAs.hidden, false);
+	assert.equal(page.profileActions.hidden, true);
+	assert.equal(page.challengeLink.href, "");
+	assert.deepEqual(page.calls, ["getProfile bob b", "listGauntlets"]); // NO FRIEND OR BLOCK BUTTON DRAWN
+});
+
+test("someone else's profile shows Challenge for them and the friend button", async () => {
+	const page = await loadedProfile(profile({ is_me: false }));
+	assert.equal(page.profileActions.hidden, false);
+	assert.equal(page.signedInAs.hidden, true);
+	assert.equal(page.challengeLink.href, "/friends?challenge=Bob%20B");
+	assert.equal(page.watchButton.hidden, true); // NO watch_game_id
+	assert.deepEqual(page.calls, ["getProfile bob b", "drawBlockButton", "drawFriendButton"]);
+});
+
+test("a missing player says no player has that username, no answer says the profile couldn't load", async () => {
+	for (const [answer, text] of [[{ status: 404 }, "No player has that username"], [{ status: 500 }, "Couldn't load this profile. Try again."], [undefined, "Couldn't load this profile. Try again."]]) {
+		const page = await loadedProfile(answer, "ghost");
+		assert.equal(page.profileTitle.innerText, text);
+		assert.equal(page.profileBoxes.hidden, true);
+		assert.equal(page.profileActions.hidden, true);
+	}
+	const empty = await loadedProfile(profile({}), ""); // /u/ WITH NO NAME, OR A BROKEN % SEQUENCE
+	assert.equal(empty.profileTitle.innerText, "No player has that username");
+	assert.deepEqual(empty.calls, []);
 });

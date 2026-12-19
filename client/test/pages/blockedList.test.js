@@ -2,7 +2,7 @@
 // THE PAGES NEED THEIR DOM AS THEY LOAD, SO THE HELPERS' SOURCE IS RUN ON ITS OWN (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody: body } = require("../helpers/source.js");
 const { source: settings, html: settingsHtml, el, pageScope, run } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
@@ -39,5 +39,5 @@ test("no blocked players reads You haven't blocked anyone", async () => {
 });
 
 test("neither page writes server text as HTML", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(profile + settings));
+	assert.doesNotMatch(profile + settings, HTML_WRITES);
 });

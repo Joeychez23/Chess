@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody } = require("../helpers/source.js");
 
 const read = (file) => readSrc(`js/gameplay/${file}`);
 
@@ -71,7 +71,7 @@ test("the menu's toggles use setToggleLabel and say the current state", () => {
 
 test("the state word is never HTML", () => {
 	const source = read("menu/toggleLabel.js");
-	assert.equal(/innerHTML|insertAdjacentHTML|outerHTML/.test(source), false);
+	assert.doesNotMatch(source, HTML_WRITES);
 });
 
 test("where 3D can't run yet, View keeps its plain not-yet words, with no state", () => {

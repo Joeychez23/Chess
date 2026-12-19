@@ -95,9 +95,10 @@ describe("a profile", () => {
 	});
 
 	test("only a game the viewer played in can be replayed", async () => {
-		const { alice } = await aliceBeatsBob();
+		const { alice, bob } = await aliceBeatsBob();
 		const carol = player("carol");
 		assert.equal((await profile(alice, "Bob")).recent_games[0].can_replay, true);
+		assert.equal((await profile(bob, "Alice")).recent_games[0].can_replay, true); // BOB PLAYED BLACK
 		assert.equal((await profile(carol, "Bob")).recent_games[0].can_replay, false);
 	});
 

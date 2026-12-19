@@ -32,6 +32,12 @@ function readSrc(rel) {
 	return texts.get(rel);
 }
 
+/** The .js files of client/src/<dir> (not of its subfolders), as paths for readSrc */
+const srcFiles = (dir) => fs.readdirSync(path.join(SRC, dir)).filter((file) => file.endsWith(".js")).map((file) => `${dir}/${file}`);
+
+/** Every way a script writes text as markup: a source that writes server text only as text matches none */
+const HTML_WRITES = /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write/;
+
 /** What's between `function name(...) {` & the first closing brace at a line's start */
 function functionBody(source, name) {
 	const match = new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`).exec(source);
@@ -78,4 +84,4 @@ function runFunctions(source, names, scope, extra = "") {
 	return new Function(...Object.keys(scope), `${names.map((name) => cutFunction(source, name)).join("\n")} return { ${[...names, extra].filter(Boolean).join(", ")} };`)(...Object.values(scope));
 }
 
-module.exports = { SRC, readSrc, functionBody, bracedBody, cutFunction, functionSource, runFunctions };
+module.exports = { SRC, readSrc, srcFiles, HTML_WRITES, functionBody, bracedBody, cutFunction, functionSource, runFunctions };

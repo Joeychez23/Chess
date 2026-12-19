@@ -13,6 +13,7 @@
 const { readRecord } = require("../utils/record.js");
 const { readRating } = require("../utils/rating.js");
 const { isAiGame } = require("../utils/games.js");
+const { queryItems } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
@@ -118,11 +119,13 @@ async function readProfileGames(gameIds) {
 // Retrieve Leaderboard
 /* ---------------------------------------------------------------- */
 /**
- * @description The highest rated players with 10+ rated games, from the sparse rating-board index
+ * @description The highest rated players with 10+ rated games, from the sparse rating-board index.
+ * Reads on, a page of LEADERBOARD_SIZE rows at a time, until that many players with a username are found (a row from before usernames has none) or the index ends
  * @return {[object]} response [status 200 with players: [{ username, rating, rated_games }], highest first]
  */
 async function retrieveLeaderboard() {
-	const response = await dbClient.connection.query({
+	const players = [];
+	for await (const item of queryItems(dbClient.connection, {
 		TableName: dbClient.USER_TABLE,
 		IndexName: RATING_INDEX,
 		KeyConditionExpression: "board = :board",
@@ -130,9 +133,10 @@ async function retrieveLeaderboard() {
 		ProjectionExpression: "username, rating, rated_games",
 		ScanIndexForward: false,
 		Limit: LEADERBOARD_SIZE
-	});
-	const players = (response.Items || []).filter((item) => item.username)
-		.map((item) => ({ username: item.username.S, ...readRating(item) }));
+	})) {
+		if (item.username) { players.push({ username: item.username.S, ...readRating(item) }); }
+		if (players.length == LEADERBOARD_SIZE) { break; }
+	}
 	return { status: 200, players, message: "Leaderboard" };
 }
 

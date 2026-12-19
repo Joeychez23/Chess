@@ -148,13 +148,26 @@ test("a row that is gone answers 404", async () => {
 	assert.deepEqual(await retrieveProfile("ghost", "Ghost"), { status: 404, message: "Username not found" });
 });
 
+/** A player's row with 12 rated games, named after its id & on the rating board unless told otherwise */
+const boardRow = (id, rating, { board = true, username = true } = {}) => client.putItem({ TableName: "user_db", Item: { user_id: { S: id }, rating: { N: `${rating}` }, rated_games: { N: "12" },
+	...(username ? { username: { S: id } } : {}), ...(board ? { board: { S: "rating" } } : {}) } });
+
 test("the leaderboard lists rated players highest first and skips rows with no username", async () => {
-	const row = (id, rating, { board = true, username = true } = {}) => client.putItem({ TableName: "user_db", Item: { user_id: { S: id }, rating: { N: `${rating}` }, rated_games: { N: "12" },
-		...(username ? { username: { S: id } } : {}), ...(board ? { board: { S: "rating" } } : {}) } });
-	await row("a", 900); await row("b", 1500); await row("c", 1700, { board: false }); await row("d", 1600, { username: false });
+	await boardRow("a", 900); await boardRow("b", 1500); await boardRow("c", 1700, { board: false }); await boardRow("d", 1600, { username: false });
 	const board = await retrieveLeaderboard();
 	assert.equal(board.status, 200);
 	assert.deepEqual(board.players, [{ username: "b", rating: 1500, rated_games: 12 }, { username: "a", rating: 900, rated_games: 12 }]);
+});
+
+test("the leaderboard reads past unnamed rows until it has 50 named players", async (t) => {
+	const query = t.mock.method(DynamoDB.prototype, "query");
+	await boardRow("unnamed", 2000, { username: false });
+	for (let i = 0; i < 52; i++) { await boardRow(`p${i}`, 1900 - i); }
+	const { players } = await retrieveLeaderboard();
+	assert.equal(players.length, 50);
+	assert.equal(players[0].username, "p0");
+	assert.equal(players.at(-1).username, "p49"); // THE 51ST RANKED ROW, PAST THE UNNAMED ONE
+	assert.equal(query.mock.callCount(), 2);
 });
 
 test("an empty leaderboard is an empty list", async () => {
