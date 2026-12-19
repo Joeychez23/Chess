@@ -33,6 +33,7 @@ describe("claiming a username", () => {
 		const saved = await pick(alice, "Alice_1");
 		assert.equal(saved.http, 200);
 		assert.equal(saved.username, "Alice_1");
+		assert.equal(saved.message, "Settings saved"); // NEVER THE DATA SERVICE'S LINE, IT NAMES THE PLAYER ID
 
 		assert.equal((await call("GET", "/api/user", { as: alice })).username, "Alice_1");
 		assert.equal(peek("user_db", "alice").username.S, "Alice_1");

@@ -409,7 +409,7 @@ async function claimUsername(userId, username) {
 			}
 		} // Otherwise the row changed since the read: read it again
 	}
-	return { status: 500, message: `Username save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}` };
+	return { status: 500, message: `Username save failed after ${dbClient.LIST_SAVE_TRIES} tries` } // NO PLAYER ID: THE CHESS SERVER PASSES THIS ON TO THE BROWSER;
 }
 
 /**

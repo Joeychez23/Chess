@@ -44,7 +44,7 @@ describe("default start settings", () => {
 		await call("POST", "/api/chess/game", { as: alice, body: { start_color: "w" } }); // SO SHE HAS A ROW
 
 		const saved = await call("PUT", "/api/user/settings", { as: alice, body: { ai_level: 2200, ai_color: "b", friend_color: "w" } });
-		assert.equal(saved.status, 200);
+		assert.deepEqual([saved.status, saved.message], [200, "Settings saved"]); // NEVER THE DATA SERVICE'S LINE, IT NAMES THE PLAYER ID
 		assert.deepEqual(saved.settings, { ai_level: 2200, ai_color: "b", friend_color: "w" });
 
 		const home = await call("GET", "/api/chess/user/alice", { as: alice });
@@ -332,6 +332,7 @@ describe("status display", () => {
 		const first = await call("PUT", "/api/user/settings/status-display", { as: alice, body: { status_display: "badges" } });
 		assert.equal(first.http, 200);
 		assert.deepEqual(first.settings, { status_display: "badges" });
+		assert.equal(first.message, "Settings saved");
 		assert.deepEqual(sentThisTest(), [{ status_display: "badges" }]); // ONLY ITS OWN FIELD, THE DATA SERVICE MERGES IT
 
 		const second = await call("PUT", "/api/user/settings/status-display", { as: alice, body: { status_display: "effects" } });
@@ -433,7 +434,7 @@ describe("the chat setting", () => {
 		await named(alice);
 		assert.equal((await savedSettings(alice)).chat, "on");
 		for (const chat of ["quick", "off", "on"]) {
-			assert.deepEqual(await saveChat(alice, chat), { http: 200, status: 200, settings: { chat }, message: (await saveChat(alice, chat)).message });
+			assert.deepEqual(await saveChat(alice, chat), { http: 200, status: 200, settings: { chat }, message: "Settings saved" });
 			assert.equal((await savedSettings(alice)).chat, chat);
 		}
 		for (const chat of ["loud", "", null, 1]) {
