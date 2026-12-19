@@ -116,6 +116,26 @@ describe("sendPush", () => {
 		assert.equal(await sendPush(sub, PAYLOAD, async () => {}), "failed");
 	});
 
+	test("a failure whose status, code and message throw when read answers failed and never rejects", async () => {
+		const boom = () => { throw new Error("getter"); };
+		const err = Object.defineProperties({}, { statusCode: { get: boom }, code: { get: boom }, message: { get: boom } });
+		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw err; }), "failed");
+		assert.equal(logs.length, 1);
+		assert.match(logs[0], /fcm\.googleapis\.com/);
+		assert.doesNotMatch(logs[0], /abc123secret/);
+	});
+
+	test("a failure whose code or message cannot become a string answers failed and logs unknown", async () => {
+		const badString = { toString() { throw new Error("toString"); } };
+		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw Object.assign(new Error(""), { code: Symbol("s") }); }), "failed");
+		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw { message: badString }; }), "failed");
+		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw { statusCode: badString }; }), "failed");
+		assert.equal(logs.length, 3);
+		assert.match(logs[0], /Symbol\(s\)$/);
+		assert.match(logs[1], /unknown$/);
+		assert.match(logs[2], /unknown$/);
+	});
+
 	test("a failure with no status or message logs its code, or unknown", async () => {
 		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw Object.assign(new AggregateError([], ""), { code: "ECONNREFUSED" }); }), "failed");
 		assert.equal(await sendPush(SUB, PAYLOAD, async () => { throw null; }), "failed");

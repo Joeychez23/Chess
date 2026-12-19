@@ -13,8 +13,9 @@
 const { retrieveNotifyTarget, savePushSub, removePushSubs, hasPushSub, unsubscribeEmail, claimDueWarnings } = require("../db/index.js");
 const { isId } = require("../utils/games.js");
 const { refuse } = require("../utils/refuse.js");
+const { pushAllowed } = require("../utils/pushHosts.js");
 
-const ENDPOINT_MAX = 1000; // THE CHESS SERVER CHECKS THE PUSH SERVICE (utils/notify/push.js), THIS ONLY KEEPS THE ROW SMALL
+const ENDPOINT_MAX = 1000; // KEEPS THE ROW SMALL
 const KEY_MAX = 200;
 
 /* ---------------------------------------------------------------- */
@@ -48,13 +49,14 @@ async function getTarget(req, res) {
 // Push subscriptions (POST)
 /* ---------------------------------------------------------------- */
 /**
- * @description Saves the requester's device (savePushSub)
+ * @description Saves the requester's device (savePushSub), only on a known push service (utils/pushHosts.js)
  * @param  {[object]} req.body [{ endpoint, keys: { p256dh, auth } }, strings]
  */
 async function savePush(req, res) {
 	const { endpoint, keys } = req.body || {};
 	const sizes = [[endpoint, ENDPOINT_MAX], [keys?.p256dh, KEY_MAX], [keys?.auth, KEY_MAX]];
 	if (sizes.some(([value, max]) => typeof value != "string" || !value || value.length > max) || Object.keys(keys).length != 2) { return refuse(req, res, 400, "Invalid subscription"); }
+	if (!pushAllowed(endpoint)) { return refuse(req, res, 400, "Unknown push service"); } // THE SAME LIST AS THE CHESS SERVER'S, SO A CALL STRAIGHT HERE CAN'T SAVE ANOTHER ADDRESS
 	return res.json(await savePushSub(req.player.id, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }));
 }
 

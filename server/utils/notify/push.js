@@ -1,7 +1,7 @@
 /*
  *  push.js  --  chess server
  *	Sending Push
- *  Checks a browser's push subscription & sends one notification to it with web-push. Only the four known push services are
+ *  Checks a browser's push subscription & sends one notification to it with web-push. Only the four known push services (pushHosts.js) are
  *  ever saved or sent to, so the server can't be told to POST to an arbitrary address. Endpoints are logged by host only
  *
  */
@@ -12,29 +12,14 @@
 
 const webpush = require("web-push");
 const config = require("../../config.js");
+const { pushAllowed } = require("../pushHosts.js"); // THE DATA SERVICE CHECKS WITH THE SAME FILE
 
-const PUSH_HOSTS = ["fcm.googleapis.com"]; // EXACT
-const PUSH_SUFFIXES = [".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com"]; // ANY SUBDOMAIN
 const PUSH_TTL = 24 * 3600; // SECONDS THE PUSH SERVICE KEEPS IT FOR AN OFFLINE DEVICE
 const PUSH_TIMEOUT = 10000; // MS, A SLOW PUSH SERVICE GIVES UP INSTEAD OF HANGING
 
 /* ---------------------------------------------------------------- */
 // Checks
 /* ---------------------------------------------------------------- */
-/**
- * @description Whether an endpoint is https on a known push service, with no credentials and the default port
- * @param  {[string]} endpoint [the subscription's endpoint]
- * @return {[boolean]} allowed
- */
-function pushAllowed(endpoint) {
-	if (typeof endpoint !== "string") { return false; }
-	let url;
-	try { url = new URL(endpoint); } catch { return false; }
-	if (url.protocol !== "https:" || url.username || url.password || url.port) { return false; }
-	const host = url.hostname;
-	return PUSH_HOSTS.includes(host) || PUSH_SUFFIXES.some(suffix => host.endsWith(suffix));
-}
-
 /**
  * @description A subscription the browser sent, cut down to endpoint & keys, or null when any part is missing, not a string, too long or not allowed
  * @param  {[object]} body [{ endpoint, keys: { p256dh, auth } }]
@@ -68,8 +53,13 @@ async function sendPush(subscription, payload, send = webpush.sendNotification) 
 		await send(sub, JSON.stringify({ title, body, url, tag }), { TTL: PUSH_TTL, timeout: PUSH_TIMEOUT, vapidDetails });
 		return "sent";
 	} catch (err) {
-		if (err?.statusCode === 404 || err?.statusCode === 410) { return "gone"; }
-		console.error(`PUSH to ${host} failed: ${err?.statusCode || err?.code || err?.message || "unknown"}`); // err.endpoint & err.body CAN CARRY THE ENDPOINT, NEVER LOGGED
+		let status, reason = "unknown";
+		try { // AN ERROR WHOSE FIELDS THROW WHEN READ STILL ANSWERS FAILED, NOT A REJECTION
+			status = err?.statusCode;
+			reason = String(status || err?.code || err?.message || "unknown"); // STRING HERE, SO A SYMBOL OR A THROWING toString CAN'T REJECT IN THE LOG LINE
+		} catch { /* KEEPS WHAT WAS READ */ }
+		if (status === 404 || status === 410) { return "gone"; }
+		console.error(`PUSH to ${host} failed: ${reason}`); // err.endpoint & err.body CAN CARRY THE ENDPOINT, NEVER LOGGED
 		return "failed";
 	}
 }

@@ -48,14 +48,15 @@ function wordsFor(lang) {
  * @description The line for an event, plain text (the caller escapes it for HTML)
  * @param  {[string]} event ["invite", "turn" or "deadline"]
  * @param  {[object]} details [{ opponentName, hoursLeft: hours until the move deadline, deadline only, lang: "es" = Spanish, anything else English }]
- * @return {[string]} line [e.g. "It's your move against Bob"]
+ * @return {[string]} line [e.g. "It's your move against Bob", null for any other event]
  */
 function notifyLine(event, { opponentName, hoursLeft, lang } = {}) {
 	const name = String(opponentName ?? "");
 	const words = wordsFor(lang);
 	if (event === "invite") { return words.invite(name); }
+	if (event === "turn") { return words.turn(name); }
 	if (event === "deadline") { return words.deadline(name, !(hoursLeft >= 1) ? words.underAnHour : words.about(Math.round(hoursLeft))); }
-	return words.turn(name);
+	return null; // AN UNKNOWN EVENT SAYS NOTHING, IT IS NOT SENT AS A TURN
 }
 
 /* ---------------------------------------------------------------- */
@@ -74,11 +75,12 @@ function escapeHtml(value) {
  * @description The email for an event: the line as subject, then one "Open the game" link and the unsubscribe line
  * @param  {[string]} event ["invite", "turn" or "deadline"]
  * @param  {[object]} details [{ opponentName, gameUrl: the game, or Home for an invite, hoursLeft, unsubscribeUrl, lang: "es" = Spanish, anything else English }]
- * @return {[object]} email [{ subject: no CR/LF, text, html: names & links escaped }]
+ * @return {[object]} email [{ subject: no CR/LF, text, html: names & links escaped }, null for an event with no line]
  */
 function emailFor(event, { opponentName, gameUrl, hoursLeft, unsubscribeUrl, lang } = {}) {
 	const words = wordsFor(lang);
 	const line = notifyLine(event, { opponentName, hoursLeft, lang });
+	if (line === null) { return null; }
 	const subject = line.replace(/[\r\n]+/g, " "); // A NAME CAN'T START A NEW HEADER
 	const text = `${line}\n\n${words.open}: ${gameUrl}\n\n${words.stop}, ${words.unsubscribe}: ${unsubscribeUrl}\n`;
 	const html = `<p>${escapeHtml(line)}</p>\n<p><a href="${escapeHtml(gameUrl)}">${words.open}</a></p>\n`

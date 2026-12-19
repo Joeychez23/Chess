@@ -68,7 +68,9 @@ function createNotify(overrides = {}) {
 	 */
 	async function pushAll(event, target, details) {
 		const { toPlayerId, gameId, opponentName } = details;
-		const payload = { title: "Chess", body: deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details), lang: languageOf(target) }), url: event == "invite" ? "/friends" : `/play/${gameId}`, tag: gameId };
+		const body = deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details), lang: languageOf(target) });
+		if (body == null) { return; } // AN EVENT WITH NO LINE PUSHES NOTHING
+		const payload = { title: "Chess", body, url: event == "invite" ? "/friends" : `/play/${gameId}`, tag: gameId };
 		const subs = target.push_subs || [];
 		const results = await Promise.all(subs.map((sub) => deps.sendPush(sub, payload)));
 		const gone = subs.filter((sub, i) => results[i] == "gone").map((sub) => sub.endpoint);
@@ -89,6 +91,7 @@ function createNotify(overrides = {}) {
 		const unsubscribeUrl = new URL(`unsubscribe?t=${encodeURIComponent(token)}`, config.clientUrl).href;
 		const gameUrl = new URL(event == "invite" ? "friends" : `play/${encodeURIComponent(gameId)}`, config.clientUrl).href;
 		const message = deps.emailFor(event, { opponentName, gameUrl, hoursLeft: hoursLeft(details), unsubscribeUrl, lang });
+		if (!message) { return false; } // AN EVENT WITH NO LINE EMAILS NOTHING
 		return (await deps.sendEmail({ to, ...message, unsubscribeUrl })) === true;
 	}
 
