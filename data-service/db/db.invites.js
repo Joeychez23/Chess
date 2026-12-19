@@ -125,7 +125,8 @@ async function takeOpenSeat(gameData, seat, playerId, name, claims) {
 /**
  * @description Puts a game that just started on the due list (db.client.js DUE_VALUE) when it has a deadline warning: adds due & warn_at to the
  * accept's or the join's update
- * @param  {[object]} params [the updateItem params, its names & values changed in place]
+ * @param  {[object]} params [the updateItem params, its ExpressionAttributeNames & ExpressionAttributeValues (both must exist) changed in place.
+ * Its UpdateExpression isn't read or written: the caller builds it from set afterwards, so the expression may have any other clause]
  * @param  {[array]} set [the UpdateExpression's SET terms so far, added to]
  * @param  {[object]} started [the game as it'll be saved: OPEN, with its new move_deadline]
  * @return {[object]} attributes [{ due, warn_at } as saved, {} when it has no warning]

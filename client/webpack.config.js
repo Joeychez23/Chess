@@ -6,7 +6,6 @@
  */
 
 const HtmlWebpackPlugin = require('html-webpack-plugin');
-const WebpackPwaManifest = require('webpack-pwa-manifest');
 const path = require('path');
 const { DefinePlugin } = require('webpack');
 const Dotenv = require('dotenv-webpack');
@@ -62,6 +61,19 @@ const envFile = fs.existsSync('./.env') ? fs.readFileSync('./.env', 'utf8') : ''
 if (/^CHESS_ASSESTS_URL=/m.test(envFile) && !/^CHESS_ASSETS_URL=/m.test(envFile)) {
 	throw new Error('client/.env: rename CHESS_ASSESTS_URL to CHESS_ASSETS_URL');
 }
+const ASSETS_URL = envFile.match(/^CHESS_ASSETS_URL=["']?([^"'\s#]*)/m)?.[1] ?? process.env.CHESS_ASSETS_URL ?? '.'; // THE SAME VALUE Dotenv PUTS IN THE PAGES
+
+// manifest.json FOR "ADD TO HOME SCREEN" & CHROME'S INSTALL, WHICH WANTS A 192 & A 512 ICON (#542). WRITTEN BY HAND: THE ICONS LIVE ON THE ASSETS DOMAIN
+const MANIFEST = {
+	name: 'Chess',
+	short_name: 'Chess',
+	start_url: '/',
+	display: 'standalone', // iOS ONLY ALLOWS PUSH FOR A SITE ADDED TO THE HOME SCREEN AS AN APP (#123)
+	orientation: 'any', // NEVER LOCKED UPRIGHT
+	background_color: '#0c2a1f',
+	theme_color: '#0c2a1f',
+	icons: [192, 512].map((size) => ({ src: `${ASSETS_URL}/images/icon/bishop-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' })),
+};
 
 
 module.exports = (env, argv) => {
@@ -84,19 +96,13 @@ module.exports = (env, argv) => {
 		plugins: [
 			...PAGES.flatMap(pageHtml),
 
-			new WebpackPwaManifest({ // manifest.json FOR "ADD TO HOME SCREEN" (THE ICONS ARE LINKED IN EACH .html)
-				filename: 'manifest.json',
-				inject: false,
-				fingerprints: false,
-				publicPath: '/',
-				start_url: '/',
-				name: 'Chess',
-				short_name: 'Chess',
-				orientation: 'any', // THE PLUGIN'S DEFAULT IS portrait, WHICH WOULD LOCK THE HOME SCREEN APP UPRIGHT
-				display: 'standalone', // iOS ONLY ALLOWS PUSH FOR A SITE ADDED TO THE HOME SCREEN AS AN APP (#123)
-				background_color: '#0c2a1f',
-				theme_color: '#0c2a1f'
-			}),
+			{ // /manifest.json, LINKED BY EVERY PAGE
+				apply: (compiler) => compiler.hooks.thisCompilation.tap('Manifest', (compilation) => {
+					compilation.hooks.processAssets.tap({ name: 'Manifest', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL }, () => {
+						compilation.emitAsset('manifest.json', new compiler.webpack.sources.RawSource(JSON.stringify(MANIFEST, null, 2)));
+					});
+				}),
+			},
 
 			new Dotenv({ // client/.env -> process.env.* IN THE BUNDLES & PAGES (CHESS_ASSETS_URL, ...)
 				path: `./.env`

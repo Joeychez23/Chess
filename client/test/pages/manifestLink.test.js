@@ -26,6 +26,12 @@ test("the manifest opens the site as an app, in any orientation", () => {
 	assert.match(config, /orientation: 'any'/);
 });
 
+test("the manifest lists a 192 and a 512 icon from the assets domain, which Chrome needs before it offers Install", () => {
+	const config = fs.readFileSync(path.join(__dirname, "../../webpack.config.js"), "utf8");
+	assert.match(config, /icons: \[192, 512\]\.map\(\(size\) => \(\{ src: `\$\{ASSETS_URL\}\/images\/icon\/bishop-\$\{size\}\.png`, sizes: `\$\{size\}x\$\{size\}`/);
+	assert.doesNotMatch(config, /webpack-pwa-manifest/); // IT ONLY TAKES LOCAL ICON FILES
+});
+
 test("every page draws under the iOS status bar when opened from the Home Screen", () => {
 	const files = fs.readdirSync(pages).flatMap((dir) => fs.readdirSync(path.join(pages, dir)).filter((name) => name.endsWith(".html")).map((name) => path.join(pages, dir, name)));
 	for (const file of files) {

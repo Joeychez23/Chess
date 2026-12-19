@@ -22,6 +22,15 @@ test("a turn email: It's your move against Bob", () => {
 	assert.equal(notifyLine("turn", details), "It's your move against Bob");
 });
 
+test("an unknown or missing event has no line and no email", () => {
+	for (const event of ["move", "", undefined, null, "Turn", "toString"]) {
+		assert.equal(notifyLine(event, details), null, String(event));
+		assert.equal(notifyLine(event, { ...details, lang: "es" }), null, String(event));
+		assert.equal(emailFor(event, details), null, String(event));
+	}
+	assert.equal(notifyLine("turn", details), "It's your move against Bob");
+});
+
 test("a deadline email rounds the hours left", () => {
 	assert.equal(emailFor("deadline", details).subject, "Your move against Bob runs out in about 12 hours");
 	assert.equal(notifyLine("deadline", { opponentName: "Bob", hoursLeft: 1.2 }), "Your move against Bob runs out in about 1 hour");

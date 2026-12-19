@@ -8,7 +8,7 @@
 	},
 	"name": "chess",
 	"description": "<a href=\"https://aws-prac-route53.com/\" target=\"_blank\"> https://aws-prac-route53.com/ </a>",
-	"version": "2.22.7",
+	"version": "2.22.13",
 	"devDependencies": {
 		"@babel/core": "^7.15.0",
 		"@babel/preset-env": "^7.15.0",
@@ -20,8 +20,7 @@
 		"style-loader": "^3.2.1",
 		"webpack": "^5.51.1",
 		"webpack-cli": "^5.1.4",
-		"webpack-dev-server": "^5.2.7",
-		"webpack-pwa-manifest": "^4.0.0"
+		"webpack-dev-server": "^5.2.7"
 	},
 	"dependencies": {
 		"chess.js": "1.4.0",

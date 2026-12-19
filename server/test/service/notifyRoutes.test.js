@@ -118,6 +118,7 @@ describe("push routes", () => {
 		const limited = await call("POST", "/api/notify/push/check", { as: alice, body: SUB });
 		assert.equal(limited.http, 429);
 		assert.ok(limited.retry_after);
+		assert.match(limited.message, /^Too many push checks\. Try again in \d+ seconds?$/); // A READ, NOT A CHANGE
 	});
 
 	test("the push routes take 5 changes at once per player, then refuse", async () => {
@@ -126,6 +127,7 @@ describe("push routes", () => {
 		const limited = await call("POST", "/api/notify/push", { as: alice, body: SUB });
 		assert.equal(limited.http, 429);
 		assert.ok(limited.retry_after);
+		assert.match(limited.message, /^Too many push changes\. Try again in \d+ seconds?$/);
 	});
 });
 

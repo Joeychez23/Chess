@@ -369,8 +369,8 @@ const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
 	pushSession: `user:${req.user.user_id}`,
 }));
 
-// POST /api/notify/push/check. After requireAuth
-const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
+// POST /api/notify/push/check. After requireAuth. A READ: ITS OWN WORDS & LOG LABEL, NOT THE SAVE & REMOVE ROUTES'
+const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push check", "push checks", (req) => ({
 	pushCheckSession: `user:${req.user.user_id}`,
 }));
 
