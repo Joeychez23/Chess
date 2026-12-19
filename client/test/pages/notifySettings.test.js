@@ -4,6 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const { source, html, body, savingRig, t } = require("../helpers/settingsPage.js");
+const { HTML_WRITES } = require("../helpers/source.js");
 const FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"];
 const el = (extra = {}) => ({ hidden: false, textContent: "", disabled: false, checked: false, dataset: {}, ...extra });
 
@@ -158,7 +159,7 @@ test("the email column says which address gets the mail, and that it must be ver
 });
 
 test("the notify box writes no text as HTML and imports the push client by its names", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+	assert.doesNotMatch(source, HTML_WRITES);
 	assert.match(source, /const \{ pushState, turnOnPush, turnOffPush, removeThisDevice \} = require\("\.\.\/\.\.\/notify\/push\.js"\)/);
 });
 

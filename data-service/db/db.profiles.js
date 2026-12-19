@@ -13,7 +13,7 @@
 const { readRecord } = require("../utils/record.js");
 const { readRating } = require("../utils/rating.js");
 const { isAiGame } = require("../utils/games.js");
-const { pages } = require("../utils/dynamo.js");
+const { queryItems } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 const dbUsers = require("./db.users.js");
 const dbWatch = require("./db.watch.js");
@@ -120,12 +120,12 @@ async function readProfileGames(gameIds) {
 /* ---------------------------------------------------------------- */
 /**
  * @description The highest rated players with 10+ rated games, from the sparse rating-board index.
- * Reads page after page until LEADERBOARD_SIZE players with a username are found (a row from before usernames has none) or the index ends
+ * Reads on, a page of LEADERBOARD_SIZE rows at a time, until that many players with a username are found (a row from before usernames has none) or the index ends
  * @return {[object]} response [status 200 with players: [{ username, rating, rated_games }], highest first]
  */
 async function retrieveLeaderboard() {
 	const players = [];
-	for await (const page of pages(dbClient.connection, "query", {
+	for await (const item of queryItems(dbClient.connection, {
 		TableName: dbClient.USER_TABLE,
 		IndexName: RATING_INDEX,
 		KeyConditionExpression: "board = :board",
@@ -134,10 +134,10 @@ async function retrieveLeaderboard() {
 		ScanIndexForward: false,
 		Limit: LEADERBOARD_SIZE
 	})) {
-		players.push(...(page.Items || []).filter((item) => item.username).map((item) => ({ username: item.username.S, ...readRating(item) })));
-		if (players.length >= LEADERBOARD_SIZE) { break; }
+		if (item.username) { players.push({ username: item.username.S, ...readRating(item) }); }
+		if (players.length == LEADERBOARD_SIZE) { break; }
 	}
-	return { status: 200, players: players.slice(0, LEADERBOARD_SIZE), message: "Leaderboard" };
+	return { status: 200, players, message: "Leaderboard" };
 }
 
 

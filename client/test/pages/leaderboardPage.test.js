@@ -2,9 +2,8 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO ITS FUNCTIONS' SOURCE IS RUN ON ITS OWN (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { SRC, readSrc, functionBody, runFunctions } = require("../helpers/source.js");
+const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions } = require("../helpers/source.js");
+const { element } = require("../helpers/element.js");
 
 const { t, tn } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const source = readSrc("js/pages/leaderboard/index.js");
@@ -13,14 +12,6 @@ const rowText = (player) => new Function("player", "tn", body("rowText"))(player
 
 test("a row reads rank, name, rating and games", () => {
 	assert.equal(rowText({ rank: 1, username: "Bob", rating: 1612, rated_games: 14 }), "1 // Bob // 1612 // 14 games");
-});
-
-/** A stand-in element: its tag, attributes, children & the text & href the page writes */
-const element = (tag) => ({
-	tag, attributes: {}, children: [], innerText: "", href: "", hidden: false,
-	setAttribute(name, value) { this.attributes[name] = String(value); },
-	append(...items) { this.children.push(...items); },
-	replaceChildren(...items) { this.children = items; },
 });
 
 /** loadLeaderboard & rowText run together on stubs, answering the GET with answer */
@@ -33,7 +24,9 @@ async function leaderboard(answer, myName) {
 	await loadLeaderboard(myName);
 	return { ...page, links: page.playerList.children.map((row) => row.children[0]) };
 }
-const players = Array.from({ length: 50 }, (_, i) => ({ rank: i + 1, username: i == 6 ? "Bob" : i == 9 ? "Ann Lee" : `p${i + 1}`, rating: 2000 - i, rated_games: 12 }));
+const players = Array.from({ length: 50 }, (_, i) => ({ rank: i + 1, username: `p${i + 1}`, rating: 2000 - i, rated_games: 12 }));
+players[6].username = "Bob"; // YOUR OWN ROW IN THE TESTS BELOW
+players[9].username = "Ann Lee"; // A NAME ITS LINK HAS TO ENCODE
 
 test("the full list of 50 draws a profile link per player, highest first", async () => {
 	const { links, noPlayers } = await leaderboard({ status: 200, players }, "someone");
@@ -65,9 +58,7 @@ test("no ranked players and no answer each say so", async () => {
 });
 
 test("no file of the leaderboard page writes server text as HTML", () => {
-	const files = fs.readdirSync(path.join(SRC, "js/pages/leaderboard")).filter((file) => file.endsWith(".js"));
+	const files = srcFiles("js/pages/leaderboard");
 	assert.ok(files.length >= 1);
-	for (const file of files) {
-		assert.doesNotMatch(readSrc(`js/pages/leaderboard/${file}`), /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write/, file);
-	}
+	for (const file of files) { assert.doesNotMatch(readSrc(file), HTML_WRITES, file); }
 });

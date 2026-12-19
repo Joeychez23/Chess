@@ -2,7 +2,7 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO liveRow'S SOURCE IS RUN ON ITS OWN (AS leaderboardPage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody } = require("../helpers/source.js");
 const { renderPage } = require("../helpers/html.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
@@ -26,5 +26,5 @@ test("the live page's sidebar links neither Settings nor itself, and its site ba
 });
 
 test("the page never writes server text as HTML", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+	assert.doesNotMatch(source, HTML_WRITES);
 });
