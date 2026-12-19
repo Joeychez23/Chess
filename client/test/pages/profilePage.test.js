@@ -3,7 +3,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const fs = require("node:fs");
+const path = require("node:path");
+const { SRC, readSrc, functionBody, runFunctions } = require("../helpers/source.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
 const { resultWord, recordScore, recordCounts, resultMark, formLabel } = require("../../src/js/pages/profile/text.js");
@@ -285,8 +287,12 @@ test("an aborted game's row says so only in its result word, the reason tail is 
 	assert.equal(reasonText("checkmate"), " · By Checkmate");
 });
 
-test("the page never writes server text as HTML", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+test("no file of the profile page writes server text as HTML", () => {
+	const files = fs.readdirSync(path.join(SRC, "js/pages/profile")).filter((file) => file.endsWith(".js"));
+	assert.ok(files.length >= 4); // index, chart, gauntlets, text
+	for (const file of files) {
+		assert.doesNotMatch(readSrc(`js/pages/profile/${file}`), /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write/, file);
+	}
 });
 
 test("an opponent who was deleted or has no name left is not linked", () => {
@@ -301,4 +307,76 @@ test("an opponent who was deleted or has no name left is not linked", () => {
 	assert.ok(row({ ...game, opponent_name: "Bob" }).children.some(links)); // A NAMED FRIEND IS LINKED
 	assert.ok(!row({ ...game, opponent_name: null }).children.some(links));
 	assert.ok(!row({ ...game, opponent_name: "Deleted player" }).children.some(links));
+});
+
+/* ---------------------------------------------------------------- */
+// loadProfile on stubs: own profile, someone else's, missing & no answer
+/* ---------------------------------------------------------------- */
+
+const { gauntletSections } = require("../../src/js/pages/profile/gauntlets.js");
+
+/** loadProfile, showMissing & watchLink run together on stub elements, with the page's HTML starting state (Challenge's row hidden) */
+function profilePage(answer) {
+	const calls = [];
+	const stub = () => ({ hidden: true, innerText: "", href: "" });
+	const page = { profileTitle: stub(), profileActions: stub(), profileBoxes: stub(), signedInAs: stub(), challengeLink: stub(), watchButton: stub(), recentGauntlets: stub() };
+	const { loadProfile } = runFunctions(source, ["loadProfile", "showMissing", "watchLink"], {
+		...page, t, gauntletSections, USER_URL: "/api/user", NOT_FOUND: source.match(/const NOT_FOUND = "(.*)";/)[1], USERNAME: null, BLOCKED: false, document: {},
+		getProfile: async (url, username) => { calls.push(`getProfile ${username}`); return answer; },
+		botLevels: async () => ({}), chartOffset: () => 0, showRating() {}, drawRecord() {}, drawChart() {}, listRecentGames() {}, showFeatured() {},
+		listGauntlets: async () => { calls.push("listGauntlets"); }, drawBlockButton: () => { calls.push("drawBlockButton"); }, drawFriendButton: async () => { calls.push("drawFriendButton"); },
+	});
+	return { loadProfile, page, calls };
+}
+const profile = (fields) => ({ status: 200, username: "Bob B", rating: { rating: 1500, provisional: true, rated_games: 0 }, rating_history: [], ...fields });
+
+test("your own profile hides Challenge and the friend button", async () => {
+	const { loadProfile, page, calls } = profilePage(profile({ is_me: true }));
+	await loadProfile("bob b");
+	assert.equal(page.profileTitle.innerText, "Bob B");
+	assert.equal(page.profileBoxes.hidden, false);
+	assert.equal(page.signedInAs.hidden, false);
+	assert.equal(page.profileActions.hidden, true);
+	assert.equal(page.challengeLink.href, "");
+	assert.deepEqual(calls, ["getProfile bob b", "listGauntlets"]); // NO FRIEND OR BLOCK BUTTON DRAWN
+});
+
+test("someone else's profile shows Challenge for them and the friend button", async () => {
+	const { loadProfile, page, calls } = profilePage(profile({ is_me: false }));
+	await loadProfile("bob b");
+	assert.equal(page.profileActions.hidden, false);
+	assert.equal(page.signedInAs.hidden, true);
+	assert.equal(page.challengeLink.href, "/friends?challenge=Bob%20B");
+	assert.equal(page.watchButton.hidden, true); // NO watch_game_id
+	assert.deepEqual(calls, ["getProfile bob b", "drawBlockButton", "drawFriendButton"]);
+});
+
+test("a missing player says no player has that username, no answer says the profile couldn't load", async () => {
+	for (const [answer, text] of [[{ status: 404 }, "No player has that username"], [{ status: 500 }, "Couldn't load this profile. Try again."], [undefined, "Couldn't load this profile. Try again."]]) {
+		const { loadProfile, page } = profilePage(answer);
+		await loadProfile("ghost");
+		assert.equal(page.profileTitle.innerText, text);
+		assert.equal(page.profileBoxes.hidden, true);
+		assert.equal(page.profileActions.hidden, true);
+	}
+	const empty = profilePage(profile({}));
+	await empty.loadProfile(""); // /u/ WITH NO NAME, OR A BROKEN % SEQUENCE
+	assert.equal(empty.page.profileTitle.innerText, "No player has that username");
+	assert.deepEqual(empty.calls, []);
+});
+
+test("the rating reads 1431? while provisional and 1431 after", () => {
+	const history = [{ at: 0, rating: 1500 }];
+	assert.equal(rating(history, true, true).ratingNumber.textContent, "1431?");
+	assert.equal(rating(history, true, false).ratingNumber.textContent, "1431");
+});
+
+test("a row with can_replay links to its replay, a row without it is plain", () => {
+	const replay = gameRow({ game_id: "g 1", ai: true, player_color: "b", winner: "b", reason: "resign", can_replay: true });
+	assert.equal(replay.tag, "a");
+	assert.equal(replay.href, "/replay/g%201");
+	const plain = gameRow({ game_id: "g 1", ai: true, player_color: "b", winner: "b", reason: "resign", can_replay: false, can_open: false });
+	assert.equal(plain.tag, "div");
+	assert.equal(plain.className, "gameRow");
+	assert.equal(plain.href, undefined);
 });
