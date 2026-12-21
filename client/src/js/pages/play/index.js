@@ -71,7 +71,10 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
  */
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
-	if ((gameId || replay || watching) && !sessionUser) { return auth.login(window.location.pathname); } // SIGNED OUT ON A GAME LINK (A BARE /watch/ TOO, NEVER A GUEST GAME): LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
+	if ((gameId || replay || watching) && !sessionUser) { // SIGNED OUT ON A GAME LINK (A BARE /watch/ TOO, NEVER A GUEST GAME): LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
+		const onlyReview = [...new URLSearchParams(window.location.search).keys()].join() === "review"; // A REVIEW LINK'S ?review=1 COMES BACK TOO, NO OTHER QUERY (#589)
+		return auth.login(window.location.pathname + (onlyReview ? window.location.search : ""));
+	}
 	if (!gameId && sessionUser && !watching) { return window.location.replace("/"); } // SIGNED IN PLAYERS PICK THEIR GAME ON HOME. A BARE /watch/ SAYS IT CAN'T BE WATCHED BELOW
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO
 
