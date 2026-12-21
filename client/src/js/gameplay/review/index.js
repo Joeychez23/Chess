@@ -6,7 +6,7 @@
  *	move that was best instead & the score), the summary table, and each position's eval & best move arrow. Everything it touches is passed in
  *
  */
-const { graphPoints, plyAtX, summaryRows, arrowFor, graphMarks, moveNote, labelMark, labelName, reviewPeek } = require("./view.js");
+const { graphPoints, plyAtX, graphKeyPly, summaryRows, arrowFor, graphMarks, moveNote, labelMark, labelName, reviewPeek } = require("./view.js");
 
 /* ---------------------------------------------------------------- */
 // Global
@@ -79,6 +79,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 		setMoveLabels(review.labels);
 		panel.hidden = false;
 		graph.setAttribute("viewBox", `0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`);
+		graph.setAttribute("aria-valuemax", String(count - 1)); // A SLIDER OVER THE POSITIONS (play.html), THE KEYS BELOW
 		graphLine.setAttribute("points", graphPoints(review.positions, GRAPH_WIDTH, GRAPH_HEIGHT));
 		graphDots.replaceChildren(...graphMarks(review).map((mark) => { // A 0 LONG LINE WITH ROUND CAPS & A FIXED STROKE: ROUND HOWEVER THE GRAPH STRETCHES
 			const dot = createSvg("line");
@@ -118,13 +119,24 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 				part(line.best ? t("Best was {move}", { move: line.best }) : ""),
 				part(line.score),
 			);
-			onPeek({ kind: "shown", ...reviewPeek({ kind: "shown", note: line }, t), act: false });
+			const peek = reviewPeek({ kind: "shown", note: line }, t);
+			graph.setAttribute("aria-valuenow", String(i));
+			graph.setAttribute("aria-valuetext", [peek.title, peek.detail].filter(Boolean).join(", ")); // WHAT A SCREEN READER SAYS FOR THE POSITION: THE MOVE, ITS LABEL, THE BEST MOVE & THE SCORE
+			onPeek({ kind: "shown", ...peek, act: false });
 		}
 		onStep(step);
 		graph.addEventListener("click", (event) => {
 			const rect = graph.getBoundingClientRect();
 			const x = rect.width ? (event.clientX - rect.left) / rect.width * GRAPH_WIDTH : 0;
 			goToPly(plyAtX(x, GRAPH_WIDTH, count));
+		});
+		graph.addEventListener("keydown", (event) => { // IN THE MOVE LIST'S PANEL, WHERE THE REPLAY'S OWN KEYS DON'T STEP (replay/keys.js)
+			if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) { return; } // THE BROWSER'S SHORTCUTS
+			const ply = graphKeyPly(event.key, currentPly(), count);
+			if (ply === null) { return; }
+			event.preventDefault(); // NO SCROLLING, & THE PAGE'S LEFT & RIGHT (pages/utils/nav.js) DON'T MOVE THE FOCUS AWAY
+			event.stopPropagation();
+			goToPly(ply);
 		});
 		step(currentPly());
 		if (panel.focus) { panel.focus(); } // THE BUTTON IS GONE: THE FOCUS GOES TO THE REVIEW, A SCREEN READER HEARS ITS NAME

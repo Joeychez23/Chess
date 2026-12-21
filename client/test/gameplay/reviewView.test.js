@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeI18n } = require("../../src/js/i18n/index.js");
-const { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote, reviewPeek } = require("../../src/js/gameplay/review/view.js");
+const { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote, reviewPeek, graphKeyPly } = require("../../src/js/gameplay/review/view.js");
 
 test("graphPoints spreads the positions and puts White winning at the top", () => {
 	assert.equal(graphPoints([{ winChance: 50 }, { winChance: 100 }, { winChance: 0 }], 200, 100), "0,50 100,0 200,100");
@@ -103,3 +103,18 @@ test("shown: the best move alone, or nothing at all", () => {
 	assert.equal(reviewPeek({ kind: "shown", note: { san: "Qh4", label: "blunder", best: "e5", score: "" } }, t).detail, "Best was e5");
 	assert.deepEqual(reviewPeek({ kind: "shown", note: { san: "Qh4", label: "blunder", best: null, score: "" } }, t), { title: "Qh4?? Blunder", detail: "" });
 });
+
+test("graphKeyPly: one, ten, the ends, kept inside the graph; any other key is null", () => {
+	assert.equal(graphKeyPly("ArrowRight", 3, 10), 4);
+	assert.equal(graphKeyPly("ArrowUp", 3, 10), 4);
+	assert.equal(graphKeyPly("ArrowLeft", 3, 10), 2);
+	assert.equal(graphKeyPly("ArrowDown", 0, 10), 0);
+	assert.equal(graphKeyPly("ArrowRight", 9, 10), 9);
+	assert.equal(graphKeyPly("PageUp", 3, 10), 9);
+	assert.equal(graphKeyPly("PageDown", 12, 30), 2);
+	assert.equal(graphKeyPly("Home", 5, 10), 0);
+	assert.equal(graphKeyPly("End", 5, 10), 9);
+	assert.equal(graphKeyPly("Enter", 5, 10), null);
+	assert.equal(graphKeyPly("End", 0, 0), 0);
+});
+
