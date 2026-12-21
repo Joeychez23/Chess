@@ -10,6 +10,7 @@
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
 const { leaveAllGames, readSettings, isStatusDisplay } = require("./chess/index.js");
+const { reviewQueue } = require("./chess/chess.review.js"); // A DELETED PLAYER'S QUEUED REVIEW IS DROPPED
 const { userPlayerId, httpStatus, answerSaved } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
@@ -197,6 +198,7 @@ async function deleteUserData(req, res) {
 		return res.status(500).json({ status: 500, message: "Couldn't delete the account" });
 	}
 	await leaveAllGames(playerId);
+	reviewQueue.forget(playerId); // NOBODY WILL READ THEIR GAME'S REVIEW, IT STOPS HOLDING OTHER PLAYERS UP
 	const response = await deleteUser(); // THE DATA SERVICE REFUSES IT WHILE A GAME OR INVITE IS LEFT
 	tellFriends(...(response.friend_ids || []));
 	if (response.status == 200) { disconnectPlayer(playerId); } // THEIR SESSION IS OVER, THEIR OPEN SOCKETS ON EVERY DEVICE ARE CLOSED (#298)

@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
+const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
 
 const FENS = ["fen0", "fen1", "fen2"];
 const PLAYED = [{ color: "w", from: "e2", to: "e4" }, { color: "b", from: "e7", to: "e5" }];
@@ -166,3 +166,58 @@ test("done is forgotten after 60 s", async () => {
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "queued", done: 0, total: 3, waiting: 0 });
 	await flush();
 });
+
+test("a waiting job nobody asks about for IDLE_MS leaves the queue; asked again it queues at the back", async () => {
+	const { queue, clock, counts, saved, release, finish, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1")); // RUNNING, ITS PAGE KEEPS ASKING
+	queue.ask(job("g2", "p2")); // WAITING, ITS PAGE LEFT
+	queue.ask(job("g3", "p3"));
+	clock.t += IDLE_MS - 1;
+	queue.ask(job("g1", "p1"));
+	queue.ask(job("g3", "p3"));
+	assert.equal(queue.size(), 3);
+	clock.t += 1;
+	assert.equal(queue.ask(job("g3", "p3")).waiting, 1); // g2 IS GONE
+	assert.equal(queue.size(), 2);
+	assert.deepEqual(queue.ask(job("g2", "p2")), { state: "queued", done: 0, total: 3, waiting: 2 });
+	for (let i = 0; i < 9; i++) { await flush(); release(); queue.ask(job("g1", "p1")); queue.ask(job("g2", "p2")); queue.ask(job("g3", "p3")); }
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g1", "g3", "g2"]);
+	assert.equal(counts.calls, 9);
+});
+
+test("a running job nobody asks about stops before its next position: not saved, not failed, and the next job runs", async () => {
+	const { queue, clock, counts, saved, release, finish, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1"));
+	queue.ask(job("g2", "p2"));
+	await flush();
+	clock.t += IDLE_MS;
+	queue.ask(job("g2", "p2")); // ONLY g2'S PAGE IS STILL OPEN
+	release(); // g1'S FIRST POSITION LANDS, THEN IT STOPS
+	await flush();
+	assert.equal(counts.calls, 2); // g1'S fen0, THEN g2'S fen0
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g2"]);
+	assert.equal(queue.ask(job("g1", "p1")).state, "queued"); // NOT failed: ASKED AGAIN, IT STARTS OVER
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g2", "g1"]);
+});
+
+test("forget drops a deleted player's waiting job and stops their running one; others are untouched", async () => {
+	const { queue, counts, saved, release, finish, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1"));
+	queue.ask(job("g2", "p2"));
+	queue.ask(job("g3", "p3"));
+	await flush();
+	queue.forget("p2");
+	assert.equal(queue.size(), 2);
+	assert.equal(queue.ask(job("g3", "p3")).waiting, 1);
+	queue.forget("p1");
+	assert.equal(queue.ask(job("other", "p1")).state, "queued"); // THE FORGOTTEN JOB HOLDS NOTHING
+	release();
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g3", "other"]);
+	assert.equal(counts.calls, 1 + 3 + 3);
+	queue.forget("nobody"); // NO JOB: NOTHING HAPPENS
+});
+

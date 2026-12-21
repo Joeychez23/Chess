@@ -185,6 +185,19 @@ describe("reviews", () => {
 		assert.equal(alarms.length, 1);
 	});
 
+	test("deleting the account drops the player's review: it stops before its next position and saves nothing", async () => {
+		const gameId = await finishedGame();
+		const held = heldAnswer();
+		scoreEveryPosition(held.wait);
+		assert.equal((await review(gameId)).status, 202);
+		assert.equal(reviewQueue.size(), 1);
+
+		assert.equal((await call("DELETE", "/api/user", { as: alice })).status, 200);
+		held.release();
+		await queueEmpty();
+		assert.equal(saves.length, 0);
+	});
+
 	test("a second game from the same player is 409, not the rate limit's 429", async () => {
 		const first = await finishedGame();
 		const second = await finishedGame();
