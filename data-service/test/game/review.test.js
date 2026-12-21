@@ -1,6 +1,6 @@
 /*
  *  review.test.js  --  data service tests
- *	Game Review: POST /games/:gameId/review, the chess server's finished review saved once on a closed game
+ *	Game Review: POST & GET /games/:gameId/review, the chess server's finished review saved once on a closed game, in its own review#<id> item
  *
  */
 
@@ -11,22 +11,22 @@ const { DynamoDB } = require("@aws-sdk/client-dynamodb");
 const service = require("../helpers/service.js");
 const fakeDynamo = require("../helpers/fakeDynamo.js");
 const db = require("../../db/index.js");
-const { saveReview } = require("../../db/db.review.js");
+const { saveReview, loadReview, deleteReview } = require("../../db/db.review.js");
 
 service.useService();
 
 const MOVES = ["e4", "e5", "Nf3"];
 
 /**
- * @description Records the review saves (UpdateItems that set review) for one test. Keyed to db/db.review.js saveReview's UpdateExpression naming review
+ * @description Records the review saves (db/db.review.js writeReview's transactions, which put a review# item) for one test
  * @return {[array]} sent [the saves' params, as they happen]
  */
 function spyReviewSaves(t) {
 	const sent = [];
-	const update = DynamoDB.prototype.updateItem;
-	t.mock.method(DynamoDB.prototype, "updateItem", async (params) => {
-		if (/\breview\b/.test(params.UpdateExpression)) { sent.push(params); }
-		return update(params);
+	const write = DynamoDB.prototype.transactWriteItems;
+	t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => {
+		if (params.TransactItems.some((item) => item.Put?.Item.game_id.S.startsWith("review#"))) { sent.push(params); }
+		return write(params);
 	});
 	return sent;
 }
@@ -52,6 +52,12 @@ async function game(gameId, white, black, { open, cards } = {}) {
  */
 async function post(gameId, body, player) {
 	const { http, ...answer } = await service.call("POST", `/games/${gameId}/review`, { body, as: player && service.player(player.id) });
+	return { http, body: answer };
+}
+
+// GET /games/:gameId/review, the same way
+async function get(gameId, player) {
+	const { http, ...answer } = await service.call("GET", `/games/${gameId}/review`, { as: player && service.player(player.id) });
 	return { http, body: answer };
 }
 
@@ -89,7 +95,7 @@ test("a review whose positions don't match the moves is refused", async (t) => {
 	assert.equal(sent.length, 0);
 });
 
-test("a review is saved as a JSON string and never touches expireAt, a signed-in player's game or a guest's", async (t) => {
+test("a review is saved in its own item, the game only says reviewed; the game's expireAt is copied, never changed", async (t) => {
 	const sent = spyReviewSaves(t);
 	await game("game1", "alice", "CHESS_AI");
 	await game("guest1", "guest1", "CHESS_AI");
@@ -101,16 +107,29 @@ test("a review is saved as a JSON string and never touches expireAt, a signed-in
 		assert.deepEqual(saved.body.review, review);
 	}
 	assert.equal(sent.length, 2);
-	for (const params of sent) {
-		assert.equal(params.UpdateExpression, "SET review = :review");
-		assert.match(params.ConditionExpression, /attribute_not_exists\(review\)/);
-		assert.doesNotMatch(JSON.stringify(params), /expireAt|REMOVE/);
-	}
 	["game1", "guest1"].forEach((id, i) => {
 		const item = fakeDynamo.peek("chess_db", id);
-		assert.deepEqual(JSON.parse(item.review.S), review);
+		assert.equal(item.review, undefined);
+		assert.deepEqual(item.reviewed, { BOOL: true });
 		assert.deepEqual(item.expireAt, expiries[i]);
+		const own = fakeDynamo.peek("chess_db", `review#${id}`);
+		assert.deepEqual(JSON.parse(own.review.S), review);
+		assert.deepEqual(own.expireAt, expiries[i]); // TTL TAKES BOTH TOGETHER, OR NEITHER
 	});
+});
+
+test("a game read says reviewed without the review; GET answers the review, 404 when there is none", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	assert.equal((await get("game1")).http, 404);
+	const review = reviewOf(MOVES.length);
+	await post("game1", { review });
+	const gameData = (await db.retrieveGame("game1", true)).game_data;
+	assert.deepEqual(gameData.reviewed, { BOOL: true });
+	assert.equal(gameData.review, undefined);
+	const read = await get("game1");
+	assert.equal(read.http, 200);
+	assert.deepEqual(read.body.review, review);
+	assert.equal((await get("game1", { id: "alice" })).http, 403); // ONLY THE CHESS SERVER
 });
 
 test("a second save answers 200 with the first review", async (t) => {
@@ -118,12 +137,12 @@ test("a second save answers 200 with the first review", async (t) => {
 	await game("game1", "alice", "CHESS_AI");
 	const first = reviewOf(MOVES.length);
 	await post("game1", { review: first });
-	const item = fakeDynamo.peek("chess_db", "game1");
+	const items = [fakeDynamo.peek("chess_db", "game1"), fakeDynamo.peek("chess_db", "review#game1")];
 	const again = await post("game1", { review: reviewOf(MOVES.length, { white: { accuracy: 1, inaccuracy: 9, mistake: 9, blunder: 9 } }) });
 	assert.equal(again.http, 200);
 	assert.deepEqual(again.body.review, first);
-	assert.equal(sent.length, 1); // THE READ FOUND IT, NO SECOND WRITE
-	assert.deepEqual(fakeDynamo.peek("chess_db", "game1"), item);
+	assert.equal(sent.length, 1); // THE READ SAW reviewed, NO SECOND WRITE
+	assert.deepEqual([fakeDynamo.peek("chess_db", "game1"), fakeDynamo.peek("chess_db", "review#game1")], items);
 });
 
 test("a save that loses the race answers the review that won", async () => {
@@ -132,5 +151,117 @@ test("a save that loses the race answers the review that won", async () => {
 	const first = reviewOf(MOVES.length);
 	assert.equal(await saveReview(gameData, first), true);
 	assert.equal(await saveReview(gameData, reviewOf(MOVES.length, { version: 1, labels: ["", "", ""] })), false);
-	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "game1").review.S), first);
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), first);
+	assert.deepEqual((await post("game1", { review: reviewOf(MOVES.length) })).body.review, first);
 });
+
+test("a review saved on the game item before moves to its own item on its first read, and a save keeps it", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	const old = reviewOf(MOVES.length);
+	fakeDynamo.poke("chess_db", "game1", { review: { S: JSON.stringify(old) } });
+	const gameData = (await db.retrieveGame("game1", true)).game_data;
+	assert.deepEqual(gameData.reviewed, { BOOL: true }); // THE READ DOESN'T CARRY IT
+	assert.equal(gameData.review, undefined);
+	assert.equal(await saveReview(gameData, reviewOf(MOVES.length)), false); // NEVER A SECOND REVIEW
+	assert.deepEqual((await post("game1", { review: reviewOf(MOVES.length) })).body.review, old);
+	const item = fakeDynamo.peek("chess_db", "game1");
+	assert.equal(item.review, undefined);
+	assert.deepEqual(item.reviewed, { BOOL: true });
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), old);
+	assert.deepEqual(await loadReview("game1"), old); // READ AGAIN FROM ITS OWN ITEM
+});
+
+test("a moved review that another read moved first is still answered", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	const old = reviewOf(MOVES.length);
+	fakeDynamo.poke("chess_db", "game1", { review: { S: JSON.stringify(old) } });
+	const [a, b] = await Promise.all([loadReview("game1"), loadReview("game1")]);
+	assert.deepEqual(a, old);
+	assert.deepEqual(b, old);
+	assert.equal(fakeDynamo.peek("chess_db", "game1").review, undefined);
+});
+
+test("erasing a player deletes their AI game's review item with the game", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	await post("game1", { review: reviewOf(MOVES.length) });
+	await db.eraseGamesOf("alice");
+	assert.equal(fakeDynamo.peek("chess_db", "game1"), undefined);
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined);
+});
+
+test("a review save that meets another write at once is tried once more", async (t) => {
+	await game("game1", "alice", "CHESS_AI");
+	const gameData = (await db.retrieveGame("game1", true)).game_data;
+	const write = DynamoDB.prototype.transactWriteItems;
+	let tries = 0;
+	t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => {
+		if (++tries > 1) { return write(params); }
+		const err = new Error("Transaction cancelled [None, TransactionConflict]"); // ONLY THE FIRST TRY MEETS THE OTHER WRITE, AS fakeDynamo.failTransactionWrite ANSWERS
+		err.name = "TransactionCanceledException";
+		err.CancellationReasons = [{ Code: "None" }, { Code: "TransactionConflict" }];
+		throw err;
+	});
+	const review = reviewOf(MOVES.length);
+	assert.equal(await saveReview(gameData, review), true);
+	assert.equal(tries, 2);
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), review);
+});
+
+test("a review save that keeps meeting other writes is tried twice, then answers not saved", async (t) => {
+	const sent = spyReviewSaves(t);
+	await game("game1", "alice", "CHESS_AI");
+	const gameData = (await db.retrieveGame("game1", true)).game_data;
+	fakeDynamo.failTransactionWrite("game1");
+	assert.equal(await saveReview(gameData, reviewOf(MOVES.length)), false);
+	assert.equal(sent.length, 2);
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined);
+});
+
+test("a review on the game item that can't be moved yet is still answered from the game item", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	const old = reviewOf(MOVES.length);
+	fakeDynamo.poke("chess_db", "game1", { review: { S: JSON.stringify(old) } });
+	fakeDynamo.failTransactionWrite("game1");
+	assert.deepEqual(await loadReview("game1"), old);
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "game1").review.S), old); // LEFT FOR THE NEXT READ TO MOVE
+});
+
+test("a game that says reviewed but whose review item is gone saves the new review", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	await post("game1", { review: reviewOf(MOVES.length) });
+	await deleteReview("game1");
+	assert.equal((await get("game1")).http, 404);
+	const review = reviewOf(MOVES.length, { white: { accuracy: 70, inaccuracy: 1, mistake: 1, blunder: 0 } });
+	const saved = await post("game1", { review });
+	assert.equal(saved.http, 200);
+	assert.deepEqual(saved.body.review, review);
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), review);
+	assert.deepEqual(fakeDynamo.peek("chess_db", "game1").reviewed, { BOOL: true });
+});
+
+test("an erase that stops before the game's delete leaves no review item behind it, and the next run deletes the game", async (t) => {
+	await game("game1", "alice", "CHESS_AI");
+	await post("game1", { review: reviewOf(MOVES.length) });
+	const remove = DynamoDB.prototype.deleteItem;
+	t.mock.method(DynamoDB.prototype, "deleteItem", async (params) => {
+		if (params.Key.game_id?.S == "game1") { throw new Error("DynamoDB down"); }
+		return remove(params);
+	});
+	await assert.rejects(db.eraseGamesOf("alice"), /DynamoDB down/);
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined); // NO ORPHAN: THE GAME STILL FINDS THE NEXT RUN
+	t.mock.restoreAll();
+	await db.eraseGamesOf("alice");
+	assert.equal(fakeDynamo.peek("chess_db", "game1"), undefined);
+});
+
+test("a game set to expire after its read isn't reviewed without the expiry: the save loses, nothing is written", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	fakeDynamo.poke("chess_db", "game1", { expireAt: undefined });
+	const gameData = (await db.retrieveGame("game1", true)).game_data; // NO expireAt WHEN READ
+	fakeDynamo.poke("chess_db", "game1", { expireAt: { N: "1999999999" } }); // A DROPPED AI GAME SET TO EXPIRE SINCE
+	assert.equal(await saveReview(gameData, reviewOf(MOVES.length)), false);
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined);
+	assert.equal(await saveReview((await db.retrieveGame("game1", true)).game_data, reviewOf(MOVES.length)), true); // READ AGAIN, IT SAVES
+	assert.deepEqual(fakeDynamo.peek("chess_db", "review#game1").expireAt, { N: "1999999999" });
+});
+

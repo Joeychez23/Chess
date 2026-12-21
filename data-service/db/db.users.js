@@ -14,6 +14,7 @@ const { usernameKey, searchFields } = require("../utils/username.js");
 const { AI_PLAYER_ID, hasUserRow } = require("../utils/games.js");
 const { pages, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
+const { reviewKey } = require("./db.review.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
 const CLOSED_GAMES_KEPT = 500; // Newest ids closed_games keeps, so the row stays far under DynamoDB's 400 KB item limit (Home reads 20, a profile 100)
@@ -276,13 +277,22 @@ function trimClosedGames(gameLists) {
 async function expireDroppedAiGames(gameIds) {
 	for (const gameId of gameIds) {
 		try {
-			await dbClient.conditional("updateItem", {
+			const expireAt = { N: dbClient.expireTime() };
+			const expired = await dbClient.conditional("updateItem", {
 				TableName: dbClient.CHESS_TABLE,
 				Key: { game_id: { S: gameId } },
 				UpdateExpression: "SET expireAt = :expireAt",
 				// Never makes an item TTL already deleted, and leaves friend games alone
 				ConditionExpression: "attribute_exists(game_id) AND (white_player_id = :ai OR black_player_id = :ai)",
-				ExpressionAttributeValues: { ":expireAt": { N: dbClient.expireTime() }, ":ai": { S: AI_PLAYER_ID } }
+				ExpressionAttributeValues: { ":expireAt": expireAt, ":ai": { S: AI_PLAYER_ID } }
+			});
+			if (!expired) { continue; }
+			await dbClient.conditional("updateItem", { // Its review item (#587), so TTL takes both together. A game with none gets none made
+				TableName: dbClient.CHESS_TABLE,
+				Key: { game_id: { S: reviewKey(gameId) } },
+				UpdateExpression: "SET expireAt = :expireAt",
+				ConditionExpression: "attribute_exists(game_id)",
+				ExpressionAttributeValues: { ":expireAt": expireAt }
 			});
 		} catch (err) {
 			console.log(`Dropped AI game not expired: ${gameId}: ${err.message}`); // It's only kept, as before the cap

@@ -17,6 +17,7 @@ const { call, player, poke, engineWillPlay, engineWillScore, engineCalls, dataSe
 const { until } = require("../helpers/testKit.js");
 
 const saves = []; // { gameId, review } THE FAKE DATA SERVICE SAVED
+const reads = []; // THE GAME IDS WHOSE REVIEW WAS READ (GET /games/:gameId/review)
 let server, alice;
 
 before(async () => { server = await testServer.start(); });
@@ -26,6 +27,7 @@ beforeEach(() => {
 	alice = player("alice");
 	clearAnalyses();
 	saves.length = 0;
+	reads.length = 0;
 	fakeReviewSaves();
 });
 
@@ -36,21 +38,28 @@ beforeEach(() => {
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 /**
- * @description The data service's review save is faked & a saved review is added to the game's reads, until the next reset()
+ * @description The data service's review save & read are faked, & a game with a saved review reads reviewed, until the next reset()
  */
 function fakeReviewSaves() {
-	dataServiceWillHandle(/^\/games\/([^/]+)\/review$/, (url, options, pass) => {
-		if (options.method != "POST") { return pass(); }
-		const { review } = JSON.parse(options.body);
-		saves.push({ gameId: decodeURIComponent(new URL(url).pathname.split("/")[2]), review });
-		return json({ status: 200, review, message: "Review saved" });
+	dataServiceWillHandle(/^\/games\/([^/]+)\/review$/, (url, options) => {
+		const gameId = decodeURIComponent(new URL(url).pathname.split("/")[2]);
+		if (options.method == "POST") {
+			const { review } = JSON.parse(options.body);
+			saves.push({ gameId, review });
+			return json({ status: 200, review, message: "Review saved" });
+		}
+		reads.push(gameId);
+		const saved = saves.find((save) => save.gameId == gameId);
+		if (saved?.review === "unreadable") { return new Response(JSON.stringify({ status: 500, message: "Read failed" }), { status: 500 }); }
+		if (saved?.review === "gone") { return new Response(JSON.stringify({ status: 404, message: "No review" }), { status: 404 }); }
+		return saved ? json({ status: 200, review: saved.review }) : new Response(JSON.stringify({ status: 404, message: "No review" }), { status: 404 });
 	});
 	dataServiceWillHandle(/^\/games\/([^/]+)$/, async (url, options, pass) => {
 		const saved = saves.find((save) => save.gameId == decodeURIComponent(new URL(url).pathname.split("/")[2]));
 		const res = await pass();
 		if (!saved || (options.method && options.method != "GET")) { return res; }
 		const body = await res.json();
-		if (body.game_data) { body.game_data.review = saved.review; } // THE DATA SERVICE'S gameItem PARSES review LIKE moves
+		if (body.game_data) { body.game_data.reviewed = true; } // THE GAME ONLY SAYS SO, THE REVIEW HAS ITS OWN ITEM (db.review.js)
 		return json(body);
 	});
 }
@@ -145,8 +154,30 @@ describe("reviews", () => {
 		const response = await review(gameId);
 		assert.equal(response.status, 200);
 		assert.deepEqual(response.review, saved);
+		assert.deepEqual(reads, [gameId]); // READ FROM ITS OWN ITEM, ONLY ONCE THE GAME SAYS reviewed
 		assert.equal(reviewQueue.size(), 0);
 		assert.equal(engineCalls(), asked);
+	});
+
+	test("a game that says reviewed but whose review can't be read answers 503, nothing is queued", async () => {
+		const gameId = await finishedGame();
+		saves.push({ gameId, review: "unreadable" });
+		const response = await review(gameId);
+		assert.equal(response.status, 503);
+		assert.equal(response.message, "The review couldn't be made. Try again later.");
+		assert.equal(reviewQueue.size(), 0);
+	});
+
+	test("a game that says reviewed but whose review item is gone is queued like a game never reviewed", async () => {
+		const gameId = await finishedGame();
+		saves.push({ gameId, review: "gone" });
+		scoreEveryPosition();
+		const response = await review(gameId);
+		assert.equal(response.status, 202, response.message);
+		assert.equal(response.total, 3);
+		await queueEmpty();
+		assert.equal(saves.length, 2); // THE NEW REVIEW WAS SAVED
+		assert.equal(saves[1].gameId, gameId);
 	});
 
 	test("the first ask answers 202 with done, total and waiting; when the engine has answered every position the next ask answers 200 and the review was saved once", async () => {
