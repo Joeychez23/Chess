@@ -265,3 +265,49 @@ test("a game set to expire after its read isn't reviewed without the expiry: the
 	assert.deepEqual(fakeDynamo.peek("chess_db", "review#game1").expireAt, { N: "1999999999" });
 });
 
+
+test("a game no longer closed since its read isn't reviewed: the save loses, nothing is written", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	const gameData = (await db.retrieveGame("game1", true)).game_data; // CLOSED WHEN READ
+	fakeDynamo.poke("chess_db", "game1", { state: { S: "OPEN" } });
+	assert.equal(await saveReview(gameData, reviewOf(MOVES.length)), false);
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined);
+	assert.equal(fakeDynamo.peek("chess_db", "game1").reviewed, undefined);
+});
+
+test("a POST whose save loses to another save landing after its read answers 200 with the review that won", async (t) => {
+	await game("game1", "alice", "CHESS_AI");
+	const gameData = (await db.retrieveGame("game1", true)).game_data;
+	const won = reviewOf(MOVES.length, { white: { accuracy: 70, inaccuracy: 1, mistake: 1, blunder: 0 } });
+	const write = DynamoDB.prototype.transactWriteItems;
+	let raced = false;
+	let written = 0;
+	t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => {
+		if (!raced) { raced = true; assert.equal(await saveReview(gameData, won), true); } // THE OTHER SAVE LANDS AFTER THE CONTROLLER'S READ, JUST BEFORE ITS WRITE
+		const answer = await write(params);
+		written++; // ONLY A WRITE THAT LANDED COUNTS
+		return answer;
+	});
+	const lost = await post("game1", { review: reviewOf(MOVES.length) });
+	assert.equal(raced, true);
+	assert.equal(lost.http, 200);
+	assert.deepEqual(lost.body.review, won);
+	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), won);
+	assert.equal(written, 1); // ONLY THE WINNING SAVE LANDED: THE CONTROLLER'S OWN WRITE WAS REFUSED
+	assert.deepEqual(fakeDynamo.peek("chess_db", "game1").reviewed, { BOOL: true });
+});
+
+test("an 80 KB review body reaches the route, a bigger one is refused (413), and other routes still take only 16 KB", async () => {
+	await game("game1", "alice", "CHESS_AI");
+	const big = reviewOf(MOVES.length);
+	big.positions[0].best = "x".repeat(80000); // ~80 KB, UNDER REVIEW_LENGTH
+	const saved = await post("game1", { review: big });
+	assert.equal(saved.http, 200);
+	assert.deepEqual(saved.body.review, big);
+	const over = reviewOf(MOVES.length);
+	over.positions[0].best = "x".repeat(140 * 1024);
+	const refused = await post("game1", { review: over });
+	assert.equal(refused.http, 413);
+	assert.equal(refused.body.message, "Body is too large");
+	assert.equal((await service.call("POST", "/games/game1/flag", { body: { review: big } })).http, 413);
+});

@@ -15,6 +15,8 @@ const { reviewQueue } = require("../../controllers/chess/chess.review.js");
 const testServer = require("../helpers/server.js");
 const { call, player, poke, engineWillPlay, engineWillScore, engineCalls, dataServiceWillHandle } = testServer;
 const { until } = require("../helpers/testKit.js");
+const { finishedFriendGame } = require("../helpers/games.js");
+const { MAX_WAITING } = require("../../utils/reviewQueue.js");
 
 const saves = []; // { gameId, review } THE FAKE DATA SERVICE SAVED
 const reads = []; // THE GAME IDS WHOSE REVIEW WAS READ (GET /games/:gameId/review)
@@ -243,6 +245,82 @@ describe("reviews", () => {
 		held.release();
 		await queueEmpty();
 		assert.equal((await review(first)).status, 200);
+	});
+});
+
+describe("the queue between players", () => {
+	test("both players of one friend game follow the same job: one job, the same done & total, and the second ask isn't a 409", async () => {
+		const { gameId, white, black } = await finishedFriendGame({ moves: [["e2", "e4"], ["e7", "e5"]] });
+		const first = heldAnswer();
+		const second = heldAnswer();
+		engineWillScore(52, { from: "e2", to: "e4", eval: 0.3, mate: null, wait: first.wait });
+		engineWillScore(50, { from: "e7", to: "e5", eval: 0.2, mate: null, wait: second.wait });
+		engineWillScore(51, { from: "g1", to: "f3", eval: 0.25, mate: null });
+
+		const whiteAsks = await review(gameId, white);
+		assert.equal(whiteAsks.status, 202, whiteAsks.message);
+		const blackAsks = await review(gameId, black);
+		assert.equal(blackAsks.status, 202, blackAsks.message); // NOT "One review at a time": IT'S THE SAME GAME
+		assert.equal(reviewQueue.size(), 1);
+		assert.deepEqual([blackAsks.done, blackAsks.total, blackAsks.waiting], [whiteAsks.done, whiteAsks.total, whiteAsks.waiting]);
+
+		const asked = engineCalls();
+		first.release();
+		await until(() => engineCalls() > asked, { every: 5 }); // THE FIRST POSITION IS IN, THE SECOND ASKED
+		const whiteAgain = await review(gameId, white);
+		const blackAgain = await review(gameId, black);
+		assert.equal(whiteAgain.done, 1);
+		assert.deepEqual([blackAgain.status, blackAgain.done, blackAgain.total], [202, 1, 3]);
+		assert.equal(reviewQueue.size(), 1);
+
+		second.release();
+		await queueEmpty();
+		assert.equal((await review(gameId, black)).status, 200);
+		assert.equal(saves.length, 1);
+	});
+
+	test("another player's game queued behind a running one answers 202 with waiting 1", async () => {
+		const bob = player("bob");
+		const alicesGame = await finishedGame();
+		const bobsGame = await finishedGame(bob);
+		const held = heldAnswer();
+		scoreEveryPosition(held.wait);
+		scoreEveryPosition(); // BOB'S, ONCE ALICE'S IS DONE
+
+		assert.equal((await review(alicesGame)).waiting, 0);
+		const behind = await review(bobsGame, bob);
+		assert.equal(behind.status, 202, behind.message);
+		assert.deepEqual([behind.done, behind.total, behind.waiting], [0, 3, 1]);
+		assert.equal(reviewQueue.size(), 2);
+
+		held.release();
+		await queueEmpty();
+		assert.equal((await review(bobsGame, bob)).status, 200);
+		assert.deepEqual(saves.map((save) => save.gameId), [alicesGame, bobsGame]);
+	});
+
+	test("with MAX_WAITING games waiting behind the running one, the next player's game answers 503 Reviews are busy", async (t) => {
+		t.mock.method(console, "log", () => { }); // THE WAITING JOBS FIND THE ENGINE DOWN ONCE IT'S RELEASED & FAIL ON PURPOSE: EVERY GAME ID IS NEW, SO THEIR 60 s IN THE FAILED LIST TOUCHES NO OTHER TEST
+		const players = Array.from({ length: MAX_WAITING + 2 }, (_, i) => player(`reviewer${i}`));
+		const games = [];
+		for (const who of players) { games.push(await finishedGame(who)); } // EVERY AI MOVE BEFORE THE ENGINE IS HELD
+		const held = heldAnswer();
+		scoreEveryPosition(held.wait);
+
+		for (let i = 0; i <= MAX_WAITING; i++) {
+			const queued = await review(games[i], players[i]);
+			assert.equal(queued.status, 202, `game ${i}: ${queued.message}`);
+			assert.equal(queued.waiting, i);
+		}
+		assert.equal(reviewQueue.size(), MAX_WAITING + 1);
+
+		const full = await review(games[MAX_WAITING + 1], players[MAX_WAITING + 1]);
+		assert.equal(full.status, 503);
+		assert.equal(full.message, "Reviews are busy. Try again later.");
+		assert.equal(reviewQueue.size(), MAX_WAITING + 1);
+
+		held.release();
+		await queueEmpty();
 	});
 });
 
