@@ -13,7 +13,7 @@ const { clearAnalyses } = require("../../utils/ai.js");
 const { ANALYSIS_LIMITS } = require("../../middleware/rateLimit.js");
 const { reviewQueue } = require("../../controllers/chess/chess.review.js");
 const testServer = require("../helpers/server.js");
-const { call, player, poke, engineWillPlay, engineWillScore, engineCalls, dataServiceWillHandle } = testServer;
+const { call, player, poke, engineWillPlay, engineWillScore, engineWillThrottle, engineCalls, dataServiceWillHandle } = testServer;
 const { until } = require("../helpers/testKit.js");
 const { finishedFriendGame } = require("../helpers/games.js");
 const { MAX_WAITING } = require("../../utils/reviewQueue.js");
@@ -201,6 +201,20 @@ describe("reviews", () => {
 		assert.equal(saves.length, 1);
 		assert.equal(saves[0].gameId, gameId);
 		assert.deepEqual(saves[0].review, next.review);
+	});
+
+	test("an engine rate limit (429, an HTML page) is waited out and the review still finishes", async (t) => {
+		const gameId = await finishedGame();
+		const log = t.mock.method(console, "log", () => { });
+		engineWillThrottle(0);
+		engineWillThrottle(0);
+		scoreEveryPosition();
+		assert.equal((await review(gameId)).status, 202);
+		await queueEmpty();
+		const done = await review(gameId);
+		assert.equal(done.status, 200, done.message);
+		assert.equal(saves.length, 1);
+		assert.equal(log.mock.calls.filter((c) => String(c.arguments[0]).startsWith("STOCKFISH FAILED")).length, 0);
 	});
 
 	test("an engine that keeps failing answers 503, saves nothing & raises the alarm once, for the retry", async (t) => {

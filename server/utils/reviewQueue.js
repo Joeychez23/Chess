@@ -17,6 +17,11 @@ const MAX_WAITING = 20; // JOBS WAITING BEHIND THE RUNNING ONE
 const FAIL_WAIT_MS = 60000; // ms A FAILED GAME ANSWERS failed BEFORE IT CAN QUEUE AGAIN
 const DONE_KEEP_MS = 60000; // ms A SAVED REVIEW IS KEPT HERE
 const IDLE_MS = 150000; // ms WITHOUT AN ASK BEFORE A JOB IS DROPPED: THE PAGE ASKS EVERY 2 s, BUT A HIDDEN TAB'S TIMERS CAN WAIT A MINUTE (CHROME)
+// THE ENGINE API'S GATEWAY ANSWERS 429 PAST ITS RATE LIMIT (ABOUT 38 CALLS BACK TO BACK, #721): THE QUEUE SPACES ITS CALLS & WAITS A 429 OUT
+const PACE_MS = 150; // ms BETWEEN TWO POSITIONS THE ENGINE ANSWERED (A CACHED ONE ISN'T SPACED), SO A REVIEW LEAVES ROOM FOR AI MOVES
+const ENGINE_CALL_MS = 20; // ms AN ANSWER TAKES PAST WHICH IT CAME FROM THE ENGINE, NOT THE CACHE
+const THROTTLE_TRIES = 5; // 429s WAITED OUT FOR ONE POSITION BEFORE IT COUNTS AS A FAILURE
+const THROTTLE_WAIT_MS = 2000; // ms A 429 WITHOUT A Retry-After IS WAITED OUT, TIMES THE TRY
 
 /* ---------------------------------------------------------------- */
 // Queue
@@ -28,9 +33,10 @@ const IDLE_MS = 150000; // ms WITHOUT AN ASK BEFORE A JOB IS DROPPED: THE PAGE A
  * @param  {[function]} save [(gameId, review) -> Promise, rejects or answers a non-200 { status } when not saved]
  * @param  {[function]} now [ms clock, a fake in tests]
  * @param  {[function]} onFail [err -> called when a position's retry fails too, so the job fails. Not on a first failure the retry recovers]
+ * @param  {[function]} sleep [ms -> Promise, the waits between positions & after a 429, a fake in tests]
  * @return {[object]} [{ ask, forget, size }]
  */
-function createReviewQueue({ analyze, save, now = Date.now, onFail = () => { } }) {
+function createReviewQueue({ analyze, save, now = Date.now, onFail = () => { }, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
 	const waiting = []; // { gameId, playerId, fens, played, analyses, askedAt, dropped }
 	let running = null;
 	const failed = new Map(); // gameId -> until
@@ -44,22 +50,36 @@ function createReviewQueue({ analyze, save, now = Date.now, onFail = () => { } }
 		return { state: "queued", done: job.analyses.length, total: job.fens.length, waiting: ahead };
 	}
 
+	// ONE POSITION'S ANALYSIS: A 429 (err.status, ai.js askEngine) IS WAITED OUT, Retry-After OR A LONGER WAIT EACH TIME, UP TO THROTTLE_TRIES
+	async function analyzeThrottled(fen) {
+		for (let tries = 1; ; tries++) {
+			try {
+				return await analyze(fen);
+			} catch (err) {
+				if (err?.status !== 429 || tries > THROTTLE_TRIES) { throw err; }
+				await sleep(err.retryAfterMs ?? THROTTLE_WAIT_MS * tries);
+			}
+		}
+	}
+
 	// AN ENGINE THROW IS RETRIED ONCE; A SECOND THROW OR A FAILED SAVE THROWS. null: DROPPED (unwanted) BEFORE ITS NEXT POSITION
 	async function runJob(job) {
 		for (let i = job.analyses.length; i < job.fens.length; i++) {
 			if (unwanted(job)) { return null; }
+			const started = now();
 			let analysis;
 			try {
-				analysis = await analyze(job.fens[i]);
+				analysis = await analyzeThrottled(job.fens[i]);
 			} catch {
 				try {
-					analysis = await analyze(job.fens[i]);
+					analysis = await analyzeThrottled(job.fens[i]);
 				} catch (err) {
 					onFail(err);
 					throw err;
 				}
 			}
 			job.analyses.push(analysis);
+			if (now() - started > ENGINE_CALL_MS && i < job.fens.length - 1) { await sleep(PACE_MS); }
 		}
 		const review = buildReview(job.analyses, job.played);
 		const answer = await save(job.gameId, review);
@@ -123,4 +143,4 @@ function createReviewQueue({ analyze, save, now = Date.now, onFail = () => { } }
 	return { ask, forget, size: () => waiting.length + (running ? 1 : 0) };
 }
 
-module.exports = { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, createReviewQueue };
+module.exports = { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, PACE_MS, ENGINE_CALL_MS, THROTTLE_TRIES, THROTTLE_WAIT_MS, createReviewQueue };

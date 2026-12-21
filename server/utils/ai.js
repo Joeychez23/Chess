@@ -234,11 +234,16 @@ async function askEngine(fen, settings) {
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(settings.time + ENGINE_WAIT),
 	});
-	const data = await res.json();
+	let data = null;
+	try { data = await res.json(); } catch { } // A gateway's own answer (429, 502) is an HTML page, not the engine's JSON
 
 	// Errors come back as { type: "info", text }
-	if (data.type != "bestmove") {
-		throw new Error(data.text || `Engine answered ${res.status}`);
+	if (data?.type != "bestmove") {
+		const err = new Error(data?.text || `Engine answered ${res.status}`);
+		err.status = res.status; // 429: the engine's rate limit, the review queue waits it out (reviewQueue.js)
+		const retryAfter = Number(res.headers.get("Retry-After"));
+		if (res.headers.has("Retry-After") && Number.isFinite(retryAfter)) { err.retryAfterMs = retryAfter * 1000; }
+		throw err;
 	}
 	return data;
 }

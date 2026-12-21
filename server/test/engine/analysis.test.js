@@ -262,6 +262,19 @@ describe("engine failures", () => {
 		assert.equal((await analyzePosition(new Chess().fen())).promotion, null);
 	});
 
+	test("the engine's rate limit (an HTML 429) is an error with its status & Retry-After, not a JSON parse error", async () => {
+		const { engineWillThrottle } = testServer;
+		engineWillThrottle(3);
+		const err = await analyzePosition(new Chess().fen()).catch((e) => e);
+		assert.equal(err.status, 429);
+		assert.equal(err.retryAfterMs, 3000);
+		assert.equal(err.message, "Engine answered 429");
+		engineWillThrottle();
+		const plain = await analyzePosition(new Chess().fen()).catch((e) => e);
+		assert.equal(plain.status, 429);
+		assert.equal(plain.retryAfterMs, undefined);
+	});
+
 	test("an answer without a win chance is refused", async () => {
 		const gameId = await newGame();
 		engineWillPlay("e2", "e4");
