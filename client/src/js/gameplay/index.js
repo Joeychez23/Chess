@@ -43,7 +43,7 @@ const { listenersFor } = require("./input/modes.js"); // Which listeners go on: 
 const { loadFreeBoard } = require("./freeboard/index.js"); // The analysis board loads its line instead of a game
 const { loadPuzzleBoard } = require("./puzzle/index.js"); // & the puzzles page its puzzle
 const {
-	addMenuListeners, handleResume, handleSound, loadSound, loadView, showView, handleView, handleResetView, handleFlip, flipWhenDone,
+	addMenuListeners, handleResume, handleSound, loadSound, loadView, watchViewWords, showView, handleView, handleResetView, handleFlip, flipWhenDone,
 	handleDownloadPgn, handleHint, handleTakeback, handleDeclineTakeback, handleOfferDraw, handleDeclineDraw, handleRestart,
 	handleCancelRematch, handleLeave, handleExit, socketHandlers, showReadOnlyMenu, handleWatchLink
 } = require("./menu/index.js"); // The menu buttons' handlers & the friend game socket's handlers
@@ -147,6 +147,7 @@ function dressCanvas() {
  * @return {[object|false]} [the game (game.response), false when it couldn't be loaded]
  */
 async function startGame(view) {
+	watchViewWords(); // Not in loadView: a view the page picked (a review's 2D, a card game's 3D) skips it
 	game.wTakenPieces = setTakenPieceArr("b");
 	game.bTakenPieces = setTakenPieceArr("w");
 

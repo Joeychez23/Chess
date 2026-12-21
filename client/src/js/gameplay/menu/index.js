@@ -184,13 +184,20 @@ export function handleSound(e) {
 // View & Reset View Buttons (Menu)
 /* ---------------------------------------------------------------- */
 /**
+ * @description Sets the View button's words as a game starts & keeps them right when 3D falls back to 2D by itself. Every game calls it
+ * (startGame), also one whose view the page picked (a ?review=1 replay's 2D, a Chess Cards game's 3D) without loadView
+ */
+export function watchViewWords() {
+	setViewWords(VIEWS.TWO_D); // UNTIL showView() SAYS WHICH IS ON
+	onViewChange(setViewWords); // 3D THAT FELL BACK TO 2D BY ITSELF (LOST ITS WEBGL CONTEXT)
+}
+
+/**
  * @description The saved view when the game starts. With none saved or storage blocked (private mode): 2D. A saved 3D only where 3D can run
  * (can3D: not on a phone or tablet, TEMPORARY)
  * @return {[string]} [VIEWS.TWO_D or VIEWS.THREE_D]
  */
 export function loadView() {
-	setViewWords(VIEWS.TWO_D); // UNTIL showView() SAYS WHICH IS ON
-	onViewChange(setViewWords); // 3D THAT FELL BACK TO 2D BY ITSELF (LOST ITS WEBGL CONTEXT)
 	let saved = null;
 	try { saved = localStorage.getItem(VIEW_KEY); } catch { } // STORAGE BLOCKED (PRIVATE MODE): THE DEFAULT
 	return saved == VIEWS.THREE_D && can3D() ? VIEWS.THREE_D : VIEWS.TWO_D; // ONLY A SAVED "3d" TURNS 3D ON
