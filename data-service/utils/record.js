@@ -63,4 +63,4 @@ function readRecord(userData) {
 }
 
 
-module.exports = { recordField, readRecord };
+module.exports = { recordField, readRecord, moveCount };

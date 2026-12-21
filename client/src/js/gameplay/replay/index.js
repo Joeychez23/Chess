@@ -18,6 +18,7 @@ const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/inde
 const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
 const { useLocalEval, showLocalEval } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD, FILLED FROM THE REVIEW
 const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
+const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES IT TAKES
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
@@ -85,8 +86,7 @@ export function startReplay(response) {
  * @return {[boolean]}
  */
 function canReview(response) {
-	const plies = positions.length - 1;
-	return !(response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400); // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
+	return reviewable({ mode: response.mode, reason: response.reason, plies: positions.length - 1 });
 }
 
 /**

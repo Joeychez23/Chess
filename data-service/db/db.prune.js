@@ -14,6 +14,7 @@ const { overdue, AI_PLAYER_ID } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
+const { moveCount } = require("../utils/record.js");
 
 const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
 
@@ -71,11 +72,15 @@ async function closeOverdueGames(games) {
 /**
  * @description Finds the user's newest finished games for Finished games on Home, dropping any TTL already deleted from closed_games
  * @param  {[object]} userData [user item from retrieveUser]
- * @return {[object]} userData [same item, closed_game_list = up to FINISHED_GAMES closed game items, newest first]
+ * @return {[object]} userData [same item, closed_game_list = up to FINISHED_GAMES closed game items, newest first, each with move_count in place of its moves]
  */
 async function pruneClosedGames(userData) {
 	const games = await pruneGameList(userData, "closed_games", FINISHED_GAMES);
 	userData.closed_game_list = games.filter((game) => game.state?.S == "CLOSED").reverse(); // The newest is last in closed_games
+	for (const game of userData.closed_game_list) { // Home only needs how many (its Review link), not the moves
+		game.move_count = { N: String(moveCount(game)) };
+		delete game.moves;
+	}
 	return userData;
 }
 

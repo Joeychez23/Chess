@@ -409,6 +409,14 @@ describe("game lists", () => {
 		assert.equal(lists("alice").closed_games.length, 25); // THE OLDER GAMES STAY ON THE LIST
 	});
 
+	test("Finished games counts each game's moves for Home's Review link, and leaves the moves out", async () => {
+		await finishGames(2);
+		fakeDynamo.poke("chess_db", "game2", { moves: { S: JSON.stringify(["e4", "e5", "Nf3"]) } });
+		const games = await closedList();
+		assert.deepEqual(games.map((game) => game.move_count), [{ N: "3" }, { N: "0" }]); // game1 HAS NO MOVES
+		assert.ok(games.every((game) => !("moves" in game)));
+	});
+
 	test("Finished games drops games TTL deleted, and fills up from older ones", async () => {
 		await finishGames(22);
 		const user = (await db.retrieveUser("alice")).user_data;
