@@ -24,12 +24,13 @@ const FALLBACK = "The review couldn't be made. Try again later.";
  * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt, elements, t, createElement,
  * createSvg, setTimer, clearTimer, onPeek, onIdle }]: playedAt(ply) is { san, fenBefore } for the move that made that position, null at the start.
  * onPeek({ kind, title, detail, act }) gets the peek sheet's line (view.js reviewPeek) on each progress line, a failure (act: the Review button
- * again), the review shown & each step after it, kind "running" | "failed" | "shown" (replay/peek.js says by it). onIdle: stop() before the review is shown, the caller's own line goes back
+ * again), the review shown & each step after it, kind "running" | "failed" | "shown" (replay/peek.js says by it). onIdle: stop() before the review is shown, the caller's own line goes back.
+ * onShow(review): the review is going on the page (an answer from before a stop() never gets there)
  * @return {[object]} review [{ start, stop }]
  */
 function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt = () => null, elements, t,
 	createElement = (tag) => document.createElement(tag), createSvg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag),
-	setTimer = setTimeout, clearTimer = clearTimeout, onPeek = () => { }, onIdle = () => { } }) {
+	setTimer = setTimeout, clearTimer = clearTimeout, onPeek = () => { }, onIdle = () => { }, onShow = () => { } }) {
 	const { button, status, panel, graph, graphLine, graphCursor, graphDots, note, summary } = elements;
 	let running = false;
 	let shown = false; // THE REVIEW IS ON THE PAGE: start HAS NOTHING LEFT TO DO
@@ -74,6 +75,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 		const count = review.positions.length;
 		const xAt = (ply) => count > 1 ? Math.round(ply * GRAPH_WIDTH / (count - 1) * 10) / 10 : 0; // THE SPREAD graphPoints USES
 		shown = true;
+		onShow(review);
 		button.hidden = true;
 		status.textContent = "";
 		setMoveLabels(review.labels);

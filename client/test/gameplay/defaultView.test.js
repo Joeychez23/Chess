@@ -34,6 +34,6 @@ test("every game's start sets the View button's words & keeps them on a fallback
 	const setViewWords = (on) => calls.push(["words", on]);
 	new Function("setViewWords", "onViewChange", "VIEWS", functionBody(menu, "watchViewWords"))(setViewWords, (listener) => calls.push(["listener", listener]), VIEWS);
 	assert.deepEqual(calls, [["words", "2d"], ["listener", setViewWords]]);
-	assert.doesNotMatch(body, /setViewWords|onViewChange/); // A REVIEW'S 2D OR A CARD GAME'S 3D NEVER CALLS loadView
+	assert.doesNotMatch(body, /setViewWords|onViewChange/); // A CARD GAME'S 3D NEVER CALLS loadView
 	assert.match(functionBody(readSrc("js/gameplay/index.js"), "startGame"), /^\s*watchViewWords\(\);/); // FIRST, BEFORE A GAME THAT COULDN'T LOAD RETURNS
 });

@@ -16,7 +16,7 @@ const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
 const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
-const { useLocalEval, showLocalEval } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD, FILLED FROM THE REVIEW
+const { useLocalEval, showLocalEval, useReviewScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
 const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
 const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES IT TAKES
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
@@ -131,6 +131,7 @@ function startReview() {
 	let barOn = false;
 	const review = createReview({
 		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
+		onShow: function (shown) { useReviewScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE
 		setMoveLabels,
 		showEval: function (chance) {
 			if (!barOn) { useLocalEval(); barOn = true; } // THE BAR SHOWS THE REVIEW'S NUMBERS, THE SERVER ISN'T ASKED AGAIN
@@ -157,10 +158,7 @@ function startReview() {
 		},
 	});
 	box.hidden = false;
-	button.addEventListener("click", function () { // THE REVIEW IS 2D ONLY (THE ARROW IS DRAWN ON THE 2D BOARD): IN 3D THE SAME REPLAY OPENS IN 2D WITH IT STARTED
-		if (currentView() !== VIEWS.TWO_D) { return window.location.assign(`${window.location.pathname}?review=1`); }
-		review.start();
-	});
+	button.addEventListener("click", function () { review.start(); });
 	window.addEventListener("pagehide", review.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
 	if (asked) { review.start(); }
 }

@@ -4,7 +4,7 @@
  *	The menu's Hint & the evaluation bar beside the board. Both come from the engine through the server (POST /game/:gameId/analysis), which only answers
  *	for AI games & finished games: a hint in a friend game is cheating. syncAnalysis follows each game from the server, so the bar moves after each move.
  *	Hint is for AI games that are going, the bar for those & any finished game. The bar is HTML over the canvas, renderBoard() places it (placeEvalBar).
- *	The 3D room's monitor has an eval channel too (gameplay/monitor): while it shows (watchEval) the board is asked about with the bar off, & every answer is kept by ply for its graph (evalState)
+ *	The 3D room's monitor has an eval channel too (gameplay/monitor): while it shows (watchEval) the board is asked about with the bar off, & every answer is kept by ply for its graph (evalState); a replay's saved review fills that graph whole instead (useReviewScores)
  *
  */
 
@@ -39,6 +39,7 @@ let scoresFor = null; // THE GAME THEY'RE FOR, A NEW ONE (RESTART, REMATCH) STAR
 let startPly = 0; // THE GAME'S START POSITION'S PLY (A SET POSITION'S IS PAST 0)
 let failed = false; // THE LAST ANSWER WAS BAD, THE MONITOR SHOWS "NO SIGNAL" UNTIL A GOOD ONE
 let local = false; // THE ANALYSIS BOARD: THE BROWSER'S ENGINE FILLS THE BAR (showLocalEval), THE SERVER IS NEVER ASKED
+let review = null; // { gameId, scores } A REPLAY'S SAVED REVIEW (useReviewScores): ITS WIN CHANCES ARE THE MONITOR'S GRAPH, THE SERVER IS NEVER ASKED
 
 /* ---------------------------------------------------------------- */
 // Ask The Server
@@ -80,6 +81,7 @@ export function syncAnalysis(response) {
 		failed = false;
 		startPly = 0;
 	}
+	if (review && review.gameId != game.GAME_ID) { review = null; } // A NEW GAME (RESTART, REMATCH) DROPS THE REVIEW
 	startPly = startPlyFor(startPly, response); // ONLY GET /game SENDS start_params, A MOVE'S ANSWER KEEPS THE ONE WE HAVE
 	scores = trimScores(scores, boardPly(board)); // A TAKEBACK DROPS THE SCORES PAST THE NEW BOARD
 	showBar();
@@ -184,7 +186,7 @@ function showBar() {
  * An answer for an old board is dropped, the new board asked for itself. A good one is kept by ply, a bad one sets failed (the next good one clears it)
  */
 async function updateBar() {
-	if (local) { return; } // showLocalEval FILLS IT
+	if (local || review) { return; } // showLocalEval FILLS IT, THE REVIEW HAS EVERY POSITION'S
 	if (!(barUsed() || watched) || !barAllowed || board == barBoard) { return; }
 	const asked = board;
 	barBoard = asked;
@@ -264,7 +266,19 @@ export function hideEvalBar(hidden) {
  * @return {[object]} { allowed, scores, failed } [allowed: an AI game or a finished one, scores: White's win chance by ply up to the latest board (null where none came)]
  */
 export function evalState() {
+	if (review) { return { allowed: true, scores: review.scores, failed: false }; } // THE WHOLE GAME, WHICHEVER POSITION THE REPLAY SHOWS
 	return { allowed: barAllowed, scores: trimScores(scores, board ? boardPly(board) : 0), failed };
+}
+
+/**
+ * @description A replay's saved review (gameplay/replay/index.js startReview) fills the monitor's graph: from now on evalState() returns
+ * all of its win chances, whatever board is shown, & the server is never asked for the evaluation. A new game drops them (syncAnalysis)
+ * @param  {[array]} winChances [White's win chance 0-100 after each ply, index 0 = the start]
+ */
+export function useReviewScores(winChances) {
+	review = { gameId: game.GAME_ID, scores: winChances.map((chance) => Math.round(chance)) };
+	failed = false;
+	game.refresh = true; // THE MONITOR SHOWS IT
 }
 
 /**

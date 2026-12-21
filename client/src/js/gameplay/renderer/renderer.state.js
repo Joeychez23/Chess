@@ -13,6 +13,7 @@ export const state = {
 	shownFacings: null, // The position and piece facings the 3D board was last turned to (syncFacing3D)
 	shownTaken: null, // What the 3D board's piles were last set from (syncTaken3D), so they're only redone when it changes
 	shownMarks: null, // The highlights the 3D board shows (marks3D() as JSON), so they're only redone when they change
+	shownArrow: null, // The review's best-move arrow the 3D board shows ("e2,e4", "" for none), so it's only redone when it changes (#584)
 	cardPick: null, // What a picked promotion card calls (onCardPick): gameplay/input's choosePromotion
 	shownPromotion: null, // The colour the 3D cards were last dealt for, null when they're on the deck (syncCards3D)
 	shownCardFocus: null, // The card the 3D board frames (game.cardFocus)

@@ -13,8 +13,8 @@ const VIEWS = { TWO_D: "2d", THREE_D: "3d" };
 const POSITIONS = [{ fen: "start" }, { fen: "after e4", move: { san: "e4" } }, { fen: "after e5", move: { san: "e5" } }];
 
 /** startReview on stubs: reviewable & search are the page's, view the board on; out holds what it did */
-function replay({ reviewable = true, search = "", view = VIEWS.TWO_D } = {}) {
-	const out = { said: [], options: null, started: 0, assigned: [], gets: [], evalOn: 0, evals: [], onWindow: {} };
+function replay({ reviewable = true, search = "", view = VIEWS.TWO_D, answer = "asked" } = {}) {
+	const out = { said: [], options: null, started: 0, assigned: [], gets: [], evalOn: 0, evals: [], onWindow: {}, reviewScores: [] };
 	const els = {};
 	const el = (id) => (els[id] ??= { id, hidden: true, handlers: {}, addEventListener(type, fn) { this.handlers[type] = fn; } });
 	const game = { GAME_URL: "/api/chess", GAME_ID: "g1" };
@@ -26,11 +26,12 @@ function replay({ reviewable = true, search = "", view = VIEWS.TWO_D } = {}) {
 		showStatus: (area, text) => out.said.push([area, text]),
 		t: (text) => text,
 		createReview: (options) => { out.options = options; return review; },
-		getReview: (url, id) => { out.gets.push([url, id]); return "asked"; },
+		getReview: (url, id) => { out.gets.push([url, id]); return answer; },
 		game,
 		setMoveLabels() { },
 		useLocalEval: () => out.evalOn++,
 		showLocalEval: (chance) => out.evals.push(chance),
+		useReviewScores: (chances) => out.reviewScores.push(chances),
 		go() { }, onStep() { }, at() { }, applyPeek() { },
 		positions: POSITIONS,
 		currentView: () => view,
@@ -61,10 +62,17 @@ test("a reviewable game shows the review box & doesn't start until asked", () =>
 	assert.equal(out.options.elements.button, els.replayReview);
 });
 
-test("the review asks the server for this game's review", () => {
+test("the review asks the server for this game's review", async () => {
 	const { out } = replay();
-	assert.equal(out.options.post(), "asked");
+	assert.equal(await out.options.post(), "asked");
 	assert.deepEqual(out.gets, [["/api/chess", "g1"]]);
+	assert.deepEqual(out.reviewScores, [], "asking alone leaves the monitor's graph alone");
+});
+
+test("a review going on the page hands its win chances to the monitor's graph", () => {
+	const { out } = replay();
+	out.options.onShow({ positions: [{ winChance: 50 }, { winChance: 61.4 }, { winChance: 100 }] });
+	assert.deepEqual(out.reviewScores, [[50, 61.4, 100]]);
 });
 
 test("the bar switches to the review's numbers once & shows each chance rounded", () => {
@@ -91,11 +99,11 @@ test("the line under the graph gets a ply's move & the position before it, nothi
 	assert.equal(out.options.playedAt(3), null, "past the last move");
 });
 
-test("Review in 3D reloads the replay in 2D with the review asked for", () => {
+test("Review in 3D starts the review on the page, no reload", () => {
 	const { out, click } = replay({ view: VIEWS.THREE_D });
 	click();
-	assert.deepEqual(out.assigned, ["/replay/g1?review=1"]);
-	assert.equal(out.started, 0);
+	assert.deepEqual(out.assigned, []);
+	assert.equal(out.started, 1);
 });
 
 test("Review in 2D starts the review on the page", () => {

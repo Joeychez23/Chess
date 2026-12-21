@@ -261,3 +261,18 @@ test("the slider says the position shown: the move, its label, the best move & t
 	assert.match(elements.graph.attrs["aria-valuetext"], /^Qh4\?\? Blunder, Best was e5/);
 });
 
+test("onShow gets the review as it goes on the page, never one answered after stop", async () => {
+	const shown = [];
+	const { review } = setup([{ status: 200, review: REVIEW }], { onShow: (r) => shown.push(r) });
+	review.start();
+	await flush();
+	assert.deepEqual(shown, [REVIEW]);
+	let answer;
+	const late = setup([() => new Promise((resolve) => { answer = resolve; })], { onShow: (r) => shown.push(r) });
+	late.review.start();
+	late.review.stop();
+	answer({ status: 200, review: REVIEW });
+	await flush();
+	assert.equal(shown.length, 1);
+});
+

@@ -147,7 +147,7 @@ function dressCanvas() {
  * @return {[object|false]} [the game (game.response), false when it couldn't be loaded]
  */
 async function startGame(view) {
-	watchViewWords(); // Not in loadView: a view the page picked (a review's 2D, a card game's 3D) skips it
+	watchViewWords(); // Not in loadView: a view the page picked (a card game's 3D) skips it
 	game.wTakenPieces = setTakenPieceArr("b");
 	game.bTakenPieces = setTakenPieceArr("w");
 

@@ -185,7 +185,7 @@ export function handleSound(e) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Sets the View button's words as a game starts & keeps them right when 3D falls back to 2D by itself. Every game calls it
- * (startGame), also one whose view the page picked (a ?review=1 replay's 2D, a Chess Cards game's 3D) without loadView
+ * (startGame), also one whose view the page picked (a Chess Cards game's 3D) without loadView
  */
 export function watchViewWords() {
 	setViewWords(VIEWS.TWO_D); // UNTIL showView() SAYS WHICH IS ON

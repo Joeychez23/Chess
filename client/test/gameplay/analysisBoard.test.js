@@ -190,10 +190,9 @@ test("the replay's Analyze link points at the position on the board", () => {
 	assert.match(boot, /Number\(query\.get\("ply"\) \|\| undefined\)/, "an empty ?ply= opens the last position, like none");
 });
 
-test("a review opens in 2D: ?review=1 forces it for the page, and Review in 3D reloads with it", () => {
-	const page = readSrc("js/pages/play/index.js");
-	assert.match(page, /if \(replay && new URLSearchParams\(window\.location\.search\)\.get\("review"\)\) \{ playerData\.VIEW = VIEWS\.TWO_D; \}/);
-	assert.match(body("replay/index.js", "startReview"), /if \(currentView\(\) !== VIEWS\.TWO_D\) \{ return window\.location\.assign\(`\$\{window\.location\.pathname\}\?review=1`\); \}\n\t\treview\.start\(\);/);
+test("a review keeps the player's view: ?review=1 forces no 2D, and Review in 3D starts on the page", () => {
+	assert.doesNotMatch(readSrc("js/pages/play/index.js"), /VIEW = VIEWS\.TWO_D/);
+	assert.doesNotMatch(body("replay/index.js", "startReview"), /location\.assign/, "Review in 3D starts on the page, no reload into 2D");
 });
 
 test("the free board never joins a game's socket room", () => {
