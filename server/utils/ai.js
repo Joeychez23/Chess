@@ -315,8 +315,8 @@ async function aiAcceptsDraw(fen, aiColor) {
  * @description The best move and the evaluation for a board at full strength, for hints and the evaluation bar.
  * Cached by FEN; failures aren't kept. Throws when the engine can't answer
  * @param  {[string]} fen [game board]
- * @return {[object]} analysis [{ from, to, eval, mate, winChance } from White's side, from and to are null when the
- * game can't go on]
+ * @return {[object]} analysis [{ from, to, promotion, eval, mate, winChance } from White's side, promotion like "q" or
+ * null, from and to are null when the game can't go on]
  */
 function analyzePosition(fen) {
 	let answer = analyses.get(fen);
@@ -343,21 +343,22 @@ async function askAnalysis(fen) {
 	const board = new Chess(fen);
 	if (board.isCheckmate()) {
 		const whiteLost = board.turn() == "w";
-		return { from: null, to: null, eval: whiteLost ? -100 : 100, mate: 0, winChance: whiteLost ? 0 : 100 };
+		return { from: null, to: null, promotion: null, eval: whiteLost ? -100 : 100, mate: 0, winChance: whiteLost ? 0 : 100 };
 	}
 	if (board.isStalemate()) {
-		return { from: null, to: null, eval: 0, mate: null, winChance: 50 };
+		return { from: null, to: null, promotion: null, eval: 0, mate: null, winChance: 50 };
 	}
 
 	const data = await askEngine(fen, ANALYSIS);
 	if (typeof data.winChance != "number") {
 		throw new Error("Engine sent no win chance");
 	}
-	const isLegal = board.moves({ verbose: true }).some((move) => move.from == data.from && move.to == data.to);
+	const promotion = data.promotion || null;
+	const isLegal = board.moves({ verbose: true }).some((move) => move.from == data.from && move.to == data.to && (move.promotion || null) === promotion);
 	if (!isLegal) {
-		throw new Error(`Engine sent an illegal move: ${data.from}-${data.to}`);
+		throw new Error(`Engine sent an illegal move: ${data.from}-${data.to}${promotion || ""}`);
 	}
-	return { from: data.from, to: data.to, eval: data.eval ?? null, mate: data.mate ?? null, winChance: data.winChance };
+	return { from: data.from, to: data.to, promotion, eval: data.eval ?? null, mate: data.mate ?? null, winChance: data.winChance };
 }
 
 /**

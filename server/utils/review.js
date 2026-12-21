@@ -23,15 +23,15 @@ const LABEL_THRESHOLDS = [[15, "blunder"], [10, "mistake"], [5, "inaccuracy"]];
  * @description Replays a game's moves: every position's FEN & each move's side and squares
  * @param  {[string[]]} sans [the moves in SAN]
  * @param  {[string]} startFen [the starting position, blank for the standard one]
- * @return {[object]} { fens [sans.length + 1], played [{ color, from, to }] } [throws on a move that can't be played]
+ * @return {[object]} { fens [sans.length + 1], played [{ color, from, to, promotion }] } [throws on a move that can't be played]
  */
 function gamePositions(sans, startFen) {
 	const chess = new Chess(startFen || undefined);
 	const fens = [chess.fen()];
 	const played = sans.map((san) => {
-		const { color, from, to } = chess.move(san);
+		const { color, from, to, promotion } = chess.move(san);
 		fens.push(chess.fen());
-		return { color, from, to };
+		return { color, from, to, promotion };
 	});
 	return { fens, played };
 }
@@ -59,18 +59,30 @@ function moveAccuracy(lost) {
 	return Math.min(100, Math.max(0, raw));
 }
 
+/**
+ * @description Whether a move is the engine's best. A saved review from before promotions were kept has a four letter best ("e7e8"),
+ * that one is matched on its squares (a safeguard: saved reviews keep their labels and are never labelled again)
+ * @param  {[string]} best [like "e2e4" or "e7e8q", null when there is none]
+ * @param  {[object]} move [{ from, to, promotion }]
+ * @return {[boolean]}
+ */
+function isBestMove(best, move) {
+	if (!best) { return false; }
+	return best === move.from + move.to + (best.length > 4 ? move.promotion || "" : "");
+}
+
 /* ---------------------------------------------------------------- */
 // Review
 /* ---------------------------------------------------------------- */
 /**
  * @description The saved review of a game
- * @param  {[object[]]} analyses [the engine's { from, to, eval, mate, winChance } for every position, from/to null where the game is over]
- * @param  {[object[]]} played [each move's { color, from, to }]
+ * @param  {[object[]]} analyses [the engine's { from, to, promotion, eval, mate, winChance } for every position, from/to null where the game is over]
+ * @param  {[object[]]} played [each move's { color, from, to, promotion }]
  * @return {[object]} review { version, positions, labels, white, black }
  */
 function buildReview(analyses, played) {
-	const positions = analyses.map(({ from, to, eval: score, mate, winChance }) => ({
-		eval: score, mate, winChance, best: from && to ? from + to : null,
+	const positions = analyses.map(({ from, to, promotion, eval: score, mate, winChance }) => ({
+		eval: score, mate, winChance, best: from && to ? from + to + (promotion || "") : null,
 	}));
 	const sides = { w: { scores: [], inaccuracy: 0, mistake: 0, blunder: 0 }, b: { scores: [], inaccuracy: 0, mistake: 0, blunder: 0 } };
 	const labels = played.map((move, i) => {
@@ -84,7 +96,7 @@ function buildReview(analyses, played) {
 			side[label]++;
 			return label;
 		}
-		return positions[i].best === move.from + move.to ? "best" : "";
+		return isBestMove(positions[i].best, move) ? "best" : "";
 	});
 	const summary = ({ scores, inaccuracy, mistake, blunder }) => ({
 		accuracy: scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10 : null,
@@ -93,4 +105,4 @@ function buildReview(analyses, played) {
 	return { version: REVIEW_VERSION, positions, labels, white: summary(sides.w), black: summary(sides.b) };
 }
 
-module.exports = { MAX_REVIEW_PLIES, gamePositions, moveLabel, moveAccuracy, buildReview };
+module.exports = { MAX_REVIEW_PLIES, gamePositions, moveLabel, moveAccuracy, isBestMove, buildReview };
