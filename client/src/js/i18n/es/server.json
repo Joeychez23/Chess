@@ -283,6 +283,8 @@
 		["^Too many card actions. Try again in (\\d+) seconds$", "Demasiadas acciones de cartas. Vuelve a intentarlo en {1} segundos"],
 		["^Too many hint requests. Try again in 1 second$", "Demasiadas pistas pedidas. Vuelve a intentarlo en 1 segundo"],
 		["^Too many hint requests. Try again in (\\d+) seconds$", "Demasiadas pistas pedidas. Vuelve a intentarlo en {1} segundos"],
+		["^Too many review requests. Try again in 1 second$", "Demasiadas peticiones de revisión. Vuelve a intentarlo en 1 segundo"],
+		["^Too many review requests. Try again in (\\d+) seconds$", "Demasiadas peticiones de revisión. Vuelve a intentarlo en {1} segundos"],
 		["^Too many explorer requests. Try again in 1 second$", "Demasiadas peticiones al explorador. Vuelve a intentarlo en 1 segundo"],
 		["^Too many explorer requests. Try again in (\\d+) seconds$", "Demasiadas peticiones al explorador. Vuelve a intentarlo en {1} segundos"],
 		["^Too many puzzle requests. Try again in 1 second$", "Demasiadas peticiones de problemas. Vuelve a intentarlo en 1 segundo"],

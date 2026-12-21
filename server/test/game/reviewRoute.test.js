@@ -10,6 +10,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { clearAnalyses } = require("../../utils/ai.js");
+const { ANALYSIS_LIMITS } = require("../../middleware/rateLimit.js");
 const { reviewQueue } = require("../../controllers/chess/chess.review.js");
 const testServer = require("../helpers/server.js");
 const { call, player, poke, engineWillPlay, engineWillScore, engineCalls, dataServiceWillHandle } = testServer;
@@ -181,7 +182,7 @@ describe("reviews", () => {
 		assert.equal(saves.length, 0);
 	});
 
-	test("a second game from the same player is 429", async () => {
+	test("a second game from the same player is 409, not the rate limit's 429", async () => {
 		const first = await finishedGame();
 		const second = await finishedGame();
 		const held = heldAnswer();
@@ -189,11 +190,22 @@ describe("reviews", () => {
 		assert.equal((await review(first)).status, 202);
 
 		const busy = await review(second);
-		assert.equal(busy.status, 429);
+		assert.equal(busy.status, 409);
 		assert.equal(busy.message, "One review at a time");
 
 		held.release();
 		await queueEmpty();
 		assert.equal((await review(first)).status, 200);
+	});
+});
+
+describe("review limits", () => {
+	test("asking in a loop is cut off with a 429 about reviews, never hints", async () => {
+		const gameId = await newGame();
+		for (let i = 0; i < ANALYSIS_LIMITS.analysisSession.burst; i++) { assert.equal((await review(gameId)).status, 409, `request ${i}`); } // STILL GOING
+
+		const limited = await review(gameId);
+		assert.equal(limited.http, 429);
+		assert.match(limited.message, /^Too many review requests. Try again in \d+ seconds?$/);
 	});
 });

@@ -29,7 +29,7 @@ const reviewQueue = createReviewQueue({
 const QUEUE_ANSWERS = {
 	failed: { status: 503, message: "The review couldn't be made. Try again later." },
 	full: { status: 503, message: "Reviews are busy. Try again later." },
-	busy: { status: 429, message: "One review at a time" },
+	busy: { status: 409, message: "One review at a time" }, // NOT 429: THAT IS THE RATE LIMIT'S (middleware/rateLimit.js limitReview)
 };
 
 /* ---------------------------------------------------------------- */
