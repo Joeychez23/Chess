@@ -18,10 +18,8 @@ const { saveReview } = require("../../dataClient.js");
 const chessGuards = require("./chess.guards.js");
 
 const reviewQueue = createReviewQueue({
-	analyze: (fen) => analyzePosition(fen).catch(function (err) {
-		logEngineFailure("NO REVIEW", err); // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), THE QUEUE TRIES THE POSITION ONCE MORE
-		throw err;
-	}),
+	analyze: analyzePosition,
+	onFail: (err) => logEngineFailure("NO REVIEW", err), // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), ONLY ONCE THE QUEUE'S RETRY FAILED TOO
 	save: saveReview,
 });
 

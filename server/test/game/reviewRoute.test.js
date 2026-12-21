@@ -170,8 +170,9 @@ describe("reviews", () => {
 		assert.deepEqual(saves[0].review, next.review);
 	});
 
-	test("an engine that keeps failing answers 503 and saves nothing", async () => {
+	test("an engine that keeps failing answers 503, saves nothing & raises the alarm once, for the retry", async (t) => {
 		const gameId = await finishedGame();
+		const log = t.mock.method(console, "log", () => { });
 		// NOTHING QUEUED: THE ENGINE IS DOWN
 		assert.equal((await review(gameId)).status, 202);
 		await queueEmpty();
@@ -180,6 +181,8 @@ describe("reviews", () => {
 		assert.equal(failed.status, 503);
 		assert.equal(failed.message, "The review couldn't be made. Try again later.");
 		assert.equal(saves.length, 0);
+		const alarms = log.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.startsWith("STOCKFISH FAILED, NO REVIEW"));
+		assert.equal(alarms.length, 1);
 	});
 
 	test("a second game from the same player is 409, not the rate limit's 429", async () => {

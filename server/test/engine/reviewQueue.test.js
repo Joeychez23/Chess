@@ -19,6 +19,7 @@ const ANALYSIS = { from: "e2", to: "e4", eval: 20, mate: null, winChance: 52 };
  * @return {[object]} the queue & what the fakes saw
  */
 function setup({ hold = false, fails = {}, saveAnswer } = {}) {
+	const failures = []; // WHAT onFail WAS CALLED WITH
 	const clock = { t: 0 };
 	const gates = [];
 	const counts = { inFlight: 0, maxInFlight: 0, calls: 0 };
@@ -42,6 +43,7 @@ function setup({ hold = false, fails = {}, saveAnswer } = {}) {
 			return saveAnswer ? saveAnswer(gameId) : Promise.resolve({ status: 200 });
 		},
 		now: () => clock.t,
+		onFail: (err) => failures.push(err.message),
 	});
 	const release = () => gates.splice(0).forEach((resolve) => resolve());
 	// RELEASES EVERY GATE UNTIL THE WORKER STOPS, SO NO TEST LEAVES A PENDING CALL
@@ -50,7 +52,7 @@ function setup({ hold = false, fails = {}, saveAnswer } = {}) {
 		while (gates.length) { release(); await flush(); }
 	};
 	const job = (gameId, playerId) => ({ gameId, playerId, fens: FENS, played: PLAYED });
-	return { clock, queue, counts, saved, release, finish, job };
+	return { clock, queue, counts, saved, failures, release, finish, job };
 }
 
 // LETS THE WORKER RUN EVERY STEP IT CAN WITHOUT A GATE
@@ -114,11 +116,12 @@ test("a second game from the same player is busy; the 21st waiting job is full",
 });
 
 test("a position that fails twice fails the job: nothing saved, failed for 60 s, then queued again", async () => {
-	const { queue, clock, saved, counts, job } = setup({ fails: { fen1: 2 } });
+	const { queue, clock, saved, counts, failures, job } = setup({ fails: { fen1: 2 } });
 	queue.ask(job("g1", "p1"));
 	await flush();
 	assert.equal(counts.calls, 3); // fen0, fen1, fen1 AGAIN; fen2 NEVER
 	assert.equal(saved.length, 0);
+	assert.deepEqual(failures, ["engine down"]); // ONCE, FOR THE RETRY
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
 	assert.equal(queue.size(), 0);
 	clock.t += FAIL_WAIT_MS - 1;
@@ -130,17 +133,18 @@ test("a position that fails twice fails the job: nothing saved, failed for 60 s,
 });
 
 test("a position that fails once is retried and the job still finishes", async () => {
-	const { queue, saved, counts, job } = setup({ fails: { fen1: 1 } });
+	const { queue, saved, counts, failures, job } = setup({ fails: { fen1: 1 } });
 	queue.ask(job("g1", "p1"));
 	await flush();
 	assert.equal(counts.calls, 4);
+	assert.deepEqual(failures, []); // A BLIP THE RETRY RECOVERED RAISES NO ALARM
 	assert.equal(saved.length, 1);
 	assert.equal(queue.ask(job("g1", "p1")).state, "done");
 });
 
 test("a failed save fails the job and the next job still runs", async () => {
 	const answers = { g1: () => Promise.reject(new Error("table down")), g2: () => Promise.resolve({ status: 500 }) };
-	const { queue, saved, job } = setup({ saveAnswer: (gameId) => (answers[gameId] ? answers[gameId]() : Promise.resolve()) });
+	const { queue, saved, failures, job } = setup({ saveAnswer: (gameId) => (answers[gameId] ? answers[gameId]() : Promise.resolve()) });
 	queue.ask(job("g1", "p1"));
 	queue.ask(job("g2", "p2"));
 	queue.ask(job("g3", "p3"));
@@ -149,6 +153,7 @@ test("a failed save fails the job and the next job still runs", async () => {
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
 	assert.deepEqual(queue.ask(job("g2", "p2")), { state: "failed" });
 	assert.equal(queue.ask(job("g3", "p3")).state, "done"); // AN undefined ANSWER IS SAVED
+	assert.deepEqual(failures, []); // NOT THE ENGINE'S FAULT
 });
 
 test("done is forgotten after 60 s", async () => {

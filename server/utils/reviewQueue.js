@@ -25,9 +25,10 @@ const DONE_KEEP_MS = 60000; // ms A SAVED REVIEW IS KEPT HERE
  * @param  {[function]} analyze [fen -> Promise<analysis>]
  * @param  {[function]} save [(gameId, review) -> Promise, rejects or answers a non-200 { status } when not saved]
  * @param  {[function]} now [ms clock, a fake in tests]
+ * @param  {[function]} onFail [err -> called when a position's retry fails too, so the job fails. Not on a first failure the retry recovers]
  * @return {[object]} [{ ask, size }]
  */
-function createReviewQueue({ analyze, save, now = Date.now }) {
+function createReviewQueue({ analyze, save, now = Date.now, onFail = () => { } }) {
 	const waiting = []; // { gameId, playerId, fens, played, analyses }
 	let running = null;
 	const failed = new Map(); // gameId -> until
@@ -47,7 +48,12 @@ function createReviewQueue({ analyze, save, now = Date.now }) {
 			try {
 				analysis = await analyze(job.fens[i]);
 			} catch {
-				analysis = await analyze(job.fens[i]);
+				try {
+					analysis = await analyze(job.fens[i]);
+				} catch (err) {
+					onFail(err);
+					throw err;
+				}
 			}
 			job.analyses.push(analysis);
 		}
