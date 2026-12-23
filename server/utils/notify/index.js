@@ -14,7 +14,7 @@
 /* ---------------------------------------------------------------- */
 
 const config = require("../../config");
-const { LANGUAGES, AI_PLAYER_ID } = require("../games.js");
+const { LANGUAGES, AI_PLAYER_ID, NOTIFY_EVENTS } = require("../games.js");
 const { getAuth0Email } = require("../auth0.js");
 const { emailFor, notifyLine } = require("./emailText.js");
 const { makeUnsubToken } = require("./unsubToken.js");
@@ -68,7 +68,8 @@ function createNotify(overrides = {}) {
 	 */
 	async function pushAll(event, target, details) {
 		const { toPlayerId, gameId, opponentName } = details;
-		const payload = { title: "Chess", body: deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details), lang: languageOf(target) }), url: event == "invite" ? "/friends" : `/play/${gameId}`, tag: gameId };
+		const body = deps.notifyLine(event, { opponentName, hoursLeft: hoursLeft(details), lang: languageOf(target) });
+		const payload = { title: "Chess", body, url: event == "invite" ? "/friends" : `/play/${gameId}`, tag: gameId };
 		const subs = target.push_subs || [];
 		const results = await Promise.all(subs.map((sub) => deps.sendPush(sub, payload)));
 		const gone = subs.filter((sub, i) => results[i] == "gone").map((sub) => sub.endpoint);
@@ -136,6 +137,7 @@ function createNotify(overrides = {}) {
 	 */
 	async function notify(event, details) {
 		try {
+			if (!NOTIFY_EVENTS.includes(event)) { return; } // THE ONE CHECK: PAST HERE EVERY EVENT HAS A LINE (emailText.js) & ITS TWO SWITCHES
 			const { toPlayerId, gameId } = details || {};
 			if (!toPlayerId || toPlayerId == AI_PLAYER_ID || !gameId) { return; }
 			const target = await readTarget(event, details);

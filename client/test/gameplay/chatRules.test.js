@@ -85,7 +85,7 @@ test("chat keys older than a game lasts are swept, the current game's and other 
 
 /* ---- chat/index.js's functions, cut from the file & run with stubs (the file needs the page) ---- */
 
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, cutFunction } = require("../helpers/source.js");
 const { panelKey } = require("../helpers/movelistRig.js");
 const source = (file) => readSrc(`js/${file}`);
 const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
@@ -97,7 +97,7 @@ function load(file, name, scope) {
 }
 
 test("the chat never writes HTML", () => {
-	assert.doesNotMatch(source("gameplay/chat/index.js"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+	assert.doesNotMatch(source("gameplay/chat/index.js"), HTML_WRITES);
 });
 
 test("a message from another game's room is ignored", () => {

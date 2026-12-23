@@ -2,7 +2,7 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO reportRows' SOURCE IS RUN ON ITS OWN (AS livePage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody } = require("../helpers/source.js");
 
 const source = readSrc("js/pages/reports/index.js");
 const body = functionBody(source, "reportRows");
@@ -50,5 +50,5 @@ test("a report with no note or messages still makes a row", () => {
 });
 
 test("the page never writes server text as HTML", () => {
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+	assert.doesNotMatch(source, HTML_WRITES);
 });

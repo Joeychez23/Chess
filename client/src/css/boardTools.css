@@ -281,7 +281,8 @@ body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE
 #replayReview:disabled { opacity: 0.4; cursor: default; }
 
 #replayReview:focus-visible,
-#reviewPanel:focus-visible {
+#reviewPanel:focus-visible,
+#reviewGraph:focus-visible {
 	outline: 2px solid var(--gold);
 	outline-offset: 2px;
 }

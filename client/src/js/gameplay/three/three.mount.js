@@ -41,7 +41,7 @@ import { registerLeanCamera } from "./camera/camera.lean.js";
 import { stepStatuses, clearStatuses } from "./statusFx/index.js";
 import { renderFrame, disposeBloom } from "./bloom.js"; // Draws the frame, with selective bloom on the status effects' glow
 import {
-	BOARD_SIZE, CELL_SIZE, ROOM_BACKGROUND, BOARD_IMAGE, HIGHLIGHTS, FOCUS_RING, NEAR, REDUCE, NO_MONITOR, LABEL, FOV
+	BOARD_SIZE, CELL_SIZE, ROOM_BACKGROUND, BOARD_IMAGE, HIGHLIGHTS, markY, FOCUS_RING, NEAR, REDUCE, NO_MONITOR, LABEL, FOV
 } from "./constants.js";
 
 export let view = null; // Everything one mount() made, null when unmounted
@@ -270,7 +270,7 @@ export function mount(container, {
 		marks[kind] = {
 			geometry: kind === "focus" || kind === "cardFocus" ? ringGeometry : markGeometry,
 			material: new MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false }),
-			y: 0.02 + i * 0.002, // Each kind a little higher than the last, so marks on one square never z-fight
+			y: markY(i), // Each kind a little higher than the last, so marks on one square never z-fight
 			meshes: new Map()
 		};
 	});
@@ -286,6 +286,7 @@ export function mount(container, {
 		plane,
 		surroundings,
 		marks,
+		arrow: null, // The review's best-move arrow mesh (three/arrow.js)
 		pieces: new Map(),
 		anims: new Set(),
 		side: "w", // The side the camera is on (or turning to)

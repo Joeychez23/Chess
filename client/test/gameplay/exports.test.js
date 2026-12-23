@@ -87,13 +87,13 @@ test("three/cardTable/ answers as cardTable.js did", () => {
 	assert.ok(!fs.existsSync(path.join(GAMEPLAY, "three/cardTable.js")), "cardTable.js is gone: one way in");
 });
 
-test("three/index.js answers as it did, with the mount and the facing in their own files", () => {
+test("three/index.js answers as it did, with the mount and the facing in their own files, plus the review's arrow (setArrow)", () => {
 	checkSplit("three/index.js", subFilesOf("three/index.js", "three"), [
 		"addPiece", "animateMove", "animateUndo", "center", "dealDuel", "dropCard", "dropHeld", "endDuel", "enterMonitor",
 		"faceTravel", "fileOf", "flipDuel", "focusCard", "focusMonitor", "focusTableButton",
 		"glideHome", "hasCards", "highlight", "highlightSquares", "holdStatuses", "homeYaw", "isCameraGesture", "leaveMonitor",
 		"liftCard", "monitorState", "mount", "openCardPile", "perfLoaded", "pickStatuses", "place", "playBoardStep",
-		"pressTableButton", "relayPlaques", "removePiece", "requestRender", "resetCamera", "rowOf", "setCardTable", "setFacing",
+		"pressTableButton", "relayPlaques", "removePiece", "requestRender", "resetCamera", "rowOf", "setArrow", "setCardTable", "setFacing",
 		"setHeld", "setLabels", "setMonitor", "setPickable", "setPromotion", "setSide", "setTaken", "setYaw", "shadeOnGround",
 		"showTableButtons", "slotOf", "squareUnder", "stopMotion", "storedYaw", "syncFromBoard", "syncStatuses",
 		"toCell", "toggleCardPile", "turnTo", "unmount", "view", "whenDrawn", "yawSide", "yawToward",

@@ -47,6 +47,7 @@ function el(extra = {}) {
 		append(...kids) { this.children.push(...kids); },
 		replaceChildren(...kids) { this.children = kids; },
 		setAttribute(name, value) { this[`@${name}`] = value; },
+		getAttribute(name) { return this[`@${name}`] ?? null; },
 		querySelectorAll() { return this.children.map((child) => child.button).filter(Boolean); },
 		focus() { this.focused = true; },
 		classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name) },
@@ -66,6 +67,7 @@ function radios(values, checked = values[0]) {
 
 const COLOURS = ["alternate", "random", "w", "b"];
 const NOTIFY_FIELDS = ["email_turn", "push_turn", "email_invite", "push_invite", "email_deadline", "push_deadline"];
+const notifyLabel = (field) => new RegExp(`data-field="${field}" aria-label="([^"]+)"`).exec(html)?.[1] ?? null; // THE SWITCH'S aria-label IN settings.html
 
 /**
  * @description The page's scope with stub controls & the real radio helpers (checkedValue, setRadio, chatValue)
@@ -94,7 +96,7 @@ function pageScope(over = {}) {
 		themeTiles: el(), themeNote: el(), statusField: el(), uxNote: el(),
 		aiLevelSelect: el({ value: "1300" }), aiLevelNote: el(), aiColorField: el(), aiColorNote: el(), friendColorField: el(), friendColorNote: el(),
 		chatField: el(), chatSettingNote: el(), notifySettingNote: el(),
-		notifyBoxes: NOTIFY_FIELDS.map((field) => el({ dataset: { field }, checked: field.startsWith("push_") })),
+		notifyBoxes: NOTIFY_FIELDS.map((field) => el({ dataset: { field }, checked: field.startsWith("push_"), "@aria-label": notifyLabel(field) })),
 		themeKept: true, startNote: null, SAVES: [],
 		...over
 	};

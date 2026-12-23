@@ -119,6 +119,7 @@
 	"Couldn't load the live games. Try again.": "No se pudieron cargar las partidas en vivo. Inténtalo de nuevo.",
 	"No games are being played right now.": "No se está jugando ninguna partida ahora mismo.",
 	"{white} vs {black}": "{white} vs {black}",
+	"{setting}: {reason}": "{setting}: {reason}",
 	"Sign In // Chess": "Iniciar sesión // Chess",
 	"Create Account // Chess": "Crear cuenta // Chess",
 	"Your account": "Tu cuenta",

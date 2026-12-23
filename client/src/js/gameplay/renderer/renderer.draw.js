@@ -1,7 +1,7 @@
 /*
  *  renderer.draw.js  --  chess frontend
  *	Renderer: one frame of the board that's on (drawBoard), and the syncs that set the 3D board to the 2D board's position,
- *	highlights, monitor, taken pieces and facings.
+ *	highlights, review arrow, monitor, taken pieces and facings.
  *
  */
 
@@ -42,6 +42,7 @@ export function drawBoard() {
 	if (game.viewColor !== rendererState.state.tableSide) { tableUp(); }
 	syncCards3D();
 	syncMarks3D();
+	syncArrow3D();
 	syncMonitor3D();
 	const fen = chessInst.fen();
 	if (fen !== rendererState.state.shownFen) { // Unchanged: a sync would cut a slide short
@@ -84,6 +85,16 @@ function syncMarks3D() {
 	if (key === rendererState.state.shownMarks) { return; }
 	rendererState.state.shownMarks = key;
 	Object.keys(marks).forEach((kind) => rendererState.state.board3D.highlight([...new Set(marks[kind])], kind));
+}
+
+// Puts a replay's best move (game.engineArrow, set by the review) on the 3D board's arrow when it changed. A free board keeps it as
+// the hint marks (marks3D) and a live game has none: both hide an arrow left shown
+function syncArrow3D() {
+	const squares = (game.readOnly && !game.freeBoard && game.engineArrow) || null;
+	const key = squares ? squares.join(",") : "";
+	if (key === rendererState.state.shownArrow) { return; }
+	rendererState.state.shownArrow = key;
+	rendererState.state.board3D.setArrow(squares);
 }
 
 /**

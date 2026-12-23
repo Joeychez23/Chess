@@ -15,6 +15,7 @@ const { scanItems, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
 const dbChat = require("./db.chat.js");
 const dbFriends = require("./db.friends.js");
+const dbReview = require("./db.review.js");
 const { isTheirGame } = require("./db.prune.js");
 
 const SIDES = { w: { name: "white_name", other: "black_player_id" }, b: { name: "black_name", other: "white_player_id" } }; // A color's name field & the other player's id field
@@ -103,6 +104,7 @@ async function eraseFromGame(game, userId) {
 	const color = game.white_player_id?.S == userId ? "w" : "b";
 	const otherId = game[SIDES[color].other]?.S;
 	if (!otherId || NOBODY_ELSE.has(otherId)) { // Nobody else sees it (an unjoined challenge link, or an item with no other side, has nobody else)
+		await dbReview.deleteReview(game.game_id.S); // Its review item (#587) first: a stop before the game's delete leaves no orphan, the next run deletes the game
 		await dbClient.connection.deleteItem({ TableName: dbClient.CHESS_TABLE, Key: { game_id: game.game_id } });
 		return;
 	}

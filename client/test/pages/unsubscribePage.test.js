@@ -2,7 +2,7 @@
 // THE MODULE'S SOURCE IS RUN WITHOUT ITS CSS IMPORTS, ON A STUB document, window & fetch
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES } = require("../helpers/source.js");
 
 const source = readSrc("js/pages/unsubscribe/index.js");
 const html = readSrc("js/pages/unsubscribe/unsubscribe.html");
@@ -61,7 +61,7 @@ test("it shows no token and no name on the page", async () => {
 	await page.button.listeners.click({ preventDefault() {} });
 	assert.ok(page.written.every((text) => !String(text).includes(TOKEN) && !String(text).includes("cGxheWVyMQ")));
 	assert.doesNotMatch(html, /<%=(?! process\.env\.CHESS_ASSETS_URL %>| siteBar\(\{ signedIn, current \}\) %>| siteMenuFoot\(\{ signedIn \}\) %>)/); // NO TEMPLATE SLOT BUT THE ASSETS URL & THE BUILD-TIME SITE BAR AND MENU FOOT
-	assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(source));
+	assert.doesNotMatch(source, HTML_WRITES);
 });
 
 test("it calls no signed-in route and no signed-in menu", () => {

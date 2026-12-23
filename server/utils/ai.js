@@ -234,13 +234,27 @@ async function askEngine(fen, settings) {
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(settings.time + ENGINE_WAIT),
 	});
-	const data = await res.json();
+	let data = null;
+	try { data = await res.json(); } catch { } // A gateway's own answer (429, 502) is an HTML page, not the engine's JSON
 
 	// Errors come back as { type: "info", text }
-	if (data.type != "bestmove") {
-		throw new Error(data.text || `Engine answered ${res.status}`);
-	}
+	if (data?.type != "bestmove") { throw engineError(res, data); }
 	return data;
+}
+
+/**
+ * @description The error for an engine answer that isn't a bestmove. engineStatus, not status: Express would answer the
+ * browser with status (middleware/serverError.js)
+ * @param  {[object]} res [the engine API's fetch Response]
+ * @param  {[object]} data [its JSON, null when it wasn't JSON]
+ * @return {[object]} err [Error with engineStatus (429: the engine's rate limit, the review queue waits it out, reviewQueue.js) & retryAfterMs when Retry-After was sent]
+ */
+function engineError(res, data) {
+	const err = new Error(data?.text || `Engine answered ${res.status}`);
+	err.engineStatus = res.status;
+	const retryAfter = Number(res.headers.get("Retry-After")); // Number(null) is 0, so has() decides whether it was sent
+	if (res.headers.has("Retry-After") && Number.isFinite(retryAfter)) { err.retryAfterMs = retryAfter * 1000; }
+	return err;
 }
 
 /**
@@ -315,8 +329,8 @@ async function aiAcceptsDraw(fen, aiColor) {
  * @description The best move and the evaluation for a board at full strength, for hints and the evaluation bar.
  * Cached by FEN; failures aren't kept. Throws when the engine can't answer
  * @param  {[string]} fen [game board]
- * @return {[object]} analysis [{ from, to, eval, mate, winChance } from White's side, from and to are null when the
- * game can't go on]
+ * @return {[object]} analysis [{ from, to, promotion, eval, mate, winChance } from White's side, promotion like "q" or
+ * null, from and to are null when the game can't go on]
  */
 function analyzePosition(fen) {
 	let answer = analyses.get(fen);
@@ -343,21 +357,22 @@ async function askAnalysis(fen) {
 	const board = new Chess(fen);
 	if (board.isCheckmate()) {
 		const whiteLost = board.turn() == "w";
-		return { from: null, to: null, eval: whiteLost ? -100 : 100, mate: 0, winChance: whiteLost ? 0 : 100 };
+		return { from: null, to: null, promotion: null, eval: whiteLost ? -100 : 100, mate: 0, winChance: whiteLost ? 0 : 100 };
 	}
 	if (board.isStalemate()) {
-		return { from: null, to: null, eval: 0, mate: null, winChance: 50 };
+		return { from: null, to: null, promotion: null, eval: 0, mate: null, winChance: 50 };
 	}
 
 	const data = await askEngine(fen, ANALYSIS);
 	if (typeof data.winChance != "number") {
 		throw new Error("Engine sent no win chance");
 	}
-	const isLegal = board.moves({ verbose: true }).some((move) => move.from == data.from && move.to == data.to);
+	const promotion = data.promotion || null;
+	const isLegal = board.moves({ verbose: true }).some((move) => move.from == data.from && move.to == data.to && (move.promotion || null) === promotion);
 	if (!isLegal) {
-		throw new Error(`Engine sent an illegal move: ${data.from}-${data.to}`);
+		throw new Error(`Engine sent an illegal move: ${data.from}-${data.to}${promotion || ""}`);
 	}
-	return { from: data.from, to: data.to, eval: data.eval ?? null, mate: data.mate ?? null, winChance: data.winChance };
+	return { from: data.from, to: data.to, promotion, eval: data.eval ?? null, mate: data.mate ?? null, winChance: data.winChance };
 }
 
 /**
@@ -365,6 +380,15 @@ async function askAnalysis(fen) {
  */
 function clearAnalyses() {
 	analyses.clear();
+}
+
+/**
+ * @description Whether a board's analysis is cached (or already asked for), so analyzePosition won't call the engine for it
+ * @param  {[string]} fen [game board]
+ * @return {[boolean]}
+ */
+function hasAnalysis(fen) {
+	return analyses.has(fen);
 }
 
 /**
@@ -400,6 +424,7 @@ module.exports = {
 	aiAcceptsDraw,
 	analyzePosition,
 	clearAnalyses,
+	hasAnalysis,
 	checkEngine,
 	noticeFor,
 	sees,

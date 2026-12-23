@@ -15,6 +15,8 @@ const { clearPremove } = require("../premove/index.js"); // THROWS THE QUEUED PR
 const { giveAiTurn, cancelAiTurn } = require("../ai/turn.js"); // THE AI'S TURN, STOPPED WHILE THE TAKEBACK IS ASKED FOR
 const { syncClocks, stopClocks } = require("../clock/index.js"); // THE CHESS CLOCKS OF A GAME WITH A TIME CONTROL
 const { t, tn, tm } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE, tm: A SERVER MESSAGE
+const { moveCount } = require("../movelist/index.js"); // THE GAME'S MOVES SO FAR, FOR THE REVIEW LINK
+const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES THE REVIEW TAKES
 const { createOffer } = require("./createOffer.js"); // A DRAW OFFER'S OR A TAKEBACK REQUEST'S STATE, ITEM, PROMPT & DECLINE
 import { optRestartBtn, optResumeBtn, optTakebackBtn, optDrawBtn, optReplayBtn, optReviewBtn, resultAnnouncement, resultDisplay, resultReason } from "./shared.js"; // THE MENU'S ELEMENTS
 import { moveInFlight, syncDeadline, openMenu } from "./index.js";
@@ -234,12 +236,29 @@ export function handleDeclineDraw(e) {
 }
 
 /**
- * @description Locks the board & opens the menu with the server's result (not while the player is at the 3D room's monitor, it shows the result). AI games offer Restart, friend games offer Rematch
+ * @description Whether the game-over menu offers Replay: the replay page is for signed in players & doesn't know the cards
+ * @return {[boolean]}
+ */
+function replayOffered() {
+	return game.SIGNED_IN && !game.readOnly && !game.cardGame;
+}
+
+/**
+ * @description The game-over menu's Review item: shown with Replay, for a game the review takes (not aborted, 1 to 400 moves). The moves
+ * are the move list's, so a move that lands after the game ended is counted on the next call
+ */
+function showReviewItem() {
+	optReviewBtn.parentElement.hidden = !replayOffered() || !reviewable({ reason: game.result?.reason, plies: moveCount() });
+}
+
+/**
+ * @description Locks the board & opens the menu with the server's result (not while the player is at the 3D room's monitor, it shows the result). AI games offer Restart, friend games offer Rematch.
+ * A repeat call only re-checks the Review item
  * @param  {[object]} result [{ winner: "w" | "b" | "draw", reason }]
  * @param  {[boolean]} onLoad [true: the game was already over when it loaded, the bot doesn't speak about it again]
  */
 export function showGameOver(result, onLoad) {
-	if (game.gameOver) { return; } // ALREADY SHOWN
+	if (game.gameOver) { showReviewItem(); return; } // ALREADY SHOWN. A FRIEND'S LAST MOVE THAT LANDS AFTER THE SOCKET'S GAME OVER COUNTS FOR THE REVIEW LINK
 	game.gameOver = true;
 	clearPremove(); // NEVER PLAYED INTO A FINISHED GAME
 	game.result = result; // THE 3D ROOM'S MONITOR SHOWS IT (gameplay/renderer)
@@ -265,9 +284,9 @@ export function showGameOver(result, onLoad) {
 	showResult(result);
 	optRestartBtn.textContent = game.ai ? t("Restart") : t("Rematch");
 	optReplayBtn.href = `/replay/${encodeURIComponent(game.GAME_ID)}`; // STEP THROUGH THE GAME THAT JUST ENDED (#78)
-	optReplayBtn.parentElement.hidden = !game.SIGNED_IN || game.readOnly || Boolean(game.cardGame); // THE REPLAY PAGE IS FOR SIGNED IN PLAYERS & DOESN'T KNOW THE CARDS
+	optReplayBtn.parentElement.hidden = !replayOffered();
 	optReviewBtn.href = `${optReplayBtn.href}?review=1`; // THE REPLAY, WITH ITS REVIEW STARTED (#91)
-	optReviewBtn.parentElement.hidden = optReplayBtn.parentElement.hidden || result?.reason == "abort"; // AN ABORTED GAME HAS NOTHING TO REVIEW
+	showReviewItem();
 	if (!zoomed) {
 		handleRemoteMenuEnter(optRestartBtn); // REMOTE-ONLY MODE: SELECT RESTART / REMATCH
 		if (!game.REMOTE_ONLY_CONDITIONAL) { optRestartBtn.focus(); } // KEYBOARD: THE NEXT THING TO PRESS

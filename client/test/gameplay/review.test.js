@@ -229,3 +229,50 @@ test("stop before the review is shown puts the idle line back; after, it doesn't
 	late.review.stop();
 	assert.equal(late.idles(), 0);
 });
+
+test("the graph is a slider: Left, Right, Home, End & the Page keys jump to a position; other keys & shortcuts pass", async () => {
+	const { review, elements, seen } = setup([{ status: 200, review: REVIEW }], { ply: 1 });
+	review.start();
+	await flush();
+	assert.equal(elements.graph.attrs["aria-valuemax"], "2");
+	const press = (key, mods = {}) => {
+		const event = { key, ...mods, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+		elements.graph.listeners.keydown(event);
+		return event;
+	};
+	for (const [key, ply] of [["ArrowLeft", 0], ["ArrowRight", 2], ["ArrowDown", 0], ["ArrowUp", 2], ["Home", 0], ["End", 2], ["PageDown", 0], ["PageUp", 2]]) {
+		const event = press(key);
+		assert.equal(seen.plies.at(-1), ply, key);
+		assert.ok(event.prevented && event.stopped, `${key} is the graph's`);
+	}
+	const before = seen.plies.length;
+	for (const event of [press("Tab"), press("ArrowLeft", { altKey: true }), press("ArrowRight", { metaKey: true })]) { assert.equal(event.prevented, false); }
+	assert.equal(seen.plies.length, before);
+});
+
+test("the slider says the position shown: the move, its label, the best move & the score", async () => {
+	const { review, elements, seen } = setup([{ status: 200, review: REVIEW }]);
+	review.start();
+	await flush();
+	assert.equal(elements.graph.attrs["aria-valuenow"], "0");
+	assert.equal(elements.graph.attrs["aria-valuetext"], "Start, +20.00");
+	seen.step(2);
+	assert.equal(elements.graph.attrs["aria-valuenow"], "2");
+	assert.match(elements.graph.attrs["aria-valuetext"], /^Qh4\?\? Blunder, Best was e5/);
+});
+
+test("onShow gets the review as it goes on the page, never one answered after stop", async () => {
+	const shown = [];
+	const { review } = setup([{ status: 200, review: REVIEW }], { onShow: (r) => shown.push(r) });
+	review.start();
+	await flush();
+	assert.deepEqual(shown, [REVIEW]);
+	let answer;
+	const late = setup([() => new Promise((resolve) => { answer = resolve; })], { onShow: (r) => shown.push(r) });
+	late.review.start();
+	late.review.stop();
+	answer({ status: 200, review: REVIEW });
+	await flush();
+	assert.equal(shown.length, 1);
+});
+

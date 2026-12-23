@@ -29,7 +29,7 @@ test("accuracy: 100 for nothing lost, falling to 0", () => {
 test("gamePositions gives one FEN per position and each move's side and squares", () => {
 	const { fens, played } = gamePositions(["e4", "e5"], "");
 	assert.equal(fens.length, 3);
-	assert.deepEqual(played, [{ color: "w", from: "e2", to: "e4" }, { color: "b", from: "e7", to: "e5" }]);
+	assert.deepEqual(played, [{ color: "w", from: "e2", to: "e4", promotion: undefined }, { color: "b", from: "e7", to: "e5", promotion: undefined }]);
 	assert.throws(() => gamePositions(["e5"], ""));
 });
 
@@ -75,4 +75,19 @@ test("a finished last position has no best move", () => {
 	], [{ color: "b", from: "d8", to: "h4" }]);
 	assert.equal(review.positions[1].best, null);
 	assert.deepEqual(review.labels, ["best"]);
+});
+
+test("gamePositions keeps the piece a pawn promoted to", () => {
+	const { played } = gamePositions(["e8=N"], "8/4P3/8/8/8/8/k7/6K1 w - - 0 1");
+	assert.deepEqual(played, [{ color: "w", from: "e7", to: "e8", promotion: "n" }]);
+});
+
+test("an underpromotion on the engine's squares isn't best, its promotion is", () => {
+	const analyses = [
+		{ from: "e7", to: "e8", promotion: "q", eval: 9, mate: null, winChance: 99 },
+		{ from: null, to: null, promotion: null, eval: 9, mate: null, winChance: 99 },
+	];
+	assert.equal(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "q" }]).positions[0].best, "e7e8q");
+	assert.deepEqual(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "q" }]).labels, ["best"]);
+	assert.deepEqual(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "n" }]).labels, [""]);
 });

@@ -20,7 +20,7 @@ let lagging = false; // staleReads()
 let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 let scanPage = Infinity; // scanPageSize(): ITEMS PER Scan PAGE (DYNAMODB CUTS A PAGE AT 1 MB)
-const failingWrites = new Set(); // failTransactionWrite()
+const failingWrites = new Map(); // KEY -> TRANSACTIONS LEFT TO CANCEL, failTransactionWrite()
 const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
 const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id", puzzle_db: "pk" }; // HASH KEYS, MATCH terraform/modules/dynamodb
 const RANGES = { puzzle_db: "sk" }; // RANGE KEYS (S), MATCH terraform/modules/dynamodb. SUCH A TABLE'S ITEMS ARE STORED (& peek'd) AS "<hash>/<range>"
@@ -96,11 +96,12 @@ function failBatchReads(on) {
 }
 
 /**
- * @description Makes every transaction that writes this item cancel, like DynamoDB when another request holds it, until reset()
+ * @description Makes every transaction that writes this item cancel, like DynamoDB when another request holds it, until reset() or times are used up
  * @param  {[string]} key [game_id or user_id]
+ * @param  {[number]} times [how many transactions cancel, every one when left out]
  */
-function failTransactionWrite(key) {
-	failingWrites.add(key);
+function failTransactionWrite(key, times = Infinity) {
+	failingWrites.set(key, times);
 }
 
 /**
@@ -256,11 +257,25 @@ function project(item, { ProjectionExpression, ExpressionAttributeNames = {} }) 
 }
 
 /**
+ * @description One page of a query's or a scan's items, in the order given: from ExclusiveStartKey on, at most Limit of them, each cut to the ProjectionExpression.
+ * LastEvaluatedKey (the last item's table keys, & on an index its index keys) while items are left
+ */
+function pageOf(TableName, items, { ProjectionExpression, ExpressionAttributeNames, Limit = Infinity, ExclusiveStartKey }, index = {}) {
+	const start = ExclusiveStartKey ? items.findIndex((item) => keyOf(TableName, item) == keyOf(TableName, ExclusiveStartKey)) + 1 : 0;
+	const page = items.slice(start, start + Limit);
+	const Items = page.map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
+	if (!page.length || start + page.length >= items.length) { return { Items, Count: Items.length }; }
+	const keyNames = [...new Set([KEYS[TableName], RANGES[TableName], index.hash, index.range].filter(Boolean))];
+	return { Items, Count: Items.length, LastEvaluatedKey: Object.fromEntries(keyNames.map((name) => [name, structuredClone(page.at(-1)[name])])) };
+}
+
+/**
  * @description A query on an index, or with no IndexName on a table with a range key, with a key condition of "hash = :value",
  * optionally "AND begins_with(range, :prefix)", "AND range <= :value" or "AND range >= :value" (either key may be a #name). Items without both keys aren't in the index (sparse),
- * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false
+ * results come sorted by the range key (as a number for a number index), highest first with ScanIndexForward: false, a page at a time (pageOf)
  */
-async function query({ TableName, IndexName, KeyConditionExpression, ProjectionExpression, ExpressionAttributeNames, ExpressionAttributeValues, Limit, ScanIndexForward = true }) {
+async function query(params) {
+	const { TableName, IndexName, KeyConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues, ScanIndexForward = true } = params;
 	const index = IndexName ? INDEXES[IndexName] : RANGES[TableName] && { table: TableName, hash: KEYS[TableName], range: RANGES[TableName] };
 	const condition = KeyConditionExpression.match(/^(#?\w+) = (:\w+)(?: AND (?:begins_with\((#?\w+), (:\w+)\)|(#?\w+) (<=|>=) (:\w+)))?$/);
 	const [hash, prefixRange, comparedRange] = [condition?.[1], condition?.[3], condition?.[5]].map((name) => name && attributeName(name, ExpressionAttributeNames));
@@ -269,10 +284,8 @@ async function query({ TableName, IndexName, KeyConditionExpression, ProjectionE
 	const matches = [...table(TableName).values()]
 		.filter((item) => item[index.hash]?.S == ExpressionAttributeValues[condition[2]].S && item[index.range] && (!prefixRange || item[index.range].S?.startsWith(ExpressionAttributeValues[condition[4]].S)))
 		.filter((item) => !comparedRange || compare(item[index.range], condition[6], ExpressionAttributeValues[condition[7]]))
-		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1))
-		.slice(0, Limit);
-	const Items = matches.map((item) => project(item, { ProjectionExpression, ExpressionAttributeNames }));
-	return { Items, Count: Items.length };
+		.sort((a, b) => (rangeOf(a) < rangeOf(b) ? -1 : 1) * (ScanIndexForward ? 1 : -1));
+	return pageOf(TableName, matches, params, index);
 }
 
 /**
@@ -284,18 +297,10 @@ function scanPageSize(size) {
 }
 
 /**
- * @description A table's items from ExclusiveStartKey on, at most Limit & scanPageSize() of them, each cut to the ProjectionExpression.
- * LastEvaluatedKey (the last item's key) while items are left. One page by default
+ * @description A table's items, a page at a time (pageOf): at most Limit & scanPageSize() of them a page. One page by default
  */
-async function scan({ TableName, ProjectionExpression, ExpressionAttributeNames, Limit = Infinity, ExclusiveStartKey }) {
-	const keys = [...table(TableName).keys()];
-	const start = ExclusiveStartKey ? keys.indexOf(keyOf(TableName, ExclusiveStartKey)) + 1 : 0;
-	const page = keys.slice(start, start + Math.min(Limit, scanPage));
-	const Items = page.map((key) => project(table(TableName).get(key), { ProjectionExpression, ExpressionAttributeNames }));
-	if (!page.length || start + page.length >= keys.length) { return { Items, Count: Items.length }; }
-	const last = table(TableName).get(page.at(-1));
-	const keyNames = [KEYS[TableName], RANGES[TableName]].filter(Boolean);
-	return { Items, Count: Items.length, LastEvaluatedKey: Object.fromEntries(keyNames.map((name) => [name, structuredClone(last[name])])) };
+async function scan(params) {
+	return pageOf(params.TableName, [...table(params.TableName).values()], { ...params, Limit: Math.min(params.Limit ?? Infinity, scanPage) });
 }
 
 /**
@@ -324,6 +329,10 @@ async function transactWriteItems({ TransactItems }) {
 		}
 	});
 	if (reasons.some((reason) => reason.Code != "None")) {
+		for (const { key } of writes.filter(({ key }) => failingWrites.has(key))) { // ONE OF ITS times USED UP
+			const left = failingWrites.get(key) - 1;
+			if (left > 0) { failingWrites.set(key, left); } else { failingWrites.delete(key); }
+		}
 		const err = new Error(`Transaction cancelled, please refer cancellation reasons for specific reasons [${reasons.map((reason) => reason.Code).join(", ")}]`);
 		err.name = "TransactionCanceledException";
 		err.CancellationReasons = reasons;

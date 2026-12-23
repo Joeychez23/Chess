@@ -25,6 +25,7 @@ const { startSession, playerIdOf } = require("../utils/sitePage.js"); // The ses
 const { fillSiteBar } = require("../utils/siteBarSession.js"); // The bar's Profile link, once the session is known
 const { newAiGame, getUserGameData, getFriends, startGauntlet, saveLanguage, saveTheme } = require("../../gameplay/validate/index.js");
 const { t, tm, startLanguage, syncLanguage } = require("../../i18n/index.js"); // The page in the player's language
+const { reviewable } = require("../../gameplay/review/reviewable.js"); // WHICH FINISHED GAMES GET A REVIEW LINK
 const { resultWord, reasonTail } = require("../utils/gameText.js"); // A finished game's result & reason, as the profile words them
 const { ratingText } = require("../utils/ratingText.js"); // 1520, or 1520? while provisional
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -284,7 +285,7 @@ function listFinishedGames(gameData, levels) {
 		const settings = colorText(game.player_color, game.start_params);
 		gameLink.querySelector(".gameInfo").innerText = `${opponent} // ${settings}${reason}`; // innerText: a name is never HTML
 		listElement.append(gameLink);
-		if (game.mode !== "cards" && game.reason != "abort") { // THE GAME'S REVIEW, ON ITS REPLAY (#91)
+		if (reviewable({ mode: game.mode, reason: game.reason, plies: game.move_count ?? 1 })) { // THE GAME'S REVIEW, ON ITS REPLAY (#91). shortcut: NO move_count (A DATA SERVICE FROM BEFORE IT) SHOWS THE LINK, AS BEFORE; DROP THE ?? 1 ONCE BOTH ARE DEPLOYED
 			const reviewLink = document.createElement("a");
 			reviewLink.className = "reviewLink";
 			reviewLink.href = `${gameLink.href}?review=1`;

@@ -14,6 +14,7 @@ const { usernameKey, searchFields } = require("../utils/username.js");
 const { AI_PLAYER_ID, hasUserRow } = require("../utils/games.js");
 const { pages, inGroups } = require("../utils/dynamo.js");
 const dbClient = require("./db.client.js");
+const { expireReview } = require("./db.review.js");
 
 const GAME_LISTS = ["requested_games", "open_games", "closed_games"]; // A user_db row's game lists (JSON strings)
 const CLOSED_GAMES_KEPT = 500; // Newest ids closed_games keeps, so the row stays far under DynamoDB's 400 KB item limit (Home reads 20, a profile 100)
@@ -191,7 +192,7 @@ async function startWithClaims(start, claims, gameId, conflictMessage) {
 	} catch (err) {
 		if (err.name !== "TransactionCanceledException") { throw err; }
 		// A failed condition, or another transaction on the item right now: both are a lost race
-		const lost = (err.CancellationReasons || []).map((reason) => ["ConditionalCheckFailed", "TransactionConflict"].includes(reason.Code));
+		const lost = dbClient.cancelCodes(err).map((code) => ["ConditionalCheckFailed", "TransactionConflict"].includes(code));
 		if (lost[0]) { return conflict; } // Checked first: a rematch the other press saved also moved the claims
 		const busy = claims.filter((claim, i) => lost[i + 1]).map((claim) => claim.playerId);
 		if (!busy.length) { throw err; }
@@ -276,14 +277,17 @@ function trimClosedGames(gameLists) {
 async function expireDroppedAiGames(gameIds) {
 	for (const gameId of gameIds) {
 		try {
-			await dbClient.conditional("updateItem", {
+			const expireAt = { N: dbClient.expireTime() };
+			const expired = await dbClient.conditional("updateItem", {
 				TableName: dbClient.CHESS_TABLE,
 				Key: { game_id: { S: gameId } },
 				UpdateExpression: "SET expireAt = :expireAt",
 				// Never makes an item TTL already deleted, and leaves friend games alone
 				ConditionExpression: "attribute_exists(game_id) AND (white_player_id = :ai OR black_player_id = :ai)",
-				ExpressionAttributeValues: { ":expireAt": { N: dbClient.expireTime() }, ":ai": { S: AI_PLAYER_ID } }
+				ExpressionAttributeValues: { ":expireAt": expireAt, ":ai": { S: AI_PLAYER_ID } }
 			});
+			if (!expired) { continue; }
+			await expireReview(gameId, expireAt); // Its review item (#587), so TTL takes both together
 		} catch (err) {
 			console.log(`Dropped AI game not expired: ${gameId}: ${err.message}`); // It's only kept, as before the cap
 		}
@@ -402,14 +406,14 @@ async function claimUsername(userId, username) {
 			return { status: 200, username, message: `user id: ${userId} username saved` };
 		} catch (err) {
 			if (err.name != "TransactionCanceledException") { throw err; }
-			const reasons = (err.CancellationReasons || []).map((reason) => reason.Code);
+			const reasons = dbClient.cancelCodes(err);
 			// The claim failed but the row hasn't changed, so someone else holds the name
 			if (!sameName && reasons[0] == "ConditionalCheckFailed" && reasons[1] != "ConditionalCheckFailed") {
 				return { status: 409, message: "That username is taken" };
 			}
 		} // Otherwise the row changed since the read: read it again
 	}
-	return { status: 500, message: `Username save failed after ${dbClient.LIST_SAVE_TRIES} tries: ${userId}` };
+	return { status: 500, message: `Username save failed after ${dbClient.LIST_SAVE_TRIES} tries` }; // NO PLAYER ID: THE CHESS SERVER PASSES THIS ON TO THE BROWSER
 }
 
 /**

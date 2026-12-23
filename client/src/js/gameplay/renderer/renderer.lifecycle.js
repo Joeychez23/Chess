@@ -180,6 +180,7 @@ async function show3D() {
 	rendererState.state.shownFacings = null;
 	syncFacing3D(rendererState.state.shownFen);
 	rendererState.state.shownMarks = null;
+	rendererState.state.shownArrow = "";
 	rendererState.state.shownTaken = null;
 	rendererState.state.shownPromotion = null; // A new board's cards are on the deck
 	rendererState.state.shownCardFocus = null;

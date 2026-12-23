@@ -52,6 +52,7 @@ module.exports = {
 	declineGame: gameInvites.declineGame,
 	matchGame: gameMatch.matchGame,
 	saveReviewGame: gameReview.saveReviewGame,
+	loadReviewGame: gameReview.loadReviewGame,
 	rematchGame: gameOffers.rematchGame,
 	cancelRematchGame: gameOffers.cancelRematchGame,
 	currentGame: gameShared.currentGame,

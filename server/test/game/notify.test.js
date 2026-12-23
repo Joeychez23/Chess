@@ -269,6 +269,27 @@ describe("turns", () => {
 		assert.deepEqual(world.emails.map((email) => new URL(email.html).searchParams.get("t")), ["token-alice"]);
 	});
 
+	test("a turn email that went while an earlier one's read was waiting stops the earlier one sending", async () => {
+		const { promise: gate, resolve: release } = Promise.withResolvers();
+		let reads = 0;
+		({ notify } = createNotify({ ...fakes(), retrieveNotifyTarget: async () => {
+			reads++;
+			if (reads == 2) { await gate; } // THE FIRST TIMER'S READ HANGS
+			return { status: 200, notify: { settings: { ...allOn }, push_subs: [], turn: true } };
+		} }));
+		await notify("turn", turn);
+		mock.timers.tick(TURN_EMAIL_DELAY);
+		await settle();
+		assert.equal(reads, 2); // FIRST EMAIL IS WAITING ON ITS READ
+		await notify("turn", turn);
+		mock.timers.tick(TURN_EMAIL_DELAY);
+		await settle();
+		assert.equal(world.emails.length, 1); // THE SECOND MOVE'S EMAIL WENT
+		release();
+		await settle();
+		assert.equal(world.emails.length, 1);
+	});
+
 	test("at most one turn email per game and player in 6 hours, and one again after that", async () => {
 		await notify("turn", turn);
 		mock.timers.tick(TURN_EMAIL_DELAY);
@@ -342,6 +363,15 @@ describe("devices & failures", () => {
 			process.off("unhandledRejection", count);
 		}
 		assert.equal(unhandled, 0);
+	});
+
+	test("an unknown event reads nothing, pushes nothing and emails nothing, and never rejects", async () => {
+		mock.method(console, "log", () => {});
+		for (const event of ["move", "", undefined, null, "Turn", "toString"]) { await notify(event, { ...turn, moveDeadline: Math.floor(Date.now() / 1000) + 3600 }); }
+		mock.timers.tick(TURN_EMAIL_DELAY);
+		await settle();
+		assert.equal(world.targetCalls.length + world.pushes.length + world.emails.length, 0);
+		assert.equal(console.log.mock.callCount(), 0); // NOTHING TO SEND IS NOT A FAILURE
 	});
 
 	test("a player with no row gets nothing", async () => {

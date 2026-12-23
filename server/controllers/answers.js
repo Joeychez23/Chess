@@ -1,7 +1,7 @@
 /*
  *  answers.js  --  chess server
  *	Answers
- *	Who the signed in requester is (userPlayerId) & answering with the real HTTP status (reply, httpStatus, relay, refusal), for every controller
+ *	Who the signed in requester is (userPlayerId) & answering with the real HTTP status (reply, httpStatus, relay, refusal, answerSaved), for every controller
  *	& the socket hub. A data service message wrapped as status: 500 (a lost save) gets its real status back, in the body & the HTTP status
  *
  */
@@ -62,4 +62,16 @@ function httpStatus(response) {
 	return 500;
 }
 
-module.exports = { userPlayerId, reply, refusal, relay, httpStatus };
+/**
+ * @description Answers a save: our own line on a 200, since the data service's can name the player id. A refusal keeps its line & gets its real status
+ * @param  {[object]} res [express response]
+ * @param  {[object]} response [the data service's { status, message }]
+ * @param  {[string]} saved [the 200's message]
+ * @param  {[object]} echoed [what else the body carries, e.g. { settings }, left out = nothing]
+ */
+function answerSaved(res, response, saved, echoed) {
+	const status = httpStatus(response);
+	return res.status(status).json({ status, ...echoed, message: response.status == 200 ? saved : response.message });
+}
+
+module.exports = { userPlayerId, reply, refusal, relay, httpStatus, answerSaved };

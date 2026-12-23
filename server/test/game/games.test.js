@@ -183,6 +183,7 @@ describe("a signed-in player's AI games", () => {
 		assert.equal(finished.player_color, "w");
 		assert.equal(finished.winner, "b");
 		assert.equal(finished.reason, "forfeit");
+		assert.equal(finished.move_count, 0); // FORFEITED BEFORE A MOVE: HOME SHOWS NO REVIEW LINK
 		assert.equal(peek("chess_db", first.game_id).expireAt, undefined); // KEPT, SO THE ROW KEEPS OPENING
 
 		const opened = await call("GET", `/api/chess/game/${first.game_id}`, { as: alice });

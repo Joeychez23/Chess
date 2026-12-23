@@ -9,8 +9,8 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
-const { leaveAllGames, readSettings, isStatusDisplay } = require("./chess/index.js");
-const { userPlayerId, httpStatus } = require("./answers.js");
+const { leaveAllGames, readSettings, isStatusDisplay, reviewQueue } = require("./chess/index.js"); // reviewQueue: A DELETED PLAYER'S QUEUED REVIEW IS DROPPED
+const { userPlayerId, httpStatus, answerSaved } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");
 const { NOTIFY_FIELDS, LANGUAGES, isThemeName } = require("../utils/games.js");
@@ -37,13 +37,12 @@ async function getUser(req, res) {
 /**
  * @description The settings page's Default start settings, Home's dropdowns start on them (GET /api/chess/user/:userId returns them)
  * @param  {[object]} req.body [{ ai_level, ai_color, friend_color }, anything that isn't a level or a color gets the default]
- * @return {[object]} response [{ status, settings (as saved), message }]
+ * @return {[object]} response [{ status, settings (as saved), message: "Settings saved" }]
  */
 async function saveSettings(req, res) {
 	const { status_display, chat, language, theme, ...settings } = readSettings(req.body); // NOT status_display, chat, language, theme OR THE NOTIFY SWITCHES: EACH HAS ITS OWN ROUTE, SENDING THEM HERE WOULD OVERWRITE THE SAVED ONES
 	for (const field of NOTIFY_FIELDS) { delete settings[field]; }
-	const response = await updateUserSettings(settings); // THE REQUESTER'S ROW
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message: response.message });
+	return answerSaved(res, await updateUserSettings(settings), "Settings saved", { settings }); // THE REQUESTER'S ROW
 }
 
 /**
@@ -59,16 +58,16 @@ function checkStatusDisplay(req, res, next) {
 /**
  * @description The Status display setting (the settings page's User Experience box, a card game's menu): how a card game draws statuses
  * @param  {[object]} req.body [{ status_display: "effects" | "badges" }, checked by checkStatusDisplay]
- * @return {[object]} response [{ status, settings: { status_display } (as saved), message }]
+ * @return {[object]} response [{ status, settings: { status_display } (as saved), message: "Settings saved" }]
  */
-const saveStatusDisplay = saveOneSetting({ field: "status_display", echo: "settings" }); // CHECKED BY checkStatusDisplay
+const saveStatusDisplay = saveOneSetting({ field: "status_display", saved: "Settings saved", echo: "settings" }); // CHECKED BY checkStatusDisplay
 
 /**
  * @description The Chat setting (the settings page's User Experience box): who can chat with the player in their friend games
  * @param  {[object]} req.body [{ chat: "on" | "quick" (quick messages only) | "off" }]
- * @return {[object]} response [{ status, settings: { chat } (as saved), message } | { status: 400, message }]
+ * @return {[object]} response [{ status, settings: { chat } (as saved), message: "Settings saved" } | { status: 400, message }]
  */
-const saveChatSetting = saveOneSetting({ field: "chat", valid: isChatSetting, invalid: "Invalid chat setting", echo: "settings" });
+const saveChatSetting = saveOneSetting({ field: "chat", valid: isChatSetting, invalid: "Invalid chat setting", saved: "Settings saved", echo: "settings" });
 
 /**
  * @description The notification switches (the settings page's Notifications box, #124): any of the six NOTIFY_FIELDS, each a boolean
@@ -81,9 +80,7 @@ async function saveNotifySettings(req, res) {
 		return res.status(400).json({ status: 400, message: "Invalid settings" });
 	}
 	const settings = Object.fromEntries(fields.map((field) => [field, req.body[field]]));
-	const response = await updateUserSettings(settings); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
-	const message = response.status == 200 ? "Notification settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
-	return res.status(httpStatus(response)).json({ status: httpStatus(response), settings, message });
+	return answerSaved(res, await updateUserSettings(settings), "Notification settings saved", { settings }); // ONLY THESE FIELDS, THE DATA SERVICE MERGES THEM INTO THE SAVED SETTINGS
 }
 
 /**
@@ -103,18 +100,15 @@ const saveTheme = saveOneSetting({ field: "theme", valid: isThemeName, invalid: 
 /**
  * @description A handler that saves one setting: only that field, the data service merges it into the saved settings
  * @param  {[object]} setting [{ field (the body's & the settings' key), valid (value => boolean, left out = checked before), invalid (the 400's message),
- * saved (our own message on a 200, left out = the data service's), echo ("settings": { settings: { field } }, "field": { field }, left out = neither) }]
+ * saved (our own message on a 200, answerSaved), echo ("settings": { settings: { field } }, "field": { field }, left out = neither) }]
  * @return {[function]} handler [(req, res) => { status, ..., message } | { status: 400, message: invalid }]
  */
 function saveOneSetting({ field, valid, invalid, saved, echo }) {
 	return async function (req, res) {
 		if (valid && !valid(req.body?.[field])) { return res.status(400).json({ status: 400, message: invalid }); }
 		const settings = { [field]: req.body[field] };
-		const response = await updateUserSettings(settings);
-		const status = httpStatus(response);
-		const message = saved && response.status == 200 ? saved : response.message; // THE DATA SERVICE'S OWN LINE CAN NAME THE PLAYER ID
 		const echoed = echo == "settings" ? { settings } : echo == "field" ? settings : {};
-		return res.status(status).json({ status, ...echoed, message });
+		return answerSaved(res, await updateUserSettings(settings), saved, echoed);
 	};
 }
 
@@ -124,13 +118,14 @@ function saveOneSetting({ field, valid, invalid, saved, echo }) {
 /**
  * @description The settings page's Username, the name friends see on invites & games. Home sends a player who has none to the settings page first
  * @param  {[object]} req.body [{ username }, 3 - 20 letters, numbers, _ or -, unique ignoring case (utils/username.js)]
- * @return {[object]} response [{ status, username (as saved), message } | { status: 400, message } (can't be used) | { status: 409, message } (taken)]
+ * @return {[object]} response [{ status, username (as saved), message: "Settings saved" } | { status: 400, message } (can't be used) | { status: 409, message } (taken)]
  */
 async function saveUsername(req, res) {
 	const checked = checkUsername(req.body?.username);
 	if (checked.message) { return res.status(400).json({ status: 400, message: checked.message }); }
 	const response = await claimUsername(checked.username); // THE DATA SERVICE CHECKS THE RULES AGAIN
-	return res.status(response.status).json(response);
+	const message = response.status == 200 ? "Settings saved" : response.message; // THE DATA SERVICE'S OWN LINE NAMES THE PLAYER ID
+	return res.status(response.status).json({ ...response, message });
 }
 
 /* ---------------------------------------------------------------- */
@@ -202,6 +197,7 @@ async function deleteUserData(req, res) {
 		return res.status(500).json({ status: 500, message: "Couldn't delete the account" });
 	}
 	await leaveAllGames(playerId);
+	reviewQueue.forget(playerId); // NOBODY WILL READ THEIR GAME'S REVIEW, IT STOPS HOLDING OTHER PLAYERS UP
 	const response = await deleteUser(); // THE DATA SERVICE REFUSES IT WHILE A GAME OR INVITE IS LEFT
 	tellFriends(...(response.friend_ids || []));
 	if (response.status == 200) { disconnectPlayer(playerId); } // THEIR SESSION IS OVER, THEIR OPEN SOCKETS ON EVERY DEVICE ARE CLOSED (#298)

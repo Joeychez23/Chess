@@ -221,7 +221,7 @@ describe("boards without a move", () => {
 	});
 
 	test("a stalemate has no move and is even", async () => {
-		assert.deepEqual(await analyzePosition(STALEMATE), { from: null, to: null, eval: 0, mate: null, winChance: 50 });
+		assert.deepEqual(await analyzePosition(STALEMATE), { from: null, to: null, promotion: null, eval: 0, mate: null, winChance: 50 });
 		assert.equal(engineCalls(), 0);
 	});
 });
@@ -247,6 +247,33 @@ describe("engine failures", () => {
 		const response = await analyze(gameId);
 		assert.equal(response.status, 503);
 		assert.equal(response.from, undefined);
+	});
+
+	test("the engine's promotion piece comes back, a promotion that doesn't fit the move is refused", async () => {
+		const PROMOTE = "8/4P3/8/8/8/8/k7/6K1 w - - 0 1";
+		engineWillScore(99, { from: "e7", to: "e8", promotion: "q" });
+		assert.equal((await analyzePosition(PROMOTE)).promotion, "q");
+		clearAnalyses();
+		engineWillScore(99, { from: "e7", to: "e8" });
+		await assert.rejects(analyzePosition(PROMOTE), /illegal move/);
+		engineWillScore(52, { from: "e2", to: "e4", promotion: "q" });
+		await assert.rejects(analyzePosition(new Chess().fen()), /illegal move/);
+		engineWillScore(52);
+		assert.equal((await analyzePosition(new Chess().fen())).promotion, null);
+	});
+
+	test("the engine's rate limit (an HTML 429) is an error with its engine status & Retry-After, not a JSON parse error or an HTTP status", async () => {
+		const { engineWillThrottle } = testServer;
+		engineWillThrottle(3);
+		const err = await analyzePosition(new Chess().fen()).catch((e) => e);
+		assert.equal(err.engineStatus, 429);
+		assert.equal(err.status, undefined);
+		assert.equal(err.retryAfterMs, 3000);
+		assert.equal(err.message, "Engine answered 429");
+		engineWillThrottle();
+		const plain = await analyzePosition(new Chess().fen()).catch((e) => e);
+		assert.equal(plain.engineStatus, 429);
+		assert.equal(plain.retryAfterMs, undefined);
 	});
 
 	test("an answer without a win chance is refused", async () => {

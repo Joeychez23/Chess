@@ -123,6 +123,14 @@ export function setMoves(savedMoves, fen) {
 }
 
 /**
+ * @description How many moves the list holds: the game's, as saved & played since (the game-over menu's Review link)
+ * @return {[number]} plies
+ */
+export function moveCount() {
+	return moves.length;
+}
+
+/**
  * @description The game review's labels on the moves (review/index.js)
  * @param  {[array]} next [labels[ply - 1] is that move's "best", "inaccuracy", "mistake", "blunder" or "", null or [] clears them]
  */

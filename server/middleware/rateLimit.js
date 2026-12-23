@@ -303,6 +303,13 @@ const limitAnalysis = limiter(ANALYSIS_LIMITS, "Analysis", "hint requests", (req
 	analysisIp: ipKey(req.ip),
 }));
 
+// POST /api/chess/game/:gameId/review. The analysis buckets themselves (a review asks the engine like hints do), with
+// its own words, so a review page never reads about hints
+const limitReview = limiter(ANALYSIS_LIMITS, "Review", "review requests", (req) => ({
+	analysisSession: sessionKey(req),
+	analysisIp: ipKey(req.ip),
+}));
+
 // GET /api/chess/explorer. After optionalAuth and before the cache or Lichess is asked
 const limitExplorer = limiter(EXPLORER_LIMITS, "Explorer", "explorer requests", (req) => ({
 	explorerSession: sessionKey(req),
@@ -369,8 +376,8 @@ const limitPush = limiter(PUSH_LIMITS, "Push", "push changes", (req) => ({
 	pushSession: `user:${req.user.user_id}`,
 }));
 
-// POST /api/notify/push/check. After requireAuth
-const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push", "push changes", (req) => ({
+// POST /api/notify/push/check. After requireAuth. A READ: ITS OWN WORDS & LOG LABEL, NOT THE SAVE & REMOVE ROUTES'
+const limitPushCheck = limiter(PUSH_CHECK_LIMITS, "Push check", "push checks", (req) => ({
 	pushCheckSession: `user:${req.user.user_id}`,
 }));
 
@@ -511,6 +518,7 @@ module.exports = {
 	limitBotMoves,
 	limitCardActions,
 	limitAnalysis,
+	limitReview,
 	limitExplorer,
 	limitPuzzles,
 	limitClientErrors,

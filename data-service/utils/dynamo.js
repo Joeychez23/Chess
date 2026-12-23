@@ -62,6 +62,16 @@ async function* scanItems(connection, params) {
 }
 
 /**
+ * @description Every item of a query, page after page (pages): a page is read only once the items before it are used, so a caller that stops early reads no further
+ * @param  {[object]} connection [a DynamoDB client]
+ * @param  {[object]} params [the query's params, without ExclusiveStartKey]
+ * @return {[object]} items [an async iterator of the items]
+ */
+async function* queryItems(connection, params) {
+	for await (const page of pages(connection, "query", params)) { yield* page.Items || []; }
+}
+
+/**
  * @description Runs run on every item, WRITE_GROUP at once, one group after another
  * @param  {[array]} items [what to run it on]
  * @param  {[function]} run [async (item) => ...]
@@ -73,4 +83,4 @@ async function inGroups(items, run) {
 	}
 }
 
-module.exports = { BATCH_GET_KEYS, WRITE_GROUP, batchGetAll, inGroups, pages, scanItems };
+module.exports = { BATCH_GET_KEYS, WRITE_GROUP, batchGetAll, inGroups, pages, scanItems, queryItems };
