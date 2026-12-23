@@ -1,7 +1,7 @@
 /*
  *  reviewEval.test.js  --  chess frontend tests
  *	The monitor's evaluation graph from a saved review (gameplay/analysis/index.js useReviewScores, run from the source on stubs):
- *	the review's win chances fill it whole, the server isn't asked, a new game drops them
+ *	the review's win chances fill it whole & the server isn't asked
  *
  */
 
@@ -18,14 +18,14 @@ function analysis() {
 	const out = { asked: 0 };
 	const el = () => ({ parentElement: {}, style: {}, setAttribute() { }, classList: { toggle() { } } });
 	const game = { GAME_ID: "g1", GAME_URL: "/api/chess" };
-	const fns = runFunctions(readSrc("js/gameplay/analysis/index.js"), ["syncAnalysis", "boardPly", "showBar", "barUsed", "updateBar", "evalState", "watchEval", "useReviewScores"], {
+	const fns = runFunctions(readSrc("js/gameplay/analysis/index.js"), ["syncAnalysis", "boardPly", "showBar", "barUsed", "updateBar", "evalState", "watchEval", "useLocalEval", "useReviewScores"], {
 		game,
 		optHintBtn: el(), optEvalBarBtn: el(), evalBar: el(), evalBarFill: el(),
 		plyOf, startPlyFor, trimScores,
 		analyze: async (board) => { out.asked++; return { status: 200, game_board: board, winChance: 12 }; },
 		showStatus() { }, t: (text) => text, MESSAGE_TIME: 0, console: { log() { } },
 		board: null, barAllowed: false, barOn: false, barHidden: false, barBoard: null, watched: false,
-		scores: [], scoresFor: null, startPly: 0, failed: false, local: false, review: null,
+		scores: [], scoresFor: null, startPly: 0, failed: false, local: false, reviewScores: null,
 	});
 	return { ...fns, game, out };
 }
@@ -56,11 +56,3 @@ test("with the review's scores the server is never asked & its answer doesn't re
 	assert.deepEqual(evalState().scores, [50, 61, 100]);
 });
 
-test("a new game drops the review's scores", () => {
-	const { useReviewScores, evalState, syncAnalysis, game } = analysis();
-	syncAnalysis({ game_board: START, state: "CLOSED" });
-	useReviewScores([50, 61.4, 100]);
-	game.GAME_ID = "g2";
-	syncAnalysis({ game_board: START, ai: true });
-	assert.deepEqual(evalState(), { allowed: true, scores: [null], failed: false });
-});

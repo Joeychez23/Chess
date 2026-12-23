@@ -8,16 +8,15 @@
 
 import { Shape, ShapeGeometry, MeshBasicMaterial, Mesh } from "three";
 import { center, fileOf, rowOf, CELL_SIZE } from "./squares.js";
+import { MARK_TOP_Y } from "./constants.js";
 
-export const ARROW_Y = 0.045; // ABOVE EVERY HIGHLIGHT KIND (three.mount.js MARKS TOP OUT AT 0.036)
+export const ARROW_Y = MARK_TOP_Y + 0.009; // ABOVE EVERY HIGHLIGHT KIND'S MARKS (constants.js markY)
 export const ARROW_COLOR = 0x3d8bd4; // THE 2D ENGINE ARROW'S BLUE (draw/index.js drawAnnotations)
 const SHAFT_HALF = CELL_SIZE * 0.125; // SHAFT A QUARTER OF A CELL WIDE
 const HEAD_HALF = CELL_SIZE * 0.3; // HEAD 0.6 OF A CELL WIDE
 const HEAD_LENGTH = CELL_SIZE * 0.5;
 const TIP_INSET = CELL_SIZE * 0.1; // THE TIP STOPS JUST SHORT OF THE END SQUARE'S CENTER
 const OPACITY = 0.6;
-
-const meshes = new WeakMap(); // VIEW -> ITS ARROW MESH
 
 /**
  * @description A flat arrow from one square's center toward another's, lying in the XZ plane at ARROW_Y
@@ -46,12 +45,12 @@ export function arrowGeometry(from, to) {
 }
 
 /**
- * @description Shows a move's arrow on a view's board, or hides it. Keeps one mesh per view, added to its scene the first time
- * @param  {[object]} view [the mounted 3D view, { scene }]
+ * @description Shows a move's arrow on a view's board, or hides it. Keeps one mesh per view (view.arrow), added to its scene the first time
+ * @param  {[object]} view [the mounted 3D view, { scene, arrow }]
  * @param  {[array]} squares [["e2", "e4"], null for no arrow]
  */
 export function showArrow(view, squares) {
-	let mesh = meshes.get(view);
+	let mesh = view.arrow;
 	if (!squares || squares[0] === squares[1]) { // NO MOVE, OR NONE TO POINT ALONG (A LENGTH OF 0 HAS NO DIRECTION)
 		if (mesh) { mesh.visible = false; }
 		return;
@@ -60,7 +59,7 @@ export function showArrow(view, squares) {
 	if (!mesh) {
 		mesh = new Mesh(geometry, new MeshBasicMaterial({ color: ARROW_COLOR, transparent: true, opacity: OPACITY, depthWrite: false }));
 		mesh.name = "reviewArrow";
-		meshes.set(view, mesh);
+		view.arrow = mesh;
 		view.scene.add(mesh);
 	} else {
 		mesh.geometry.dispose();

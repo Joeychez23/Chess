@@ -59,18 +59,6 @@ function moveAccuracy(lost) {
 	return Math.min(100, Math.max(0, raw));
 }
 
-/**
- * @description Whether a move is the engine's best. A saved review from before promotions were kept has a four letter best ("e7e8"),
- * that one is matched on its squares (a safeguard: saved reviews keep their labels and are never labelled again)
- * @param  {[string]} best [like "e2e4" or "e7e8q", null when there is none]
- * @param  {[object]} move [{ from, to, promotion }]
- * @return {[boolean]}
- */
-function isBestMove(best, move) {
-	if (!best) { return false; }
-	return best === move.from + move.to + (best.length > 4 ? move.promotion || "" : "");
-}
-
 /* ---------------------------------------------------------------- */
 // Review
 /* ---------------------------------------------------------------- */
@@ -96,7 +84,7 @@ function buildReview(analyses, played) {
 			side[label]++;
 			return label;
 		}
-		return isBestMove(positions[i].best, move) ? "best" : "";
+		return positions[i].best === move.from + move.to + (move.promotion || "") ? "best" : "";
 	});
 	const summary = ({ scores, inaccuracy, mistake, blunder }) => ({
 		accuracy: scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10 : null,
@@ -105,4 +93,4 @@ function buildReview(analyses, played) {
 	return { version: REVIEW_VERSION, positions, labels, white: summary(sides.w), black: summary(sides.b) };
 }
 
-module.exports = { MAX_REVIEW_PLIES, gamePositions, moveLabel, moveAccuracy, isBestMove, buildReview };
+module.exports = { MAX_REVIEW_PLIES, gamePositions, moveLabel, moveAccuracy, buildReview };

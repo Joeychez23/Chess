@@ -311,7 +311,8 @@ function matchGame(players, timeControl) {
  * @description Saves a finished game's review (#91), for no player: only the chess server makes one. Written once, a second save gets the first
  * @param  {[string]} gameId
  * @param  {[object]} review [buildReview's answer (utils/review.js)]
- * @return {[object]} response [{ status: 200, review } | 400 | 404 | 409 the game isn't over]
+ * @return {[object]} response [{ status: 200, review } | 400 | 404 | 409 "Game is not over": the game isn't over, or the save was refused
+ * because the game's expiry changed since the read or two writes collided twice]
  */
 function saveReview(gameId, review) {
 	return serverCall("POST", `/games/${encodeURIComponent(gameId)}/review`, { review });

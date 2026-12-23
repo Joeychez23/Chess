@@ -190,20 +190,13 @@ test("erasing a player deletes their AI game's review item with the game", async
 });
 
 test("a review save that meets another write at once is tried once more", async (t) => {
+	const sent = spyReviewSaves(t);
 	await game("game1", "alice", "CHESS_AI");
 	const gameData = (await db.retrieveGame("game1", true)).game_data;
-	const write = DynamoDB.prototype.transactWriteItems;
-	let tries = 0;
-	t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => {
-		if (++tries > 1) { return write(params); }
-		const err = new Error("Transaction cancelled [None, TransactionConflict]"); // ONLY THE FIRST TRY MEETS THE OTHER WRITE, AS fakeDynamo.failTransactionWrite ANSWERS
-		err.name = "TransactionCanceledException";
-		err.CancellationReasons = [{ Code: "None" }, { Code: "TransactionConflict" }];
-		throw err;
-	});
+	fakeDynamo.failTransactionWrite("game1", 1); // ONLY THE FIRST TRY MEETS THE OTHER WRITE
 	const review = reviewOf(MOVES.length);
 	assert.equal(await saveReview(gameData, review), true);
-	assert.equal(tries, 2);
+	assert.equal(sent.length, 2);
 	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), review);
 });
 
@@ -237,6 +230,23 @@ test("a game that says reviewed but whose review item is gone saves the new revi
 	assert.deepEqual(saved.body.review, review);
 	assert.deepEqual(JSON.parse(fakeDynamo.peek("chess_db", "review#game1").review.S), review);
 	assert.deepEqual(fakeDynamo.peek("chess_db", "game1").reviewed, { BOOL: true });
+});
+
+test("a review on the game item moved after its game was set to expire waits for the next read, which copies the new expireAt", async (t) => {
+	await game("game1", "alice", "CHESS_AI");
+	const old = reviewOf(MOVES.length);
+	fakeDynamo.poke("chess_db", "game1", { review: { S: JSON.stringify(old) }, expireAt: undefined }); // READ WITH NO expireAt
+	const write = DynamoDB.prototype.transactWriteItems;
+	let expired = false;
+	t.mock.method(DynamoDB.prototype, "transactWriteItems", async (params) => {
+		if (!expired) { expired = true; fakeDynamo.poke("chess_db", "game1", { expireAt: { N: "1999999999" } }); } // A DROPPED AI GAME SET TO EXPIRE BETWEEN THE READ & THE MOVE
+		return write(params);
+	});
+	assert.deepEqual(await loadReview("game1"), old); // ANSWERED FROM THE GAME ITEM
+	assert.equal(fakeDynamo.peek("chess_db", "review#game1"), undefined); // THE MOVE LOST, NO REVIEW ITEM WITHOUT THE EXPIRY
+	assert.deepEqual(await loadReview("game1"), old);
+	assert.deepEqual(fakeDynamo.peek("chess_db", "review#game1").expireAt, { N: "1999999999" });
+	assert.equal(fakeDynamo.peek("chess_db", "game1").review, undefined);
 });
 
 test("an erase that stops before the game's delete leaves no review item behind it, and the next run deletes the game", async (t) => {

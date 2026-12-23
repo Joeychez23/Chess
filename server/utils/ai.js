@@ -238,14 +238,23 @@ async function askEngine(fen, settings) {
 	try { data = await res.json(); } catch { } // A gateway's own answer (429, 502) is an HTML page, not the engine's JSON
 
 	// Errors come back as { type: "info", text }
-	if (data?.type != "bestmove") {
-		const err = new Error(data?.text || `Engine answered ${res.status}`);
-		err.status = res.status; // 429: the engine's rate limit, the review queue waits it out (reviewQueue.js)
-		const retryAfter = Number(res.headers.get("Retry-After"));
-		if (res.headers.has("Retry-After") && Number.isFinite(retryAfter)) { err.retryAfterMs = retryAfter * 1000; }
-		throw err;
-	}
+	if (data?.type != "bestmove") { throw engineError(res, data); }
 	return data;
+}
+
+/**
+ * @description The error for an engine answer that isn't a bestmove. engineStatus, not status: Express would answer the
+ * browser with status (middleware/serverError.js)
+ * @param  {[object]} res [the engine API's fetch Response]
+ * @param  {[object]} data [its JSON, null when it wasn't JSON]
+ * @return {[object]} err [Error with engineStatus (429: the engine's rate limit, the review queue waits it out, reviewQueue.js) & retryAfterMs when Retry-After was sent]
+ */
+function engineError(res, data) {
+	const err = new Error(data?.text || `Engine answered ${res.status}`);
+	err.engineStatus = res.status;
+	const retryAfter = Number(res.headers.get("Retry-After")); // Number(null) is 0, so has() decides whether it was sent
+	if (res.headers.has("Retry-After") && Number.isFinite(retryAfter)) { err.retryAfterMs = retryAfter * 1000; }
+	return err;
 }
 
 /**
@@ -374,6 +383,15 @@ function clearAnalyses() {
 }
 
 /**
+ * @description Whether a board's analysis is cached (or already asked for), so analyzePosition won't call the engine for it
+ * @param  {[string]} fen [game board]
+ * @return {[boolean]}
+ */
+function hasAnalysis(fen) {
+	return analyses.has(fen);
+}
+
+/**
  * @description The health check (utils/health.js): a real search of the start position, so a running API with a
  * broken Stockfish fails it. Throws when the engine can't answer, on the same answers that make aiMove fall back to
  * js-chess-engine
@@ -406,6 +424,7 @@ module.exports = {
 	aiAcceptsDraw,
 	analyzePosition,
 	clearAnalyses,
+	hasAnalysis,
 	checkEngine,
 	noticeFor,
 	sees,

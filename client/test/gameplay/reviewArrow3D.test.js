@@ -13,7 +13,7 @@ const rendererState = require("../../src/js/gameplay/renderer/renderer.state.js"
 
 const REPLAY = { readOnly: true };
 
-beforeEach(() => { rendererState.state.shownArrow = null; }); // A view just mounted
+beforeEach(() => { rendererState.state.shownArrow = ""; }); // A view just mounted
 
 test("a replay's best move is sent to the 3D arrow", () => {
 	assert.deepEqual(frame({ changes: { ...REPLAY, engineArrow: ["e2", "e4"] } }).setArrow, [["e2", "e4"]]);
@@ -47,6 +47,6 @@ test("a free board and a live game never get an arrow, and hide one only if it w
 
 test("after a remount (shownArrow reset) the same arrow is sent again", () => {
 	frame({ changes: { ...REPLAY, engineArrow: ["e2", "e4"] } });
-	rendererState.state.shownArrow = null;
+	rendererState.state.shownArrow = "";
 	assert.deepEqual(frame({ changes: { ...REPLAY, engineArrow: ["e2", "e4"] } }).setArrow, [["e2", "e4"]]);
 });

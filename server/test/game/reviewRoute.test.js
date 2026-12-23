@@ -17,8 +17,10 @@ const { call, player, poke, engineWillPlay, engineWillScore, engineWillThrottle,
 const { until } = require("../helpers/testKit.js");
 const { finishedFriendGame } = require("../helpers/games.js");
 const { MAX_WAITING } = require("../../utils/reviewQueue.js");
+const { json } = require("../helpers/standIn/respond.js");
 
-const saves = []; // { gameId, review } THE FAKE DATA SERVICE SAVED
+const stored = new Map(); // gameId -> THE REVIEW THE FAKE DATA SERVICE HOLDS: A SAVED ONE, OR ONE A TEST SEEDS ("unreadable" & "gone" FAIL ITS READ)
+const saves = []; // { gameId, review } THE SERVER SAVED
 const reads = []; // THE GAME IDS WHOSE REVIEW WAS READ (GET /games/:gameId/review)
 let server, alice;
 
@@ -28,6 +30,7 @@ beforeEach(() => {
 	testServer.reset();
 	alice = player("alice");
 	clearAnalyses();
+	stored.clear();
 	saves.length = 0;
 	reads.length = 0;
 	fakeReviewSaves();
@@ -36,8 +39,6 @@ beforeEach(() => {
 /* ---------------------------------------------------------------- */
 // Helpers
 /* ---------------------------------------------------------------- */
-
-const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 /**
  * @description The data service's review save & read are faked, & a game with a saved review reads reviewed, until the next reset()
@@ -48,16 +49,17 @@ function fakeReviewSaves() {
 		if (options.method == "POST") {
 			const { review } = JSON.parse(options.body);
 			saves.push({ gameId, review });
+			stored.set(gameId, review);
 			return json({ status: 200, review, message: "Review saved" });
 		}
 		reads.push(gameId);
-		const saved = saves.find((save) => save.gameId == gameId);
-		if (saved?.review === "unreadable") { return new Response(JSON.stringify({ status: 500, message: "Read failed" }), { status: 500 }); }
-		if (saved?.review === "gone") { return new Response(JSON.stringify({ status: 404, message: "No review" }), { status: 404 }); }
-		return saved ? json({ status: 200, review: saved.review }) : new Response(JSON.stringify({ status: 404, message: "No review" }), { status: 404 });
+		const saved = stored.get(gameId);
+		if (saved === "unreadable") { return json({ status: 500, message: "Read failed" }, 500); }
+		if (saved === undefined || saved === "gone") { return json({ status: 404, message: "No review" }, 404); }
+		return json({ status: 200, review: saved });
 	});
 	dataServiceWillHandle(/^\/games\/([^/]+)$/, async (url, options, pass) => {
-		const saved = saves.find((save) => save.gameId == decodeURIComponent(new URL(url).pathname.split("/")[2]));
+		const saved = stored.has(decodeURIComponent(new URL(url).pathname.split("/")[2]));
 		const res = await pass();
 		if (!saved || (options.method && options.method != "GET")) { return res; }
 		const body = await res.json();
@@ -89,14 +91,6 @@ const scoreEveryPosition = (wait) => {
 };
 
 const queueEmpty = () => until(() => !reviewQueue.size(), { every: 5 });
-
-/**
- * @description An answer the engine holds back until release() is called
- */
-function heldAnswer() {
-	const { promise: wait, resolve: release } = Promise.withResolvers();
-	return { wait, release };
-}
 
 /* ---------------------------------------------------------------- */
 // Refusals
@@ -150,7 +144,7 @@ describe("reviews", () => {
 	test("a saved review answers 200 without touching the queue", async () => {
 		const gameId = await finishedGame();
 		const saved = { version: 1, positions: [], labels: [], white: {}, black: {} };
-		saves.push({ gameId, review: saved });
+		stored.set(gameId, saved);
 		const asked = engineCalls();
 
 		const response = await review(gameId);
@@ -163,7 +157,7 @@ describe("reviews", () => {
 
 	test("a game that says reviewed but whose review can't be read answers 503, nothing is queued", async () => {
 		const gameId = await finishedGame();
-		saves.push({ gameId, review: "unreadable" });
+		stored.set(gameId, "unreadable");
 		const response = await review(gameId);
 		assert.equal(response.status, 503);
 		assert.equal(response.message, "The review couldn't be made. Try again later.");
@@ -172,14 +166,14 @@ describe("reviews", () => {
 
 	test("a game that says reviewed but whose review item is gone is queued like a game never reviewed", async () => {
 		const gameId = await finishedGame();
-		saves.push({ gameId, review: "gone" });
+		stored.set(gameId, "gone");
 		scoreEveryPosition();
 		const response = await review(gameId);
 		assert.equal(response.status, 202, response.message);
 		assert.equal(response.total, 3);
 		await queueEmpty();
-		assert.equal(saves.length, 2); // THE NEW REVIEW WAS SAVED
-		assert.equal(saves[1].gameId, gameId);
+		assert.equal(saves.length, 1); // THE NEW REVIEW WAS SAVED
+		assert.equal(saves[0].gameId, gameId);
 	});
 
 	test("the first ask answers 202 with done, total and waiting; when the engine has answered every position the next ask answers 200 and the review was saved once", async () => {
@@ -234,13 +228,13 @@ describe("reviews", () => {
 
 	test("deleting the account drops the player's review: it stops before its next position and saves nothing", async () => {
 		const gameId = await finishedGame();
-		const held = heldAnswer();
-		scoreEveryPosition(held.wait);
+		const held = Promise.withResolvers();
+		scoreEveryPosition(held.promise);
 		assert.equal((await review(gameId)).status, 202);
 		assert.equal(reviewQueue.size(), 1);
 
 		assert.equal((await call("DELETE", "/api/user", { as: alice })).status, 200);
-		held.release();
+		held.resolve();
 		await queueEmpty();
 		assert.equal(saves.length, 0);
 	});
@@ -248,15 +242,15 @@ describe("reviews", () => {
 	test("a second game from the same player is 409, not the rate limit's 429", async () => {
 		const first = await finishedGame();
 		const second = await finishedGame();
-		const held = heldAnswer();
-		scoreEveryPosition(held.wait);
+		const held = Promise.withResolvers();
+		scoreEveryPosition(held.promise);
 		assert.equal((await review(first)).status, 202);
 
 		const busy = await review(second);
 		assert.equal(busy.status, 409);
 		assert.equal(busy.message, "One review at a time");
 
-		held.release();
+		held.resolve();
 		await queueEmpty();
 		assert.equal((await review(first)).status, 200);
 	});
@@ -265,10 +259,10 @@ describe("reviews", () => {
 describe("the queue between players", () => {
 	test("both players of one friend game follow the same job: one job, the same done & total, and the second ask isn't a 409", async () => {
 		const { gameId, white, black } = await finishedFriendGame({ moves: [["e2", "e4"], ["e7", "e5"]] });
-		const first = heldAnswer();
-		const second = heldAnswer();
-		engineWillScore(52, { from: "e2", to: "e4", eval: 0.3, mate: null, wait: first.wait });
-		engineWillScore(50, { from: "e7", to: "e5", eval: 0.2, mate: null, wait: second.wait });
+		const first = Promise.withResolvers();
+		const second = Promise.withResolvers();
+		engineWillScore(52, { from: "e2", to: "e4", eval: 0.3, mate: null, wait: first.promise });
+		engineWillScore(50, { from: "e7", to: "e5", eval: 0.2, mate: null, wait: second.promise });
 		engineWillScore(51, { from: "g1", to: "f3", eval: 0.25, mate: null });
 
 		const whiteAsks = await review(gameId, white);
@@ -279,7 +273,7 @@ describe("the queue between players", () => {
 		assert.deepEqual([blackAsks.done, blackAsks.total, blackAsks.waiting], [whiteAsks.done, whiteAsks.total, whiteAsks.waiting]);
 
 		const asked = engineCalls();
-		first.release();
+		first.resolve();
 		await until(() => engineCalls() > asked, { every: 5 }); // THE FIRST POSITION IS IN, THE SECOND ASKED
 		const whiteAgain = await review(gameId, white);
 		const blackAgain = await review(gameId, black);
@@ -287,7 +281,7 @@ describe("the queue between players", () => {
 		assert.deepEqual([blackAgain.status, blackAgain.done, blackAgain.total], [202, 1, 3]);
 		assert.equal(reviewQueue.size(), 1);
 
-		second.release();
+		second.resolve();
 		await queueEmpty();
 		assert.equal((await review(gameId, black)).status, 200);
 		assert.equal(saves.length, 1);
@@ -297,8 +291,8 @@ describe("the queue between players", () => {
 		const bob = player("bob");
 		const alicesGame = await finishedGame();
 		const bobsGame = await finishedGame(bob);
-		const held = heldAnswer();
-		scoreEveryPosition(held.wait);
+		const held = Promise.withResolvers();
+		scoreEveryPosition(held.promise);
 		scoreEveryPosition(); // BOB'S, ONCE ALICE'S IS DONE
 
 		assert.equal((await review(alicesGame)).waiting, 0);
@@ -307,7 +301,7 @@ describe("the queue between players", () => {
 		assert.deepEqual([behind.done, behind.total, behind.waiting], [0, 3, 1]);
 		assert.equal(reviewQueue.size(), 2);
 
-		held.release();
+		held.resolve();
 		await queueEmpty();
 		assert.equal((await review(bobsGame, bob)).status, 200);
 		assert.deepEqual(saves.map((save) => save.gameId), [alicesGame, bobsGame]);
@@ -318,8 +312,8 @@ describe("the queue between players", () => {
 		const players = Array.from({ length: MAX_WAITING + 2 }, (_, i) => player(`reviewer${i}`));
 		const games = [];
 		for (const who of players) { games.push(await finishedGame(who)); } // EVERY AI MOVE BEFORE THE ENGINE IS HELD
-		const held = heldAnswer();
-		scoreEveryPosition(held.wait);
+		const held = Promise.withResolvers();
+		scoreEveryPosition(held.promise);
 
 		for (let i = 0; i <= MAX_WAITING; i++) {
 			const queued = await review(games[i], players[i]);
@@ -333,7 +327,7 @@ describe("the queue between players", () => {
 		assert.equal(full.message, "Reviews are busy. Try again later.");
 		assert.equal(reviewQueue.size(), MAX_WAITING + 1);
 
-		held.release();
+		held.resolve();
 		await queueEmpty();
 	});
 });

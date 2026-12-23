@@ -43,6 +43,7 @@ const { playerIdOf } = require("../utils/sitePage.js"); // THE PLAYER'S ID AS TH
 const { showPage } = require("../utils/index.js");
 const { openRefusalMenu } = require("../utils/boardRefusal.js"); // THE MENU WHEN THE BOARD NEVER STARTS
 const { savedGuestGameId, saveGuestGameId } = require("../utils/guestGame.js"); // THE GUEST'S ONE GAME, THE GUEST PAGE'S PLAY AI SAVES IT TOO
+const { loginReturnPath } = require("./loginReturn.js"); // WHERE LOGIN BRINGS A SIGNED-OUT VISITOR BACK TO
 const { setUpBar } = require("../../gameplay/menu/boardBar.js"); // THE BAR FOR THE VISITOR WHEN NO GAME STARTS (startGame DOES IT OTHERWISE)
 
 const CHESS_URL = "/api/chess"; // CHESS ROUTES LIVE ON THE EXPRESS SERVER (server/routes/api/chessRoutes.js), SAME ORIGIN AS THE AUTH ROUTES
@@ -72,8 +73,7 @@ window.addEventListener("pageshow", function (e) { if (e.persisted) { window.loc
 window.addEventListener("load", async function () {
 	const sessionUser = await sessionCheck;
 	if ((gameId || replay || watching) && !sessionUser) { // SIGNED OUT ON A GAME LINK (A BARE /watch/ TOO, NEVER A GUEST GAME): LOGIN, THEN BACK HERE (THE SERVER USUALLY CATCHES THIS FIRST)
-		const onlyReview = [...new URLSearchParams(window.location.search).keys()].join() === "review"; // A REVIEW LINK'S ?review=1 COMES BACK TOO, NO OTHER QUERY (#589)
-		return auth.login(window.location.pathname + (onlyReview ? window.location.search : ""));
+		return auth.login(loginReturnPath(window.location)); // A REVIEW LINK'S ?review=1 COMES BACK TOO, NO OTHER QUERY (#589)
 	}
 	if (!gameId && sessionUser && !watching) { return window.location.replace("/"); } // SIGNED IN PLAYERS PICK THEIR GAME ON HOME. A BARE /watch/ SAYS IT CAN'T BE WATCHED BELOW
 	optSettingsBtn.parentElement.hidden = !sessionUser; // BEFORE THE GAME CHECK, "Game not found" OFFERS IT TOO

@@ -2,9 +2,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
+global.window = { matchMedia: () => ({ matches: false, addEventListener() {} }) }; // constants.js READS REDUCE MOTION AS IT LOADS
 const { Scene, Mesh } = require("three");
 const { arrowGeometry, showArrow, ARROW_Y, ARROW_COLOR } = require("../../src/js/gameplay/three/arrow.js");
 const { center, fileOf, rowOf, CELL_SIZE } = require("../../src/js/gameplay/three/squares.js");
+const { MARK_TOP_Y } = require("../../src/js/gameplay/three/constants.js");
 
 // [x, y, z] of every vertex (float32, so compared to 1e-5)
 function vertices(geometry) {
@@ -18,7 +20,7 @@ const arrows = (scene) => scene.children.filter((child) => child instanceof Mesh
 
 test("the arrow is the 2D engine arrow's blue, just above every square mark", () => {
 	assert.equal(ARROW_COLOR, 0x3d8bd4);
-	assert.equal(ARROW_Y, 0.045);
+	assert.ok(ARROW_Y > MARK_TOP_Y, `${ARROW_Y} over ${MARK_TOP_Y}`);
 });
 
 test("an arrow lies flat at ARROW_Y", () => {

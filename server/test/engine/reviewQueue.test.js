@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, PACE_MS, ENGINE_CALL_MS, THROTTLE_TRIES, THROTTLE_WAIT_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
+const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, PACE_MS, THROTTLE_TRIES, THROTTLE_WAIT_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
 
 const FENS = ["fen0", "fen1", "fen2"];
 const PLAYED = [{ color: "w", from: "e2", to: "e4" }, { color: "b", from: "e7", to: "e5" }];
@@ -16,10 +16,10 @@ const ANALYSIS = { from: "e2", to: "e4", eval: 20, mate: null, winChance: 52 };
 /**
  * @description A queue over fakes
  * @param  {[object]} options [hold: analyze waits for release(); fails: fen -> throws left; throttles: fen -> 429s left (retryAfterMs: theirs);
- * engineMs: how long each answer takes on the fake clock; saveAnswer: fn returning save's promise]
+ * fromEngine: a position counts as the engine's until it is answered, as ai.js's cache has it, so it is paced; saveAnswer: fn returning save's promise]
  * @return {[object]} the queue & what the fakes saw
  */
-function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, engineMs = 0, saveAnswer } = {}) {
+function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, fromEngine = false, saveAnswer } = {}) {
 	const sleeps = []; // EVERY WAIT THE QUEUE ASKED FOR, IN ms
 	const throttlesLeft = { ...throttles };
 	const failures = []; // WHAT onFail WAS CALLED WITH
@@ -28,22 +28,24 @@ function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, engineM
 	const counts = { inFlight: 0, maxInFlight: 0, calls: 0 };
 	const throwsLeft = { ...fails };
 	const saved = [];
+	const answered = new Set(); // THE FENS analyze ANSWERED: THE CACHE HAS THEM FROM THEN ON, SO cached MUST BE READ BEFORE THE ANALYSIS
 	const queue = createReviewQueue({
+		cached: (fen) => !fromEngine || answered.has(fen),
 		analyze: async (fen) => {
 			counts.calls++;
 			counts.inFlight++;
 			counts.maxInFlight = Math.max(counts.maxInFlight, counts.inFlight);
 			if (hold) { await new Promise((resolve) => gates.push(resolve)); }
 			counts.inFlight--;
-			clock.t += engineMs;
 			if (throttlesLeft[fen] > 0) {
 				throttlesLeft[fen]--;
-				throw Object.assign(new Error("Engine answered 429"), { status: 429 }, retryAfterMs === undefined ? {} : { retryAfterMs });
+				throw Object.assign(new Error("Engine answered 429"), { engineStatus: 429 }, retryAfterMs === undefined ? {} : { retryAfterMs });
 			}
 			if (throwsLeft[fen] > 0) {
 				throwsLeft[fen]--;
 				throw new Error("engine down");
 			}
+			answered.add(fen);
 			return ANALYSIS;
 		},
 		save: (gameId, review) => {
@@ -267,11 +269,11 @@ test("any other engine failure is retried at once, with no wait", async () => {
 });
 
 test("positions the engine answered are spaced PACE_MS apart, cached ones & the last aren't", async () => {
-	const slow = setup({ engineMs: ENGINE_CALL_MS + 1 });
+	const slow = setup({ fromEngine: true });
 	slow.queue.ask(slow.job("g1", "p1"));
 	await flush();
 	assert.deepEqual(slow.sleeps, [PACE_MS, PACE_MS]); // AFTER fen0 & fen1, NOT AFTER THE LAST
-	const cached = setup({ engineMs: ENGINE_CALL_MS });
+	const cached = setup();
 	cached.queue.ask(cached.job("g1", "p1"));
 	await flush();
 	assert.deepEqual(cached.sleeps, []);

@@ -10,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveGame, saveReview, loadReview } = require("../../db/index.js");
+const { retrieveGame, saveReviewOnce, loadReview } = require("../../db/index.js");
 const { refuse } = require("../../utils/refuse.js");
 
 // A 400 ply review is about 30000 characters
@@ -36,12 +36,8 @@ async function saveReviewGame(req, res) {
 
 	const { review } = req.body || {};
 	if (!validReview(review, gameData.moves.S.length)) { return refuse(req, res, 400, "Invalid review"); }
-	const kept = gameData.reviewed && await loadReview(req.params.gameId); // A reviewed game whose review item is gone takes this one
-	if (kept) { return res.json({ status: 200, review: kept }); }
-	if (await saveReview(gameData, review)) { return res.json({ status: 200, review }); }
-	// Another save landed since the read
-	const saved = await loadReview(req.params.gameId);
-	if (!saved) { return refuse(req, res, 409, "Game is not over"); } // The condition failed on the state, not on a review
+	const saved = await saveReviewOnce(gameData, review);
+	if (!saved) { return refuse(req, res, 409, "Game is not over"); }
 	return res.json({ status: 200, review: saved });
 }
 

@@ -1,27 +1,27 @@
 /*
 *	/watch/ with no game id (issue 519): signed out goes to login, signed in is told the game can't be watched. A signed-out review link
 *	keeps its ?review=1 through login (issue 589).
-*	pages/play/index.js only loads in the browser, so the checks read the source
+*	pages/play/index.js only loads in the browser, so the checks read the source; where login brings the visitor back is pages/play/loginReturn.js
 */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
+const { loginReturnPath } = require("../../src/js/pages/play/loginReturn.js");
+
 const page = fs.readFileSync(path.join(__dirname, "../../src/js/pages/play/index.js"), "utf8");
 
 test("a signed-out visitor on any /watch/ url goes to login, never to a guest game", () => {
-	assert.match(page, /if \(\(gameId \|\| replay \|\| watching\) && !sessionUser\) \{[^\n]*\n[^\n]*\n\s*return auth\.login\(window\.location\.pathname \+ /);
+	assert.match(page, /if \(\(gameId \|\| replay \|\| watching\) && !sessionUser\) \{[^}]*return auth\.login\(loginReturnPath\(window\.location\)\);/);
 });
 
 test("signing in from a /replay/:gameId?review=1 link comes back with ?review=1, any other query is dropped (issue 589)", () => {
-	const onlyReview = page.match(/const onlyReview = ([^;]+);/)[1];
-	const keeps = (search) => new Function("window", `return ${onlyReview};`)({ location: { search } });
-	assert.equal(keeps("?review=1"), true);
-	assert.equal(keeps("?review=1&x=2"), false);
-	assert.equal(keeps("?x=1"), false);
-	assert.equal(keeps(""), false);
-	assert.match(page, /return auth\.login\(window\.location\.pathname \+ \(onlyReview \? window\.location\.search : ""\)\);/);
+	assert.equal(loginReturnPath({ pathname: "/replay/g1", search: "?review=1" }), "/replay/g1?review=1");
+	assert.equal(loginReturnPath({ pathname: "/replay/g1", search: "?review=1&x=2" }), "/replay/g1");
+	assert.equal(loginReturnPath({ pathname: "/replay/g1", search: "?x=1" }), "/replay/g1");
+	assert.equal(loginReturnPath({ pathname: "/play/g1", search: "" }), "/play/g1");
+	assert.equal(loginReturnPath({ pathname: "/replay/g1", search: "?review=" }), "/replay/g1?review=", "an empty review value still counts as only ?review");
 });
 
 test("a signed-in player on a bare /watch/ stays on the page instead of going Home", () => {

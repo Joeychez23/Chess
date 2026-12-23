@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc, functionBody } = require("../helpers/source.js");
-const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
+const { t } = require("../../src/js/i18n/index.js"); // THE PAGE'S t, ENGLISH IN NODE
 const { resultWord, reasonTail } = require("../../src/js/pages/utils/gameText.js"); // MOVED OUT OF HOME (SHARED WITH THE PROFILE)
 const { reviewable } = require("../../src/js/gameplay/review/reviewable.js");
 
@@ -13,6 +13,15 @@ const NOT_CLOSED = "Your other game couldn't be closed. Try again.";
 const markOpenGame = (btn) => new Function("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
 
 const reasonText = (r) => new Function("reason", "t", "reasonTail", body("reasonText"))(r, t, reasonTail);
+
+/** listFinishedGames on stubs: its rows, each element keeping its query parts & appended children */
+function listFinished(games) {
+	const node = () => { const parts = {}; return { set innerHTML(v) {}, querySelector: (q) => (parts[q] ||= {}), setAttribute() {}, parts, children: [], append(child) { this.children.push(child); } }; };
+	const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
+	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", "reviewable", body("listFinishedGames"))(
+		{ closed_game_list: games }, {}, { createElement: node }, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, resultWord, reviewable);
+	return finishedList.rows;
+}
 
 test("the finished-games reason uses reasonLine, first letter upper case; the raw word only with no line", () => {
 	assert.equal(reasonText("king"), " // By taking the King");
@@ -25,25 +34,15 @@ test("the finished-games reason uses reasonLine, first letter upper case; the ra
 });
 
 test("an aborted finished game reads Aborted once, with no Draw and no repeated reason", () => {
-	const node = () => { const parts = {}; return { set innerHTML(v) {}, querySelector: (q) => (parts[q] ||= {}), parts }; };
-	const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
-	const document = { createElement: () => ({ ...node(), append(child) { this.child = child; } }) };
-	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", "reviewable", body("listFinishedGames"))(
-		{ closed_game_list: [{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }] }, {}, document, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, resultWord, reviewable);
-	const link = finishedList.rows[0].child;
+	const [row] = listFinished([{ game_id: "g1", winner: "draw", reason: "abort", player_color: "w" }]);
+	assert.equal(row.children.length, 1, "no Review link");
+	const [link] = row.children;
 	assert.equal(link.parts[".label"].innerText, "Aborted");
 	assert.equal(link.parts[".gameInfo"].innerText, "vs Bob // You play white");
 });
 
 test("a finished game gets a Review link only with 1 to 400 moves, or with no count from an older data service", () => {
-	const listed = (moveCount) => {
-		const node = () => ({ set innerHTML(v) {}, querySelector: () => ({}), setAttribute() {} });
-		const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
-		const document = { createElement: () => ({ ...node(), children: [], append(child) { this.children.push(child); } }) };
-		new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", "reviewable", body("listFinishedGames"))(
-			{ closed_game_list: [{ game_id: "g1", winner: "w", reason: "forfeit", player_color: "w", move_count: moveCount }] }, {}, document, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, resultWord, reviewable);
-		return finishedList.rows[0].children.length; // THE GAME'S LINK, & ITS REVIEW LINK WHEN THERE IS ONE
-	};
+	const listed = (moveCount) => listFinished([{ game_id: "g1", winner: "w", reason: "forfeit", player_color: "w", move_count: moveCount }])[0].children.length; // THE GAME'S LINK, & ITS REVIEW LINK WHEN THERE IS ONE
 	assert.equal(listed(0), 1);
 	assert.equal(listed(401), 1);
 	assert.equal(listed(30), 2);

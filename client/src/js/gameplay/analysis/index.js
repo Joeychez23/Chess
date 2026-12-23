@@ -38,8 +38,8 @@ let scores = []; // WHITE'S WIN CHANCE BY PLY (INDEX 0 = THE START), ONLY THE AN
 let scoresFor = null; // THE GAME THEY'RE FOR, A NEW ONE (RESTART, REMATCH) STARTS THEM OVER
 let startPly = 0; // THE GAME'S START POSITION'S PLY (A SET POSITION'S IS PAST 0)
 let failed = false; // THE LAST ANSWER WAS BAD, THE MONITOR SHOWS "NO SIGNAL" UNTIL A GOOD ONE
-let local = false; // THE ANALYSIS BOARD: THE BROWSER'S ENGINE FILLS THE BAR (showLocalEval), THE SERVER IS NEVER ASKED
-let review = null; // { gameId, scores } A REPLAY'S SAVED REVIEW (useReviewScores): ITS WIN CHANCES ARE THE MONITOR'S GRAPH, THE SERVER IS NEVER ASKED
+let local = false; // THE ANALYSIS BOARD OR A REPLAY'S REVIEW (useLocalEval): showLocalEval FILLS THE BAR, THE SERVER IS NEVER ASKED
+let reviewScores = null; // A REPLAY'S SAVED REVIEW (useReviewScores, WHICH SETS local TOO): WHITE'S WIN CHANCE BY PLY FOR THE MONITOR'S GRAPH
 
 /* ---------------------------------------------------------------- */
 // Ask The Server
@@ -81,7 +81,6 @@ export function syncAnalysis(response) {
 		failed = false;
 		startPly = 0;
 	}
-	if (review && review.gameId != game.GAME_ID) { review = null; } // A NEW GAME (RESTART, REMATCH) DROPS THE REVIEW
 	startPly = startPlyFor(startPly, response); // ONLY GET /game SENDS start_params, A MOVE'S ANSWER KEEPS THE ONE WE HAVE
 	scores = trimScores(scores, boardPly(board)); // A TAKEBACK DROPS THE SCORES PAST THE NEW BOARD
 	showBar();
@@ -186,7 +185,7 @@ function showBar() {
  * An answer for an old board is dropped, the new board asked for itself. A good one is kept by ply, a bad one sets failed (the next good one clears it)
  */
 async function updateBar() {
-	if (local || review) { return; } // showLocalEval FILLS IT, THE REVIEW HAS EVERY POSITION'S
+	if (local) { return; } // showLocalEval FILLS IT (THE ANALYSIS BOARD, OR A REPLAY'S REVIEW: IT HAS EVERY POSITION'S)
 	if (!(barUsed() || watched) || !barAllowed || board == barBoard) { return; }
 	const asked = board;
 	barBoard = asked;
@@ -212,7 +211,7 @@ async function updateBar() {
 /* ---------------------------------------------------------------- */
 /**
  * @description The analysis board's bar (gameplay/freeboard/enginePanel.js): allowed & shown whatever the saved setting, filled by
- * showLocalEval, never asked about through the server. The menu's Eval Bar & Hint stay hidden. Only the analysis page calls this
+ * showLocalEval, never asked about through the server. The menu's Eval Bar & Hint stay hidden. The analysis board calls this, & a replay's review (through useReviewScores)
  */
 export function useLocalEval() {
 	local = true;
@@ -266,17 +265,18 @@ export function hideEvalBar(hidden) {
  * @return {[object]} { allowed, scores, failed } [allowed: an AI game or a finished one, scores: White's win chance by ply up to the latest board (null where none came)]
  */
 export function evalState() {
-	if (review) { return { allowed: true, scores: review.scores, failed: false }; } // THE WHOLE GAME, WHICHEVER POSITION THE REPLAY SHOWS
+	if (reviewScores) { return { allowed: true, scores: reviewScores, failed: false }; } // THE WHOLE GAME, WHICHEVER POSITION THE REPLAY SHOWS
 	return { allowed: barAllowed, scores: trimScores(scores, board ? boardPly(board) : 0), failed };
 }
 
 /**
- * @description A replay's saved review (gameplay/replay/index.js startReview) fills the monitor's graph: from now on evalState() returns
- * all of its win chances, whatever board is shown, & the server is never asked for the evaluation. A new game drops them (syncAnalysis)
+ * @description A replay's saved review (gameplay/replay/index.js startReview) fills the monitor's graph & the bar: from now on evalState() returns
+ * all of its win chances, whatever board is shown, the bar shows the review's numbers (useLocalEval, showLocalEval) & the server is never asked again
  * @param  {[array]} winChances [White's win chance 0-100 after each ply, index 0 = the start]
  */
 export function useReviewScores(winChances) {
-	review = { gameId: game.GAME_ID, scores: winChances.map((chance) => Math.round(chance)) };
+	useLocalEval();
+	reviewScores = winChances.map((chance) => Math.round(chance));
 	failed = false;
 	game.refresh = true; // THE MONITOR SHOWS IT
 }

@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { gamePositions, moveLabel, moveAccuracy, isBestMove, buildReview } = require("../../utils/review.js");
+const { gamePositions, moveLabel, moveAccuracy, buildReview } = require("../../utils/review.js");
 
 test("thresholds: 5, 10 and 15 points of win chance lost", () => {
 	assert.equal(moveLabel(4.99), "");
@@ -90,13 +90,4 @@ test("an underpromotion on the engine's squares isn't best, its promotion is", (
 	assert.equal(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "q" }]).positions[0].best, "e7e8q");
 	assert.deepEqual(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "q" }]).labels, ["best"]);
 	assert.deepEqual(buildReview(analyses, [{ color: "w", from: "e7", to: "e8", promotion: "n" }]).labels, [""]);
-});
-
-test("a four letter best from an older saved review is matched on its squares", () => {
-	assert.equal(isBestMove("e7e8", { from: "e7", to: "e8", promotion: "n" }), true);
-	assert.equal(isBestMove("e2e4", { from: "e2", to: "e4" }), true);
-	assert.equal(isBestMove("e7e8q", { from: "e7", to: "e8", promotion: "q" }), true);
-	assert.equal(isBestMove("e7e8q", { from: "e7", to: "e8", promotion: "r" }), false);
-	assert.equal(isBestMove("e7e8q", { from: "e7", to: "e8" }), false);
-	assert.equal(isBestMove(null, { from: "e2", to: "e4" }), false);
 });

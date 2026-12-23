@@ -32,7 +32,7 @@ describe("db/", () => {
 		"closeGame", "closeOverdueGame", "deleteInvite", "deleteReportsOf", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "eraseGamesOf", "erasePlayer", "findBlocked", "findUsername",
 		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveBlockedLists", "leaveFriends", "listReports", "loadExplorer", "loadReview", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "randomPuzzle", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReviewOnce", "searchUsernames", "startSession",
 		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 

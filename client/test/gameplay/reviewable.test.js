@@ -2,7 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { reviewable, MAX_REVIEW_PLIES } = require("../../src/js/gameplay/review/reviewable.js");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 
 test("a chess game with 1 to 400 moves can be reviewed; none, too many, an aborted or a card game can't", () => {
 	assert.equal(MAX_REVIEW_PLIES, 400);
@@ -15,10 +15,26 @@ test("a chess game with 1 to 400 moves can be reviewed; none, too many, an abort
 	assert.equal(reviewable({ reason: "checkmate" }), false); // NO COUNT
 });
 
-test("the replay, the game-over menu & Home all ask reviewable, with the moves each knows", () => {
+test("the replay asks reviewable with its own moves, & a repeat game over re-checks the menu's Review item", () => {
 	assert.match(readSrc("js/gameplay/replay/index.js"), /reviewable\(\{ mode: response\.mode, reason: response\.reason, plies: positions\.length - 1 \}\)/);
-	const offers = readSrc("js/gameplay/menu/offers.js");
-	assert.match(offers, /optReviewBtn\.parentElement\.hidden = optReplayBtn\.parentElement\.hidden \|\| !reviewable\(\{ reason: game\.result\?\.reason, plies: moveCount\(\) \}\)/);
-	assert.match(offers, /if \(game\.gameOver\) \{ showReviewItem\(\); return; \}/); // A FRIEND'S LAST MOVE LANDING AFTER THE SOCKET'S GAME OVER IS COUNTED
-	assert.match(readSrc("js/pages/home/index.js"), /if \(reviewable\(\{ mode: game\.mode, reason: game\.reason, plies: game\.move_count \?\? 1 \}\)\)/);
+	assert.match(readSrc("js/gameplay/menu/offers.js"), /if \(game\.gameOver\) \{ showReviewItem\(\); return; \}/); // A FRIEND'S LAST MOVE LANDING AFTER THE SOCKET'S GAME OVER IS COUNTED
+});
+
+/** The game-over menu's Review item (menu/offers.js showReviewItem) on stubs: true when it shows */
+function reviewItemShown({ signedIn = true, readOnly = false, cardGame = null, reason = "checkmate", moves = 20 } = {}) {
+	const optReviewBtn = { parentElement: { hidden: true } };
+	const game = { SIGNED_IN: signedIn, readOnly, cardGame, result: { reason } };
+	const { showReviewItem } = runFunctions(readSrc("js/gameplay/menu/offers.js"), ["replayOffered", "showReviewItem"], { game, optReviewBtn, reviewable, moveCount: () => moves });
+	showReviewItem();
+	return !optReviewBtn.parentElement.hidden;
+}
+
+test("the game-over menu's Review item shows with Replay, for a game the review takes", () => {
+	assert.equal(reviewItemShown(), true);
+	assert.equal(reviewItemShown({ signedIn: false }), false, "no Replay for a guest");
+	assert.equal(reviewItemShown({ readOnly: true }), false, "no Replay on a read-only board");
+	assert.equal(reviewItemShown({ cardGame: {} }), false, "no Replay for a card game");
+	assert.equal(reviewItemShown({ reason: "abort" }), false);
+	assert.equal(reviewItemShown({ moves: 0 }), false);
+	assert.equal(reviewItemShown({ moves: 401 }), false);
 });

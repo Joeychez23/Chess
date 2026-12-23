@@ -9,8 +9,7 @@
 /* ---------------------------------------------------------------- */
 
 const { retrieveUser, updateUserSettings, claimUsername, searchUsernames, retrieveFriends, changeFriend, deleteUser } = require("../dataClient.js");
-const { leaveAllGames, readSettings, isStatusDisplay } = require("./chess/index.js");
-const { reviewQueue } = require("./chess/chess.review.js"); // A DELETED PLAYER'S QUEUED REVIEW IS DROPPED
+const { leaveAllGames, readSettings, isStatusDisplay, reviewQueue } = require("./chess/index.js"); // reviewQueue: A DELETED PLAYER'S QUEUED REVIEW IS DROPPED
 const { userPlayerId, httpStatus, answerSaved } = require("./answers.js");
 const { isChatSetting } = require("./chess/chess.shapers.js");
 const { checkUsername, readSearchPrefix } = require("../utils/username.js");

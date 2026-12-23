@@ -88,11 +88,11 @@ function syncMarks3D() {
 }
 
 // Puts a replay's best move (game.engineArrow, set by the review) on the 3D board's arrow when it changed. A free board keeps it as
-// the hint marks (marks3D) and a live game has none: both hide an arrow left shown. null (just mounted) counts as none shown
+// the hint marks (marks3D) and a live game has none: both hide an arrow left shown
 function syncArrow3D() {
-	const squares = game.readOnly && !game.freeBoard && game.engineArrow || null;
+	const squares = (game.readOnly && !game.freeBoard && game.engineArrow) || null;
 	const key = squares ? squares.join(",") : "";
-	if (key === (rendererState.state.shownArrow || "")) { return; }
+	if (key === rendererState.state.shownArrow) { return; }
 	rendererState.state.shownArrow = key;
 	rendererState.state.board3D.setArrow(squares);
 }
