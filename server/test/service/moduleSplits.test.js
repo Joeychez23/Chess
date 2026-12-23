@@ -39,9 +39,10 @@ describe("controllers/chess", () => {
 		const expected = ["acceptGame", "aiLevel", "aiMoveGame", "analysisGame", "blockOpponent", "botMove", "cancelRematchGame", "challengeGame", "changeGauntlet", "currentGame", "declineDrawGame",
 			"declineGame", "declineTakebackGame", "drawGame", "forfeitGame", "forfeitGauntlet", "getChallenge", "getChat", "getExplorer", "getGame", "getGauntlet", "getLevels", "getLiveGames", "getNextPuzzle", "getPgn", "getRatings", "getUserGames", "getWatchGame",
 			"httpStatus", "inviteGame", "isStatusDisplay", "joinGame", "leaveAllGames", "listGauntlets", "moveGame", "moveGauntlet", "movePuzzle", "newGame", "nextGauntlet", "notInGame", "notYours", "playerInGame",
-			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "showGauntlet", "startGauntlet", "takebackGame", "unfeatureGauntlet", "userPlayerId"];
+			"readSettings", "rematchGame", "reply", "reportGame", "restartGame", "retrieveGame", "reviewGame", "reviewQueue", "showGauntlet", "startGauntlet", "takebackGame", "unfeatureGauntlet", "userPlayerId"];
 		assert.deepStrictEqual(Object.keys(chess).sort(), expected);
-		for (const name of expected) { assert.equal(typeof chess[name], "function", name); }
+		for (const name of expected.filter((name) => name != "reviewQueue")) { assert.equal(typeof chess[name], "function", name); }
+		assert.equal(typeof chess.reviewQueue.forget, "function"); // The one review queue, for userController's account delete
 	});
 
 	test("aiTurns and runningAnalyses live once, in chess.play.js", () => {

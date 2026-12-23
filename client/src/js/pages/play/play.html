@@ -208,7 +208,7 @@
 			<p id="reviewStatus" aria-live="polite"></p> <!-- "Reviewing… 12 / 81", OR WHY IT COULDN'T BE MADE -->
 			<div id="reviewPanel" role="region" aria-labelledby="reviewTitle" tabindex="-1" hidden>
 				<h3 id="reviewTitle">Review</h3>
-				<svg id="reviewGraph" role="img" aria-label="Evaluation graph" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK JUMPS THERE -->
+				<svg id="reviewGraph" role="slider" tabindex="0" aria-label="Evaluation graph" aria-valuemin="0" preserveAspectRatio="none"> <!-- WHITE'S WIN CHANCE AT EVERY MOVE, A CLICK OR A KEY (review/index.js) JUMPS THERE -->
 					<line id="reviewGraphMiddle" x1="0" y1="40" x2="300" y2="40"></line>
 					<polyline id="reviewGraphLine" fill="none"></polyline>
 					<line id="reviewGraphCursor"></line>

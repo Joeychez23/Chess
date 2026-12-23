@@ -74,7 +74,8 @@ module.exports = {
 	endSession: dbSessions.endSession,
 
 	// Reviews
-	saveReview: dbReview.saveReview,
+	saveReviewOnce: dbReview.saveReviewOnce,
+	loadReview: dbReview.loadReview,
 
 	// Opening explorer cache
 	loadExplorer: dbExplorer.loadExplorer,

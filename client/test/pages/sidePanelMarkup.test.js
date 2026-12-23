@@ -29,6 +29,12 @@ test("the game review is a panel section with its button, status, title, graph a
 	assert.ok(Object.hasOwn(game, "Review"), "the title's Spanish");
 });
 
+test("the evaluation graph is a slider the keyboard reaches, with a focus ring", () => {
+	assert.match(play, /<svg id="reviewGraph" role="slider" tabindex="0" aria-label="Evaluation graph" aria-valuemin="0"/);
+	assert.ok(Object.hasOwn(game, "Evaluation graph"), "its name's Spanish");
+	assert.match(require("fs").readFileSync(require("path").join(__dirname, "../../src/css/boardTools.css"), "utf8"), /#reviewGraph:focus-visible \{/);
+});
+
 test("the head holds a hidden title and a hidden opening", () => {
 	assert.match(play, /<header id="panelHead"><h2 id="panelTitle" hidden><\/h2><p id="panelOpening" hidden><\/p><\/header>/);
 });

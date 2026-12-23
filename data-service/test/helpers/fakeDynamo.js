@@ -20,7 +20,7 @@ let lagging = false; // staleReads()
 let throttledReads = 0; // throttleBatchReads()
 let failingReads = false; // failBatchReads()
 let scanPage = Infinity; // scanPageSize(): ITEMS PER Scan PAGE (DYNAMODB CUTS A PAGE AT 1 MB)
-const failingWrites = new Set(); // failTransactionWrite()
+const failingWrites = new Map(); // KEY -> TRANSACTIONS LEFT TO CANCEL, failTransactionWrite()
 const batchGets = new Map(); // TABLE NAME -> BATCH GETS SINCE reset(), batchGetCount()
 const KEYS = { chess_db: "game_id", user_db: "user_id", report_db: "report_id", puzzle_db: "pk" }; // HASH KEYS, MATCH terraform/modules/dynamodb
 const RANGES = { puzzle_db: "sk" }; // RANGE KEYS (S), MATCH terraform/modules/dynamodb. SUCH A TABLE'S ITEMS ARE STORED (& peek'd) AS "<hash>/<range>"
@@ -96,11 +96,12 @@ function failBatchReads(on) {
 }
 
 /**
- * @description Makes every transaction that writes this item cancel, like DynamoDB when another request holds it, until reset()
+ * @description Makes every transaction that writes this item cancel, like DynamoDB when another request holds it, until reset() or times are used up
  * @param  {[string]} key [game_id or user_id]
+ * @param  {[number]} times [how many transactions cancel, every one when left out]
  */
-function failTransactionWrite(key) {
-	failingWrites.add(key);
+function failTransactionWrite(key, times = Infinity) {
+	failingWrites.set(key, times);
 }
 
 /**
@@ -328,6 +329,10 @@ async function transactWriteItems({ TransactItems }) {
 		}
 	});
 	if (reasons.some((reason) => reason.Code != "None")) {
+		for (const { key } of writes.filter(({ key }) => failingWrites.has(key))) { // ONE OF ITS times USED UP
+			const left = failingWrites.get(key) - 1;
+			if (left > 0) { failingWrites.set(key, left); } else { failingWrites.delete(key); }
+		}
 		const err = new Error(`Transaction cancelled, please refer cancellation reasons for specific reasons [${reasons.map((reason) => reason.Code).join(", ")}]`);
 		err.name = "TransactionCanceledException";
 		err.CancellationReasons = reasons;

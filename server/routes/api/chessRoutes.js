@@ -8,7 +8,7 @@
 
 const router = require('express').Router();
 const { requireAuth, optionalAuth } = require('../../middleware/auth.js');
-const { limitNewGames, limitAiMoves, limitBotMoves, limitAnalysis, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
+const { limitNewGames, limitAiMoves, limitBotMoves, limitAnalysis, limitReview, limitExplorer, limitPuzzles, limitReports, limitFriends } = require('../../middleware/rateLimit.js');
 const {
 	getGame,
 	getPgn,
@@ -90,7 +90,7 @@ router.route('/game/:gameId/analysis').post(optionalAuth, limitAnalysis, analysi
 
 // /api/chess/game/:gameId/review: signed in players of a finished game. The saved review, or the game queued for the engine
 // and its progress (202), the client asks again until it's done. 429 past the analysis limits
-router.route('/game/:gameId/review').post(optionalAuth, limitAnalysis, reviewGame);
+router.route('/game/:gameId/review').post(optionalAuth, limitReview, reviewGame);
 
 // /api/chess/game/:gameId/takeback: AI games take back the player's last move and the AI's reply (409 while the AI's
 // move is being picked). Friend games ask the opponent, or accept their request

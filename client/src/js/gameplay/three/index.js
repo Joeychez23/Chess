@@ -11,6 +11,7 @@
 import { Mesh } from "three";
 
 import { view, removePiece, requestRender } from "./three.mount.js"; // mount() and unmount(), the room and the frame loop
+import { showArrow } from "./arrow.js"; // The review's best-move arrow (#584)
 export { view, removePiece, requestRender, mount, whenDrawn, unmount } from "./three.mount.js";
 export { yawToward, yawSide, storedYaw, setYaw, faceTravel, setFacing, turnTo } from "./three.facing.js"; // Which way a piece faces
 import { fileOf, rowOf, center } from "./squares.js";
@@ -114,6 +115,16 @@ export function highlight(squares, kind) {
 		view.scene.add(mesh);
 		meshes.set(square, mesh);
 	}
+	requestRender();
+}
+
+/**
+ * @description Shows the game review's best move as a flat arrow on the board, or hides it (renderer.draw.js syncArrow3D)
+ * @param  {[array]} squares [["e2", "e4"], null for none]
+ */
+export function setArrow(squares) {
+	if (!view) { return; }
+	showArrow(view, squares);
 	requestRender();
 }
 

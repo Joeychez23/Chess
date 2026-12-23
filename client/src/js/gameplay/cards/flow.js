@@ -211,7 +211,7 @@ async function runCardGuyLoop() {
 			await wait(RETRY_WAIT);
 		}
 	}
-	if (cards.result) { showGameOver(cards.result); } // does nothing when it's already shown
+	if (cards.result) { showGameOver(cards.result); } // when it's already shown this only re-checks the Review item
 }
 
 /* ---------------------------------------------------------------- */

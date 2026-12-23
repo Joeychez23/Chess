@@ -25,13 +25,14 @@ describe("db/", () => {
 	// & what's been added since: addToRecords, retrieveProfile, retrieveLeaderboard (profiles & the leaderboard), retrieveLiveGames, watchGameIds (spectating),
 	// appendChat, readChat, removeChat, chatModes, blockedEither, saveReport, listReports (chat), findBlocked (unblocking a player with no username),
 	// erasePlayer, eraseGamesOf, leaveBlockedLists, deleteReportsOf (Delete my account, in place of expireFinishedAiGames & anonymizeFriendGames),
-	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications), randomPuzzle, retrievePuzzle (puzzles; gauntlets are required from db.gauntlets.js)
+	// retrieveNotifyTarget, savePushSub, removePushSubs, unsubscribeEmail, claimDueWarnings (notifications), randomPuzzle, retrievePuzzle (puzzles; gauntlets are required from db.gauntlets.js),
+	// loadReview (a review in its own item)
 	const EXPECTED_EXPORTS = [
 		"acceptInvite", "acceptRematch", "addToRecords", "appendChat", "blockedEither", "cancelRematch", "changeFriends", "chatModes", "checkTables", "claimDueWarnings", "claimUsername",
 		"closeGame", "closeOverdueGame", "deleteInvite", "deleteReportsOf", "deleteUser", "endDrawOffer", "endSession", "endTakeback", "eraseGamesOf", "erasePlayer", "findBlocked", "findUsername",
-		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveBlockedLists", "leaveFriends", "listReports", "loadExplorer", "movePlayersGame", "offerDraw", "pruneClosedGames",
+		"finishClosedGame", "hasPushSub", "initializeGame", "initializeUser", "leaveBlockedLists", "leaveFriends", "listReports", "loadExplorer", "loadReview", "movePlayersGame", "offerDraw", "pruneClosedGames",
 		"pruneInvites", "pruneOpenGames", "randomPuzzle", "rateGame", "readChat", "removeChat", "removePushSubs", "requestRematch", "requestTakeback", "retrieveFriends", "retrieveGame",
-		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReview", "searchUsernames", "startSession",
+		"retrieveLeaderboard", "retrieveLiveGames", "retrieveNotifyTarget", "retrieveProfile", "retrievePuzzle", "retrieveRatings", "retrieveUser", "saveCardsState", "saveExplorer", "saveLastColor", "saveOpening", "savePushSub", "saveReport", "saveReviewOnce", "searchUsernames", "startSession",
 		"takeOpenSeat", "unsubscribeEmail", "updateGame", "updateUser", "updateUserSettings", "watchGameIds",
 	];
 
@@ -98,10 +99,11 @@ describe("controllers/game/", () => {
 	const { test } = require("node:test");
 	const assert = require("node:assert/strict");
 
-	// Every game handler by name: the list from before the split & what's been added since: liveGames, watchGame (spectating), matchGame (matchmaking)
+	// Every game handler by name: the list from before the split & what's been added since: liveGames, watchGame (spectating), matchGame (matchmaking),
+	// loadReviewGame (a review in its own item)
 	const EXPECTED_EXPORTS = [
 		"acceptGame", "aiDrawGame", "aiMoveGame", "blockOpponent", "cancelRematchGame", "challengeGame", "currentGame", "declineDrawGame", "declineGame",
-		"declineTakebackGame", "drawGame", "flagGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "matchGame", "moveGame",
+		"declineTakebackGame", "drawGame", "flagGame", "forfeitGame", "getChallenge", "getChat", "getGame", "getRatings", "inviteGame", "joinGame", "liveGames", "loadReviewGame", "matchGame", "moveGame",
 		"newAiGame", "newCardsGame", "newGuestGame", "openingGame", "postChat", "rematchGame", "reportGame", "saveCardsGame", "saveReviewGame", "takebackGame", "watchGame",
 	];
 

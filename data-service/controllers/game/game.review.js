@@ -1,7 +1,8 @@
 /*
  *  game.review.js  --  data service
  *	Game Routes: game review
- *  The chess server's finished review of a closed game, saved once on the game. Only the chess server calls it (signed, no player)
+ *  The chess server's finished review of a closed game, saved once in its own item (db.review.js) & read back. Only the chess server calls
+ *  these (signed, no player)
  *
  */
 
@@ -9,7 +10,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { retrieveGame, saveReview } = require("../../db/index.js");
+const { retrieveGame, saveReviewOnce, loadReview } = require("../../db/index.js");
 const { refuse } = require("../../utils/refuse.js");
 
 // A 400 ply review is about 30000 characters
@@ -35,13 +36,24 @@ async function saveReviewGame(req, res) {
 
 	const { review } = req.body || {};
 	if (!validReview(review, gameData.moves.S.length)) { return refuse(req, res, 400, "Invalid review"); }
-	if (gameData.review) { return res.json({ status: 200, review: gameData.review.S }); }
+	const saved = await saveReviewOnce(gameData, review);
+	if (!saved) { return refuse(req, res, 409, "Game is not over"); }
+	return res.json({ status: 200, review: saved });
+}
 
-	if (await saveReview(gameData, review)) { return res.json({ status: 200, review }); }
-	// Another save landed since the read
-	const latest = await retrieveGame(req.params.gameId, true);
-	if (!latest.game_data?.review) { return refuse(req, res, 409, "Game is not over"); } // The condition failed on the state, not on a review
-	return res.json({ status: 200, review: latest.game_data.review.S });
+/* ---------------------------------------------------------------- */
+// Load Review (GET)
+/* ---------------------------------------------------------------- */
+/**
+ * @description A game's saved review, for the chess server's review route once the game says reviewed. Checked against no player: the
+ * chess server has already checked the asker is in the game
+ * @param  {[string]} req.params.gameId [game id]
+ * @return {[object]} response [{ status: 200, review } | 404 none]
+ */
+async function loadReviewGame(req, res) {
+	const review = await loadReview(req.params.gameId);
+	if (!review) { return refuse(req, res, 404, "No review"); }
+	return res.json({ status: 200, review });
 }
 
 /**
@@ -55,4 +67,4 @@ function validReview(review, plies) {
 		&& Array.isArray(review.labels) && review.labels.length == plies && JSON.stringify(review).length <= REVIEW_LENGTH;
 }
 
-module.exports = { saveReviewGame };
+module.exports = { saveReviewGame, loadReviewGame };

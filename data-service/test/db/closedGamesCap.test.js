@@ -71,3 +71,21 @@ test("a row from before the cap is cut to 500 on its next close, without making 
 	assert.deepEqual(closed(), [...ids.slice(201), "new"]);
 	assert.equal(fakeDynamo.peek("chess_db", "g0"), undefined);
 });
+
+test("a dropped reviewed AI game's review item gets the game's expireAt, and a game with no review item gets none made", async (t) => {
+	await keptGame("old-reviewed", "CHESS_AI");
+	await keptGame("old-ai", "CHESS_AI");
+	await dbClient.connection.putItem({ TableName: "chess_db", Item: { game_id: { S: "review#old-reviewed" }, review: { S: "{}" } } }); // Kept forever, like its game
+	const filler = Array.from({ length: 499 }, (_, i) => `g${i}`);
+	fakeDynamo.poke("user_db", "alice", { open_games: { S: JSON.stringify(["new"]) }, closed_games: { S: JSON.stringify(["old-reviewed", "old-ai", ...filler]) } });
+	const saves = countExpirySaves(t);
+
+	await db.movePlayersGame({ white_player_id: { S: "alice" }, black_player_id: { S: "CHESS_AI" } }, "new", "open_games", "closed_games");
+	await until(() => saves.done == 4); // Both games, then each one's review item
+
+	const expireAt = fakeDynamo.peek("chess_db", "old-reviewed").expireAt;
+	assert.ok(expireAt);
+	assert.deepEqual(fakeDynamo.peek("chess_db", "review#old-reviewed").expireAt, expireAt); // TTL TAKES BOTH TOGETHER
+	assert.ok(fakeDynamo.peek("chess_db", "old-ai").expireAt);
+	assert.equal(fakeDynamo.peek("chess_db", "review#old-ai"), undefined);
+});

@@ -14,6 +14,7 @@ const { overdue, AI_PLAYER_ID } = require("../utils/games.js");
 const dbClient = require("./db.client.js");
 const dbGames = require("./db.games.js");
 const dbUsers = require("./db.users.js");
+const { moveCount } = require("../utils/record.js");
 
 const FINISHED_GAMES = 20; // Games Finished games on Home shows, closed_games keeps the newest 500 (db.users.js CLOSED_GAMES_KEPT)
 
@@ -71,11 +72,15 @@ async function closeOverdueGames(games) {
 /**
  * @description Finds the user's newest finished games for Finished games on Home, dropping any TTL already deleted from closed_games
  * @param  {[object]} userData [user item from retrieveUser]
- * @return {[object]} userData [same item, closed_game_list = up to FINISHED_GAMES closed game items, newest first]
+ * @return {[object]} userData [same item, closed_game_list = up to FINISHED_GAMES closed game items, newest first, each with move_count in place of its moves]
  */
 async function pruneClosedGames(userData) {
-	const games = await pruneGameList(userData, "closed_games", FINISHED_GAMES);
+	const games = await pruneGameList(userData, "closed_games", FINISHED_GAMES, ["moves"]);
 	userData.closed_game_list = games.filter((game) => game.state?.S == "CLOSED").reverse(); // The newest is last in closed_games
+	for (const game of userData.closed_game_list) { // Home only needs how many (its Review link), not the moves
+		game.move_count = { N: String(moveCount(game)) };
+		delete game.moves;
+	}
 	return userData;
 }
 
@@ -120,10 +125,11 @@ async function pruneInvites(userData) {
  * @param  {[object]} userData [user item from retrieveUser, userData[listName].S is updated to the pruned list]
  * @param  {[string]} listName ["open_games", "requested_games" or "closed_games"]
  * @param  {[number]} newest [stop once this many games are found, reading from the newest: older ids aren't checked. Left out = the whole list]
+ * @param  {[array]} extraFields [attributes read beside the usual ones (db.client.js readListGames)]
  * @return {[array]} games [the found games in list order (newest last): game_id, player ids, names, state, result, level & start settings]
  * @throws when the games can't all be read (db.client.js readListGames), a missed game would look expired
  */
-async function pruneGameList(userData, listName, newest = Infinity) {
+async function pruneGameList(userData, listName, newest = Infinity, extraFields = []) {
 	const gameIds = [...new Set(JSON.parse(userData[listName].S))]; // A batch get fails on duplicate keys
 	if (gameIds.length == 0) { return []; }
 
@@ -133,7 +139,7 @@ async function pruneGameList(userData, listName, newest = Infinity) {
 	let unread = gameIds.length;
 	while (unread > 0 && foundGames.size < newest) {
 		const page = gameIds.slice(Math.max(0, unread - pageSize), unread);
-		for (const game of await dbClient.readListGames(page, listName)) {
+		for (const game of await dbClient.readListGames(page, listName, extraFields)) {
 			if (isTheirGame(game, userId)) { foundGames.set(game.game_id.S, game); }
 		}
 		unread -= page.length;

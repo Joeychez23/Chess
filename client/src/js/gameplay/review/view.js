@@ -41,6 +41,22 @@ function plyAtX(x, width, count) {
 	return Math.min(count - 1, Math.max(0, Math.round(x / (width / (count - 1)))));
 }
 
+/**
+ * @description The position a key moves the graph to, as a slider (#591): Left & Down one back, Right & Up one on, Page Up & Page Down ten,
+ * Home & End the start & the last move
+ * @param  {[string]} key [the keydown's key]
+ * @param  {[number]} ply [the position shown]
+ * @param  {[number]} count [positions on the graph]
+ * @return {[number|null]} ply [0..count - 1, null: not the graph's key]
+ */
+function graphKeyPly(key, ply, count) {
+	const steps = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
+	if (key === "Home") { return 0; }
+	if (key === "End") { return Math.max(0, count - 1); }
+	if (!(key in steps)) { return null; }
+	return Math.min(Math.max(0, count - 1), Math.max(0, ply + steps[key]));
+}
+
 /* ---------------------------------------------------------------- */
 // Labels & summary
 /* ---------------------------------------------------------------- */
@@ -152,4 +168,4 @@ function reviewPeek(state, t) {
 	};
 }
 
-module.exports = { graphPoints, plyAtX, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote, reviewPeek };
+module.exports = { graphPoints, plyAtX, graphKeyPly, labelMark, labelName, summaryRows, arrowFor, graphMarks, evalText, moveNote, reviewPeek };

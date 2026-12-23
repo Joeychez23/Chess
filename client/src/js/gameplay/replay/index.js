@@ -16,8 +16,9 @@ const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
 const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
-const { useLocalEval, showLocalEval } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD, FILLED FROM THE REVIEW
+const { showLocalEval, useReviewScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
 const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
+const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES IT TAKES
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
 const { arrowKey } = require("../../pages/utils/nav.js"); // W, A, S & D ARE THE ARROWS
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./positions.js"); // EVERY POSITION OF THE GAME, WITH ITS FACING
@@ -74,19 +75,9 @@ export function startReplay(response) {
 			},
 		});
 	}
-	replayPeek = { reviewable: canReview(response), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE
+	replayPeek = { reviewable: reviewable({ mode: response.mode, reason: response.reason, plies: positions.length - 1 }), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE
 	startSteps(positions, positions.length - 1);
 	startReview();
-}
-
-/**
- * @description Whether a replay can be reviewed: not an aborted game, one with no moves or one too long (the server's MAX_REVIEW_PLIES)
- * @param  {[object]} response [the game, from renderCanvas()]
- * @return {[boolean]}
- */
-function canReview(response) {
-	const plies = positions.length - 1;
-	return !(response.mode === "cards" || response.reason == "abort" || plies < 1 || plies > 400); // 400: THE SERVER'S MAX_REVIEW_PLIES (server/utils/review.js)
 }
 
 /**
@@ -117,8 +108,8 @@ function applyPeek(event) {
 
 /**
  * @description The Review button of a replay (#91): the server reviews the game once, the page asks until it's made, then the moves get
- * their labels & each step fills the bar & draws the engine's move (gameplay/review/index.js). Not for an aborted game, one with
- * no moves or one too long to review (the server's MAX_REVIEW_PLIES). /replay/:gameId?review=1 starts it at once
+ * their labels & each step fills the bar & draws the engine's move (gameplay/review/index.js). Only for a game the review takes
+ * (gameplay/review/reviewable.js). /replay/:gameId?review=1 starts it at once
  */
 function startReview() {
 	const asked = new URLSearchParams(window.location.search).get("review"); // HOME'S & THE MENU'S REVIEW LINKS
@@ -128,14 +119,11 @@ function startReview() {
 	}
 	const box = document.getElementById("reviewBox");
 	const button = document.getElementById("replayReview");
-	let barOn = false;
 	const review = createReview({
 		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
+		onShow: function (shown) { useReviewScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE, & THE BAR ITS NUMBERS: THE SERVER ISN'T ASKED AGAIN
 		setMoveLabels,
-		showEval: function (chance) {
-			if (!barOn) { useLocalEval(); barOn = true; } // THE BAR SHOWS THE REVIEW'S NUMBERS, THE SERVER ISN'T ASKED AGAIN
-			showLocalEval(Math.round(chance));
-		},
+		showEval: function (chance) { showLocalEval(Math.round(chance)); },
 		setArrow: function (arrow) { game.engineArrow = arrow; game.refresh = true; }, // THE ENGINE'S MOVE FROM THE POSITION SHOWN (draw/index.js drawAnnotations)
 		goToPly: go,
 		onStep,
@@ -157,10 +145,7 @@ function startReview() {
 		},
 	});
 	box.hidden = false;
-	button.addEventListener("click", function () { // THE REVIEW IS 2D ONLY (THE ARROW IS DRAWN ON THE 2D BOARD): IN 3D THE SAME REPLAY OPENS IN 2D WITH IT STARTED
-		if (currentView() !== VIEWS.TWO_D) { return window.location.assign(`${window.location.pathname}?review=1`); }
-		review.start();
-	});
+	button.addEventListener("click", function () { review.start(); });
 	window.addEventListener("pagehide", review.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
 	if (asked) { review.start(); }
 }

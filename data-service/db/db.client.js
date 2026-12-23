@@ -1,7 +1,7 @@
 /*
  *  db.client.js  --  data service
  *  The one DynamoDB client every db/ file shares, the table names, the constants more than one file uses,
- *  and the primitives they share: the batch get that asks again for unread keys, and the conditional write
+ *  and the primitives they share: the batch get that asks again for unread keys, the conditional write and a cancelled transaction's codes
  *
  */
 
@@ -79,16 +79,18 @@ function readKeys(table, keys, read) {
  * missed: a game left out would let a check that it's open pass (Delete my data, one friend game at a time)
  * @param  {[array]} gameIds [game ids, no duplicates]
  * @param  {[string]} listName [the list they're from, for the error]
+ * @param  {[array]} extraFields [attributes read beside the usual ones (pruneClosedGames: moves)]
  * @return {[array]} games [the games that exist, in any order]
  * @throws when some keys are still unread after BATCH_READ_TRIES, or the batch get fails (the route answers 500, the chess server 503)
  */
-async function readListGames(gameIds, listName) {
+async function readListGames(gameIds, listName, extraFields = []) {
 	const { items, unread } = await readKeys(CHESS_TABLE, gameIds.map((gameId) => ({ game_id: { S: gameId } })), {
 		// The game exists, who's in it, whether it's an AI game, how it started, how it ended, its opening, when the next move is due
 		// (Your games, Finished games & invites), whether it's a Chess Cards game (Home opens it as one) and a timed game's clocks & board
 		// (whose clock is running, so closeOverdueGames sees a flagged game) and a matched online game's abort_at (so it sees an aborted one),
-		// and each open game's board and piece facing, Home draws it
-		ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, inviter_id, opening, move_deadline, #mode, game_board, w_knight, b_knight, w_piece, b_piece, white_ms, black_ms, turn_started_at, abort_at",
+		// and each open game's board and piece facing, Home draws it. Plus the caller's extraFields
+		ProjectionExpression: "game_id, white_player_id, black_player_id, white_name, black_name, #state, #winner, #reason, ai_level, start_params, inviter_id, opening, move_deadline, #mode, game_board, w_knight, b_knight, w_piece, b_piece, white_ms, black_ms, turn_started_at, abort_at"
+			+ extraFields.map((field) => `, ${field}`).join(""),
 		// "mode" is a DynamoDB reserved word, like "state"
 		ExpressionAttributeNames: { "#state": "state", "#winner": "winner", "#reason": "reason", "#mode": "mode" }
 	});
@@ -120,6 +122,15 @@ async function conditional(method, params, alsoLost = []) {
 }
 
 /**
+ * @description Why a cancelled transaction lost, one code per item ("None", "ConditionalCheckFailed", "TransactionConflict" ...)
+ * @param  {[object]} err
+ * @return {[array]} codes [empty for any other error]
+ */
+function cancelCodes(err) {
+	return err.name == "TransactionCanceledException" ? (err.CancellationReasons || []).map(({ Code }) => Code) : [];
+}
+
+/**
  * @description Runs a conditional update. When the condition fails (another request saved first, or the game moved on), the caller
  * gets its conflict reply instead of an error. Any other error is thrown
  * @param  {[object]} params [updateItem params with a ConditionExpression]
@@ -148,5 +159,6 @@ module.exports = {
 	readKeys,
 	readListGames,
 	conditional,
+	cancelCodes,
 	updateOrConflict
 };

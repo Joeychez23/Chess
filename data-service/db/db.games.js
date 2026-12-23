@@ -203,7 +203,10 @@ async function closeOverdueGame(gameData) {
  */
 function gameItem(item) {
 	const gameData = { ...item, moves: { S: JSON.parse(item.moves.S) }, prev_move: { S: JSON.parse(item.prev_move.S) } };
-	if (item.review) { gameData.review = { S: JSON.parse(item.review.S) }; } // A reviewed game's review (#91), saved as a string like the moves
+	if (item.review) { // A review saved on the game before #587: only whether there is one, loadReview (db.review.js) reads & moves it
+		delete gameData.review;
+		gameData.reviewed = { BOOL: true };
+	}
 	if (item.white_ms) { gameData.clock_now = { N: String(Date.now()) }; } // The client counts the running clock down from here
 	return gameData;
 }

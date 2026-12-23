@@ -10,26 +10,25 @@
 // Global
 /* ---------------------------------------------------------------- */
 
-const { analyzePosition, logEngineFailure } = require("../../utils/ai.js");
+const { analyzePosition, hasAnalysis, logEngineFailure } = require("../../utils/ai.js");
 const { startParams } = require("../../utils/plainItems.js");
 const { gamePositions, MAX_REVIEW_PLIES } = require("../../utils/review.js");
 const { createReviewQueue } = require("../../utils/reviewQueue.js");
-const { saveReview } = require("../../dataClient.js");
+const { saveReview, loadReview } = require("../../dataClient.js");
 const chessGuards = require("./chess.guards.js");
 
 const reviewQueue = createReviewQueue({
-	analyze: (fen) => analyzePosition(fen).catch(function (err) {
-		logEngineFailure("NO REVIEW", err); // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), THE QUEUE TRIES THE POSITION ONCE MORE
-		throw err;
-	}),
+	analyze: analyzePosition,
+	cached: hasAnalysis,
+	onFail: (err) => logEngineFailure("NO REVIEW", err), // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), ONLY ONCE THE QUEUE'S RETRY FAILED TOO
 	save: saveReview,
 });
 
-// Queue state -> the answer it gives
-const QUEUE_ANSWERS = {
+// Review state -> the answer it gives (failed also answers a saved review that could not be read)
+const REVIEW_ANSWERS = {
 	failed: { status: 503, message: "The review couldn't be made. Try again later." },
 	full: { status: 503, message: "Reviews are busy. Try again later." },
-	busy: { status: 429, message: "One review at a time" },
+	busy: { status: 409, message: "One review at a time" }, // NOT 429: THAT IS THE RATE LIMIT'S (middleware/rateLimit.js limitReview)
 };
 
 /* ---------------------------------------------------------------- */
@@ -50,7 +49,12 @@ async function reviewGame(req, res) {
 	if (gameData.mode == "cards") { return chessGuards.useCardsRoutes(res); }
 	if (!chessGuards.playerInGame(req, gameData)) { return chessGuards.notInGame(req, res); }
 	if (gameData.state != "CLOSED") { return res.status(409).json({ status: 409, message: "This game is still going" }); }
-	if (gameData.review) { return res.json({ status: 200, review: gameData.review }); }
+	if (gameData.reviewed) { // SAVED IN ITS OWN ITEM (#587), READ ONLY HERE
+		const saved = await loadReview(gameData.game_id);
+		if (saved.status == 200) { return res.json({ status: 200, review: saved.review }); }
+		if (saved.status != 404) { return chessGuards.reply(res, REVIEW_ANSWERS.failed); }
+		// 404: ITS REVIEW ITEM IS GONE, SO IT'S QUEUED LIKE A GAME NEVER REVIEWED
+	}
 
 	const sans = gameData.moves || [];
 	let positions;
@@ -64,7 +68,7 @@ async function reviewGame(req, res) {
 	const answer = reviewQueue.ask({ gameId: gameData.game_id, playerId: chessGuards.userPlayerId(req.user), ...positions });
 	if (answer.state == "done") { return res.json({ status: 200, review: answer.review }); }
 	if (answer.state == "queued") { return res.status(202).json({ status: 202, done: answer.done, total: answer.total, waiting: answer.waiting }); }
-	return chessGuards.reply(res, QUEUE_ANSWERS[answer.state]);
+	return chessGuards.reply(res, REVIEW_ANSWERS[answer.state]);
 }
 
 

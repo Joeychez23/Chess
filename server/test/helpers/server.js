@@ -103,14 +103,14 @@ async function named(who) {
 
 const { call, callBody, send, logIn, page, listen, ourOrigin } = clients;
 const { auth0WillRefuseDeletes, hasAuth0User, auth0WillSign, auth0WillBlock, auth0WillStall, auth0Logins, auth0Signups, auth0Resets } = auth0;
-const { engineWillPlay, engineWillScore, engineCalls, engineBodies } = engine;
+const { engineWillPlay, engineWillScore, engineWillThrottle, engineCalls, engineBodies } = engine;
 const { dataServiceWillAnswer, dataServiceWillStall, dataServiceWillWait, dataServiceWillHandle, dataServiceBodies, recordDataService } = dataService;
 
 module.exports = {
 	start, reset, player, named,
 	call, callBody, send, logIn, page, listen, ourOrigin,
 	auth0WillRefuseDeletes, hasAuth0User, auth0WillSign, auth0WillBlock, auth0WillStall, auth0Logins, auth0Signups, auth0Resets,
-	engineWillPlay, engineWillScore, engineCalls, engineBodies,
+	engineWillPlay, engineWillScore, engineWillThrottle, engineCalls, engineBodies,
 	dataServiceWillAnswer, dataServiceWillStall, dataServiceWillWait, dataServiceWillHandle, dataServiceBodies, recordDataService,
 	peek: fakeDynamo.peek, poke: fakeDynamo.poke, throttleBatchReads: fakeDynamo.throttleBatchReads,
 };
