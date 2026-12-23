@@ -242,6 +242,23 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	font-weight: 600;
 }
 
+#moveListRows .side { /* /analysis: A SIDE LINE UNDER THE MOVES IT LEAVES (freeboard/treeRows.js), ONE INDENT PER LEVEL */
+	display: flex;
+	flex-wrap: wrap;
+	position: relative; /* .srOnly STAYS IN ITS ROW: OUT OF THE LIST'S SCROLL IT WOULD MAKE THE PANEL LONGER */
+	padding-left: calc(8px + 12px * min(var(--level), 4));
+	font-size: 13px;
+}
+
+#moveListRows .side span:not(.srOnly) {
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 6px;
+}
+
+#moveListRows [data-side] { color: var(--muted); } /* NOT ON THE LINE SHOWN: BACK & FORWARD DON'T REACH IT */
+
 /* ---------------------------------------------------------------- */
 /* Sections: Analysis & Puzzle */
 /* ---------------------------------------------------------------- */

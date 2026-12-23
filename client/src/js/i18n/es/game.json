@@ -299,6 +299,7 @@
 	"Too many requests. Wait a moment.": "Demasiadas peticiones. Espera un momento.",
 	"The move couldn't be checked. Try again.": "No se pudo comprobar la jugada. Inténtalo de nuevo.",
 	"FEN and PGN": "FEN y PGN",
+	"Side line": "Variante",
 	"Copy FEN": "Copiar FEN",
 	"Copy PGN": "Copiar PGN",
 	"FEN copied": "FEN copiado",

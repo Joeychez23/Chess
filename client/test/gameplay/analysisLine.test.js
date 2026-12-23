@@ -10,7 +10,7 @@ test("a move is added and the board moves on", () => {
 	assert.equal(line.index, 1);
 	assert.equal(line.positions[1].move.san, "e4");
 });
-test("a move from the middle drops the moves after it", () => {
+test("a move from the middle leaves the moves after it", () => {
 	let line = lineFromMoves(["e4", "e5", "Nf3"]);
 	line = playMove({ ...line, index: 1 }, { from: "d7", to: "d5" });
 	assert.deepEqual(sans(line), ["e4", "d5"]);

@@ -12,6 +12,8 @@
 /* ---------------------------------------------------------------- */
 const { DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE SERVER
 const { newLine, playMove, readInput, sans, startFen, isOver } = require("./line.js");
+const { settle, lineTo } = require("./tree.js"); // THE SIDE LINES (#574)
+const { treeRows } = require("./treeRows.js");
 
 // WHY PASTED TEXT DIDN'T LOAD, BY readInput's error (EACH HAS ITS SPANISH IN i18n/es/game.json)
 const LOAD_MESSAGES = {
@@ -80,7 +82,7 @@ function botAct({ kind }, t) {
  * onStep(handler), showPosition, countStartPieces, say(text): the load form's message, "" clears it, botLevel(): the "Play against" pick
  * (null: Off), userSide(): the "You play" pick "w" | "b" (read only while a bot is picked), askBot(fen, level), slide(move, onLanded),
  * dropSlide(), onBot(state): botNoteText's state without the name, { kind, side } }]
- * @return {[object]} { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove, loadText,
+ * @return {[object]} { prepareFreeBoard, loadFreeBoard, startFreeBoard, currentLine, onLineChange, freeMove, playLineMove, showMove, loadText,
  * botChanged, botMoveNow, botToMove }
  */
 function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startSteps, setLine, onStep, showPosition, countStartPieces, say, botLevel = () => null, userSide = () => "w", askBot, slide, dropSlide = () => { }, onBot = () => { } }) {
@@ -130,11 +132,14 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	}
 
 	/**
-	 * @description The stepper showed a position (replay/index.js onStep): it's the line's position now
+	 * @description The stepper showed a position (replay/index.js onStep): it's the line's position now. A step back out of a side line puts
+	 * the main moves after it: the stepper gets them & shows the same position again, which comes back here
 	 * @param  {[number]} index
 	 */
 	function stepped(index) {
-		line = { positions: line.positions, index };
+		const next = settle({ positions: line.positions, index });
+		if (next.positions !== line.positions) { return useLine(next); }
+		line = next;
 		setSides();
 		if (thinking) { // A STEP OR A LOAD MEANWHILE WINS: THE REPLY IS DROPPED (line IS A NEW OBJECT), setSides SET THE LOCK FOR THE POSITION SHOWN
 			thinking = false;
@@ -156,7 +161,7 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		const fields = lineFields(next);
 		game.response = { ...game.response, ...fields };
 		game.startPieceCount = countStartPieces(fields.start_params?.fen); // A SET POSITION CAN START WITH FEWER PIECES, THE MISSING ONES WEREN'T TAKEN
-		setMoves(fields.moves, fields.start_params?.fen);
+		setMoves(fields.moves, fields.start_params?.fen, treeRows(next));
 		put(next.positions, next.index);
 	}
 
@@ -199,7 +204,7 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 
 	/**
 	 * @description The move picked on the board (validateMove hands it over): played on the line, never sent. The move already next
-	 * only steps forward, any other drops the moves after it. One that isn't legal puts the board back. A click or typed move's
+	 * only steps forward, any other starts a side line. One that isn't legal puts the board back. A click or typed move's
 	 * slide lands halfway through drawing a frame (gameplay/draw), so it's played a tick later, once that frame is done (like the
 	 * replay's landStep): played now, the rest of the frame would draw the old board on the new tiles & no new frame would come
 	 */
@@ -301,6 +306,14 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 	}
 
 	/**
+	 * @description A move of a line that isn't the one shown was picked in the move list: its position, set at once
+	 * @param  {[object]} position [one of the tree's, from treeRows]
+	 */
+	function showMove(position) {
+		useLine(lineTo(line, position));
+	}
+
+	/**
 	 * @description Pasted FEN or PGN: a new line at its last position, or the line stays & the message says why
 	 * @param  {[string]} text
 	 * @return {[boolean]} loaded
@@ -324,6 +337,7 @@ function createFreeBoard({ game, playMoveSound, refreshData, setMoves, startStep
 		onLineChange: function (handler) { handlers.push(handler); },
 		freeMove,
 		playLineMove,
+		showMove,
 		loadText,
 		botChanged,
 		botMoveNow,

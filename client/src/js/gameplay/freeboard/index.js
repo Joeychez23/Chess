@@ -16,7 +16,7 @@ const { countStartPieces, savePgn } = require("../utils/index.js"); // HOW MANY 
 const { showPosition, playMoveSound, refreshData, slideStep, onReadOnlySlide } = require("../moves/board.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
 const { botMove } = require("../validate/index.js"); // THE BOT'S REPLY (POST /bot-move)
 const { botLevels } = require("../../pages/utils/index.js"); // THE LEVELS, EACH ONE A BOT (GET /levels, ONCE A PAGE)
-const { setMoves, setPanelTitle } = require("../movelist/index.js"); // THE MOVE LIST PANEL & ITS HEAD
+const { setMoves, setPanelTitle, onSideSelect } = require("../movelist/index.js"); // THE MOVE LIST PANEL, ITS HEAD & A CLICK ON A SIDE LINE
 const { rememberOpen } = require("../movelist/folds.js"); // THE LOAD FOLD REMEMBERS OPEN OR CLOSED
 const { startSteps, setLine, onStep } = require("../replay/index.js"); // THE STEPPER: BAR, KEYS & MOVE LIST CLICKS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
@@ -128,7 +128,7 @@ async function startBotMenu() {
 	onBot({ kind: "idle" });
 }
 
-const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine, onLineChange, freeMove, playLineMove, loadText, botChanged, botMoveNow, botToMove } = createFreeBoard({
+const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine, onLineChange, freeMove, playLineMove, showMove, loadText, botChanged, botMoveNow, botToMove } = createFreeBoard({
 	game, playMoveSound, refreshData, setMoves, startSteps, setLine, onStep, showPosition, countStartPieces,
 	say: function (text) { loadMessage.textContent = text ? t(text) : ""; },
 	botLevel: function () { return botSelect.value ? Number(botSelect.value) : null; }, // null: Off
@@ -179,6 +179,7 @@ function startFreeBoard({ line }) {
 	});
 	document.getElementById("analysisCopyPgn").addEventListener("click", function () { copy(pgn(), t("PGN copied")); });
 	document.getElementById("analysisSavePgn").addEventListener("click", function () { savePgn({ pgn: pgn(), filename: "analysis.pgn" }); });
+	onSideSelect(showMove);
 	startBoard({ line });
 	startBotMenu();
 }

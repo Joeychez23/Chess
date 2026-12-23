@@ -199,7 +199,7 @@ body.replay { --replay-bar-height: 56px; }
 	white-space: nowrap;
 }
 
-body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
+body.replay #moveListRows :is([data-ply], [data-side]) { cursor: pointer; } /* A CLICK JUMPS THERE */
 
 #replayAnalyze { /* /replay: THE POSITION ON THE ANALYSIS BOARD. A LINK ROW UNDER THE REVIEW, NOT A KEY: IT LEAVES THE PAGE. #reviewBox'S LINE IS OVER IT */
 	position: relative;

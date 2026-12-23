@@ -62,6 +62,9 @@ let outOfRoom = false; // THE LAST PLACING FOUND NO ROOM & HID THE PANEL (panelO
 let leftPlaced = false; // THE PANEL HOLDS THE BOARD ON THE LEFT'S RECT (placeMoveList), ITS LEAVING CLEARS THE HEIGHT & TWO COLUMNS
 let standInFor = null; // THE WINDOW SIZE ("w,h") WHERE A body.panelPeek PAGE FOUND NO ROOM & THE PEEK SHEET STANDS IN (body.peekFallback)
 let chatOpened = null; // chat/index.js: THE CHAT PANE CAME ON SCREEN (IT MARKS THE MESSAGES SEEN)
+let treeRows = null; // THE ANALYSIS BOARD'S ROWS WITH ITS SIDE LINES (setMoves), null: THE ROWS ARE moves
+let sides = []; // THE POSITIONS BEHIND THE CELLS THAT AREN'T ON THE LINE SHOWN, BY THEIR data-side
+let selectSide = null; // THE ANALYSIS BOARD'S JUMP TO ONE OF THEM (onSideSelect)
 let labels = []; // THE GAME REVIEW'S LABEL FOR EACH MOVE (setMoveLabels), labels[ply - 1], [] = NO REVIEW
 
 /* ---------------------------------------------------------------- */
@@ -79,15 +82,24 @@ function scrollToNewest() {
  */
 function renderRows() {
 	const focusedRow = [...rowList.children].indexOf(document.activeElement); // REPLACING THE ROWS WOULD DROP FOCUS TO THE PAGE
-	const rows = moveRows(moves, startFen);
+	const rows = treeRows || moveRows(moves, startFen);
+	sides = [];
 	if (document.body.classList.contains("peekMoves")) { peekSheet().setText(movesPeek(rows, t)); } // A GAME'S PEEK SHEET: "Moves" & THE LATEST ROW
 	rowList.replaceChildren(...rows.map(function (row) {
 		const item = document.createElement("li");
 		item.tabIndex = -1; // THE ARROW KEYS REACH IT, THE TAB KEY STILL SKIPS IT
-		[[`${row.number}.`, null], [row.white, row.whitePly], [row.black, row.blackPly]].forEach(function ([text, ply]) {
+		const cells = row.cells || [{ text: row.white, ply: row.whitePly }, { text: row.black, ply: row.blackPly }];
+		if (row.level) {
+			item.className = "side";
+			item.style.setProperty("--level", row.level);
+		}
+		const lead = row.level ? { text: `${t("Side line")}: `, said: true } : { text: `${row.number}.` };
+		[lead, ...cells].forEach(function ({ text, ply, position, said: onlySaid }) {
 			const cell = document.createElement("span");
 			cell.textContent = text;
+			if (onlySaid) { cell.className = "srOnly"; } // THE INDENT SAYS IT ON SCREEN
 			if (ply) { cell.dataset.ply = ply; } // THE REPLAY HIGHLIGHTS IT & JUMPS TO IT
+			else if (position) { cell.dataset.side = sides.push(position) - 1; } // ON ANOTHER LINE: THE ANALYSIS BOARD JUMPS TO IT
 			const label = ply && labels[ply - 1];
 			if (label) {
 				cell.dataset.label = label;
@@ -105,7 +117,7 @@ function renderRows() {
 		});
 		return item;
 	}));
-	scrollToNewest();
+	if (!treeRows) { scrollToNewest(); } // THE NEWEST MOVE OF A TREE CAN BE ANYWHERE: THE STEP THAT FOLLOWS SCROLLS TO IT
 	if (currentPly) { setCurrentPly(currentPly); }
 	if (focusedRow != -1) { (rowList.children[focusedRow] || rowList.lastElementChild || toggleBtn).focus(); } // A NEW GAME HAS FEWER ROWS
 }
@@ -114,8 +126,10 @@ function renderRows() {
  * @description A game loaded (a reload, Restart or Rematch): the list starts over from its saved moves
  * @param  {[array]} savedMoves [moves from GET /game/:gameId, missing when the game couldn't be loaded]
  * @param  {[string]} fen [the start position's FEN, blank = the standard position]
+ * @param  {[array]} rows [the analysis board's rows with its side lines (freeboard/treeRows.js), the moves are the line shown]
  */
-export function setMoves(savedMoves, fen) {
+export function setMoves(savedMoves, fen, rows) {
+	treeRows = rows || null;
 	moves = [...(savedMoves || [])];
 	startFen = fen || null;
 	labels = []; // A NEW GAME HAS NO REVIEW YET
@@ -160,29 +174,47 @@ export function setCurrentPly(ply) {
 	for (const cell of rowList.querySelectorAll("[data-ply]")) {
 		const current = Number(cell.dataset.ply) === currentPly;
 		cell.classList.toggle("current", current);
-		if (current) { cell.setAttribute("aria-current", "true"); cell.closest("li").scrollIntoView({ block: "nearest" }); }
+		if (current) { cell.setAttribute("aria-current", "true"); cell.scrollIntoView({ block: "nearest" }); } // THE MOVE, NOT ITS ROW: A SIDE LINE'S CAN BE TALLER THAN THE LIST
 		else { cell.removeAttribute("aria-current"); }
 	}
 }
 
 /**
- * @description The replay's jump: a click on a move, or Enter or Space on a row (its last move), goes there. Live games never set one
+ * @description The analysis board's jump to a move that isn't on the line shown
+ * @param  {[function]} handler [handler(position): the cell's, from the rows given to setMoves]
+ */
+export function onSideSelect(handler) {
+	selectSide = handler;
+}
+
+/**
+ * @description Goes to a cell's move: a ply of the line shown, or a move on another line
+ * @param  {[element]} cell
+ */
+function pickCell(cell) {
+	if (cell.dataset.side !== undefined) { selectSide?.(sides[cell.dataset.side]); }
+	else { selectMove(Number(cell.dataset.ply)); }
+}
+
+/**
+ * @description The replay's jump: a click on a move, or Enter or Space on a row (its last move, a side line's first), goes there. Live games never set one
  * @param  {[function]} handler [handler(ply)]
  */
 export function onMoveSelect(handler) {
 	selectMove = handler;
 	rowList.addEventListener("click", function (e) {
-		const cell = e.target.closest("[data-ply]");
+		const cell = e.target.closest("[data-ply], [data-side]");
 		if (!cell || !selectMove) { return; }
 		e.stopPropagation(); // THE MENU STAYS AS IT IS (A CLICK AWAY CLOSES IT, pages/utils/nav.js)
-		selectMove(Number(cell.dataset.ply));
+		pickCell(cell);
 	});
 	rowList.addEventListener("keydown", function (e) {
 		if ((e.key != "Enter" && e.key != " ") || !selectMove) { return; }
-		const cells = e.target.closest("li")?.querySelectorAll("[data-ply]");
+		const row = e.target.closest("li");
+		const cells = row?.querySelectorAll("[data-ply], [data-side]");
 		if (!cells?.length) { return; }
 		e.preventDefault();
-		selectMove(Number(cells[cells.length - 1].dataset.ply));
+		pickCell(row.classList.contains("side") ? cells[0] : cells[cells.length - 1]); // A SIDE LINE IS STEPPED THROUGH FROM ITS START
 	});
 }
 
