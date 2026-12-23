@@ -2,8 +2,8 @@
  *  explorer.js  --  chess server
  *	Opening Explorer
  *  Asks Lichess's opening explorer for a position's games & moves, one request at a time for the whole server, and
- *  keeps the answers in memory and in the data service so a position is asked once. Requests start at least a second apart, a 429
- *  waits a minute, a refused token turns the explorer off for ten minutes, a refused position has no games
+ *  keeps the answers in memory and in the data service so a position is asked once. Requests start at least 3 seconds apart, a 429
+ *  waits a minute or its Retry-After, a refused token turns the explorer off for ten minutes, a refused position has no games
  *
  */
 
@@ -17,11 +17,13 @@ const DATABASES = ["lichess", "masters"];
 const MAX_MOVES = 12; // MOVES KEPT PER POSITION
 const MAX_CACHED = 5000; // POSITIONS KEPT IN MEMORY; THE ONE UNUSED THE LONGEST IS DROPPED FIRST
 const MAX_WAITING = 10; // KEYS WAITING FOR LICHESS BEHIND THE ONE IN FLIGHT
-const BACKOFF_MS = 60000; // ms LICHESS IS NOT ASKED AFTER A 429
+const BACKOFF_MS = 60000; // ms LICHESS IS NOT ASKED AFTER A 429, AT LEAST: ITS API DOCS SAY A MINUTE, SOME LIMITS LONGER (Retry-After, WAITED UP TO TOKEN_OFF_MS)
 const TOKEN_OFF_MS = 600000; // ms LICHESS IS NOT ASKED AFTER A 401
 const TIMEOUT_MS = 5000; // ms A LICHESS REQUEST MAY TAKE
 const FAIL_WAIT_MS = 10000; // ms LICHESS IS NOT ASKED AFTER A TIMEOUT, A 5xx OR AN ANSWER THAT CAN'T BE READ: A REQUEST THAT TIMED OUT MAY STILL BE RUNNING THERE
-const MIN_GAP_MS = 1000; // ms FROM THE START OF ONE LICHESS REQUEST TO THE START OF THE NEXT
+// ms FROM THE START OF ONE LICHESS REQUEST TO THE START OF THE NEXT: 20 A MINUTE. Lichess publishes no number & sends none in its headers. 20 a minute was
+// reported as its limit (lila issue 22224, October 2026) & was then raised to one it didn't state. Lower the gap only on a published number
+const MIN_GAP_MS = 3000;
 const SAN = /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/; // A MOVE AS LICHESS WRITES IT, NOTHING ELSE IS KEPT
 
 /* ---------------------------------------------------------------- */
@@ -111,8 +113,10 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 			});
 			if (!res.ok) { res.body?.cancel().catch(() => {}); } // AN UNREAD BODY HOLDS ITS CONNECTION
 			if (res.status === 429) {
-				backoffUntil = now() + BACKOFF_MS;
-				console.log("LICHESS EXPLORER 429, WAITING 60s");
+				const retryAfter = Number(res.headers.get("retry-after")) * 1000 || 0; // SECONDS; MISSING OR A DATE = 0
+				const pause = Math.min(Math.max(BACKOFF_MS, retryAfter), TOKEN_OFF_MS);
+				backoffUntil = now() + pause;
+				console.log(`LICHESS EXPLORER 429, WAITING ${Math.ceil(pause / 1000)}s`);
 				return { state: "busy" };
 			}
 			if (res.status === 401) {

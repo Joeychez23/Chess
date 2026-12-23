@@ -20,7 +20,7 @@ const body = (n = 1) => ({
 });
 const trimmed = trimAnswer(body());
 const ok = (b = body()) => ({ status: 200, ok: true, json: async () => b });
-const status = (s) => ({ status: s, ok: false, json: async () => ({}) });
+const status = (s, headers) => ({ status: s, ok: false, headers: new Headers(headers), json: async () => ({}) });
 
 function setup(opts = {}) {
 	const calls = { fetch: [], load: [], save: [], sleep: [], starts: [] };
@@ -167,6 +167,19 @@ test("429 answers busy and Lichess is not asked again for 60 seconds", async () 
 	assert.equal(calls.fetch.length, 2);
 });
 
+test("a 429's Retry-After over 60 seconds is waited out, up to 10 minutes; a shorter or unreadable one waits 60 seconds", async () => {
+	for (const [retryAfter, waited] of [["90", 90000], ["5", BACKOFF_MS], ["99999999", TOKEN_OFF_MS], ["Wed, 23 Dec 2026 12:00:00 GMT", BACKOFF_MS]]) {
+		const { explorer, calls, fake } = setup({ fetch: async () => status(429, { "Retry-After": retryAfter }) });
+		await explorer.lookup("lichess", START);
+		fake.tick(waited - 1);
+		assert.deepEqual(await explorer.lookup("lichess", START), { state: "busy" }, retryAfter);
+		assert.equal(calls.fetch.length, 1);
+		fake.tick(1);
+		fake.fetch = async () => ok();
+		assert.equal((await explorer.lookup("lichess", START)).state, "ok", retryAfter);
+	}
+});
+
 test("401 turns the explorer off for 10 minutes", async () => {
 	const { explorer, calls, fake } = setup({ fetch: async () => status(401) });
 	assert.deepEqual(await explorer.lookup("lichess", START), { state: "off" });
@@ -259,8 +272,8 @@ test("a position Lichess refuses (a 400 or a 422) answers no games, is kept in m
 	}
 });
 
-test("a Lichess request starts at least a second after the one before it started", async () => {
-	assert.equal(MIN_GAP_MS, 1000);
+test("a Lichess request starts at least three seconds after the one before it started, 20 a minute at most", async () => {
+	assert.equal(MIN_GAP_MS, 3000);
 	const { explorer, calls, fake } = setup();
 	await explorer.lookup("lichess", START);
 	fake.tick(300);
