@@ -76,6 +76,29 @@ describe("GET /api/chess/explorer", () => {
 		assert.equal(lookups.length, 0);
 	});
 
+	test("castling rights without their king & rook, and an en passant square no pawn passed, are dropped before the lookup", async () => {
+		const BARE = "4k3/8/8/8/4P3/8/8/4K2R";
+		for (const [sent, asked] of [
+			[`${BARE} b KQkq e3 0 1`, `${BARE} b K - 0 1`], // ONLY h1's ROOK IS AT HOME, NO BLACK PAWN CAN TAKE ON e3
+			["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN1 w KQkq - 0 1", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN1 w Qkq - 0 1"],
+			["rnbqkbnr/pppp1ppp/8/3Pp3/8/8/PPP1PPPP/RNBQKBNR w KQkq e6 0 3", "rnbqkbnr/pppp1ppp/8/3Pp3/8/8/PPP1PPPP/RNBQKBNR w KQkq e6 0 3"], // REAL: KEPT
+			["rnbqkbnr/pppppppp/8/3P4/8/8/PPP1PPPP/RNBQKBNR w KQkq e6 0 3", "rnbqkbnr/pppppppp/8/3P4/8/8/PPP1PPPP/RNBQKBNR w KQkq - 0 3"],
+		]) {
+			lookups = [];
+			assert.equal((await ask({ fen: sent })).status, 200, sent);
+			assert.deepEqual(lookups, [["lichess", asked]]);
+		}
+	});
+
+	test("the side that isn't moving in check, or a pawn on the last rank, is 400 and never looked up", async () => {
+		for (const fen of ["4k3/8/8/8/8/8/8/4RK2 w - - 0 1", "P3k3/8/8/8/8/8/8/4K3 w - - 0 1"]) {
+			const { status, body } = await ask({ fen });
+			assert.equal(status, 400, fen);
+			assert.deepEqual(body, { status: 400, message: "Invalid position" });
+		}
+		assert.equal(lookups.length, 0);
+	});
+
 	test("a busy explorer is 503 with Retry-After 5", async () => {
 		answer = { state: "busy" };
 		const { status, body, headers } = await ask({ fen: START });

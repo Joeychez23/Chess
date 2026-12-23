@@ -76,9 +76,15 @@ function analysisPanel(over = {}) {
 		step: { label: "Move 3, White", first: true, back: true, forward: false, last: false },
 		engine: { score: "+0.4", depth: "Depth 18", toggle: "Stop", limit: 20, min: 10, max: 30, lines: [{ score: "+0.4", moves: "e4 e5 Nf3" }, { score: "+0.2", moves: "d4 d5" }], sealed: null },
 		bot: { level: "Bot 1200", side: "White", note: "Bot plays Black.", act: "Move now" },
-		explorer: { open: true, db: "lichess", opening: "B20 Sicilian Defense", status: "", rows: [{ san: "e4", games: "12.4K", white: 52, draws: 30, black: 18 }, { san: "d4", games: 900, white: 50, draws: 30, black: 20 }] },
+		explorer: { open: true, db: "lichess", opening: "B20 Sicilian Defense", status: "", rows: [{ san: "e4", games: "12.4K", white: 52, draws: 30, black: 18, play: true }, { san: "d4", games: 900, white: 50, draws: 30, black: 20, play: true }] },
 		...over,
 	};
+}
+
+// A replay's steps & explorer as panels.js reads them: the game went on 1. d4, the only move that can be pressed
+function replayPanel() {
+	const { explorer } = analysisPanel();
+	return { step: { label: "Start", first: false, back: false, forward: true, last: true }, explorer: { ...explorer, rows: explorer.rows.map((row) => ({ ...row, play: row.san === "d4" })) } };
 }
 
 // A board page's data, its panel read
@@ -139,4 +145,4 @@ const logTerm = (n, r = {}) => ({
 	wins: raise(defaultWins().map((w) => (w.id === "log" ? { ...w, ...r, open: true } : w)), "log"),
 });
 
-module.exports = { T0, ALL, OUTSIDE, HINT, PUZZLE_BUTTON_IDS, base, puzzlePanel, analysisPanel, onPage, make, kept, zoomed, smallMail, logTerm, type, texts, centre, button, press, win, frontId, ids, valid, focusTo };
+module.exports = { T0, ALL, OUTSIDE, HINT, PUZZLE_BUTTON_IDS, base, puzzlePanel, analysisPanel, replayPanel, onPage, make, kept, zoomed, smallMail, logTerm, type, texts, centre, button, press, win, frontId, ids, valid, focusTo };

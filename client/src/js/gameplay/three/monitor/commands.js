@@ -7,6 +7,7 @@
  */
 
 import { tagOf, plies, boardTag, toMove, actionOf, whoOf, freeBoard } from "./events.js";
+import { available } from "./windows.js";
 import { t } from "../../../i18n/index.js";
 
 export const INPUT_MAX = 36;
@@ -32,6 +33,7 @@ const COMMANDS = [
 	["clock", t("clock     both players' time"), t("Shows both players' time."), "clock"],
 	["whoami", t("whoami    who is seated"), t("Shows who is seated."), "whoami"],
 	["clear", t("clear     wipe this window"), t("Wipes this window."), "clear"],
+	["explorer", t("explorer  openings from here"), t("Opens the opening explorer."), "explorer"],
 	["log", null, t("Opens the log."), "log"],
 	["mail", null, t("Opens the mail."), "mail"],
 	["systems", null, t("Opens the systems readout."), "systems"],
@@ -46,8 +48,9 @@ const COMMANDS = [
 // The game data's entry for an action; a missing one is neither shown nor enabled
 const action = (d, id) => actionOf(d, id) || {};
 
-// hint, takeback & draw are commands only while their action is shown
+// hint, takeback & draw are commands only while their action is shown, explorer only where its window is (/analysis & a replay)
 function hidden(d, name) {
+	if (name === "explorer") { return !available("explorer", d); }
 	return ["hint", "takeback", "draw"].includes(name) && !action(d, name).shown;
 }
 
@@ -180,7 +183,10 @@ export function run(line, { data, handlers, term } = {}) {
 		return [dim(t("No clock in this session."))];
 	case "whoami": return [[d.signedIn ? t("{name} [clearance: standard]", { name: whoOf(d) }) : t("GUEST [clearance: none]"), "ink"]];
 	case "clear": call("clear"); return [];
-	case "log": case "mail": case "systems": call("screen", cmd); return [];
+	case "explorer": case "log": case "mail": case "systems": // THE COMMANDS NAMED FOR A WINDOW
+		if (!available(cmd, d)) { return [dim(t("Not available."))]; } // EXPLORER, OFF ITS PAGES
+		call("screen", cmd);
+		return [];
 	case "exit": call("exit"); return [];
 	default: return [UNKNOWN];
 	}

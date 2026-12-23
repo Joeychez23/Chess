@@ -157,6 +157,20 @@ describe("explorer screen", () => {
 		for (const id of ["explorerOpen", "explorerMasters", "explorerRow:1"]) { mod.press(id, handlers, v()); }
 		assert.deepEqual(calls, [["panel", "explorerOpen"], ["panel", "explorerMasters"], ["panel", "explorerRow", 1]]);
 	});
+	test("on a replay the steps come first, the game's own move is the one button & says so, the others are text", () => {
+		const r = v({ page: "game", analysis: null, replay: h.replayPanel() });
+		assert.deepEqual(ids(mod, r), ["replayFirst", "replayBack", "replayForward", "replayLast", "explorerOpen", "explorerLichess", "explorerMasters", "explorerRow:1"]);
+		const b = mod.buttons(r);
+		assert.deepEqual(b.slice(0, 4).map((x) => x.enabled), [false, false, true, true]);
+		assert.equal(b.at(-1).label, "d4  900  50/30/20  played");
+		assert.ok(mod.plan(r).texts.some((x) => x.text === "e4 12.4K 52/30/18"));
+		assert.ok(mod.plan(r).texts.some((x) => x.text === "Start"));
+		rectsOk(mod, r);
+		const { handlers, calls } = spy();
+		for (const id of ["replayForward", "explorerRow:1"]) { mod.press(id, handlers, r); }
+		assert.deepEqual(calls, [["panel", "replayForward"], ["panel", "explorerRow", 1]]);
+		assert.equal(mod.speak(r), "Start. B20 Sicilian Defense. e4, d4.");
+	});
 	test("speaks the opening and the moves", () => {
 		assert.equal(mod.speak(v()), "B20 Sicilian Defense. e4, d4.");
 	});
@@ -172,6 +186,9 @@ describe("board windows", () => {
 			assert.equal(available("session", d), true);
 		}
 		assert.equal(available("puzzle", null), false);
+		assert.equal(available("explorer", { page: "game", replay: h.replayPanel() }), true, "a replay has Explorer");
+		assert.equal(available("analysis", { page: "game", replay: h.replayPanel() }), false);
+		assert.equal(available("explorer", { page: "game", replay: null }), false);
 	});
 });
 
@@ -201,6 +218,28 @@ describe("page window tab", () => {
 		m.key("ArrowDown");
 		m.key("5");
 		assert.equal(h.frontId(m), "puzzle");
+	});
+	test("a replay's tab 5 is Explorer: it never opens by itself, 5 brings it & a step from it keeps the focus", () => {
+		const m = h.zoomed({}, h.base({ page: "game", replay: h.replayPanel() }));
+		assert.equal(h.frontId(m), "session");
+		assert.equal(m.view().tabs.at(-1).id, "tab:explorer");
+		m.key("ArrowDown");
+		m.key("5");
+		assert.equal(h.frontId(m), "explorer");
+		h.press(m, "replayForward");
+		assert.deepEqual(m.calls.filter((c) => c[0] === "panel"), [["panel", "replayForward"]]);
+		m.update(h.base({ page: "game", replay: { ...h.replayPanel(), explorer: { ...h.replayPanel().explorer, status: "Loading...", rows: [] } } }));
+		assert.equal(m.view().focus, "replayForward");
+	});
+	test("typing explorer brings the window on a replay & on the analysis board, not in a game", () => {
+		for (const [d, front] of [[h.base({ page: "game", replay: h.replayPanel() }), "explorer"], [h.onPage("analysis"), "explorer"], [h.base(), "session"]]) {
+			const m = h.zoomed({}, d);
+			if (h.frontId(m) !== "session") { h.press(m, "tab:session"); }
+			h.focusTo(m, "console");
+			h.type(m, "explorer");
+			m.key("Enter");
+			assert.equal(h.frontId(m), front);
+		}
 	});
 	test("the page window's tab is home when it is in front", () => {
 		const m = h.zoomed({}, h.onPage("puzzle"));

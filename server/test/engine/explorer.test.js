@@ -20,7 +20,7 @@ const body = (n = 1) => ({
 });
 const trimmed = trimAnswer(body());
 const ok = (b = body()) => ({ status: 200, ok: true, json: async () => b });
-const status = (s) => ({ status: s, ok: false, json: async () => ({}) });
+const status = (s, headers) => ({ status: s, ok: false, headers: new Headers(headers), json: async () => ({}) });
 
 function setup(opts = {}) {
 	const calls = { fetch: [], load: [], save: [], sleep: [], starts: [] };
@@ -167,6 +167,19 @@ test("429 answers busy and Lichess is not asked again for 60 seconds", async () 
 	assert.equal(calls.fetch.length, 2);
 });
 
+test("a 429's Retry-After over 60 seconds is waited out, up to 10 minutes; a shorter or unreadable one waits 60 seconds", async () => {
+	for (const [retryAfter, waited] of [["90", 90000], ["5", BACKOFF_MS], ["99999999", TOKEN_OFF_MS], ["Wed, 23 Dec 2026 12:00:00 GMT", BACKOFF_MS]]) {
+		const { explorer, calls, fake } = setup({ fetch: async () => status(429, { "Retry-After": retryAfter }) });
+		await explorer.lookup("lichess", START);
+		fake.tick(waited - 1);
+		assert.deepEqual(await explorer.lookup("lichess", START), { state: "busy" }, retryAfter);
+		assert.equal(calls.fetch.length, 1);
+		fake.tick(1);
+		fake.fetch = async () => ok();
+		assert.equal((await explorer.lookup("lichess", START)).state, "ok", retryAfter);
+	}
+});
+
 test("401 turns the explorer off for 10 minutes", async () => {
 	const { explorer, calls, fake } = setup({ fetch: async () => status(401) });
 	assert.deepEqual(await explorer.lookup("lichess", START), { state: "off" });
@@ -259,8 +272,8 @@ test("a position Lichess refuses (a 400 or a 422) answers no games, is kept in m
 	}
 });
 
-test("a Lichess request starts at least a second after the one before it started", async () => {
-	assert.equal(MIN_GAP_MS, 1000);
+test("a Lichess request starts at least three seconds after the one before it started, 20 a minute at most", async () => {
+	assert.equal(MIN_GAP_MS, 3000);
 	const { explorer, calls, fake } = setup();
 	await explorer.lookup("lichess", START);
 	fake.tick(300);
@@ -282,4 +295,26 @@ test("a 403 or 404 from Lichess is a failure like a 500, never cached as no game
 		assert.equal((await explorer.lookup("lichess", START)).state, "ok");
 		assert.equal(calls.fetch.length, 2);
 	}
+});
+
+test("pieces no game can have are answered with no games, never loaded or asked, even with no token", async () => {
+	const none = { state: "ok", data: { white: 0, draws: 0, black: 0, moves: [] } };
+	const { explorer, calls } = setup();
+	const off = setup({ token: "" });
+	for (const fen of [
+		"4k3/8/8/8/P7/8/PPPPPPPP/4K3 w - - 0 1", // 9 PAWNS
+		"rnbqkbnr/pppppppp/8/8/8/3Q4/PPPPPPPP/RNBQKBNR w KQkq - 0 1", // A SECOND QUEEN WITH ALL 8 PAWNS
+		"4k3/pppppp2/8/8/8/nnnnn3/8/4K3 w - - 0 1", // 3 KNIGHTS TOO MANY FOR 2 MISSING PAWNS
+	]) {
+		assert.deepEqual(await explorer.lookup("lichess", fen), none, fen);
+		assert.deepEqual(await off.explorer.lookup("lichess", fen), none, fen);
+	}
+	assert.equal(calls.load.length, 0);
+	assert.equal(calls.fetch.length, 0);
+});
+
+test("promoted pieces the missing pawns allow are asked", async () => {
+	const { explorer, calls } = setup();
+	for (const fen of ["4k3/8/8/8/8/8/8/QQQQKQQQ w - - 0 1", "4k3/pppppp2/8/8/8/nnnn4/8/4K3 w - - 0 1"]) { await explorer.lookup("lichess", fen); }
+	assert.equal(calls.fetch.length, 2);
 });

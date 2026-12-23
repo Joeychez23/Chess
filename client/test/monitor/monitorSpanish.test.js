@@ -44,6 +44,7 @@ const PAGE_TAB = tabButtons("puzzle")[4].w - 10; // controls.js: the page window
 const firstBtn = (id) => SCREEN[id].buttons({ box: { w: winW(id) - 9 }, analysis: analysisPanel() })[0].w; // A BOARD WINDOW'S FIRST BUTTON AS DRAWN AT ITS START WIDTH, BESIDE THE SCROLL BAR
 const STEP_BTN = firstBtn("analysis") - 4; // First, Back, Forward & Last share a row; kit.js btn() keeps 4
 const LOOK_UP = firstBtn("explorer") - 24; // btn() keeps 24 for the on box
+const PLAYED = winW("explorer") - 9 - 2 * 6 - 4 - textWidth("exd8=Q+  999.9K  33/33/34  "); // AFTER A LONG MOVE ON A REPLAY'S ROW, kit.js flow() & btn()
 
 // [texts drawn on one row (their widths summed), width, gap between them]
 const FIT = [
@@ -58,7 +59,7 @@ const FIT = [
 		"Shows the move and whose turn it is.", "hint      request guidance", "Asks for guidance on a move.", "takeback  request a reversal", "Asks to take back the last move.",
 		"draw      propose terms", "Proposes terms, or accepts them.", "resign    end the session", "Ends the session. Asks to confirm.", "init      open a new session",
 		"Opens a new session once closed.", "flip      turn the printed board", "Turns the printed board around.", "clock     both players' time", "Shows both players' time.",
-		"whoami    who is seated", "Shows who is seated.", "clear     wipe this window", "Wipes this window.", "Opens the log.", "Opens the mail.", "Opens the systems readout.",
+		"whoami    who is seated", "Shows who is seated.", "clear     wipe this window", "Wipes this window.", "explorer  openings from here", "Opens the opening explorer.", "Opens the log.", "Opens the mail.", "Opens the systems readout.",
 		"Leaves the terminal.", "Lists the commands, or explains one.", "No moves yet.", "Move {n}. Awaiting {tag}.", "White: {name}", "Black: {name}", "Remote: {name}",
 		"Usage: move e2e4", "Awaiting {tag}.", "Moves are made on the board here.", "Rejected: {move} is not legal.", "Example: {command}", "Also: log mail systems exit help [cmd]",
 		"No guidance available.", "Guidance requested.", "Reversal not permitted.", "Reversal granted.", "Reversal requested.", "Terms not available.", "Terms accepted.",
@@ -84,8 +85,8 @@ const FIT = [
 	[["Material", "even"], READOUT], [["Link", "down"], READOUT], [["Link", "stable"], READOUT], [["Record|recording", "saving"], READOUT], [["Record|recording", "idle"], READOUT],
 	[["READOUT"], GRAPH], [["Evaluation"], GRAPH - textWidth("100%") - 4], [["Not available."], GRAPH], [["No signal."], GRAPH], [["Standing by."], GRAPH],
 	[["LINK"], LAMP], [["REC"], LAMP], [["CHECK"], LAMP],
-	[["PUZZLE"], Math.min(PAGE_TAB, TITLE("puzzle"))], [["ANALYSIS"], Math.min(PAGE_TAB, TITLE("analysis"))], [["EXPLORER"], TITLE("explorer")],
-	...["First", "Forward", "Last"].map((k) => [[k], STEP_BTN]), [["Look up"], LOOK_UP],
+	[["PUZZLE"], Math.min(PAGE_TAB, TITLE("puzzle"))], [["ANALYSIS"], Math.min(PAGE_TAB, TITLE("analysis"))], [["EXPLORER"], Math.min(PAGE_TAB, TITLE("explorer"))],
+	...["First", "Forward", "Last"].map((k) => [[k], STEP_BTN]), [["Look up"], LOOK_UP], [["played"], PLAYED],
 ];
 
 // THE ENGLISH IS ALREADY CUT HERE (THE CONSOLE DROPS "...to confirm."); THE SPANISH IS WRITTEN TO FIT WHOLE

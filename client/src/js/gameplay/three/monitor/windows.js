@@ -9,10 +9,10 @@
 
 import { t } from "../../../i18n/index.js";
 
-const IDS = ["session", "log", "mail", "systems", "diag", "theme", "admin", "puzzle", "analysis", "explorer"]; // THE LAST THREE ONLY ON THEIR PAGE (PAGE_WINDOWS)
+const IDS = ["session", "log", "mail", "systems", "diag", "theme", "admin", "puzzle", "analysis", "explorer"]; // THE LAST THREE ONLY ON THEIR PAGES (PAGE_WINDOWS)
 const TABBED = ["session", "log", "mail", "systems"]; // THE ONES WITH A FOOTER TAB
 const TITLES = { session: t("SESSION"), log: t("LOG"), mail: t("MAIL"), systems: t("SYSTEMS"), diag: t("DIAGNOSTICS"), theme: t("THEME"), admin: t("ADMIN CONTROL"), puzzle: t("PUZZLE"), analysis: t("ANALYSIS"), explorer: t("EXPLORER") };
-const PAGE_WINDOWS = { puzzle: ["puzzle"], analysis: ["analysis", "explorer"] }; // A PAGE'S OWN WINDOWS; THE FIRST HAS FOOTER TAB 5
+const PAGE_WINDOWS = { puzzle: ["puzzle"], analysis: ["analysis", "explorer"], replay: ["explorer"] }; // A PAGE'S OWN WINDOWS; THE FIRST HAS FOOTER TAB 5
 const ON_A_PAGE = new Set(Object.values(PAGE_WINDOWS).flat());
 const DESK = { x: 8, y: 16, w: 410, h: 202 }; // BETWEEN THE TOP BAR & THE FOOTER, & IN FROM THE SIDES: THE BEZEL HIDES THE GRID'S OUTER 8 px
 const MIN_W = 60, MIN_H = 40;
@@ -229,11 +229,14 @@ function page(win, content, scroll, axis, dir) {
 // Pages
 /* ---------------------------------------------------------------- */
 
-// A page's own windows: Puzzle on /puzzles, Analysis & Explorer on /analysis, none on a game (hasOwn: "toString" is no page)
-const ownWindows = (data) => (data && Object.hasOwn(PAGE_WINDOWS, data.page) ? PAGE_WINDOWS[data.page] : []);
+// A page's own windows: Puzzle on /puzzles, Analysis & Explorer on /analysis, Explorer on a replay, none on a game (hasOwn: "toString" is no page)
+function ownWindows(data) {
+	const page = data && (data.replay ? "replay" : data.page); // A REPLAY'S data.page IS "game"
+	return page && Object.hasOwn(PAGE_WINDOWS, page) ? PAGE_WINDOWS[page] : [];
+}
 
 /**
- * @description Whether a window is on this page: Puzzle only on /puzzles, Analysis & Explorer only on /analysis, every other always
+ * @description Whether a window is on this page: Puzzle only on /puzzles, Analysis only on /analysis, Explorer there & on a replay, every other always
  * @param  {[string]} id [a window id]
  * @param  {[object]} data [the game data; a missing data.page is a game]
  * @return {[boolean]}
@@ -242,7 +245,7 @@ function available(id, data) {
 	return !ON_A_PAGE.has(id) || ownWindows(data).includes(id);
 }
 
-// The page's own window, footer tab 5: Puzzle on /puzzles, Analysis on /analysis, none on a game
+// The page's own window, footer tab 5: Puzzle on /puzzles, Analysis on /analysis, Explorer on a replay, none on a game
 const pageTab = (data) => ownWindows(data)[0] || null;
 
 // The footer's tabs in its order, keys 1 to 5: the four screens & the page's window when there is one

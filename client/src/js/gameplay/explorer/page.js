@@ -2,7 +2,8 @@
  *  page.js  --  chess frontend
  *	Opening Explorer on a Page (#93)
  *	Puts the explorer panel (explorer/index.js) on the play page's elements, for the analysis board (/analysis) & the replay
- *	(/replay/:gameId). sameLine & createLineToken say when the analysis board's line is still the one the panel knows
+ *	(/replay/:gameId). followLine keeps the panel on the analysis board's line (sameLine & createLineToken say when it is still the one
+ *	the panel knows)
  *
  */
 
@@ -38,14 +39,27 @@ function createLineToken() {
 }
 
 /**
- * @description Shows the explorer box & starts its panel
- * @param  {[object]} options [{ onPlay(move), canPlay(move, position) }: explorer/index.js]
- * @return {[object]} panel [{ show({ fen, index, line }), stop() }]
+ * @description The analysis board's line-change handler: the panel shows the line's position, with a new token on a new line (it forgets
+ * where the old one ran out of games)
+ * @param  {[object]} panel [startExplorer()]
+ * @return {[function]} [({ positions, index }) -> nothing]
  */
-function startExplorer({ onPlay, canPlay }) {
+function followLine(panel) {
+	const lineToken = createLineToken();
+	return function ({ positions, index }) {
+		panel.show({ fen: positions[index].fen, index, line: lineToken(positions) });
+	};
+}
+
+/**
+ * @description Shows the explorer box & starts its panel
+ * @param  {[object]} options [{ onPlay(move), canPlay(move, position), playedText }: explorer/index.js]
+ * @return {[object]} panel [{ show({ fen, index, line }), stop(), start() }]
+ */
+function startExplorer({ onPlay, canPlay, playedText }) {
 	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
 	const { game } = require("../state/index.js");
-	const { t } = require("../../i18n/index.js");
+	const { t, tn } = require("../../i18n/index.js");
 	const { getExplorer } = require("../validate/index.js");
 	const { createExplorerPanel } = require("./index.js");
 	const box = document.getElementById("explorerBox");
@@ -60,13 +74,16 @@ function startExplorer({ onPlay, canPlay }) {
 			rows: document.getElementById("explorerRows"),
 		},
 		t,
+		tn,
 		onPlay,
 		canPlay,
+		playedText,
 	});
 	box.hidden = false;
 	require("../movelist/folds.js").rememberOpen(box, "FOLD_EXPLORER"); // OPEN OR CLOSED AS THE PLAYER LEFT IT, AFTER THE PANEL'S toggle LISTENER SO AN OPEN BOX LOADS
 	window.addEventListener("pagehide", panel.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
+	window.addEventListener("pageshow", panel.start); // BACK FROM THE BROWSER'S CACHE: THE POSITION SHOWN IS DRAWN AGAIN
 	return panel;
 }
 
-module.exports = { sameLine, createLineToken, startExplorer };
+module.exports = { sameLine, createLineToken, followLine, startExplorer };

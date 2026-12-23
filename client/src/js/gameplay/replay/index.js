@@ -25,6 +25,7 @@ const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./position
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
 const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
 const { startExplorer } = require("../explorer/page.js"); // THE OPENING EXPLORER (#93)
+const { sameMove } = require("../explorer/view.js"); // IS A ROW'S MOVE THE GAME'S OWN
 const { peekSheet } = require("../movelist/peekSheet.js"); // A REPLAY'S PEEK SHEET LINE: THE RESULT & THE MOVE, THEN THE REVIEW
 const { reviewPeek } = require("../review/view.js"); // THAT LINE BEFORE A REVIEW
 const { peekEvent, idleResult } = require("./peek.js"); // WHAT A STEP, THE REVIEW OR A STOP SETS & SAYS THERE
@@ -68,11 +69,9 @@ export function startReplay(response) {
 	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
 	if (response.mode !== "cards") { // THE GAME'S OWN NEXT MOVE STEPS FORWARD, NO OTHER MOVE CAN BE PLAYED ON A REPLAY
 		explorer = startExplorer({
-			onPlay: function () { if (pending === null) { go(index + 1); } }, // A SECOND CLICK WHILE THE MOVE SLIDES WOULD SKIP THE NEXT ONE
-			canPlay: function (move, position) {
-				const next = positions[position.index + 1]?.move;
-				return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
-			},
+			onPlay: function () { if (pending === null) { go(index + 1); } }, // THE ROWS ARE STILL THE POSITION'S A STEP IS LEAVING: WHILE ONE SLIDES BACK A CLICK WOULD JUMP TWO AHEAD
+			canPlay: function (move, position) { return sameMove(positions[position.index + 1]?.move, move); },
+			playedText: t("played in the game"),
 		});
 	}
 	replayPeek = { reviewable: reviewable({ mode: response.mode, reason: response.reason, plies: positions.length - 1 }), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE

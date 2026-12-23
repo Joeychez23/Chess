@@ -278,7 +278,11 @@
 	"Opening data from": "Datos de aperturas de",
 	"Loading…": "Cargando…",
 	"No games": "Sin partidas",
-	"games": "partidas",
+	"played in the game": "jugada en la partida",
+	"games": {
+		"one": "partida",
+		"other": "partidas"
+	},
 	"Too many requests. Try again in a moment.": "Demasiadas peticiones. Vuelve a intentarlo en un momento.",
 	"The opening explorer couldn't be reached.": "No se pudo conectar con el explorador de aperturas.",
 	"White {white}%, draws {draws}%, Black {black}%": "Blancas {white}%, tablas {draws}%, negras {black}%",

@@ -15,7 +15,7 @@ const config = require("../../config");
 const { createExplorer, DATABASES } = require("../../utils/explorer.js");
 const { findOpening } = require("../../utils/openings.js");
 const { loadExplorer, saveExplorer } = require("../../dataClient.js");
-const { MAX_FEN_LENGTH } = require("../../utils/validate.js");
+const { legalStartFen, MAX_FEN_LENGTH } = require("../../utils/validate.js");
 
 const explorer = createExplorer({
 	fetch: globalThis.fetch,
@@ -29,6 +29,22 @@ const explorer = createExplorer({
 // Explorer (GET)
 /* ---------------------------------------------------------------- */
 /**
+ * @description The position asked about, by the analysis board's rules (client freeboard/line.js playableFen: impossible castling rights &
+ * en passant squares dropped) & as chess.js writes it. Only that is sent to Lichess & looked up in the openings
+ * @param  {[string]} fen [the FEN as sent, not checked yet]
+ * @return {[string | null]} fen [null when it is no legal position]
+ */
+function positionOf(fen) {
+	if (typeof fen != "string" || fen.length > MAX_FEN_LENGTH) { return null; }
+	try {
+		const legal = legalStartFen(fen);
+		return legal.fen ? new Chess(legal.fen).fen() : null;
+	} catch {
+		return null; // chess.js THROWS ON A FEN IT CAN'T LOAD
+	}
+}
+
+/**
  * @description A position's games in one database & its opening name, signed out too
  * @param  {[string]} req.query.fen [the position]
  * @param  {[string]} req.query.db [one of DATABASES, lichess when left out]
@@ -36,13 +52,8 @@ const explorer = createExplorer({
  */
 async function getExplorer(req, res) {
 	const { db = "lichess" } = req.query;
-	let fen;
-	try {
-		if (typeof req.query.fen != "string" || req.query.fen.length > MAX_FEN_LENGTH || !DATABASES.includes(db)) { throw new Error("not a position or a database"); }
-		fen = new Chess(req.query.fen).fen(); // THROWS ON A BAD FEN. AS chess.js WRITES IT: ONLY THAT IS SENT TO LICHESS & LOOKED UP IN THE OPENINGS
-	} catch {
-		return res.status(400).json({ status: 400, message: "Invalid position" });
-	}
+	const fen = positionOf(req.query.fen);
+	if (!fen || !DATABASES.includes(db)) { return res.status(400).json({ status: 400, message: "Invalid position" }); }
 
 	const answer = await explorer.lookup(db, fen);
 	if (answer.state == "ok") {

@@ -32,7 +32,7 @@ const { forfeit } = require("../menu/endGame.js"); // The console's resign asks 
 const { typeMove } = require("../movebox/index.js"); // A move typed in the console plays as one typed in the move box
 const { t } = require("../../i18n");
 const { actionsFrom, resultText, materialText, whoFrom } = require("./data.js"); // The pure part (client/test/monitor/monitorData.test.js)
-const { panelData, panelPress, watchPanels } = require("./panels.js"); // /puzzles & /analysis: their panels on the monitor (client/test/monitor/monitorPanels.test.js)
+const { panelData, panelPress, watchPanels } = require("./panels.js"); // /puzzles, /analysis & a replay: their panels on the monitor (client/test/monitor/monitorPanels.test.js)
 const optBtn = document.getElementById("optBtn"); // Menu button (3 lines): at the monitor it zooms out first
 const optMonitorBtn = document.getElementById("optMonitor"); // Menu: Monitor, zooms in
 const resultDisplay = document.getElementById("resultDisplay"); // Menu title ("Chess" or the result)
@@ -113,7 +113,7 @@ function monitorData() {
 		watching,
 		white: watching ? whoFrom(game.response?.white_name || t("Player")) : null,
 		black: watching ? whoFrom(game.response?.black_name || t("Player")) : null,
-		...panelData(), // page, puzzle & analysis (panels.js)
+		...panelData(), // page, puzzle, analysis & replay (panels.js)
 	};
 }
 

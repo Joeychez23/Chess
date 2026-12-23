@@ -2,8 +2,9 @@
  *  explorer.js  --  chess server
  *	Opening Explorer
  *  Asks Lichess's opening explorer for a position's games & moves, one request at a time for the whole server, and
- *  keeps the answers in memory and in the data service so a position is asked once. Requests start at least a second apart, a 429
- *  waits a minute, a refused token turns the explorer off for ten minutes, a refused position has no games
+ *  keeps the answers in memory and in the data service so a position is asked once. Requests start at least 3 seconds apart, a 429
+ *  waits a minute or its Retry-After, a refused token turns the explorer off for ten minutes, a refused position has no games,
+ *  a position no game can have is answered no games without asking
  *
  */
 
@@ -17,12 +18,15 @@ const DATABASES = ["lichess", "masters"];
 const MAX_MOVES = 12; // MOVES KEPT PER POSITION
 const MAX_CACHED = 5000; // POSITIONS KEPT IN MEMORY; THE ONE UNUSED THE LONGEST IS DROPPED FIRST
 const MAX_WAITING = 10; // KEYS WAITING FOR LICHESS BEHIND THE ONE IN FLIGHT
-const BACKOFF_MS = 60000; // ms LICHESS IS NOT ASKED AFTER A 429
+const BACKOFF_MS = 60000; // ms LICHESS IS NOT ASKED AFTER A 429, AT LEAST: ITS API DOCS SAY A MINUTE, SOME LIMITS LONGER (Retry-After, WAITED UP TO TOKEN_OFF_MS)
 const TOKEN_OFF_MS = 600000; // ms LICHESS IS NOT ASKED AFTER A 401
 const TIMEOUT_MS = 5000; // ms A LICHESS REQUEST MAY TAKE
 const FAIL_WAIT_MS = 10000; // ms LICHESS IS NOT ASKED AFTER A TIMEOUT, A 5xx OR AN ANSWER THAT CAN'T BE READ: A REQUEST THAT TIMED OUT MAY STILL BE RUNNING THERE
-const MIN_GAP_MS = 1000; // ms FROM THE START OF ONE LICHESS REQUEST TO THE START OF THE NEXT
+// ms FROM THE START OF ONE LICHESS REQUEST TO THE START OF THE NEXT: 20 A MINUTE. Lichess publishes no number & sends none in its headers. 20 a minute was
+// reported as its limit (lila issue 22224, October 2026) & was then raised to one it didn't state. Lower the gap only on a published number
+const MIN_GAP_MS = 3000;
 const SAN = /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/; // A MOVE AS LICHESS WRITES IT, NOTHING ELSE IS KEPT
+const START_COUNTS = { q: 1, r: 2, b: 2, n: 2 }; // A SIDE'S PIECES BESIDE ITS KING & PAWNS, ANY MORE ARE PROMOTED PAWNS
 
 /* ---------------------------------------------------------------- */
 // Answers
@@ -63,6 +67,23 @@ function trimAnswer(body) {
 		}),
 	};
 }
+
+/**
+ * @description Could each side's pieces come from the standard start: at most 8 pawns, & no more extra pieces than missing pawns?
+ * The analysis board can set up 9 queens beside 8 pawns, no game has them
+ * @param  {[string]} fen [a legal FEN]
+ * @return {[boolean]}
+ */
+function possibleMaterial(fen) {
+	const placement = fen.split(" ")[0];
+	return [placement.replace(/[A-Z]/g, ""), placement.replace(/[a-z]/g, "").toLowerCase()].every((side) => {
+		const held = (piece) => side.split(piece).length - 1;
+		const extra = Object.entries(START_COUNTS).reduce((sum, [piece, start]) => sum + Math.max(0, held(piece) - start), 0);
+		return held("p") + extra <= 8;
+	});
+}
+
+const noGames = () => ({ white: 0, draws: 0, black: 0, moves: [] }); // THE ANSWER FOR A POSITION LICHESS REFUSES OR NO GAME CAN HAVE, A NEW ONE EACH TIME
 
 /* ---------------------------------------------------------------- */
 // Explorer
@@ -111,8 +132,10 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 			});
 			if (!res.ok) { res.body?.cancel().catch(() => {}); } // AN UNREAD BODY HOLDS ITS CONNECTION
 			if (res.status === 429) {
-				backoffUntil = now() + BACKOFF_MS;
-				console.log("LICHESS EXPLORER 429, WAITING 60s");
+				const retryAfter = Number(res.headers.get("retry-after")) * 1000 || 0; // SECONDS; MISSING OR A DATE = 0
+				const pause = Math.min(Math.max(BACKOFF_MS, retryAfter), TOKEN_OFF_MS);
+				backoffUntil = now() + pause;
+				console.log(`LICHESS EXPLORER 429, WAITING ${Math.ceil(pause / 1000)}s`);
 				return { state: "busy" };
 			}
 			if (res.status === 401) {
@@ -121,7 +144,7 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 				return { state: "off" };
 			}
 			if (res.status === 400 || res.status === 422) { // LICHESS REFUSED THE POSITION ITSELF, NOT AN OUTAGE: NO GAMES, KEPT IN MEMORY ONLY
-				const data = { white: 0, draws: 0, black: 0, moves: [] };
+				const data = noGames();
 				remember(key, data);
 				return { state: "ok", data };
 			}
@@ -156,12 +179,14 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 	}
 
 	/**
-	 * @description The explorer's answer for a position; never rejects
+	 * @description The explorer's answer for a position; never rejects. A position no game can have is answered no games without asking,
+	 * even when the explorer is off
 	 * @param  {[string]} db [lichess | masters]
 	 * @param  {[string]} fen [the position]
 	 * @return {[object]} [{ state: "ok", data } | { state: "busy" } | { state: "off" }]
 	 */
 	function lookup(db, fen) {
+		if (!possibleMaterial(fen)) { return Promise.resolve({ state: "ok", data: noGames() }); }
 		if (!token) { return Promise.resolve({ state: "off" }); }
 		const key = explorerKey(db, fen);
 		if (memory.has(key)) {

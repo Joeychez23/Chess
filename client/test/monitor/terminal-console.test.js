@@ -94,6 +94,18 @@ group("commands", () => {
 		assert.equal(text.length, 13);
 	});
 
+	test("explorer opens its window on the analysis board and a replay, where help lists it; a game has none", () => {
+		for (const where of [{ page: "analysis" }, { page: "game", replay: { step: {}, explorer: {} } }]) {
+			const { out, calls } = go("explorer", where);
+			assert.deepEqual([out, calls], [[], [["screen", "explorer"]]]);
+			assert.ok(go("help", where).out.some(([t]) => t === "explorer  openings from here"));
+			assert.equal(go("help explorer", where).out[0][0], "Opens the opening explorer.");
+		}
+		const { out, calls } = go("explorer", { page: "game", replay: null });
+		assert.deepEqual([out, calls], [[["Not available.", "dim"]], []]);
+		assert.deepEqual(go("help explorer").out.map(([t]) => t), ["Unknown command. Type help."]);
+	});
+
 	test("help <name> gives two dim lines, the second an example", () => {
 		const { out } = go("help move");
 		assert.equal(out.length, 2);
