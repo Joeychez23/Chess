@@ -73,6 +73,7 @@ export function startReplay(response) {
 				const next = positions[position.index + 1]?.move;
 				return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
 			},
+			playedText: t("played in the game"),
 		});
 	}
 	replayPeek = { reviewable: reviewable({ mode: response.mode, reason: response.reason, plies: positions.length - 1 }), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE

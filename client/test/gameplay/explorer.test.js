@@ -22,7 +22,7 @@ const ANSWER = {
 };
 const EMPTY = { status: 200, db: "lichess", white: 0, draws: 0, black: 0, moves: [], opening: null };
 
-function setup(answers = [], { open = true, canPlay = () => true, i18n: { t, tn } = english } = {}) {
+function setup(answers = [], { open = true, canPlay = () => true, i18n: { t, tn } = english, playedText } = {}) {
 	const el = (tag) => ({
 		tag, hidden: false, open: false, textContent: "", className: "", type: "", attrs: {}, listeners: {}, children: [], style: {},
 		setAttribute(name, value) { this.attrs[name] = String(value); },
@@ -35,7 +35,7 @@ function setup(answers = [], { open = true, canPlay = () => true, i18n: { t, tn 
 	const seen = { gets: [], played: [], timers: [], cleared: [] };
 	const get = (fen, db) => { seen.gets.push({ fen, db }); const next = answers.shift(); return typeof next === "function" ? next() : Promise.resolve(next); };
 	const panel = createExplorerPanel({
-		get, elements, t, tn, canPlay,
+		get, elements, t, tn, canPlay, playedText,
 		createElement: (tag) => el(tag),
 		onPlay: (move) => seen.played.push(move),
 		setTimer: (fn, ms) => { seen.timers.push({ fn, ms, id: seen.timers.length + 1 }); return seen.timers.length; },
@@ -216,6 +216,25 @@ test("a playable row is a button that plays its move; a refused row is a span", 
 	assert.equal(seen.played[0].from, "e2");
 	assert.equal(seen.played[0].to, "e4");
 	assert.ok("promotion" in seen.played[0]);
+});
+
+test("on a replay the playable move is marked as the game's own, for the eye and a screen reader; no other row is", async () => {
+	const { panel, elements, fire } = setup([ANSWER], { canPlay: (move) => move.from === "e2", playedText: "played in the game" });
+	panel.show({ fen: START, index: 0, line: [] });
+	await fire();
+	const [e4, d4] = elements.rows.children.map((row) => row.children[0]);
+	assert.equal(e4.className, "explorerMove playedMove");
+	assert.equal(e4.title, "played in the game");
+	assert.deepEqual(e4.children.map((word) => [word.className, word.textContent]), [["srOnly", ", played in the game"]]); // "e4, played in the game"
+	assert.deepEqual([d4.className, d4.title, d4.children.length], ["explorerMove", undefined, 0]);
+});
+
+test("without played text (the analysis board) a playable move has no mark", async () => {
+	const { panel, elements, fire } = setup([ANSWER]);
+	panel.show({ fen: START, index: 0, line: [] });
+	await fire();
+	const e4 = elements.rows.children[0].children[0];
+	assert.deepEqual([e4.className, e4.title, e4.children.length], ["explorerMove", undefined, 0]);
 });
 
 test("stop clears a pending timer", () => {

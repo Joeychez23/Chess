@@ -39,10 +39,10 @@ function createLineToken() {
 
 /**
  * @description Shows the explorer box & starts its panel
- * @param  {[object]} options [{ onPlay(move), canPlay(move, position) }: explorer/index.js]
+ * @param  {[object]} options [{ onPlay(move), canPlay(move, position), playedText }: explorer/index.js]
  * @return {[object]} panel [{ show({ fen, index, line }), stop(), start() }]
  */
-function startExplorer({ onPlay, canPlay }) {
+function startExplorer({ onPlay, canPlay, playedText }) {
 	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
 	const { game } = require("../state/index.js");
 	const { t, tn } = require("../../i18n/index.js");
@@ -63,6 +63,7 @@ function startExplorer({ onPlay, canPlay }) {
 		tn,
 		onPlay,
 		canPlay,
+		playedText,
 	});
 	box.hidden = false;
 	require("../movelist/folds.js").rememberOpen(box, "FOLD_EXPLORER"); // OPEN OR CLOSED AS THE PLAYER LEFT IT, AFTER THE PANEL'S toggle LISTENER SO AN OPEN BOX LOADS

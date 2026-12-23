@@ -841,8 +841,11 @@ button.explorerMove {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	border: none;
 	background: transparent;
+	position: relative; /* .srOnly STAYS INSIDE ITS BUTTON */
 	cursor: pointer;
 }
+
+button.playedMove { box-shadow: inset 0 -2px 0 var(--gold); } /* A REPLAY: THE GAME'S OWN NEXT MOVE, MARKED LIKE THE MOVE LIST'S CURRENT MOVE */
 
 .explorerGames {
 	grid-area: games;

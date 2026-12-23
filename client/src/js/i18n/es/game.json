@@ -278,6 +278,7 @@
 	"Opening data from": "Datos de aperturas de",
 	"Loading…": "Cargando…",
 	"No games": "Sin partidas",
+	"played in the game": "jugada en la partida",
 	"games": {
 		"one": "partida",
 		"other": "partidas"

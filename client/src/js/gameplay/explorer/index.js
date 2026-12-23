@@ -19,10 +19,10 @@ const TOO_MANY = "Too many requests. Try again in a moment.";
 /* ---------------------------------------------------------------- */
 /**
  * @description The opening explorer box: which database, the asking & the rows it draws
- * @param  {[object]} options [{ get, elements: { box, lichess, masters, opening, status, rows }, t, tn, createElement, onPlay, canPlay, setTimer, clearTimer }]
+ * @param  {[object]} options [{ get, elements: { box, lichess, masters, opening, status, rows }, t, tn, createElement, onPlay, canPlay, playedText: why a playable move is one (a replay's own move), setTimer, clearTimer }]
  * @return {[object]} panel [{ show(position: { fen, index, line }), stop, start }: stop holds until start, show only keeps the position meanwhile]
  */
-function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay,
+function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay, playedText,
 	createElement = (tag) => document.createElement(tag), setTimer = setTimeout, clearTimer = clearTimeout }) {
 	const { box, lichess, masters, opening, status, rows } = elements;
 	const answers = new Map(); // "db|fen" -> A 200 ANSWER, FOR THE PAGE'S LIFE
@@ -100,6 +100,11 @@ function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay,
 				name.type = "button";
 				name.addEventListener("click", () => { refocus = move.after; onPlay(move); });
 				first = first || name;
+				if (playedText) {
+					name.className += " playedMove";
+					name.title = playedText;
+					name.append(span("srOnly", `, ${playedText}`));
+				}
 			}
 			const bar = span("explorerBar", "");
 			bar.setAttribute("role", "img");
