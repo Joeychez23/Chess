@@ -14,7 +14,8 @@ const { Chess, DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE 
 const { legalStartFen } = require("../../../../../server/utils/validate.js"); // THE SERVER'S START POSITION RULES
 const { writePgn, pgnDate } = require("../../../../../server/utils/pgn.js"); // THE GAME DOWNLOAD'S PGN WRITER
 const { buildPositions } = require("../replay/positions.js");
-const { chain, mainLine, lineAt, grow, withoutComments, addSideLines } = require("./tree.js");
+const { chain, mainLine, lineAt, after, grow } = require("./tree.js");
+const { withoutComments, addSideLines } = require("./sideLines.js"); // A PASTED PGN'S SIDE LINES
 
 const MAX_INPUT = 20000; // CHARACTERS OF A PASTED FEN OR PGN
 
@@ -66,12 +67,10 @@ function lineFromMoves(sans, startFen, ply) {
  */
 function playMove(line, { from, to, promotion }) {
 	const here = line.positions[line.index];
-	const chess = new Chess(here.fen);
-	let played;
-	try { played = chess.move({ from, to, promotion }); } catch { return null; } // chess.js THROWS ON AN ILLEGAL MOVE
+	let next;
+	try { next = after(here, { from, to, promotion }); } catch { return null; } // NOT LEGAL THERE
 	const path = line.positions.slice(0, line.index + 1);
-	const known = here.children.find((child) => child.move.san === played.san);
-	return known ? lineAt([...path, known]) : grow(path, buildPositions([played.san], here.fen, here.facing)[1]);
+	return here.children.includes(next) ? lineAt([...path, next]) : grow(path, next);
 }
 
 /**
@@ -121,24 +120,24 @@ function startFen(line) {
 }
 
 /**
- * @description Is the position shown over: checkmate, stalemate or not enough pieces to mate? The fifty-move rule & a repetition are only claims, the board goes on
- * @param  {[object]} line
- * @return {[boolean]}
- */
-function isOver(line) {
-	const chess = new Chess(line.positions[line.index].fen);
-	return chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial();
-}
-
-/**
- * @description The PGN Result of a position: who mated, a draw, or "*" while the game could go on
+ * @description How a position ended, as a PGN Result: who mated, a draw by stalemate or not enough pieces to mate, or "*" while the game could go on.
+ * The fifty-move rule & a repetition are only claims, the board goes on
  * @param  {[string]} fen
  * @return {[string]} result ["1-0", "0-1", "1/2-1/2" or "*"]
  */
 function resultAt(fen) {
 	const chess = new Chess(fen);
-	if (chess.isCheckmate()) { return chess.turn() == "b" ? "1-0" : "0-1"; }
-	return chess.isStalemate() || chess.isInsufficientMaterial() ? "1/2-1/2" : "*"; // AS isOver
+	if (chess.isCheckmate()) { return chess.turn() == "b" ? "1-0" : "0-1"; } // THE SIDE TO MOVE IS MATED
+	return chess.isStalemate() || chess.isInsufficientMaterial() ? "1/2-1/2" : "*";
+}
+
+/**
+ * @description Is the position shown over (resultAt)?
+ * @param  {[object]} line
+ * @return {[boolean]}
+ */
+function isOver(line) {
+	return resultAt(line.positions[line.index].fen) !== "*";
 }
 
 /**
@@ -152,4 +151,4 @@ function linePgn(line, site) {
 	return writePgn(sans({ positions }), startFen(line), { Event: "Analysis", Site: site, Date: pgnDate(Date.now()), Result: resultAt(positions.at(-1).fen) });
 }
 
-module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver, linePgn };
+module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, resultAt, isOver, linePgn };

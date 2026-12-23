@@ -9,7 +9,7 @@
 /* ---------------------------------------------------------------- */
 // Global
 /* ---------------------------------------------------------------- */
-const { moveRows } = require("../movelist/rows.js");
+const { moveRows, pairCells } = require("../movelist/rows.js");
 const { moveLabel } = require("../replay/positions.js"); // "8. Nf3", "8... Nxe4"
 const { mainLine } = require("./tree.js");
 
@@ -39,10 +39,9 @@ function treeRows({ positions }) {
 		}
 	}
 
-	for (const row of moveRows(main.slice(1).map((position) => position.move.san), main[0].fen)) {
-		const { number, white, black, whitePly, blackPly } = row;
-		rows.push({ number, cells: [whitePly ? cell(main[whitePly], white) : { text: white }, blackPly ? cell(main[blackPly], black) : { text: black }] });
-		for (const ply of [whitePly, blackPly]) { if (ply) { addSides(main[ply - 1], 1); } }
+	for (const { number, cells } of moveRows(main.slice(1).map((position) => position.move.san), main[0].fen).map(pairCells)) {
+		rows.push({ number, cells: cells.map(({ text, ply }) => ply ? cell(main[ply], text) : { text }) }); // THIS ply IS ITS PLACE ON THE MAIN LINE
+		for (const { ply } of cells) { if (ply) { addSides(main[ply - 1], 1); } }
 	}
 	return rows;
 }

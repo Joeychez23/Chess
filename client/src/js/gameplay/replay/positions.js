@@ -20,7 +20,7 @@ const MOVE_FIELDS = ["color", "piece", "from", "to", "san", "captured", "promoti
 /* ---------------------------------------------------------------- */
 /**
  * @description Plays a game's saved moves from its start position & keeps every position on the way, the start first
- * @param  {[array]} moves [the game's SAN moves]
+ * @param  {[array]} moves [the game's moves, each one SAN or { from, to, promotion }]
  * @param  {[string]} startFen [a set position's FEN, left out = the standard position]
  * @param  {[object]} startFacing [which way the pieces face there, left out = as a new game's]
  * @return {[array]} positions [{ fen, move, facing }: move is null at the start, else { color, piece, from, to, san, captured, promotion, flags }

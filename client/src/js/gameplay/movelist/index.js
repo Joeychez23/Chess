@@ -16,7 +16,7 @@
 const { game, EVAL_BAR_ROOM } = require("../state/index.js"); // THE GAME'S SHARED STATE, THE SPACE THE EVALUATION BAR TAKES NEXT TO THE BOARD
 const { barInsets } = require("../layout/bars.js"); // THE BOARD PAGES' TOP BAR & THE PHONE'S TAB BAR (0 IN 3D)
 const { trayNudge } = require("../animate/index.js"); // HOW FAR THE BOTTOM TRAY SITS DOWN
-const { moveRows } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY
+const { moveRows, pairCells } = require("./rows.js"); // THE NUMBERED ROWS & EACH MOVE'S PLY, & A PAIR AS CELLS
 const { peekSheet, peekWanted, relayout, movesPeek } = require("./peekSheet.js"); // THE PHONE'S PEEK SHEET (body.panelPeek: /puzzles, /analysis, A GAME & A REPLAY), & WHEN THE CSS WANTS IT
 const { TWO_COLUMNS } = require("../layout/boardLeft.js"); // THE PANEL WIDTH FROM WHICH THE BOARD-ON-THE-LEFT PANEL HAS TWO COLUMNS
 const { chatOnScreen: chatShowing } = require("../chat/rules.js"); // IS THE CHAT ON SCREEN
@@ -78,45 +78,61 @@ function scrollToNewest() {
 }
 
 /**
+ * @description A move's cell: its text, where a click on it goes & the game review's label
+ * @param  {[object]} cell [{ text, ply, position }: ply is its place on the line shown, position where it leads when it's on another line, neither for a blank cell]
+ * @return {[element]} span
+ */
+function moveCell({ text, ply, position }) {
+	const cell = document.createElement("span");
+	cell.textContent = text;
+	if (ply) { cell.dataset.ply = ply; } // THE REPLAY HIGHLIGHTS IT & JUMPS TO IT
+	else if (position) { cell.dataset.side = sides.push(position) - 1; } // ON ANOTHER LINE: THE ANALYSIS BOARD JUMPS TO IT
+	const label = ply && labels[ply - 1];
+	if (!label) { return cell; }
+	cell.dataset.label = label;
+	const mark = labelMark(label);
+	const name = labelName(label) && t(labelName(label));
+	if (mark) { cell.dataset.mark = mark; cell.title = name; } // "best" HAS NO MARK, ONLY ITS LABEL
+	if (name) { // A SCREEN READER HEARS THE LABEL: THE MARK IS ONLY CSS & A title ISN'T READ
+		const said = document.createElement("span");
+		said.className = "srOnly";
+		said.textContent = `, ${name}`;
+		cell.append(said);
+	}
+	return cell;
+}
+
+/**
+ * @description A row: its number, or the words a screen reader hears before a side line, then its moves
+ * @param  {[object]} row [{ number, cells } for a pair, { level, cells } for a side line]
+ * @return {[element]} li
+ */
+function rowItem(row) {
+	const item = document.createElement("li");
+	item.tabIndex = -1; // THE ARROW KEYS REACH IT, THE TAB KEY STILL SKIPS IT
+	const lead = document.createElement("span");
+	if (row.level) {
+		item.className = "side";
+		item.style.setProperty("--level", row.level);
+		lead.className = "srOnly"; // THE INDENT SAYS IT ON SCREEN
+		lead.textContent = `${t("Side line")}: `;
+	} else {
+		lead.textContent = `${row.number}.`;
+	}
+	item.append(lead, ...row.cells.map(moveCell));
+	return item;
+}
+
+/**
  * @description Draws the rows. textContent, a move from the server is never read as HTML
  */
 function renderRows() {
 	const focusedRow = [...rowList.children].indexOf(document.activeElement); // REPLACING THE ROWS WOULD DROP FOCUS TO THE PAGE
-	const rows = treeRows || moveRows(moves, startFen);
+	const pairs = moveRows(moves, startFen);
+	const rows = treeRows || pairs.map(pairCells);
 	sides = [];
-	if (document.body.classList.contains("peekMoves")) { peekSheet().setText(movesPeek(rows, t)); } // A GAME'S PEEK SHEET: "Moves" & THE LATEST ROW
-	rowList.replaceChildren(...rows.map(function (row) {
-		const item = document.createElement("li");
-		item.tabIndex = -1; // THE ARROW KEYS REACH IT, THE TAB KEY STILL SKIPS IT
-		const cells = row.cells || [{ text: row.white, ply: row.whitePly }, { text: row.black, ply: row.blackPly }];
-		if (row.level) {
-			item.className = "side";
-			item.style.setProperty("--level", row.level);
-		}
-		const lead = row.level ? { text: `${t("Side line")}: `, said: true } : { text: `${row.number}.` };
-		[lead, ...cells].forEach(function ({ text, ply, position, said: onlySaid }) {
-			const cell = document.createElement("span");
-			cell.textContent = text;
-			if (onlySaid) { cell.className = "srOnly"; } // THE INDENT SAYS IT ON SCREEN
-			if (ply) { cell.dataset.ply = ply; } // THE REPLAY HIGHLIGHTS IT & JUMPS TO IT
-			else if (position) { cell.dataset.side = sides.push(position) - 1; } // ON ANOTHER LINE: THE ANALYSIS BOARD JUMPS TO IT
-			const label = ply && labels[ply - 1];
-			if (label) {
-				cell.dataset.label = label;
-				const mark = labelMark(label);
-				const name = labelName(label) && t(labelName(label));
-				if (mark) { cell.dataset.mark = mark; cell.title = name; } // "best" HAS NO MARK, ONLY ITS LABEL
-				if (name) { // A SCREEN READER HEARS THE LABEL: THE MARK IS ONLY CSS & A title ISN'T READ
-					const said = document.createElement("span");
-					said.className = "srOnly";
-					said.textContent = `, ${name}`;
-					cell.append(said);
-				}
-			}
-			item.append(cell);
-		});
-		return item;
-	}));
+	if (document.body.classList.contains("peekMoves")) { peekSheet().setText(movesPeek(pairs, t)); } // A GAME'S PEEK SHEET: "Moves" & THE LATEST ROW
+	rowList.replaceChildren(...rows.map(rowItem));
 	if (!treeRows) { scrollToNewest(); } // THE NEWEST MOVE OF A TREE CAN BE ANYWHERE: THE STEP THAT FOLLOWS SCROLLS TO IT
 	if (currentPly) { setCurrentPly(currentPly); }
 	if (focusedRow != -1) { (rowList.children[focusedRow] || rowList.lastElementChild || toggleBtn).focus(); } // A NEW GAME HAS FEWER ROWS

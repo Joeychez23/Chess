@@ -330,7 +330,8 @@ client/
     renderer/renderer.state.js      What the renderer's files share
     monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
     freeboard/line.js        The analysis board's line: every position from a start, the one shown, and what a played move, a FEN or a PGN does to it, and the main line as a PGN (no page state, never changed in place)
-    freeboard/tree.js        The side lines (#574): the tree a line runs through, stepping out of a side line back to the main one, a PGN's side lines read into it (no page state)
+    freeboard/tree.js        The side lines (#574): the tree a line runs through, a new move added to it, stepping out of a side line back to the main one (no page state)
+    freeboard/sideLines.js   A pasted PGN's side lines read into that tree, chess.js keeps only the main moves (no page state)
     freeboard/treeRows.js    The tree as the move list's rows: the main line in pairs, each side line indented under the pair it leaves (no page state)
     freeboard/board.js       The analysis board's moves: either side moves with chess.js on the line, the Analyze link's path (analysisLink), loading pasted text (no page state, the tests run it on stubs)
     freeboard/index.js       Runs board.js on the page's modules: the stepper, the FEN and PGN fold (remembered open, folds.js) and its message, Copy FEN, Copy PGN and Download PGN, the move sound

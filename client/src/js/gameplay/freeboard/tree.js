@@ -4,7 +4,7 @@
  *	The analysis board's moves with their side lines. A position (replay/positions.js) also holds its children: the positions its moves
  *	lead to, the first is the main one. A line (freeboard/line.js) is one way through the tree from the start: up to the position shown it
  *	is the moves that led there, after it always the main ones, so stepping back out of a side line goes on along the main line.
- *	No page state, a tree is never changed in place once it's on the board
+ *	No page state, nothing here changes a tree in place: a new move makes a new one (grow)
  *
  */
 
@@ -12,11 +12,6 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { buildPositions } = require("../replay/positions.js");
-
-const HEADERS = /^(?:\s*\[\s*\w+\s+"[^"]*"\s*\])*/; // A PGN'S [Name "value"] LINES
-const COMMENTS = /\{[^}]*\}|;[^\n]*|\$\d+/g; // & "$1" MARKS
-const TOKENS = /[()]|[^\s()]+/g;
-const NOT_A_MOVE = /^(?:[\d.]*|1-0|0-1|1\/2-1\/2|\*)$/; // A MOVE NUMBER, "..." OR THE RESULT
 
 /* ---------------------------------------------------------------- */
 // Lines
@@ -84,14 +79,25 @@ function lineTo(line, position) {
 // Growing
 /* ---------------------------------------------------------------- */
 /**
+ * @description The position a move leads to: the one already in the tree when the move was played there before, else a new one that isn't in it yet
+ * @param  {[object]} position [one of the tree's]
+ * @param  {[string|object]} move [SAN, or { from, to, promotion }]
+ * @return {[object]} position [throws when the move isn't legal there]
+ */
+function after(position, move) {
+	const [, built] = buildPositions([move], position.fen, position.facing); // chess.js THROWS ON AN ILLEGAL MOVE
+	return position.children.find((child) => child.move.san === built.move.san) || { ...built, children: [] };
+}
+
+/**
  * @description Adds a position after the last of these: the main one when it's the first there, else a side line's. The positions on the way
  * are copies, the old tree stays as it was
  * @param  {[array]} path [positions from the start]
- * @param  {[object]} added [from buildPositions, without children]
+ * @param  {[object]} added [a new one from after()]
  * @return {[object]} line [showing it]
  */
 function grow(path, added) {
-	const grown = [{ ...added, children: [] }];
+	const grown = [added];
 	for (let i = path.length - 1; i >= 0; i--) {
 		const child = grown[0];
 		const { children } = path[i];
@@ -100,49 +106,4 @@ function grow(path, added) {
 	return lineAt(grown);
 }
 
-/**
- * @description A PGN without its comments & marks: the board shows none, & chess.js 1.4 refuses one right before or after a side line
- * @param  {[string]} pgn
- * @return {[string]} pgn
- */
-function withoutComments(pgn) {
-	const [headers] = pgn.match(HEADERS);
-	return headers + pgn.slice(headers.length).replace(COMMENTS, " ").replace(/\(\s*\)/g, " "); // A SIDE LINE THAT WAS ONLY A COMMENT GOES TOO
-}
-
-/**
- * @description Puts a PGN's side lines on the tree its main moves made. chess.js reads the main moves only (chess.js 1.4 drops the rest), but it
- * has checked the text's grammar. A side line stops at a move that isn't legal, or that would go on from the game's last one
- * @param  {[object]} root [the main line's start: only here, before it's on the board, is a tree changed in place]
- * @param  {[string]} pgn [from withoutComments]
- */
-function addSideLines(root, pgn) {
-	let at = root; // null: NOTHING CAN BE PLAYED UNTIL THE SIDE LINE ENDS
-	let before = null; // THE POSITION at'S MOVE WAS PLAYED FROM: A SIDE LINE STARTS THERE
-	const open = [];
-	const end = mainLine(root).at(-1);
-	function play(san) {
-		if (!open.length) { return at.children[0]; }
-		if (at === end) { return null; } // A SIDE LINE GOING ON FROM THE LAST MOVE WOULD MAKE THE GAME LONGER
-		let added;
-		try { added = buildPositions([san], at.fen, at.facing)[1]; } catch { return null; } // chess.js THROWS ON AN ILLEGAL MOVE
-		const known = at.children.find((child) => child.move.san === added.move.san);
-		if (!known) { at.children.push({ ...added, children: [] }); }
-		return known || at.children.at(-1);
-	}
-	for (const [token] of pgn.replace(HEADERS, "").matchAll(TOKENS)) {
-		if (token === "(") {
-			open.push({ at, before });
-			at = before;
-			before = null;
-		} else if (token === ")") {
-			({ at, before } = open.pop());
-		} else {
-			if (NOT_A_MOVE.test(token)) { continue; }
-			before = at;
-			at = at && play(token.replace(/^\d+\.+/, "").replace(/[!?]+$/, "").replace(/^0-0(-0)?/, (zeros) => zeros.replaceAll("0", "O"))); // "4.0-0!" IS ONE TOKEN
-		}
-	}
-}
-
-module.exports = { chain, mainLine, lineAt, settle, lineTo, grow, withoutComments, addSideLines };
+module.exports = { chain, mainLine, lineAt, settle, lineTo, after, grow };

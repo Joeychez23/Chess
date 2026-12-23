@@ -3,7 +3,8 @@
  *	Engine Panel (#148)
  *	The analysis board's Stockfish (gameplay/engine): each position on the board is searched, its answer shows as a score, the depth,
  *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move). Stop / Go & a
- *	hidden tab stop it. While the engine downloads the score place says how far it is, & after a while a button offers the smaller one. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
+ *	hidden tab stop it. While the engine downloads the score place says how far it is, & after a while a button offers the smaller
+ *	one. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
  *	createEnginePanel only puts that on the page
  *
  */
@@ -12,12 +13,13 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { winChance, scoreText, pvSan } = require("../engine/uci.js");
-const { Chess } = require("chess.js");
 const { createEngine } = require("../engine/index.js");
-const { isOver } = require("./line.js");
+const { resultAt } = require("./line.js");
 
 const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, 10 TO 30 ("0" WAS THE OLD NO LIMIT)
 const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
+const SENTENCE = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true, smaller: false }; // A VIEW WITH NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
+const RESULT_CHANCE = { "1-0": 100, "0-1": 0, "1/2-1/2": 50 }; // WHITE'S WIN CHANCE AT A FINISHED POSITION, BY ITS RESULT (line.js resultAt)
 
 /* ---------------------------------------------------------------- */
 // What It Shows
@@ -31,12 +33,11 @@ const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
  * toggle: "Stop" | "Go" | null (hidden), thinking, message (true: the score place holds a sentence, not a score), smaller (the smaller engine is offered) }, null: for another position]
  */
 function panelView(update, fen, t) {
-	const none = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true, smaller: false }; // NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
-	if (update.status == "failed") { return { ...none, score: t("The engine isn't available in this browser."), toggle: null }; } // NO FEN TO MATCH: THE WHOLE ENGINE IS GONE
+	if (update.status == "failed") { return { ...SENTENCE, score: t("The engine isn't available in this browser."), toggle: null }; } // NO FEN TO MATCH: THE WHOLE ENGINE IS GONE
 	if (update.fen != fen) { return null; }
 	if (update.status == "loading") {
 		const score = update.percent == null ? t("Loading engine…") : t("Loading engine… {percent}%", { percent: update.percent });
-		return { ...none, score, toggle: t("Stop"), thinking: true, smaller: Boolean(update.smaller) };
+		return { ...SENTENCE, score, toggle: t("Stop"), thinking: true, smaller: Boolean(update.smaller) };
 	}
 	const lines = update.lines.map(function (line) {
 		if (!line) { return null; } // A LINE THAT HASN'T COME YET
@@ -74,11 +75,10 @@ function peekLine(view) {
  * @return {[object]} step [{ over: true, chance }: stop & say so, the bar shows the result, { analyze: fen | null }]
  */
 function lineStep(line, on) {
-	if (isOver(line)) {
-		const chess = new Chess(fenOf(line));
-		return { over: true, chance: !chess.isCheckmate() ? 50 : chess.turn() == "b" ? 100 : 0 }; // THE SIDE TO MOVE IS MATED, ANY OTHER END IS A DRAW
-	}
-	return { analyze: on ? fenOf(line) : null };
+	const fen = fenOf(line);
+	const result = resultAt(fen);
+	if (result !== "*") { return { over: true, chance: RESULT_CHANCE[result] }; }
+	return { analyze: on ? fen : null };
 }
 
 /* ---------------------------------------------------------------- */
@@ -120,9 +120,11 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 
 	function leaveKeys(view) { // THE FOCUSED BUTTON IS ABOUT TO HIDE, OR THE TOGGLE WAS JUST DISABLED (GAME OVER): ITS FOCUS WOULD DROP TO THE PAGE. CALLED BEFORE THEY HIDE, A HIDDEN ONE HAS LOST IT ALREADY
 		const focused = doc.activeElement;
-		const noToggle = els.toggle.disabled || view.toggle === null;
-		if (!(focused === els.toggle && noToggle) && !(focused === els.smaller && !view.smaller)) { return; }
-		(!noToggle ? els.toggle : els.back.disabled ? els.limit : els.back).focus(); // BACK IS OFF AT THE START, THE SLIDER NEVER IS
+		const toggleStays = !els.toggle.disabled && view.toggle !== null;
+		const losesFocus = (focused === els.toggle && !toggleStays) || (focused === els.smaller && !view.smaller);
+		if (!losesFocus) { return; }
+		const heir = toggleStays ? els.toggle : els.back.disabled ? els.limit : els.back; // BACK IS OFF AT THE START, THE SLIDER NEVER IS
+		heir.focus();
 	}
 
 	function seal() { // THE BOT'S TURN: THE LINES' BOX SAYS WHY IT IS EMPTY (CSS: #engineLines.sealed)
@@ -185,7 +187,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		if (step.over) {
 			engine.stop();
 			chances.set(fenOf(line), step.chance);
-			apply({ score: t("Game over"), message: true, depth: "", chance: step.chance, arrow: null, lines: [], toggle: t("Go"), thinking: false, smaller: false });
+			apply({ ...SENTENCE, score: t("Game over"), chance: step.chance, toggle: t("Go") });
 			return;
 		}
 		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
