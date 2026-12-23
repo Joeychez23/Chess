@@ -38,7 +38,7 @@ function panel(line = newLine(), sealed = { name: null }) {
 	const lineButton = () => element({ ".lineScore": element(), ".lineMoves": element() });
 	const els = {
 		score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(),
-		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()], linesBox: element(),
+		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()], linesBox: element(), back: element(),
 	};
 	let current = line;
 	const { refresh } = createEnginePanel({
@@ -234,6 +234,34 @@ test("a line button that played its move hands focus to the toggle", () => {
 	els.lines[0].focus();
 	change(playMove(newLine(), { from: "e2", to: "e4" }));
 	assert.equal(focused.at, els.toggle);
+});
+
+test("a line's move that ends the game hands focus to the replay bar's Back button: the toggle is disabled", () => {
+	const { els, change, send, fen } = panel(lineFromMoves(["f3", "e5", "g4"]));
+	send({ status: "done", fen: fen(), depth: 10, lines: [{ score: { mate: -1 }, pv: ["d8h4"] }] });
+	els.lines[0].focus();
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(els.toggle.disabled, true);
+	assert.equal(focused.at, els.back);
+});
+
+test("a step into a finished position with the toggle focused moves focus to Back, focus elsewhere stays", () => {
+	const { els, change } = panel(lineFromMoves(["f3", "e5", "g4"]));
+	els.toggle.focus();
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(focused.at, els.back);
+	change(lineFromMoves(["f3", "e5", "g4"]));
+	els.score.focus();
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(focused.at, els.score);
+});
+
+test("an engine that fails hides the focused toggle: focus goes to the depth slider while Back is off", () => {
+	const { els, send, fen } = panel();
+	els.back.disabled = true; // THE START: NOTHING TO STEP BACK TO
+	els.toggle.focus();
+	send({ status: "failed", fen: fen(), depth: 0, lines: [] });
+	assert.equal(focused.at, els.limit);
 });
 
 test("a best line with no legal moves leaves the bar stale", () => {

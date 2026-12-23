@@ -82,8 +82,8 @@ function lineStep(line, on) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
- * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines, linesBox }, doc, t }:
- * limit is the Max depth slider, its value a depth; linesBox the lines' <ol>; onPeek(text): the score & best line for the peek sheet, { title, detail };
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines, linesBox, back }, doc, t }:
+ * limit is the Max depth slider, its value a depth; linesBox the lines' <ol>; back the replay bar's Back button (takes the toggle's focus); onPeek(text): the score & best line for the peek sheet, { title, detail };
  * sealedBy(): the bot's name while it is to move (its arrow & lines hide), null otherwise]
  * @return {[object]} { refresh(): shows the last answer again under the current sealedBy() }
  */
@@ -104,6 +104,10 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 
 	function leaveLines() { // A LINE'S BUTTON IS ABOUT TO HIDE: FOCUS STAYS IN THE PANEL
 		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); }
+	}
+
+	function leaveToggle() { // THE TOGGLE WAS JUST DISABLED (GAME OVER) OR HIDDEN (NO ENGINE): ITS FOCUS WOULD DROP TO THE PAGE. BACK IS OFF AT THE START, THE SLIDER NEVER IS
+		if ((els.toggle.disabled || els.toggle.hidden) && doc.activeElement === els.toggle) { (els.back.disabled ? els.limit : els.back).focus(); }
 	}
 
 	function seal() { // THE BOT'S TURN: THE LINES' BOX SAYS WHY IT IS EMPTY (CSS: #engineLines.sealed)
@@ -134,6 +138,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		});
 		els.toggle.hidden = view.toggle === null;
 		if (view.toggle) { els.toggle.textContent = view.toggle; }
+		leaveToggle();
 		thinking = view.thinking;
 		holdRoom(thinking);
 		showLocalEval(view.chance);
@@ -257,6 +262,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 			toggle: document.getElementById("engineToggle"),
 			lines: Array.from(document.querySelectorAll("#engineLines .engineLine")),
 			linesBox: document.getElementById("engineLines"),
+			back: document.getElementById("replayBack"),
 		},
 	});
 	onBotChange(panel.refresh); // A BOT OR SIDE PICK, OR THE BOT'S TURN STARTING OR ENDING
