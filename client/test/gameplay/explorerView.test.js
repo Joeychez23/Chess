@@ -31,13 +31,13 @@ test("gamesText shortens with K, M and B and never rounds past its unit", () => 
 	assert.equal(gamesText(999950), "1M");
 	assert.equal(gamesText(6123000000), "6.12B");
 });
-test("moveFor gives the squares of a legal move", () => {
-	assert.deepEqual(moveFor(START, "e4"), { from: "e2", to: "e4", promotion: undefined });
-	assert.deepEqual(moveFor("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O"), { from: "e1", to: "g1", promotion: undefined });
-	assert.deepEqual(moveFor("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q+"), { from: "a7", to: "a8", promotion: "q" });
+test("moveFor gives the squares of a legal move and the position after it", () => {
+	assert.deepEqual(moveFor(START, "e4"), { from: "e2", to: "e4", promotion: undefined, after: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" });
+	assert.deepEqual(moveFor("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O"), { from: "e1", to: "g1", promotion: undefined, after: "r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1" });
+	assert.deepEqual(moveFor("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q+"), { from: "a7", to: "a8", promotion: "q", after: "Q3k3/8/8/8/8/8/8/4K3 b - - 0 1" });
 });
 test("moveFor gives a promotion's piece letter", () => {
-	assert.deepEqual(moveFor("k7/4P3/8/8/8/8/8/4K3 w - - 0 1", "e8=Q"), { from: "e7", to: "e8", promotion: "q" });
+	assert.deepEqual(moveFor("k7/4P3/8/8/8/8/8/4K3 w - - 0 1", "e8=Q"), { from: "e7", to: "e8", promotion: "q", after: "k3Q3/8/8/8/8/8/8/4K3 b - - 0 1" });
 });
 test("moveFor gives null for an illegal move or a broken FEN", () => {
 	assert.equal(moveFor(START, "e5"), null);

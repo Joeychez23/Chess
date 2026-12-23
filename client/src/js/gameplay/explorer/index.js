@@ -33,7 +33,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	let timer = null;
 	let round = 0; // BUMPED BY stop, SO AN ANSWER FROM BEFORE IT IS IGNORED
 	let stopped = false; // stop WAS CALLED: NOTHING ASKS OR DRAWS UNTIL start
-	let refocus = false; // A MOVE WAS CLICKED: ITS BUTTON IS GONE WITH THE OLD ROWS, THE NEXT ROWS TAKE THE FOCUS
+	let refocus = null; // THE FEN A CLICKED MOVE LED TO: ITS BUTTON IS GONE WITH THE OLD ROWS, THAT POSITION'S ROWS TAKE THE FOCUS
 
 	const keyOf = () => `${db}|${position.fen}`;
 
@@ -50,7 +50,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	function refresh() {
 		if (stopped) { return; }
 		cancel();
-		if (!box.open) { refocus = false; clear(""); return; } // NO OLD BUTTONS LEFT TO CLICK BEFORE toggle REFRESHES ON OPEN
+		if (!box.open) { refocus = null; clear(""); return; } // NO OLD BUTTONS LEFT TO CLICK BEFORE toggle REFRESHES ON OPEN
 		if (!position) { return; }
 		if (!shouldAsk(emptyFrom, position.index)) { clear(t("No games")); land(null); return; } // land: A CLICK'S FOCUS IS SETTLED HERE, NOT ON A LATER STEP
 		const kept = answers.get(keyOf());
@@ -84,7 +84,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	}
 
 	function land(button) {
-		if (refocus) { refocus = false; (button || lichess).focus(); }
+		if (refocus !== null) { refocus = null; (button || lichess).focus(); }
 	}
 
 	function draw(answer) {
@@ -98,7 +98,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 			name.textContent = row.san;
 			if (playable) {
 				name.type = "button";
-				name.addEventListener("click", () => { refocus = true; onPlay(move); });
+				name.addEventListener("click", () => { refocus = move.after; onPlay(move); });
 				first = first || name;
 			}
 			const bar = span("explorerBar", "");
@@ -144,12 +144,13 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	return {
 		show(next) {
 			if (next.line !== line) { line = next.line; emptyFrom = null; }
+			if (next.fen !== refocus) { refocus = null; } // NOT WHERE THE CLICK LED: NO LATER STEP MAY TAKE THE FOCUS
 			position = next;
 			refresh();
 		},
 		stop() {
 			stopped = true;
-			refocus = false;
+			refocus = null;
 			round++;
 			cancel();
 			clear(""); // NO ROWS LEFT TO CLICK & NO "Loading…" LEFT UP

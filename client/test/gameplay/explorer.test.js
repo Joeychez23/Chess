@@ -375,3 +375,24 @@ test("after a clicked move the focus goes to the next answer's first move button
 	await none.fire();
 	assert.equal(none.seen.focused, none.elements.lichess);
 });
+
+test("a clicked move's answer that comes after the board moved on takes no focus, then or on a later step", async () => {
+	const AFTER_D4 = "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1";
+	const BLACK = { ...ANSWER, moves: [{ san: "e5", white: 1, draws: 1, black: 1 }] };
+	let answer;
+	const { panel, elements, seen, run, fire } = setup([ANSWER, () => new Promise((resolve) => { answer = resolve; }), BLACK]);
+	panel.show({ fen: START, index: 0, line: [] });
+	await fire();
+	elements.rows.children[0].children[0].listeners.click();
+	panel.show({ fen: AFTER_E4, index: 1, line: [] }); // WHERE THE CLICK LED
+	run();
+	panel.show({ fen: AFTER_D4, index: 1, line: [] }); // THE BOARD MOVES ON BEFORE THE ANSWER
+	answer(BLACK);
+	await flush();
+	await fire();
+	assert.equal(elements.rows.children.length, 1);
+	assert.equal(seen.focused, undefined);
+	panel.show({ fen: AFTER_E4, index: 1, line: [] }); // STEPPED BACK TO IT WITH NO CLICK: THE KEPT ANSWER IS DRAWN AT ONCE
+	assert.equal(elements.rows.children.length, 1);
+	assert.equal(seen.focused, undefined);
+});

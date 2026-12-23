@@ -59,12 +59,12 @@ function gamesText(n) {
  * @description A row's move as squares for the board
  * @param  {[string]} fen [the position]
  * @param  {[string]} san [the move]
- * @return {[object]} move [{ from, to, promotion: lowercase piece letter or undefined }, null when the SAN is not legal there or the FEN is broken]
+ * @return {[object]} move [{ from, to, promotion: lowercase piece letter or undefined, after: the FEN it leads to }, null when the SAN is not legal there or the FEN is broken]
  */
 function moveFor(fen, san) {
 	try {
 		const move = new Chess(fen).move(san);
-		return move ? { from: move.from, to: move.to, promotion: move.promotion } : null;
+		return move ? { from: move.from, to: move.to, promotion: move.promotion, after: move.after } : null;
 	} catch (e) {
 		return null; // CHESS.JS THROWS ON A BROKEN FEN OR AN ILLEGAL MOVE
 	}
