@@ -1,7 +1,7 @@
 /*
  *  folds.js  --  chess frontend
  *	Side panel folds
- *	A <details> in the side panel (the explorer, Load FEN or PGN) opens as the player left it: "open" or "closed" in localStorage
+ *	A <details> in the side panel (the explorer, FEN and PGN) opens as the player left it: "open" or "closed" in localStorage
  *	under its key (FOLD_EXPLORER, FOLD_LOAD), like the move list's MOVE_LIST. Storage blocked (private mode): it still opens & closes
  *
  */

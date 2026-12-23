@@ -110,7 +110,7 @@ const EXEMPT = {
 	"Link {link}, {moves} moves played, material {material}.": "spoken only",
 	"Explorer": "spoken only", "Less depth": "spoken only (the button draws -)", "More depth": "spoken only (the button draws +)",
 	"Waiting for the puzzle.": "the board windows wrap their text (kit.js wrapText)", "Waiting for the board.": "wraps (kit.js wrapText)",
-	"To load a FEN or PGN, switch to 2D.": "wraps (kit.js wrapText)", "Accuracy {value}": "wraps with the card's line (kit.js wrapText)",
+	"To load or copy a FEN or PGN, switch to 2D.": "wraps (kit.js wrapText)", "Accuracy {value}": "wraps with the card's line (kit.js wrapText)",
 };
 
 const spanish = (key) => { const v = words[key]; return typeof v === "object" ? v.other : v; };

@@ -263,12 +263,15 @@
 			<ol id="explorerRows" aria-label="Moves played here"></ol> <!-- A MOVE, ITS GAMES & ITS WHITE / DRAW / BLACK BAR -->
 			<p id="explorerCredit">Opening data from <a href="https://lichess.org" rel="noopener noreferrer" target="_blank" translate="no">Lichess</a></p>
 		</details>
-		<details id="analysisLoadBox" hidden> <!-- /analysis ONLY: PASTE A POSITION OR A GAME (gameplay/freeboard/index.js), OPEN OR CLOSED IS KEPT (gameplay/movelist/folds.js) -->
-			<summary>Load FEN or PGN</summary>
+		<details id="analysisLoadBox" hidden> <!-- /analysis ONLY: PASTE A POSITION OR A GAME, COPY OR SAVE THE ONE ON THE BOARD (gameplay/freeboard/index.js), OPEN OR CLOSED IS KEPT (gameplay/movelist/folds.js) -->
+			<summary>FEN and PGN</summary>
 			<form id="analysisLoad">
 				<textarea id="analysisInput" aria-label="FEN or PGN" aria-describedby="analysisLoadMessage" rows="3" maxlength="20000" spellcheck="false"></textarea>
 				<button id="analysisLoadBtn" type="submit">Load</button>
-				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, textContent -->
+				<button id="analysisCopyFen" type="button">Copy FEN</button> <!-- THE POSITION SHOWN -->
+				<button id="analysisCopyPgn" type="button">Copy PGN</button> <!-- THE WHOLE LINE, AS Download PGN -->
+				<button id="analysisSavePgn" type="button">Download PGN</button>
+				<p id="analysisLoadMessage" role="status"></p> <!-- WHY PASTED TEXT DIDN'T LOAD, OR "FEN copied", textContent -->
 			</form>
 		</details>
 		<p id="panelStatus" data-slot="status"></p> <!-- THE MESSAGE AREA, THE MOVE DEADLINE & THE WATCHER COUNT DOCK HERE -->

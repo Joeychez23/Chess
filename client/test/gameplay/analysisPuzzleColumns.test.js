@@ -68,7 +68,7 @@ test("the left column: the moves, then the step keys at its foot", () => {
 	assert.equal(left[left.indexOf(areaOf("#panelSteps")) + 1], areaOf("#panelStatus"), "nothing between the steps and the status");
 });
 
-test("the right column: the analysis or puzzle panel on top, the explorer then Load FEN or PGN at its foot", () => {
+test("the right column: the analysis or puzzle panel on top, the explorer then FEN and PGN at its foot", () => {
 	const grid = areas(bodyOf(GRID));
 	assert.equal(areaOf("#analysisPanel"), areaOf("#puzzlePanel"));
 	for (const id of ["#analysisPanel", "#explorerBox", "#analysisLoadBox"]) { assert.equal(sideOf(areaOf(id), grid), "right", `${id} is on the right`); }

@@ -2,7 +2,7 @@
  *  index.js  --  chess frontend
  *	Free Board (#145)
  *	The analysis board (/analysis): freeboard/board.js on this page's modules. The replay's stepper steps its line, the board's own
- *	input moves either side (validateMove hands the move here) & the load form reads a pasted FEN or PGN.
+ *	input moves either side (validateMove hands the move here), the load form reads a pasted FEN or PGN & its other buttons give them back.
  *	Nothing is saved; only a picked bot's reply is asked for (Play against). With a bot picked, "You play" picks the player's side: the bot
  *	plays the other, & the engine panel hides its lines on the bot's turn (botTurn, onBotChange)
  *
@@ -12,7 +12,7 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
-const { countStartPieces } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH
+const { countStartPieces, savePgn } = require("../utils/index.js"); // HOW MANY PIECES EACH SIDE STARTED WITH, A PGN AS A FILE
 const { showPosition, playMoveSound, refreshData, slideStep, onReadOnlySlide } = require("../moves/board.js"); // DRAWS A POSITION, THE MOVE SOUND, PUTS THE BOARD BACK, SLIDES
 const { botMove } = require("../validate/index.js"); // THE BOT'S REPLY (POST /bot-move)
 const { botLevels } = require("../../pages/utils/index.js"); // THE LEVELS, EACH ONE A BOT (GET /levels, ONCE A PAGE)
@@ -21,13 +21,14 @@ const { rememberOpen } = require("../movelist/folds.js"); // THE LOAD FOLD REMEM
 const { startSteps, setLine, onStep } = require("../replay/index.js"); // THE STEPPER: BAR, KEYS & MOVE LIST CLICKS
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { createFreeBoard, botNoteText, botAct } = require("./board.js");
+const { linePgn } = require("./line.js");
 const { peekSheet } = require("../movelist/peekSheet.js"); // A PHONE'S PEEK SHOWS THE BOT'S BUTTON TOO: IT'S IN THE CLOSED SHEET
 
 const panel = document.getElementById("analysisPanel"); // IN THE MOVE LIST PANEL, ABOVE THE ROWS
 const loadBox = document.getElementById("analysisLoadBox"); // THE FOLD AT THE PANEL'S FOOT AROUND THE LOAD FORM
 const loadForm = document.getElementById("analysisLoad");
 const loadInput = document.getElementById("analysisInput");
-const loadMessage = document.getElementById("analysisLoadMessage"); // WHY PASTED TEXT DIDN'T LOAD
+const loadMessage = document.getElementById("analysisLoadMessage"); // WHY PASTED TEXT DIDN'T LOAD, OR THAT A COPY WORKED
 
 const botBox = document.getElementById("analysisBot"); // "PLAY AGAINST": THE BOT THAT REPLIES TO EACH MOVE MADE ON THE BOARD
 const botSelect = document.getElementById("analysisBotSelect"); // Off, THEN THE BOTS. NEVER SAVED: EVERY VISIT STARTS ON Off
@@ -141,6 +142,24 @@ const { prepareFreeBoard, loadFreeBoard, startFreeBoard: startBoard, currentLine
 /** The bot's name while its side is to move & the line isn't over, else null (THE ENGINE PANEL HIDES ITS LINES THEN) */
 const botTurn = () => botToMove() ? botNames[botSelect.value] : null;
 
+const pgn = () => linePgn(currentLine(), location.origin);
+
+/**
+ * @description Copies text & says so beside the buttons. Where the browser won't, the text is put in the load box, selected, to copy by hand
+ * @param  {[string]} text
+ * @param  {[string]} done [the message, translated]
+ */
+async function copy(text, done) {
+	try {
+		await navigator.clipboard.writeText(text);
+		loadMessage.textContent = done;
+	} catch {
+		loadInput.value = text;
+		loadInput.select();
+		loadMessage.textContent = t("Couldn't copy. It's selected in the box so you can copy it by hand.");
+	}
+}
+
 /**
  * @description Starts the board on a line once renderCanvas has started the game (pages/analysis/index.js), & the load form
  * @param  {[object]} options [{ line }: freeboard/line.js]
@@ -154,6 +173,12 @@ function startFreeBoard({ line }) {
 		e.preventDefault();
 		if (loadText(loadInput.value)) { loadInput.value = ""; }
 	});
+	document.getElementById("analysisCopyFen").addEventListener("click", function () {
+		const { positions, index } = currentLine();
+		copy(positions[index].fen, t("FEN copied"));
+	});
+	document.getElementById("analysisCopyPgn").addEventListener("click", function () { copy(pgn(), t("PGN copied")); });
+	document.getElementById("analysisSavePgn").addEventListener("click", function () { savePgn({ pgn: pgn(), filename: "analysis.pgn" }); });
 	startBoard({ line });
 	startBotMenu();
 }

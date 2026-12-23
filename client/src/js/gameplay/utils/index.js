@@ -145,3 +145,20 @@ export function toggleAnnotation(annotations, from, to) {
 	const kept = annotations.filter(function (a) { return a.from != from || a.to != to; });
 	return kept.length == annotations.length ? [...annotations, { from, to }] : kept;
 }
+
+
+/* ---------------------------------------------------------------- */
+// savePgn()
+/* ---------------------------------------------------------------- */
+/**
+ * @description Saves a PGN as a file on the player's device
+ * @param  {[object]} file [{ pgn, filename }]
+ */
+export function savePgn({ pgn, filename }) {
+	const url = URL.createObjectURL(new Blob([pgn], { type: "application/x-chess-pgn" }));
+	const link = document.createElement("a"); // NOT ADDED TO THE PAGE, ITS CLICK WOULD REACH THE PAGE & CLOSE THE MENU
+	link.href = url;
+	link.download = filename;
+	link.click();
+	setTimeout(function () { URL.revokeObjectURL(url); }, 1000); // THE DOWNLOAD HAS ITS OWN COPY BY THEN
+}

@@ -41,7 +41,7 @@ function plan(v) {
 	}
 	f.gap();
 	f.row([{ id: "explorer", label: t("Opening explorer"), enabled: true }]);
-	f.text(t("To load a FEN or PGN, switch to 2D."), "dim");
+	f.text(t("To load or copy a FEN or PGN, switch to 2D."), "dim");
 	return f;
 }
 

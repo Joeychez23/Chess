@@ -473,7 +473,7 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 	cursor: pointer;
 }
 
-#analysisLoadBtn,
+#analysisLoad button,
 #replayReview,
 #puzzleSource,
 #puzzlePanel button { /* THE QUIET KEY */
@@ -724,7 +724,7 @@ body:has(#moveList:not([hidden]):not(.sheet):not(.inMenu)) #openingDisplay { /* 
 }
 
 /* ---------------------------------------------------------------- */
-/* The Folds: the Opening Explorer & Load FEN or PGN, at the Foot */
+/* The Folds: the Opening Explorer & FEN and PGN, at the Foot */
 /* ---------------------------------------------------------------- */
 
 #explorerBox,

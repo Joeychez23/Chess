@@ -217,7 +217,7 @@
 	"Last": "Última",
 	"Look up": "Buscar",
 	"played": "jugada",
-	"To load a FEN or PGN, switch to 2D.": "Para cargar un FEN o PGN, cambia a 2D.",
+	"To load or copy a FEN or PGN, switch to 2D.": "Para cargar o copiar un FEN o PGN, cambia a 2D.",
 	"Less depth": "Menos profundidad",
 	"More depth": "Más profundidad"
 }

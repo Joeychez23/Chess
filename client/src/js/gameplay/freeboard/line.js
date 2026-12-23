@@ -2,7 +2,7 @@
  *  line.js  --  chess frontend
  *	Analysis Line
  *	The moves on the analysis board (/analysis): every position from a start, the one shown (index) & what a played move, a FEN or a
- *	PGN does to them. Positions come from the replay's buildPositions, so they face like a played game. No page state, lines are
+ *	PGN does to them, & the line as a PGN. Positions come from the replay's buildPositions, so they face like a played game. No page state, lines are
  *	never changed in place
  *
  */
@@ -12,6 +12,7 @@
 /* ---------------------------------------------------------------- */
 const { Chess, DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE SERVER
 const { faceMove, legalStartFen } = require("../../../../../server/utils/validate.js"); // THE SERVER'S FACING & START POSITION RULES
+const { writePgn, pgnDate } = require("../../../../../server/utils/pgn.js"); // THE GAME DOWNLOAD'S PGN WRITER
 const { buildPositions } = require("../replay/positions.js");
 
 const MAX_INPUT = 20000; // CHARACTERS OF A PASTED FEN OR PGN
@@ -130,4 +131,25 @@ function isOver(line) {
 	return chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial();
 }
 
-module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver };
+/**
+ * @description The PGN Result of a position: who mated, a draw, or "*" while the game could go on
+ * @param  {[string]} fen
+ * @return {[string]} result ["1-0", "0-1", "1/2-1/2" or "*"]
+ */
+function resultAt(fen) {
+	const chess = new Chess(fen);
+	if (chess.isCheckmate()) { return chess.turn() == "b" ? "1-0" : "0-1"; }
+	return chess.isStalemate() || chess.isInsufficientMaterial() ? "1/2-1/2" : "*"; // AS isOver
+}
+
+/**
+ * @description The whole line as a PGN, whichever position is shown. Nobody played it, so White & Black stay "?"
+ * @param  {[object]} line
+ * @param  {[string]} site [the live url]
+ * @return {[string]} pgn
+ */
+function linePgn(line, site) {
+	return writePgn(sans(line), startFen(line), { Event: "Analysis", Site: site, Date: pgnDate(Date.now()), Result: resultAt(line.positions.at(-1).fen) });
+}
+
+module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver, linePgn };
