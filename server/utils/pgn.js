@@ -43,9 +43,10 @@ function pgnDate(createdAt) {
 /**
  * @description The Result header
  * @param  {[object]} gameData [game item]
- * @return {[string]} result ["1-0", "0-1", "1/2-1/2", or "*" while the game isn't finished]
+ * @return {[string]} result ["1-0", "0-1", "1/2-1/2", or "*" while the game isn't finished, & for an aborted one]
  */
 function pgnResult(gameData) {
+	if (gameData.reason == "abort") { return "*"; } // SAVED AS A DRAW, BUT NOBODY PLAYED IT
 	return (gameData.state == "CLOSED" && RESULTS[gameData.winner]) || "*";
 }
 
@@ -107,7 +108,7 @@ function buildPgn(gameData, { site, aiLevel, player }) {
 		White: white,
 		Black: black,
 		Result: pgnResult(gameData),
-		Termination: gameData.reason || "unterminated",
+		Termination: gameData.reason == "abort" ? "abandoned" : gameData.reason || "unterminated", // THE PGN STANDARD'S WORD
 	};
 	return { pgn: writePgn(gameData.moves, startParams(gameData).fen, headers), filename: `${fileNamePart(white, "white")}-vs-${fileNamePart(black, "black")}.pgn` };
 }
