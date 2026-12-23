@@ -208,12 +208,14 @@ changes to its source have to be released under GPL v3 too.
   and serves them from `/engine/` on `/analysis`: `stockfish-19-single.js` and
   `.wasm` (single-threaded), `stockfish-19.js` and `.wasm` (multi-threaded,
   used only when the page is cross-origin isolated, see
-  [`ANALYSIS_ISOLATED`](server/README.md#setup)), with `Copying.txt` beside
+  [`ANALYSIS_ISOLATED`](server/README.md#setup)), `stockfish-19-lite-single.js`
+  and `.wasm` (about 2 MB and weaker, offered when a full build takes too long
+  to load), with `Copying.txt` beside
   them. They run in a Web Worker, and the site's code only exchanges UCI text
   with them. `/licenses` says so on the site and links the sources:
   [stockfish.js 19.0.1](https://github.com/nmrugg/stockfish.js/tree/v19.0.1) and
   [`sf_19`](https://github.com/official-stockfish/Stockfish/tree/sf_19). Each
-  engine `.wasm` is about 99 MB; a visitor downloads one only on `/analysis`,
+  full engine `.wasm` is about 99 MB; a visitor downloads one only on `/analysis`,
   and `npm install` adds about 200 MB for the package.
 - **The AI opponent** still uses the server's engine: the chess server asks the
   [chess-engine-api](../chess-engine-api) service for moves. That service runs

@@ -268,6 +268,8 @@
 	"Move now": "Mover ahora",
 	"Lines are hidden while {name} moves.": "Las líneas se ocultan mientras {name} mueve.",
 	"Loading engine…": "Cargando el motor…",
+	"Loading engine… {percent}%": "Cargando el motor… {percent}%",
+	"Use a weaker 2 MB engine": "Usar un motor más débil de 2 MB",
 	"Game over": "Partida terminada",
 	"The engine isn't available in this browser.": "El motor no está disponible en este navegador.",
 	"Engine lines": "Líneas del motor",

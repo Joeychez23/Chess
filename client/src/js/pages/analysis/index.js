@@ -30,6 +30,8 @@ require("stockfish/bin/stockfish-19-single.js");
 require("stockfish/bin/stockfish-19-single.wasm");
 require("stockfish/bin/stockfish-19.js"); // THE THREADED BUILD, FOR A CROSS-ORIGIN ISOLATED PAGE (ENGINE_URL_THREADS)
 require("stockfish/bin/stockfish-19.wasm");
+require("stockfish/bin/stockfish-19-lite-single.js"); // THE 2 MB ONE, OFFERED WHEN THE FULL ONE TAKES TOO LONG (ENGINE_URL_LITE)
+require("stockfish/bin/stockfish-19-lite-single.wasm");
 require("stockfish/Copying.txt");
 
 const { renderCanvas } = require("../../gameplay/index.js");

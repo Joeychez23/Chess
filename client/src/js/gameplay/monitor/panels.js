@@ -22,7 +22,7 @@ const PUZZLE_BUTTONS = ["puzzleShow", "puzzleRetry", "puzzleNext", "gauntletForf
 	"modeGauntlet", "modeUnlimited", "puzzleStart", "gauntletSave", "gauntletFeature", "gauntletNew"];
 const PUZZLE_FIELDS = ["puzzleRange", "puzzleLength", "puzzleTheme"];
 const BOX_STATES = ["solved", "missed", "forfeited"]; // A GAUNTLET BOX'S CLASS (card.js drawBoxes)
-const CLICKS = new Set([...PUZZLE_BUTTONS, "replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "analysisBotMove", "explorerLichess", "explorerMasters"]);
+const CLICKS = new Set([...PUZZLE_BUTTONS, "replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "engineSmaller", "analysisBotMove", "explorerLichess", "explorerMasters"]);
 const CYCLES = new Set([...PUZZLE_FIELDS, "analysisBotSelect", "analysisSideSelect"]); // SELECTS: A MONITOR PRESS PICKS THE NEXT OPTION
 const DEPTH = { engineDeeper: 1, engineShallower: -1 };
 const WATCHED = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-pressed", "aria-selected", "open", "data-sealed"] };
@@ -118,6 +118,7 @@ function engineData() {
 		score: text(el("engineScore")),
 		depth: text(el("engineDepth")),
 		toggle: toggle.hidden ? null : text(toggle),
+		smaller: shown(el("engineSmaller")) ? text(el("engineSmaller")) : null,
 		limit: Number(slider.value),
 		min: Number(slider.min),
 		max: Number(slider.max),
@@ -218,7 +219,7 @@ function controlOf(id, value) {
 /**
  * @description A monitor press on a page panel: clicks or changes the real control, so its own listener runs; a select steps to its
  * next option. Unknown ids & hidden or disabled controls do nothing (the monitor's copy can be a frame old)
- * @param  {[string]} id [a puzzle button's id, puzzleRange/Length/Theme, replayFirst/Back/Forward/Last, engineToggle, engineDeeper,
+ * @param  {[string]} id [a puzzle button's id, puzzleRange/Length/Theme, replayFirst/Back/Forward/Last, engineToggle, engineSmaller, engineDeeper,
  * engineShallower, engineLine, analysisBotSelect, analysisSideSelect, analysisBotMove, explorerOpen, explorerLichess, explorerMasters, explorerRow]
  * @param  {[number]} value [the line's or row's index for engineLine & explorerRow; unused for the rest]
  */

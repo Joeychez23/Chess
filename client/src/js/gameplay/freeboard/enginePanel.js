@@ -3,7 +3,7 @@
  *	Engine Panel (#148)
  *	The analysis board's Stockfish (gameplay/engine): each position on the board is searched, its answer shows as a score, the depth,
  *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move). Stop / Go & a
- *	hidden tab stop it. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
+ *	hidden tab stop it. While the engine downloads the score place says how far it is, & after a while a button offers the smaller one. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
  *	createEnginePanel only puts that on the page
  *
  */
@@ -24,17 +24,20 @@ const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
 /* ---------------------------------------------------------------- */
 /**
  * @description What the panel shows for an engine update
- * @param  {[object]} update [{ status, fen, depth, max, lines }: gameplay/engine/index.js]
+ * @param  {[object]} update [{ status, fen, depth, max, lines }, or { status: "loading", fen, percent, smaller }: gameplay/engine/index.js]
  * @param  {[string]} fen [the position on the board]
  * @param  {[function]} t [i18n]
  * @return {[object]} view [{ score, depth, progress (depth / max, null: no meter), chance (null: the bar is stale), arrow, lines: [{ score, moves, first } | null],
- * toggle: "Stop" | "Go" | null (hidden), thinking, message (true: the score place holds a sentence, not a score) }, null: for another position]
+ * toggle: "Stop" | "Go" | null (hidden), thinking, message (true: the score place holds a sentence, not a score), smaller (the smaller engine is offered) }, null: for another position]
  */
 function panelView(update, fen, t) {
-	const none = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true }; // NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
+	const none = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true, smaller: false }; // NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
 	if (update.status == "failed") { return { ...none, score: t("The engine isn't available in this browser."), toggle: null }; } // NO FEN TO MATCH: THE WHOLE ENGINE IS GONE
 	if (update.fen != fen) { return null; }
-	if (update.status == "loading") { return { ...none, score: t("Loading engine…"), toggle: t("Stop"), thinking: true }; }
+	if (update.status == "loading") {
+		const score = update.percent == null ? t("Loading engine…") : t("Loading engine… {percent}%", { percent: update.percent });
+		return { ...none, score, toggle: t("Stop"), thinking: true, smaller: Boolean(update.smaller) };
+	}
 	const lines = update.lines.map(function (line) {
 		if (!line) { return null; } // A LINE THAT HASN'T COME YET
 		const { sans, first } = pvSan(fen, line.pv);
@@ -51,6 +54,7 @@ function panelView(update, fen, t) {
 		lines,
 		toggle: update.status == "thinking" ? t("Stop") : t("Go"),
 		thinking: update.status == "thinking",
+		smaller: false,
 	};
 }
 
@@ -82,8 +86,8 @@ function lineStep(line, on) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
- * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, lines, linesBox, back }, doc, t }:
- * limit is the Max depth slider, its value a depth; linesBox the lines' <ol>; back the replay bar's Back button (takes the toggle's focus); onPeek(text): the score & best line for the peek sheet, { title, detail };
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, smaller, lines, linesBox, back }, doc, t }:
+ * limit is the Max depth slider, its value a depth; smaller the button that swaps a loading engine for the 2 MB one; linesBox the lines' <ol>; back the replay bar's Back button (takes the toggle's focus); onPeek(text): the score & best line for the peek sheet, { title, detail };
  * sealedBy(): the bot's name while it is to move (its arrow & lines hide), null otherwise]
  * @return {[object]} { refresh(): shows the last answer again under the current sealedBy() }
  */
@@ -106,8 +110,11 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		if (els.lines.includes(doc.activeElement)) { els.toggle.focus(); }
 	}
 
-	function leaveToggle() { // THE TOGGLE WAS JUST DISABLED (GAME OVER) OR HIDDEN (NO ENGINE): ITS FOCUS WOULD DROP TO THE PAGE. BACK IS OFF AT THE START, THE SLIDER NEVER IS
-		if ((els.toggle.disabled || els.toggle.hidden) && doc.activeElement === els.toggle) { (els.back.disabled ? els.limit : els.back).focus(); }
+	function leaveKeys(view) { // THE FOCUSED BUTTON IS ABOUT TO HIDE, OR THE TOGGLE WAS JUST DISABLED (GAME OVER): ITS FOCUS WOULD DROP TO THE PAGE. CALLED BEFORE THEY HIDE, A HIDDEN ONE HAS LOST IT ALREADY
+		const focused = doc.activeElement;
+		const noToggle = els.toggle.disabled || view.toggle === null;
+		if (!(focused === els.toggle && noToggle) && !(focused === els.smaller && !view.smaller)) { return; }
+		(!noToggle ? els.toggle : els.back.disabled ? els.limit : els.back).focus(); // BACK IS OFF AT THE START, THE SLIDER NEVER IS
 	}
 
 	function seal() { // THE BOT'S TURN: THE LINES' BOX SAYS WHY IT IS EMPTY (CSS: #engineLines.sealed)
@@ -136,9 +143,10 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			button.querySelector(".lineScore").textContent = view.lines[i]?.score || "";
 			button.querySelector(".lineMoves").textContent = view.lines[i]?.moves || "";
 		});
+		leaveKeys(view);
 		els.toggle.hidden = view.toggle === null;
 		if (view.toggle) { els.toggle.textContent = view.toggle; }
-		leaveToggle();
+		els.smaller.hidden = !view.smaller;
 		thinking = view.thinking;
 		holdRoom(thinking);
 		showLocalEval(view.chance);
@@ -167,24 +175,19 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		els.toggle.disabled = Boolean(step.over);
 		if (step.over) {
 			engine.stop();
-			apply({ score: t("Game over"), message: true, depth: "", chance: step.chance, arrow: null, lines: [], toggle: t("Go"), thinking: false });
+			apply({ score: t("Game over"), message: true, depth: "", chance: step.chance, arrow: null, lines: [], toggle: t("Go"), thinking: false, smaller: false });
 			return;
 		}
 		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
 		els.lines.forEach(function (button) { button.hidden = true; });
 		holdRoom(Boolean(step.analyze)); // THE ENGINE'S ANSWER REFILLS THEM
-		const waiting = loading && Boolean(step.analyze); // ASKED, BUT A LOADING ENGINE SENDS NOTHING UNTIL IT IS READY
-		els.score.textContent = waiting ? t("Loading engine…") : "";
-		els.score.classList.toggle("message", waiting);
-		if (waiting) {
-			els.toggle.textContent = t("Stop");
-			thinking = true;
-		}
-		onPeek({ title: els.score.textContent, detail: "" });
+		els.score.textContent = "";
+		els.score.classList.toggle("message", false);
+		onPeek({ title: "", detail: "" });
 		els.depth.textContent = "";
 		els.meter.hidden = true;
 		showLocalEval(null);
-		if (step.analyze) { engine.analyze(step.analyze, limit()); }
+		if (step.analyze) { engine.analyze(step.analyze, limit()); } // STILL LOADING: IT SAYS SO AT ONCE
 	}
 
 	els.toggle.addEventListener("click", function () {
@@ -194,6 +197,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			els.toggle.textContent = t("Go"); // A STOP WHILE IT LOADS SENDS NO UPDATE
 			if (loading) { // STILL LOADING: A LATER GO SAYS SO AGAIN
 				els.score.textContent = "";
+				els.smaller.hidden = true;
 				onPeek({ title: "", detail: "" });
 				last = null; // ITS "Loading engine…" VIEW IS OVER: A refresh() MUSTN'T BRING IT BACK
 			}
@@ -204,6 +208,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		on = true;
 		changed(currentLine());
 	});
+	els.smaller.addEventListener("click", function () { engine.useSmaller(); });
 	els.limit.addEventListener("change", function () {
 		if (on) { changed(currentLine()); } // STOPPED: THE NEXT GO USES IT
 	});
@@ -260,6 +265,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 			meter: document.getElementById("engineMeter"),
 			limit,
 			toggle: document.getElementById("engineToggle"),
+			smaller: document.getElementById("engineSmaller"),
 			lines: Array.from(document.querySelectorAll("#engineLines .engineLine")),
 			linesBox: document.getElementById("engineLines"),
 			back: document.getElementById("replayBack"),

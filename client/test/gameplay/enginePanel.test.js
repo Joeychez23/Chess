@@ -17,8 +17,11 @@ const focused = { at: null }; // THE STUB DOCUMENT'S activeElement
 /** A stub element: text, hidden, disabled, attributes, click listeners & children by selector */
 function element(children = {}) {
 	const listeners = [];
+	let hidden = false;
 	return {
-		textContent: "", hidden: false, disabled: false, style: {}, dataset: {},
+		get hidden() { return hidden; },
+		set hidden(on) { hidden = on; if (on && focused.at === this) { focused.at = null; } }, // AS IN CHROME: THE FOCUS IS GONE AT ONCE
+		textContent: "", disabled: false, style: {}, dataset: {},
 		classList: { names: new Set(), toggle(name, on) { if (on) { this.names.add(name); } else { this.names.delete(name); } }, contains(name) { return this.names.has(name); } },
 		querySelector: (selector) => children[selector] || null,
 		addEventListener(type, fn) { listeners.push(fn); },
@@ -29,22 +32,27 @@ function element(children = {}) {
 
 /** A panel on a fake engine that records analyze / stop & lets the test send its updates; sealed.name is the bot to move (null: the player's turn) */
 function panel(line = newLine(), sealed = { name: null }) {
-	const calls = { analyze: [], limits: [], stop: 0, played: [], eval: [], barHidden: 0, peeks: [] };
+	const calls = { analyze: [], limits: [], stop: 0, smaller: 0, played: [], eval: [], barHidden: 0, peeks: [] };
 	let onUpdate = null;
+	let loading = null; // THE LAST "loading" UPDATE WHILE THE ENGINE LOADS: IT SAYS IT AGAIN FOR EACH POSITION ASKED ABOUT
 	const handlers = [];
 	const visibility = [];
 	const doc = { hidden: false, get activeElement() { return focused.at; }, addEventListener(type, fn) { if (type == "visibilitychange") { visibility.push(fn); } } };
 	const game = { engineArrow: ["a2", "a3"], refresh: false };
 	const lineButton = () => element({ ".lineScore": element(), ".lineMoves": element() });
 	const els = {
-		score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(),
+		score: element(), depth: element(), limit: Object.assign(element(), { value: "20" }), toggle: element(), smaller: element(),
 		meter: element({ i: element() }), lines: [lineButton(), lineButton(), lineButton()], linesBox: element(), back: element(),
 	};
 	let current = line;
 	const { refresh } = createEnginePanel({
 		makeEngine(options) {
 			onUpdate = options.onUpdate;
-			return { analyze(fen, max) { calls.analyze.push(fen); calls.limits.push(max); }, stop() { calls.stop++; } };
+			return {
+				analyze(fen, max) { calls.analyze.push(fen); calls.limits.push(max); if (loading) { onUpdate({ ...loading, fen }); } },
+				stop() { calls.stop++; },
+				useSmaller() { calls.smaller++; },
+			};
 		},
 		currentLine: () => current,
 		onLineChange(handler) { handlers.push(handler); },
@@ -56,7 +64,7 @@ function panel(line = newLine(), sealed = { name: null }) {
 		game, els, doc, t: (text, vars) => text.replace(/\{(\w+)\}/g, (all, name) => vars[name]),
 	});
 	const change = (next) => { current = next; handlers.forEach((fn) => fn(next)); };
-	const send = (update) => onUpdate({ max: 20, ...update }); // THE ENGINE'S DEFAULT LIMIT UNLESS THE TEST GIVES ONE
+	const send = (update) => { loading = update.status == "loading" ? update : null; onUpdate({ max: 20, ...update }); }; // THE ENGINE'S DEFAULT LIMIT UNLESS THE TEST GIVES ONE
 	const setHidden = (hidden) => { doc.hidden = hidden; visibility.forEach((fn) => fn()); };
 	return { calls, game, els, change, send, setHidden, refresh, sealed, fen: () => current.positions[current.index].fen };
 }
@@ -214,6 +222,51 @@ test("Stop while the engine loads clears the loading message", () => {
 	els.toggle.click();
 	assert.equal(els.score.textContent, "");
 	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("the loading message says how far the download is", () => {
+	const { els, send } = panel();
+	send({ status: "loading", fen: START, percent: null, smaller: false });
+	assert.equal(els.score.textContent, "Loading engine…");
+	send({ status: "loading", fen: START, percent: 42, smaller: false });
+	assert.equal(els.score.textContent, "Loading engine… 42%");
+	assert.equal(els.smaller.hidden, true);
+});
+
+test("the smaller engine is offered while the engine says so, through a new position, but not after a Stop or a finished game", () => {
+	const { calls, els, send, change } = panel();
+	const slow = { status: "loading", fen: START, percent: 42, smaller: true };
+	send(slow);
+	assert.equal(els.smaller.hidden, false);
+	els.smaller.click();
+	assert.equal(calls.smaller, 1);
+	change(playMove(newLine(), { from: "e2", to: "e4" }));
+	assert.equal(els.smaller.hidden, false);
+	assert.equal(els.score.textContent, "Loading engine… 42%");
+	els.toggle.click(); // STOP
+	assert.equal(els.smaller.hidden, true);
+	els.toggle.click(); // GO
+	assert.equal(els.smaller.hidden, false);
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(els.smaller.hidden, true);
+});
+
+test("the smaller engine's button hands focus to the toggle when it goes", () => {
+	const { els, send } = panel();
+	send({ status: "loading", fen: START, percent: 42, smaller: true });
+	els.smaller.focus();
+	send({ status: "loading", fen: START, percent: null, smaller: false });
+	assert.equal(focused.at, els.toggle);
+});
+
+test("the smaller engine's button keeps focus through a step, and hands it to Back when the step ends the game", () => {
+	const { els, send, change } = panel();
+	send({ status: "loading", fen: START, percent: 42, smaller: true });
+	els.smaller.focus();
+	change(lineFromMoves(["f3", "e5", "g4"]));
+	assert.equal(focused.at, els.smaller);
+	change(lineFromMoves(["f3", "e5", "g4", "Qh4#"]));
+	assert.equal(focused.at, els.back);
 });
 
 test("a tab shown again while the engine is off keeps the stopped result", () => {

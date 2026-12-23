@@ -157,6 +157,7 @@
 			<div id="enginePanel"> <!-- THE ENGINE'S LINES (gameplay/freeboard/enginePanel.js), ALL TEXT BY textContent -->
 				<p id="engineScore" aria-live="off"></p>
 				<button id="engineToggle" type="button">Stop</button>
+				<button id="engineSmaller" type="button" hidden>Use a weaker 2 MB engine</button> <!-- WHILE THE 99 MB ENGINE HAS BEEN LOADING FOR A WHILE (gameplay/engine/index.js SLOW_MS) -->
 				<p id="engineDepth"></p>
 				<p id="engineLimitHead"><label id="engineLimitLabel" for="engineLimit">Max depth</label> <output id="engineLimitValue" for="engineLimit">20</output></p>
 				<div id="engineLimitRow"> <!-- THE SLIDER'S RAIL HOLDS THE METER: A WASH UP TO THE THUMB, THE GOLD FILL IS DEPTH / MAX DEPTH (enginePanel.js) -->

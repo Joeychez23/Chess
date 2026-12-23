@@ -1,16 +1,25 @@
 // THE ENGINE WORKER (client/src/js/gameplay/engine/index.js): STARTS STOCKFISH ONCE, SEARCHES THE LAST POSITION ASKED ABOUT,
 // STOPS AN OLD SEARCH BEFORE THE NEXT & HANDS OUT ITS LINES FROM WHITE'S SIDE, WITH A FAKE WORKER
 
-const { test } = require("node:test");
+const { test, mock } = require("node:test");
 const assert = require("node:assert/strict");
-const { ENGINE_URL, ENGINE_URL_THREADS, engineUrl, threadCount, createEngine } = require("../../src/js/gameplay/engine/index.js");
+const { ENGINE_URL, ENGINE_URL_THREADS, ENGINE_URL_LITE, SLOW_MS, SILENT_MS, engineUrl, threadCount, createEngine } = require("../../src/js/gameplay/engine/index.js");
 
 const FEN_A = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const FEN_B = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const FEN_C = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
 
+mock.timers.enable({ apis: ["setTimeout"] }); // THE ENGINE'S WAITS RUN ONLY WHEN A TEST TICKS THEM
+globalThis.MessageChannel = class { constructor() { this.port1 = {}; this.port2 = { sends: this.port1 }; } }; // NODE'S OWN WOULD KEEP THE TESTS RUNNING
+
+/** What a fake worker does with a message: UCI text is kept in posted, the progress port is what progress(part) reports on */
+function take(worker, message) {
+	if (typeof message == "string") { worker.posted.push(message); }
+	else { worker.progress = (part) => message.progressPort.sends.onmessage({ data: { percent: part } }); }
+}
+
 function setup() {
-	const worker = { posted: [], postMessage(m) { this.posted.push(m); }, say(text) { this.onmessage({ data: text }); } };
+	const worker = { posted: [], postMessage(m) { take(this, m); }, say(text) { this.onmessage({ data: text }); } };
 	const updates = [];
 	let made = 0;
 	const engine = createEngine({ makeWorker() { made++; return worker; }, onUpdate: (u) => updates.push(u) });
@@ -220,7 +229,7 @@ function threadedSetup({ isolated = true, cores = 16, throws = [] } = {}) {
 		makeWorker(url) {
 			urls.push(url);
 			if (throws.includes(urls.length)) { throw new Error("blocked"); }
-			const worker = { posted: [], terminated: false, postMessage(m) { this.posted.push(m); }, terminate() { this.terminated = true; }, say(text) { this.onmessage({ data: text }); } };
+			const worker = { posted: [], terminated: false, postMessage(m) { take(this, m); }, terminate() { this.terminated = true; }, say(text) { this.onmessage({ data: text }); } };
 			workers.push(worker);
 			return worker;
 		},
@@ -277,7 +286,7 @@ test("a threaded engine that can't start falls back to the single-threaded one o
 	both.workers[1].onerror({ message: "y" });
 	both.engine.analyze(FEN_B);
 	assert.equal(both.urls.length, 2);
-	assert.deepEqual(both.updates.map((u) => u.status), ["loading", "failed"]);
+	assert.deepEqual(both.updates.map((u) => u.status), ["loading", "loading", "failed"]); // THE SECOND DOWNLOAD STARTS OVER
 
 	const thrownTwice = threadedSetup({ throws: [1, 2] });
 	thrownTwice.engine.analyze(FEN_A);
@@ -347,4 +356,92 @@ test("with no limit the single-threaded engine searches until stopped, & a finis
 	assert.deepEqual(worker.posted.slice(-2), [`position fen ${FEN_A}`, "go infinite"]);
 	engine.stop(); worker.say("bestmove e2e4");
 	assert.equal(updates.at(-1).status, "stopped");
+});
+
+test("the download is handed on by the whole percent, and a new position while it loads says it again", () => {
+	const { worker, updates, engine } = setup();
+	engine.analyze(FEN_A);
+	assert.deepEqual(updates, [{ status: "loading", fen: FEN_A, percent: null, smaller: false }]);
+	for (const part of [0.001, 0.004, 0.42, 0.4201, 0.4299]) { worker.progress(part); }
+	assert.deepEqual(updates.slice(1).map((u) => u.percent), [0, 42]);
+	engine.analyze(FEN_B);
+	assert.deepEqual(updates.at(-1), { status: "loading", fen: FEN_B, percent: 42, smaller: false });
+	engine.stop(); // NOTHING IS ASKED FOR: IT LOADS ON WITHOUT A WORD
+	const said = updates.length;
+	worker.progress(0.5); mock.timers.tick(SLOW_MS);
+	assert.equal(updates.length, said);
+	engine.analyze(FEN_A);
+	assert.deepEqual(updates.at(-1), { status: "loading", fen: FEN_A, percent: 50, smaller: true });
+});
+
+test("a slow load offers the smaller engine, which takes over from the one still loading", () => {
+	const { workers, urls, updates, engine } = threadedSetup({ isolated: false });
+	engine.analyze(FEN_A); workers[0].progress(0.3);
+	mock.timers.tick(SLOW_MS - 1);
+	assert.equal(updates.at(-1).smaller, false);
+	mock.timers.tick(1);
+	assert.equal(updates.at(-1).smaller, true);
+	engine.useSmaller();
+	assert.deepEqual(urls, [ENGINE_URL, ENGINE_URL_LITE]);
+	assert.equal(workers[0].terminated, true);
+	assert.deepEqual(updates.at(-1), { status: "loading", fen: FEN_A, percent: null, smaller: false });
+	const said = updates.length;
+	workers[0].progress(0.9); workers[0].say("readyok"); // THE OLD ONE'S LATE WORDS
+	assert.equal(updates.length, said);
+	engine.useSmaller();
+	assert.equal(urls.length, 2, "it only takes over once");
+	workers[1].say("readyok");
+	assert.deepEqual(searches(workers[1]), [`position fen ${FEN_A}`]);
+	engine.useSmaller();
+	assert.equal(urls.length, 2, "nor once an engine runs");
+});
+
+test("a smaller engine that can't start says failed", () => {
+	const { workers, updates, engine } = threadedSetup();
+	engine.analyze(FEN_A); engine.useSmaller();
+	workers[1].onerror({ message: "x" });
+	assert.equal(updates.at(-1).status, "failed");
+	assert.equal(workers.length, 2);
+});
+
+test("a threaded engine silent for SILENT_MS after its download falls back; a slow download never does", () => {
+	const { workers, urls, updates, engine } = threadedSetup();
+	engine.analyze(FEN_A); workers[0].progress(0.99);
+	mock.timers.tick(SILENT_MS * 10);
+	assert.equal(urls.length, 1);
+	workers[0].progress(1);
+	mock.timers.tick(SILENT_MS - 1);
+	assert.equal(urls.length, 1);
+	mock.timers.tick(1);
+	assert.deepEqual(urls, [ENGINE_URL_THREADS, ENGINE_URL]);
+	assert.equal(workers[0].terminated, true);
+	assert.equal(updates.at(-1).percent, null);
+	workers[1].progress(1);
+	mock.timers.tick(SILENT_MS * 10); // THE SINGLE-THREADED ONE HAS NO TIME LIMIT
+	assert.equal(engine.state(), "loading");
+	assert.equal(urls.length, 2);
+});
+
+test("a smaller engine silent for SILENT_MS says failed, each percent downloaded starts the wait again", () => {
+	const { workers, updates, engine } = threadedSetup({ isolated: false });
+	engine.analyze(FEN_A); engine.useSmaller();
+	mock.timers.tick(SILENT_MS - 1);
+	workers[1].progress(0.5);
+	mock.timers.tick(SILENT_MS - 1);
+	assert.equal(engine.state(), "loading");
+	mock.timers.tick(1);
+	assert.equal(engine.state(), "failed");
+	assert.equal(updates.at(-1).status, "failed");
+	const ready = threadedSetup({ isolated: false });
+	ready.engine.analyze(FEN_A); ready.engine.useSmaller(); ready.workers[1].say("readyok");
+	mock.timers.tick(SILENT_MS * 2);
+	assert.equal(ready.engine.state(), "thinking");
+});
+
+test("a threaded engine that answers after its download is left alone", () => {
+	const { workers, urls, engine } = threadedSetup();
+	engine.analyze(FEN_A); workers[0].progress(1); workers[0].say("readyok");
+	mock.timers.tick(SILENT_MS * 2);
+	assert.equal(urls.length, 1);
+	assert.equal(engine.state(), "thinking");
 });

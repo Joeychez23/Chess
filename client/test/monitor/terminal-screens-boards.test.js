@@ -95,6 +95,15 @@ describe("analysis screen", () => {
 		assert.deepEqual(ids(mod, v({ analysis: a })), ["replayFirst", "replayBack", "replayForward", "replayLast", "engineShallower", "engineDeeper", "explorer"]);
 		rectsOk(mod, v({ analysis: a }));
 	});
+	test("the smaller engine has a button only while it is offered", () => {
+		const a = h.analysisPanel({ bot: null });
+		a.engine = { ...a.engine, score: "Loading engine... 42%", depth: "", lines: [], smaller: "Use a weaker 2 MB engine" };
+		assert.ok(ids(mod, v({ analysis: a })).includes("engineSmaller"));
+		rectsOk(mod, v({ analysis: a }));
+		const { handlers, calls } = spy();
+		mod.press("engineSmaller", handlers, v({ analysis: a }));
+		assert.deepEqual(calls, [["panel", "engineSmaller"]]);
+	});
 	test("a hidden side field leaves only Play against", () => {
 		const a = h.analysisPanel();
 		a.bot = { ...a.bot, side: null, act: null };
