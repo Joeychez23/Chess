@@ -45,7 +45,7 @@ function createLineToken() {
 function startExplorer({ onPlay, canPlay }) {
 	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
 	const { game } = require("../state/index.js");
-	const { t } = require("../../i18n/index.js");
+	const { t, tn } = require("../../i18n/index.js");
 	const { getExplorer } = require("../validate/index.js");
 	const { createExplorerPanel } = require("./index.js");
 	const box = document.getElementById("explorerBox");
@@ -60,6 +60,7 @@ function startExplorer({ onPlay, canPlay }) {
 			rows: document.getElementById("explorerRows"),
 		},
 		t,
+		tn,
 		onPlay,
 		canPlay,
 	});

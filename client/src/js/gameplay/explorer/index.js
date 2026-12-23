@@ -19,10 +19,10 @@ const TOO_MANY = "Too many requests. Try again in a moment.";
 /* ---------------------------------------------------------------- */
 /**
  * @description The opening explorer box: which database, the asking & the rows it draws
- * @param  {[object]} options [{ get, elements: { box, lichess, masters, opening, status, rows }, t, createElement, onPlay, canPlay, setTimer, clearTimer }]
+ * @param  {[object]} options [{ get, elements: { box, lichess, masters, opening, status, rows }, t, tn, createElement, onPlay, canPlay, setTimer, clearTimer }]
  * @return {[object]} panel [{ show(position: { fen, index, line }), stop, start }: stop holds until start, show only keeps the position meanwhile]
  */
-function createExplorerPanel({ get, elements, t, onPlay, canPlay,
+function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay,
 	createElement = (tag) => document.createElement(tag), setTimer = setTimeout, clearTimer = clearTimeout }) {
 	const { box, lichess, masters, opening, status, rows } = elements;
 	const answers = new Map(); // "db|fen" -> A 200 ANSWER, FOR THE PAGE'S LIFE
@@ -111,7 +111,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 			}));
 			const li = createElement("li");
 			const games = span("explorerGames", gamesText(row.games));
-			games.append(span("srOnly", ` ${t("games")}`)); // "12.4K" ALONE DOESN'T SAY WHAT IT COUNTS
+			games.append(span("srOnly", ` ${tn("game", "games", row.games)}`)); // "12.4K" ALONE DOESN'T SAY WHAT IT COUNTS
 			li.append(name, games, bar);
 			return li;
 		}).filter(Boolean);

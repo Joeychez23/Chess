@@ -5,7 +5,8 @@ const assert = require("node:assert/strict");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const { createExplorerPanel, ASK_DELAY_MS } = require("../../src/js/gameplay/explorer/index.js");
 
-const { t } = makeI18n({ lang: "en", words: {} });
+const english = makeI18n({ lang: "en", words: {} });
+const spanish = makeI18n({ lang: "es", words: require("../../src/js/i18n/es/game.json") });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -21,7 +22,7 @@ const ANSWER = {
 };
 const EMPTY = { status: 200, db: "lichess", white: 0, draws: 0, black: 0, moves: [], opening: null };
 
-function setup(answers = [], { open = true, canPlay = () => true } = {}) {
+function setup(answers = [], { open = true, canPlay = () => true, i18n: { t, tn } = english } = {}) {
 	const el = (tag) => ({
 		tag, hidden: false, open: false, textContent: "", className: "", type: "", attrs: {}, listeners: {}, children: [], style: {},
 		setAttribute(name, value) { this.attrs[name] = String(value); },
@@ -34,7 +35,7 @@ function setup(answers = [], { open = true, canPlay = () => true } = {}) {
 	const seen = { gets: [], played: [], timers: [], cleared: [] };
 	const get = (fen, db) => { seen.gets.push({ fen, db }); const next = answers.shift(); return typeof next === "function" ? next() : Promise.resolve(next); };
 	const panel = createExplorerPanel({
-		get, elements, t, canPlay,
+		get, elements, t, tn, canPlay,
 		createElement: (tag) => el(tag),
 		onPlay: (move) => seen.played.push(move),
 		setTimer: (fn, ms) => { seen.timers.push({ fn, ms, id: seen.timers.length + 1 }); return seen.timers.length; },
@@ -113,6 +114,16 @@ test("an answer draws its rows in order with widths, labels and the opening line
 	assert.deepEqual(bar.children.map((part) => [part.className, part.style.width]), [["white", "45%"], ["draws", "33%"], ["black", "22%"]]);
 	assert.equal(rows[1].children[0].textContent, "d4");
 	assert.deepEqual(rows[1].children[2].children.map((part) => part.style.width), ["34%", "33%", "33%"]);
+});
+
+test("a screen reader hears one game in the singular, in English and Spanish", async () => {
+	const RARE = { ...ANSWER, moves: [{ san: "e4", white: 1, draws: 0, black: 0 }, { san: "d4", white: 1, draws: 1, black: 0 }] };
+	for (const [i18n, words] of [[english, [" game", " games"]], [spanish, [" partida", " partidas"]]]) {
+		const { panel, elements, fire } = setup([RARE], { i18n });
+		panel.show({ fen: START, index: 0, line: [] });
+		await fire();
+		assert.deepEqual(elements.rows.children.map((row) => row.children[1].children[0].textContent), words);
+	}
 });
 
 test("no moves shows No games; later positions on the same line ask nothing, a new line asks again", async () => {
