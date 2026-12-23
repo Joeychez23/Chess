@@ -26,5 +26,13 @@ function moveRows(sanMoves, fen) {
 	return rows;
 }
 
+/**
+ * @description A numbered pair as a row of cells, the shape the analysis board's rows have (freeboard/treeRows.js)
+ * @param  {[object]} row [one of moveRows']
+ * @return {[object]} row [{ number, cells: [{ text, ply }] }: White's move & Black's, ply null for a blank cell]
+ */
+function pairCells({ number, white, black, whitePly, blackPly }) {
+	return { number, cells: [{ text: white, ply: whitePly }, { text: black, ply: blackPly }] };
+}
 
-module.exports = { moveRows };
+module.exports = { moveRows, pairCells };

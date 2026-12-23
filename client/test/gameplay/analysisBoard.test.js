@@ -77,7 +77,7 @@ test("a move that isn't legal puts the board back", () => {
 	assert.equal(state.opposingMove, false);
 });
 
-test("stepping back then playing a new move drops the old ones", () => {
+test("stepping back then playing a new move leaves the old ones", () => {
 	const { free, state, calls, step } = board();
 	for (const [from, to] of [["e2", "e4"], ["e7", "e5"], ["g1", "f3"]]) { state.moveObj = { from, to }; free.freeMove(); }
 	const changes = [];

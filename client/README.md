@@ -310,7 +310,7 @@ client/
     cards/                   Chess Cards on the client: api.js and store.js (the card routes, the game as last told), flow.js (starts a card game, sends actions), select.js, cards.fog.js and cards.labels.js (what the table lets the player pick, the fog's plays, prompt buttons), cards.drag.js (drags and drops), cards.prompts.js (the prompt box), cards.network.js and cards.state.js, boardShow.js and duelShow.js (what an answer plays on the board and in the duel), statusPref.js (effects or badges setting)
     themes/index.js          THEMES and the theme's file, fallback and site colour rules
     watch/                   The spectator board (/watch/:gameId): index.js follows the game, rules.js decides what a new fetch does
-    movelist/folds.js        rememberOpen(): the panel's folds (Opening explorer, Load FEN or PGN) open or closed as the player left them (localStorage FOLD_EXPLORER, FOLD_LOAD)
+    movelist/folds.js        rememberOpen(): the panel's folds (Opening explorer, FEN and PGN) open or closed as the player left them (localStorage FOLD_EXPLORER, FOLD_LOAD)
     movelist/index.js        The side panel (#moveList): its head (setPanelTitle, the opening), numbered moves, where it fits next to the board (340px wide, into the menu under 260px wide or 140px tall; from 1000px wide boardBeside moves the board right, shrinking it if needed, so the panel keeps 260px), collapsing it, its keyboard focus & arrow keys. The opening's name (#openingDisplay). In a replay: the current move's highlight (setCurrentPly) & a click jumps there (onMoveSelect)
     movelist/players.js      Board on the left: the panel's top & bottom player rows, their names (a rated game's "Bob 1480?"), taken pieces & the +N lead
     movelist/peekSheet.js    The side panel as a peek sheet on phones: closed it peeks one line, a tap opens it over the board
@@ -329,9 +329,12 @@ client/
     renderer/renderer.table.js      A Chess Cards game's table on the 3D board (hand, held piece, duel, piles, plaques) and the promotion card pick
     renderer/renderer.state.js      What the renderer's files share
     monitor/index.js         The game's side of the 3D room's monitor: its data, its actions (they press the menu's buttons), what it hides from the page (data-on-monitor) & the menu's Monitor item
-    freeboard/line.js        The analysis board's line: every position from a start, the one shown, and what a played move, a FEN or a PGN does to it (no page state, never changed in place)
+    freeboard/line.js        The analysis board's line: every position from a start, the one shown, and what a played move, a FEN or a PGN does to it, and the main line as a PGN (no page state, never changed in place)
+    freeboard/tree.js        The side lines (#574): the tree a line runs through, a new move added to it, stepping out of a side line back to the main one (no page state)
+    freeboard/sideLines.js   A pasted PGN's side lines read into that tree, chess.js keeps only the main moves (no page state)
+    freeboard/treeRows.js    The tree as the move list's rows: the main line in pairs, each side line indented under the pair it leaves (no page state)
     freeboard/board.js       The analysis board's moves: either side moves with chess.js on the line, the Analyze link's path (analysisLink), loading pasted text (no page state, the tests run it on stubs)
-    freeboard/index.js       Runs board.js on the page's modules: the stepper, the Load FEN or PGN fold (remembered open, folds.js) and its message, the move sound
+    freeboard/index.js       Runs board.js on the page's modules: the stepper, the FEN and PGN fold (remembered open, folds.js) and its message, Copy FEN, Copy PGN and Download PGN, the move sound
     freeboard/enginePanel.js The engine's panel: score (or a sentence in its place while there's none, the .message state), depth, the Max depth slider (10 to 30 in steps of 1, saved) with the meter in its rail (depth / Max depth), eval bar, the best-move arrow and the top 3 lines in SAN (a click plays one's first move), Stop / Go, stops on a hidden tab (panelView & lineStep decide, createEnginePanel puts it on the page)
     engine/uci.js            The UCI text sent to Stockfish and the info / bestmove lines read back, scores from White's side, a line's moves in SAN (no DOM, no worker)
     engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), each search to the max depth picked on the panel (20 by default) or until stopped

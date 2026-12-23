@@ -20,16 +20,17 @@ const MOVE_FIELDS = ["color", "piece", "from", "to", "san", "captured", "promoti
 /* ---------------------------------------------------------------- */
 /**
  * @description Plays a game's saved moves from its start position & keeps every position on the way, the start first
- * @param  {[array]} moves [the game's SAN moves]
+ * @param  {[array]} moves [the game's moves, each one SAN or { from, to, promotion }]
  * @param  {[string]} startFen [a set position's FEN, left out = the standard position]
+ * @param  {[object]} startFacing [which way the pieces face there, left out = as a new game's]
  * @return {[array]} positions [{ fen, move, facing }: move is null at the start, else { color, piece, from, to, san, captured, promotion, flags }
  * (every key there, undefined when unset), facing is { w_knight, b_knight, w_piece, b_piece } arrays of { from, to }, a copy for each position].
  * Throws when a saved move can't be played
  */
-function buildPositions(moves, startFen) {
+function buildPositions(moves, startFen, startFacing) {
 	const fen = startFen || DEFAULT_POSITION;
 	const chess = new Chess(fen);
-	const facing = startPieces(fen);
+	const facing = startFacing ? structuredClone(startFacing) : startPieces(fen);
 	const positions = [{ fen: chess.fen(), move: null, facing: structuredClone(facing) }];
 	for (const san of moves || []) {
 		const played = chess.move(san); // THROWS IF IT ISN'T LEGAL HERE

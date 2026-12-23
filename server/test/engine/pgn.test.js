@@ -131,6 +131,13 @@ describe("buildPgn", () => {
 		assert.deepEqual([result("w"), result("b"), result("draw")], ["1-0", "0-1", "1/2-1/2"]);
 	});
 
+	test("an aborted game has no result, with no moves or only White's first: it was abandoned, not drawn", () => {
+		for (const moves of [[], ["e4"]]) {
+			const { headers } = readPgn(build({ state: "CLOSED", winner: "draw", reason: "abort", moves }).pgn);
+			assert.deepEqual([headers.Result, headers.Termination], ["*", "abandoned"]);
+		}
+	});
+
 	test("a name can't break the file, its header or the file name", () => {
 		const { pgn, filename } = build({ white_name: 'Al "the\\ace"\n[Result "1-0"]', black_name: "../../Bób" });
 		const { headers } = readPgn(pgn);

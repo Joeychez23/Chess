@@ -238,7 +238,7 @@ describe("panelData's analysis", () => {
 		assert.deepEqual(Object.keys(panelData().analysis).sort(), Object.keys(h.analysisPanel()).sort(), "the screen tests' analysis panel has panelData's fields");
 		assert.deepEqual(panelData().analysis, {
 			step: { label: "12... Nxe4", first: false, back: false, forward: true, last: true },
-			engine: { score: "+0.31", depth: "Depth 14", toggle: "Stop", limit: 18, min: 10, max: 30, lines: [{ score: "+0.31", moves: "1. e4 e5 2. Nf3" }, { score: "+0.20", moves: "1. d4 d5" }], sealed: null },
+			engine: { score: "+0.31", depth: "Depth 14", toggle: "Stop", smaller: null, limit: 18, min: 10, max: 30, lines: [{ score: "+0.31", moves: "1. e4 e5 2. Nf3" }, { score: "+0.20", moves: "1. d4 d5" }], sealed: null },
 			bot: null,
 			explorer: { open: false, db: "lichess", opening: "", status: "", rows: [] },
 		});
@@ -254,7 +254,7 @@ describe("panelData's analysis", () => {
 		assert.deepEqual(panelData().analysis.engine, { ...before, limit: 17 });
 		el("engineLines").setAttribute("class", "");
 		el("engineToggle").textContent = "Go";
-		assert.deepEqual(panelData().analysis.engine, { score: "", depth: "", toggle: "Go", limit: 17, min: 10, max: 30, lines: [], sealed: null });
+		assert.deepEqual(panelData().analysis.engine, { score: "", depth: "", toggle: "Go", smaller: null, limit: 17, min: 10, max: 30, lines: [], sealed: null });
 	});
 	test("a hidden toggle is null and the lines' seal is said", () => {
 		analysisPanel();
@@ -365,12 +365,14 @@ describe("panelPress", () => {
 		assert.equal(el("puzzleLength").selectedIndex, 0);
 		assert.deepEqual(log, []);
 	});
-	test("the steps, the engine's toggle and the bot's button are clicked; a disabled step is not", () => {
+	test("the steps, the engine's toggle, the smaller engine and the bot's button are clicked; a disabled step is not", () => {
 		analysisPanel();
 		el("analysisBot").hidden = false;
 		el("analysisBotMove").hidden = false;
-		for (const id of ["replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "analysisBotMove"]) { panelPress(id); }
-		assert.deepEqual(log, ["click replayForward", "click replayLast", "click engineToggle", "click analysisBotMove"]);
+		el("engineSmaller").hidden = false;
+		assert.equal(panelData().analysis.engine.smaller, "Use a weaker 2 MB engine");
+		for (const id of ["replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "engineSmaller", "analysisBotMove"]) { panelPress(id); }
+		assert.deepEqual(log, ["click replayForward", "click replayLast", "click engineToggle", "click engineSmaller", "click analysisBotMove"]);
 	});
 	test("deeper and shallower move the depth one step inside its bounds and say it changed", () => {
 		analysisPanel();

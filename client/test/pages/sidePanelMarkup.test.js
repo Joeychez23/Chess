@@ -42,7 +42,7 @@ test("the head holds a hidden title and a hidden opening", () => {
 test("the FEN or PGN form is in a hidden fold after the panel, not in the analysis panel", () => {
 	assert.match(tagOf("analysisLoadBox"), /^<details[^>]*\shidden[\s>]/);
 	const box = block("details", "analysisLoadBox");
-	assert.match(box, /<summary>Load FEN or PGN<\/summary>/);
+	assert.match(box, /<summary>FEN and PGN<\/summary>/);
 	assert.match(box, /<form id="analysisLoad">/);
 	assert.ok(!block("section", "analysisPanel").includes('id="analysisLoad"'));
 });
@@ -84,5 +84,5 @@ test("the new words have Spanish", () => {
 	assert.equal(game["Your puzzle rating"], undefined, "the rating's label is gone");
 	assert.equal(game["Puzzle rating"], undefined, "the old label's key is gone");
 	assert.equal(game["Resume gauntlet"], "Seguir la serie");
-	assert.equal(game["Load FEN or PGN"], "Cargar FEN o PGN");
+	assert.equal(game["FEN and PGN"], "FEN y PGN");
 });

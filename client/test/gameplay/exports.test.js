@@ -87,7 +87,7 @@ test("three/cardTable/ answers as cardTable.js did", () => {
 	assert.ok(!fs.existsSync(path.join(GAMEPLAY, "three/cardTable.js")), "cardTable.js is gone: one way in");
 });
 
-test("three/index.js answers as it did, with the mount and the facing in their own files, plus the review's arrow (setArrow)", () => {
+test("three/index.js answers as it did, with the mount and the facing in their own files, plus the engine's arrow (setArrow)", () => {
 	checkSplit("three/index.js", subFilesOf("three/index.js", "three"), [
 		"addPiece", "animateMove", "animateUndo", "center", "dealDuel", "dropCard", "dropHeld", "endDuel", "enterMonitor",
 		"faceTravel", "fileOf", "flipDuel", "focusCard", "focusMonitor", "focusTableButton",

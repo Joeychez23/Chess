@@ -67,7 +67,7 @@ test("the licenses page links the engine's license, its sources and the librarie
 	for (const name of ["stockfish-19-single.js", "stockfish-19-single.wasm", "Copying.txt", "chess.js", "three.js", "socket.io-client"]) {
 		assert.ok(en.body.includes(name), name);
 	}
-	for (const name of ["stockfish-19.js", "stockfish-19.wasm"]) { // THE THREADED BUILD, SERVED TOO (#146)
+	for (const name of ["stockfish-19.js", "stockfish-19.wasm", "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"]) { // THE THREADED BUILD (#146) & THE SMALLER ONE, SERVED TOO
 		assert.ok(en.body.includes(`<code>${name}</code>`), name);
 		assert.ok(es.body.includes(`<code>${name}</code>`), `${name} in Spanish`);
 	}

@@ -2,7 +2,7 @@
  *  analysis.js  --  chess frontend
  *	The Terminal's Analysis Screen (on /analysis only)
  *	The 2D analysis panel read through v.analysis (gameplay/monitor/panels.js): the step & First, Back, Forward, Last; the engine's score,
- *	depth, Stop or Go, its max depth (- & +) & its lines (a press plays one) or why they are sealed; the bot's fields & its button; a
+ *	depth, Stop or Go, the smaller engine while it is offered, its max depth (- & +) & its lines (a press plays one) or why they are sealed; the bot's fields & its button; a
  *	button that brings Explorer; & where FEN or PGN loading lives (the 2D panel). Presses go to handlers.panel. It scrolls when long
  *	Pure: draws on a 2D context handed in, so no DOM & no three.js here (client/test/monitor/terminal-screens-boards.test.js)
  *
@@ -27,6 +27,7 @@ function plan(v) {
 	f.row(stepRow(a.step));
 	f.gap();
 	f.text([e.score, e.depth].filter(Boolean).join("  ")); // depth IS THE PANEL'S OWN TEXT, "Depth 22"
+	if (e.smaller) { f.row([{ id: "engineSmaller", label: e.smaller, enabled: true }]); }
 	f.text(`${t("Max depth")}: ${e.limit ?? ""}`, "dim");
 	f.row([e.toggle ? { id: "engineToggle", label: e.toggle, enabled: true } : null, { id: "engineShallower", label: "-", say: t("Less depth"), enabled: !(e.limit <= e.min) }, { id: "engineDeeper", label: "+", say: t("More depth"), enabled: !(e.limit >= e.max) }]);
 	if (e.sealed) { f.text(e.sealed, "dim"); }
@@ -40,7 +41,7 @@ function plan(v) {
 	}
 	f.gap();
 	f.row([{ id: "explorer", label: t("Opening explorer"), enabled: true }]);
-	f.text(t("To load a FEN or PGN, switch to 2D."), "dim");
+	f.text(t("To load or copy a FEN or PGN, switch to 2D."), "dim");
 	return f;
 }
 
