@@ -32,7 +32,7 @@ function element(children = {}) {
 
 /** A panel on a fake engine that records analyze / stop & lets the test send its updates; sealed.name is the bot to move (null: the player's turn) */
 function panel(line = newLine(), sealed = { name: null }) {
-	const calls = { analyze: [], limits: [], stop: 0, smaller: 0, played: [], eval: [], barHidden: 0, peeks: [] };
+	const calls = { analyze: [], limits: [], stop: 0, smaller: 0, played: [], eval: [], scores: [], barHidden: 0, peeks: [] };
 	let onUpdate = null;
 	let loading = null; // THE LAST "loading" UPDATE WHILE THE ENGINE LOADS: IT SAYS IT AGAIN FOR EACH POSITION ASKED ABOUT
 	const handlers = [];
@@ -58,6 +58,7 @@ function panel(line = newLine(), sealed = { name: null }) {
 		onLineChange(handler) { handlers.push(handler); },
 		playLineMove(move) { calls.played.push(move); return true; },
 		showLocalEval(chance) { calls.eval.push(chance); },
+		showScores(chances) { calls.scores.push(chances.map((chance) => chance === null ? null : Math.round(chance))); },
 		hideBar() { calls.barHidden++; },
 		onPeek(text) { calls.peeks.push(text); },
 		sealedBy: () => sealed.name,
@@ -66,7 +67,8 @@ function panel(line = newLine(), sealed = { name: null }) {
 	const change = (next) => { current = next; handlers.forEach((fn) => fn(next)); };
 	const send = (update) => { loading = update.status == "loading" ? update : null; onUpdate({ max: 20, ...update }); }; // THE ENGINE'S DEFAULT LIMIT UNLESS THE TEST GIVES ONE
 	const setHidden = (hidden) => { doc.hidden = hidden; visibility.forEach((fn) => fn()); };
-	return { calls, game, els, change, send, setHidden, refresh, sealed, fen: () => current.positions[current.index].fen };
+	const setLine = (next) => { current = next; }; // THE LINE CHANGED, ITS HANDLERS NOT TOLD YET
+	return { calls, game, els, change, line: setLine, send, setHidden, refresh, sealed, fen: () => current.positions[current.index].fen };
 }
 
 const THREE = [
@@ -222,6 +224,44 @@ test("Stop while the engine loads clears the loading message", () => {
 	els.toggle.click();
 	assert.equal(els.score.textContent, "");
 	assert.equal(els.toggle.textContent, "Go");
+});
+
+test("the 3D monitor's graph gets each position's chance up to the one shown, kept through steps and shared by side lines", () => {
+	const main = lineFromMoves(["e4", "e5"]);
+	const { calls, change, send, fen } = panel({ ...main, index: 0 });
+	const level = { score: { cp: 0 } };
+	send({ status: "done", fen: fen(), depth: 20, lines: [{ ...level, pv: ["e2e4"] }] });
+	assert.deepEqual(calls.scores.at(-1), [50]);
+	change(main);
+	assert.deepEqual(calls.scores.at(-1), [50, null, null], "no answer there yet");
+	send({ status: "done", fen: fen(), depth: 20, lines: [{ ...level, pv: ["g1f3"] }] });
+	assert.deepEqual(calls.scores.at(-1), [50, null, 50]);
+	change({ ...main, index: 1 });
+	assert.deepEqual(calls.scores.at(-1), [50, null]);
+	change(playMove({ ...main, index: 1 }, { from: "c7", to: "c5" }));
+	assert.deepEqual(calls.scores.at(-1), [50, null, null], "the side line has its own");
+	change(main);
+	assert.deepEqual(calls.scores.at(-1), [50, null, 50]);
+});
+
+test("the graph never takes a position's chance for the next one's, when the bot's note changes in the middle of a step", () => {
+	const main = lineFromMoves(["f3", "e5", "g4"]);
+	const { calls, change, send, refresh, fen, line } = panel(main);
+	send({ status: "done", fen: fen(), depth: 20, lines: [{ score: { mate: -1 }, pv: ["d8h4"] }] });
+	assert.deepEqual(calls.scores.at(-1), [null, null, null, 0]);
+	line({ ...main, index: 2 }); // board.js stepped: THE LINE IS THE NEW ONE,
+	refresh(); // THE BOT'S NOTE COMES FIRST,
+	assert.deepEqual(calls.scores.at(-1), [null, null, null]);
+	change({ ...main, index: 2 }); // THEN THE LINE'S HANDLERS
+	assert.deepEqual(calls.scores.at(-1), [null, null, null]);
+});
+
+test("the graph still follows the line after the engine fails", () => {
+	const { calls, change, send, fen } = panel(lineFromMoves(["e4"]));
+	send({ status: "done", fen: fen(), depth: 20, lines: [{ score: { cp: 0 }, pv: ["e7e5"] }] });
+	send({ status: "failed", fen: fen(), depth: 0, lines: [] });
+	change(lineFromMoves(["d4", "d5"]));
+	assert.deepEqual(calls.scores.at(-1), [null, null, null]);
 });
 
 test("the loading message says how far the download is", () => {

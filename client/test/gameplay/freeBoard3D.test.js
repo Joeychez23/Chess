@@ -1,8 +1,8 @@
 /*
  *  freeBoard3D.test.js  --  chess frontend tests
  *	The free boards (/puzzles & /analysis) on the 3D board: the pages start on the player's saved view, the menu keeps the view's
- *	items on a free board (gameplay/index.js), & the 3D frame (renderer/renderer.draw.js drawBoard) slides a back step & marks the
- *	engine's best move. The 3D board is a recorder; the board (chess.js) & the mark rules are the real ones
+ *	items on a free board (gameplay/index.js), & the 3D frame (renderer/renderer.draw.js drawBoard) slides a back step & keeps the
+ *	engine's best move off the hint marks. The 3D board is a recorder; the board (chess.js) & the mark rules are the real ones
  *
  */
 
@@ -37,13 +37,9 @@ test("a back step slides back in 3D on a free board and on a replay, and is set 
 	assert.equal(frame({ shown: AFTER_E4, changes: { freeBoard: true, reduceMotion: true } }).animateUndo, undefined, "reduced motion: set at once");
 });
 
-test("the engine's best move shows as the hint marks in 3D, and a hint wins over it", () => {
-	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: ["g1", "f3"] } }).highlight.hint, ["g1", "f3"]);
-	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: ["g1", "f3"], hint: ["e2", "e4"] } }).highlight.hint, ["e2", "e4"]);
-	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: null } }).highlight.hint, []);
-});
-
-test("the engine's best move marks only a free board: a replay or a game with an engine arrow set shows no hint marks", () => {
-	assert.deepEqual(frame({ changes: { readOnly: true, engineArrow: ["g1", "f3"] } }).highlight.hint, []);
-	assert.deepEqual(frame({ changes: { engineArrow: ["g1", "f3"] } }).highlight.hint, []);
+test("the engine's best move never shows as hint marks: it has its own arrow (engineArrow3D.test.js)", () => {
+	for (const board of [{ freeBoard: true }, { readOnly: true }, {}]) {
+		assert.deepEqual(frame({ changes: { ...board, engineArrow: ["g1", "f3"] } }).highlight.hint, []);
+	}
+	assert.deepEqual(frame({ changes: { hint: ["e2", "e4"] } }).highlight.hint, ["e2", "e4"], "a game's hint does");
 });

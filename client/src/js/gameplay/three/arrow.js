@@ -1,7 +1,7 @@
 /*
  *  arrow.js  --  chess frontend
- *	3D Review Arrow
- *	The game review's best move as a flat, translucent arrow lying on the 3D board, the 2D engine arrow's blue. One mesh per
+ *	3D Engine Arrow
+ *	The engine's best move (a replay's review, the analysis board) as a flat, translucent arrow lying on the 3D board, the 2D engine arrow's blue. One mesh per
  *	mounted view: a new move swaps its geometry (the old one disposed), no move hides it. Part of the "three" chunk
  *
  */
@@ -58,7 +58,7 @@ export function showArrow(view, squares) {
 	const geometry = arrowGeometry(squares[0], squares[1]);
 	if (!mesh) {
 		mesh = new Mesh(geometry, new MeshBasicMaterial({ color: ARROW_COLOR, transparent: true, opacity: OPACITY, depthWrite: false }));
-		mesh.name = "reviewArrow";
+		mesh.name = "engineArrow";
 		view.arrow = mesh;
 		view.scene.add(mesh);
 	} else {

@@ -16,7 +16,7 @@ const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
 const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
-const { showLocalEval, useReviewScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
+const { showLocalEval, useScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
 const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
 const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES IT TAKES
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
@@ -120,7 +120,7 @@ function startReview() {
 	const button = document.getElementById("replayReview");
 	const review = createReview({
 		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
-		onShow: function (shown) { useReviewScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE, & THE BAR ITS NUMBERS: THE SERVER ISN'T ASKED AGAIN
+		onShow: function (shown) { useScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE, & THE BAR ITS NUMBERS: THE SERVER ISN'T ASKED AGAIN
 		setMoveLabels,
 		showEval: function (chance) { showLocalEval(Math.round(chance)); },
 		setArrow: function (arrow) { game.engineArrow = arrow; game.refresh = true; }, // THE ENGINE'S MOVE FROM THE POSITION SHOWN (draw/index.js drawAnnotations)

@@ -286,7 +286,7 @@ export function mount(container, {
 		plane,
 		surroundings,
 		marks,
-		arrow: null, // The review's best-move arrow mesh (three/arrow.js)
+		arrow: null, // The engine's best-move arrow mesh (three/arrow.js)
 		pieces: new Map(),
 		anims: new Set(),
 		side: "w", // The side the camera is on (or turning to)

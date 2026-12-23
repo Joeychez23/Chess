@@ -91,14 +91,15 @@ export function readout(v) {
 /* ---------------------------------------------------------------- */
 
 /**
- * @description The game's evaluation as the graph's steps, newest last, from the player's side
+ * @description The game's evaluation as the graph's steps, newest last, from the player's side (White's on the analysis board: its playerColor is
+ * the side to move, the graph would flip at every step)
  * @param  {[object]} v [screen data; v.eval { allowed, scores (White's win chance by ply, 0 - 100, null where none came), failed }]
  * @param  {[number]} n [how many steps fit]
  * @return {[Array]} [the last n: a number from -1 (lost) to 1 (won), or null]
  */
 export function evalSteps(v, n) {
 	const scores = v.eval && Array.isArray(v.eval.scores) ? v.eval.scores : [];
-	const sign = v.playerColor === "b" ? -1 : 1;
+	const sign = v.playerColor === "b" && v.page !== "analysis" ? -1 : 1;
 	return scores.slice(-Math.max(0, n)).map((s) => (typeof s === "number" ? Math.max(-1, Math.min(1, (sign * (s - 50)) / 50)) : null));
 }
 

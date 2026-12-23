@@ -86,24 +86,32 @@ function lineStep(line, on) {
 /* ---------------------------------------------------------------- */
 /**
  * @description Runs the panel on the elements given: the board's line changes & the engine's updates go through panelView & lineStep
- * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els: { score, depth, meter, limit, toggle, smaller, lines, linesBox, back }, doc, t }:
+ * @param  {[object]} options [{ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, showScores, hideBar, game, els: { score, depth, meter, limit, toggle, smaller, lines, linesBox, back }, doc, t }:
  * limit is the Max depth slider, its value a depth; smaller the button that swaps a loading engine for the 2 MB one; linesBox the lines' <ol>; back the replay bar's Back button (takes the toggle's focus); onPeek(text): the score & best line for the peek sheet, { title, detail };
+ * showScores(chances): White's win chance at each position of the line up to the one shown, null where the engine hasn't been, for the 3D monitor's graph;
  * sealedBy(): the bot's name while it is to move (its arrow & lines hide), null otherwise]
  * @return {[object]} { refresh(): shows the last answer again under the current sealedBy() }
  */
-function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, hideBar, game, els, doc, t, onPeek = () => { }, sealedBy = () => null }) {
+function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, showScores = () => { }, hideBar, game, els, doc, t, onPeek = () => { }, sealedBy = () => null }) {
 	let on = true; // STOP TURNS IT OFF, GO ON AGAIN: FOR THE PAGE'S LIFE ONLY
 	let thinking = false; // THE TOGGLE SAYS STOP
 	let failed = false;
 	let loading = false; // THE ENGINE HASN'T ANSWERED PAST "loading" YET: THE ENGINE'S STATE, NOT A POSITION'S
 	let firsts = []; // EACH LINE BUTTON'S FIRST MOVE
 	let last = null; // THE LAST VIEW APPLIED, null: NONE FOR THIS POSITION YET
+	const chances = new Map(); // WHITE'S WIN CHANCE BY FEN, WHERE THE ENGINE HAS BEEN: SIDE LINES SHARE THEIR START
 	const engine = makeEngine({ onUpdate: show });
 	const limit = () => Number(els.limit.value) || null;
 
 	function setArrow(arrow) {
 		game.engineArrow = arrow;
 		game.refresh = true;
+	}
+
+	function setEval(chance) { // THE BAR & THE 3D MONITOR'S GRAPH, WHICH ENDS AT THE POSITION SHOWN
+		const { positions, index } = currentLine();
+		showLocalEval(chance);
+		showScores(positions.slice(0, index + 1).map(({ fen }) => chances.get(fen) ?? null));
 	}
 
 	function leaveLines() { // A LINE'S BUTTON IS ABOUT TO HIDE: FOCUS STAYS IN THE PANEL
@@ -149,7 +157,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		els.smaller.hidden = !view.smaller;
 		thinking = view.thinking;
 		holdRoom(thinking);
-		showLocalEval(view.chance);
+		setEval(view.chance);
 		setArrow(view.arrow);
 		onPeek(peekLine(view));
 	}
@@ -162,6 +170,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			failed = true;
 			hideBar();
 		}
+		if (view.chance !== null) { chances.set(update.fen, view.chance); } // NOT IN apply: refresh RUNS IT WITH THE LAST POSITION'S VIEW IN THE MIDDLE OF A STEP
 		apply(view);
 	}
 
@@ -169,12 +178,13 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		setArrow(null);
 		seal();
 		last = null;
-		if (failed) { return; }
+		if (failed) { return setEval(null); } // THE GRAPH STILL FOLLOWS THE LINE
 		const step = lineStep(line, on);
 		leaveLines(); // THEY HIDE BELOW
 		els.toggle.disabled = Boolean(step.over);
 		if (step.over) {
 			engine.stop();
+			chances.set(fenOf(line), step.chance);
 			apply({ score: t("Game over"), message: true, depth: "", chance: step.chance, arrow: null, lines: [], toggle: t("Go"), thinking: false, smaller: false });
 			return;
 		}
@@ -186,7 +196,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		onPeek({ title: "", detail: "" });
 		els.depth.textContent = "";
 		els.meter.hidden = true;
-		showLocalEval(null);
+		setEval(null);
 		if (step.analyze) { engine.analyze(step.analyze, limit()); } // STILL LOADING: IT SAYS SO AT ONCE
 	}
 
@@ -233,7 +243,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 	const { game } = require("../state/index.js");
 	const { t } = require("../../i18n/index.js");
 	const { currentLine, onLineChange, playLineMove, botTurn, onBotChange } = require("./index.js");
-	const { useLocalEval, showLocalEval, hideEvalBar } = require("../analysis/index.js");
+	const { useLocalEval, showLocalEval, useScores, hideEvalBar } = require("../analysis/index.js");
 	const { peekSheet } = require("../movelist/peekSheet.js"); // THE PHONE'S PEEK SHEET
 	useLocalEval();
 	const limit = document.getElementById("engineLimit");
@@ -256,7 +266,7 @@ function startEnginePanel({ makeEngine = createEngine } = {}) {
 		try { localStorage.setItem(LIMIT_KEY, limit.value); } catch { } // NOT SAVED: ONLY UNTIL THE PAGE RELOADS
 	});
 	const panel = createEnginePanel({
-		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, game, t, doc: document, sealedBy: botTurn,
+		makeEngine, currentLine, onLineChange, playLineMove, showLocalEval, showScores: useScores, game, t, doc: document, sealedBy: botTurn,
 		onPeek: function (text) { peekSheet().setText({ title: text.title || t("Analysis"), detail: text.detail }); }, // AN EMPTY TITLE WOULD LEAVE THE TOGGLE NAMELESS
 		hideBar: function () { hideEvalBar(true); },
 		els: {

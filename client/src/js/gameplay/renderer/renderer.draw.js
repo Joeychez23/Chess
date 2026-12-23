@@ -1,7 +1,7 @@
 /*
  *  renderer.draw.js  --  chess frontend
  *	Renderer: one frame of the board that's on (drawBoard), and the syncs that set the 3D board to the 2D board's position,
- *	highlights, review arrow, monitor, taken pieces and facings.
+ *	highlights, engine arrow, monitor, taken pieces and facings.
  *
  */
 
@@ -87,10 +87,10 @@ function syncMarks3D() {
 	Object.keys(marks).forEach((kind) => rendererState.state.board3D.highlight([...new Set(marks[kind])], kind));
 }
 
-// Puts a replay's best move (game.engineArrow, set by the review) on the 3D board's arrow when it changed. A free board keeps it as
-// the hint marks (marks3D) and a live game has none: both hide an arrow left shown
+// Puts the engine's best move (game.engineArrow: a replay's review or the analysis board's engine) on the 3D board's arrow when it changed.
+// A live game has none: it hides an arrow left shown
 function syncArrow3D() {
-	const squares = (game.readOnly && !game.freeBoard && game.engineArrow) || null;
+	const squares = ((game.readOnly || game.freeBoard) && game.engineArrow) || null;
 	const key = squares ? squares.join(",") : "";
 	if (key === rendererState.state.shownArrow) { return; }
 	rendererState.state.shownArrow = key;
@@ -98,7 +98,7 @@ function syncArrow3D() {
 }
 
 /**
- * @description The squares the 2D board highlights, by 3D highlight kind: the opponent's last move, the hint (else on a free board the engine's best move, game.engineArrow; a review sets it too), the king in check
+ * @description The squares the 2D board highlights, by 3D highlight kind: the opponent's last move, the hint, the king in check
  * and the held piece's moves (captures apart), like drawLastMove, drawHint, the check highlight and checkAvailableMoves. focus is
  * the keyboard's (remote-only mode's) selected square while the menu is closed: 2D only lifts the piece on it, 3D needs a visible ring.
  * premove is the queued premove's two squares; a piece held for one shows its premove squares as legal (premove/marks.js)
@@ -113,7 +113,7 @@ function marks3D() {
 		player: game.playerColor,
 		premoving: canPremoveNow(),
 	});
-	const marks = { last: game.lastOpponentMove || [], hint: game.hint || (game.freeBoard && game.engineArrow) || [], check: [], legal, capture, focus: [], premove };
+	const marks = { last: game.lastOpponentMove || [], hint: game.hint || [], check: [], legal, capture, focus: [], premove };
 	const keyboard = game.keyboardTile && !game.menuToggled && tileToSquare(game.keyboardTile.x, game.keyboardTile.y, game.viewColor);
 	if (keyboard) { marks.focus.push(keyboard); }
 	if (chessInst.isCheck()) {

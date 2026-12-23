@@ -4,7 +4,7 @@
  *	The menu's Hint & the evaluation bar beside the board. Both come from the engine through the server (POST /game/:gameId/analysis), which only answers
  *	for AI games & finished games: a hint in a friend game is cheating. syncAnalysis follows each game from the server, so the bar moves after each move.
  *	Hint is for AI games that are going, the bar for those & any finished game. The bar is HTML over the canvas, renderBoard() places it (placeEvalBar).
- *	The 3D room's monitor has an eval channel too (gameplay/monitor): while it shows (watchEval) the board is asked about with the bar off, & every answer is kept by ply for its graph (evalState); a replay's saved review fills that graph whole instead (useReviewScores)
+ *	The 3D room's monitor has an eval channel too (gameplay/monitor): while it shows (watchEval) the board is asked about with the bar off, & every answer is kept by ply for its graph (evalState); a replay's saved review fills that graph whole instead, the analysis board's engine up to the position shown (useScores)
  *
  */
 
@@ -39,7 +39,7 @@ let scoresFor = null; // THE GAME THEY'RE FOR, A NEW ONE (RESTART, REMATCH) STAR
 let startPly = 0; // THE GAME'S START POSITION'S PLY (A SET POSITION'S IS PAST 0)
 let failed = false; // THE LAST ANSWER WAS BAD, THE MONITOR SHOWS "NO SIGNAL" UNTIL A GOOD ONE
 let local = false; // THE ANALYSIS BOARD OR A REPLAY'S REVIEW (useLocalEval): showLocalEval FILLS THE BAR, THE SERVER IS NEVER ASKED
-let reviewScores = null; // A REPLAY'S SAVED REVIEW (useReviewScores, WHICH SETS local TOO): WHITE'S WIN CHANCE BY PLY FOR THE MONITOR'S GRAPH
+let givenScores = null; // A REPLAY'S SAVED REVIEW, OR WHAT THE ANALYSIS BOARD'S ENGINE HAS SAID OF ITS LINE (useScores, WHICH SETS local TOO): WHITE'S WIN CHANCE BY PLY FOR THE MONITOR'S GRAPH
 
 /* ---------------------------------------------------------------- */
 // Ask The Server
@@ -211,7 +211,7 @@ async function updateBar() {
 /* ---------------------------------------------------------------- */
 /**
  * @description The analysis board's bar (gameplay/freeboard/enginePanel.js): allowed & shown whatever the saved setting, filled by
- * showLocalEval, never asked about through the server. The menu's Eval Bar & Hint stay hidden. The analysis board calls this, & a replay's review (through useReviewScores)
+ * showLocalEval, never asked about through the server. The menu's Eval Bar & Hint stay hidden. The analysis board calls this, & a replay's review (through useScores)
  */
 export function useLocalEval() {
 	local = true;
@@ -265,18 +265,19 @@ export function hideEvalBar(hidden) {
  * @return {[object]} { allowed, scores, failed } [allowed: an AI game or a finished one, scores: White's win chance by ply up to the latest board (null where none came)]
  */
 export function evalState() {
-	if (reviewScores) { return { allowed: true, scores: reviewScores, failed: false }; } // THE WHOLE GAME, WHICHEVER POSITION THE REPLAY SHOWS
+	if (givenScores) { return { allowed: true, scores: givenScores, failed: false }; } // A REPLAY'S: THE WHOLE GAME, WHICHEVER POSITION IT SHOWS
 	return { allowed: barAllowed, scores: trimScores(scores, board ? boardPly(board) : 0), failed };
 }
 
 /**
  * @description A replay's saved review (gameplay/replay/index.js startReview) fills the monitor's graph & the bar: from now on evalState() returns
- * all of its win chances, whatever board is shown, the bar shows the review's numbers (useLocalEval, showLocalEval) & the server is never asked again
- * @param  {[array]} winChances [White's win chance 0-100 after each ply, index 0 = the start]
+ * all of its win chances, whatever board is shown, the bar shows the review's numbers (useLocalEval, showLocalEval) & the server is never asked again.
+ * The analysis board (gameplay/freeboard/enginePanel.js) gives its line's each time the engine or the position changes
+ * @param  {[array]} winChances [White's win chance 0-100 after each ply, index 0 = the start, null: not known]
  */
-export function useReviewScores(winChances) {
+export function useScores(winChances) {
 	useLocalEval();
-	reviewScores = winChances.map((chance) => Math.round(chance));
+	givenScores = winChances.map((chance) => chance === null ? null : Math.round(chance));
 	failed = false;
 	game.refresh = true; // THE MONITOR SHOWS IT
 }
