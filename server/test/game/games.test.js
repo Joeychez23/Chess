@@ -9,6 +9,7 @@ require("../helpers/env.js");
 const { test, describe, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const testServer = require("../helpers/server.js");
+const { saveExplorer } = require("../../dataClient.js");
 const { call, player, named, engineWillPlay, peek, auth0WillStall, dataServiceWillAnswer, dataServiceWillHandle, listen } = testServer;
 
 let server;
@@ -527,6 +528,20 @@ describe("refusals answer their real HTTP status, the body says the same", () =>
 		const accept = await call("POST", "/api/chess/game/nope/accept", { as: alice, body: {} });
 		assert.equal(accept.http, 404);
 		assert.equal(accept.message, "Invite not found");
+	});
+
+	test("a cached opening explorer answer, kept in the games' table, is no game to anyone: 404", async () => {
+		const key = `explorer-${"a".repeat(64)}`;
+		const saved = await saveExplorer(key, { white: 1, draws: 0, black: 0, moves: [{ san: "e4", white: 1, draws: 0, black: 0 }] });
+		assert.equal(saved.status, 200);
+		assert.ok(peek("chess_db", key), "the answer is in the table");
+		for (const as of [undefined, player("alice")]) {
+			for (const path of ["", "/pgn", "/watch"]) {
+				const read = await call("GET", `/api/chess/game/${key}${path}`, { as });
+				assert.equal(read.http, path == "/watch" && !as ? 401 : 404, `${path} ${as ? "signed in" : "signed out"}`);
+				assert.doesNotMatch(JSON.stringify(read), /e4/);
+			}
+		}
 	});
 
 	test("an email gets the same answer whether or not it has an account, and Auth0 isn't asked", async () => {
