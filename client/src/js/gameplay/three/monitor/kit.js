@@ -9,6 +9,7 @@
  */
 
 import { HEIGHT as FONT_HEIGHT, textWidth, textCells, fitText } from "../pixelFont.js";
+import { t } from "../../../i18n/index.js";
 
 const W = 426, H = 240; // THE SCREEN'S GRID
 const LINE = 9; // THE LINE PITCH
@@ -335,6 +336,16 @@ function flow(w) {
 }
 
 /**
+ * @description The step keys' row, for a flow: First, Back, Forward & Last, those that work enabled (Analysis, & Explorer on a replay)
+ * @param  {[object]} step [{ first, back, forward, last }]
+ * @return {[object[]]} [{ id, label, enabled }]
+ */
+function stepRow(step) {
+	return [["replayFirst", t("First"), step?.first], ["replayBack", t("Back"), step?.back], ["replayForward", t("Forward"), step?.forward], ["replayLast", t("Last"), step?.last]]
+		.map(([id, label, on]) => ({ id, label, enabled: Boolean(on) }));
+}
+
+/**
  * @description Draws a flow's texts in their tones & its buttons, lit when focused or hovered
  * @param  {[CanvasRenderingContext2D]} ctx
  * @param  {[object]} v [screen data]
@@ -372,4 +383,4 @@ function flowScreen(plan, after = null) {
 	};
 }
 
-export { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, crossBox, chrome, grip, btn, boxW, meter, lamp, toneColor, isLit, drawPointer, sentence, spoken, wrapText, flow, drawFlow, FLOW_PAD, pressPanel, flowScreen };
+export { W, H, LINE, BAR, FOOT, px, drawText, box, wall, station, footer, crossBox, chrome, grip, btn, boxW, meter, lamp, toneColor, isLit, drawPointer, sentence, spoken, wrapText, flow, stepRow, drawFlow, FLOW_PAD, pressPanel, flowScreen };

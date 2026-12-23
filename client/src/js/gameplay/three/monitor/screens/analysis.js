@@ -8,7 +8,7 @@
  *
  */
 
-import { boxW, flow, flowScreen, pressPanel, spoken } from "../kit.js";
+import { boxW, flow, flowScreen, pressPanel, spoken, stepRow } from "../kit.js";
 import { insideOf } from "../windows.js";
 import { t } from "../../../../i18n/index.js";
 
@@ -22,10 +22,9 @@ const W = insideOf("analysis").w;
 function plan(v) {
 	const a = v.analysis, f = flow(boxW(v, W));
 	if (!a) { f.text(t("Waiting for the board."), "dim"); return f; }
-	const s = a.step || {}, e = a.engine || {};
-	f.text(s.label);
-	f.row([["replayFirst", t("First"), s.first], ["replayBack", t("Back"), s.back], ["replayForward", t("Forward"), s.forward], ["replayLast", t("Last"), s.last]]
-		.map(([id, label, on]) => ({ id, label, enabled: Boolean(on) })));
+	const e = a.engine || {};
+	f.text(a.step?.label);
+	f.row(stepRow(a.step));
 	f.gap();
 	f.text([e.score, e.depth].filter(Boolean).join("  ")); // depth IS THE PANEL'S OWN TEXT, "Depth 22"
 	f.text(`${t("Max depth")}: ${e.limit ?? ""}`, "dim");

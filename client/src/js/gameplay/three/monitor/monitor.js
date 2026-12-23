@@ -423,7 +423,7 @@ export function createMonitor(deps) {
 				if (prev.offline && !d.offline) { phases.online(); }
 			}
 			const pw = pageWin();
-			if (!pageShown && pw && d[pw]) { // THE PAGE WINDOW OPENS IN FRONT THE FIRST TIME ITS DATA COMES; CLOSED AFTER THAT, IT STAYS CLOSED
+			if (!pageShown && pw && d[pw]) { // THE PAGE WINDOW OPENS IN FRONT THE FIRST TIME ITS DATA COMES; CLOSED AFTER THAT, IT STAYS CLOSED. A REPLAY'S EXPLORER HAS NO data.explorer, SO IT NEVER OPENS BY ITSELF
 				pageShown = true;
 				if (zoomedNow()) { bring(pw); } else { term.wins = openWin(term.wins, pw); }
 				changed = true;

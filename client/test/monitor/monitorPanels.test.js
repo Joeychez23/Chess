@@ -91,7 +91,7 @@ beforeEach(() => {
 
 describe("panelData's page", () => {
 	test("a game page has no panels", () => {
-		assert.deepEqual(panelData(), { page: "game", puzzle: null, analysis: null });
+		assert.deepEqual(panelData(), { page: "game", puzzle: null, analysis: null, replay: null });
 	});
 	test("/puzzles is the puzzle page (it is a free board too), /analysis the analysis page", () => {
 		Object.assign(game, { freeBoard: true, puzzle: true });
@@ -287,11 +287,48 @@ describe("panelData's analysis", () => {
 		el("explorerRows").append(explorerRow("d4", "958", [40, 30, 30], false));
 		assert.deepEqual(panelData().analysis.explorer, {
 			open: true, db: "masters", opening: "B90 Sicilian Defense: Najdorf Variation", status: "",
-			rows: [{ san: "e4", games: "12.4K", white: 45, draws: 33, black: 22 }, { san: "d4", games: "958", white: 40, draws: 30, black: 30 }],
+			rows: [{ san: "e4", games: "12.4K", white: 45, draws: 33, black: 22, play: true }, { san: "d4", games: "958", white: 40, draws: 30, black: 30, play: false }],
 		});
 		el("explorerOpening").hidden = true;
 		el("explorerStatus").textContent = "Loading…";
 		assert.deepEqual([panelData().analysis.explorer.opening, panelData().analysis.explorer.status], ["", "Loading..."]);
+	});
+});
+
+/* ---------------------------------------------------------------- */
+// Replay
+/* ---------------------------------------------------------------- */
+
+describe("panelData on a replay", () => {
+	/** A replay as startReplay leaves it: the step bar & the explorer shown, the analysis panel hidden */
+	function replayPage() {
+		for (const id of ["replayBar", "explorerBox"]) { el(id).hidden = false; }
+		el("replayMove").textContent = "2. Nf3";
+		el("replayLast").disabled = true;
+		el("explorerBox").open = true;
+	}
+	test("its steps and explorer, on a page that is still a game's; the game's own move without its hidden words", () => {
+		replayPage();
+		const played = explorerRow("e4", "12.4K", [45, 33, 22]);
+		played.querySelector(".explorerMove").append(make("span", { class: "srOnly" }, ", played in the game"));
+		el("explorerRows").append(played);
+		el("explorerRows").append(explorerRow("d4", "958", [40, 30, 30], false));
+		const { page, analysis, replay } = panelData();
+		assert.deepEqual([page, analysis], ["game", null]);
+		assert.deepEqual(replay, {
+			step: { label: "2. Nf3", first: true, back: true, forward: true, last: false },
+			explorer: { open: true, db: "lichess", opening: "", status: "", rows: [
+				{ san: "e4", games: "12.4K", white: 45, draws: 33, black: 22, play: true }, { san: "d4", games: "958", white: 40, draws: 30, black: 30, play: false }] },
+		});
+	});
+	test("no explorer on the page (a Chess Cards replay, a watched game): none", () => {
+		replayPage();
+		el("explorerBox").hidden = true;
+		assert.equal(panelData().replay, null);
+	});
+	test("the analysis board & the puzzles are no replay", () => {
+		analysisPanel();
+		assert.equal(panelData().replay, null);
 	});
 });
 
