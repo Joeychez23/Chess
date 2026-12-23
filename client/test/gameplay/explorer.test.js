@@ -237,6 +237,46 @@ test("stop removes the drawn rows and the opening line", async () => {
 	assert.equal(elements.opening.hidden, true);
 });
 
+test("after stop a step, a toggle or a database button asks and draws nothing until start, which shows the latest position and database", async () => {
+	const line = [];
+	const { panel, elements, seen, fire } = setup([ANSWER, ANSWER]);
+	panel.show({ fen: START, index: 0, line });
+	await fire();
+	panel.stop();
+	const timers = seen.timers.length;
+	panel.show({ fen: START, index: 0, line }); // A KEPT ANSWER ISN'T DRAWN EITHER
+	assert.equal(elements.rows.children.length, 0);
+	panel.show({ fen: AFTER_E4, index: 1, line });
+	elements.box.listeners.toggle();
+	elements.masters.listeners.click();
+	assert.equal(seen.timers.length, timers);
+	assert.equal(elements.status.textContent, "");
+	panel.show({ fen: START, index: 0, line });
+	panel.start();
+	await fire();
+	assert.deepEqual(seen.gets, [{ fen: START, db: "lichess" }, { fen: START, db: "masters" }]);
+	assert.equal(elements.rows.children.length, 2);
+});
+
+test("start does nothing when the panel isn't stopped", () => {
+	const { panel, seen } = setup([ANSWER]);
+	panel.show({ fen: START, index: 0, line: [] });
+	panel.start(); // pageshow ALSO FIRES ON THE FIRST LOAD
+	assert.equal(seen.timers.length, 1);
+	assert.deepEqual(seen.cleared, []);
+});
+
+test("a move clicked before stop doesn't take the focus after start", async () => {
+	const { panel, elements, seen, fire } = setup([ANSWER]);
+	panel.show({ fen: START, index: 0, line: [] });
+	await fire();
+	elements.rows.children[0].children[0].listeners.click();
+	panel.stop();
+	panel.start(); // THE KEPT ANSWER IS DRAWN AT ONCE
+	assert.equal(elements.rows.children.length, 2);
+	assert.equal(seen.focused, undefined);
+});
+
 test("an answer for the other database, after a switch while it was in flight, draws nothing", async () => {
 	let answer;
 	const { panel, elements, seen, run, fire } = setup([() => new Promise((resolve) => { answer = resolve; }), ANSWER]);

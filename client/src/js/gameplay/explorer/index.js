@@ -20,7 +20,7 @@ const TOO_MANY = "Too many requests. Try again in a moment.";
 /**
  * @description The opening explorer box: which database, the asking & the rows it draws
  * @param  {[object]} options [{ get, elements: { box, lichess, masters, opening, status, rows }, t, createElement, onPlay, canPlay, setTimer, clearTimer }]
- * @return {[object]} panel [{ show(position: { fen, index, line }), stop }]
+ * @return {[object]} panel [{ show(position: { fen, index, line }), stop, start }: stop holds until start, show only keeps the position meanwhile]
  */
 function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	createElement = (tag) => document.createElement(tag), setTimer = setTimeout, clearTimer = clearTimeout }) {
@@ -32,6 +32,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	let emptyFrom = null; // INDEX OF THE FIRST POSITION OF line WITH NO GAMES
 	let timer = null;
 	let round = 0; // BUMPED BY stop, SO AN ANSWER FROM BEFORE IT IS IGNORED
+	let stopped = false; // stop WAS CALLED: NOTHING ASKS OR DRAWS UNTIL start
 	let refocus = false; // A MOVE WAS CLICKED: ITS BUTTON IS GONE WITH THE OLD ROWS, THE NEXT ROWS TAKE THE FOCUS
 
 	const keyOf = () => `${db}|${position.fen}`;
@@ -47,6 +48,7 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 	}
 
 	function refresh() {
+		if (stopped) { return; }
 		cancel();
 		if (!box.open) { refocus = false; clear(""); return; } // NO OLD BUTTONS LEFT TO CLICK BEFORE toggle REFRESHES ON OPEN
 		if (!position) { return; }
@@ -146,9 +148,16 @@ function createExplorerPanel({ get, elements, t, onPlay, canPlay,
 			refresh();
 		},
 		stop() {
+			stopped = true;
+			refocus = false;
 			round++;
 			cancel();
 			clear(""); // NO ROWS LEFT TO CLICK & NO "Loading…" LEFT UP
+		},
+		start() {
+			if (!stopped) { return; }
+			stopped = false;
+			refresh();
 		},
 	};
 }

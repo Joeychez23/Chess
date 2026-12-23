@@ -40,7 +40,7 @@ function createLineToken() {
 /**
  * @description Shows the explorer box & starts its panel
  * @param  {[object]} options [{ onPlay(move), canPlay(move, position) }: explorer/index.js]
- * @return {[object]} panel [{ show({ fen, index, line }), stop() }]
+ * @return {[object]} panel [{ show({ fen, index, line }), stop(), start() }]
  */
 function startExplorer({ onPlay, canPlay }) {
 	// REQUIRED HERE: THEY ONLY LOAD IN THE BROWSER, THE TESTS LOAD THIS FILE
@@ -66,6 +66,7 @@ function startExplorer({ onPlay, canPlay }) {
 	box.hidden = false;
 	require("../movelist/folds.js").rememberOpen(box, "FOLD_EXPLORER"); // OPEN OR CLOSED AS THE PLAYER LEFT IT, AFTER THE PANEL'S toggle LISTENER SO AN OPEN BOX LOADS
 	window.addEventListener("pagehide", panel.stop); // NO REQUEST IS LEFT ASKING ONCE THE PAGE IS GONE
+	window.addEventListener("pageshow", panel.start); // BACK FROM THE BROWSER'S CACHE: THE POSITION SHOWN IS DRAWN AGAIN
 	return panel;
 }
 
