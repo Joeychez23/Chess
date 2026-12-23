@@ -161,15 +161,20 @@ function analysisData() {
 	return { step: stepData(), engine: engineData(), bot: botOf(), explorer: explorerData() };
 }
 
+// A replay's step bar & explorer, null on a game page that shows no explorer (a game being played or watched, a Chess Cards replay)
+function replayData() {
+	if (el("explorerBox").hidden) { return null; }
+	return { step: stepData(), explorer: explorerData() };
+}
+
 /**
  * @description The page panels as the monitor's data (merged into monitorData). A missing page is a game's
  * @return {[object]} { page: "game" | "puzzle" | "analysis", puzzle: null | {...}, analysis: null | {...}, replay: null | { step, explorer } }
- * (the shapes: docs specs, boards in the 3D room & explorer on 3D replays). A replay stays a "game" page; only a page showing the explorer has one
+ * (the shapes: docs specs, boards in the 3D room & explorer on 3D replays). A replay stays a "game" page
  */
 function panelData() {
 	const page = game.puzzle ? "puzzle" : game.freeBoard ? "analysis" : "game"; // /puzzles IS A FREE BOARD TOO
-	return { page, puzzle: page === "puzzle" ? puzzleData() : null, analysis: page === "analysis" ? analysisData() : null,
-		replay: page === "game" && !el("explorerBox").hidden ? { step: stepData(), explorer: explorerData() } : null };
+	return { page, puzzle: page === "puzzle" ? puzzleData() : null, analysis: page === "analysis" ? analysisData() : null, replay: page === "game" ? replayData() : null };
 }
 
 /* ---------------------------------------------------------------- */

@@ -9,7 +9,8 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc, runFunctions } = require("../helpers/source.js");
 const { explorerRig, flush } = require("../helpers/explorerRig.js");
-const { followLine, replayClicks } = require("../../src/js/gameplay/explorer/page.js");
+const { followLine } = require("../../src/js/gameplay/explorer/page.js");
+const { sameMove } = require("../../src/js/gameplay/explorer/view.js");
 const { buildPositions, checkReplay, moveLabel, stepPlan } = require("../../src/js/gameplay/replay/positions.js");
 const { replayKeyAction } = require("../../src/js/gameplay/replay/keys.js");
 const { createFreeBoard } = require("../../src/js/gameplay/freeboard/board.js");
@@ -38,7 +39,7 @@ function replay(moves, answers = [], { mode = "chess" } = {}) {
 		onMoveSelect() { }, setCurrentPly() { }, showPosition() { }, playMoveSound() { }, skipNextAnimation3D() { }, applyPeek() { }, startReview() { },
 		idleResult: () => "", reviewable: () => false, analysisLink: () => "", monitorState3D: () => "idle", arrowKey: (e) => e.key,
 		currentView: () => "2d", VIEWS: { THREE_D: "3d" }, t: (text) => text,
-		buildPositions, checkReplay, moveLabel, stepPlan, replayKeyAction, replayClicks,
+		buildPositions, checkReplay, moveLabel, stepPlan, replayKeyAction, sameMove,
 	}, "position: () => index");
 	run.startReplay(response);
 	const key = (name, repeat = false) => out.keydown({ key: name, repeat, preventDefault() { }, stopPropagation() { } });
@@ -98,16 +99,6 @@ test("a Chess Cards replay starts no explorer & still steps", () => {
 	assert.equal(page.rig, null);
 	page.key("Home");
 	assert.equal(page.position(), 0);
-});
-
-test("a promotion is the game's own move only with the piece it promoted to", () => {
-	const positions = [{ move: null }, { move: { from: "a7", to: "a8", promotion: "n" } }, { move: { from: "e8", to: "e7" } }];
-	const { canPlay } = replayClicks({ positionAt: (i) => positions[i], sliding: () => false, forward() { } });
-	assert.equal(canPlay({ from: "a7", to: "a8", promotion: "n" }, { index: 0 }), true);
-	assert.equal(canPlay({ from: "a7", to: "a8", promotion: "q" }, { index: 0 }), false);
-	assert.equal(canPlay({ from: "e8", to: "e7", promotion: undefined }, { index: 1 }), true);
-	assert.equal(canPlay({ from: "e8", to: "d7", promotion: undefined }, { index: 1 }), false);
-	assert.equal(canPlay({ from: "e7", to: "e6", promotion: undefined }, { index: 2 }), false);
 });
 
 /* ---------------------------------------------------------------- */

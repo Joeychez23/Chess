@@ -99,24 +99,6 @@ describe("GET /api/chess/explorer", () => {
 		assert.equal(lookups.length, 0);
 	});
 
-	test("pieces no game can have are answered with no games and never looked up", async () => {
-		for (const fen of [
-			"4k3/8/8/8/P7/8/PPPPPPPP/4K3 w - - 0 1", // 9 PAWNS
-			"rnbqkbnr/pppppppp/8/8/8/3Q4/PPPPPPPP/RNBQKBNR w KQkq - 0 1", // A SECOND QUEEN WITH ALL 8 PAWNS
-			"4k3/pppppp2/8/8/8/nnnnn3/8/4K3 w - - 0 1", // 3 KNIGHTS TOO MANY FOR 2 MISSING PAWNS
-		]) {
-			const { status, body } = await ask({ fen });
-			assert.equal(status, 200, fen);
-			assert.deepEqual(body, { status: 200, db: "lichess", white: 0, draws: 0, black: 0, moves: [], opening: null });
-		}
-		assert.equal(lookups.length, 0);
-	});
-
-	test("promoted pieces the missing pawns allow are looked up", async () => {
-		for (const fen of ["4k3/8/8/8/8/8/8/QQQQKQQQ w - - 0 1", "4k3/pppppp2/8/8/8/nnnn4/8/4K3 w - - 0 1"]) { await ask({ fen }); }
-		assert.equal(lookups.length, 2);
-	});
-
 	test("a busy explorer is 503 with Retry-After 5", async () => {
 		answer = { state: "busy" };
 		const { status, body, headers } = await ask({ fen: START });

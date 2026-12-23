@@ -24,29 +24,26 @@ const explorer = createExplorer({
 	load: async (key) => { const answer = await loadExplorer(key); return answer && answer.status == 200 ? answer.data : null; },
 	save: saveExplorer,
 });
-const NO_GAMES = { white: 0, draws: 0, black: 0, moves: [] };
-const START_COUNTS = { q: 1, r: 2, b: 2, n: 2 }; // A SIDE'S PIECES BESIDE ITS KING & PAWNS, ANY MORE ARE PROMOTED PAWNS
-
-/* ---------------------------------------------------------------- */
-// Material
-/* ---------------------------------------------------------------- */
-/**
- * @description Could each side's pieces come from the standard start: at most 8 pawns, & no more extra pieces than missing pawns?
- * @param  {[string]} fen [a legal FEN]
- * @return {[boolean]}
- */
-function possibleMaterial(fen) {
-	const placement = fen.split(" ")[0];
-	return [placement.replace(/[A-Z]/g, ""), placement.replace(/[a-z]/g, "").toLowerCase()].every((side) => {
-		const count = (piece) => side.split(piece).length - 1;
-		const extra = Object.entries(START_COUNTS).reduce((sum, [piece, start]) => sum + Math.max(0, count(piece) - start), 0);
-		return count("p") + extra <= 8;
-	});
-}
 
 /* ---------------------------------------------------------------- */
 // Explorer (GET)
 /* ---------------------------------------------------------------- */
+/**
+ * @description The position asked about, by the analysis board's rules (client freeboard/line.js playableFen: impossible castling rights &
+ * en passant squares dropped) & as chess.js writes it. Only that is sent to Lichess & looked up in the openings
+ * @param  {[string]} fen [the FEN as sent, not checked yet]
+ * @return {[string | null]} fen [null when it is no legal position]
+ */
+function positionOf(fen) {
+	if (typeof fen != "string" || fen.length > MAX_FEN_LENGTH) { return null; }
+	try {
+		const legal = legalStartFen(fen);
+		return legal.fen ? new Chess(legal.fen).fen() : null;
+	} catch {
+		return null; // chess.js THROWS ON A FEN IT CAN'T LOAD
+	}
+}
+
 /**
  * @description A position's games in one database & its opening name, signed out too
  * @param  {[string]} req.query.fen [the position]
@@ -55,17 +52,10 @@ function possibleMaterial(fen) {
  */
 async function getExplorer(req, res) {
 	const { db = "lichess" } = req.query;
-	let fen;
-	try {
-		if (typeof req.query.fen != "string" || req.query.fen.length > MAX_FEN_LENGTH || !DATABASES.includes(db)) { throw new Error("not a position or a database"); }
-		const legal = legalStartFen(req.query.fen); // THE ANALYSIS BOARD'S RULES (client freeboard/line.js playableFen): IMPOSSIBLE CASTLING RIGHTS & EN PASSANT SQUARES DROPPED
-		if (legal.message) { throw new Error(legal.message); }
-		fen = new Chess(legal.fen).fen(); // AS chess.js WRITES IT: ONLY THAT IS SENT TO LICHESS & LOOKED UP IN THE OPENINGS
-	} catch {
-		return res.status(400).json({ status: 400, message: "Invalid position" });
-	}
+	const fen = positionOf(req.query.fen);
+	if (!fen || !DATABASES.includes(db)) { return res.status(400).json({ status: 400, message: "Invalid position" }); }
 
-	const answer = possibleMaterial(fen) ? await explorer.lookup(db, fen) : { state: "ok", data: NO_GAMES }; // THE ANALYSIS BOARD CAN SET UP 9 QUEENS: NO GAMES, WITHOUT ASKING LICHESS
+	const answer = await explorer.lookup(db, fen);
 	if (answer.state == "ok") {
 		const { white, draws, black, moves } = answer.data;
 		return res.json({ status: 200, db, white, draws, black, moves, opening: findOpening(fen) });

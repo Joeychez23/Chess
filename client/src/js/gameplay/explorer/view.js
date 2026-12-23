@@ -2,7 +2,7 @@
  *  view.js  --  chess frontend
  *	Explorer View
  *	What the opening explorer panel draws from an answer: the move rows & their percents, the game counts, a row's move on the board,
- *	when to ask about a position & the result bar's label. Pure, no page state
+ *	whether it's the game's own, when to ask about a position & the result bar's label. Pure, no page state
  *
  */
 
@@ -71,6 +71,16 @@ function moveFor(fen, san) {
 }
 
 /**
+ * @description Is a row's move the one a replay played? A promotion only with the piece it promoted to
+ * @param  {[object]} played [a replay position's move (replay/positions.js), null at the start, undefined past the end]
+ * @param  {[object]} move [moveFor()'s]
+ * @return {[boolean]}
+ */
+function sameMove(played, move) {
+	return Boolean(played) && played.from === move.from && played.to === move.to && (played.promotion || undefined) === move.promotion;
+}
+
+/**
  * @description Whether to ask about a position in the line: nothing after the first position with no games can have any
  * @param  {[number]} emptyFrom [index of the first position with no games, or null]
  * @param  {[number]} index [of the position]
@@ -90,4 +100,4 @@ function barLabel(row, t) {
 	return t("White {white}%, draws {draws}%, Black {black}%", { white: row.white, draws: row.draws, black: row.black });
 }
 
-module.exports = { explorerRows, gamesText, moveFor, shouldAsk, barLabel };
+module.exports = { explorerRows, gamesText, moveFor, sameMove, shouldAsk, barLabel };

@@ -3,7 +3,7 @@
  *	Opening Explorer on a Page (#93)
  *	Puts the explorer panel (explorer/index.js) on the play page's elements, for the analysis board (/analysis) & the replay
  *	(/replay/:gameId). followLine keeps the panel on the analysis board's line (sameLine & createLineToken say when it is still the one
- *	the panel knows), replayClicks says what a click does on a replay
+ *	the panel knows)
  *
  */
 
@@ -52,21 +52,6 @@ function followLine(panel) {
 }
 
 /**
- * @description The panel's clicks on a replay: the game's own next move steps forward, no other move can be played
- * @param  {[object]} options [{ positionAt(i): replay/positions.js, undefined past the end, sliding(): is a step still sliding?, forward(): one step }]
- * @return {[object]} { onPlay, canPlay } [startExplorer's]
- */
-function replayClicks({ positionAt, sliding, forward }) {
-	return {
-		onPlay: function () { if (!sliding()) { forward(); } }, // THE ROWS ARE STILL THE POSITION'S A STEP IS LEAVING: WHILE ONE SLIDES BACK A CLICK WOULD JUMP TWO AHEAD
-		canPlay: function (move, position) {
-			const next = positionAt(position.index + 1)?.move;
-			return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
-		},
-	};
-}
-
-/**
  * @description Shows the explorer box & starts its panel
  * @param  {[object]} options [{ onPlay(move), canPlay(move, position), playedText }: explorer/index.js]
  * @return {[object]} panel [{ show({ fen, index, line }), stop(), start() }]
@@ -101,4 +86,4 @@ function startExplorer({ onPlay, canPlay, playedText }) {
 	return panel;
 }
 
-module.exports = { sameLine, createLineToken, followLine, replayClicks, startExplorer };
+module.exports = { sameLine, createLineToken, followLine, startExplorer };

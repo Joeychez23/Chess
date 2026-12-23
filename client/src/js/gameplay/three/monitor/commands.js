@@ -183,11 +183,10 @@ export function run(line, { data, handlers, term } = {}) {
 		return [dim(t("No clock in this session."))];
 	case "whoami": return [[d.signedIn ? t("{name} [clearance: standard]", { name: whoOf(d) }) : t("GUEST [clearance: none]"), "ink"]];
 	case "clear": call("clear"); return [];
-	case "explorer":
-		if (hidden(d, "explorer")) { return [dim(t("Not available."))]; }
-		call("screen", "explorer");
+	case "explorer": case "log": case "mail": case "systems": // THE COMMANDS NAMED FOR A WINDOW
+		if (!available(cmd, d)) { return [dim(t("Not available."))]; } // EXPLORER, OFF ITS PAGES
+		call("screen", cmd);
 		return [];
-	case "log": case "mail": case "systems": call("screen", cmd); return [];
 	case "exit": call("exit"); return [];
 	default: return [UNKNOWN];
 	}

@@ -296,3 +296,25 @@ test("a 403 or 404 from Lichess is a failure like a 500, never cached as no game
 		assert.equal(calls.fetch.length, 2);
 	}
 });
+
+test("pieces no game can have are answered with no games, never loaded or asked, even with no token", async () => {
+	const none = { state: "ok", data: { white: 0, draws: 0, black: 0, moves: [] } };
+	const { explorer, calls } = setup();
+	const off = setup({ token: "" });
+	for (const fen of [
+		"4k3/8/8/8/P7/8/PPPPPPPP/4K3 w - - 0 1", // 9 PAWNS
+		"rnbqkbnr/pppppppp/8/8/8/3Q4/PPPPPPPP/RNBQKBNR w KQkq - 0 1", // A SECOND QUEEN WITH ALL 8 PAWNS
+		"4k3/pppppp2/8/8/8/nnnnn3/8/4K3 w - - 0 1", // 3 KNIGHTS TOO MANY FOR 2 MISSING PAWNS
+	]) {
+		assert.deepEqual(await explorer.lookup("lichess", fen), none, fen);
+		assert.deepEqual(await off.explorer.lookup("lichess", fen), none, fen);
+	}
+	assert.equal(calls.load.length, 0);
+	assert.equal(calls.fetch.length, 0);
+});
+
+test("promoted pieces the missing pawns allow are asked", async () => {
+	const { explorer, calls } = setup();
+	for (const fen of ["4k3/8/8/8/8/8/8/QQQQKQQQ w - - 0 1", "4k3/pppppp2/8/8/8/nnnn4/8/4K3 w - - 0 1"]) { await explorer.lookup("lichess", fen); }
+	assert.equal(calls.fetch.length, 2);
+});

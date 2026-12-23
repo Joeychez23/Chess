@@ -83,6 +83,35 @@ function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay, playedText
 		return node;
 	}
 
+	// A row's move: a button when it can be played, marked when playedText says why (a replay's own move)
+	function moveName(san, move, playable) {
+		const name = createElement(playable ? "button" : "span");
+		name.className = "explorerMove";
+		name.textContent = san;
+		if (!playable) { return name; }
+		name.type = "button";
+		name.addEventListener("click", () => { refocus = move.after; onPlay(move); });
+		if (playedText) {
+			name.className += " playedMove";
+			name.title = playedText;
+			name.append(span("srOnly", `, ${playedText}`));
+		}
+		return name;
+	}
+
+	// A row's result bar: white, draws & black as widths, read out as one label
+	function resultBar(row) {
+		const bar = span("explorerBar", "");
+		bar.setAttribute("role", "img");
+		bar.setAttribute("aria-label", barLabel(row, t));
+		bar.append(...["white", "draws", "black"].map((side) => {
+			const part = span(side, "");
+			part.style.width = `${row[side]}%`;
+			return part;
+		}));
+		return bar;
+	}
+
 	function land(button) {
 		if (refocus !== null) { refocus = null; (button || lichess).focus(); }
 	}
@@ -93,31 +122,12 @@ function createExplorerPanel({ get, elements, t, tn, onPlay, canPlay, playedText
 			const move = moveFor(position.fen, row.san);
 			if (!move) { return null; }
 			const playable = canPlay(move, position);
-			const name = playable ? createElement("button") : createElement("span");
-			name.className = "explorerMove";
-			name.textContent = row.san;
-			if (playable) {
-				name.type = "button";
-				name.addEventListener("click", () => { refocus = move.after; onPlay(move); });
-				first = first || name;
-				if (playedText) {
-					name.className += " playedMove";
-					name.title = playedText;
-					name.append(span("srOnly", `, ${playedText}`));
-				}
-			}
-			const bar = span("explorerBar", "");
-			bar.setAttribute("role", "img");
-			bar.setAttribute("aria-label", barLabel(row, t));
-			bar.append(...["white", "draws", "black"].map((side) => {
-				const part = span(side, "");
-				part.style.width = `${row[side]}%`;
-				return part;
-			}));
+			const name = moveName(row.san, move, playable);
+			if (playable) { first = first || name; }
 			const li = createElement("li");
 			const games = span("explorerGames", gamesText(row.games));
 			games.append(span("srOnly", ` ${tn("game", "games", row.games)}`)); // "12.4K" ALONE DOESN'T SAY WHAT IT COUNTS
-			li.append(name, games, bar);
+			li.append(name, games, resultBar(row));
 			return li;
 		}).filter(Boolean);
 		if (!items.length) {

@@ -3,7 +3,8 @@
  *	Opening Explorer
  *  Asks Lichess's opening explorer for a position's games & moves, one request at a time for the whole server, and
  *  keeps the answers in memory and in the data service so a position is asked once. Requests start at least 3 seconds apart, a 429
- *  waits a minute or its Retry-After, a refused token turns the explorer off for ten minutes, a refused position has no games
+ *  waits a minute or its Retry-After, a refused token turns the explorer off for ten minutes, a refused position has no games,
+ *  a position no game can have is answered no games without asking
  *
  */
 
@@ -25,6 +26,7 @@ const FAIL_WAIT_MS = 10000; // ms LICHESS IS NOT ASKED AFTER A TIMEOUT, A 5xx OR
 // reported as its limit (lila issue 22224, October 2026) & was then raised to one it didn't state. Lower the gap only on a published number
 const MIN_GAP_MS = 3000;
 const SAN = /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/; // A MOVE AS LICHESS WRITES IT, NOTHING ELSE IS KEPT
+const START_COUNTS = { q: 1, r: 2, b: 2, n: 2 }; // A SIDE'S PIECES BESIDE ITS KING & PAWNS, ANY MORE ARE PROMOTED PAWNS
 
 /* ---------------------------------------------------------------- */
 // Answers
@@ -65,6 +67,23 @@ function trimAnswer(body) {
 		}),
 	};
 }
+
+/**
+ * @description Could each side's pieces come from the standard start: at most 8 pawns, & no more extra pieces than missing pawns?
+ * The analysis board can set up 9 queens beside 8 pawns, no game has them
+ * @param  {[string]} fen [a legal FEN]
+ * @return {[boolean]}
+ */
+function possibleMaterial(fen) {
+	const placement = fen.split(" ")[0];
+	return [placement.replace(/[A-Z]/g, ""), placement.replace(/[a-z]/g, "").toLowerCase()].every((side) => {
+		const held = (piece) => side.split(piece).length - 1;
+		const extra = Object.entries(START_COUNTS).reduce((sum, [piece, start]) => sum + Math.max(0, held(piece) - start), 0);
+		return held("p") + extra <= 8;
+	});
+}
+
+const noGames = () => ({ white: 0, draws: 0, black: 0, moves: [] }); // THE ANSWER FOR A POSITION LICHESS REFUSES OR NO GAME CAN HAVE, A NEW ONE EACH TIME
 
 /* ---------------------------------------------------------------- */
 // Explorer
@@ -125,7 +144,7 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 				return { state: "off" };
 			}
 			if (res.status === 400 || res.status === 422) { // LICHESS REFUSED THE POSITION ITSELF, NOT AN OUTAGE: NO GAMES, KEPT IN MEMORY ONLY
-				const data = { white: 0, draws: 0, black: 0, moves: [] };
+				const data = noGames();
 				remember(key, data);
 				return { state: "ok", data };
 			}
@@ -160,12 +179,14 @@ function createExplorer({ fetch, token, userAgent, now = Date.now, load, save, m
 	}
 
 	/**
-	 * @description The explorer's answer for a position; never rejects
+	 * @description The explorer's answer for a position; never rejects. A position no game can have is answered no games without asking,
+	 * even when the explorer is off
 	 * @param  {[string]} db [lichess | masters]
 	 * @param  {[string]} fen [the position]
 	 * @return {[object]} [{ state: "ok", data } | { state: "busy" } | { state: "off" }]
 	 */
 	function lookup(db, fen) {
+		if (!possibleMaterial(fen)) { return Promise.resolve({ state: "ok", data: noGames() }); }
 		if (!token) { return Promise.resolve({ state: "off" }); }
 		const key = explorerKey(db, fen);
 		if (memory.has(key)) {

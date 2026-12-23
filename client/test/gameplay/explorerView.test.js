@@ -1,10 +1,10 @@
 // THE OPENING EXPLORER PANEL'S VIEW HELPERS (client/src/js/gameplay/explorer/view.js): THE MOVE ROWS & THEIR PERCENTS, THE GAME COUNTS,
-// A ROW'S MOVE ON THE BOARD, WHEN TO ASK & THE BAR'S LABEL
+// A ROW'S MOVE ON THE BOARD, WHETHER IT'S THE GAME'S OWN, WHEN TO ASK & THE BAR'S LABEL
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeI18n } = require("../../src/js/i18n/index.js");
-const { explorerRows, gamesText, moveFor, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
+const { explorerRows, gamesText, moveFor, sameMove, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -42,6 +42,14 @@ test("moveFor gives a promotion's piece letter", () => {
 test("moveFor gives null for an illegal move or a broken FEN", () => {
 	assert.equal(moveFor(START, "e5"), null);
 	assert.equal(moveFor("not a fen", "e4"), null);
+});
+test("a promotion is the game's own move only with the piece it promoted to", () => {
+	const promoted = { from: "a7", to: "a8", promotion: "n" }, king = { from: "e8", to: "e7" };
+	assert.equal(sameMove(promoted, { from: "a7", to: "a8", promotion: "n" }), true);
+	assert.equal(sameMove(promoted, { from: "a7", to: "a8", promotion: "q" }), false);
+	assert.equal(sameMove(king, { from: "e8", to: "e7", promotion: undefined }), true);
+	assert.equal(sameMove(king, { from: "e8", to: "d7", promotion: undefined }), false);
+	assert.equal(sameMove(undefined, { from: "e7", to: "e6", promotion: undefined }), false);
 });
 test("shouldAsk stops only after the first empty position", () => {
 	assert.equal(shouldAsk(null, 30), true);
