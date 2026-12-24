@@ -25,7 +25,7 @@ import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 import { showHint, removeHint } from "./hint.js";
 import { perfStart, perfStop, perfFrame, perfMoving, perfLost } from "./perf.js"; // ?perf=1's readout for phone tests
 
-import { resize, placeCamera, stepCamera, sideAngle, stepZoom } from "./camera/index.js";
+import { resize, placeCamera, resetCamera, stepCamera, sideAngle, stepZoom } from "./camera/index.js";
 import { scriptedMove, stopGlide } from "./camera/camera.glide.js";
 import {
 	createControls, onPointerDown, onPointerMove, onPointerUp, onMonitorShow, onPointerLeave, onClick, onWheel,
@@ -73,10 +73,7 @@ async function addRoom(mountedView) {
 		mountedView.room = group;
 		mountedView.scene.add(group);
 		regroundPiles(mountedView); // The piles stand on the desk now, not the baize
-		mountedView.surroundings.userData.table.visible = false; // The desk takes the baize's place
-		mountedView.scene.fog = null; // The walls are the edge now, fog would hide them
-		mountedView.scene.background = new Color(ROOM_BACKGROUND);
-		mountedView.container.style.backgroundColor = mountedView.scene.background.getStyle();
+		setBackdrop(mountedView);
 		turnRoom(group, mountedView.cameraTurn ? mountedView.cameraTurn.roomFrom : sideAngle(mountedView.side));
 		// Each part joins the list before it's made: one that throws halfway is still paused & freed, as its calls are no-ops on nothing
 		mountedView.ambient.push({ pause: pauseScreen, dispose: disposeScreen }, { pause: pauseBody, dispose: disposeBody });
@@ -112,13 +109,44 @@ async function addRoom(mountedView) {
 		console.warn("3D library didn't load, staying on the baize table", error);
 		reportError(`3D library couldn't load: ${error.message}`, "3d-board");
 		if (view !== mountedView) { return; }
-		if (mountedView.monitor) { // Made before what threw: no menu on a half built room
-			mountedView.monitor.reset();
-			mountedView.monitor = null;
-			setMonitorView(null);
-		}
+		const hadTable = Boolean(mountedView.table);
+		if (mountedView.room) { removeRoom(mountedView); }
 		mountedView.monitorOptions.onChange({ ready: false, state: null });
+		if (hadTable) { mountedView.cardOptions.onTable({ kind: "table" }); } // flow.js: the prompt's plaques went with it, its 2D buttons show
 	}
+}
+
+// What is behind the board, from whether the room is in (view.room): the library, whose walls are the edge (fog would hide
+// them), or the baize table fading into its fog (none on a phone, the cheaper scene). The safe area padding (under a notch)
+// is the scene's background
+function setBackdrop(mountedView) {
+	const { scene, room, phone } = mountedView;
+	mountedView.surroundings.userData.table.visible = !room; // The desk takes the baize's place
+	scene.fog = room || phone ? null : new Fog(BAIZE_FOG, 50, 150);
+	scene.background = new Color(room ? ROOM_BACKGROUND : BAIZE_FOG);
+	mountedView.container.style.backgroundColor = scene.background.getStyle();
+}
+
+// Frees what the room brought up: the promotion cards & the card table (their slides ended first), then its ambient parts
+function disposeRoomParts(mountedView) {
+	mountedView.animations.finish();
+	if (mountedView.cards) { mountedView.cards.dispose(); }
+	if (mountedView.table) { mountedView.table.dispose(); }
+	mountedView.ambient.forEach((part) => part.dispose()); // The monitor's screen & body, the fire, the clock
+}
+
+// Takes a room that threw partway out again & puts back what addRoom changed: the baize table and its fog, the piles and the
+// camera. The screen lets go of the monitor's view(), which may be what threw. None of it was drawn yet, so there is no GPU
+// copy to free
+function removeRoom(mountedView) {
+	const { room, table } = mountedView;
+	disposeRoomParts(mountedView);
+	Object.assign(mountedView, { room: null, glass: null, monitor: null, cards: null, cardTemplate: null, table: null, ambient: [] });
+	mountedView.scene.remove(room);
+	regroundPiles(mountedView);
+	setBackdrop(mountedView);
+	resize(); // The camera's limits without a card table, and back from a promotion's frame
+	if (table) { resetCamera(mountedView.side); } // The table had opened on its own spot (openCardCamera)
 }
 
 /* ---------------------------------------------------------------- */
@@ -161,7 +189,7 @@ function frame(now) {
 }
 
 function onVisibility() {
-	pauseAmbient(document.hidden); // The monitor's face stops blinking in a hidden tab, its drive lamps, the fire's and the clock's frames
+	pauseAmbient(document.hidden || view.lost); // The monitor's face stops blinking in a hidden tab, its drive lamps, the fire's and the clock's frames
 	if (!document.hidden) {
 		requestRender();
 		return;
@@ -219,9 +247,7 @@ export function mount(container, {
 	canvas.style.width = canvas.style.height = "100%";
 	canvas.setAttribute("role", "img");
 	canvas.setAttribute("aria-label", t(LABEL));
-	const scene = new Scene();
-	scene.background = new Color(BAIZE_FOG);
-	if (!phone) { scene.fog = new Fog(BAIZE_FOG, 50, 150); } // Past the baize table, fade into the background
+	const scene = new Scene(); // Its background and fog are setBackdrop()'s, below
 	const camera = new PerspectiveCamera(FOV, 1, NEAR, 1000); // Placed below (placeCamera), White's side until setSide()
 	const fill = new HemisphereLight(0xFFF4E0, 0x3A2A1A, 1.2); // Fill: warm sky, dark wood bounce, no shadow maps
 	const keyLight = new DirectionalLight(0xFFFFFF, 2.2); // Key: high and to White's left
@@ -286,7 +312,7 @@ export function mount(container, {
 		plane,
 		surroundings,
 		marks,
-		arrow: null, // The review's best-move arrow mesh (three/arrow.js)
+		arrow: null, // The engine's best-move arrow mesh (three/arrow.js)
 		pieces: new Map(),
 		anims: new Set(),
 		side: "w", // The side the camera is on (or turning to)
@@ -348,7 +374,7 @@ export function mount(container, {
 		hover: null // pointer/tileHover.js: the board's hover, made the first time the pointer moves
 	};
 	view.drawn = new Promise((resolve) => { view.markDrawn = resolve; }); // whenDrawn(): the first frame with the squares in (textureReady)
-	container.style.backgroundColor = scene.background.getStyle(); // The safe area padding (under a notch) is the scene's background
+	setBackdrop(view); // The baize table: the room isn't in yet
 	view.observer = new ResizeObserver(resize);
 	view.observer.observe(container);
 	window.addEventListener("orientationchange", resize); // Some mobile browsers report the new size late
@@ -401,15 +427,12 @@ export function unmount() {
 	finishAnims();
 	clearStatuses(); // Before the pieces go: no bursts, its frame timer stops
 	disposeBloom(); // Its composers hold this renderer, scene and camera
-	view.animations.finish();
-	if (view.cards) { view.cards.dispose(); }
-	if (view.table) { view.table.dispose(); }
+	disposeRoomParts(view);
 	[...view.taken.values(), ...view.arriving].forEach(removePiece);
 	view.taken.clear();
 	view.arriving.clear();
 	removeHint();
 	perfStop();
-	view.ambient.forEach((part) => part.dispose()); // The monitor's screen & body, the fire, the clock
 	setMonitorView(null); // After disposeScreen(): nothing left to redraw
 	const { leaving, monitor, monitorOptions } = view;
 	disposeRoom();

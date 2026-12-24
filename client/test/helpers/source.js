@@ -72,6 +72,11 @@ function cutFunction(source, name) {
 /** cutFunction's text from its `function` keyword (`async ` dropped too) up to its closing brace's line, not that line: what a regex anchored at ^function or $ reads */
 const functionSource = (source, name) => nonEmpty(cutFunction(source, name).replace(/^async /, "").slice(0, -"\n}".length), name, source);
 
+/** Runs code as a strict function body with scope's names as its free variables, & returns what it returns. Strict: a write to a name the hand-built scope
+ * lacks throws a ReferenceError, where a sloppy body would make a global of it & the test would go on. The directive shares the code's first line, so line
+ * numbers stay the source's */
+const runStrict = (code, scope = {}) => new Function(...Object.keys(scope), `"use strict"; ${code}`)(...Object.values(scope));
+
 /**
  * @description Top-level functions cut from a source & built together, with scope's names as their free variables
  * @param  {[string]} source [a file's text, from readSrc]
@@ -81,7 +86,7 @@ const functionSource = (source, name) => nonEmpty(cutFunction(source, name).repl
  * @return {[object]} { name: the function } for every name, plus extra
  */
 function runFunctions(source, names, scope, extra = "") {
-	return new Function(...Object.keys(scope), `${names.map((name) => cutFunction(source, name)).join("\n")} return { ${[...names, extra].filter(Boolean).join(", ")} };`)(...Object.values(scope));
+	return runStrict(`${names.map((name) => cutFunction(source, name)).join("\n")} return { ${[...names, extra].filter(Boolean).join(", ")} };`, scope);
 }
 
-module.exports = { SRC, readSrc, srcFiles, HTML_WRITES, functionBody, bracedBody, cutFunction, functionSource, runFunctions };
+module.exports = { SRC, readSrc, srcFiles, HTML_WRITES, functionBody, bracedBody, cutFunction, functionSource, runStrict, runFunctions };

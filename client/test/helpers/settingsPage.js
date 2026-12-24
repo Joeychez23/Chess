@@ -28,7 +28,8 @@ const body = (name) => functionBody(source, name);
 function run(name, scope, args = {}) {
 	const async = new RegExp(`async function ${name}\\(`).test(source);
 	const code = async ? `return (async () => {${body(name)}\n})();` : body(name);
-	return new Function("scope", ...Object.keys(args), `with (scope) { ${code}\n}`)(scope, ...Object.values(args));
+	// with CAN'T BE STRICT, SO THE BODY RUNS IN A STRICT FUNCTION INSIDE IT: A WRITE TO A NAME THE SCOPE LACKS THROWS, WHERE A SLOPPY BODY WOULD MAKE A GLOBAL OF IT
+	return new Function("scope", ...Object.keys(args), `with (scope) { return (() => { "use strict"; ${code}\n})(); }`)(scope, ...Object.values(args));
 }
 
 /**

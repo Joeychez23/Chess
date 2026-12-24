@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions } = require("../helpers/source.js");
+const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions, runStrict } = require("../helpers/source.js");
 const { element } = require("../helpers/element.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
@@ -16,17 +16,16 @@ const body = (name) => functionBody(source, name);
 const document = { createElement: element };
 
 test("the friend line names a friend and says when they are online", () => {
-	const friendStatus = new Function("t", "friends", "username", body("friendStatus")).bind(null, t);
+	const { friendStatus } = runFunctions(source, ["friendStatus"], { t });
 	assert.equal(friendStatus({ friends: [{ username: "Bob", online: true }] }, "bob"), "Your friend · Online");
 	assert.equal(friendStatus({ friends: [{ username: "Bob", online: false }] }, "BOB"), "Your friend");
 	assert.equal(friendStatus({ friends: [{ username: "Cara" }] }, "Bob"), "");
 	assert.equal(friendStatus(undefined, "Bob"), "");
 });
 
-/** gameRow's source, run with its globals & arguments by name */
-const gameRowFn = new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
-const gameRow = (game) => gameRowFn(
-	document, t, resultMark, resultWord, (reason) => (reason == "checkmate" ? " · By Checkmate" : ""), () => "vs Ada", game, {}).children[0];
+/** The page's gameRow on stand-ins for its globals: the row's own element */
+const { gameRow: pageGameRow } = runFunctions(source, ["gameRow"], { document, t, resultMark, resultWord, reasonText: (reason) => (reason == "checkmate" ? " · By Checkmate" : ""), opponentText: () => "vs Ada" });
+const gameRow = (game) => pageGameRow(game, {}).children[0];
 
 test("a row is a mark, the opponent, the colour and how it ended", () => {
 	const row = gameRow({ game_id: "g1", ai: true, player_color: "w", winner: "w", reason: "checkmate", can_replay: true });
@@ -63,10 +62,9 @@ test("a row with can_replay links to its replay, a row without it is plain", () 
 function recentGames(count) {
 	const page = { recentList: element("ul"), formStrip: element("ol"), moreGames: element("button"), noRecent: element("p") };
 	const games = Array.from({ length: count }, (_, i) => ({ game_id: `g${i}`, player_color: "w", winner: i % 2 ? "b" : "w", reason: "checkmate" }));
-	const run = new Function("document", "t", "resultMark", "formLabel", "gameRow", "recentList", "formStrip", "moreGames", "noRecent", "GAMES_SHOWN", "games", "levels",
-		body("listRecentGames"));
-	run(document, t, resultMark, formLabel, () => element("li"), page.recentList, page.formStrip, page.moreGames, page.noRecent, 8, games, {});
-	page.toggle = () => new Function("t", "recentList", "moreGames", body("toggleGames"))(t, page.recentList, page.moreGames);
+	const fns = runFunctions(source, ["listRecentGames", "toggleGames"], { document, t, resultMark, formLabel, gameRow: () => element("li"), ...page, GAMES_SHOWN: 8 });
+	fns.listRecentGames(games, {});
+	page.toggle = fns.toggleGames;
 	return page;
 }
 
@@ -102,7 +100,7 @@ test("no games leaves no form strip and no Show all", () => {
 function record(totals) {
 	const ids = { friendScore: element("span"), friendBar: element("div"), friendCounts: element("p") };
 	const doc = { createElement: element, getElementById: (id) => ids[id] };
-	new Function("document", "t", "recordScore", "recordCounts", "prefix", "totals", body("drawRecord"))(doc, t, recordScore, recordCounts, "friend", totals);
+	runStrict(body("drawRecord"), { document: doc, t, recordScore, recordCounts, prefix: "friend", totals });
 	return ids;
 }
 
@@ -122,8 +120,9 @@ test("a record's bar has a part per kind of result it has", () => {
 function gauntlets(profile) {
 	const page = { gauntletsBox: element(), featuredWrap: element(), recentGauntlets: element() };
 	page.recentGauntlets.hidden = !profile.is_me; // loadProfile, FROM gauntletSections
-	new Function("t", "drawCard", "featuredCard", "featuredWrap", "recentGauntlets", "gauntletsBox", "card", body("showFeatured"))(
-		t, () => {}, element(), page.featuredWrap, page.recentGauntlets, page.gauntletsBox, profile.gauntlet);
+	runStrict(body("showFeatured"), {
+		t, drawCard: () => {}, featuredCard: element(), featuredWrap: page.featuredWrap, recentGauntlets: page.recentGauntlets, gauntletsBox: page.gauntletsBox, card: profile.gauntlet
+	});
 	return page;
 }
 
@@ -142,8 +141,9 @@ function rating(history, whole, provisional = false) {
 	page.profileRating.hidden = true;
 	const { ratingCaption, trendLine } = require("../../src/js/pages/profile/text.js");
 	const { ratingText } = require("../../src/js/pages/utils/ratingText.js");
-	new Function("document", "t", "ratingText", "ratingCaption", "trendLine", "ratingNumber", "profileRating", "ratingCaptionLine", "ratingTrendLine", "rating", "history", "whole", body("showRating"))(
-		document, t, ratingText, ratingCaption, trendLine, page.ratingNumber, page.profileRating, page.ratingCaptionLine, page.ratingTrendLine, { rating: 1431, provisional, rated_games: history.length - 1 }, history, whole);
+	runStrict(body("showRating"), {
+		document, t, ratingText, ratingCaption, trendLine, ratingNumber: page.ratingNumber, profileRating: page.profileRating, ratingCaptionLine: page.ratingCaptionLine, ratingTrendLine: page.ratingTrendLine, rating: { rating: 1431, provisional, rated_games: history.length - 1 }, history, whole
+	});
 	return page;
 }
 
@@ -178,7 +178,7 @@ test("boxes are no longer numbered", () => {
 // the friend button, watch link, card rows & reasons
 /* ---------------------------------------------------------------- */
 
-const friendButton = (friends, username) => new Function("friends", "username", "t", body("friendButton"))(friends, username, t);
+const friendButton = (friends, username) => runStrict(body("friendButton"), { friends, username, t });
 
 const friends = { friends: [{ username: "Bob" }], sent: [{ username: "Cara" }], received: [{ username: "Dan" }] };
 
@@ -199,18 +199,10 @@ function friendButtonPage(friendsList) {
 	const sent = [];
 	const friendAction = async (url, action, username) => { sent.push([url, action, username]); return { status: 200 }; };
 	const getFriends = async () => ({ status: 200, ...friendsList() });
-	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", "friendStatusLine", `
-		const USER_URL = "/api/user"; const USERNAME = "Bob"; const BLOCKED = false;
-		let FRIEND_ACTION = null; let confirmRemove = false;
-		function friendButton(friends, username) {${body("friendButton")}
-}
-		function friendStatus(friends, username) {${body("friendStatus")}
-}
-		async function drawFriendButton() {${body("drawFriendButton")}
-}
-		async function handleFriendButton() {${body("handleFriendButton")}
-}
-		return { drawFriendButton, handleFriendButton };`)(t, (m) => m, friendAction, getFriends, friendBtn, profileNote, friendStatusLine);
+	const page = runFunctions(source, ["friendButton", "friendStatus", "drawFriendButton", "handleFriendButton"], {
+		USER_URL: "/api/user", USERNAME: "Bob", BLOCKED: false, FRIEND_ACTION: null, confirmRemove: false,
+		t, tm: (m) => m, friendAction, getFriends, friendBtn, profileNote, friendStatusLine
+	});
 	return { ...page, friendBtn, profileNote, friendStatusLine, sent };
 }
 
@@ -244,7 +236,7 @@ test("a redraw puts an unconfirmed Remove friend back", async () => {
 });
 
 test("a profile's watch link", () => {
-	const watchLink = new Function("gameId", body("watchLink"));
+	const { watchLink } = runFunctions(source, ["watchLink"], {});
 	assert.equal(watchLink("a b/c?d"), "/watch/a%20b%2Fc%3Fd"); // AN ID THAT NEEDS ENCODING
 	assert.equal(watchLink(null), null);
 });
@@ -272,7 +264,7 @@ test("a card game you played in links to its final board", () => {
 });
 
 test("an aborted game's row says so only in its result word, the reason tail is left off", () => {
-	const reasonText = (r) => new Function("t", "reason", "reasonTail", body("reasonText"))(t, r, reasonTail);
+	const reasonText = (r) => runStrict(body("reasonText"), { t, reason: r, reasonTail });
 	assert.equal(reasonText("abort"), "");
 	assert.equal(reasonText("checkmate"), " · By Checkmate");
 });

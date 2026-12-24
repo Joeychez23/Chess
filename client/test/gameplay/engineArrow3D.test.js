@@ -1,7 +1,7 @@
 /*
- *  reviewArrow3D.test.js  --  chess frontend tests
- *	The review's best move on the 3D board: the 3D frame (renderer/renderer.draw.js drawBoard) sends game.engineArrow to the board's
- *	arrow on a replay only, and only when it changed. The 3D board is a recorder; rendererState.state.shownArrow carries over between
+ *  engineArrow3D.test.js  --  chess frontend tests
+ *	The engine's best move on the 3D board, a replay's review's or the analysis board's: the 3D frame (renderer/renderer.draw.js drawBoard) sends game.engineArrow to the board's
+ *	arrow, never a live game's, and only when it changed. The 3D board is a recorder; rendererState.state.shownArrow carries over between
  *	frames like it does between real ones
  *
  */
@@ -35,14 +35,16 @@ test("no best move (a mate's last position, the start) hides a shown arrow", () 
 	assert.equal(frame({ changes: { ...REPLAY, engineArrow: null } }).setArrow, undefined, "already hidden");
 });
 
-test("a free board and a live game never get an arrow, and hide one only if it was shown", () => {
-	assert.equal(frame({ changes: { freeBoard: true, engineArrow: ["e2", "e4"] } }).setArrow, undefined, "free board, none shown");
-	assert.equal(frame({ changes: { engineArrow: ["e2", "e4"] } }).setArrow, undefined, "live game, none shown");
-	assert.equal(frame({ changes: { readOnly: true, freeBoard: true, engineArrow: ["e2", "e4"] } }).setArrow, undefined, "read-only free board");
+test("the analysis board's best move is sent to the arrow too, through a step and the engine's next answer", () => {
+	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: ["e2", "e4"] } }).setArrow, [["e2", "e4"]]);
+	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: null } }).setArrow, [null], "a new position, no answer yet");
+	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: ["g1", "f3"] } }).setArrow, [["g1", "f3"]]);
+});
+
+test("a live game never gets an arrow, and hides one only if it was shown", () => {
+	assert.equal(frame({ changes: { engineArrow: ["e2", "e4"] } }).setArrow, undefined, "none shown");
 	frame({ changes: { ...REPLAY, engineArrow: ["e2", "e4"] } });
-	assert.deepEqual(frame({ changes: { freeBoard: true, engineArrow: ["e2", "e4"] } }).setArrow, [null], "free board after a shown arrow");
-	frame({ changes: { ...REPLAY, engineArrow: ["e2", "e4"] } });
-	assert.deepEqual(frame({ changes: { engineArrow: ["e2", "e4"] } }).setArrow, [null], "live game after a shown arrow");
+	assert.deepEqual(frame({ changes: { engineArrow: ["e2", "e4"] } }).setArrow, [null], "after a shown arrow");
 });
 
 test("after a remount (shownArrow reset) the same arrow is sent again", () => {

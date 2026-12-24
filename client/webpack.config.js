@@ -120,7 +120,7 @@ module.exports = (env, argv) => {
 		module: {
 			rules: [
 				{ // STOCKFISH (#146): EMITTED UNCHANGED TO /engine/ & LOADED BY URL WITH new Worker(), NEVER BUNDLED AS CODE. BEFORE THE BABEL RULE
-					test: /[\\/]node_modules[\\/]stockfish[\\/](bin[\\/]stockfish-19(-single)?\.(js|wasm)|Copying\.txt)$/, // THE SINGLE-THREADED & THE THREADED FULL BUILDS
+					test: /[\\/]node_modules[\\/]stockfish[\\/](bin[\\/]stockfish-19(-single|-lite-single)?\.(js|wasm)|Copying\.txt)$/, // THE SINGLE-THREADED & THE THREADED FULL BUILDS, & THE 2 MB ONE
 					type: 'asset/resource',
 					generator: { filename: 'engine/[name][ext]' },
 				},

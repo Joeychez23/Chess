@@ -1,6 +1,6 @@
 /*
  *  reviewEval.test.js  --  chess frontend tests
- *	The monitor's evaluation graph from a saved review (gameplay/analysis/index.js useReviewScores, run from the source on stubs):
+ *	The monitor's evaluation graph from a saved review (gameplay/analysis/index.js useScores, run from the source on stubs):
  *	the review's win chances fill it whole & the server isn't asked
  *
  */
@@ -18,37 +18,43 @@ function analysis() {
 	const out = { asked: 0 };
 	const el = () => ({ parentElement: {}, style: {}, setAttribute() { }, classList: { toggle() { } } });
 	const game = { GAME_ID: "g1", GAME_URL: "/api/chess" };
-	const fns = runFunctions(readSrc("js/gameplay/analysis/index.js"), ["syncAnalysis", "boardPly", "showBar", "barUsed", "updateBar", "evalState", "watchEval", "useLocalEval", "useReviewScores"], {
+	const fns = runFunctions(readSrc("js/gameplay/analysis/index.js"), ["syncAnalysis", "boardPly", "showBar", "barUsed", "updateBar", "evalState", "watchEval", "useLocalEval", "useScores"], {
 		game,
 		optHintBtn: el(), optEvalBarBtn: el(), evalBar: el(), evalBarFill: el(),
 		plyOf, startPlyFor, trimScores,
 		analyze: async (board) => { out.asked++; return { status: 200, game_board: board, winChance: 12 }; },
 		showStatus() { }, t: (text) => text, MESSAGE_TIME: 0, console: { log() { } },
 		board: null, barAllowed: false, barOn: false, barHidden: false, barBoard: null, watched: false,
-		scores: [], scoresFor: null, startPly: 0, failed: false, local: false, reviewScores: null,
+		scores: [], scoresFor: null, startPly: 0, failed: false, local: false, givenScores: null,
 	});
 	return { ...fns, game, out };
 }
 
 test("the review's win chances fill the graph whole, rounded, with no board", () => {
-	const { useReviewScores, evalState } = analysis();
-	useReviewScores([50, 61.4, 100]);
+	const { useScores, evalState } = analysis();
+	useScores([50, 61.4, 100]);
 	assert.deepEqual(evalState(), { allowed: true, scores: [50, 61, 100], failed: false });
 });
 
+test("positions the analysis board's engine hasn't seen stay gaps", () => {
+	const { useScores, evalState } = analysis();
+	useScores([50, null, 61.4]);
+	assert.deepEqual(evalState().scores, [50, null, 61]);
+});
+
 test("the review's scores stay whatever board the replay shows", () => {
-	const { useReviewScores, evalState, syncAnalysis } = analysis();
+	const { useScores, evalState, syncAnalysis } = analysis();
 	syncAnalysis({ game_board: START, state: "CLOSED" });
-	useReviewScores([50, 61.4, 100]);
+	useScores([50, 61.4, 100]);
 	syncAnalysis({ game_board: AFTER_E4, state: "CLOSED" });
 	assert.deepEqual(evalState().scores, [50, 61, 100]);
 });
 
 test("with the review's scores the server is never asked & its answer doesn't replace them", async () => {
-	const { useReviewScores, evalState, syncAnalysis, watchEval, out } = analysis();
+	const { useScores, evalState, syncAnalysis, watchEval, out } = analysis();
 	syncAnalysis({ game_board: START, state: "CLOSED" });
 	await new Promise((resolve) => setImmediate(resolve));
-	useReviewScores([50, 61.4, 100]);
+	useScores([50, 61.4, 100]);
 	watchEval(true);
 	syncAnalysis({ game_board: AFTER_E4, state: "CLOSED" });
 	await new Promise((resolve) => setImmediate(resolve));

@@ -2,7 +2,7 @@
  *  view.js  --  chess frontend
  *	Explorer View
  *	What the opening explorer panel draws from an answer: the move rows & their percents, the game counts, a row's move on the board,
- *	when to ask about a position & the result bar's label. Pure, no page state
+ *	whether it's the game's own, when to ask about a position & the result bar's label. Pure, no page state
  *
  */
 
@@ -59,15 +59,25 @@ function gamesText(n) {
  * @description A row's move as squares for the board
  * @param  {[string]} fen [the position]
  * @param  {[string]} san [the move]
- * @return {[object]} move [{ from, to, promotion: lowercase piece letter or undefined }, null when the SAN is not legal there or the FEN is broken]
+ * @return {[object]} move [{ from, to, promotion: lowercase piece letter or undefined, after: the FEN it leads to }, null when the SAN is not legal there or the FEN is broken]
  */
 function moveFor(fen, san) {
 	try {
 		const move = new Chess(fen).move(san);
-		return move ? { from: move.from, to: move.to, promotion: move.promotion } : null;
+		return move ? { from: move.from, to: move.to, promotion: move.promotion, after: move.after } : null;
 	} catch (e) {
 		return null; // CHESS.JS THROWS ON A BROKEN FEN OR AN ILLEGAL MOVE
 	}
+}
+
+/**
+ * @description Is a row's move the one a replay played? A promotion only with the piece it promoted to
+ * @param  {[object]} played [a replay position's move (replay/positions.js), null at the start, undefined past the end]
+ * @param  {[object]} move [moveFor()'s]
+ * @return {[boolean]}
+ */
+function sameMove(played, move) {
+	return Boolean(played) && played.from === move.from && played.to === move.to && (played.promotion || undefined) === move.promotion;
 }
 
 /**
@@ -90,4 +100,4 @@ function barLabel(row, t) {
 	return t("White {white}%, draws {draws}%, Black {black}%", { white: row.white, draws: row.draws, black: row.black });
 }
 
-module.exports = { explorerRows, gamesText, moveFor, shouldAsk, barLabel };
+module.exports = { explorerRows, gamesText, moveFor, sameMove, shouldAsk, barLabel };

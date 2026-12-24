@@ -3,14 +3,14 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver } = require("../../src/js/gameplay/freeboard/line.js");
+const { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver, linePgn } = require("../../src/js/gameplay/freeboard/line.js");
 
 test("a move is added and the board moves on", () => {
 	const line = playMove(newLine(), { from: "e2", to: "e4" });
 	assert.equal(line.index, 1);
 	assert.equal(line.positions[1].move.san, "e4");
 });
-test("a move from the middle drops the moves after it", () => {
+test("a move from the middle leaves the moves after it", () => {
 	let line = lineFromMoves(["e4", "e5", "Nf3"]);
 	line = playMove({ ...line, index: 1 }, { from: "d7", to: "d5" });
 	assert.deepEqual(sans(line), ["e4", "d5"]);
@@ -78,4 +78,31 @@ test("a castling right without its king and rook at home is dropped", () => {
 
 test("a position past the fifty-move count is not over", () => {
 	assert.equal(isOver(readInput("4k3/8/8/8/8/8/4P3/4K3 w - - 120 80").line), false);
+});
+
+test("the line as a PGN loads back whole, whichever position is shown", () => {
+	const line = lineFromMoves(["e4", "e5", "Nf3", "Nc6"], undefined, 1);
+	const pgn = linePgn(line, "https://chess.example");
+	assert.match(pgn, /\[Event "Analysis"\]\n\[Site "https:\/\/chess\.example"\]\n\[Date "\d{4}\.\d\d\.\d\d"\]/);
+	assert.match(pgn, /\[White "\?"\]\n\[Black "\?"\]\n\[Result "\*"\]/);
+	assert.ok(!pgn.includes("SetUp"), "the standard start needs no FEN header");
+	assert.ok(pgn.endsWith("1. e4 e5 2. Nf3 Nc6 *"));
+	assert.deepEqual(readInput(pgn).line.positions, line.positions);
+});
+
+test("a line from a set position, black to move, keeps its start in the PGN", () => {
+	const line = lineFromMoves(["Kd7", "e4"], "4k3/8/8/8/8/8/4P3/4K3 b - - 0 30");
+	const pgn = linePgn(line, "x");
+	assert.match(pgn, /\[SetUp "1"\]\n\[FEN "4k3\/8\/8\/8\/8\/8\/4P3\/4K3 b - - 0 30"\]/);
+	assert.deepEqual(readInput(pgn).line.positions, line.positions);
+	const still = linePgn(newLine("4k3/8/8/8/8/8/4P3/4K3 b - - 0 30"), "x"); // NO MOVES YET
+	assert.equal(startFen(readInput(still).line), "4k3/8/8/8/8/8/4P3/4K3 b - - 0 30");
+});
+
+test("the PGN's result is the line's last position's: a mate, a stalemate, or none yet", () => {
+	const result = (line) => /\[Result "(.*)"\]/.exec(linePgn(line, "x"))[1];
+	assert.equal(result(lineFromMoves(["f3", "e5", "g4", "Qh4#"], undefined, 1)), "0-1");
+	assert.equal(result(lineFromMoves(["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"])), "1-0");
+	assert.equal(result(lineFromMoves(["Qb6"], "k7/8/2K5/8/8/8/8/1Q6 w - - 0 1")), "1/2-1/2");
+	assert.equal(result(newLine()), "*");
 });

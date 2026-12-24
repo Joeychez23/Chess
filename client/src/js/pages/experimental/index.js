@@ -138,7 +138,7 @@ async function handleNewCardsGame(e) {
 		stopLoading();
 		return console.log(response);
 	}
-	goToPage(`/play/${response.game_id}`); // Once the images are in, the play page opens it by its mode
+	goToPage(`/play/${encodeURIComponent(response.game_id)}`); // Once the images are in, the play page opens it by its mode
 }
 
 /**

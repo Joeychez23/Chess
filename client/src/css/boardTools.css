@@ -199,7 +199,7 @@ body.replay { --replay-bar-height: 56px; }
 	white-space: nowrap;
 }
 
-body.replay #moveListRows [data-ply] { cursor: pointer; } /* A CLICK JUMPS THERE */
+body.replay #moveListRows :is([data-ply], [data-side]) { cursor: pointer; } /* A CLICK JUMPS THERE */
 
 #replayAnalyze { /* /replay: THE POSITION ON THE ANALYSIS BOARD. A LINK ROW UNDER THE REVIEW, NOT A KEY: IT LEAVES THE PAGE. #reviewBox'S LINE IS OVER IT */
 	position: relative;
@@ -410,7 +410,7 @@ body.boardLeft #moveList.twoColumns:not(.inMenu) #reviewGraph,
 }
 
 #analysisInput:focus-visible,
-#analysisLoadBtn:focus-visible,
+#analysisLoad button:focus-visible,
 #puzzlePanel button:focus-visible,
 #puzzleTheme:focus-visible,
 #puzzleSource:focus-visible {
@@ -423,7 +423,7 @@ body.boardLeft #moveList.twoColumns:not(.inMenu) #reviewGraph,
 	outline-offset: -2px;
 }
 
-#analysisLoadBtn,
+#analysisLoad button,
 #puzzlePanel button {
 	min-height: 44px; /* MOBILE: MINIMUM TOUCH TARGET */
 	padding: 0 14px;
@@ -482,7 +482,7 @@ body.boardLeft #moveList.twoColumns:not(.inMenu) #reviewGraph,
 }
 
 #analysisLoadMessage {
-	flex: 1 1 0;
+	flex: 1 1 120px; /* BESIDE THE LAST BUTTON, OR UNDER IT WHEN LESS IS LEFT */
 	align-self: center;
 	margin: 0;
 	font-size: 12px;

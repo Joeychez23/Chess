@@ -2,7 +2,7 @@
 // SIGN IN & COME BACK TO HOME AS /?online=<clock>, WHICH SEARCHES THAT CLOCK. THE SOURCE IS READ & searchLinkedClock RUNS ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { readSrc, functionBody: body, runStrict } = require("../helpers/source.js");
 
 const src = (file) => readSrc(`js/${file}`);
 const guest = src("pages/guest/guest.html");
@@ -62,7 +62,7 @@ test("Home searches a linked clock once, then drops it from the address", () => 
 	const run = (href, times = ["60+0", "180+2"]) => {
 		const seen = { searched: [], replaced: null };
 		const window = { location: { href }, history: { replaceState: (s, t, url) => { seen.replaced = url; } } };
-		new Function("window", "timeButtons", "search", body(src("pages/home/online.js"), "searchLinkedClock"))(window, times.map((time) => ({ dataset: { time } })), (v) => seen.searched.push(v));
+		runStrict(body(src("pages/home/online.js"), "searchLinkedClock"), { window, timeButtons: times.map((time) => ({ dataset: { time } })), search: (v) => seen.searched.push(v) });
 		return seen;
 	};
 	assert.deepEqual(run("https://chess.test/?online=180%2B2#games"), { searched: ["180+2"], replaced: "/#games" });

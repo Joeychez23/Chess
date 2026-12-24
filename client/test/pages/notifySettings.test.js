@@ -4,14 +4,14 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const { source, html, body, savingRig, t } = require("../helpers/settingsPage.js");
-const { HTML_WRITES } = require("../helpers/source.js");
+const { HTML_WRITES, runStrict, runFunctions } = require("../helpers/source.js");
 const FIELDS = ["email_turn", "email_invite", "email_deadline", "push_turn", "push_invite", "push_deadline"];
 const el = (extra = {}) => ({ hidden: false, textContent: "", disabled: false, checked: false, dataset: {}, ...extra });
 
 const notifyBoxHtml = /<div class="groupRows" id="notifyBox">([\s\S]*?)\n\t\t\t\t<\/div>\n\t\t\t<\/details>/.exec(html)[1];
 
 function showNotify(boxes, settings) {
-	new Function("notifyBoxes", "settings", body("showNotify"))(boxes, settings);
+	runStrict(body("showNotify"), { notifyBoxes: boxes, settings });
 }
 
 /** a switch ticked or unticked, then the save autosave would send; note: what the note would say */
@@ -28,7 +28,7 @@ async function saveNotify(field, checked, response) {
 
 function device() {
 	const row = { notifyDevice: el({ hidden: true }), notifyDeviceBtn: el({ hidden: true }), notifyDeviceText: el({ hidden: true }) };
-	row.show = (state) => new Function("state", "notifyDevice", "notifyDeviceBtn", "notifyDeviceText", "t", body("showDevice"))(state, row.notifyDevice, row.notifyDeviceBtn, row.notifyDeviceText, t);
+	row.show = (state) => runStrict(body("showDevice"), { state, notifyDevice: row.notifyDevice, notifyDeviceBtn: row.notifyDeviceBtn, notifyDeviceText: row.notifyDeviceText, t });
 	return row;
 }
 
@@ -161,8 +161,7 @@ test("pressing the device button asks inside the click, then redraws the row", a
 		row.show(state);
 		const note = el();
 		const fakes = { turnOnPush: () => { order.push("on"); return Promise.resolve(answer); }, turnOffPush: () => { order.push("off"); return Promise.resolve(answer); } };
-		const run = new Function("turnOnPush", "turnOffPush", "showDevice", "notifyDeviceBtn", "notifyDeviceNote", "t", `return (async () => {${body("handleDevice")}\n})();`);
-		const done = run(fakes.turnOnPush, fakes.turnOffPush, row.show, row.notifyDeviceBtn, note, t);
+		const done = runFunctions(source, ["handleDevice"], { ...fakes, showDevice: row.show, notifyDeviceBtn: row.notifyDeviceBtn, notifyDeviceNote: note, t }).handleDevice();
 		order.push("returned"); // turnOnPush WAS CALLED BEFORE THE HANDLER FIRST AWAITED: THE BROWSER ONLY ASKS PERMISSION FROM A CLICK
 		await done;
 		return { row, note };
@@ -186,7 +185,7 @@ test("pressing the device button asks inside the click, then redraws the row", a
 });
 
 test("the email column says which address gets the mail, and that it must be verified", () => {
-	const notifyEmailText = (email) => new Function("email", "t", body("notifyEmailText"))(email, t);
+	const notifyEmailText = (email) => runStrict(body("notifyEmailText"), { email, t });
 	assert.equal(notifyEmailText("joe@example.com"), "Email goes to joe@example.com; it must be verified.");
 	assert.match(notifyEmailText(undefined), /it must be verified\.$/);
 	assert.match(body("startSettings"), /notifyEmail\.textContent = notifyEmailText\(sessionUser\.email\)/);

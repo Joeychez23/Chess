@@ -2,7 +2,7 @@
 // LANGUAGE BUTTON, SETTINGS TELLS THE ACCOUNT ITS LANGUAGE, & THE TEXT THE SCRIPTS WRITE READS IN SPANISH WITH NAMES AS TYPED
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const pages = require("../../src/js/i18n/es/pages.json");
 
@@ -55,10 +55,10 @@ test("a record reads in Spanish with G, P and T", () => {
 });
 
 test("a name that is also a dictionary word is shown as typed", () => {
-	const liveRow = new Function("game", "t", body(read("live/index.js"), "liveRow"));
-	assert.equal(liveRow({ game_id: "g", white_name: "Player", black_name: "Draw" }, es.t).text, "Player vs Draw");
-	assert.equal(liveRow({ game_id: "g", white_name: null, black_name: "{white}" }, es.t).text, "Jugador vs {white}");
-	const rowText = new Function("player", "tn", body(read("leaderboard/index.js"), "rowText"));
-	assert.equal(rowText({ rank: 2, username: "Saved", rating: 1500, rated_games: 1 }, es.tn), "2 // Saved // 1500 // 1 partida");
-	assert.equal(rowText({ rank: 2, username: "Saved", rating: 1500, rated_games: 12 }, es.tn), "2 // Saved // 1500 // 12 partidas");
+	const { liveRow } = runFunctions(read("live/index.js"), ["liveRow"], { t: es.t });
+	assert.equal(liveRow({ game_id: "g", white_name: "Player", black_name: "Draw" }).text, "Player vs Draw");
+	assert.equal(liveRow({ game_id: "g", white_name: null, black_name: "{white}" }).text, "Jugador vs {white}");
+	const { rowText } = runFunctions(read("leaderboard/index.js"), ["rowText"], { tn: es.tn });
+	assert.equal(rowText({ rank: 2, username: "Saved", rating: 1500, rated_games: 1 }), "2 // Saved // 1500 // 1 partida");
+	assert.equal(rowText({ rank: 2, username: "Saved", rating: 1500, rated_games: 12 }), "2 // Saved // 1500 // 12 partidas");
 });

@@ -1,7 +1,7 @@
 /*
  *  panels.js  --  chess frontend
  *	Monitor Panels
- *	The page panels of /puzzles & /analysis as the 3D room's monitor reads & presses them. The 2D panels stay the one source of truth
+ *	The page panels of /puzzles, /analysis & a replay's explorer as the 3D room's monitor reads & presses them. The 2D panels stay the one source of truth
  *	(they leave the page with #moveList while the monitor is up, gameplay/monitor/index.js): this reads their text, hidden, disabled &
  *	chosen options into the monitor's data, & a monitor press clicks or changes the real control, so the puzzle & analysis rules run
  *	as they are. Every text is drawnText's (data.js), nothing timed is read: the data only changes when a panel does.
@@ -22,7 +22,7 @@ const PUZZLE_BUTTONS = ["puzzleShow", "puzzleRetry", "puzzleNext", "gauntletForf
 	"modeGauntlet", "modeUnlimited", "puzzleStart", "gauntletSave", "gauntletFeature", "gauntletNew"];
 const PUZZLE_FIELDS = ["puzzleRange", "puzzleLength", "puzzleTheme"];
 const BOX_STATES = ["solved", "missed", "forfeited"]; // A GAUNTLET BOX'S CLASS (card.js drawBoxes)
-const CLICKS = new Set([...PUZZLE_BUTTONS, "replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "analysisBotMove", "explorerLichess", "explorerMasters"]);
+const CLICKS = new Set([...PUZZLE_BUTTONS, "replayFirst", "replayBack", "replayForward", "replayLast", "engineToggle", "engineSmaller", "analysisBotMove", "explorerLichess", "explorerMasters"]);
 const CYCLES = new Set([...PUZZLE_FIELDS, "analysisBotSelect", "analysisSideSelect"]); // SELECTS: A MONITOR PRESS PICKS THE NEXT OPTION
 const DEPTH = { engineDeeper: 1, engineShallower: -1 };
 const WATCHED = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-pressed", "aria-selected", "open", "data-sealed"] };
@@ -118,6 +118,7 @@ function engineData() {
 		score: text(el("engineScore")),
 		depth: text(el("engineDepth")),
 		toggle: toggle.hidden ? null : text(toggle),
+		smaller: shown(el("engineSmaller")) ? text(el("engineSmaller")) : null,
 		limit: Number(slider.value),
 		min: Number(slider.min),
 		max: Number(slider.max),
@@ -130,35 +131,51 @@ function engineData() {
 	return engine;
 }
 
+// The step bar: the move shown & which of its keys work
+function stepData() {
+	const enabled = (id) => shown(el(id)) && !el(id).disabled;
+	return { label: text(el("replayMove")), first: enabled("replayFirst"), back: enabled("replayBack"), forward: enabled("replayForward"), last: enabled("replayLast") };
+}
+
+// The explorer. A row's play: its move is a button (on a replay only the game's own next move is one)
+function explorerData() {
+	return {
+		open: Boolean(el("explorerBox").open),
+		db: el("explorerMasters").getAttribute("aria-pressed") === "true" ? "masters" : "lichess",
+		opening: shown(el("explorerOpening")) ? text(el("explorerOpening")) : "",
+		status: text(el("explorerStatus")),
+		rows: Array.from(el("explorerRows").children, function (row) {
+			const move = row.querySelector(".explorerMove");
+			return {
+				san: textBefore(move, ".srOnly"),
+				games: textBefore(row.querySelector(".explorerGames"), ".srOnly"),
+				white: percent(row, "white"), draws: percent(row, "draws"), black: percent(row, "black"),
+				play: move?.tagName === "BUTTON",
+			};
+		}),
+	};
+}
+
 // The analysis panel, the step bar & the explorer, null until the analysis page shows the panel
 function analysisData() {
 	if (el("analysisPanel").hidden) { return null; }
-	const enabled = (id) => shown(el(id)) && !el(id).disabled;
-	return {
-		step: { label: text(el("replayMove")), first: enabled("replayFirst"), back: enabled("replayBack"), forward: enabled("replayForward"), last: enabled("replayLast") },
-		engine: engineData(),
-		bot: botOf(),
-		explorer: {
-			open: Boolean(el("explorerBox").open),
-			db: el("explorerMasters").getAttribute("aria-pressed") === "true" ? "masters" : "lichess",
-			opening: shown(el("explorerOpening")) ? text(el("explorerOpening")) : "",
-			status: text(el("explorerStatus")),
-			rows: Array.from(el("explorerRows").children, (row) => ({
-				san: text(row.querySelector(".explorerMove")),
-				games: textBefore(row.querySelector(".explorerGames"), ".srOnly"),
-				white: percent(row, "white"), draws: percent(row, "draws"), black: percent(row, "black"),
-			})),
-		},
-	};
+	return { step: stepData(), engine: engineData(), bot: botOf(), explorer: explorerData() };
+}
+
+// A replay's step bar & explorer, null on a game page that shows no explorer (a game being played or watched, a Chess Cards replay)
+function replayData() {
+	if (el("explorerBox").hidden) { return null; }
+	return { step: stepData(), explorer: explorerData() };
 }
 
 /**
  * @description The page panels as the monitor's data (merged into monitorData). A missing page is a game's
- * @return {[object]} { page: "game" | "puzzle" | "analysis", puzzle: null | {...}, analysis: null | {...} } (the shape: docs spec, boards in the 3D room)
+ * @return {[object]} { page: "game" | "puzzle" | "analysis", puzzle: null | {...}, analysis: null | {...}, replay: null | { step, explorer } }
+ * (the shapes: docs specs, boards in the 3D room & explorer on 3D replays). A replay stays a "game" page
  */
 function panelData() {
 	const page = game.puzzle ? "puzzle" : game.freeBoard ? "analysis" : "game"; // /puzzles IS A FREE BOARD TOO
-	return { page, puzzle: page === "puzzle" ? puzzleData() : null, analysis: page === "analysis" ? analysisData() : null };
+	return { page, puzzle: page === "puzzle" ? puzzleData() : null, analysis: page === "analysis" ? analysisData() : null, replay: page === "game" ? replayData() : null };
 }
 
 /* ---------------------------------------------------------------- */
@@ -202,7 +219,7 @@ function controlOf(id, value) {
 /**
  * @description A monitor press on a page panel: clicks or changes the real control, so its own listener runs; a select steps to its
  * next option. Unknown ids & hidden or disabled controls do nothing (the monitor's copy can be a frame old)
- * @param  {[string]} id [a puzzle button's id, puzzleRange/Length/Theme, replayFirst/Back/Forward/Last, engineToggle, engineDeeper,
+ * @param  {[string]} id [a puzzle button's id, puzzleRange/Length/Theme, replayFirst/Back/Forward/Last, engineToggle, engineSmaller, engineDeeper,
  * engineShallower, engineLine, analysisBotSelect, analysisSideSelect, analysisBotMove, explorerOpen, explorerLichess, explorerMasters, explorerRow]
  * @param  {[number]} value [the line's or row's index for engineLine & explorerRow; unused for the rest]
  */

@@ -2,8 +2,8 @@
  *  line.js  --  chess frontend
  *	Analysis Line
  *	The moves on the analysis board (/analysis): every position from a start, the one shown (index) & what a played move, a FEN or a
- *	PGN does to them. Positions come from the replay's buildPositions, so they face like a played game. No page state, lines are
- *	never changed in place
+ *	PGN does to them, & the main line as a PGN. The line is one way through a tree that keeps the side lines (freeboard/tree.js). Positions
+ *	come from the replay's buildPositions, so they face like a played game. No page state, lines are never changed in place
  *
  */
 
@@ -11,8 +11,11 @@
 // Global
 /* ---------------------------------------------------------------- */
 const { Chess, DEFAULT_POSITION } = require("chess.js"); // SAME VERSION AS THE SERVER
-const { faceMove, legalStartFen } = require("../../../../../server/utils/validate.js"); // THE SERVER'S FACING & START POSITION RULES
+const { legalStartFen } = require("../../../../../server/utils/validate.js"); // THE SERVER'S START POSITION RULES
+const { writePgn, pgnDate } = require("../../../../../server/utils/pgn.js"); // THE GAME DOWNLOAD'S PGN WRITER
 const { buildPositions } = require("../replay/positions.js");
+const { chain, mainLine, lineAt, after, grow } = require("./tree.js");
+const { withoutComments, addSideLines } = require("./sideLines.js"); // A PASTED PGN'S SIDE LINES
 
 const MAX_INPUT = 20000; // CHARACTERS OF A PASTED FEN OR PGN
 
@@ -38,7 +41,7 @@ function playableFen(fen) {
  * @return {[object]} line [{ positions, index: 0 }], throws Error("Invalid position") when startFen can't be played from
  */
 function newLine(startFen) {
-	return { positions: buildPositions([], playableFen(startFen)), index: 0 };
+	return { positions: chain(buildPositions([], playableFen(startFen))), index: 0 };
 }
 
 /**
@@ -49,7 +52,7 @@ function newLine(startFen) {
  * @return {[object]} line [{ positions, index }], throws when a move can't be played
  */
 function lineFromMoves(sans, startFen, ply) {
-	const positions = buildPositions(sans, playableFen(startFen));
+	const positions = chain(buildPositions(sans, playableFen(startFen)));
 	const last = positions.length - 1;
 	const whole = Math.trunc(ply); // NaN WHEN LEFT OUT OR NOT A NUMBER
 	const index = Number.isNaN(whole) ? last : Math.max(0, Math.min(last, whole));
@@ -57,28 +60,21 @@ function lineFromMoves(sans, startFen, ply) {
 }
 
 /**
- * @description Plays a move at the position shown. The move already next only steps forward, any other drops the moves after it
+ * @description Plays a move at the position shown. A move already played there only steps into it, a new one is the main line's next or starts a side line
  * @param  {[object]} line [{ positions, index }]
  * @param  {[object]} move [{ from, to, promotion? }]
  * @return {[object]} line [a new line, null when the move isn't legal there]
  */
 function playMove(line, { from, to, promotion }) {
 	const here = line.positions[line.index];
-	const chess = new Chess(here.fen);
-	let played;
-	try { played = chess.move({ from, to, promotion }); } catch { return null; } // chess.js THROWS ON AN ILLEGAL MOVE
-	const next = line.positions[line.index + 1];
-	if (next && next.move.san === played.san) { return { positions: line.positions, index: line.index + 1 }; }
-
-	const facing = structuredClone(here.facing);
-	faceMove(facing, played); // CHANGES facing IN PLACE
-	const added = buildPositions([played.san], here.fen)[1]; // SAME MOVE FIELDS AS EVERY OTHER POSITION
-	const positions = line.positions.slice(0, line.index + 1).concat({ ...added, facing });
-	return { positions, index: positions.length - 1 };
+	let next;
+	try { next = after(here, { from, to, promotion }); } catch { return null; } // NOT LEGAL THERE
+	const path = line.positions.slice(0, line.index + 1);
+	return here.children.includes(next) ? lineAt([...path, next]) : grow(path, next);
 }
 
 /**
- * @description Reads pasted text: one line of 4-6 fields with a "/" in the first is a FEN, anything else a PGN
+ * @description Reads pasted text: one line of 4-6 fields with a "/" in the first is a FEN, anything else a PGN, its side lines too
  * @param  {[string]} text
  * @return {[object]} { line } [at its last position], or { error: "empty" | "tooLong" | "invalid" }
  */
@@ -90,10 +86,13 @@ function readInput(text) {
 	try {
 		if (!/\n/.test(trimmed) && fields.length >= 4 && fields.length <= 6 && fields[0].includes("/")) { return { line: newLine(trimmed) }; }
 		const chess = new Chess();
-		chess.loadPgn(trimmed); // THROWS ON A BAD PGN OR AN ILLEGAL MOVE
+		const pgn = withoutComments(trimmed);
+		chess.loadPgn(pgn); // THROWS ON A BAD PGN OR AN ILLEGAL MOVE
 		const headers = chess.getHeaders();
 		const start = headers.SetUp === "1" && headers.FEN ? headers.FEN : undefined;
-		return { line: lineFromMoves(chess.history(), start) };
+		const line = lineFromMoves(chess.history(), start);
+		addSideLines(line.positions[0], pgn);
+		return { line };
 	} catch {
 		return { error: "invalid" };
 	}
@@ -103,7 +102,7 @@ function readInput(text) {
 // Reads
 /* ---------------------------------------------------------------- */
 /**
- * @description The line's SAN moves, all of them (not only up to the position shown)
+ * @description The line's SAN moves, all of them (not only up to the position shown), a side line's when it's in one
  * @param  {[object]} line
  * @return {[array]} sans
  */
@@ -121,13 +120,35 @@ function startFen(line) {
 }
 
 /**
- * @description Is the position shown over: checkmate, stalemate or not enough pieces to mate? The fifty-move rule & a repetition are only claims, the board goes on
+ * @description How a position ended, as a PGN Result: who mated, a draw by stalemate or not enough pieces to mate, or "*" while the game could go on.
+ * The fifty-move rule & a repetition are only claims, the board goes on
+ * @param  {[string]} fen
+ * @return {[string]} result ["1-0", "0-1", "1/2-1/2" or "*"]
+ */
+function resultAt(fen) {
+	const chess = new Chess(fen);
+	if (chess.isCheckmate()) { return chess.turn() == "b" ? "1-0" : "0-1"; } // THE SIDE TO MOVE IS MATED
+	return chess.isStalemate() || chess.isInsufficientMaterial() ? "1/2-1/2" : "*";
+}
+
+/**
+ * @description Is the position shown over (resultAt)?
  * @param  {[object]} line
  * @return {[boolean]}
  */
 function isOver(line) {
-	const chess = new Chess(line.positions[line.index].fen);
-	return chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial();
+	return resultAt(line.positions[line.index].fen) !== "*";
 }
 
-module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, isOver };
+/**
+ * @description The whole main line as a PGN, whichever position is shown, without the side lines. Nobody played it, so White & Black stay "?"
+ * @param  {[object]} line
+ * @param  {[string]} site [the live url]
+ * @return {[string]} pgn
+ */
+function linePgn(line, site) {
+	const positions = mainLine(line.positions[0]);
+	return writePgn(sans({ positions }), startFen(line), { Event: "Analysis", Site: site, Date: pgnDate(Date.now()), Result: resultAt(positions.at(-1).fen) });
+}
+
+module.exports = { newLine, lineFromMoves, playMove, readInput, sans, startFen, resultAt, isOver, linePgn };

@@ -1,7 +1,8 @@
 /*
  *  pgn.js  --  chess server
  *	PGN Export
- *  Writes a saved game as a PGN file, so it can be opened in other chess apps: the saved moves are replayed & chess.js writes them
+ *  Writes a saved game as a PGN file, so it can be opened in other chess apps: the saved moves are replayed & chess.js writes them.
+ *  The analysis board writes its line with the same writePgn in the browser (client/src/js/gameplay/freeboard/line.js, webpack bundles it)
  *
  */
 
@@ -42,9 +43,10 @@ function pgnDate(createdAt) {
 /**
  * @description The Result header
  * @param  {[object]} gameData [game item]
- * @return {[string]} result ["1-0", "0-1", "1/2-1/2", or "*" while the game isn't finished]
+ * @return {[string]} result ["1-0", "0-1", "1/2-1/2", or "*" while the game isn't finished, & for an aborted one]
  */
 function pgnResult(gameData) {
+	if (gameData.reason == "abort") { return "*"; } // SAVED AS A DRAW, BUT NOBODY PLAYED IT
 	return (gameData.state == "CLOSED" && RESULTS[gameData.winner]) || "*";
 }
 
@@ -75,17 +77,28 @@ function fileNamePart(name, fallback) {
 }
 
 /**
- * @description The game as a PGN file. Replays from the game's set position when it has one, chess.js then adds the SetUp & FEN headers
+ * @description Moves as PGN text. From a set position chess.js adds the SetUp & FEN headers
+ * @param  {[array]} moves [SAN moves]
+ * @param  {[string]} fen [the start position, left out = the standard position]
+ * @param  {[object]} headers [{ name: value }]
+ * @return {[string]} pgn
+ * @throws when a move can't be replayed
+ */
+function writePgn(moves, fen, headers) {
+	const chess = fen ? new Chess(fen) : new Chess();
+	for (const move of moves) { chess.move(move); }
+	for (const [name, value] of Object.entries(headers)) { chess.setHeader(name, value); }
+	return chess.pgn();
+}
+
+/**
+ * @description The game as a PGN file, from its set position when it has one
  * @param  {[object]} gameData [game item, moves is the parsed array of SAN moves]
  * @param  {[object]} options [{ site: the live url, aiLevel, player: the name of an AI game's player }]
  * @return {[object]} file [{ pgn, filename: "<white>-vs-<black>.pgn" }]
  * @throws when a saved move can't be replayed
  */
 function buildPgn(gameData, { site, aiLevel, player }) {
-	const fen = startParams(gameData).fen;
-	const chess = fen ? new Chess(fen) : new Chess();
-	for (const move of gameData.moves) { chess.move(move); }
-
 	const white = headerValue(sideName(gameData, "w", { aiLevel, player }));
 	const black = headerValue(sideName(gameData, "b", { aiLevel, player }));
 	const headers = {
@@ -95,11 +108,9 @@ function buildPgn(gameData, { site, aiLevel, player }) {
 		White: white,
 		Black: black,
 		Result: pgnResult(gameData),
-		Termination: gameData.reason || "unterminated",
+		Termination: gameData.reason == "abort" ? "abandoned" : gameData.reason || "unterminated", // THE PGN STANDARD'S WORD
 	};
-	for (const [name, value] of Object.entries(headers)) { chess.setHeader(name, value); }
-
-	return { pgn: chess.pgn(), filename: `${fileNamePart(white, "white")}-vs-${fileNamePart(black, "black")}.pgn` };
+	return { pgn: writePgn(gameData.moves, startParams(gameData).fen, headers), filename: `${fileNamePart(white, "white")}-vs-${fileNamePart(black, "black")}.pgn` };
 }
 
-module.exports = { buildPgn };
+module.exports = { buildPgn, writePgn, pgnDate };

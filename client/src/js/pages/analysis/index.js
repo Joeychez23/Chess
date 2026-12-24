@@ -16,6 +16,7 @@ import "../../../css/style.css"; // PLAY PAGE STYLES (CANVAS LAYOUT)
 import "../../../css/panel.css"; // THE SIDE PANEL'S LOOK: MOVES, ANALYSIS & PUZZLE (#moveList), AFTER style.css SO IT WINS
 import "../../../css/peekSheet.css"; // A PHONE'S PANEL AS A SHEET THAT PEEKS ABOVE THE TAB BAR, AFTER panel.css SO IT WINS
 import "../../../css/boardLeft.css"; // 2D, LANDSCAPE: THE BOARD ON THE LEFT & THE PANEL THAT HOLDS WHAT SAT AROUND IT (body.boardLeft); ITS RULES WIN BY SPECIFICITY, NOT ORDER
+import "../../../css/tableProps.css"; // 2D, ultrawide: the candle, the deck & the coffee on the spare table
 import "../../../css/nav.css"; // MENU (3 LINES, TOP RIGHT), COLORS & FONTS
 require("../utils/reportErrors.js").startErrorReports(); // BEFORE THE OTHER MODULES RUN, SO THEIR ERRORS ARE REPORTED TOO (#194)
 require("../../gameplay/themes/index.js").applySiteTheme(); // THIS DEVICE'S THEME PICKS THE SITE'S COLORS (nav.css), BEFORE ANYTHING DRAWS
@@ -30,12 +31,14 @@ require("stockfish/bin/stockfish-19-single.js");
 require("stockfish/bin/stockfish-19-single.wasm");
 require("stockfish/bin/stockfish-19.js"); // THE THREADED BUILD, FOR A CROSS-ORIGIN ISOLATED PAGE (ENGINE_URL_THREADS)
 require("stockfish/bin/stockfish-19.wasm");
+require("stockfish/bin/stockfish-19-lite-single.js"); // THE 2 MB ONE, OFFERED WHEN THE FULL ONE TAKES TOO LONG (ENGINE_URL_LITE)
+require("stockfish/bin/stockfish-19-lite-single.wasm");
 require("stockfish/Copying.txt");
 
 const { renderCanvas } = require("../../gameplay/index.js");
 const { prepareFreeBoard, startFreeBoard, currentLine, onLineChange, playLineMove } = require("../../gameplay/freeboard/index.js"); // THE BOARD WHERE BOTH SIDES MOVE
 const { startEnginePanel } = require("../../gameplay/freeboard/enginePanel.js"); // STOCKFISH'S LINES, THE BAR & THE ARROW
-const { createLineToken, startExplorer } = require("../../gameplay/explorer/page.js"); // THE OPENING EXPLORER (#93)
+const { followLine, startExplorer } = require("../../gameplay/explorer/page.js"); // THE OPENING EXPLORER (#93)
 const { openableGame, LOAD_MESSAGES } = require("../../gameplay/freeboard/board.js");
 const { newLine, lineFromMoves, readInput } = require("../../gameplay/freeboard/line.js");
 const { preloadImages } = require("../../gameplay/images/index.js");
@@ -107,11 +110,7 @@ window.addEventListener("load", async function () {
 	if (loaded) {
 		startFreeBoard({ line });
 		startEnginePanel(); // AFTER THE BOARD HAS ITS FIRST POSITION
-		const explorer = startExplorer({ onPlay: playLineMove, canPlay: function () { return true; } }); // A CLICKED MOVE IS PLAYED ON THE BOARD
-		const lineToken = createLineToken(); // A NEW TOKEN ON A NEW LINE: THE PANEL FORGETS WHERE THE OLD ONE RAN OUT OF GAMES
-		const showExplorer = function (next) {
-			explorer.show({ fen: next.positions[next.index].fen, index: next.index, line: lineToken(next.positions) });
-		};
+		const showExplorer = followLine(startExplorer({ onPlay: playLineMove, canPlay: function () { return true; } })); // A CLICKED MOVE IS PLAYED ON THE BOARD
 		onLineChange(showExplorer);
 		showExplorer(currentLine());
 	}

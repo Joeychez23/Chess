@@ -150,7 +150,7 @@ describe("engine peek", () => {
 		const seen = [];
 		let onUpdate = null;
 		const els = {
-			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(), meter: element({ i: element() }), linesBox: element(),
+			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle: element(), smaller: element(), meter: element({ i: element() }), linesBox: element(),
 			lines: [0, 1, 2].map(() => element({ ".lineScore": element(), ".lineMoves": element() })),
 		};
 		createEnginePanel({
@@ -174,11 +174,11 @@ describe("engine peek", () => {
 		let lineChange = null;
 		const toggle = { ...element(), addEventListener(type, fn) { listeners[type] = fn; } };
 		const els = {
-			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle, meter: element({ i: element() }), linesBox: element(),
+			score: element(), depth: element(), limit: { ...element(), value: "20" }, toggle, smaller: element(), meter: element({ i: element() }), linesBox: element(),
 			lines: [0, 1, 2].map(() => element({ ".lineScore": element(), ".lineMoves": element() })),
 		};
 		createEnginePanel({
-			makeEngine(options) { onUpdate = options.onUpdate; return { analyze() { }, stop() { } }; },
+			makeEngine(options) { onUpdate = options.onUpdate; return { analyze(fen) { onUpdate({ status: "loading", fen }); }, stop() { } }; },
 			currentLine: () => newLine(), onLineChange(fn) { lineChange = fn; }, playLineMove() { }, showLocalEval() { }, hideBar() { },
 			game: {}, els, doc: { addEventListener() { } }, t,
 			onPeek: (text) => seen.push({ ...text, score: els.score.textContent }),
@@ -191,7 +191,7 @@ describe("engine peek", () => {
 		panel.update({ status: "loading", fen: START });
 		const before = panel.seen.length;
 		panel.lineChange();
-		assert.equal(panel.seen.length, before + 1, "the line change peeks");
+		assert.ok(panel.seen.length > before, "the line change peeks");
 		assert.deepEqual(panel.seen.at(-1), { title: "Loading engine…", detail: "", score: "Loading engine…" });
 	});
 

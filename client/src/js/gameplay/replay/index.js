@@ -16,7 +16,7 @@ const { showStatus } = require("../status/index.js"); // THE MESSAGE AREA ON THE
 const { t } = require("../../i18n/index.js"); // THE PLAYER'S LANGUAGE (i18n/es/game.json)
 const { setCurrentPly, onMoveSelect, setMoveLabels } = require("../movelist/index.js"); // THE MOVE LIST'S HIGHLIGHT, ITS CLICKS & THE REVIEW'S LABELS
 const { getReview } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
-const { showLocalEval, useReviewScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
+const { showLocalEval, useScores } = require("../analysis/index.js"); // THE BAR BESIDE THE BOARD & THE 3D MONITOR'S GRAPH, FILLED FROM THE REVIEW
 const { createReview } = require("../review/index.js"); // THE GAME REVIEW: LABELS, GRAPH & ACCURACY (#91)
 const { reviewable } = require("../review/reviewable.js"); // WHICH GAMES IT TAKES
 const { monitorState3D, currentView, VIEWS, skipNextAnimation3D } = require("../renderer/index.js"); // THE 3D ROOM'S MONITOR OWNS THE KEYS WHILE IT'S ZOOMED IN, WHICH BOARD IS ON
@@ -25,6 +25,7 @@ const { buildPositions, checkReplay, moveLabel, stepPlan } = require("./position
 const { replayKeyAction } = require("./keys.js"); // WHAT A KEY DOES HERE
 const { analysisLink } = require("../freeboard/board.js"); // THE ANALYZE LINK'S PATH
 const { startExplorer } = require("../explorer/page.js"); // THE OPENING EXPLORER (#93)
+const { sameMove } = require("../explorer/view.js"); // IS A ROW'S MOVE THE GAME'S OWN
 const { peekSheet } = require("../movelist/peekSheet.js"); // A REPLAY'S PEEK SHEET LINE: THE RESULT & THE MOVE, THEN THE REVIEW
 const { reviewPeek } = require("../review/view.js"); // THAT LINE BEFORE A REVIEW
 const { peekEvent, idleResult } = require("./peek.js"); // WHAT A STEP, THE REVIEW OR A STOP SETS & SAYS THERE
@@ -68,11 +69,9 @@ export function startReplay(response) {
 	analyzeLink.hidden = false; // show() KEEPS ITS href ON THE POSITION SHOWN
 	if (response.mode !== "cards") { // THE GAME'S OWN NEXT MOVE STEPS FORWARD, NO OTHER MOVE CAN BE PLAYED ON A REPLAY
 		explorer = startExplorer({
-			onPlay: function () { if (pending === null) { go(index + 1); } }, // A SECOND CLICK WHILE THE MOVE SLIDES WOULD SKIP THE NEXT ONE
-			canPlay: function (move, position) {
-				const next = positions[position.index + 1]?.move;
-				return Boolean(next) && next.from === move.from && next.to === move.to && (next.promotion || undefined) === move.promotion;
-			},
+			onPlay: function () { if (pending === null) { go(index + 1); } }, // THE ROWS ARE STILL THE POSITION'S A STEP IS LEAVING: WHILE ONE SLIDES BACK A CLICK WOULD JUMP TWO AHEAD
+			canPlay: function (move, position) { return sameMove(positions[position.index + 1]?.move, move); },
+			playedText: t("played in the game"),
 		});
 	}
 	replayPeek = { reviewable: reviewable({ mode: response.mode, reason: response.reason, plies: positions.length - 1 }), result, review: false, saidShown: false }; // BEFORE startSteps: ITS FIRST show() SETS THE IDLE LINE
@@ -121,7 +120,7 @@ function startReview() {
 	const button = document.getElementById("replayReview");
 	const review = createReview({
 		post: function () { return getReview(game.GAME_URL, game.GAME_ID); },
-		onShow: function (shown) { useReviewScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE, & THE BAR ITS NUMBERS: THE SERVER ISN'T ASKED AGAIN
+		onShow: function (shown) { useScores(shown.positions.map((p) => p.winChance)); }, // THE 3D MONITOR'S GRAPH SHOWS THE WHOLE REVIEW, ONLY ONCE IT'S ON THE PAGE, & THE BAR ITS NUMBERS: THE SERVER ISN'T ASKED AGAIN
 		setMoveLabels,
 		showEval: function (chance) { showLocalEval(Math.round(chance)); },
 		setArrow: function (arrow) { game.engineArrow = arrow; game.refresh = true; }, // THE ENGINE'S MOVE FROM THE POSITION SHOWN (draw/index.js drawAnnotations)

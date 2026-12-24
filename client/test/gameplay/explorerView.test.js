@@ -1,10 +1,10 @@
 // THE OPENING EXPLORER PANEL'S VIEW HELPERS (client/src/js/gameplay/explorer/view.js): THE MOVE ROWS & THEIR PERCENTS, THE GAME COUNTS,
-// A ROW'S MOVE ON THE BOARD, WHEN TO ASK & THE BAR'S LABEL
+// A ROW'S MOVE ON THE BOARD, WHETHER IT'S THE GAME'S OWN, WHEN TO ASK & THE BAR'S LABEL
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeI18n } = require("../../src/js/i18n/index.js");
-const { explorerRows, gamesText, moveFor, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
+const { explorerRows, gamesText, moveFor, sameMove, shouldAsk, barLabel } = require("../../src/js/gameplay/explorer/view.js");
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -31,17 +31,25 @@ test("gamesText shortens with K, M and B and never rounds past its unit", () => 
 	assert.equal(gamesText(999950), "1M");
 	assert.equal(gamesText(6123000000), "6.12B");
 });
-test("moveFor gives the squares of a legal move", () => {
-	assert.deepEqual(moveFor(START, "e4"), { from: "e2", to: "e4", promotion: undefined });
-	assert.deepEqual(moveFor("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O"), { from: "e1", to: "g1", promotion: undefined });
-	assert.deepEqual(moveFor("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q+"), { from: "a7", to: "a8", promotion: "q" });
+test("moveFor gives the squares of a legal move and the position after it", () => {
+	assert.deepEqual(moveFor(START, "e4"), { from: "e2", to: "e4", promotion: undefined, after: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" });
+	assert.deepEqual(moveFor("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O"), { from: "e1", to: "g1", promotion: undefined, after: "r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1" });
+	assert.deepEqual(moveFor("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q+"), { from: "a7", to: "a8", promotion: "q", after: "Q3k3/8/8/8/8/8/8/4K3 b - - 0 1" });
 });
 test("moveFor gives a promotion's piece letter", () => {
-	assert.deepEqual(moveFor("k7/4P3/8/8/8/8/8/4K3 w - - 0 1", "e8=Q"), { from: "e7", to: "e8", promotion: "q" });
+	assert.deepEqual(moveFor("k7/4P3/8/8/8/8/8/4K3 w - - 0 1", "e8=Q"), { from: "e7", to: "e8", promotion: "q", after: "k3Q3/8/8/8/8/8/8/4K3 b - - 0 1" });
 });
 test("moveFor gives null for an illegal move or a broken FEN", () => {
 	assert.equal(moveFor(START, "e5"), null);
 	assert.equal(moveFor("not a fen", "e4"), null);
+});
+test("a promotion is the game's own move only with the piece it promoted to", () => {
+	const promoted = { from: "a7", to: "a8", promotion: "n" }, king = { from: "e8", to: "e7" };
+	assert.equal(sameMove(promoted, { from: "a7", to: "a8", promotion: "n" }), true);
+	assert.equal(sameMove(promoted, { from: "a7", to: "a8", promotion: "q" }), false);
+	assert.equal(sameMove(king, { from: "e8", to: "e7", promotion: undefined }), true);
+	assert.equal(sameMove(king, { from: "e8", to: "d7", promotion: undefined }), false);
+	assert.equal(sameMove(undefined, { from: "e7", to: "e6", promotion: undefined }), false);
 });
 test("shouldAsk stops only after the first empty position", () => {
 	assert.equal(shouldAsk(null, 30), true);

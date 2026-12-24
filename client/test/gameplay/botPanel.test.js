@@ -8,10 +8,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
-
-/** One function's text from a gameplay file */
-const cut = (file, name) => cutFunction(readSrc(`js/gameplay/${file}`), name);
+const { readSrc, runFunctions } = require("../helpers/source.js");
 
 const text = () => ({ textContent: "", innerText: "", hidden: false, src: "", removeAttribute() { } });
 
@@ -25,9 +22,7 @@ function loadSay() {
 		shownPlayers: [], showPlayers: (who) => scope.shownPlayers.push(who),
 		require: () => ({ setGameTitle() { } }), process: { env: { CHESS_ASSETS_URL: "https://assets" } },
 	};
-	const fns = new Function(...Object.keys(scope), `${cut("bots/say.js", "showBot")} ${cut("bots/say.js", "hideBot")} ${cut("bots/say.js", "sayLine")} ${cut("bots/say.js", "clearLine")}
-		return { showBot, hideBot, sayLine };`)(...Object.values(scope));
-	return { ...fns, scope };
+	return { ...runFunctions(readSrc("js/gameplay/bots/say.js"), ["showBot", "hideBot", "sayLine", "clearLine"], scope), scope };
 }
 
 const ADA = { level: 1300, name: "Ada", avatar: "bots/ada.png", bio: "Plays the Italian, every time." };
@@ -78,7 +73,7 @@ function loadActs(missing = []) {
 	const observers = [];
 	class MutationObserver { constructor(fn) { this.fn = fn; this.watched = []; observers.push(this); } observe(target, options) { this.watched.push({ target, options }); } }
 	const document = { getElementById: (id) => els[id] || null, querySelector: (selector) => (selector.includes(".playerActs") ? acts : null) };
-	new Function("document", "MutationObserver", `${cut("menu/index.js", "mirrorPanelActs")} mirrorPanelActs();`)(document, MutationObserver);
+	runFunctions(readSrc("js/gameplay/menu/index.js"), ["mirrorPanelActs"], { document, MutationObserver }).mirrorPanelActs();
 	const fire = () => observers.forEach((observer) => observer.fn([]));
 	return { els, acts, observers, fire };
 }

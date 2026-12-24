@@ -10,14 +10,13 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, cutFunction, runStrict, runFunctions } = require("../helpers/source.js");
 
 const { typedIn } = loadNav();
 
 /** A top-level function from a gameplay file, built with the given names in its scope */
 function load(file, name, scope) {
-	const text = cutFunction(readSrc(`js/gameplay/${file}`), name);
-	return new Function(...Object.keys(scope), `return ${text}`)(...Object.values(scope));
+	return runFunctions(readSrc(`js/gameplay/${file}`), [name], scope)[name];
 }
 
 /** nav.js's typedIn, the real one (it needs no page) */
@@ -25,7 +24,7 @@ function loadNav() {
 	const source = readSrc("js/pages/utils/nav.js");
 	const list = source.match(/const NOT_TYPED_IN = (\[[^\]]*\])/)[1];
 	const grab = (name) => cutFunction(source, name);
-	return new Function(`const NOT_TYPED_IN = ${list}; ${grab("isMoving")} ${grab("typedIn")} return { typedIn };`)();
+	return runStrict(`const NOT_TYPED_IN = ${list}; ${grab("isMoving")} ${grab("typedIn")} return { typedIn };`);
 }
 
 const KEYS = ["e", "4", "ArrowLeft", "ArrowUp", "Enter", " ", "Escape", "m", "w", "/"];

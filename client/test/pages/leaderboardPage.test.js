@@ -2,13 +2,13 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO ITS FUNCTIONS' SOURCE IS RUN ON ITS OWN (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions } = require("../helpers/source.js");
+const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions, runStrict } = require("../helpers/source.js");
 const { element } = require("../helpers/element.js");
 
 const { t, tn } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const source = readSrc("js/pages/leaderboard/index.js");
 const body = (name) => functionBody(source, name);
-const rowText = (player) => new Function("player", "tn", body("rowText"))(player, tn);
+const rowText = (player) => runStrict(body("rowText"), { player, tn });
 
 test("a row reads rank, name, rating and games", () => {
 	assert.equal(rowText({ rank: 1, username: "Bob", rating: 1612, rated_games: 14 }), "1 // Bob // 1612 // 14 games");

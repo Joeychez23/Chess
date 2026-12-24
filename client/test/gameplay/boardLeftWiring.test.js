@@ -8,7 +8,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, cutFunction, runFunctions } = require("../helpers/source.js");
 const { fakePanel, loadMovelist } = require("../helpers/movelistRig.js");
 
 test("renderBoard picks the mode from the usable area before it reads the safe area it draws in", () => {
@@ -27,6 +27,12 @@ test("in sheet mode renderBoard gives the panel no rect & the eval bar no left o
 	assert.match(body, /placeMoveList\(xBoardStart \+ boardWidth, yBoardStart, boardHeight, rects\?\.panel\)/, "no rect: the peek path");
 });
 
+test("renderBoard places the table's props from the rects & the square it draws, & takes them off in every other layout", () => {
+	const body = cutFunction(readSrc("js/gameplay/layout/index.js"), "renderBoard");
+	assert.match(body, /placeTableProps\(rects && propSpots\(rects, safe\.left, cw, game\.tileWidth\)\)/); // NO RECTS (3D, THE SHEET, A PHONE): null
+	assert.ok(body.indexOf("game.tileWidth = ") < body.indexOf("placeTableProps("), "after the square's size is known");
+});
+
 /** pickMode with stand-ins: the body's classes, its style & the safe area */
 function loadPick({ panelPeek = true, peek = 0, replayBar = 0 } = {}) {
 	const bodyClasses = new Set(panelPeek ? ["panelPeek"] : []);
@@ -40,7 +46,7 @@ function loadPick({ panelPeek = true, peek = 0, replayBar = 0 } = {}) {
 		safeArea: () => { calls.safeArea++; return { top: page.top, right: 0, bottom: page.bottom + page.peek + page.replayBar, left: 0 }; },
 		boardMode: (...args) => { calls.boardMode.push(args); return require("../../src/js/gameplay/layout/boardLeft.js").boardMode(...args); },
 	};
-	const pickMode = new Function(...Object.keys(scope), `${cutFunction(readSrc("js/gameplay/layout/index.js"), "pickMode")} return pickMode;`)(...Object.values(scope));
+	const { pickMode } = runFunctions(readSrc("js/gameplay/layout/index.js"), ["pickMode"], scope);
 	return { pickMode, bodyClasses, calls, page };
 }
 
@@ -156,7 +162,7 @@ test("with a rect a leftover peek fallback (3D at the same window size) is clear
 
 test("placeEvalBar takes a left over the computed one", () => {
 	const evalBar = { style: {}, classList: { toggle() { } } };
-	const placeEvalBar = new Function("evalBar", "game", "EVAL_BAR_ROOM", "barPlacedFor", `${cutFunction(readSrc("js/gameplay/analysis/index.js"), "placeEvalBar")} return placeEvalBar;`)(evalBar, { viewColor: "w" }, 20, null);
+	const { placeEvalBar } = runFunctions(readSrc("js/gameplay/analysis/index.js"), ["placeEvalBar"], { evalBar, game: { viewColor: "w" }, EVAL_BAR_ROOM: 20, barPlacedFor: null });
 	placeEvalBar(100, 12, 715);
 	assert.equal(evalBar.style.left, "80px");
 	placeEvalBar(100, 12, 715, 891.89);

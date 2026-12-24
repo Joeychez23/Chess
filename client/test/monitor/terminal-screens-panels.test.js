@@ -200,6 +200,7 @@ describe("screens-systems", () => {
 		test("the Evaluation graph draws the player's chance by ply, & says why when there is none", () => {
 			assert.deepEqual(evalSteps(base({ eval: { scores: [50, 100, null, 25] } }), 10), [0, 1, null, -0.5]);
 			assert.deepEqual(evalSteps(base({ playerColor: "b", eval: { scores: [50, 100, null, 25] } }), 2), [null, 0.5]); // BLACK'S SIDE, THE LAST 2
+			assert.deepEqual(evalSteps(base({ page: "analysis", playerColor: "b", eval: { scores: [50, 100] } }), 2), [0, 1], "the analysis board: White's side whoever is to move");
 			assert.deepEqual(evalSteps(base(), 10), []);
 			// THE GRAPH'S BOX IS AT (151, 108); ITS MIDDLE LINE AT y 133; EACH STEP 5 px WIDE FROM x 157
 			let ctx = fakeCtx();
@@ -266,6 +267,11 @@ describe("screens-diagnostics", () => {
 		test("a hidden or missing action gives no fault", () => {
 			assert.deepEqual(diag.codes(base({ actions: [act("hint", false, false)] })).map((c) => c[0]), ["S01", "S02"]);
 			assert.deepEqual(diag.codes({ T }).map((c) => c[0]), ["S01", "S02"]);
+		});
+
+		test("an empty entry or an actions value that is no list gives no fault", () => {
+			assert.deepEqual(diag.codes(base({ actions: [null, act("hint", true, false)] })).map((c) => c[0]), ["F03", "S02"]);
+			assert.deepEqual(diag.codes(base({ actions: {} })).map((c) => c[0]), ["S01", "S02"]);
 		});
 
 		test("a finished game reads Session closed", () => {

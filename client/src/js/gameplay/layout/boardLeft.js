@@ -1,15 +1,16 @@
 /*
  *  boardLeft.js  --  chess frontend
  *	Board on the Left
- *	The 2D landscape layout from 660px wide: the board sits on the screen's left, the eval bar on its right edge & the side panel
- *	takes the rest of the width (260px to 720px, two columns from 500px). When that would make the board smaller than the sheet mode's
+ *	The 2D landscape layout from 480px wide (MIN_PAGE): the board sits on the screen's left, the eval bar on its right edge & the side panel
+ *	takes the rest of the width (260px to 720px, two columns from 500px). An ultrawide's width past that is split on both sides, with the
+ *	table's props where they fit (propSpots). When that would make the board smaller than the sheet mode's
  *	(the board centred, the panel as the peek sheet at the bottom) the sheet mode wins. No DOM: layout/index.js sizes the page with it
  *
  */
 
 const MARGIN = 12; // SPACE BETWEEN THE WINDOW'S EDGE & THE BOARD OR THE PANEL (PX)
 const PANEL_MIN = 260; // THE PANEL SHRINKS TO THIS (movelist MIN_WIDTH) BEFORE THE BOARD GIVES UP WIDTH (JOE, 2026-12-09)
-const PANEL_MAX = 720; // THE PANEL IS NEVER WIDER: AN ULTRAWIDE'S TABLE STAYS BLANK TO ITS RIGHT
+const PANEL_MAX = 720; // THE PANEL IS NEVER WIDER: AN ULTRAWIDE'S SPARE TABLE GOES ON BOTH SIDES (JOE, 2026-12-24)
 const TWO_COLUMNS = 500; // FROM THIS PANEL WIDTH THE MOVES & THE CHAT SIT SIDE BY SIDE
 const MIN_PAGE = 480; // THE SIDE PANEL NEEDS A LANDSCAPE PAGE THIS WIDE (ITS 260PX & A BOARD). WAS 660 WHILE THE PANEL'S LEAST WAS 300: A LANDSCAPE PAGE UNDER IT GOT THE SHEET EVEN WHERE THE SIDE PANEL'S BOARD WAS BIGGER
 const MIN_SHEET = 480; // FROM HERE UP TO WIDE_PAGE A PAGE THAT ISN'T LANDSCAPE GETS THE SHEET LAYOUT: THE OLD ONE LEAVES ITS BOARD SMALL THERE. A PHONE'S BOARD ALREADY FILLS ITS WIDTH
@@ -18,6 +19,8 @@ const EVAL_ROOM = 20; // THE EVAL BAR'S ROOM BETWEEN THE BOARD & THE PANEL (stat
 const EVAL_GAP = 6; // FROM THE BOARD'S RIGHT EDGE TO THE EVAL BAR
 const PANEL_GAP = 4; // FROM THE EVAL BAR'S ROOM TO THE PANEL
 const PEEK = 96; // THE SHEET'S PEEK HEIGHT (css/peekSheet.css --panel-peek)
+const PROP_SQUARES = 2.2; // THE WIDEST PROP, THE CUP ON ITS SAUCER WITH ITS SHADOW, IN BOARD SQUARES (css/tableProps.css)
+const PROP_GAP = 8; // CLEAR TABLE ON EACH SIDE OF IT (PX)
 
 /**
  * @description Does this page get the board-on-the-left layout: 2D, landscape (wider than tall) & at least MIN_PAGE wide
@@ -31,7 +34,8 @@ function wantsBoardLeft(cw, ch, is3D) {
 }
 
 /**
- * @description Where the board, the eval bar & the panel go. The height sizes the 11:9 board unless the panel would drop under PANEL_MIN
+ * @description Where the board, the eval bar & the panel go. The height sizes the 11:9 board unless the panel would drop under PANEL_MIN.
+ * Once the panel is at PANEL_MAX the width left over is halved on both sides, so the three stay centred
  * @param  {[number]} left [the safe area's left inset]
  * @param  {[number]} top [the safe area's top inset]
  * @param  {[number]} cw [the safe area's width]
@@ -41,10 +45,25 @@ function wantsBoardLeft(cw, ch, is3D) {
 function boardLeftRects(left, top, cw, ch) {
 	const width = Math.min((ch - 2 * MARGIN) * 11 / 9, cw - 2 * MARGIN - EVAL_ROOM - MARGIN - PANEL_MIN);
 	const height = width * 9 / 11; // THE BOARD IMAGE IS 11:9 (WIDE)
-	const board = { x: left + MARGIN, y: top + (ch - height) / 2, width, height };
-	const panelLeft = board.x + width + EVAL_ROOM + PANEL_GAP;
-	const panel = { left: panelLeft, top: top + MARGIN, width: Math.min(PANEL_MAX, left + cw - MARGIN - panelLeft), height: ch - 2 * MARGIN };
+	const room = cw - 2 * MARGIN - width - EVAL_ROOM - PANEL_GAP; // WHAT THE BOARD & THE EVAL BAR LEAVE THE PANEL
+	const panelWidth = Math.min(PANEL_MAX, room);
+	const board = { x: left + MARGIN + (room - panelWidth) / 2, y: top + (ch - height) / 2, width, height };
+	const panel = { left: board.x + width + EVAL_ROOM + PANEL_GAP, top: top + MARGIN, width: panelWidth, height: ch - 2 * MARGIN };
 	return { board, panel, evalLeft: board.x + width + EVAL_GAP, twoColumns: panel.width >= TWO_COLUMNS };
+}
+
+/**
+ * @description Where the table's props stand: the middle of the clear table left of the board & right of the panel (tableProps.js)
+ * @param  {[object]} rects [boardLeftRects(...)]
+ * @param  {[number]} left [the safe area's left inset]
+ * @param  {[number]} cw [the safe area's width]
+ * @param  {[number]} square [a board square's width: the props keep the pieces' scale]
+ * @return {[object|null]} { square, leftMiddle, rightMiddle, top, height } [null: a side is too narrow for the widest prop]
+ */
+function propSpots({ board, panel }, left, cw, square) {
+	const side = board.x - left; // THE SAME ON THE RIGHT: THE GROUP IS CENTRED
+	if (side < PROP_SQUARES * square + 2 * PROP_GAP) { return null; }
+	return { square, leftMiddle: left + side / 2, rightMiddle: left + cw - side / 2, top: panel.top, height: panel.height };
 }
 
 /**
@@ -77,4 +96,4 @@ function boardMode(cw, ch, is3D, canPeek) {
 	return canPeek && sheetBoard(0, 0, cw, ch).width > boardLeftRects(0, 0, cw, ch).board.width ? "sheet" : "left";
 }
 
-module.exports = { EVAL_ROOM, MARGIN, PANEL_MIN, PANEL_MAX, TWO_COLUMNS, MIN_PAGE, PEEK, MIN_SHEET, WIDE_PAGE, wantsBoardLeft, boardLeftRects, sheetBoard, boardMode };
+module.exports = { EVAL_ROOM, MARGIN, PANEL_MIN, PANEL_MAX, TWO_COLUMNS, MIN_PAGE, PEEK, MIN_SHEET, WIDE_PAGE, wantsBoardLeft, boardLeftRects, propSpots, sheetBoard, boardMode };

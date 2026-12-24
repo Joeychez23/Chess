@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, runStrict } = require("../helpers/source.js");
 
 const source = readSrc("sw.js");
 const ORIGIN = "https://chess.example";
@@ -25,7 +25,7 @@ function worker(tabs = []) {
 			openWindow: async (url) => { seen.opened.push(url); }
 		}
 	};
-	new Function("self", source)(self);
+	runStrict(source, { self });
 	return { listeners, seen };
 }
 

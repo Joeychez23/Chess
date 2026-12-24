@@ -3,9 +3,10 @@
 // COMPILED AS CommonJS WITH ITS export KEYWORDS STRIPPED, ITS IMPORTS STUBBED (THE REAL store.js, select.js, duelShow.js & boardShow.js), ITS TIMERS AT 0 MS
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs"), path = require("node:path"), Module = require("node:module");
+const path = require("node:path"), Module = require("node:module");
 
-const { SRC, readSrc } = require("../helpers/source.js");
+const { SRC } = require("../helpers/source.js");
+const { compileModule } = require("../helpers/esModule.js");
 
 const G = path.join(SRC, "js/gameplay");
 const realTimeout = global.setTimeout;
@@ -34,27 +35,16 @@ const stubs = {
 	[path.join(G, "three/cardTable/cardFaces.js")]: { rarityColor: () => "" },
 	[path.join(G, "validate/index.js")]: { forfeitGame: async () => ({ status: 200 }) },
 };
-// flow.js's own sub-files (cards.prompts.js, cards.drag.js, cards.state.js) are ES modules that also require(): compiled the same way, once each
+// flow.js & its own sub-files (cards.prompts.js, cards.drag.js, cards.state.js) are ES modules that also require(): each is compiled as CommonJS, once (helpers/esModule.js)
 const subFiles = {};
-const compileSubFile = (file) => {
-	const names = [];
-	const code = fs.readFileSync(file, "utf8").replace(/^export (async function|function|const) (\w+)/gm, (m, kind, name) => { names.push(name); return `${kind} ${name}`; });
-	const sub = new Module(file, module); sub.filename = file; sub.paths = Module._nodeModulePaths(path.dirname(file));
-	sub._compile(`${code}\nmodule.exports = { ${names.join(", ")} };`, file);
-	return sub.exports;
-};
 const origLoad = Module._load;
 Module._load = function (req, parent, ...rest) {
 	let f; try { f = Module._resolveFilename(req, parent); } catch { f = null; }
-	if (f && /[\\/]cards[\\/]cards\.(prompts|drag|state)\.js$/.test(f)) { return subFiles[f] || (subFiles[f] = compileSubFile(f)); }
+	if (f && /[\\/]cards[\\/]cards\.(prompts|drag|state)\.js$/.test(f)) { return subFiles[f] || (subFiles[f] = compileModule(f)); }
 	return f && stubs[f] ? stubs[f] : origLoad.call(this, req, parent, ...rest);
 };
-const FILE = path.join(G, "cards/flow.js");
-const src = readSrc("js/gameplay/cards/flow.js").replace(/^export (async )?function /gm, (m, a) => `${a || ""}function `).replace(/^export const /gm, "const ") + "\nmodule.exports = { startCards, act, playCardGuy };";
-const m = new Module(FILE, module); m.filename = FILE; m.paths = Module._nodeModulePaths(path.dirname(FILE));
-m._compile(src, FILE);
+const flow = compileModule(path.join(G, "cards/flow.js"), ["playCardGuy"]); // playCardGuy IS flow.js'S OWN: A TEST CALLS IT
 Module._load = origLoad;
-const flow = m.exports;
 const { cards } = require("../../src/js/gameplay/cards/store.js");
 const settle = () => new Promise((r) => realTimeout(r, 30));
 

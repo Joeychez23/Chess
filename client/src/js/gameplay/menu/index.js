@@ -13,6 +13,7 @@
 /* ---------------------------------------------------------------- */
 const { game } = require("../state/index.js"); // THE GAME'S SHARED STATE
 const { getPgn } = require("../validate/index.js"); // REQUESTS TO THE CHESS SERVER (/api/chess)
+const { savePgn } = require("../utils/index.js"); // A PGN AS A FILE
 const { handleInitialData } = require("../draw/index.js"); // NEW drawScreen FOR THE PLAYER'S COLOR
 const { clearTouch } = require("../input/index.js"); // REMOTE-ONLY MODE: SELECTS A MENU BUTTON, LETS GO OF A TOUCH
 const { clearRemoteSelection } = require("../input/keys.js"); // NOT VIA input/index.js: A RE-EXPORT IS UNSET WHILE keys.js LOADS (THE CYCLE GOES THROUGH HERE)
@@ -358,13 +359,7 @@ export async function handleDownloadPgn(e) {
 	optPgnBtn.innerText = t("Download PGN");
 	stopFill(optPgnBtn);
 	if (response?.status != 200) { return showStatus("action", t("Couldn't download the PGN. Try again."), MESSAGE_TIME); }
-
-	const url = URL.createObjectURL(new Blob([response.pgn], { type: "application/x-chess-pgn" }));
-	const link = document.createElement("a"); // NOT ADDED TO THE PAGE, ITS CLICK WOULD REACH THE PAGE & CLOSE THE MENU
-	link.href = url;
-	link.download = response.filename;
-	link.click();
-	setTimeout(function () { URL.revokeObjectURL(url); }, 1000); // THE DOWNLOAD HAS ITS OWN COPY BY THEN
+	savePgn(response);
 }
 
 /* ---------------------------------------------------------------- */

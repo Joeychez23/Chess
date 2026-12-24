@@ -100,11 +100,11 @@ function openGameRow(doc, game, levels, text) {
 	canvas.setAttribute("role", "img");
 	canvas.setAttribute("aria-label", t("Board of your game with {name}", { name: who }));
 	const top = make("span", "gameTop");
-	top.append(make("span", "gameWho", who), make("span", "gameTurn", turnText(game)));
+	top.append(make("span", "openGameWho", who), make("span", "gameTurn", turnText(game)));
 	const words = make("span", "gameText");
 	words.append(top, make("span", "gameMeta", gameMeta(game, text)));
 	if (game.move_deadline) { words.append(make("span", "gameClock", text.timeLeftText(game.move_deadline))); }
-	words.append(make("span", "gameGo", t("Continue game")));
+	words.append(make("span", "openGameGo", t("Continue game")));
 	link.append(canvas, words);
 	row.append(link);
 	return { row, canvas };

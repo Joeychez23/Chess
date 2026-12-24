@@ -34,7 +34,7 @@ globalThis.setInterval = (fn, ms, ...args) => { const timer = realSetInterval(fn
 globalThis.clearInterval = (timer) => { lagTimers.delete(timer); return realClearInterval(timer); };
 async function answer(tab, afterMs, count = 1) { // ANSWERS THE count-TH PING afterMs LATER, THEN LETS THE SERVER READ IT
 	const ack = await nextPing(tab, count);
-	await sleep(afterMs);
+	await sleep(afterMs + 1); // A NODE TIMER CAN FIRE UP TO 1 ms EARLY: THE SERVER WOULD READ 119 FOR 120
 	ack();
 	await sleep(30);
 }

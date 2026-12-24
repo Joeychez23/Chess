@@ -30,7 +30,7 @@ function replay({ reviewable = true, search = "", view = VIEWS.TWO_D, answer = "
 		game,
 		setMoveLabels() { },
 		showLocalEval: (chance) => out.evals.push(chance),
-		useReviewScores: (chances) => out.reviewScores.push(chances),
+		useScores: (chances) => out.reviewScores.push(chances),
 		go() { }, onStep() { }, at() { }, applyPeek() { },
 		positions: POSITIONS,
 		currentView: () => view,

@@ -8,7 +8,7 @@
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction, functionSource } = require("../helpers/source.js");
+const { readSrc, functionSource, runStrict, runFunctions } = require("../helpers/source.js");
 const { panelKey } = require("../helpers/movelistRig.js");
 const { parent, element, attrNode, freshDock } = require("../helpers/fakeTree.js");
 
@@ -127,7 +127,7 @@ function usableArea({ layout, stepsInPanel, replayBar }) {
 		document: { body: { classList: { contains: (name) => name === "stepsInPanel" && stepsInPanel } } },
 		getComputedStyle: () => ({ getPropertyValue: (name) => (name === "--replay-bar-height" ? `${replayBar}px` : "") }),
 	};
-	return new Function(...Object.keys(scope), `${source.slice(start, source.indexOf("\n", end) + 1)} return { safe, ch };`)(...Object.values(scope));
+	return runStrict(`${source.slice(start, source.indexOf("\n", end) + 1)} return { safe, ch };`, scope);
 }
 
 test("renderBoard gives the step bar's strip back to the board in the left layout with body.stepsInPanel", () => {
@@ -161,10 +161,10 @@ function replayKey(key, focusedInBar) {
 	const bar = { contains: (el) => el === stepKey };
 	const moveListPanel = { contains: (el) => el === stepKey || el === row }; // THE BAR SITS IN #panelSteps, INSIDE #moveList
 	let went = null;
-	const handle = new Function("document", "replayKeyAction", "arrowKey", "game", "moveListPanel", "bar", "monitorState3D", "at", "positions", "go",
-		`return ${cutFunction(readSrc("js/gameplay/replay/index.js"), "handleReplayKey")}`)(
-		{ activeElement: focusedInBar ? stepKey : row }, require("../../src/js/gameplay/replay/keys.js").replayKeyAction, (e) => e.key,
-		{ menuOpen: false }, moveListPanel, bar, () => "idle", () => 3, new Array(10), (to) => { went = to; });
+	const { handleReplayKey: handle } = runFunctions(readSrc("js/gameplay/replay/index.js"), ["handleReplayKey"], {
+		document: { activeElement: focusedInBar ? stepKey : row }, replayKeyAction: require("../../src/js/gameplay/replay/keys.js").replayKeyAction, arrowKey: (e) => e.key,
+		game: { menuOpen: false }, moveListPanel, bar, monitorState3D: () => "idle", at: () => 3, positions: new Array(10), go: (to) => { went = to; }
+	});
 	handle({ key, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() { }, stopPropagation() { } });
 	return went;
 }

@@ -4,10 +4,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc } = require("../helpers/source.js");
+const { runModule } = require("../helpers/esModule.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
-
-const source = readSrc("js/pages/friends/friends.js")
-	.replace(/^import [\s\S]*?;$/gm, "").replace(/^const \{[^}]*\} = require\(.*\);$/gm, "").replace(/^export /gm, "");
 
 class El { // JUST ENOUGH DOM FOR friends.js: innerHTML IS KEPT AS A STRING, ONLY ITS EMPTY <span class=...> SLOTS BECOME CHILDREN (A REQUEST ROW FILLS THEM)
 	constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], className: "", innerText: "", textContent: "", innerHTML: "", href: "", type: "", hidden: false, value: "", listeners: [], attributes: {} }); }
@@ -37,9 +35,9 @@ function loadRows({ answer = { status: 200 }, confirm = null } = {}) {
 	const calls = [];
 	const document = { createElement: (tag) => new El(tag) };
 	const { t, tm } = makeI18n({ lang: "en", words: {} });
-	const deps = { ...els, document, t, tm, state: { confirmAccept: confirm }, USER_URL: "", refreshFriends: async () => calls.push("refresh"), syncWaiting: () => calls.push("sync"), isUsername: () => true, clearPlayerSearch: () => {}, resetInviteBtn: () => {}, friendAction: async () => answer };
-	const module = new Function(...Object.keys(deps), `${source}\nreturn { loadFriends, friendLine, handleAddFriend };`)(...Object.values(deps));
-	return { ...module, ...els, calls };
+	const modules = { "../../gameplay/validate/index.js": { friendAction: async () => answer }, "../../i18n/index.js": { t, tm }, "../utils/username.js": { isUsername: () => true } };
+	const deps = { ...els, document, state: { confirmAccept: confirm }, USER_URL: "", refreshFriends: async () => calls.push("refresh"), syncWaiting: () => calls.push("sync"), clearPlayerSearch: () => {}, resetInviteBtn: () => {}, require: (name) => modules[name] };
+	return { ...runModule("js/pages/friends/friends.js", deps), ...els, calls };
 }
 
 const buttons = (row) => row.querySelectorAll("button");
@@ -95,7 +93,7 @@ test("the friends list has no Profile or Remove buttons", () => {
 	assert.equal(rows.onlineList.children.length + rows.offlineList.children.length, 2);
 	const texts = [rows.onlineList, rows.offlineList].flatMap((list) => list.querySelectorAll("button")).map((b) => b.innerText);
 	assert.deepEqual(texts, ["Watch", "Challenge", "Challenge"]);
-	assert.ok(!/confirmRemove|handleRemoveFriend/.test(source));
+	assert.ok(!/confirmRemove|handleRemoveFriend/.test(readSrc("js/pages/friends/friends.js")));
 });
 
 const friendData = ({ friends = [], sent = [], received = [] }) => ({ status: 200, friends, sent, received });
