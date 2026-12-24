@@ -9,7 +9,7 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction, runFunctions, strictFunction } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 const { chatOnScreen, unread } = require("../../src/js/gameplay/chat/rules.js");
 
 /** Top-level functions of chat/index.js, built together with the given names in their scope */
@@ -85,8 +85,6 @@ for (const twoColumns of [true, false]) {
 // ---------------------------------------------------------------- //
 
 describe("chat inside the peek sheet", () => {
-	const body = cutFunction(readSrc("js/gameplay/movelist/index.js"), "chatOnScreen");
-
 	function load(sheetState) {
 		const scope = {
 			peekSheet: () => sheetState,
@@ -94,7 +92,7 @@ describe("chat inside the peek sheet", () => {
 			document: { hidden: false },
 			sheet: false, chatPane: { hidden: false }, panel: { hidden: false, hasAttribute: () => false, classList: { contains: () => false } }, chatTab: { hidden: true },
 		};
-		return strictFunction(...Object.keys(scope), `${body} return chatOnScreen;`)(...Object.values(scope));
+		return runFunctions(readSrc("js/gameplay/movelist/index.js"), ["chatOnScreen"], scope).chatOnScreen;
 	}
 
 	test("the closed sheet hides the chat: not on screen, so its messages stay unread", () => {

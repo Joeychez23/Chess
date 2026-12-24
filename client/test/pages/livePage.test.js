@@ -2,7 +2,7 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO liveRow'S SOURCE IS RUN ON ITS OWN (AS leaderboardPage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, HTML_WRITES, functionBody, strictFunction } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody, runStrict } = require("../helpers/source.js");
 const { renderPage } = require("../helpers/html.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
@@ -10,7 +10,7 @@ const source = readSrc("js/pages/live/index.js");
 // THE PAGE AS WEBPACK BUILDS IT: SIGNED IN, LIVE IS THE CURRENT PAGE
 const html = renderPage("js/pages/live/live.html", "live");
 const body = (name) => functionBody(source, name);
-const liveRow = (game) => strictFunction("game", "t", body("liveRow"))(game, t);
+const liveRow = (game) => runStrict(body("liveRow"), { game, t });
 
 test("a live game's row names both players and links to its board", () => {
 	assert.deepEqual(liveRow({ game_id: "g 1", white_name: "alice", black_name: null }), { text: "alice vs Player", href: "/watch/g%201" });

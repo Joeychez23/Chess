@@ -2,11 +2,10 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO reportRows' SOURCE IS RUN ON ITS OWN (AS livePage.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, HTML_WRITES, functionBody, strictFunction } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, runFunctions } = require("../helpers/source.js");
 
 const source = readSrc("js/pages/reports/index.js");
-const body = functionBody(source, "reportRows");
-const reportRows = (reports) => strictFunction("reports", body)(reports);
+const { reportRows } = runFunctions(source, ["reportRows"], {});
 
 const at = Date.UTC(2026, 10, 30, 14, 5);
 const report = (fields) => ({
@@ -38,7 +37,7 @@ test("an empty list shows No reports", async () => {
 		const noReports = { hidden: false, innerText: "Loading..." };
 		const reportList = { children: ["old"], replaceChildren(...kids) { this.children = kids; } };
 		const scope = { getReports: async () => ({ status: 200, reports }), ADMIN_URL: "/api/admin", noReports, reportList, reportRows, document: {}, window: {} };
-		await strictFunction(...Object.keys(scope), `return (async () => {${functionBody(source, "loadReports")}\n})();`)(...Object.values(scope));
+		await runFunctions(source, ["loadReports"], scope).loadReports();
 		assert.deepEqual([noReports.hidden, noReports.innerText, reportList.children], [false, "No reports.", []]);
 	}
 });

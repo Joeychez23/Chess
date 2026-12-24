@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, bracedBody, strictFunction } = require("../helpers/source.js");
+const { readSrc, bracedBody, runFunctions } = require("../helpers/source.js");
 
 const utilsSource = readSrc("js/pages/utils/index.js");
 
@@ -40,8 +40,7 @@ async function runShowNewGame(parts, fails = false) {
 	const level = select("Ada · ≈1300 Elo");
 	const color = select("Alternate colors");
 	const drawBoardPicture = async (canvas, game) => { if (fails) { throw new Error("404"); } drawn.push({ canvas, game }); };
-	const run = strictFunction("box", "levelSelect", "colorSelect", "drawBoardPicture", "START_PICTURE_GAME", "t", "console", `return (async () => {${bracedBody(utilsSource, "showNewGame")}})();`);
-	await run(parts.box, level, color, drawBoardPicture, START, (s) => s, { log() {} });
+	await runFunctions(utilsSource, ["showNewGame"], { drawBoardPicture, START_PICTURE_GAME: START, t: (s) => s, console: { log() {} } }).showNewGame(parts.box, level, color);
 	return { drawn, level, color };
 }
 
@@ -104,8 +103,8 @@ function homeSoloBox() {
 test("Home's box has no text: an open game still shows its board & Continue current game", async () => {
 	const parts = homeSoloBox();
 	const game = { game_board: "8/8/8/8/8/8/8/8 w - - 0 1", player_color: "w", ai: true, ai_level: 1 };
-	const run = strictFunction("box", "game", "href", "drawBoardPicture", "aiOpponent", "colorText", "timeLeftText", "t", "console", `return (async () => {${bracedBody(utilsSource, "showCurrentGame")}})();`);
-	await run(parts.box, game, "/play/g1", async () => {}, async () => "Ada", () => "You play white", () => "", (s) => s, { log() {} });
+	const scope = { drawBoardPicture: async () => {}, aiOpponent: async () => "Ada", colorText: () => "You play white", timeLeftText: () => "", t: (s) => s, console: { log() {} } };
+	await runFunctions(utilsSource, ["showCurrentGame"], scope).showCurrentGame(parts.box, game, "/play/g1");
 	assert.equal(parts.picture.hidden, false);
 	assert.equal(parts.continueLink.hidden, false);
 	assert.equal(parts.continueLink.href, "/play/g1");
@@ -115,7 +114,7 @@ test("Home's box has no text: hiding its game doesn't throw", () => {
 	const parts = homeSoloBox();
 	parts.picture.hidden = false;
 	parts.continueLink.hidden = false;
-	strictFunction("box", bracedBody(utilsSource, "hideCurrentGame"))(parts.box);
+	runFunctions(utilsSource, ["hideCurrentGame"], {}).hideCurrentGame(parts.box);
 	assert.equal(parts.picture.hidden, true);
 	assert.equal(parts.continueLink.hidden, true);
 });

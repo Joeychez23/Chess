@@ -109,12 +109,11 @@ test("at 1600x900 the menu button in the top left leaves the picker where it is"
 
 /* ---- the board-on-the-left layout: the picker on the board (input/index.js's click path on a stub page) ---- */
 
-const { readSrc, cutFunction, strictFunction } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 
 /** input/index.js's 2D click path (getCanvasPoint to handleCanvasClick) on a stub page, with or without body.boardLeft. Records each choosePromotion & each step into the move handler */
 function clickPage(boardLeft, picker) {
 	const source = readSrc("js/gameplay/input/index.js");
-	const grab = (name) => cutFunction(source, name);
 	const game = { ...metrics, nudge: undefined, playerColor: "w", viewColor: "w", currPromotion: true, cards3D: false, menuToggled: false, bTakenPieces: picker, wTakenPieces: [], tiles: [], currSlide: false };
 	const calls = { chosen: [], moveHandler: 0 };
 	const scope = {
@@ -126,7 +125,7 @@ function clickPage(boardLeft, picker) {
 		canPremoveNow: () => { calls.moveHandler++; return false; }, tileToSquare: () => { calls.moveHandler++; return null; },
 	};
 	const names = ["getCanvasPoint", "pointerTile", "canvasTile", "pickerTile", "setPointerTile", "handleCanvasClick"];
-	const { handleCanvasClick } = strictFunction(...Object.keys(scope), `${names.map(grab).join("\n")} return { handleCanvasClick };`)(...Object.values(scope));
+	const { handleCanvasClick } = runFunctions(source, names, scope);
 	const click = (x, y) => handleCanvasClick({ preventDefault() {}, stopPropagation() {}, clientX: x, clientY: y });
 	return { game, calls, click };
 }

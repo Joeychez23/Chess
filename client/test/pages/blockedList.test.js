@@ -2,7 +2,7 @@
 // THE PAGES NEED THEIR DOM AS THEY LOAD, SO THE HELPERS' SOURCE IS RUN ON ITS OWN (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, HTML_WRITES, functionBody: body, strictFunction } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, functionBody: body, runStrict, runFunctions } = require("../helpers/source.js");
 const { source: settings, html: settingsHtml, el, pageScope, run } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
@@ -10,14 +10,14 @@ const read = (file) => readSrc(`js/pages/${file}`);
 const profile = read("profile/index.js");
 
 test("a blocked profile offers Unblock, any other Block", () => {
-	const blockLabel = (blocked) => strictFunction("blocked", "t", body(profile, "blockLabel"))(blocked, t);
+	const blockLabel = (blocked) => runStrict(body(profile, "blockLabel"), { blocked, t });
 	assert.equal(blockLabel(true), "Unblock");
 	assert.equal(blockLabel(false), "Block");
 	assert.equal(blockLabel(undefined), "Block");
 });
 
 test("the saved chat setting is selected, and anything else reads as on", () => {
-	const chatValue = strictFunction("chat", body(settings, "chatValue"));
+	const { chatValue } = runFunctions(settings, ["chatValue"], {});
 	assert.equal(chatValue("quick"), "quick");
 	assert.equal(chatValue("off"), "off");
 	assert.equal(chatValue("on"), "on");

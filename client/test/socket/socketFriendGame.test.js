@@ -4,10 +4,10 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { SRC, readSrc, strictFunction } = require("../helpers/source.js");
+const { SRC } = require("../helpers/source.js");
+const { runModule } = require("../helpers/esModule.js");
 
 const dir = path.join(SRC, "js/socket");
-const source = readSrc("js/socket/index.js");
 const moduleRequire = (name) => require(path.join(dir, name)); // THE MODULE'S OWN RELATIVE REQUIRES
 
 function load() {
@@ -20,8 +20,7 @@ function load() {
 		disconnect() {}, connect() {},
 	};
 	const io = () => fake;
-	const code = source.replace(/^import .*$/gm, "").replace(/^export /gm, "") + "\nreturn { joinGame, sendChat };";
-	const socket = strictFunction("require", "io", code)(moduleRequire, io);
+	const socket = runModule("js/socket/index.js", { require: moduleRequire, io });
 	return { socket, fake, emits };
 }
 

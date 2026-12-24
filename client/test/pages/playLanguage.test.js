@@ -8,7 +8,7 @@
 globalThis.CHESS_SPANISH = true; // SPANISH IS OFF IN THE APP UNTIL IT IS FINISHED; THESE TESTS KEEP IT WORKING
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
+const { readSrc, functionBody, runStrict } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const { QUICK_MESSAGES, messageText } = require("../../src/js/gameplay/chat/rules.js");
 
@@ -131,10 +131,10 @@ test("the result for an aborted game is \"Game aborted\" with no Draw beside it"
 	const { reasonLine } = require("../../src/js/pages/utils/resultReasons.js");
 	const resultDisplay = {};
 	const resultReason = {};
-	strictFunction("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "abort" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	runStrict(body, { result: { winner: "draw", reason: "abort" }, resultDisplay, resultReason, t: makeI18n({ lang: "en" }).t, reasonLine });
 	assert.equal(resultDisplay.innerText, "Game aborted");
 	assert.ok(!`${resultDisplay.innerText} ${resultReason.innerText}`.includes("Draw"));
 	assert.equal(resultReason.hidden, true, "no line under the title");
-	strictFunction("result", "resultDisplay", "resultReason", "t", "reasonLine", body)({ winner: "draw", reason: "agreement" }, resultDisplay, resultReason, makeI18n({ lang: "en" }).t, reasonLine);
+	runStrict(body, { result: { winner: "draw", reason: "agreement" }, resultDisplay, resultReason, t: makeI18n({ lang: "en" }).t, reasonLine });
 	assert.equal(resultDisplay.innerText, "Draw", "another draw still reads Draw");
 });

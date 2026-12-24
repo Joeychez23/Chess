@@ -3,10 +3,10 @@
 // COMPILED AS CommonJS WITH ITS export KEYWORDS STRIPPED, ITS IMPORTS STUBBED (THE REAL store.js, select.js, duelShow.js & boardShow.js), ITS TIMERS AT 0 MS
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs"), path = require("node:path"), Module = require("node:module");
-const { parse } = require("acorn"); // THE PARSER webpack READS THE CLIENT'S MODULES WITH
+const path = require("node:path"), Module = require("node:module");
 
-const { SRC, readSrc } = require("../helpers/source.js");
+const { SRC } = require("../helpers/source.js");
+const { compileModule } = require("../helpers/esModule.js");
 
 const G = path.join(SRC, "js/gameplay");
 const realTimeout = global.setTimeout;
@@ -35,45 +35,16 @@ const stubs = {
 	[path.join(G, "three/cardTable/cardFaces.js")]: { rarityColor: () => "" },
 	[path.join(G, "validate/index.js")]: { forfeitGame: async () => ({ status: 200 }) },
 };
-// flow.js's own sub-files (cards.prompts.js, cards.drag.js, cards.state.js) are ES modules that also require(): compiled the same way, once each
+// flow.js & its own sub-files (cards.prompts.js, cards.drag.js, cards.state.js) are ES modules that also require(): each is compiled as CommonJS, once (helpers/esModule.js)
 const subFiles = {};
-/** An ES module's text as strict code with `export ` dropped from each declaration, & every name those declare (a list's too: export let a, b). Parsed, so
- * text that only looks like an export is left alone. An export that declares no plain name (export { }, export default, export *, export const { }) throws here
- * by file & reason: left in the text, Node takes the file for an ES module & the load stops at "module is not defined", far from the cause */
-const dropExports = (file, code) => {
-	const names = [];
-	let text = code;
-	let body;
-	try { body = parse(code, { ecmaVersion: "latest", sourceType: "module" }).body; } catch (error) { throw new SyntaxError(`${path.basename(file)}: ${error.message}`, { cause: error }); } // acorn's OWN ERROR NAMES NO FILE
-	const exports = body.filter((node) => node.type.startsWith("Export"));
-	for (const node of exports.reverse()) { // THE LAST ONE FIRST, SO THE EARLIER ONES KEEP THEIR PLACE IN THE TEXT
-		const ids = node.declaration?.declarations?.map((declared) => declared.id) ?? [node.declaration?.id];
-		if (node.type !== "ExportNamedDeclaration" || ids.some((id) => id?.type !== "Identifier")) {
-			throw new Error(`${path.basename(file)} has an export this harness can't compile: only an exported function, class, const, let or var with plain names`);
-		}
-		names.unshift(...ids.map((id) => id.name));
-		text = text.slice(0, node.start) + text.slice(node.start + "export".length); // ONLY THE WORD: A LINE BREAK AFTER IT STAYS, SO LINE NUMBERS DO
-	}
-	return { text: `"use strict"; ${text}`, names }; // AN ES MODULE IS STRICT; ON THE FIRST LINE, SO LINE NUMBERS STAY THE FILE'S
-};
-const compileSubFile = (file, code = fs.readFileSync(file, "utf8")) => {
-	const { text, names } = dropExports(file, code);
-	const sub = new Module(file, module); sub.filename = file; sub.paths = Module._nodeModulePaths(path.dirname(file));
-	sub._compile(`${text}\nmodule.exports = { ${names.map((name) => `get ${name}() { return ${name}; }`).join(", ")} };`, file); // GETTERS: AN export let READS LIVE
-	return sub.exports;
-};
 const origLoad = Module._load;
 Module._load = function (req, parent, ...rest) {
 	let f; try { f = Module._resolveFilename(req, parent); } catch { f = null; }
-	if (f && /[\\/]cards[\\/]cards\.(prompts|drag|state)\.js$/.test(f)) { return subFiles[f] || (subFiles[f] = compileSubFile(f)); }
+	if (f && /[\\/]cards[\\/]cards\.(prompts|drag|state)\.js$/.test(f)) { return subFiles[f] || (subFiles[f] = compileModule(f)); }
 	return f && stubs[f] ? stubs[f] : origLoad.call(this, req, parent, ...rest);
 };
-const FILE = path.join(G, "cards/flow.js");
-const src = `${dropExports(FILE, readSrc("js/gameplay/cards/flow.js")).text}\nmodule.exports = { startCards, act, playCardGuy };`;
-const m = new Module(FILE, module); m.filename = FILE; m.paths = Module._nodeModulePaths(path.dirname(FILE));
-m._compile(src, FILE);
+const flow = compileModule(path.join(G, "cards/flow.js"), ["playCardGuy"]); // playCardGuy IS flow.js'S OWN: A TEST CALLS IT
 Module._load = origLoad;
-const flow = m.exports;
 const { cards } = require("../../src/js/gameplay/cards/store.js");
 const settle = () => new Promise((r) => realTimeout(r, 30));
 
@@ -307,20 +278,4 @@ test("a finished older-version game with no stored board (fen null) still opens 
 	await settle();
 	assert.deepEqual(chess.loads, []);
 	assert.deepEqual(log.filter((l) => l[0] === "gameOver"), [["gameOver", result]]);
-});
-
-test("the harness compiles every exported declaration, an export let reads live, and an export it can't compile names its file", () => {
-	const all = "export let a = 1, b;\nexport class C {}\nexport async function d() {}\n\texport const e = { x: 1, y: 2 }, f = 3;\nexport function* g() {}\nexport var h;";
-	assert.deepEqual(dropExports("a.js", all).names, ["a", "b", "C", "d", "e", "f", "g", "h"]);
-	assert.equal(dropExports("a.js", all).text, `"use strict"; ${all.replaceAll("export", "")}`);
-	assert.equal(dropExports("a.js", "export\n/* a\nnote */ const a = 1;\nexport\nfunction b() {}").text.split("\n").length, 5); // THE FILE'S LINES, EVEN AFTER A BARE export
-	assert.throws(() => dropExports(path.join(G, "cards/cards.drag.js"), "const a = 1;\nexport const = 2;"), { name: "SyntaxError", message: /^cards\.drag\.js: .*\(2:13\)/ }); // A FILE THAT DOESN'T PARSE IS NAMED
-	assert.deepEqual(dropExports("a.js", "const said = `\nexport let no = 1;`; /*\nexport let nor = 2;\n*/").names, []); // TEXT, NOT AN EXPORT
-	const sub = compileSubFile(path.join(G, "cards/made.up.js"), "export let n = 1, m = 5;\nexport function bump() { n++; m++; }\nexport class Box {}");
-	sub.bump();
-	assert.deepEqual([sub.n, sub.m, typeof sub.Box], [2, 6, "function"]);
-	for (const code of ["const a = 1;\nexport { a };", "const a = 1;\nexport{ a };", "const a = 1;\nexport default a;", "export default function a() {}", "export * from \"./b.js\";", "const b = {};\nexport const { a } = b;"]) {
-		assert.throws(() => dropExports(path.join(G, "cards/cards.state.js"), code), /^Error: cards\.state\.js has an export this harness can't compile/, code);
-	}
-	assert.throws(() => compileSubFile(path.join(G, "cards/made.up.js"), "missing = 1;"), { name: "ReferenceError", message: /missing/ }); // COMPILED STRICT, AS AN ES MODULE RUNS
 });

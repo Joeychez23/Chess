@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction, functionSource, strictFunction } = require("../helpers/source.js");
+const { readSrc, functionSource, runFunctions } = require("../helpers/source.js");
 const { peekEvent, idleResult } = require("../../src/js/gameplay/replay/peek.js");
 
 const START = { review: false, saidShown: false };
@@ -84,12 +84,12 @@ test("the replay sends every step, the review's lines and a stop through peekEve
 /** The replay's own applyPeek & idlePeek, run on a stub sheet: { apply(event), state, calls } */
 function replayPeekOnStubs(state) {
 	const src = readSrc("js/gameplay/replay/index.js");
-	const cut = (name) => cutFunction(src, name);
 	const calls = [];
 	const sheet = { setText: (line) => calls.push(["setText", line]), setAct: (act) => calls.push(["setAct", act]), say: (text) => calls.push(["say", text]) };
 	const { reviewPeek } = require("../../src/js/gameplay/review/view.js");
-	const apply = strictFunction("replayPeek", "peekEvent", "peekSheet", "reviewPeek", "t", "moveText", `${cut("idlePeek")}${cut("applyPeek")} return applyPeek;`)(
-		state, peekEvent, () => sheet, reviewPeek, (text) => text, { textContent: "12... Nxe4" });
+	const { applyPeek: apply } = runFunctions(src, ["idlePeek", "applyPeek"], {
+		replayPeek: state, peekEvent, peekSheet: () => sheet, reviewPeek, t: (text) => text, moveText: { textContent: "12... Nxe4" }
+	});
 	return { apply, state, calls };
 }
 

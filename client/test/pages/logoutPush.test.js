@@ -2,13 +2,11 @@
 // THE PAGES NEED THEIR DOM AS THEY LOAD, SO EACH HANDLER'S SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { SRC, readSrc, functionBody, strictFunction } = require("../helpers/source.js");
+const { SRC, readSrc, runFunctions } = require("../helpers/source.js");
 const { source: settings } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
 const read = (file) => readSrc(`js/pages/${file}`);
-const logoutBody = functionBody(read("utils/index.js"), "handleLogout");
-const deleteBody = functionBody(settings, "handleDeleteData");
 
 /** removeThisDevice & auth.logout, each recorded in order */
 function stubs(remove = async () => {}) {
@@ -24,17 +22,15 @@ const click = { preventDefault() {}, stopPropagation() {} };
 async function logout(remove) {
 	const s = stubs(remove);
 	const button = { disabled: false, closest: () => null };
-	const run = strictFunction("e", "button", "auth", "removeThisDevice", "confirmPress", "setFill", `return (async () => {${logoutBody}\n})();`);
-	await run(click, button, s.auth, s.removeThisDevice, () => true, () => {});
+	await runFunctions(read("utils/index.js"), ["handleLogout"], { removeThisDevice: s.removeThisDevice, confirmPress: () => true, setFill: () => {} }).handleLogout(click, button, s.auth);
 	return s.calls;
 }
 
 async function deleteAccount(status, remove) {
 	const s = stubs(remove);
 	const deleteDataBtn = { disabled: false, innerText: "" }, deleteNote = { innerText: "" };
-	const run = strictFunction("e", "confirmDelete", "deleteDataBtn", "deleteNote", "deleteUserData", "USER_URL", "auth", "removeThisDevice", "t",
-		`return (async () => {${deleteBody}\n})();`);
-	await run(click, true, deleteDataBtn, deleteNote, async () => { s.calls.push("delete"); return { status }; }, "/api/user", s.auth, s.removeThisDevice, t);
+	const scope = { confirmDelete: true, deleteDataBtn, deleteNote, deleteUserData: async () => { s.calls.push("delete"); return { status }; }, USER_URL: "/api/user", auth: s.auth, removeThisDevice: s.removeThisDevice, t };
+	await runFunctions(settings, ["handleDeleteData"], scope).handleDeleteData(click);
 	return s.calls;
 }
 

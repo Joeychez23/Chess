@@ -39,12 +39,12 @@ test("a stopped clock keeps both times where they are and runs neither", () => {
 });
 
 /* ---- the clocks' name captions & the first-move warning (gameplay/clock/index.js, run on stubs) ---- */
-const { readSrc, cutFunction, strictFunction } = require("../helpers/source.js");
-const fnSource = (name) => cutFunction(readSrc("js/gameplay/clock/index.js"), name);
+const { readSrc, runFunctions } = require("../helpers/source.js");
+const clockSource = readSrc("js/gameplay/clock/index.js");
 function clockNames(game) {
 	const clockTopName = {};
 	const clockBottomName = {};
-	const api = strictFunction("game", "clockTopName", "clockBottomName", `let clockNames = { top: "", bottom: "" }; ${fnSource("setClockNames")} ${fnSource("drawNames")} return { setClockNames, drawNames };`)(game, clockTopName, clockBottomName);
+	const api = runFunctions(clockSource, ["setClockNames", "drawNames"], { game, clockTopName, clockBottomName, clockNames: { top: "", bottom: "" } });
 	return { ...api, clockTopName, clockBottomName };
 }
 
@@ -75,7 +75,7 @@ test("a watch page flipped to black keeps each name with its own clock", () => {
 
 test("the first-move warning shows on the player's turn of an online game and clears otherwise", () => {
 	const calls = [];
-	const run = (game, response) => strictFunction("game", "showStatus", "clearStatus", "t", "response", `${fnSource("syncFirstMove")} syncFirstMove(response);`)(game, (k, text) => calls.push(["show", k, text]), (k) => calls.push(["clear", k]), (s) => s, response);
+	const run = (game, response) => runFunctions(clockSource, ["syncFirstMove"], { game, showStatus: (k, text) => calls.push(["show", k, text]), clearStatus: (k) => calls.push(["clear", k]), t: (s) => s }).syncFirstMove(response);
 	const board = (turn) => `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ${turn} KQkq - 0 1`;
 	run({ playerColor: "w" }, { abort_ms: 30000, player_color: "w", game_board: board("w") });
 	assert.deepEqual(calls.pop(), ["show", "abort", "Make your first move within 30 seconds or the game is aborted."]);
@@ -91,7 +91,7 @@ test("the first-move warning shows on the player's turn of an online game and cl
 
 test("the first-move warning reads the player's side from the game state, a move or offer response has no player_color", () => {
 	const calls = [];
-	const run = (game, response) => strictFunction("game", "showStatus", "clearStatus", "t", "response", `${fnSource("syncFirstMove")} syncFirstMove(response);`)(game, (k) => calls.push(k), (k) => calls.push("clear"), (s) => s, response);
+	const run = (game, response) => runFunctions(clockSource, ["syncFirstMove"], { game, showStatus: (k) => calls.push(k), clearStatus: (k) => calls.push("clear"), t: (s) => s }).syncFirstMove(response);
 	const board = (turn) => `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ${turn} KQkq - 0 1`;
 	run({ playerColor: "w" }, { abort_ms: 30000, game_board: board("w") });
 	assert.equal(calls.pop(), "abort", "still owed on the player's turn");
