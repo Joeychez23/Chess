@@ -39,6 +39,7 @@ let renderCoffeeImg = false; // THE SCREEN IS WIDE ENOUGH FOR THE TABLE PROPS
 let mode = "classic"; // THE PAGE'S LAYOUT (pickMode): "classic", "left" OR "sheet"
 let modeFor = null; // THE WINDOW SIZE, VIEW & REPLAY BAR THE MODE WAS PICKED FOR
 
+// DEPRECATED: THE OLD TABLE PROPS (COFFEE, CARDS, CANDLE). KEPT BUT NOT SHOWN, & NEW ONES AREN'T PLANNED (#634). DON'T BUILD ON THEM
 // TABLE PROPS: img2 = IMAGE, shdw = SHADOW, img = STEAM ANIMATION FRAMES (EMPTY, SO NO STEAM)
 // !NOTE: THE PROPS ARE NEVER GIVEN A SIZE (A SMALL BOARD SETS IT TO 0), SO THEY DRAW AT 0 x 0 (HIDDEN) RIGHT NOW
 let coffeeObj = { img: [], img2: 52, shdw: 53, x: null, y: null, width: null, height: null }
@@ -149,7 +150,7 @@ export function renderBoard() {
 		}
 	}
 
-	if (renderCoffeeImg) { // TABLE PROPS ON WIDE SCREENS
+	if (renderCoffeeImg) { // DEPRECATED (coffeeObj): TABLE PROPS ON WIDE SCREENS
 		renderCoffee();
 		ctx.drawImage(images[deckObj.shdw].image, deckObj.x, deckObj.y, deckObj.width, deckObj.height);
 		ctx.drawImage(images[deckObj.img2].image, deckObj.x, deckObj.y, deckObj.width, deckObj.height);
@@ -218,6 +219,7 @@ function drawCoordinates() {
 // Render Coffee
 /* ---------------------------------------------------------------- */
 /**
+ * @deprecated the old table props, kept but not shown (coffeeObj)
  * @description Renders steaming coffee to the table. Draws the cup & its shadow, the steam frames (coffeeObj.img) are empty
  * so there's no steam right now
  */
