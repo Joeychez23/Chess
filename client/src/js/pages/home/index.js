@@ -404,5 +404,5 @@ async function handleNewSoloGame(e) {
 		stopLoading();
 		return console.log(response);
 	}
-	goToPage(`/play/${response.game_id}`); // Once the images are in
+	goToPage(`/play/${encodeURIComponent(response.game_id)}`); // Once the images are in
 }

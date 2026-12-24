@@ -46,7 +46,7 @@ test("a 503 from newCardsGame shows the not-closed line under the box and leaves
 	assert.equal(note, NOT_CLOSED);
 	assert.deepEqual(calls, ["start", "stop"]); // LOADING UNDONE, NO PAGE CHANGE, NO GAME LOADED
 	assert.equal((await press({ status: 503 })).note, NOT_CLOSED); // THE TEXT IS THE PAGE'S OWN, NOT ONLY THE SERVER'S
-	assert.deepEqual((await press({ status: 200, game_id: "n1" })).calls, ["start", "go:/play/n1"]);
+	assert.deepEqual((await press({ status: 200, game_id: "n/1" })).calls, ["start", "go:/play/n%2F1"]);
 });
 
 test("a 503 with no replace asked (the data service is down) is not the forfeit's: the plain line", async () => {
