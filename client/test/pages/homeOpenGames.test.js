@@ -47,7 +47,7 @@ test("a row reads the opponent, whose move, the settings and the time left", () 
 	assert.ok(link.classList.contains("gameCard"));
 	assert.equal(link.attrs.href, "/play/g%2F1");
 	assert.ok(link.classList.contains("yourMove"));
-	assert.equal(find(row, "gameWho").innerText, "Ada");
+	assert.equal(find(row, "openGameWho").innerText, "Ada");
 	assert.equal(find(row, "gameTurn").innerText, "Your move");
 	assert.equal(find(row, "gameMeta").innerText, "You play white // C50 Italian Game");
 	assert.equal(find(row, "gameClock").innerText, "2d 3h left");
@@ -60,12 +60,12 @@ test("a row reads the opponent, whose move, the settings and the time left", () 
 
 test("an AI row names its bot and level, and waits on the AI", () => {
 	const { row } = openGameRow(doc, pip, { 600: "Pip" }, text);
-	assert.equal(find(row, "gameWho").innerText, "Pip");
+	assert.equal(find(row, "openGameWho").innerText, "Pip");
 	assert.equal(find(row, "gameTurn").innerText, "AI's move");
 	assert.equal(find(row, "gameMeta").innerText, "AI 600 // You play white");
 	assert.equal(find(row, "gameClock"), undefined);
 	assert.ok(!row.children[0].classList.contains("yourMove"));
-	assert.equal(find(openGameRow(doc, pip, null, text).row, "gameWho").innerText, "AI");
+	assert.equal(find(openGameRow(doc, pip, null, text).row, "openGameWho").innerText, "AI");
 	assert.equal(gameWho(pip, null, text), "AI");
 	assert.equal(turnText(pip), "AI's move");
 });
@@ -73,7 +73,7 @@ test("an AI row names its bot and level, and waits on the AI", () => {
 test("a card game reads Chess Cards with no AI level", () => {
 	const cards = { ...lena, mode: "cards" };
 	const { row } = openGameRow(doc, cards, { 1900: "Lena" }, text);
-	assert.equal(find(row, "gameWho").innerText, "Chess Cards");
+	assert.equal(find(row, "openGameWho").innerText, "Chess Cards");
 	assert.equal(find(row, "gameMeta").innerText, "You play black");
 	assert.equal(gameMeta(cards, text), "You play black");
 });
@@ -82,7 +82,7 @@ test("every row ends with Continue game", () => {
 	for (const game of [ada, lena]) {
 		const words = find(openGameRow(doc, game, {}, text).row, "gameText");
 		const last = words.children[words.children.length - 1];
-		assert.ok(last.classList.contains("gameGo"), game.game_id);
+		assert.ok(last.classList.contains("openGameGo"), game.game_id);
 		assert.equal(last.innerText, "Continue game");
 		assert.equal(last.tag, "span");
 		assert.ok(words.children.every((c) => c.tag == "span"));
@@ -148,7 +148,7 @@ test("no open games: the box says so and is marked empty", async () => {
 test("names reach the page as text, never markup", () => {
 	const name = "<img src=x onerror=1>";
 	const { row } = openGameRow(doc, { ...bob, opponent_name: name }, {}, text);
-	assert.equal(find(row, "gameWho").innerText, name);
+	assert.equal(find(row, "openGameWho").innerText, name);
 	const source = readSrc("js/pages/home/openGames.js");
 	assert.ok(!source.includes("innerHTML"));
 });
