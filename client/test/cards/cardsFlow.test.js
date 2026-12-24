@@ -4,7 +4,7 @@
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path"), Module = require("node:module");
-const { parse } = require("acorn"); // COMES WITH webpack, WHICH READS THE CLIENT'S MODULES WITH IT
+const { parse } = require("acorn"); // THE PARSER webpack READS THE CLIENT'S MODULES WITH
 
 const { SRC, readSrc } = require("../helpers/source.js");
 

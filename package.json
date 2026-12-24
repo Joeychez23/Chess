@@ -8,10 +8,11 @@
 	},
 	"name": "chess",
 	"description": "<a href=\"https://aws-prac-route53.com/\" target=\"_blank\"> https://aws-prac-route53.com/ </a>",
-	"version": "2.29.3",
+	"version": "2.29.4",
 	"devDependencies": {
 		"@babel/core": "^7.15.0",
 		"@babel/preset-env": "^7.15.0",
+		"acorn": "^8.19.0",
 		"babel-loader": "^8.2.2",
 		"css-loader": "^6.2.0",
 		"dotenv-webpack": "^8.0.1",
