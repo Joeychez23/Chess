@@ -123,6 +123,13 @@ const cardsView = {
 const gone = ({ view }) => [view.room, view.glass, view.monitor, view.cards, view.cardTemplate, view.table, view.ambient.length];
 const NOTHING = [null, null, null, null, null, null, 0];
 
+test("a board whose room is still loading stands on the baize table, fading into fog of the background's colour", () => {
+	const { view, container } = mountBoard();
+	const { fog, background } = view.scene;
+	assert.deepEqual([view.surroundings.userData.table.visible, fog.near, fog.far, fog.color.getHex()], [true, 50, 150, background.getHex()]);
+	assert.equal(container.style.backgroundColor, background.getStyle());
+});
+
 test("a room that loads takes the baize table's place, its timers running", async () => {
 	const board = mountBoard();
 	await board.arrive(roomParts());

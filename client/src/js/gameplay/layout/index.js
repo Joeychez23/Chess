@@ -124,13 +124,13 @@ export function renderBoard() {
 	game.tileWidth = bw / 8;
 	game.tileHeight = bh / 8;
 	drawCoordinates();
-	placeTableProps(rects && propSpots(rects, safe.left, cw, game.tileWidth)); // null IN EVERY OTHER LAYOUT: THEY GO
 
 	game.xPieceOffset = bw / 5.75; // PIECE IMAGES ARE A SQUARE PLUS THIS, CENTERED ON THE SQUARE
 	game.yPieceOffset = bh / 4.25;
 	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight, rects?.panel); // THE PANEL GOES ON THE BOARD'S RIGHT
 	placeEvalBar(xBoardStart, yBoardStart, boardHeight, rects?.evalLeft);
 	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
+	placeTableProps(rects && propSpots(rects, safe.left, cw, game.tileWidth)); // null IN EVERY OTHER LAYOUT: THEY GO
 
 	const onBoard = (tile) => Math.min(Math.max(tile, 0), 7); // A DRAGGED PIECE STAYS ON THE BOARD: THE EDGE SQUARE NEAREST THE MOUSE
 	let clickX = onBoard(game.tileX) * game.tileWidth; // SQUARE UNDER THE MOUSE IN PIXELS

@@ -10,18 +10,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { readSrc, SRC } = require("../helpers/source.js");
 const { withGlobals, memoryStorage } = require("../helpers/browserStubs.js");
+const { element } = require("../helpers/element.js");
 
 const FILE = path.join(SRC, "js/gameplay/layout/tableProps.js");
 const SPOTS = { square: 170, leftMiddle: 260, rightMiddle: 3180, top: 69, height: 1359 };
 
-function fakeElement() {
-	return {
-		children: [], attrs: {}, hidden: false,
-		style: { vars: {}, sets: 0, setProperty(name, value) { this.vars[name] = value; this.sets++; } },
-		setAttribute(name, value) { this.attrs[name] = value; },
-		append(child) { this.children.push(child); },
-	};
-}
+/** A stand-in element whose style keeps the custom properties set on it (vars) & how many times one was set (sets) */
+const fakeElement = () => Object.assign(element(), { style: { vars: {}, sets: 0, setProperty(name, value) { this.vars[name] = value; this.sets++; } } });
 
 /** run gets placeTableProps on a fresh module, the elements put after the canvas & the pictures asked for */
 function withProps(theme, run) {
@@ -98,7 +93,7 @@ test("a prop shows once its picture is in, one that never loads leaves its spot 
 test("the props are decoration: hidden from screen readers & clicks go through", () => {
 	withProps(null, (placeTableProps, placed) => {
 		placeTableProps(SPOTS);
-		assert.equal(placed[0].attrs["aria-hidden"], "true");
+		assert.equal(placed[0].attributes["aria-hidden"], "true");
 	});
 	assert.match(readSrc("css/tableProps.css"), /#tableProps \{[^}]*pointer-events: none;/);
 });

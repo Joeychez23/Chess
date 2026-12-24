@@ -36,14 +36,15 @@ function settle(mesh, spot) {
  * @param  {[object]} mountedView [the view the room was added to]
  */
 export function regroundPiles(mountedView) {
+	const ground = pileY();
 	for (const mesh of mountedView.taken.values()) {
-		mesh.userData.ground = pileY();
-		mesh.position.y = pileY();
+		mesh.userData.ground = ground;
+		mesh.position.y = ground;
 		updateShadow(mesh);
 		shadeOnGround(mesh);
 	}
 	for (const anim of mountedView.anims) {
-		if (anim.y1 !== 0 && anim.mesh.userData.spot) { anim.y1 = pileY(); }
+		if (anim.y1 !== 0 && anim.mesh.userData.spot) { anim.y1 = ground; }
 	}
 }
 

@@ -1,7 +1,7 @@
 /*
  *  boardLeft.js  --  chess frontend
  *	Board on the Left
- *	The 2D landscape layout from 660px wide: the board sits on the screen's left, the eval bar on its right edge & the side panel
+ *	The 2D landscape layout from 480px wide (MIN_PAGE): the board sits on the screen's left, the eval bar on its right edge & the side panel
  *	takes the rest of the width (260px to 720px, two columns from 500px). An ultrawide's width past that is split on both sides, with the
  *	table's props where they fit (propSpots). When that would make the board smaller than the sheet mode's
  *	(the board centred, the panel as the peek sheet at the bottom) the sheet mode wins. No DOM: layout/index.js sizes the page with it
