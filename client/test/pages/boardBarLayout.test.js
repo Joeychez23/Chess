@@ -8,7 +8,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, runFunctions } = require("../helpers/source.js");
 
 const read = (file) => readSrc(`js/${file}`);
 
@@ -37,14 +37,13 @@ test("a guest whose game can't be made gets Login/Signup on Exit, never Logout",
 	const notFound = read("pages/play/index.js").match(/function gameNotFound[\s\S]*?\n}/)[0];
 	assert.match(notFound, /openRefusalMenu\(title, auth, sessionUser\)/);
 	// openRefusalMenu RUN AGAINST A STUB DOCUMENT: THE PAGE'S HELPERS ONLY LOAD IN THE BROWSER
-	const body = read("pages/utils/boardRefusal.js").match(/export function openRefusalMenu\(title, auth, sessionUser\) \{([\s\S]*?)\n}/)[1];
-	const openRefusalMenu = new Function("title", "auth", "sessionUser", "document", "window", "t", "GAME_ITEM_IDS", "startNav", "startLogoutButtons", "showTableBackground", body);
 	const exitWith = (sessionUser) => {
 		const elements = {};
 		const element = (id) => elements[id] ||= { id, parentElement: {}, classes: [], classList: { add(name) { this.owner.classes.push(name); } }, addEventListener() {}, focus() {} };
 		const document = { getElementById: (id) => { const el = element(id); el.classList.owner = el; return el; } };
 		let logoutButtons = false;
-		openRefusalMenu("Game not found", {}, sessionUser, document, { location: {} }, (text) => text, ["optResume"], () => () => {}, () => { logoutButtons = true; }, () => {});
+		const scope = { document, window: { location: {} }, t: (text) => text, GAME_ITEM_IDS: ["optResume"], startNav: () => () => {}, startLogoutButtons: () => { logoutButtons = true; }, showTableBackground: () => {} };
+		runFunctions(read("pages/utils/boardRefusal.js"), ["openRefusalMenu"], scope).openRefusalMenu("Game not found", {}, sessionUser);
 		return { text: elements.optExit.textContent, classes: elements.optExit.classes, logoutButtons };
 	};
 	assert.deepEqual(exitWith(null), { text: "Login/Signup", classes: [], logoutButtons: false });

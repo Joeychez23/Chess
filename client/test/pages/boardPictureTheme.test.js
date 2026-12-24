@@ -8,7 +8,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { SRC, readSrc } = require("../helpers/source.js");
+const { SRC } = require("../helpers/source.js");
+const { runModule } = require("../helpers/esModule.js");
 
 const themes = require(path.join(SRC, "js/gameplay/themes/index.js"));
 themes.THEMES.push({ id: "test-set", label: "Test", frame3d: 0x111111 });
@@ -38,8 +39,7 @@ function loadPicture(fails = () => false) {
 		"../../gameplay/draw/facing.js": require(path.join(SRC, "js/gameplay/draw/facing.js")),
 		"../../gameplay/themes/index.js": themes,
 	};
-	const source = readSrc("js/pages/utils/boardPicture.js").replace(/^export /gm, "");
-	const exported = new Function("require", "Image", "document", `${source}\nreturn { drawBoardPicture, START_PICTURE_GAME };`)((name) => modules[name], Image, document);
+	const exported = runModule("js/pages/utils/boardPicture.js", { require: (name) => modules[name], Image, document });
 	return { ...exported, requested, created, canvas };
 }
 

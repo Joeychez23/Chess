@@ -4,26 +4,26 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { SRC, readSrc, functionBody } = require("../helpers/source.js");
+const { SRC, readSrc, functionBody, runStrict, runFunctions } = require("../helpers/source.js");
 const { t, tm } = require("../../src/js/i18n/index.js"); // ENGLISH IN NODE
 const { puzzlesHref } = require("../../src/js/gameplay/puzzle/themes.js");
 const { rangeParam } = require("../../src/js/gameplay/puzzle/gauntlet.js");
 
 const source = readSrc("js/pages/home/index.js");
 const body = (name) => functionBody(source, name);
-const AsyncFunction = (async () => {}).constructor;
 
 // handlePuzzleStart ON STUBS: THE SERVER'S ANSWER IS response
 async function start(response, picks = { range: rangeParam(1400), length: "10", theme: "fork" }) {
 	const seen = { sent: [], went: [], loading: [], stopped: 0 };
 	const note = { textContent: "" };
 	const e = { preventDefault() { this.prevented = true; }, submitter: { id: "start" } };
-	const run = new AsyncFunction("e", "puzzleRangeSelect", "puzzleLengthSelect", "puzzleThemeSelect", "puzzleNote", "startGauntlet", "CHESS_URL",
-		"goToPage", "startLoading", "stopLoading", "readRangeParam", "t", "tm", body("handlePuzzleStart"));
-	await run(e, { value: picks.range }, { value: picks.length }, { value: picks.theme }, note,
-		async (url, settings) => { seen.sent.push([url, settings]); return response; }, "/api/chess",
-		(to) => seen.went.push(to), (btn) => seen.loading.push(btn), () => { seen.stopped++; },
-		require("../../src/js/gameplay/puzzle/gauntlet.js").readRangeParam, t, tm);
+	const { handlePuzzleStart } = runFunctions(source, ["handlePuzzleStart"], {
+		puzzleRangeSelect: { value: picks.range }, puzzleLengthSelect: { value: picks.length }, puzzleThemeSelect: { value: picks.theme }, puzzleNote: note,
+		startGauntlet: async (url, settings) => { seen.sent.push([url, settings]); return response; }, CHESS_URL: "/api/chess",
+		goToPage: (to) => seen.went.push(to), startLoading: (btn) => seen.loading.push(btn), stopLoading: () => { seen.stopped++; },
+		readRangeParam: require("../../src/js/gameplay/puzzle/gauntlet.js").readRangeParam, t, tm
+	});
+	await handlePuzzleStart(e);
 	assert.equal(e.prevented, true);
 	assert.deepEqual(seen.loading, [e.submitter]);
 	return { ...seen, note: note.textContent };
@@ -55,8 +55,7 @@ test("a gauntlet that can't start says why in the box's note and stays on Home",
 
 test("Unlimited's link follows the selects", () => {
 	const link = { href: "" };
-	const run = (range, theme) => new Function("puzzleUnlimited", "puzzleRangeSelect", "puzzleThemeSelect", "puzzlesHref", body("showUnlimitedHref"))(
-		link, { value: range }, { value: theme }, puzzlesHref);
+	const run = (range, theme) => runStrict(body("showUnlimitedHref"), { puzzleUnlimited: link, puzzleRangeSelect: { value: range }, puzzleThemeSelect: { value: theme }, puzzlesHref });
 	run(rangeParam(1800), "pin");
 	assert.ok(link.href.endsWith(puzzlesHref({ mode: "unlimited", range: rangeParam(1800), theme: "pin" })), link.href);
 	assert.match(link.href, /mode=unlimited/);

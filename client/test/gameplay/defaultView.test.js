@@ -3,7 +3,7 @@
 // loadView'S SOURCE IS RUN ON STUBS (AS experimentalCards.test.js DOES), THE MENU MODULE NEEDS ITS DOM AS IT LOADS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, runStrict } = require("../helpers/source.js");
 
 const menu = readSrc("js/gameplay/menu/index.js");
 const body = functionBody(menu, "loadView");
@@ -11,7 +11,7 @@ const VIEWS = { TWO_D: "2d", THREE_D: "3d" };
 
 function loadView(saved, canRun) {
 	const localStorage = { getItem: (key) => { if (saved instanceof Error) { throw saved; } return key === "VIEW" ? saved : null; } };
-	return new Function("setViewWords", "onViewChange", "can3D", "localStorage", "VIEWS", "VIEW_KEY", body)(() => {}, () => {}, () => canRun, localStorage, VIEWS, "VIEW");
+	return runStrict(body, { setViewWords: () => {}, onViewChange: () => {}, can3D: () => canRun, localStorage, VIEWS, VIEW_KEY: "VIEW" });
 }
 
 test("nothing saved, or storage blocked: 2D, even where 3D can run", () => {
@@ -32,7 +32,7 @@ test("a saved 2d, or anything else, is 2D", () => {
 test("every game's start sets the View button's words & keeps them on a fallback, not only loadView", () => {
 	const calls = [];
 	const setViewWords = (on) => calls.push(["words", on]);
-	new Function("setViewWords", "onViewChange", "VIEWS", functionBody(menu, "watchViewWords"))(setViewWords, (listener) => calls.push(["listener", listener]), VIEWS);
+	runStrict(functionBody(menu, "watchViewWords"), { setViewWords, onViewChange: (listener) => calls.push(["listener", listener]), VIEWS });
 	assert.deepEqual(calls, [["words", "2d"], ["listener", setViewWords]]);
 	assert.doesNotMatch(body, /setViewWords|onViewChange/); // A CARD GAME'S 3D NEVER CALLS loadView
 	assert.match(functionBody(readSrc("js/gameplay/index.js"), "startGame"), /^\s*watchViewWords\(\);/); // FIRST, BEFORE A GAME THAT COULDN'T LOAD RETURNS

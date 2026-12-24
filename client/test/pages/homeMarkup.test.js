@@ -2,7 +2,7 @@
 // REDESIGN: THE BOX ORDER (= THE PHONE ORDER), THE QUIET LINE BESIDE EACH HEADING, THE IDS THE SCRIPTS LOOK UP, THE WAITING LINE TO /friends
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, runStrict } = require("../helpers/source.js");
 const { renderPage, parseTreeWithText, allNodes, textOf, classes, inside, idLookups } = require("../helpers/html.js");
 
 // THE PAGE AS WEBPACK BUILDS IT (THE SITE BAR IS GENERATED: siteBar.js)
@@ -54,7 +54,7 @@ test("an old challenge link goes to /friends", () => {
 	const redirect = /^if \(new URLSearchParams\(location\.search\)\.has\("challenge"\)\).*$/m.exec(source);
 	assert.ok(redirect, "index.js has the redirect");
 	assert.ok(redirect.index < source.indexOf("startLanguage();"), "before anything draws");
-	const run = (search) => { const location = { search, replaced: null, replace(url) { this.replaced = url; } }; new Function("location", redirect[0])(location); return location.replaced; };
+	const run = (search) => { const location = { search, replaced: null, replace(url) { this.replaced = url; } }; runStrict(redirect[0], { location }); return location.replaced; };
 	assert.equal(run("?challenge=bob"), "/friends?challenge=bob");
 	assert.equal(run("?online=180%2B2"), null); // PLAY ONLINE'S CLOCK STAYS ON HOME
 	assert.equal(run(""), null);

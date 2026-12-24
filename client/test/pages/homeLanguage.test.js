@@ -3,7 +3,7 @@
 // SPANISH i18n (CUT BY test/helpers/source.js)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body, bracedBody, runFunctions } = require("../helpers/source.js");
+const { readSrc, functionBody: body, bracedBody, runFunctions, runStrict } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
 const src = (file) => readSrc(`js/pages/${file}`);
@@ -28,7 +28,7 @@ test("Home tells the account its language once the player's data is in", () => {
 });
 
 const timeLeftBody = bracedBody(src("utils/timeLeft.js"), "timeLeftText"); // A DEFAULT WITH () IN IT
-const timeLeftText = (i18n, deadline, now) => new Function("deadline", "now", "t", timeLeftBody)(deadline, now, i18n.t);
+const timeLeftText = (i18n, deadline, now) => runStrict(timeLeftBody, { deadline, now, t: i18n.t });
 
 test("time left reads in Spanish, and in English as before", () => {
 	const now = 1_000_000_000;
@@ -43,7 +43,7 @@ test("time left reads in Spanish, and in English as before", () => {
 	assert.equal(timeLeftText(en, at(0), now), "Under a minute left");
 });
 
-const colorText = (i18n, color, params) => new Function("playerColor", "startParams", "t", "tn", body(src("utils/index.js"), "colorText"))(color, params, i18n.t, i18n.tn);
+const colorText = (i18n, color, params) => runStrict(body(src("utils/index.js"), "colorText"), { playerColor: color, startParams: params, t: i18n.t, tn: i18n.tn });
 
 test("a game's start settings read in Spanish, and in English as before", () => {
 	const all = { color: "random", fen: "x", takebacks: 0, days_per_move: 3, spectators: 0 };
@@ -56,8 +56,8 @@ test("a game's start settings read in Spanish, and in English as before", () => 
 
 test("a result reason reads in Spanish; RESULT_REASONS keeps its English for the callers that compare it", () => {
 	const source = src("utils/resultReasons.js");
-	const REASONS = new Function(`${/const RESULT_REASONS = (\{[\s\S]*?\n\});/.exec(source)[1].replace(/^/, "return ")}`)();
-	const reasonLine = (i18n, reason) => new Function("reason", "RESULT_REASONS", "t", body(source, "reasonLine"))(reason, REASONS, i18n.t);
+	const REASONS = runStrict(`${/const RESULT_REASONS = (\{[\s\S]*?\n\});/.exec(source)[1].replace(/^/, "return ")}`);
+	const reasonLine = (i18n, reason) => runStrict(body(source, "reasonLine"), { reason, RESULT_REASONS: REASONS, t: i18n.t });
 	assert.equal(REASONS.checkmate, "by Checkmate");
 	assert.equal(reasonLine(es, "checkmate"), "por jaque mate");
 	assert.equal(reasonLine(es, "timeout"), "por tiempo");
