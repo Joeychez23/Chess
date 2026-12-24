@@ -27,6 +27,12 @@ test("in sheet mode renderBoard gives the panel no rect & the eval bar no left o
 	assert.match(body, /placeMoveList\(xBoardStart \+ boardWidth, yBoardStart, boardHeight, rects\?\.panel\)/, "no rect: the peek path");
 });
 
+test("renderBoard places the table's props from the rects & the square it draws, & takes them off in every other layout", () => {
+	const body = cutFunction(readSrc("js/gameplay/layout/index.js"), "renderBoard");
+	assert.match(body, /placeTableProps\(rects && propSpots\(rects, safe\.left, cw, game\.tileWidth\)\)/); // NO RECTS (3D, THE SHEET, A PHONE): null
+	assert.ok(body.indexOf("game.tileWidth = ") < body.indexOf("placeTableProps("), "after the square's size is known");
+});
+
 /** pickMode with stand-ins: the body's classes, its style & the safe area */
 function loadPick({ panelPeek = true, peek = 0, replayBar = 0 } = {}) {
 	const bodyClasses = new Set(panelPeek ? ["panelPeek"] : []);

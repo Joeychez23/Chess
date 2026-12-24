@@ -8,7 +8,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readSrc } = require("../helpers/source.js");
-const { wantsBoardLeft, boardLeftRects, boardMode, sheetBoard, PEEK, MARGIN } = require("../../src/js/gameplay/layout/boardLeft.js");
+const { wantsBoardLeft, boardLeftRects, propSpots, boardMode, sheetBoard, PEEK, MARGIN, PANEL_MAX } = require("../../src/js/gameplay/layout/boardLeft.js");
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
 test("applies to a landscape 2D page from 660px wide", () => {
@@ -37,9 +37,33 @@ test("a landscape tablet: the board takes the width the 260px panel leaves", () 
 	near(r.board.width, 708); near(r.board.height, 579.27); near(r.board.y, 57 + (711 - 579.27) / 2);
 	near(r.panel.left, 744); near(r.panel.width, 268); near(r.panel.top, 69);
 });
-test("an ultrawide: the panel stops at 720px", () => {
+test("an ultrawide: the panel stops at 720px & the width left over is halved on both sides", () => {
 	const r = boardLeftRects(0, 0, 2560, 1080);
-	near(r.board.width, 1290.67); near(r.panel.left, 1326.67); near(r.panel.width, 720);
+	near(r.board.width, 1290.67); near(r.panel.width, 720);
+	near(r.board.x, 262.67); near(2560 - r.panel.left - r.panel.width, 262.67);
+	near(r.evalLeft - r.board.x - r.board.width, 6); near(r.panel.left - r.board.x - r.board.width, 24); // THE THREE KEEP THEIR GAPS
+});
+test("the board leaves the left edge only once the panel is at its widest, without a jump", () => {
+	const full = 2 * MARGIN + (1000 - 2 * MARGIN) * 11 / 9 + 24 + PANEL_MAX; // THE PAGE THAT FITS EXACTLY AT 1000 HIGH
+	near(boardLeftRects(0, 0, full - 50, 1000).board.x, MARGIN); near(boardLeftRects(0, 0, full - 50, 1000).panel.width, PANEL_MAX - 50);
+	near(boardLeftRects(0, 0, full, 1000).board.x, MARGIN);
+	near(boardLeftRects(0, 0, full + 10, 1000).board.x, MARGIN + 5);
+});
+test("the props stand in the middle of the clear table on each side, as big as a square makes them", () => {
+	const r = boardLeftRects(40, 57, 3400, 1383);
+	const spots = propSpots(r, 40, 3400, 170);
+	near(spots.leftMiddle - 40, (r.board.x - 40) / 2);
+	near(spots.rightMiddle, (r.panel.left + r.panel.width + 3440) / 2);
+	assert.deepEqual([spots.square, spots.top, spots.height], [170, 69, 1359]);
+});
+test("no props where a side can't hold the cup", () => {
+	const sides = (cw, ch, square) => propSpots(boardLeftRects(0, 0, cw, ch), 0, cw, square);
+	assert.equal(sides(1440, 739, 88), null); // A LAPTOP: THE PANEL TAKES IT ALL
+	assert.equal(sides(1920, 743, 89), null); // CENTRED, 148px A SIDE
+	assert.ok(sides(2560, 1023, 124)); // 2560x1080 UNDER THE BAR
+	const r = boardLeftRects(0, 0, 2560, 1080), side = r.board.x;
+	assert.ok(propSpots(r, 0, 2560, (side - 16) / 2.2 - 0.01));
+	assert.equal(propSpots(r, 0, 2560, (side - 16) / 2.2 + 0.01), null);
 });
 test("a phone on its side", () => {
 	const r = boardLeftRects(0, 0, 844, 390);
@@ -89,6 +113,13 @@ test("fuzz: every board fits its area, the sheet's leaves the peek & a margin fr
 		assert.ok(b.width > 0 && b.height > 0, at);
 		assert.ok(b.x >= left && b.x + b.width <= left + cw + 1e-9, at);
 		assert.ok(b.y >= top && b.y + b.height <= top + ch + 1e-9, at);
+		if (mode == "left") {
+			const { panel } = boardLeftRects(left, top, cw, ch);
+			const right = left + cw - panel.left - panel.width;
+			assert.ok(panel.left > b.x + b.width && panel.width <= PANEL_MAX, at);
+			near(b.x - left, right); // CENTRED, OR 12 & 12
+			assert.ok(right >= MARGIN - 1e-9, at);
+		}
 		if (mode == "sheet") { assert.ok(b.y + b.height <= top + ch - PEEK - MARGIN + 1e-9, at); }
 	}
 });
