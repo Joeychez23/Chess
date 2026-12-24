@@ -31,18 +31,19 @@ function settle(mesh, spot) {
 }
 
 /**
- * @description The room came in: the piles stand on the desk now, not the baize, and a piece on its way there lands on it
+ * @description The room came in: the piles stand on the desk now, not the baize, and a piece on its way there lands on it.
+ * Or it went out again (three.mount.js removeRoom): they stand on the baize
  * @param  {[object]} mountedView [the view the room was added to]
  */
 export function regroundPiles(mountedView) {
 	for (const mesh of mountedView.taken.values()) {
-		mesh.userData.ground = DESK_Y;
-		mesh.position.y = DESK_Y;
+		mesh.userData.ground = pileY();
+		mesh.position.y = pileY();
 		updateShadow(mesh);
 		shadeOnGround(mesh);
 	}
 	for (const anim of mountedView.anims) {
-		if (anim.y1 !== 0 && anim.mesh.userData.spot) { anim.y1 = DESK_Y; }
+		if (anim.y1 !== 0 && anim.mesh.userData.spot) { anim.y1 = pileY(); }
 	}
 }
 

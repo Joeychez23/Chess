@@ -25,7 +25,7 @@ import { t } from "../../i18n/index.js"; // THE PLAYER'S LANGUAGE
 import { showHint, removeHint } from "./hint.js";
 import { perfStart, perfStop, perfFrame, perfMoving, perfLost } from "./perf.js"; // ?perf=1's readout for phone tests
 
-import { resize, placeCamera, stepCamera, sideAngle, stepZoom } from "./camera/index.js";
+import { resize, placeCamera, resetCamera, stepCamera, sideAngle, stepZoom } from "./camera/index.js";
 import { scriptedMove, stopGlide } from "./camera/camera.glide.js";
 import {
 	createControls, onPointerDown, onPointerMove, onPointerUp, onMonitorShow, onPointerLeave, onClick, onWheel,
@@ -64,6 +64,7 @@ function pauseAmbient(paused) {
  * @param  {[object]} mountedView [the view it's for, a board unmounted meanwhile gets nothing]
  */
 async function addRoom(mountedView) {
+	const { fog, background } = mountedView.scene; // The baize table's, for removeRoom()
 	try {
 		const { group, screen, fire, clock, card } = await createRoom({
 			phone: mountedView.phone,
@@ -112,13 +113,31 @@ async function addRoom(mountedView) {
 		console.warn("3D library didn't load, staying on the baize table", error);
 		reportError(`3D library couldn't load: ${error.message}`, "3d-board");
 		if (view !== mountedView) { return; }
-		if (mountedView.monitor) { // Made before what threw: no menu on a half built room
-			mountedView.monitor.reset();
-			mountedView.monitor = null;
-			setMonitorView(null);
-		}
+		const hadTable = Boolean(mountedView.table);
+		if (mountedView.room) { removeRoom(mountedView, { fog, background }); }
 		mountedView.monitorOptions.onChange({ ready: false, state: null });
+		if (hadTable) { mountedView.cardOptions.onTable({ kind: "table" }); } // flow.js: the prompt's plaques went with it, its 2D buttons show
 	}
+}
+
+// Takes a room that threw partway out again & puts back what addRoom changed: the baize table, the fog, the background, the
+// piles and the camera. None of it was drawn yet, so there is no GPU copy to free
+function removeRoom(mountedView, { fog, background }) {
+	const { scene, room, cards, table } = mountedView;
+	mountedView.animations.finish();
+	if (cards) { cards.dispose(); }
+	if (table) { table.dispose(); }
+	mountedView.ambient.forEach((part) => part.dispose()); // The screen lets go of the monitor's view(), which may be what threw
+	mountedView.ambient = [];
+	Object.assign(mountedView, { room: null, glass: null, monitor: null, cards: null, cardTemplate: null, table: null });
+	scene.remove(room);
+	regroundPiles(mountedView);
+	mountedView.surroundings.userData.table.visible = true;
+	scene.fog = fog;
+	scene.background = background;
+	mountedView.container.style.backgroundColor = background.getStyle();
+	resize(); // The camera's limits without a card table, and back from a promotion's frame
+	if (table) { resetCamera(mountedView.side); } // The table had opened on its own spot (openCardCamera)
 }
 
 /* ---------------------------------------------------------------- */
@@ -161,7 +180,7 @@ function frame(now) {
 }
 
 function onVisibility() {
-	pauseAmbient(document.hidden); // The monitor's face stops blinking in a hidden tab, its drive lamps, the fire's and the clock's frames
+	pauseAmbient(document.hidden || view.lost); // The monitor's face stops blinking in a hidden tab, its drive lamps, the fire's and the clock's frames
 	if (!document.hidden) {
 		requestRender();
 		return;
