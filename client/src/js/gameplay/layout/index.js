@@ -18,7 +18,8 @@ const { placeEvalBar } = require("../analysis/index.js"); // PUTS THE EVALUATION
 const { placeClocks } = require("../clock/index.js"); // PUTS THE CHESS CLOCKS ABOVE & BELOW THE BOARD
 const { drawBoard } = require("../renderer/index.js"); // DRAWS THE BOARD THAT'S ON (2D OR 3D)
 const renderer = require("../renderer/index.js"); // 2D OR 3D, READ AT CALL TIME
-const { boardMode, boardLeftRects, sheetBoard, PEEK } = require("./boardLeft.js"); // THE 2D LANDSCAPE LAYOUTS: THE BOARD ON THE LEFT & THE PANEL IN THE REST, OR THE BOARD CENTRED & THE PANEL AS THE PEEK SHEET
+const { boardMode, boardLeftRects, propSpots, sheetBoard, PEEK } = require("./boardLeft.js"); // THE 2D LANDSCAPE LAYOUTS: THE BOARD ON THE LEFT & THE PANEL IN THE REST, OR THE BOARD CENTRED & THE PANEL AS THE PEEK SHEET
+const { placeTableProps } = require("./tableProps.js"); // THE CANDLE, THE DECK & THE COFFEE ON AN ULTRAWIDE'S SPARE TABLE
 
 const xBoardShadowRatio = 0.985; // NUDGES THE SQUARES RIGHT A LITTLE TO LINE UP WITH THE BOARD IMAGE
 const COORD_BORDER_RATIO = 0.285; // SQUARES FROM THE BOARD'S EDGE TO THE MIDDLE OF THE BAND BETWEEN THE BORDER'S GOLD LINES
@@ -39,6 +40,7 @@ let renderCoffeeImg = false; // THE SCREEN IS WIDE ENOUGH FOR THE TABLE PROPS
 let mode = "classic"; // THE PAGE'S LAYOUT (pickMode): "classic", "left" OR "sheet"
 let modeFor = null; // THE WINDOW SIZE, VIEW & REPLAY BAR THE MODE WAS PICKED FOR
 
+// DEPRECATED: THE OLD TABLE PROPS (COFFEE, CARDS, CANDLE). KEPT BUT NOT SHOWN: tableProps.js HAS THE ONES ON THE PAGE (#634). DON'T BUILD ON THEM
 // TABLE PROPS: img2 = IMAGE, shdw = SHADOW, img = STEAM ANIMATION FRAMES (EMPTY, SO NO STEAM)
 // !NOTE: THE PROPS ARE NEVER GIVEN A SIZE (A SMALL BOARD SETS IT TO 0), SO THEY DRAW AT 0 x 0 (HIDDEN) RIGHT NOW
 let coffeeObj = { img: [], img2: 52, shdw: 53, x: null, y: null, width: null, height: null }
@@ -128,6 +130,7 @@ export function renderBoard() {
 	placeMoveList(xBoardStart + boardWidth, yBoardStart, boardHeight, rects?.panel); // THE PANEL GOES ON THE BOARD'S RIGHT
 	placeEvalBar(xBoardStart, yBoardStart, boardHeight, rects?.evalLeft);
 	placeClocks(xBoardStart, yBoardStart, boardHeight, boardWidth);
+	placeTableProps(rects && propSpots(rects, safe.left, cw, game.tileWidth)); // null IN EVERY OTHER LAYOUT: THEY GO
 
 	const onBoard = (tile) => Math.min(Math.max(tile, 0), 7); // A DRAGGED PIECE STAYS ON THE BOARD: THE EDGE SQUARE NEAREST THE MOUSE
 	let clickX = onBoard(game.tileX) * game.tileWidth; // SQUARE UNDER THE MOUSE IN PIXELS
@@ -149,7 +152,7 @@ export function renderBoard() {
 		}
 	}
 
-	if (renderCoffeeImg) { // TABLE PROPS ON WIDE SCREENS
+	if (renderCoffeeImg) { // DEPRECATED (coffeeObj): TABLE PROPS ON WIDE SCREENS
 		renderCoffee();
 		ctx.drawImage(images[deckObj.shdw].image, deckObj.x, deckObj.y, deckObj.width, deckObj.height);
 		ctx.drawImage(images[deckObj.img2].image, deckObj.x, deckObj.y, deckObj.width, deckObj.height);
@@ -218,6 +221,7 @@ function drawCoordinates() {
 // Render Coffee
 /* ---------------------------------------------------------------- */
 /**
+ * @deprecated the old table props, kept but not shown (coffeeObj)
  * @description Renders steaming coffee to the table. Draws the cup & its shadow, the steam frames (coffeeObj.img) are empty
  * so there's no steam right now
  */

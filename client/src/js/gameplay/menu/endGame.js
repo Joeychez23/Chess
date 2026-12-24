@@ -67,7 +67,7 @@ export async function handleRestart(e) {
 	}
 	setRestartLoading(0.5);
 	game.GAME_ID = restartResponse.game_id; // NEW GAME ID (GUESTS KEEP THEIRS)
-	if (game.SIGNED_IN) { history.replaceState(null, "", `/play/${game.GAME_ID}`); } // THE URL FOLLOWS THE NEW GAME, BACK DOESN'T RETURN TO THE OLD ONE (GUESTS STAY ON /play)
+	if (game.SIGNED_IN) { history.replaceState(null, "", `/play/${encodeURIComponent(game.GAME_ID)}`); } // THE URL FOLLOWS THE NEW GAME, BACK DOESN'T RETURN TO THE OLD ONE (GUESTS STAY ON /play)
 	await loadNewBoard(fromPieces);
 	return
 }
@@ -343,7 +343,7 @@ export function showReadOnlyMenu(response) {
 export async function loadRematch(newGameId) {
 	if (!newGameId || `${newGameId}` == `${game.GAME_ID}`) { return; } // ALREADY LOADED (THE REQUEST & THE SOCKET BOTH SEND IT)
 	game.GAME_ID = newGameId;
-	history.replaceState(null, "", `/play/${game.GAME_ID}`); // THE URL FOLLOWS THE REMATCH
+	history.replaceState(null, "", `/play/${encodeURIComponent(game.GAME_ID)}`); // THE URL FOLLOWS THE REMATCH
 	endRematchWait();
 	clearPremove(); // NEVER PLAYED INTO THE NEW GAME. BEFORE holdBoard: IT ASKS FOR A FRAME
 	const fromPieces = holdBoard(); // THE PIECES SLIDE HOME FROM WHERE THEY ARE NOW, THE OLD BOARD STAYS WHILE THE NEW ONE LOADS

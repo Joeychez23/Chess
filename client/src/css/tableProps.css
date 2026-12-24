@@ -1,0 +1,95 @@
+/*
+ *  tableProps.css  --  chess frontend
+ *	The Table's Props On An Ultrawide Screen (2D, gameplay/layout/tableProps.js sets --square, --left-middle, --right-middle, --top & --height)
+ *	Every size is in board squares, so the props keep the pieces' scale. The sizes are the images' (generator/table-props.js TABLE_PROPS)
+ *
+ */
+
+#tableProps {
+	position: fixed;
+	inset: 0;
+	z-index: 1; /* OVER THE CANVAS, UNDER THE EVAL BAR (17), THE PANEL & THE MENU */
+	overflow: hidden;
+	contain: strict;
+	pointer-events: none;
+}
+
+#tableProps[hidden] { display: none; } /* ITS LOOPS STOP TOO */
+
+/* --w & --h: THE IMAGE'S SIZE. --x & --y: WHERE THE PROP STANDS IN IT. --at: ITS PLACE DOWN THE PAGE */
+.tableProp {
+	position: absolute;
+	left: calc(var(--middle) - var(--x) * var(--square));
+	top: calc(var(--top) + var(--at) * var(--height) - var(--y) * var(--square));
+	width: calc(var(--w) * var(--square));
+	height: calc(var(--h) * var(--square));
+}
+.propCandle { --middle: var(--left-middle); --w: 3.1; --h: 3.1; --x: 1.65; --y: 2.2; --at: 0.295; } /* --x: ITS FOOT IS 1.55 IN, THE RING ON ITS RIGHT MAKES 1.65 ITS MIDDLE */
+.propDeck { --middle: var(--right-middle); --w: 2.3; --h: 2.1; --x: 1.12; --y: 1.12; --at: 0.295; }
+.propCup { --middle: var(--right-middle); --w: 2.5; --h: 2.36; --x: 1.28; --y: 1.24; --at: 0.745; }
+
+.propBody {
+	position: absolute;
+	inset: 0;
+	background-size: 100% 100%; /* THE PROP OVER ITS SHADOW */
+}
+
+/* ---------------------------------------------------------------- */
+/* The Flame & The Steam */
+/* ---------------------------------------------------------------- */
+
+/* THE CANDLE'S LIGHT ON THE TABLE */
+.propGlow {
+	position: absolute;
+	left: 50%;
+	top: 46.5%;
+	width: 90%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	background: radial-gradient(closest-side, rgb(255 158 64 / 0.72), rgb(255 158 64 / 0.4) 7%, rgb(255 158 64 / 0.16) 14%, rgb(255 158 64 / 0.075) 22%, rgb(255 158 64 / 0.026) 38%, rgb(255 158 64 / 0.008) 62%, transparent);
+	animation: propGlow 5.3s ease-in-out infinite; /* NOT THE FLAME'S 2.6s: THE LOOP DOESN'T SHOW */
+}
+
+/* LOOPS DRAWN FRAME BY FRAME: ONE STRIP, A WINDOW ONE FRAME WIDE. background-position, NOT A MOVING STRIP: AT 96 FRAMES THAT LAYER WOULD BE 18,000px WIDE */
+.propFlame,
+.propSteam {
+	position: absolute;
+	transform: translate(-50%, -100%);
+	background-repeat: no-repeat;
+}
+.propFlame {
+	left: 50%;
+	top: 51.3%; /* THE WICK */
+	width: 13%;
+	height: 14.2%;
+	background-size: 4800% 100%;
+	animation: propFrames 2.6s steps(48, jump-none) infinite;
+}
+.propSteam {
+	left: 52%;
+	top: 41%; /* THE COFFEE */
+	width: 44%;
+	height: 66%;
+	background-size: 9600% 100%;
+	animation: propFrames 6.4s steps(96, jump-none) infinite;
+}
+
+@keyframes propFrames {
+	from { background-position: 0 0; }
+	to { background-position: 100% 0; }
+}
+
+@keyframes propGlow {
+	0%, 100% { opacity: 0.9; }
+	22% { opacity: 1; }
+	37% { opacity: 0.84; }
+	45% { opacity: 0.96; }
+	70% { opacity: 0.88; }
+	84% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) { /* A STILL FLAME, NO STEAM: ONE FRAME OF IT WOULD READ AS A SMUDGE */
+	.propFlame,
+	.propGlow { animation: none; }
+	.propSteam { display: none; }
+}

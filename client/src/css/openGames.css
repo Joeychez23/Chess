@@ -75,7 +75,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 	gap: 4px 10px;
 }
 
-.gameWho {
+.openGameWho {
 	flex: 1 1 8ch; /* A FLOOR, SO A LONG NAME OR A SPANISH TURN LABEL NEVER SQUEEZES IT TO A FEW LETTERS A LINE */
 	min-width: 0;
 	font-family: var(--font-title);
@@ -156,7 +156,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 @container game (min-width: 300px) {
-	.gameWho {
+	.openGameWho {
 		font-size: clamp(24px, 4.4cqi, 40px);
 	}
 	.gameText {
@@ -169,7 +169,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 /* "CONTINUE GAME": ONLY IN A WIDE TILE (A ROW IN THE RAIL OR ON A PHONE IS ALREADY OBVIOUSLY A LINK, & HAS NO ROOM) */
-.gameGo {
+.openGameGo {
 	display: none;
 }
 
@@ -179,10 +179,10 @@ li:first-child > .gameCard { margin-top: -6px; }
 		align-items: center;
 		gap: 6px 18px;
 	}
-	.gameWho {
+	.openGameWho {
 		flex: 0 1 auto;
 	}
-	.gameGo {
+	.openGameGo {
 		display: inline-flex;
 		transition: background-color 125ms ease-out; /* FADES WITH THE CARD BEHIND IT */
 		align-self: flex-start;
@@ -197,7 +197,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 		font-weight: 650;
 		color: var(--walnut);
 	}
-	.gameGo::after { /* A CHEVRON, AS MORE SETTINGS DRAWS ITS OWN */
+	.openGameGo::after { /* A CHEVRON, AS MORE SETTINGS DRAWS ITS OWN */
 		content: "";
 		width: 7px;
 		height: 7px;
@@ -205,7 +205,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 		border-bottom: 2px solid currentColor;
 		transform: rotate(-45deg);
 	}
-	.yourMove .gameGo { /* THE CREAM SLAB'S ONE WALNUT KEY (.btnWalnut's FILL & EDGE): YOUR MOVE IS THE BUTTON TO PRESS */
+	.yourMove .openGameGo { /* THE CREAM SLAB'S ONE WALNUT KEY (.btnWalnut's FILL & EDGE): YOUR MOVE IS THE BUTTON TO PRESS */
 		border-color: var(--walnut);
 		background-color: var(--walnut);
 		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.55);
@@ -214,8 +214,8 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 @media (hover: hover) {
-	.gameCard:hover .gameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
-	.gameCard.yourMove:hover .gameGo { background-color: var(--walnut-3); } /* AS .btnWalnut: THE 10% WASH ABOVE WOULD LEAVE CREAM TEXT ON CREAM */
+	.gameCard:hover .openGameGo { background-color: color-mix(in srgb, var(--walnut) 10%, transparent); }
+	.gameCard.yourMove:hover .openGameGo { background-color: var(--walnut-3); } /* AS .btnWalnut: THE 10% WASH ABOVE WOULD LEAVE CREAM TEXT ON CREAM */
 }
 
 @media (min-width: 800px) { /* OPEN GAMES RUNS ACROSS THE PAGE THERE: THE TWO BUTTONS SHARE A ROW */
@@ -277,7 +277,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.gameCard, .gameGo { transition: none; }
+	.gameCard, .openGameGo { transition: none; }
 }
 
 /* THE WAITING LINE: ONE ROW, ITS COUNT & WHAT WAITS, THEN A GOLD ARROW TO /friends (waiting.js FILLS IT) */

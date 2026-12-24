@@ -269,6 +269,11 @@ describe("screens-diagnostics", () => {
 			assert.deepEqual(diag.codes({ T }).map((c) => c[0]), ["S01", "S02"]);
 		});
 
+		test("an empty entry or an actions value that is no list gives no fault", () => {
+			assert.deepEqual(diag.codes(base({ actions: [null, act("hint", true, false)] })).map((c) => c[0]), ["F03", "S02"]);
+			assert.deepEqual(diag.codes(base({ actions: {} })).map((c) => c[0]), ["S01", "S02"]);
+		});
+
 		test("a finished game reads Session closed", () => {
 			assert.deepEqual(diag.codes(base({ over: true })).at(-1), ["S02", "Session closed."]);
 		});

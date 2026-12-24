@@ -80,7 +80,7 @@ export const SPRITES = [
 	`${ASSETS}/images/chess-ui/move-highlight.png`,
 	`${ASSETS}/images/chess-ui/takeable-highlight.png`,
 	`${ASSETS}/images/chess-ui/check-highlight.png`,
-	// TABLE PROPS (52 - 57)
+	// DEPRECATED: TABLE PROPS (52 - 57), NOT SHOWN (gameplay/layout/index.js coffeeObj). THEY KEEP THEIR PLACE SO THE NUMBERS AFTER THEM DON'T MOVE
 	`${ASSETS}/images/board/coffee.png`,
 	`${ASSETS}/images/board/coffee-shdw.png`,
 	`${ASSETS}/images/board/cards.png`,
@@ -232,6 +232,7 @@ export const moveHighlight = 49; // move-highlight.png, A SQUARE THE SELECTED PI
 export const takeableHighlight = 50; // takeable-highlight.png, A MOVE THAT TAKES A PIECE
 export const checkHighlight = 51; // check-highlight.png, UNDER A KING IN CHECK
 
+// DEPRECATED: THE TABLE PROPS, 52 - 57
 // COFFEE = 52
 // COFFEE SHDW = 53
 

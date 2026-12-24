@@ -162,7 +162,7 @@ The drawing, layout, command and state code takes the game data as plain objects
 
 A player picks a theme on the settings page (Theme box). It sets the pieces, the board, the table, the highlights, the 3D board and the site's colours together. The choice is kept in the browser (`chess_theme`) and on the account (`settings.theme`, `PUT /api/user/settings/theme`); Home and Settings line the two up the way the language does. The picker is on the signed-in settings page; a browser that never picked one shows Classic, and a stored choice stays after signing out. `client/src/js/gameplay/themes/index.js` holds the list (`THEMES`) and every rule below. Four themes are listed: Classic, Olympus (marble and patinated bronze, cloth knights, verde antico board, travertine table), Armory (steel and blackened iron, silver trim, limestone and slate board, flagstone table) and Club (all maple against all oxblood, bare horse knights, maple and rosewood board, oxblood leather table).
 
-- **Files.** Classic is today's `images/...`. A theme's file is the same path under `images/themes/<id>/`: `white-pieces/`, `black-pieces/`, `board/`, `chess-ui/`, and `3d/` (`blend/pieces.glb`, the six `pieces-*.webp`, `board.jpg`). Image numbers 0–51 and 58–87 follow the theme; the props (52–57) are always Classic's.
+- **Files.** Classic is today's `images/...`. A theme's file is the same path under `images/themes/<id>/`: `white-pieces/`, `black-pieces/`, `board/`, `chess-ui/`, and `3d/` (`blend/pieces.glb`, the six `pieces-*.webp`, `board.jpg`). Image numbers 0–51 and 58–87 follow the theme; the old props (52–57, deprecated, not shown) are always Classic's. The ultrawide table's props are `board/props/` in each theme's folder, with `flame.webp` and `steam.webp` in Classic's only.
 - **Fallbacks.** A 2D file a theme lacks loads from Classic, one file at a time (the table behind the board is drawn as the theme's over Classic's). The 3D model and its six textures come from one theme or all from Classic, never mixed; `board.jpg` falls back on its own.
 - **Sizes.** Pieces 512×512 with the base centre at (256, 263) and 214 px per square; `chess-board.png` 2293×1938 and `raw-board.png` 1888×1588 (the squares are found from the difference); highlights 246×210; `pieces-w/b.webp` 2048²; the other textures and `board.jpg` 1024².
 - **Site colours.** `client/src/css/themes.css` sets the 11 colour variables of `tokens.css`'s `:root` per theme on `html[data-theme="<id>"]`; every page calls `applySiteTheme()` right after `startErrorReports()`, which also sets the browser bar colour.
@@ -214,6 +214,7 @@ client/
   src/css/settings.css       The settings page: folding groups beside "Your table", the sticky preview, loaded after home.css
   src/css/profile.css        The profile & leaderboard pages (/u/:username, /leaderboard): what home.css can't do
   src/css/boardLeft.css      Board on the left (2D, body.boardLeft): the side panel's player rows (name, taken pieces, clock), docked prompts & status lines, Hint & Takeback, two columns (moves beside the chat or the bot's bio), and the sheet layout's clocks in the peek (body.boardSheet)
+  src/css/tableProps.css     The candle, deck & coffee on an ultrawide's spare table: sizes in board squares, the flame & steam loops, still under reduced motion
   src/css/board3D.css        The 3D board, its controls hint & ?perf=1 readout, imported by gameplay/three (lazy "three" chunk)
   src/js/pages/
     home/index.js            Open games (opponent, level, color), new solo games, the waiting line to /friends, color dropdowns, the open AI game (Continue / forfeit)
@@ -271,7 +272,8 @@ client/
     images/index.js          preloadImages() / imageProgress(): loads the sprites into images[] (home, guest + play call it)
     sprites/index.js         Every sprite url in image number order + the image numbers (wFrontKingImg = 5, ...)
     layout/index.js          renderBoard(): sizes the canvas & board to the window, draws the table, board & coordinates; resize
-    layout/boardLeft.js      The 2D layouts' sizes, no DOM: boardMode picks classic, left (board on the left, side panel 260px to 720px) or sheet (board centred over the bottom peek sheet); the biggest board wins
+    layout/boardLeft.js      The 2D layouts' sizes, no DOM: boardMode picks classic, left (board on the left, side panel 260px to 720px) or sheet (board centred over the bottom peek sheet); the biggest board wins. Past the panel's 720px the spare width is split on both sides
+    layout/tableProps.js     The candle, deck and coffee on an ultrawide's spare table (2D), HTML over the canvas (css/tableProps.css); their images load only when they show
     layout/dock.js           Moves the clocks, prompts, status lines & the bot's tag into the panel's slots (or the clocks into the sheet's peek) & back; titles the two columns
     layout/bars.js           How much of the screen the board pages' top bar & the phone's tab bar take
     draw/index.js            drawScreen (handleInitialData): pieces, highlights, slides, taken piece trays & material count, right-click marks & arrows, which way pieces face

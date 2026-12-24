@@ -33,7 +33,7 @@ test("rows by default, tiles with the board beside the words when the box is 560
 	}
 	assert.ok(find("li:first-child > .gameCard", WIDE).some(r => /margin-top:\s*0/.test(r.body)));
 	assert.ok(find(".gameCard.yourMove", WIDE).some(r => /border-color:\s*color-mix\(in srgb, var\(--gold\) 55%, transparent\)/.test(r.body)));
-	assert.ok(find(".gameWho", TILE).some(r => /font-size:\s*clamp\(24px, 4.4cqi, 40px\)/.test(r.body)));
+	assert.ok(find(".openGameWho", TILE).some(r => /font-size:\s*clamp\(24px, 4.4cqi, 40px\)/.test(r.body)));
 	assert.ok(find(".gameText", TILE).some(r => /gap:\s*6px/.test(r.body)));
 	assert.ok(find(".gameMeta, .gameClock", TILE).some(r => /font-size:\s*clamp\(12px, 1.6cqi, 13.5px\)/.test(r.body)));
 });
@@ -44,18 +44,18 @@ test("one game fills the wide box and an odd count lets the first game lead", ()
 });
 
 test("Continue game shows only in a wide tile", () => {
-	assert.ok(find(".gameGo", "").some(r => /display:\s*none/.test(r.body)));
-	const shown = find(".gameGo", WIDE_TILE);
+	assert.ok(find(".openGameGo", "").some(r => /display:\s*none/.test(r.body)));
+	const shown = find(".openGameGo", WIDE_TILE);
 	assert.ok(shown.some(r => /display:\s*inline-flex/.test(r.body)));
 	const minHeight = shown.map(r => r.body.match(/min-height:\s*(\d+)px/)).filter(Boolean);
 	assert.ok(minHeight.length > 0 && Number(minHeight[0][1]) >= 44, "a 44px touch target");
-	assert.ok(find(".gameGo::after", WIDE_TILE).some(r => /transform:\s*rotate\(-45deg\)/.test(r.body)));
+	assert.ok(find(".openGameGo::after", WIDE_TILE).some(r => /transform:\s*rotate\(-45deg\)/.test(r.body)));
 	assert.ok(find(".gameTop", WIDE_TILE).some(r => /justify-content:\s*flex-start/.test(r.body)));
-	assert.ok(find(".yourMove .gameGo", WIDE_TILE).some(r => /border-color:\s*var\(--walnut\)/.test(r.body)));
+	assert.ok(find(".yourMove .openGameGo", WIDE_TILE).some(r => /border-color:\s*var\(--walnut\)/.test(r.body)));
 	// YOUR MOVE'S IS A WALNUT KEY WITH CREAM WORDS, & ITS HOVER KEEPS A DARK FILL UNDER THEM
-	assert.ok(find(".yourMove .gameGo", WIDE_TILE).some(r => /background-color:\s*var\(--walnut\)/.test(r.body) && /(^|[^-])color:\s*var\(--maple\)/.test(r.body)));
-	assert.ok(find(".gameCard.yourMove:hover .gameGo", "@media (hover: hover)").some(r => /background-color:\s*var\(--walnut-3\)/.test(r.body)));
-	assert.ok(find(".gameCard:hover .gameGo", "@media (hover: hover)").some(r => /background-color:\s*color-mix\(in srgb, var\(--walnut\) 10%, transparent\)/.test(r.body)));
+	assert.ok(find(".yourMove .openGameGo", WIDE_TILE).some(r => /background-color:\s*var\(--walnut\)/.test(r.body) && /(^|[^-])color:\s*var\(--maple\)/.test(r.body)));
+	assert.ok(find(".gameCard.yourMove:hover .openGameGo", "@media (hover: hover)").some(r => /background-color:\s*var\(--walnut-3\)/.test(r.body)));
+	assert.ok(find(".gameCard:hover .openGameGo", "@media (hover: hover)").some(r => /background-color:\s*color-mix\(in srgb, var\(--walnut\) 10%, transparent\)/.test(r.body)));
 });
 
 test("Open games is a baize box until it has a game to show", () => {
@@ -121,7 +121,7 @@ test("your move is a gold wash at or under 18%", () => {
 });
 
 test("names and notes wrap instead of widening the page", () => {
-	for (const sel of [".gameWho", ".gameMeta"]) {
+	for (const sel of [".openGameWho", ".gameMeta"]) {
 		assert.ok(find(sel, "").some(r => /overflow-wrap:\s*anywhere/.test(r.body)), sel);
 	}
 	assert.ok(find(".gameText", "").some(r => /min-width:\s*0/.test(r.body)));
@@ -129,7 +129,7 @@ test("names and notes wrap instead of widening the page", () => {
 
 test("the turn label drops under a long name instead of squeezing it", () => {
 	assert.ok(find(".gameTop", "").some(r => /flex-wrap:\s*wrap/.test(r.body)));
-	assert.ok(find(".gameWho", "").some(r => /flex:\s*1 1 8ch/.test(r.body) && /min-width:\s*0/.test(r.body)));
+	assert.ok(find(".openGameWho", "").some(r => /flex:\s*1 1 8ch/.test(r.body) && /min-width:\s*0/.test(r.body)));
 });
 
 test("the empty list takes no room while the games load", () => {
@@ -141,7 +141,7 @@ test("hover lives under hover: hover and motion stops for reduced motion", () =>
 	assert.ok(hovers.length > 0);
 	assert.ok(hovers.every(r => r.media == "@media (hover: hover)"));
 	assert.ok(all.some(r => r.media == "@media (prefers-reduced-motion: reduce)" && r.selector.includes(".gameCard") && /transition:\s*none/.test(r.body)));
-	assert.ok(all.some(r => r.media == "@media (prefers-reduced-motion: reduce)" && r.selector.includes(".gameGo") && /transition:\s*none/.test(r.body)));
+	assert.ok(all.some(r => r.media == "@media (prefers-reduced-motion: reduce)" && r.selector.includes(".openGameGo") && /transition:\s*none/.test(r.body)));
 });
 
 test("tiles only in a wide box: the per-game container lives inside the 560px rule, so phone and rail rows stay as they are", () => {
