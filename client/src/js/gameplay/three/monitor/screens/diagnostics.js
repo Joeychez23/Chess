@@ -11,6 +11,7 @@
 import { LINE, px, box, drawText, sentence, boxW } from "../kit.js";
 import { fitText } from "../../pixelFont.js";
 import { insideOf } from "../windows.js";
+import { actionOf } from "../events.js";
 import { t } from "../../../../i18n/index.js";
 
 const W = insideOf("diag").w, HEAD = 21, MARGIN = 6; // HEAD: THE HEADER BAR & ITS GAP, WHERE THE FIRST CODE'S ROW STARTS
@@ -28,8 +29,7 @@ const headOf = (v) => (boxW(v, W) < SMALL ? MARGIN : HEAD);
  * @return {[Array]} [[code, text]]
  */
 function codes(v) {
-	const action = (id) => (v.actions || []).find((a) => a.id === id);
-	const held = (id) => { const a = action(id); return !!(a && a.shown && !a.enabled); };
+	const held = (id) => { const a = actionOf(v, id); return !!(a && a.shown && !a.enabled); };
 	const list = [];
 	if (v.offline) list.push(["F02", t("LINK_UNSTABLE")]);
 	if (held("hint")) list.push(["F03", t("GUIDANCE_LIMIT_REACHED")]);
