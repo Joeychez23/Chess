@@ -3,7 +3,7 @@
 // friends.js IMPORTS ITS ELEMENTS FROM page.js, WHICH READS THEM FROM THE PAGE AS IT LOADS, SO ITS SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, strictFunction } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
 const source = readSrc("js/pages/friends/friends.js")
@@ -38,7 +38,7 @@ function loadRows({ answer = { status: 200 }, confirm = null } = {}) {
 	const document = { createElement: (tag) => new El(tag) };
 	const { t, tm } = makeI18n({ lang: "en", words: {} });
 	const deps = { ...els, document, t, tm, state: { confirmAccept: confirm }, USER_URL: "", refreshFriends: async () => calls.push("refresh"), syncWaiting: () => calls.push("sync"), isUsername: () => true, clearPlayerSearch: () => {}, resetInviteBtn: () => {}, friendAction: async () => answer };
-	const module = new Function(...Object.keys(deps), `${source}\nreturn { loadFriends, friendLine, handleAddFriend };`)(...Object.values(deps));
+	const module = strictFunction(...Object.keys(deps), `${source}\nreturn { loadFriends, friendLine, handleAddFriend };`)(...Object.values(deps));
 	return { ...module, ...els, calls };
 }
 

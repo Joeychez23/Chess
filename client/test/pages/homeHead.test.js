@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { stripComments } = require("../helpers/cssRules.js");
 const { ratingText } = require("../../src/js/pages/utils/ratingText.js");
 
@@ -45,7 +45,7 @@ test("the name sits in an em as text, never as HTML", () => {
 	assert.match(script, /setWelcome\(name\);/);
 	const em = { textContent: "" };
 	const seen = [];
-	new Function("name", "t", "welcome", "document", welcome)("<b>Ana</b>", (text) => text, { replaceChildren: (...kids) => seen.push(...kids) }, { createElement: () => em });
+	strictFunction("name", "t", "welcome", "document", welcome)("<b>Ana</b>", (text) => text, { replaceChildren: (...kids) => seen.push(...kids) }, { createElement: () => em });
 	assert.deepEqual(seen, ["Welcome back, ", em, ""]);
 	assert.equal(em.textContent, "<b>Ana</b>");
 });
@@ -64,7 +64,7 @@ test("the rating reads Rating then the number as mono, and who is signed in read
 	assert.doesNotMatch(script, /Rating \/\/ \{rating\}|Signed in \/\/ \{email\}/);
 	const num = { className: "", textContent: "" };
 	const out = { title: "", hidden: true, kids: [], replaceChildren(...kids) { this.kids = kids; } };
-	new Function("rating", "playerRating", "t", "document", "ratingText", rating)({ rating: 1520, provisional: true, rated_games: 3 }, out, (text) => text, { createElement: () => num }, ratingText);
+	strictFunction("rating", "playerRating", "t", "document", "ratingText", rating)({ rating: 1520, provisional: true, rated_games: 3 }, out, (text) => text, { createElement: () => num }, ratingText);
 	assert.deepEqual(out.kids, ["Rating", " ", num]); // A REAL SPACE, SO COPIED TEXT & SCREEN READERS GET "Rating 1520?"
 	assert.equal(num.textContent, "1520?");
 	assert.equal(num.className, "num");

@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction, functionSource } = require("../helpers/source.js");
+const { readSrc, cutFunction, functionSource, strictFunction } = require("../helpers/source.js");
 const { peekEvent, idleResult } = require("../../src/js/gameplay/replay/peek.js");
 
 const START = { review: false, saidShown: false };
@@ -88,7 +88,7 @@ function replayPeekOnStubs(state) {
 	const calls = [];
 	const sheet = { setText: (line) => calls.push(["setText", line]), setAct: (act) => calls.push(["setAct", act]), say: (text) => calls.push(["say", text]) };
 	const { reviewPeek } = require("../../src/js/gameplay/review/view.js");
-	const apply = new Function("replayPeek", "peekEvent", "peekSheet", "reviewPeek", "t", "moveText", `${cut("idlePeek")}${cut("applyPeek")} return applyPeek;`)(
+	const apply = strictFunction("replayPeek", "peekEvent", "peekSheet", "reviewPeek", "t", "moveText", `${cut("idlePeek")}${cut("applyPeek")} return applyPeek;`)(
 		state, peekEvent, () => sheet, reviewPeek, (text) => text, { textContent: "12... Nxe4" });
 	return { apply, state, calls };
 }

@@ -4,22 +4,21 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { SRC, readSrc, functionBody } = require("../helpers/source.js");
+const { SRC, readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { t, tm } = require("../../src/js/i18n/index.js"); // ENGLISH IN NODE
 const { puzzlesHref } = require("../../src/js/gameplay/puzzle/themes.js");
 const { rangeParam } = require("../../src/js/gameplay/puzzle/gauntlet.js");
 
 const source = readSrc("js/pages/home/index.js");
 const body = (name) => functionBody(source, name);
-const AsyncFunction = (async () => {}).constructor;
 
 // handlePuzzleStart ON STUBS: THE SERVER'S ANSWER IS response
 async function start(response, picks = { range: rangeParam(1400), length: "10", theme: "fork" }) {
 	const seen = { sent: [], went: [], loading: [], stopped: 0 };
 	const note = { textContent: "" };
 	const e = { preventDefault() { this.prevented = true; }, submitter: { id: "start" } };
-	const run = new AsyncFunction("e", "puzzleRangeSelect", "puzzleLengthSelect", "puzzleThemeSelect", "puzzleNote", "startGauntlet", "CHESS_URL",
-		"goToPage", "startLoading", "stopLoading", "readRangeParam", "t", "tm", body("handlePuzzleStart"));
+	const run = strictFunction("e", "puzzleRangeSelect", "puzzleLengthSelect", "puzzleThemeSelect", "puzzleNote", "startGauntlet", "CHESS_URL",
+		"goToPage", "startLoading", "stopLoading", "readRangeParam", "t", "tm", `return (async () => {${body("handlePuzzleStart")}\n})();`);
 	await run(e, { value: picks.range }, { value: picks.length }, { value: picks.theme }, note,
 		async (url, settings) => { seen.sent.push([url, settings]); return response; }, "/api/chess",
 		(to) => seen.went.push(to), (btn) => seen.loading.push(btn), () => { seen.stopped++; },
@@ -55,7 +54,7 @@ test("a gauntlet that can't start says why in the box's note and stays on Home",
 
 test("Unlimited's link follows the selects", () => {
 	const link = { href: "" };
-	const run = (range, theme) => new Function("puzzleUnlimited", "puzzleRangeSelect", "puzzleThemeSelect", "puzzlesHref", body("showUnlimitedHref"))(
+	const run = (range, theme) => strictFunction("puzzleUnlimited", "puzzleRangeSelect", "puzzleThemeSelect", "puzzlesHref", body("showUnlimitedHref"))(
 		link, { value: range }, { value: theme }, puzzlesHref);
 	run(rangeParam(1800), "pin");
 	assert.ok(link.href.endsWith(puzzlesHref({ mode: "unlimited", range: rangeParam(1800), theme: "pin" })), link.href);

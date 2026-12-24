@@ -2,7 +2,7 @@
 // HOME NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS homeFinishedGames.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { t } = require("../../src/js/i18n/index.js"); // ENGLISH IN NODE
 
 const source = readSrc("js/pages/home/index.js");
@@ -12,7 +12,7 @@ const body = (name) => functionBody(source, name);
 function show(count, expanded, shown = 5) {
 	const rows = Array.from({ length: count }, () => ({ hidden: false }));
 	const recentFoot = { hidden: false }, recentCount = { textContent: "" }, recentToggle = { textContent: "", attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
-	new Function("rows", "shown", "recentExpanded", "recentFoot", "recentCount", "recentToggle", "t", body("showRecentRows"))(
+	strictFunction("rows", "shown", "recentExpanded", "recentFoot", "recentCount", "recentToggle", "t", body("showRecentRows"))(
 		rows, shown, expanded, recentFoot, recentCount, recentToggle, t);
 	return { hiddenRows: rows.filter((row) => row.hidden).length, firstHidden: rows.findIndex((row) => row.hidden), recentFoot, recentCount, recentToggle };
 }
@@ -59,7 +59,7 @@ function fit(listHeight, linkHeights, expanded = false) {
 	const out = { calls: [], measured: 0 };
 	const box = (height) => ({ getBoundingClientRect: () => { out.measured++; return { height }; } });
 	const finishedList = { children: linkHeights.map((height) => ({ firstElementChild: box(height) })), ...box(listHeight) };
-	new Function("finishedList", "recentExpanded", "RECENT_SHOWN", "showRecentRows", body("fitRecentRows"))(
+	strictFunction("finishedList", "recentExpanded", "RECENT_SHOWN", "showRecentRows", body("fitRecentRows"))(
 		finishedList, expanded, 5, (rows, shown) => out.calls.push([rows.length, shown]));
 	return out;
 }
@@ -78,7 +78,7 @@ test("all the games showing, or five or fewer: shown as they are, nothing measur
 
 test("the toggle flips the choice, then shows the rows again (collapsing goes back to what fits)", () => {
 	const seen = [];
-	const run = new Function("seen", `let recentExpanded = false; const fitRecentRows = () => seen.push(recentExpanded); (function () {${body("toggleRecentGames")}\n})(); return recentExpanded;`);
+	const run = strictFunction("seen", `let recentExpanded = false; const fitRecentRows = () => seen.push(recentExpanded); (function () {${body("toggleRecentGames")}\n})(); return recentExpanded;`);
 	assert.equal(run(seen), true);
 	assert.deepEqual(seen, [true], "shown once, with the flipped choice");
 	assert.match(source, /recentToggle\.addEventListener\("click", toggleRecentGames\)/);

@@ -8,7 +8,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, cutFunction, strictFunction } = require("../helpers/source.js");
 const { MOVELIST } = require("../helpers/movelistRig.js");
 const { moveRows, pairCells } = require("../../src/js/gameplay/movelist/rows.js");
 const { labelMark, labelName } = require("../../src/js/gameplay/review/view.js");
@@ -41,7 +41,7 @@ function loadList() {
 	const document = { activeElement: null, createElement: element, body: { classList: { contains: () => false } } }; // NOT A GAME'S PEEK SHEET (peekMoves): THE ROWS ONLY
 	const t = (text) => `t:${text}`; // SHOWS THE TITLE WENT THROUGH t()
 	const body = `let moves = [], startFen = null, currentPly = null, labels = [], treeRows = null, sides = [], selectSide = null, selectMove = null; ${NAMES.map(grab).join("\n")} return { ${NAMES.join(", ")} };`;
-	const list = new Function("rowList", "document", "moveRows", "pairCells", "labelMark", "labelName", "t", "toggleBtn", body)(rowList, document, moveRows, pairCells, labelMark, labelName, t, element("button"));
+	const list = strictFunction("rowList", "document", "moveRows", "pairCells", "labelMark", "labelName", "t", "toggleBtn", body)(rowList, document, moveRows, pairCells, labelMark, labelName, t, element("button"));
 	const cell = (ply) => rowList.querySelectorAll().find((c) => Number(c.dataset.ply) === ply);
 	return { list, cell, rowList };
 }

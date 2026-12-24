@@ -8,7 +8,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { SRC, readSrc } = require("../helpers/source.js");
+const { SRC, readSrc, strictFunction } = require("../helpers/source.js");
 
 const { t, tn } = require(path.join(SRC, "js/i18n/index.js")); // IN NODE THE MODULE READS ENGLISH
 
@@ -35,7 +35,7 @@ function loadPreview(i18n = { t, tn }) {
 		"../utils/boardPicture.js": { START_PICTURE_GAME: GAME, drawBoardPicture: (canvas, game, theme) => new Promise((resolve, reject) => { canvas.theme = theme; draws.push({ canvas, game, theme, resolve, reject }); }) },
 	};
 	const source = readSrc("js/pages/settings/preview.js").replace(/^export /gm, "");
-	const exported = new Function("require", "document", "console", `${source}\nreturn { groupSummaries, colourText, showTable, drawTable };`)((name) => modules[name], document, { log() {} });
+	const exported = strictFunction("require", "document", "console", `${source}\nreturn { groupSummaries, colourText, showTable, drawTable };`)((name) => modules[name], document, { log() {} });
 	return { ...exported, els, draws, copies, GAME };
 }
 

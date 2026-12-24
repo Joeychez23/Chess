@@ -2,7 +2,7 @@
 // THE MODULE'S SOURCE IS RUN WITHOUT ITS CSS IMPORTS, ON A STUB document, window & fetch
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, HTML_WRITES } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, strictFunction } = require("../helpers/source.js");
 
 const source = readSrc("js/pages/unsubscribe/index.js");
 const html = readSrc("js/pages/unsubscribe/unsubscribe.html");
@@ -26,7 +26,7 @@ function load(answer, search = `?t=${TOKEN}`) {
 	const i18n = { t, startLanguage() {} }; // THE LANGUAGE NEEDS NO SIGN IN
 	const fakeRequire = (name) => /utils\/index\.js$/.test(name) ? utils : /reportErrors/.test(name) ? { startErrorReports() {} } : /i18n\/index\.js$/.test(name) ? i18n : /themes\/index\.js$/.test(name) ? { applySiteTheme() {} } : assert.fail(`unexpected require ${name}`);
 	const code = source.replace(/^import .*$/gm, "");
-	new Function("require", "document", "window", "fetch", code)(fakeRequire, document, window, fetch);
+	strictFunction("require", "document", "window", "fetch", code)(fakeRequire, document, window, fetch);
 	const button = Object.values(elements).find((e) => e.listeners.click);
 	return { calls, written, button, elements };
 }

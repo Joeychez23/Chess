@@ -6,7 +6,7 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, cutFunction, strictFunction } = require("../helpers/source.js");
 const { MOVELIST, fakePanel, loadMovelist, panelKey, pressEscape } = require("../helpers/movelistRig.js");
 
 describe("peek sheet controller", () => {
@@ -232,7 +232,7 @@ describe("panel as the peek sheet", () => {
 		const scope = { ...loaded.scope };
 		delete scope.innerWidth;
 		delete scope.innerHeight;
-		const fns = new Function(...Object.keys(scope), "size", `${cut("placeMoveList")} ${cut("panelOutOfRoom")}
+		const fns = strictFunction(...Object.keys(scope), "size", `${cut("placeMoveList")} ${cut("panelOutOfRoom")}
 			return { placeMoveList: (...a) => { innerWidth = size.w; innerHeight = size.h; return placeMoveList(...a); }, panelOutOfRoom };
 			var innerWidth, innerHeight;`)(...Object.values(scope), size);
 		return { ...loaded, ...fns, size };

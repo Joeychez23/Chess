@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { SRC, readSrc, functionBody: body } = require("../helpers/source.js");
+const { SRC, readSrc, functionBody: body, strictFunction } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
 const src = (file) => readSrc(`js/${file}`);
@@ -12,9 +12,9 @@ const esWords = require("../../src/js/i18n/es/home.json");
 const es = makeI18n({ lang: "es", words: esWords });
 const en = makeI18n({ lang: "en", words: {} });
 const online = src("pages/home/online.js");
-const minutesSeconds = new Function("seconds", body(online, "minutesSeconds"));
-const searchText = (i18n, ms) => new Function("elapsedMs", "t", "minutesSeconds", body(online, "searchText"))(ms, i18n.t, minutesSeconds);
-const seekNote = (i18n, reason, waitMs) => new Function("reason", "waitMs", "t", "minutesSeconds", body(online, "seekNote"))(reason, waitMs, i18n.t, minutesSeconds);
+const minutesSeconds = strictFunction("seconds", body(online, "minutesSeconds"));
+const searchText = (i18n, ms) => strictFunction("elapsedMs", "t", "minutesSeconds", body(online, "searchText"))(ms, i18n.t, minutesSeconds);
+const seekNote = (i18n, reason, waitMs) => strictFunction("reason", "waitMs", "t", "minutesSeconds", body(online, "seekNote"))(reason, waitMs, i18n.t, minutesSeconds);
 
 test("the search timer reads minutes and seconds", () => {
 	assert.match(searchText(en, 7000), /^Searching for an opponent… 0:07$/);
@@ -74,7 +74,7 @@ function loadSocket() {
 	};
 	const clock = { now: 0 };
 	const code = src("socket/index.js").replace(/^import .*$/gm, "").replace(/^export /gm, "") + "\nreturn { watchGames, startSeek, cancelSeek };";
-	return { socket: new Function("require", "io", "Date", code)((name) => require(path.join(socketDir, name)), () => fake, { now: () => clock.now }), fake, clock };
+	return { socket: strictFunction("require", "io", "Date", code)((name) => require(path.join(socketDir, name)), () => fake, { now: () => clock.now }), fake, clock };
 }
 function seekHandlers() {
 	const seen = { acks: [], matched: [], ended: [] };
@@ -232,7 +232,7 @@ function loadBox() {
 	};
 	const document = { querySelectorAll: () => buttons, getElementById: (id) => ids[id] };
 	const code = online.replace(/^export /gm, "") + "\nreturn { startOnline, showOnlineBox };";
-	const box = new Function("require", "document", "location", "setInterval", "clearInterval", code)((name) => modules[name], document, location, () => 1, () => {});
+	const box = strictFunction("require", "document", "location", "setInterval", "clearInterval", code)((name) => modules[name], document, location, () => 1, () => {});
 	box.startOnline();
 	return { box, buttons, ids, seeks, location };
 }

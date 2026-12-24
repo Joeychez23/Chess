@@ -2,18 +2,18 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS settingsUx.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { t, tm } = require("../../src/js/i18n/index.js"); // THE PAGE'S t & tm, ENGLISH IN NODE
 
 const source = readSrc("js/pages/experimental/index.js");
 const body = (name) => functionBody(source, name);
 const NO_3D = "Chess Cards needs 3D, which this device can't show.";
 const NOT_CLOSED = "Your other game couldn't be closed. Try again.";
-const markOpenGame = (btn) => new Function("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
+const markOpenGame = (btn) => strictFunction("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
 
 function blocked(webgl, coarse) {
 	const window = { matchMedia: (q) => ({ matches: q === "(pointer: coarse)" && coarse }) };
-	return new Function("hasWebGL", "window", body("cardsBlocked"))(() => webgl, window);
+	return strictFunction("hasWebGL", "window", body("cardsBlocked"))(() => webgl, window);
 }
 
 test("Chess Cards is blocked with no WebGL or on a touch-first device (can3D's media query), open with both", () => {
@@ -34,7 +34,7 @@ test("the start-up line disables Start with the no-3D text through cardsBlocked"
 async function press(response, confirm = true, open = "g1") {
 	const calls = [];
 	const cardsNote = { innerText: "before" }, optNewCardsBtn = { innerText: "Forfeit & start" };
-	const run = new Function("e", "CURRENT_GAME_ID", "confirmNewCards", "optNewCardsBtn", "cardsNote", "startLoading", "stopLoading", "newCardsGame", "CHESS_URL", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "t", "tm",
+	const run = strictFunction("e", "CURRENT_GAME_ID", "confirmNewCards", "optNewCardsBtn", "cardsNote", "startLoading", "stopLoading", "newCardsGame", "CHESS_URL", "cardsColorSelect", "cardsLevelSelect", "loadCurrentGame", "goToPage", "t", "tm",
 		`return (async () => {${body("handleNewCardsGame")}\n})();`);
 	await run({ preventDefault() {}, stopPropagation() {} }, open, confirm, optNewCardsBtn, cardsNote, () => calls.push("start"), () => calls.push("stop"),
 		async () => response, "/api/chess", { value: "w" }, { value: "3" }, (id) => calls.push(`load:${id}`), (url) => calls.push(`go:${url}`), t, tm);
@@ -58,7 +58,7 @@ test("a 503 with no replace asked (the data service is down) is not the forfeit'
 test("an open card game shows in the box; a plain AI game only turns Start into New game", async () => {
 	const run = async (mode) => {
 		const btn = { innerText: "Start", classList: { replace(a, b) { btn.swap = [a, b]; } } }, shown = [];
-		const scope = new Function("fetchOpenGame", "CHESS_URL", "PLAYER_ID", "t", "markOpenGame", "optNewCardsBtn", "showCurrentGame", "cardsBox", "encodeURIComponent",
+		const scope = strictFunction("fetchOpenGame", "CHESS_URL", "PLAYER_ID", "t", "markOpenGame", "optNewCardsBtn", "showCurrentGame", "cardsBox", "encodeURIComponent",
 			`let CURRENT_GAME_ID = null; return (async (gameId) => {${body("loadCurrentGame")}\n})("g1").then(() => CURRENT_GAME_ID);`);
 		const current = await scope(async () => (mode ? { mode } : null), "/api/chess", "p1", t, markOpenGame, btn, async (box, game, href) => shown.push(href), {}, encodeURIComponent);
 		return { current, text: btn.innerText, swap: btn.swap, shown };

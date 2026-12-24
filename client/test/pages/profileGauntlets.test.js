@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
 const { cardButtons, cardFacts, gauntletSections } = require("../../src/js/pages/profile/gauntlets.js");
@@ -88,7 +88,7 @@ test("a featured row's state word is drawn in gold, and the word stays", () => {
 test("a row's buttons come back when the list can't reload after a press", async () => {
 	const buttons = [{ disabled: false }, { disabled: false }];
 	const noGauntlets = { textContent: "", hidden: true };
-	const page = new Function("t", "tm", "cardAction", "getGauntlets", "noGauntlets", "profileNote", "document", `
+	const page = strictFunction("t", "tm", "cardAction", "getGauntlets", "noGauntlets", "profileNote", "document", `
 		const CHESS_URL = "/api/chess";
 		async function listGauntlets() {${body("listGauntlets")}
 }

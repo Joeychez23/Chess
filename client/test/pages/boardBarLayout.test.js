@@ -8,7 +8,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc } = require("../helpers/source.js");
+const { readSrc, strictFunction } = require("../helpers/source.js");
 
 const read = (file) => readSrc(`js/${file}`);
 
@@ -38,7 +38,7 @@ test("a guest whose game can't be made gets Login/Signup on Exit, never Logout",
 	assert.match(notFound, /openRefusalMenu\(title, auth, sessionUser\)/);
 	// openRefusalMenu RUN AGAINST A STUB DOCUMENT: THE PAGE'S HELPERS ONLY LOAD IN THE BROWSER
 	const body = read("pages/utils/boardRefusal.js").match(/export function openRefusalMenu\(title, auth, sessionUser\) \{([\s\S]*?)\n}/)[1];
-	const openRefusalMenu = new Function("title", "auth", "sessionUser", "document", "window", "t", "GAME_ITEM_IDS", "startNav", "startLogoutButtons", "showTableBackground", body);
+	const openRefusalMenu = strictFunction("title", "auth", "sessionUser", "document", "window", "t", "GAME_ITEM_IDS", "startNav", "startLogoutButtons", "showTableBackground", body);
 	const exitWith = (sessionUser) => {
 		const elements = {};
 		const element = (id) => elements[id] ||= { id, parentElement: {}, classes: [], classList: { add(name) { this.owner.classes.push(name); } }, addEventListener() {}, focus() {} };

@@ -85,7 +85,7 @@ test("chat keys older than a game lasts are swept, the current game's and other 
 
 /* ---- chat/index.js's functions, cut from the file & run with stubs (the file needs the page) ---- */
 
-const { readSrc, HTML_WRITES, cutFunction } = require("../helpers/source.js");
+const { readSrc, HTML_WRITES, cutFunction, strictFunction } = require("../helpers/source.js");
 const { panelKey } = require("../helpers/movelistRig.js");
 const source = (file) => readSrc(`js/${file}`);
 const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" }); // ENGLISH STAND-INS FOR THE BODIES BUILT BELOW
@@ -93,7 +93,7 @@ const { t, tm } = require("../../src/js/i18n/index.js").makeI18n({ lang: "en" })
 /** A top-level function from a file, built with the given names in its scope */
 function load(file, name, scope) {
 	const body = cutFunction(source(file), name);
-	return new Function(...Object.keys(scope), `return ${body}`)(...Object.values(scope));
+	return strictFunction(...Object.keys(scope), `return ${body}`)(...Object.values(scope));
 }
 
 test("the chat never writes HTML", () => {
@@ -119,7 +119,7 @@ function chatLoads(theirs, state = { loading: false, loadId: 0, loadAgain: false
 	const lets = Object.entries(state).map(([key, value]) => `let ${key} = ${JSON.stringify(value)};`).join(" ");
 	const bodies = ["loadChat", "receiveMessage"].map((name) => load("gameplay/chat/index.js", name, {}).toString()).join("\n");
 	const scope = { chat, addMessage, render: () => {}, refetchOnMessage, request, CHESS_URL: "/api/chess", t, tm };
-	const built = new Function(...Object.keys(scope), `${lets} ${bodies} return { loadChat, receiveMessage, state: () => ({ ${Object.keys(state).join(", ")} }) };`)(...Object.values(scope));
+	const built = strictFunction(...Object.keys(scope), `${lets} ${bodies} return { loadChat, receiveMessage, state: () => ({ ${Object.keys(state).join(", ")} }) };`)(...Object.values(scope));
 	return { ...built, chat, pending };
 }
 const flush = () => new Promise(setImmediate);
@@ -221,7 +221,7 @@ function tabRig({ chatShown = false, twoColumns = false } = {}) {
 	if (twoColumns) { els.rowList.attrs["data-title"] = "Moves"; els.rowList.attrs.role = "group"; }
 	const scope = { ...els, chatOpened: null, setCollapsed() {}, savedCollapsed: () => false };
 	const src = source("gameplay/movelist/index.js");
-	const fns = new Function(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handleTabKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handleTabKey };`)(...Object.values(scope));
+	const fns = strictFunction(...Object.keys(scope), `${["markTabs", "setTabRoles", "selectTab", "handleTabKey"].map((name) => cutFunction(src, name)).join("\n")} return { markTabs, setTabRoles, selectTab, handleTabKey };`)(...Object.values(scope));
 	return { els, focused, ...fns };
 }
 
@@ -276,7 +276,7 @@ test("the play page's Moves toggle and rows have no tab roles until the chat sta
 
 test("closing the sheet asks for a frame, so the panel is placed for the page as it is now", () => {
 	const scope = { sheet: false, hiddenBeforeSheet: true, placedFor: "x", panel: el(), game: { refresh: false }, selectTab: () => {} };
-	const setSheet = new Function(...Object.keys(scope), `${cutFunction(source("gameplay/movelist/index.js"), "setSheet")} return { setSheet, game };`)(...Object.values(scope));
+	const setSheet = strictFunction(...Object.keys(scope), `${cutFunction(source("gameplay/movelist/index.js"), "setSheet")} return { setSheet, game };`)(...Object.values(scope));
 	setSheet.setSheet(true);
 	setSheet.setSheet(false);
 	assert.equal(setSheet.game.refresh, true);

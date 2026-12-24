@@ -2,16 +2,16 @@
 // & A TIMED GAME'S START SETTINGS SAY IT. THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUBS (friendsMarkup.test.js CHECKS THE SELECT'S OPTIONS)
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { readSrc, functionBody: body, strictFunction } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 const { initMultiplayerGame, createChallenge } = require("../../src/js/gameplay/validate/index.js");
 
 const src = (file) => readSrc(`js/pages/${file}`);
 const invites = src("friends/invites.js");
 const { readTimeSelect } = require("../../src/js/pages/utils/timeSelect.js"); // SHARED WITH HOME'S PLAY ONLINE
-const friendLimits = (time, takebacks, days) => new Function("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", "readTimeSelect", body(invites, "friendLimits"))({ value: time }, { value: takebacks }, { value: days }, readTimeSelect);
+const friendLimits = (time, takebacks, days) => strictFunction("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", "readTimeSelect", body(invites, "friendLimits"))({ value: time }, { value: takebacks }, { value: days }, readTimeSelect);
 const en = makeI18n({ lang: "en", words: {} });
-const colorText = (color, params) => new Function("playerColor", "startParams", "t", "tn", body(src("utils/index.js"), "colorText"))(color, params, en.t, en.tn);
+const colorText = (color, params) => strictFunction("playerColor", "startParams", "t", "tn", body(src("utils/index.js"), "colorText"))(color, params, en.t, en.tn);
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -51,7 +51,7 @@ test("a challenge link with a clock sends the same", async () => {
 
 test("picking a clock disables Time per move and Takebacks, none enables them", () => {
 	const time = { value: "300+0" }, takebacks = { value: "3", disabled: false }, days = { value: "7", disabled: false };
-	const change = () => new Function("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", body(invites, "handleTimeChange"))(time, takebacks, days);
+	const change = () => strictFunction("friendTimeSelect", "friendTakebacksSelect", "friendDaysSelect", body(invites, "handleTimeChange"))(time, takebacks, days);
 	change();
 	assert.deepEqual([takebacks.disabled, takebacks.value, days.disabled, days.value], [true, "0", true, ""]); // THEY SHOW WHAT IS SENT
 	time.value = "";

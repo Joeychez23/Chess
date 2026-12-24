@@ -2,7 +2,7 @@
 // BY ID IN THE CHALLENGE BOX. WAITING ON YOU HIDES WHEN NOTHING WAITS & ITS NOTE IS EMPTY. THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTIONS' SOURCE IS RUN ON STUB ELEMENTS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody: body } = require("../helpers/source.js");
+const { readSrc, functionBody: body, strictFunction } = require("../helpers/source.js");
 const { makeI18n } = require("../../src/js/i18n/index.js");
 
 const src = (file) => readSrc(`js/pages/${file}`);
@@ -33,7 +33,7 @@ const document = { createElement: el };
 function drawInvites(list, { confirmAccept = null } = {}) {
 	const inviteList = el("ul");
 	const calls = [];
-	new Function("invites", "document", "inviteList", "t", "colorText", "state", "handleAccept", "handleDecline", body(invites, "listInvites"))(
+	strictFunction("invites", "document", "inviteList", "t", "colorText", "state", "handleAccept", "handleDecline", body(invites, "listInvites"))(
 		list, document, inviteList, t, (color) => `You play ${color}`, { confirmAccept },
 		(e, id) => calls.push(`accept:${id}`), (e, id) => calls.push(`decline:${id}`));
 	return { inviteList, calls };
@@ -81,7 +81,7 @@ test("no invites leaves #inviteList empty and hidden", () => {
 /** loadInvites on stubs, returning the static elements it fills */
 function loadInvites(gameData) {
 	const ids = { sentInviteText: el("span"), challengeLinkField: el("div"), challengeLinkInput: el("input"), cancelInviteBtn: el("button"), sentInvite: Object.assign(el("div"), { hidden: true }), inviteCount: el("span") };
-	new Function("gameData", "listInvites", "t", "colorText", "window", ...Object.keys(ids), `let SENT_INVITE_ID;${body(invites, "loadInvites")}`)(
+	strictFunction("gameData", "listInvites", "t", "colorText", "window", ...Object.keys(ids), `let SENT_INVITE_ID;${body(invites, "loadInvites")}`)(
 		gameData, () => {}, t, (color) => `You play ${color}`, { location: { origin: "https://x" } }, ...Object.values(ids));
 	return ids;
 }
@@ -120,7 +120,7 @@ test("Copy link reports in the Challenge box", async () => {
 	for (const [clipboard, said] of [[{ writeText: async () => {} }, "Link copied"], [{ writeText: async () => { throw new Error("no"); } }, "Couldn't copy. The link is selected so you can copy it by hand"]]) {
 		const multiNote = { innerText: "" }, inviteNote = { innerText: "" };
 		const challengeLinkInput = { value: "https://x/play/s1", select() {} };
-		await new Function("navigator", "challengeLinkInput", "multiNote", "inviteNote", "t", `return (async () => {${body(invites, "handleCopyChallenge")}\n})();`)(
+		await strictFunction("navigator", "challengeLinkInput", "multiNote", "inviteNote", "t", `return (async () => {${body(invites, "handleCopyChallenge")}\n})();`)(
 			{ clipboard }, challengeLinkInput, multiNote, inviteNote, t);
 		assert.equal(multiNote.innerText, said);
 		assert.equal(inviteNote.innerText, "", "inviteNote is Accept's, in Waiting on you");
@@ -130,7 +130,7 @@ test("Copy link reports in the Challenge box", async () => {
 /** syncWaiting on stubs: lists with this many rows & the note's text */
 function syncWaiting({ invites = 0, requests = 0, note = "" }) {
 	const ids = { waitingBox: { hidden: true }, inviteList: { children: Array(invites) }, friendRequests: { children: Array(requests) }, inviteNote: { innerText: note }, waitCount: { textContent: "" }, waitingFact: { textContent: "", hidden: true } };
-	new Function(...Object.keys(ids), "t", "tn", body(page, "syncWaiting"))(...Object.values(ids), t, makeI18n({ lang: "en", words: {} }).tn);
+	strictFunction(...Object.keys(ids), "t", "tn", body(page, "syncWaiting"))(...Object.values(ids), t, makeI18n({ lang: "en", words: {} }).tn);
 	return ids;
 }
 
@@ -152,7 +152,7 @@ test("a redraw keeps the warning and the typed name", () => {
 	assert.equal((draw.match(/friendColorSelect\.value/g) || []).length, 1);
 	// THE SAME OPEN FRIEND GAME: THE ACCEPT WARNING & ITS NOTE STAY (listInvites KEEPS "Forfeit & accept", SEE ABOVE)
 	const state = { friendGameId: "f1", friendName: "Bob", confirmAccept: "g1", inviteNote: { innerText: "This forfeits your game vs Bob" }, resets: 0 }; // THE PAGE'S state (page.js) & WHAT THE RUN TOUCHES
-	const run = (friendGameId) => new Function("gameData", "friendGame", "state", "resetInviteBtn", "inviteNote", "multiEmailBtn", "challengeBox", "showCurrentGame", "hideCurrentGame", "t",
+	const run = (friendGameId) => strictFunction("gameData", "friendGame", "state", "resetInviteBtn", "inviteNote", "multiEmailBtn", "challengeBox", "showCurrentGame", "hideCurrentGame", "t",
 		`return (async () => {${body(friendsPage, "loadFriendBox")}\n})();`)(
 		{ friend_game_id: "f1" }, friendGameId ? { opponent_name: "Bob" } : null, state, () => state.resets++, state.inviteNote,
 		{ classList: { replace() {} } }, {}, async () => {}, () => {}, t);

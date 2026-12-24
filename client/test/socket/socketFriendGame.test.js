@@ -4,7 +4,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { SRC, readSrc } = require("../helpers/source.js");
+const { SRC, readSrc, strictFunction } = require("../helpers/source.js");
 
 const dir = path.join(SRC, "js/socket");
 const source = readSrc("js/socket/index.js");
@@ -21,7 +21,7 @@ function load() {
 	};
 	const io = () => fake;
 	const code = source.replace(/^import .*$/gm, "").replace(/^export /gm, "") + "\nreturn { joinGame, sendChat };";
-	const socket = new Function("require", "io", code)(moduleRequire, io);
+	const socket = strictFunction("require", "io", code)(moduleRequire, io);
 	return { socket, fake, emits };
 }
 

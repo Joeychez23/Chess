@@ -2,7 +2,7 @@
 // THE PAGES NEED THEIR DOM AS THEY LOAD, SO EACH HANDLER'S SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { SRC, readSrc, functionBody } = require("../helpers/source.js");
+const { SRC, readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { source: settings } = require("../helpers/settingsPage.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH: THE PAGE'S OWN AS A STAND-IN
@@ -24,7 +24,7 @@ const click = { preventDefault() {}, stopPropagation() {} };
 async function logout(remove) {
 	const s = stubs(remove);
 	const button = { disabled: false, closest: () => null };
-	const run = new Function("e", "button", "auth", "removeThisDevice", "confirmPress", "setFill", `return (async () => {${logoutBody}\n})();`);
+	const run = strictFunction("e", "button", "auth", "removeThisDevice", "confirmPress", "setFill", `return (async () => {${logoutBody}\n})();`);
 	await run(click, button, s.auth, s.removeThisDevice, () => true, () => {});
 	return s.calls;
 }
@@ -32,7 +32,7 @@ async function logout(remove) {
 async function deleteAccount(status, remove) {
 	const s = stubs(remove);
 	const deleteDataBtn = { disabled: false, innerText: "" }, deleteNote = { innerText: "" };
-	const run = new Function("e", "confirmDelete", "deleteDataBtn", "deleteNote", "deleteUserData", "USER_URL", "auth", "removeThisDevice", "t",
+	const run = strictFunction("e", "confirmDelete", "deleteDataBtn", "deleteNote", "deleteUserData", "USER_URL", "auth", "removeThisDevice", "t",
 		`return (async () => {${deleteBody}\n})();`);
 	await run(click, true, deleteDataBtn, deleteNote, async () => { s.calls.push("delete"); return { status }; }, "/api/user", s.auth, s.removeThisDevice, t);
 	return s.calls;

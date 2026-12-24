@@ -2,12 +2,12 @@
 // THE PAGE NEEDS ITS DOM AS IT LOADS, SO THE FUNCTION'S SOURCE IS RUN ON STUBS
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody, functionSource, runFunctions } = require("../helpers/source.js");
+const { readSrc, functionBody, functionSource, runFunctions, strictFunction } = require("../helpers/source.js");
 
 const source = readSrc("js/pages/friends/index.js");
 const body = (name) => functionBody(source, name);
 const { isUsername } = require("../../src/js/pages/utils/username.js"); // THE FRIENDS PAGE'S USERNAME CHECK, SHARED WITH CREATE ACCOUNT
-const challengeName = (search) => new Function("search", "isUsername", body("challengeName"))(search, isUsername);
+const challengeName = (search) => strictFunction("search", "isUsername", body("challengeName"))(search, isUsername);
 
 test("the name comes from ?challenge=, decoded", () => {
 	assert.equal(challengeName("?challenge=Bob"), "Bob");
@@ -52,13 +52,13 @@ test("no name, a name no username could be, or a signed-out player fills nothing
 
 test("Home sends a profile's old challenge link on to the Friends page, keeping the name", () => {
 	const redirect = readSrc("js/pages/home/index.js").match(/^if \(new URLSearchParams\(location\.search\)\.has\("challenge"\)\) \{[^\n]*\}/m)[0];
-	const go = (search) => { const to = []; new Function("location", redirect)({ search, replace: (url) => to.push(url) }); return to; };
+	const go = (search) => { const to = []; strictFunction("location", redirect)({ search, replace: (url) => to.push(url) }); return to; };
 	assert.deepEqual(go("?challenge=Bob"), ["/friends?challenge=Bob"]);
 	assert.deepEqual(go("?online=180%2B2"), []);
 });
 
 const inviteSource = readSrc("js/pages/friends/invites.js");
-const spectatorsSetting = (select) => new Function("select", functionBody(inviteSource, "spectatorsSetting"))(select);
+const spectatorsSetting = (select) => strictFunction("select", functionBody(inviteSource, "spectatorsSetting"))(select);
 
 test("the invite form's spectators setting is sent only when off", () => {
 	assert.equal(spectatorsSetting({ value: "0" }), 0);

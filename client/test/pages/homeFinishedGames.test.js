@@ -2,7 +2,7 @@
 // HOME NEEDS ITS DOM AS IT LOADS, SO EACH FUNCTION'S SOURCE IS RUN ON STUBS (AS settingsUx.test.js DOES)
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, functionBody } = require("../helpers/source.js");
+const { readSrc, functionBody, strictFunction } = require("../helpers/source.js");
 const { t } = require("../../src/js/i18n/index.js"); // THE PAGE'S t, ENGLISH IN NODE
 const { resultWord, reasonTail } = require("../../src/js/pages/utils/gameText.js"); // MOVED OUT OF HOME (SHARED WITH THE PROFILE)
 const { reviewable } = require("../../src/js/gameplay/review/reviewable.js");
@@ -10,15 +10,15 @@ const { reviewable } = require("../../src/js/gameplay/review/reviewable.js");
 const source = readSrc("js/pages/home/index.js");
 const body = (name) => functionBody(source, name);
 const NOT_CLOSED = "Your other game couldn't be closed. Try again.";
-const markOpenGame = (btn) => new Function("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
+const markOpenGame = (btn) => strictFunction("btn", "t", functionBody(readSrc("js/pages/utils/index.js"), "markOpenGame"))(btn, t); // utils/index.js, SHARED WITH /experimental & GUEST
 
-const reasonText = (r) => new Function("reason", "t", "reasonTail", body("reasonText"))(r, t, reasonTail);
+const reasonText = (r) => strictFunction("reason", "t", "reasonTail", body("reasonText"))(r, t, reasonTail);
 
 /** listFinishedGames on stubs: its rows, each element keeping its query parts & appended children */
 function listFinished(games) {
 	const node = () => { const parts = {}; return { set innerHTML(v) {}, querySelector: (q) => (parts[q] ||= {}), setAttribute() {}, parts, children: [], append(child) { this.children.push(child); } }; };
 	const finishedList = { replaceChildren(...rows) { this.rows = rows; } };
-	new Function("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", "reviewable", body("listFinishedGames"))(
+	strictFunction("gameData", "levels", "document", "finishedList", "noFinished", "opponentText", "reasonText", "colorText", "t", "fitRecentRows", "resultWord", "reviewable", body("listFinishedGames"))(
 		{ closed_game_list: games }, {}, { createElement: node }, finishedList, {}, () => "vs Bob", reasonText, () => "You play white", t, () => {}, resultWord, reviewable);
 	return finishedList.rows;
 }
@@ -57,7 +57,7 @@ test("Play AI's 503 has the same two lines under its own box, as Chess Cards' do
 
 test("an open card game isn't drawn in Play the AI: New game, and a line that says starting one forfeits it", async () => {
 	const btn = { innerText: "Play AI", classList: { replace() {} } }, note = { innerText: "" }, shown = [];
-	const run = new Function("fetchOpenGame", "CHESS_URL", "PLAYER_ID", "t", "markOpenGame", "optNewSoloBtn", "soloNote", "showCurrentGame", "soloBox", "encodeURIComponent",
+	const run = strictFunction("fetchOpenGame", "CHESS_URL", "PLAYER_ID", "t", "markOpenGame", "optNewSoloBtn", "soloNote", "showCurrentGame", "soloBox", "encodeURIComponent",
 		`let CURRENT_GAME_ID = null; return (async (gameId) => {${body("loadCurrentGame")}\n})("c1").then(() => CURRENT_GAME_ID);`);
 	const current = await run(async () => ({ mode: "cards" }), "/api/chess", "p1", t, markOpenGame, btn, note, async (box, game, href) => shown.push(href), {}, encodeURIComponent);
 	assert.equal(current, "c1", "the first press still warns before the forfeit");

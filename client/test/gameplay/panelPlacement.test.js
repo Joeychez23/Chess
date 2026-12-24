@@ -9,7 +9,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, cutFunction } = require("../helpers/source.js");
+const { readSrc, cutFunction, strictFunction } = require("../helpers/source.js");
 const { MOVELIST, constant, loadMovelist, panelKey, pressEscape } = require("../helpers/movelistRig.js");
 
 const SOURCE = readSrc(MOVELIST);
@@ -153,7 +153,7 @@ function el(hidden = true) {
 
 test("showOpening mirrors the opening into #panelOpening and hides it with none", () => {
 	const panelOpening = el();
-	const showOpening = new Function("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
+	const showOpening = strictFunction("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
 		el(), panelOpening, { refresh: false }, null, null);
 	showOpening({ eco: "B90", name: "Sicilian Defense" });
 	assert.equal(panelOpening.textContent, "B90 Sicilian Defense");
@@ -165,7 +165,7 @@ test("showOpening mirrors the opening into #panelOpening and hides it with none"
 
 test("showOpening works on a page with no #panelOpening", () => {
 	const openingDisplay = el();
-	const showOpening = new Function("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
+	const showOpening = strictFunction("openingDisplay", "panelOpening", "game", "opening", "placedFor", `${cut("showOpening")} return showOpening;`)(
 		openingDisplay, null, { refresh: false }, null, null);
 	assert.doesNotThrow(() => showOpening({ eco: "C20", name: "King's Pawn Game" }));
 	assert.equal(openingDisplay.textContent, "C20 King's Pawn Game");
@@ -175,7 +175,7 @@ test("setPanelTitle names the panel and shows #panelTitle", () => {
 	const panelTitle = el();
 	const attributes = {};
 	const panel = { setAttribute: function (name, value) { attributes[name] = value; } };
-	const setPanelTitle = new Function("panelTitle", "panel", `${cut("setPanelTitle")} return setPanelTitle;`)(panelTitle, panel);
+	const setPanelTitle = strictFunction("panelTitle", "panel", `${cut("setPanelTitle")} return setPanelTitle;`)(panelTitle, panel);
 	setPanelTitle("Analysis");
 	assert.equal(panelTitle.textContent, "Analysis");
 	assert.equal(panelTitle.hidden, false);
@@ -190,7 +190,7 @@ test("#panelTitle and #panelOpening are looked up at load like the panel's other
 /** boardBeside from the file, with the eval bar's room from state/index.js */
 function boardBeside(...args) {
 	const scope = { EDGE: constant("EDGE"), MIN_WIDTH: constant("MIN_WIDTH"), GAP, KEEP_WIDTH: constant("KEEP_WIDTH"), EVAL_BAR_ROOM: 20, WIDE_TRAY_ROOM: 0.31 };
-	return new Function(...Object.keys(scope), `${cut("boardBeside")} return boardBeside;`)(...Object.values(scope))(...args);
+	return strictFunction(...Object.keys(scope), `${cut("boardBeside")} return boardBeside;`)(...Object.values(scope))(...args);
 }
 
 test("from 1000px wide a board centred too far right moves left, centred beside the panel, keeping its size", () => {

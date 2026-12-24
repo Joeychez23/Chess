@@ -3,7 +3,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions } = require("../helpers/source.js");
+const { readSrc, srcFiles, HTML_WRITES, functionBody, runFunctions, strictFunction } = require("../helpers/source.js");
 const { element } = require("../helpers/element.js");
 
 const { t } = require("../../src/js/i18n/index.js"); // IN NODE THE MODULE READS ENGLISH
@@ -16,7 +16,7 @@ const body = (name) => functionBody(source, name);
 const document = { createElement: element };
 
 test("the friend line names a friend and says when they are online", () => {
-	const friendStatus = new Function("t", "friends", "username", body("friendStatus")).bind(null, t);
+	const friendStatus = strictFunction("t", "friends", "username", body("friendStatus")).bind(null, t);
 	assert.equal(friendStatus({ friends: [{ username: "Bob", online: true }] }, "bob"), "Your friend · Online");
 	assert.equal(friendStatus({ friends: [{ username: "Bob", online: false }] }, "BOB"), "Your friend");
 	assert.equal(friendStatus({ friends: [{ username: "Cara" }] }, "Bob"), "");
@@ -24,7 +24,7 @@ test("the friend line names a friend and says when they are online", () => {
 });
 
 /** gameRow's source, run with its globals & arguments by name */
-const gameRowFn = new Function("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
+const gameRowFn = strictFunction("document", "t", "resultMark", "resultWord", "reasonText", "opponentText", "game", "levels", body("gameRow"));
 const gameRow = (game) => gameRowFn(
 	document, t, resultMark, resultWord, (reason) => (reason == "checkmate" ? " · By Checkmate" : ""), () => "vs Ada", game, {}).children[0];
 
@@ -63,10 +63,10 @@ test("a row with can_replay links to its replay, a row without it is plain", () 
 function recentGames(count) {
 	const page = { recentList: element("ul"), formStrip: element("ol"), moreGames: element("button"), noRecent: element("p") };
 	const games = Array.from({ length: count }, (_, i) => ({ game_id: `g${i}`, player_color: "w", winner: i % 2 ? "b" : "w", reason: "checkmate" }));
-	const run = new Function("document", "t", "resultMark", "formLabel", "gameRow", "recentList", "formStrip", "moreGames", "noRecent", "GAMES_SHOWN", "games", "levels",
+	const run = strictFunction("document", "t", "resultMark", "formLabel", "gameRow", "recentList", "formStrip", "moreGames", "noRecent", "GAMES_SHOWN", "games", "levels",
 		body("listRecentGames"));
 	run(document, t, resultMark, formLabel, () => element("li"), page.recentList, page.formStrip, page.moreGames, page.noRecent, 8, games, {});
-	page.toggle = () => new Function("t", "recentList", "moreGames", body("toggleGames"))(t, page.recentList, page.moreGames);
+	page.toggle = () => strictFunction("t", "recentList", "moreGames", body("toggleGames"))(t, page.recentList, page.moreGames);
 	return page;
 }
 
@@ -102,7 +102,7 @@ test("no games leaves no form strip and no Show all", () => {
 function record(totals) {
 	const ids = { friendScore: element("span"), friendBar: element("div"), friendCounts: element("p") };
 	const doc = { createElement: element, getElementById: (id) => ids[id] };
-	new Function("document", "t", "recordScore", "recordCounts", "prefix", "totals", body("drawRecord"))(doc, t, recordScore, recordCounts, "friend", totals);
+	strictFunction("document", "t", "recordScore", "recordCounts", "prefix", "totals", body("drawRecord"))(doc, t, recordScore, recordCounts, "friend", totals);
 	return ids;
 }
 
@@ -122,7 +122,7 @@ test("a record's bar has a part per kind of result it has", () => {
 function gauntlets(profile) {
 	const page = { gauntletsBox: element(), featuredWrap: element(), recentGauntlets: element() };
 	page.recentGauntlets.hidden = !profile.is_me; // loadProfile, FROM gauntletSections
-	new Function("t", "drawCard", "featuredCard", "featuredWrap", "recentGauntlets", "gauntletsBox", "card", body("showFeatured"))(
+	strictFunction("t", "drawCard", "featuredCard", "featuredWrap", "recentGauntlets", "gauntletsBox", "card", body("showFeatured"))(
 		t, () => {}, element(), page.featuredWrap, page.recentGauntlets, page.gauntletsBox, profile.gauntlet);
 	return page;
 }
@@ -142,7 +142,7 @@ function rating(history, whole, provisional = false) {
 	page.profileRating.hidden = true;
 	const { ratingCaption, trendLine } = require("../../src/js/pages/profile/text.js");
 	const { ratingText } = require("../../src/js/pages/utils/ratingText.js");
-	new Function("document", "t", "ratingText", "ratingCaption", "trendLine", "ratingNumber", "profileRating", "ratingCaptionLine", "ratingTrendLine", "rating", "history", "whole", body("showRating"))(
+	strictFunction("document", "t", "ratingText", "ratingCaption", "trendLine", "ratingNumber", "profileRating", "ratingCaptionLine", "ratingTrendLine", "rating", "history", "whole", body("showRating"))(
 		document, t, ratingText, ratingCaption, trendLine, page.ratingNumber, page.profileRating, page.ratingCaptionLine, page.ratingTrendLine, { rating: 1431, provisional, rated_games: history.length - 1 }, history, whole);
 	return page;
 }
@@ -178,7 +178,7 @@ test("boxes are no longer numbered", () => {
 // the friend button, watch link, card rows & reasons
 /* ---------------------------------------------------------------- */
 
-const friendButton = (friends, username) => new Function("friends", "username", "t", body("friendButton"))(friends, username, t);
+const friendButton = (friends, username) => strictFunction("friends", "username", "t", body("friendButton"))(friends, username, t);
 
 const friends = { friends: [{ username: "Bob" }], sent: [{ username: "Cara" }], received: [{ username: "Dan" }] };
 
@@ -199,7 +199,7 @@ function friendButtonPage(friendsList) {
 	const sent = [];
 	const friendAction = async (url, action, username) => { sent.push([url, action, username]); return { status: 200 }; };
 	const getFriends = async () => ({ status: 200, ...friendsList() });
-	const page = new Function("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", "friendStatusLine", `
+	const page = strictFunction("t", "tm", "friendAction", "getFriends", "friendBtn", "profileNote", "friendStatusLine", `
 		const USER_URL = "/api/user"; const USERNAME = "Bob"; const BLOCKED = false;
 		let FRIEND_ACTION = null; let confirmRemove = false;
 		function friendButton(friends, username) {${body("friendButton")}
@@ -244,7 +244,7 @@ test("a redraw puts an unconfirmed Remove friend back", async () => {
 });
 
 test("a profile's watch link", () => {
-	const watchLink = new Function("gameId", body("watchLink"));
+	const watchLink = strictFunction("gameId", body("watchLink"));
 	assert.equal(watchLink("a b/c?d"), "/watch/a%20b%2Fc%3Fd"); // AN ID THAT NEEDS ENCODING
 	assert.equal(watchLink(null), null);
 });
@@ -272,7 +272,7 @@ test("a card game you played in links to its final board", () => {
 });
 
 test("an aborted game's row says so only in its result word, the reason tail is left off", () => {
-	const reasonText = (r) => new Function("t", "reason", "reasonTail", body("reasonText"))(t, r, reasonTail);
+	const reasonText = (r) => strictFunction("t", "reason", "reasonTail", body("reasonText"))(t, r, reasonTail);
 	assert.equal(reasonText("abort"), "");
 	assert.equal(reasonText("checkmate"), " · By Checkmate");
 });
