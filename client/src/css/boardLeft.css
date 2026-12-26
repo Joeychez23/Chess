@@ -318,7 +318,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):not(.below):has(#
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#chatTab:not([hidden]), #botAboutTitle:not(:empty)) {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-	grid-template-rows: max-content auto auto auto minmax(0, 1fr) auto auto max-content; /* THE PLAYER ROWS: IN A SHORT PANEL auto WOULD SHRINK THEM TO THEIR min-height (60PX), & THE TAKEN PIECES CROSS THE LINE UNDER THEM */
+	grid-template-rows: max-content auto auto auto minmax(84px, 1fr) auto auto max-content; /* 84PX: THE BOT'S NAME & TWO LINES OF ITS BIO STAY IN VIEW, THEN THE PANEL SCROLLS (WINDOWS UNDER ABOUT 430PX TALL). THE PLAYER ROWS: IN A SHORT PANEL auto WOULD SHRINK THEM TO THEIR min-height (60PX), & THE TAKEN PIECES CROSS THE LINE UNDER THEM */
 	grid-template-areas:
 		"top top"
 		"prompts prompts"
