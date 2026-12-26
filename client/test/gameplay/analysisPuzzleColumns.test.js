@@ -198,7 +198,7 @@ test("the docked keys keep style.css's 44px touch size", () => {
 test("the chat & bot-bio grid is as it was", () => {
 	const body = bodyOf(`body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu)${CHAT}`);
 	assert.deepEqual(areas(body).map((row) => row.join(" ")), ["top top", "prompts prompts", "head head", "review review", "rows side", "explorer explorer", "status status", "bottom bottom"]);
-	assert.match(body, /grid-template-rows:\s*auto auto auto auto minmax\(0, 1fr\) auto auto auto;/);
+	assert.match(body, /grid-template-rows:\s*max-content auto auto auto minmax\(0, 1fr\) auto auto max-content;/);
 	for (const rule of RULES.filter((r) => r.selector.includes(TOOLS))) {
 		for (const part of selectorList(rule.selector)) { assert.ok(!part.includes(CHAT), `"${part}" changes the chat's grid`); }
 	}

@@ -42,6 +42,15 @@ test("a player row is at least 60px tall", () => {
 	assert.match(bodiesFor(".playerRow"), /min-height:\s*60px/);
 });
 
+test("a short panel never squeezes a player row to its 60px: the taken pieces would cross the line under it", () => {
+	const grids = RULES.filter((rule) => /grid-template-areas/.test(rule.body) && !rule.selector.includes("#analysisPanel")); // ANALYSIS & PUZZLES SHOW NO PLAYER ROWS
+	assert.equal(grids.length, 2, "a game's two columns and a replay's");
+	for (const { selector, body } of grids) {
+		const tracks = body.match(/grid-template-rows:\s*([^;]+);/)[1];
+		assert.match(tracks, /^max-content .* max-content$/, `${selector}: an auto track shrinks to its item's min-height`);
+	}
+});
+
 test("Hint and Takeback are 44px touch targets", () => {
 	for (const id of ["#panelHint", "#panelTakeback"]) {
 		assert.match(bodiesFor(id), /min-height:\s*44px/, `${id} is under 44px`);
