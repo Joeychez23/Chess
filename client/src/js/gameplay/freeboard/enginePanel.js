@@ -2,8 +2,8 @@
  *  enginePanel.js  --  chess frontend
  *	Engine Panel (#148)
  *	The analysis board's Stockfish (gameplay/engine): each position on the board is searched, its answer shows as a score, the depth,
- *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move). Stop / Go & a
- *	hidden tab stop it. While the engine downloads the score place says how far it is, & after a while a button offers the smaller
+ *	the evaluation bar, a blue arrow for the best move & the top lines in SAN (a click plays the line's first move, the pointer or the
+ *	keyboard's focus on one puts the arrow on it). Stop / Go & a hidden tab stop it. While the engine downloads the score place says how far it is, & after a while a button offers the smaller
  *	one. On the bot's turn (Play against) the arrow & lines hide, the score, depth & bar stay. panelView & lineStep decide,
  *	createEnginePanel only puts that on the page
  *
@@ -18,7 +18,7 @@ const { resultAt } = require("./line.js");
 
 const LIMIT_KEY = "ENGINE_DEPTH"; // localStorage: THE MAX DEPTH LAST PICKED, 10 TO 30 ("0" WAS THE OLD NO LIMIT)
 const fenOf = (line) => line.positions[line.index].fen; // THE POSITION SHOWN
-const SENTENCE = { depth: "", progress: null, chance: null, arrow: null, lines: [], thinking: false, message: true, smaller: false }; // A VIEW WITH NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
+const SENTENCE = { depth: "", progress: null, chance: null, lines: [], thinking: false, message: true, smaller: false }; // A VIEW WITH NO SCORE: THE SCORE PLACE HOLDS A SENTENCE
 const RESULT_CHANCE = { "1-0": 100, "0-1": 0, "1/2-1/2": 50 }; // WHITE'S WIN CHANCE AT A FINISHED POSITION, BY ITS RESULT (line.js resultAt)
 
 /* ---------------------------------------------------------------- */
@@ -29,7 +29,7 @@ const RESULT_CHANCE = { "1-0": 100, "0-1": 0, "1/2-1/2": 50 }; // WHITE'S WIN CH
  * @param  {[object]} update [{ status, fen, depth, max, lines }, or { status: "loading", fen, percent, smaller }: gameplay/engine/index.js]
  * @param  {[string]} fen [the position on the board]
  * @param  {[function]} t [i18n]
- * @return {[object]} view [{ score, depth, progress (depth / max, null: no meter), chance (null: the bar is stale), arrow, lines: [{ score, moves, first } | null],
+ * @return {[object]} view [{ score, depth, progress (depth / max, null: no meter), chance (null: the bar is stale), lines: [{ score, moves, first } | null],
  * toggle: "Stop" | "Go" | null (hidden), thinking, message (true: the score place holds a sentence, not a score), smaller (the smaller engine is offered) }, null: for another position]
  */
 function panelView(update, fen, t) {
@@ -51,7 +51,6 @@ function panelView(update, fen, t) {
 		depth: best ? t("Depth {depth}", { depth: update.depth }) : "", // THE MAX SHOWS BESIDE IT, ON THE SLIDER (#engineLimitValue)
 		progress: best && update.max ? update.depth / update.max : null, // NO LIMIT: NO METER
 		chance: lines[0] ? winChance(best.score) : null, // NO PLAYABLE LINE 1, NO BAR VALUE
-		arrow: lines[0] ? [lines[0].first.from, lines[0].first.to] : null,
 		lines,
 		toggle: update.status == "thinking" ? t("Stop") : t("Go"),
 		thinking: update.status == "thinking",
@@ -98,14 +97,21 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 	let failed = false;
 	let loading = false; // THE ENGINE HASN'T ANSWERED PAST "loading" YET: THE ENGINE'S STATE, NOT A POSITION'S
 	let firsts = []; // EACH LINE BUTTON'S FIRST MOVE
+	let pointed = 0; // THE LINE THE ARROW SHOWS: THE ONE UNDER THE POINTER OR THE KEYBOARD'S FOCUS, ELSE THE BEST
 	let last = null; // THE LAST VIEW APPLIED, null: NONE FOR THIS POSITION YET
 	const chances = new Map(); // WHITE'S WIN CHANCE BY FEN, WHERE THE ENGINE HAS BEEN: SIDE LINES SHARE THEIR START
 	const engine = makeEngine({ onUpdate: show });
 	const limit = () => Number(els.limit.value) || null;
 
-	function setArrow(arrow) {
-		game.engineArrow = arrow;
+	function drawArrow() {
+		const move = firsts[pointed] || firsts[0]; // THAT LINE HASN'T COME YET: THE BEST
+		game.engineArrow = move ? [move.from, move.to] : null;
 		game.refresh = true;
+	}
+
+	function point(i) {
+		pointed = i;
+		drawArrow();
 	}
 
 	function setEval(chance) { // THE BAR & THE 3D MONITOR'S GRAPH, WHICH ENDS AT THE POSITION SHOWN
@@ -141,7 +147,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 
 	function apply(full) {
 		last = full;
-		const view = seal() ? { ...full, arrow: null, lines: [] } : full; // NO PREVIEW OF THE BOT'S MOVE: THE PEEK GETS NO LINE EITHER
+		const view = seal() ? { ...full, lines: [] } : full; // NO PREVIEW OF THE BOT'S MOVE: THE PEEK GETS NO LINE EITHER
 		els.score.textContent = view.score;
 		els.score.classList.toggle("message", view.message);
 		els.depth.textContent = view.depth;
@@ -160,7 +166,7 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 		thinking = view.thinking;
 		holdRoom(thinking);
 		setEval(view.chance);
-		setArrow(view.arrow);
+		drawArrow();
 		onPeek(peekLine(view));
 	}
 
@@ -177,7 +183,8 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 	}
 
 	function changed(line) {
-		setArrow(null);
+		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
+		drawArrow();
 		seal();
 		last = null;
 		if (failed) { return setEval(null); } // THE GRAPH STILL FOLLOWS THE LINE
@@ -190,7 +197,6 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 			apply({ ...SENTENCE, score: t("Game over"), chance: step.chance, toggle: t("Go") });
 			return;
 		}
-		firsts = []; // NOTHING SHOWN IS FOR THIS POSITION: THE ENGINE'S NEXT UPDATE FILLS IT
 		els.lines.forEach(function (button) { button.hidden = true; });
 		holdRoom(Boolean(step.analyze)); // THE ENGINE'S ANSWER REFILLS THEM
 		els.score.textContent = "";
@@ -226,6 +232,10 @@ function createEnginePanel({ makeEngine, currentLine, onLineChange, playLineMove
 	});
 	els.lines.forEach(function (button, i) {
 		button.addEventListener("click", function () { if (firsts[i]) { playLineMove(firsts[i]); } });
+		button.addEventListener("pointerenter", () => point(i));
+		button.addEventListener("pointerleave", () => point(0));
+		button.addEventListener("focus", function () { if (button.matches(":focus-visible")) { point(i); } }); // THE KEYBOARD'S, NOT A PRESS'S: IT WOULD KEEP THE ARROW THERE AFTER THE POINTER LEFT
+		button.addEventListener("blur", () => point(0));
 	});
 	doc.addEventListener("visibilitychange", function () {
 		if (doc.hidden) { engine.stop(); }

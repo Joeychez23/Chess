@@ -24,8 +24,10 @@ function element(children = {}) {
 		textContent: "", disabled: false, style: {}, dataset: {},
 		classList: { names: new Set(), toggle(name, on) { if (on) { this.names.add(name); } else { this.names.delete(name); } }, contains(name) { return this.names.has(name); } },
 		querySelector: (selector) => children[selector] || null,
-		addEventListener(type, fn) { listeners.push(fn); },
-		click() { listeners.forEach((fn) => fn({ preventDefault() { } })); },
+		addEventListener(type, fn) { listeners.push([type, fn]); },
+		fire(type) { listeners.filter(([on]) => on == type).forEach(([, fn]) => fn({ preventDefault() { } })); },
+		click() { this.fire("click"); },
+		matches: () => true, // :focus-visible: THE KEYBOARD'S FOCUS
 		focus() { focused.at = this; },
 	};
 }
@@ -101,6 +103,32 @@ test("an answer for the board's position fills the score, depth, bar, arrow and 
 	assert.deepEqual(els.lines.map((b) => b.querySelector(".lineMoves").textContent), ["e4 e5 Nf3", "d4 d5", "Nf3"]);
 	assert.deepEqual(els.lines.map((b) => b.hidden), [false, false, false]);
 	assert.equal(els.toggle.textContent, "Stop");
+});
+
+test("the arrow follows the line under the pointer or the keyboard's focus, and goes back to the best move", () => {
+	const { game, els, send } = panel();
+	send({ status: "thinking", fen: START, depth: 18, lines: THREE });
+	for (const [on, off] of [["pointerenter", "pointerleave"], ["focus", "blur"]]) {
+		els.lines[1].fire(on);
+		assert.deepEqual(game.engineArrow, ["d2", "d4"], on);
+		send({ status: "thinking", fen: START, depth: 19, lines: THREE });
+		assert.deepEqual(game.engineArrow, ["d2", "d4"], "a deeper answer leaves it there");
+		els.lines[1].fire(off);
+		assert.deepEqual(game.engineArrow, ["e2", "e4"], off);
+	}
+	els.lines[2].matches = () => false; // A PRESS'S FOCUS
+	els.lines[2].fire("focus");
+	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
+});
+
+test("a line pointed at that has no move yet leaves the arrow on the best one, and a new position has none", () => {
+	const { game, els, send, change } = panel();
+	send({ status: "thinking", fen: START, depth: 1, lines: THREE.slice(0, 1) });
+	els.lines[2].fire("pointerenter");
+	assert.deepEqual(game.engineArrow, ["e2", "e4"]);
+	change(playMove(newLine(), { from: "g1", to: "f3" }));
+	els.lines[2].fire("pointerleave"); // ITS BUTTON HID UNDER THE POINTER
+	assert.equal(game.engineArrow, null, "not the last position's");
 });
 
 test("an answer for another position changes nothing", () => {
@@ -413,14 +441,14 @@ test("the depth shows alone, its max is on the slider", () => {
 test("a new Max depth searches the position again, but not while stopped", () => {
 	const { calls, els, send } = panel();
 	els.limit.value = "30";
-	els.limit.click(); // THE STUB'S click RUNS ITS change LISTENER
+	els.limit.fire("change");
 	assert.deepEqual(calls.analyze, [START, START]);
 	assert.equal(calls.limits.at(-1), 30);
 	send({ status: "thinking", fen: START, depth: 5, lines: THREE, max: 30 });
 	els.toggle.click(); // STOP
 	assert.equal(calls.stop, 1);
 	els.limit.value = "10";
-	els.limit.click();
+	els.limit.fire("change");
 	assert.equal(calls.analyze.length, 2, "stopped: nothing is asked");
 	els.toggle.click(); // GO USES THE NEW LIMIT
 	assert.equal(calls.limits.at(-1), 10);
