@@ -13,6 +13,7 @@ const { readTimeSelect } = require("../utils/timeSelect.js"); // The friend form
 
 const SEARCH_TICK = 1000; // HOW OFTEN THE SEARCH TIMER REDRAWS (ms)
 const timeButtons = document.querySelectorAll(".onlineTime");
+const clockGrid = document.getElementById("clockGrid");
 const onlineSearching = document.getElementById("onlineSearching");
 const onlineStatus = document.getElementById("onlineStatus");
 const onlineCancel = document.getElementById("onlineCancel");
@@ -56,7 +57,7 @@ export function showOnlineBox(friendGame) {
 	friendOpen = Boolean(friendGame);
 	if (friendOpen || !onlineSearching.hidden) { return; } // The search's own end says why (the server ends it "busy")
 	confirmForfeit = false;
-	if (onlineNote.innerText == seekNote(409)) { onlineNote.innerText = ""; } // The game it was about is gone
+	if (onlineNote.innerText == seekNote(409)) { onlineNote.innerText = clockGrid.style.minHeight = ""; } // The game it was about is gone
 }
 
 /* ---------------------------------------------------------------- */
@@ -69,10 +70,12 @@ export function showOnlineBox(friendGame) {
 function search(value) {
 	if (friendOpen && !confirmForfeit) { // First press
 		confirmForfeit = true;
+		clockGrid.style.minHeight = clockGrid.offsetHeight + "px"; // The warning makes the box taller, not the clocks shorter: the second press lands on the same clock
 		return onlineNote.innerText = seekNote(409);
 	}
 	const replace = friendOpen;
 	confirmForfeit = false;
+	clockGrid.style.minHeight = "";
 	const started = Date.now();
 	const draw = () => { onlineStatus.innerText = searchText(Date.now() - started); };
 	timeButtons.forEach((button) => { button.hidden = true; });

@@ -22,12 +22,12 @@ test("Play the AI & Play online are size containers", () => {
 	}
 });
 
-test("under 800px, AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
+test("under 800px, AI & Online sit side by side, AI 1.75x as wide, only when the row is 738px or wider; under it they wrap to full width", () => {
 	const row = find(".playRow", "");
 	assert.ok(row.some(r => /display:\s*flex/.test(r.body) && /flex-wrap:\s*wrap/.test(r.body) && /gap:\s*var\(--home-gap\)/.test(r.body)), "the grid's gap: 16px from 800px");
 	assert.ok(find(".playRow > .box", "").some(r => /min-width:\s*0/.test(r.body)));
-	assert.ok(find("#soloBox", "").some(r => /flex:\s*7 1 448px/.test(r.body)), "7:4 bases & growth keep the 1.75 ratio");
-	assert.ok(find("#onlineBox", "").some(r => /flex:\s*4 1 256px/.test(r.body)), "448 + 256 + 16px gap = 720px");
+	assert.ok(find("#soloBox", "").some(r => /flex:\s*7 1 462px/.test(r.body)), "7:4 bases & growth keep the 1.75 ratio");
+	assert.ok(find("#onlineBox", "").some(r => /flex:\s*4 1 264px/.test(r.body)), "462 + 264 + 12px gap = 738px: narrower, AI's board would stack & stretch Online to twice its height");
 	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split of the bare row (from 800px it's .homeBand .playRow)");
 });
 
@@ -58,9 +58,28 @@ test("Puzzles' Difficulty & Length sit side by side, and stack when a 280px rail
 /* ---------------------------------------------------------------- */
 const WIDE = "@media (min-width: 800px)";
 
-test("signed in from 800px, the clocks stay two, two & one at every box width and their rows grow with the box", () => {
-	const grid = find(".homeBand .clockGrid", WIDE);
-	assert.ok(grid.some(r => /flex:\s*1;/.test(r.body) && /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/.test(r.body) && /grid-auto-rows:\s*minmax\(58px, 1fr\)/.test(r.body)));
+test("the clocks' rows grow with the box at every screen width: beside Play the AI below 800px too, no gap over them", () => {
+	assert.ok(find(".clockGrid", "").some(r => /flex:\s*1;/.test(r.body) && /grid-auto-rows:\s*minmax\(58px, 1fr\)/.test(r.body)));
+});
+
+test("from 800px, Play the AI's settings & Puzzles' rows share their box's spare height", () => {
+	assert.ok(find(".homeBand .aiBody", WIDE).some(r => /flex:\s*1;/.test(r.body)));
+	assert.ok(find(".homeBand .aiSettings", WIDE).some(r => /align-self:\s*stretch/.test(r.body)));
+	assert.ok(find(".homeBand .aiSettings .field", WIDE).some(r => /flex:\s*1;/.test(r.body) && /justify-content:\s*space-between/.test(r.body)));
+	assert.ok(find(".homeBand #puzzleStart", WIDE).some(r => /flex:\s*1;/.test(r.body) && /align-content:\s*space-between/.test(r.body)));
+});
+
+test("the guest's Difficulty & Theme share a row in Puzzles' wide column, so Analysis beside it has no gap", () => {
+	assert.ok(find(".guestBand #puzzleStart > .puzzlePick", WIDE).some(r => /flex:\s*1 1 200px/.test(r.body)));
+	assert.ok(find(".guestBand #puzzleStart > .btn", WIDE).some(r => /flex-basis:\s*100%/.test(r.body)), "Start stays under them, not squeezed in beside them");
+});
+
+test("from 1150px with no open AI game, Difficulty & Length sit side by side, so Puzzles is as short as Play the AI", () => {
+	assert.ok(find(".homeBand:not(:has(.boardPicture:not([hidden]))) .puzzlePair", "@media (min-width: 1150px)").some(r => /repeat\(2, minmax\(0, 1fr\)\)/.test(r.body)));
+});
+
+test("from 800px, the clocks stay two, two & one at every box width", () => {
+	assert.ok(find(".homeBand .clockGrid", WIDE).some(r => /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/.test(r.body)));
 	assert.ok(find(".homeBand .clockGrid .btn:last-child", WIDE).some(r => /grid-column:\s*1 \/ -1/.test(r.body)), "15+10 spans the row in a wide box too");
 });
 

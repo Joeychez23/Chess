@@ -142,7 +142,7 @@ test("the guest's rows: the ways to play, Puzzles beside Analysis, Sign in acros
 	assert.ok(has(rules(wide, ".guestBand #analysisBox"), /grid-area:\s*analysis;/) && has(rules(wide, ".guestBand #signInBox"), /grid-area:\s*signin;/));
 	assert.ok(css.lastIndexOf(".guestBand {") > css.lastIndexOf(".homeBand {"), "its places come after .homeBand's, so they win");
 	assert.ok(has(rules(mediaBlocks("@media (max-width: 799px)")[0], ".guestBand > .box"), /order:\s*3;/), "on phones Analysis & Sign in follow Puzzles");
-	assert.ok(has(rules(topLevel(), ".guestBand .note:empty"), /position:\s*absolute;/), "an empty note takes no room");
+	assert.ok(has(rules(topLevel(), ".homeBand .box > .note:empty"), /position:\s*absolute;/), "an empty note takes no room");
 });
 
 test("from 800px every rule is the grid's or under .homeBand or .guestBand", () => {
