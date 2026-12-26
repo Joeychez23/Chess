@@ -342,7 +342,7 @@ client/
     engine/index.js          createEngine(): owns the Stockfish Web Worker, one search at a time, the threaded build when the page is cross-origin isolated (falls back to the single-threaded one once), each search to the max depth picked on the panel (20 by default) or until stopped
     replay/index.js          The replay viewer (/replay/:gameId, #78): the bar, its keys, slides forward & back, jumps
     replay/peek.js           A replay's peek sheet line: what a step, the review's line or a stop sets and what the closed sheet says (peekEvent), the idle title (idleResult); no DOM, the tests run it as is
-    review/index.js          The game review (/replay/:gameId, Review): asks the chess server every 2 seconds until the review is made, shows the progress, then labels the move list, fills the eval bar, draws the engine's best move and the accuracy
+    review/index.js          The game review (/replay/:gameId, Review): asks the chess server every 2 seconds until the review is made (the 10th missed answer in a row ends it), shows the progress, then labels the move list, fills the eval bar, draws the engine's best move and the accuracy
     review/view.js           The review's evaluation graph (click to jump to a move) and each side's accuracy with its inaccuracies, mistakes and blunders
     explorer/view.js         The opening explorer's pure functions: the move rows, the white / draw / black bar, the credit line "Opening data from Lichess"
     explorer/index.js        The Opening explorer panel: asks the chess server only while open, 300 ms after the board stops on a position; a clicked move is played (analysis) or steps forward (replay)

@@ -20,16 +20,19 @@ const chessGuards = require("./chess.guards.js");
 const reviewQueue = createReviewQueue({
 	analyze: analyzePosition,
 	cached: hasAnalysis,
-	onFail: (err) => logEngineFailure("NO REVIEW", err), // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), ONLY ONCE THE QUEUE'S RETRY FAILED TOO
+	onFail: (err) => logEngineFailure("NO REVIEW", err), // THE SAME ALARM AS A FAILED ANALYSIS (chess.play.js), ONLY ONCE THE QUEUE'S LAST TRY FAILED
+	onSaveFail: (gameId, err) => console.log(`Saving the review failed: ${gameId}: ${err.message}`),
 	save: saveReview,
 });
 
-// Review state -> the answer it gives (failed also answers a saved review that could not be read)
+// Review state -> the answer that ends it. ended: THE PAGE STOPS ASKING, ANY OTHER 5xx IT ASKS AGAIN
 const REVIEW_ANSWERS = {
-	failed: { status: 503, message: "The review couldn't be made. Try again later." },
-	full: { status: 503, message: "Reviews are busy. Try again later." },
-	busy: { status: 409, message: "One review at a time" }, // NOT 429: THAT IS THE RATE LIMIT'S (middleware/rateLimit.js limitReview)
+	failed: { status: 503, ended: true, message: "The review couldn't be made. Try again later." },
+	full: { status: 503, ended: true, message: "Reviews are busy. Try again later." },
 };
+
+// A saved review that could not be read: not ended, THE NEXT ASK CAN READ IT
+const UNREADABLE = { status: 503, message: REVIEW_ANSWERS.failed.message };
 
 /* ---------------------------------------------------------------- */
 // Review (POST)
@@ -38,7 +41,7 @@ const REVIEW_ANSWERS = {
  * @description A finished game's review for a signed in player in it. The saved review if there is one, otherwise the game is queued
  * (the positions come from the game's saved moves, never the request) and the answer is its progress; the client asks again until it's done
  * @param  {[string]} req.params.gameId [game id]
- * @return {[object]} response [{ status: 200, review } | { status: 202, done, total, waiting } | { status: 400 | 401 | 403 | 409 | 429 | 503, message }]
+ * @return {[object]} response [{ status: 200, review } | { status: 202, done, total, waiting } | { status: 400 | 401 | 403 | 409 | 429 | 503, message, ended (true on a 503 that is the review's end) }]
  */
 async function reviewGame(req, res) {
 	if (!req.user) { return res.status(401).json({ status: 401, message: "NOT SIGNED IN" }); }
@@ -52,7 +55,7 @@ async function reviewGame(req, res) {
 	if (gameData.reviewed) { // SAVED IN ITS OWN ITEM (#587), READ ONLY HERE
 		const saved = await loadReview(gameData.game_id);
 		if (saved.status == 200) { return res.json({ status: 200, review: saved.review }); }
-		if (saved.status != 404) { return chessGuards.reply(res, REVIEW_ANSWERS.failed); }
+		if (saved.status != 404) { return chessGuards.reply(res, UNREADABLE); }
 		// 404: ITS REVIEW ITEM IS GONE, SO IT'S QUEUED LIKE A GAME NEVER REVIEWED
 	}
 
@@ -68,6 +71,7 @@ async function reviewGame(req, res) {
 	const answer = reviewQueue.ask({ gameId: gameData.game_id, playerId: chessGuards.userPlayerId(req.user), ...positions });
 	if (answer.state == "done") { return res.json({ status: 200, review: answer.review }); }
 	if (answer.state == "queued") { return res.status(202).json({ status: 202, done: answer.done, total: answer.total, waiting: answer.waiting }); }
+	if (answer.state == "busy") { return res.status(202).json({ status: 202, done: 0, total: positions.fens.length, waiting: 1 }); } // THEIR OTHER REVIEW COMES FIRST, THE PAGE KEEPS ASKING
 	return chessGuards.reply(res, REVIEW_ANSWERS[answer.state]);
 }
 
