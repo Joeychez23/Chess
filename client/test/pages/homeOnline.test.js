@@ -222,7 +222,7 @@ test("a match that lands within 3 s of Cancel still opens the game; later it is 
 function loadBox() {
 	const el = () => ({ hidden: false, disabled: false, innerText: "", dataset: {}, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
 	const buttons = ["60+0", "180+2"].map((time) => Object.assign(el(), { dataset: { time } }));
-	const ids = { onlineSearching: Object.assign(el(), { hidden: true }), onlineStatus: el(), onlineCancel: el(), onlineNote: el() };
+	const ids = { onlineSearching: Object.assign(el(), { hidden: true }), onlineStatus: el(), onlineCancel: el(), onlineNote: el(), clockGrid: { offsetHeight: 259, style: {} } };
 	const seeks = [];
 	const location = { href: "" };
 	const modules = {
@@ -253,7 +253,9 @@ test("with a friend game open the first press warns and the second searches with
 	assert.equal(seeks.length, 0);
 	assert.equal(ids.onlineSearching.hidden, true);
 	assert.equal(ids.onlineNote.innerText, "This forfeits your current game. Press again to search.");
+	assert.equal(ids.clockGrid.style.minHeight, "259px", "the warning doesn't move the clocks under the second press");
 	buttons[1].listeners.click();
+	assert.equal(ids.clockGrid.style.minHeight, "", "the search line replaces the clocks");
 	assert.equal(seeks.length, 1);
 	assert.equal(seeks[0].replace, true);
 	assert.equal(ids.onlineSearching.hidden, false);

@@ -1,7 +1,7 @@
 /*
  *  index.js  --  chess frontend
  *	Guest Page (/, signed out)
- *	The homepage for guests, laid out like Home: Play the AI (at a level & color, no account needed), Puzzles & Analysis, and Sign in for the rest
+ *	The homepage for guests, laid out like Home: Play the AI (at a level & color, no account needed), Puzzles & Analysis, and one Sign in box for the rest
  *	(Play online's clocks sign in, then Home searches that clock). Runs the menu, preloads the play page's sprites, shows the guest's game in
  *	Play the AI & checks for a session that can be renewed
  *

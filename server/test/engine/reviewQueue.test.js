@@ -7,7 +7,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, PACE_MS, THROTTLE_TRIES, THROTTLE_WAIT_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
+const { MAX_WAITING, FAIL_WAIT_MS, DONE_KEEP_MS, IDLE_MS, LEFT_MS, PACE_MS, RETRY_WAITS_MS, THROTTLE_TRIES, THROTTLE_WAIT_MS, createReviewQueue } = require("../../utils/reviewQueue.js");
 
 const FENS = ["fen0", "fen1", "fen2"];
 const PLAYED = [{ color: "w", from: "e2", to: "e4" }, { color: "b", from: "e7", to: "e5" }];
@@ -16,13 +16,15 @@ const ANALYSIS = { from: "e2", to: "e4", eval: 20, mate: null, winChance: 52 };
 /**
  * @description A queue over fakes
  * @param  {[object]} options [hold: analyze waits for release(); fails: fen -> throws left; throttles: fen -> 429s left (retryAfterMs: theirs);
- * fromEngine: a position counts as the engine's until it is answered, as ai.js's cache has it, so it is paced; saveAnswer: fn returning save's promise]
+ * fromEngine: a position counts as the engine's until it is answered, as ai.js's cache has it, so it is paced; saveAnswer: fn returning save's promise;
+ * onSleep: called with each wait's ms while the queue waits]
  * @return {[object]} the queue & what the fakes saw
  */
-function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, fromEngine = false, saveAnswer } = {}) {
+function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, fromEngine = false, saveAnswer, onSleep = () => { } } = {}) {
 	const sleeps = []; // EVERY WAIT THE QUEUE ASKED FOR, IN ms
 	const throttlesLeft = { ...throttles };
 	const failures = []; // WHAT onFail WAS CALLED WITH
+	const saveFailures = []; // WHAT onSaveFail WAS CALLED WITH
 	const clock = { t: 0 };
 	const gates = [];
 	const counts = { inFlight: 0, maxInFlight: 0, calls: 0 };
@@ -53,8 +55,9 @@ function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, fromEng
 			return saveAnswer ? saveAnswer(gameId) : Promise.resolve({ status: 200 });
 		},
 		now: () => clock.t,
-		sleep: async (ms) => { sleeps.push(ms); },
+		sleep: async (ms) => { sleeps.push(ms); onSleep(ms); },
 		onFail: (err) => failures.push(err.message),
+		onSaveFail: (gameId, err) => saveFailures.push(`${gameId}: ${err.message}`),
 	});
 	const release = () => gates.splice(0).forEach((resolve) => resolve());
 	// RELEASES EVERY GATE UNTIL THE WORKER STOPS, SO NO TEST LEAVES A PENDING CALL
@@ -63,7 +66,7 @@ function setup({ hold = false, fails = {}, throttles = {}, retryAfterMs, fromEng
 		while (gates.length) { release(); await flush(); }
 	};
 	const job = (gameId, playerId) => ({ gameId, playerId, fens: FENS, played: PLAYED });
-	return { clock, queue, counts, saved, failures, sleeps, release, finish, job };
+	return { clock, queue, counts, saved, failures, saveFailures, sleeps, release, finish, job };
 }
 
 // LETS THE WORKER RUN EVERY STEP IT CAN WITHOUT A GATE
@@ -126,13 +129,61 @@ test("a second game from the same player is busy; the 21st waiting job is full",
 	assert.equal(queue.size(), 0);
 });
 
-test("a position that fails twice fails the job: nothing saved, failed for 60 s, then queued again", async () => {
-	const { queue, clock, saved, counts, failures, job } = setup({ fails: { fen1: 2 } });
+test("a player's other job nobody asked about for LEFT_MS is dropped for the new game", async () => {
+	const { queue, clock, saved, finish, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1")); // RUNNING
+	queue.ask(job("g2", "p2")); // WAITING
+	clock.t += LEFT_MS - 1;
+	assert.deepEqual(queue.ask(job("new1", "p1")), { state: "busy" });
+	assert.deepEqual(queue.ask(job("new2", "p2")), { state: "busy" });
+	clock.t += 1;
+	assert.deepEqual(queue.ask(job("new2", "p2")), { state: "queued", done: 0, total: 3, waiting: 1 }); // g2 LEFT THE QUEUE
+	assert.deepEqual(queue.ask(job("new1", "p1")), { state: "queued", done: 0, total: 3, waiting: 2 });
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["new2", "new1"]); // g1 STOPPED BEFORE ITS NEXT POSITION
+});
+
+test("a new game the full queue refuses leaves the player's other job in place", async () => {
+	const { queue, clock, saved, finish, job } = setup({ hold: true });
+	queue.ask(job("g0", "p0")); // RUNNING
+	for (let i = 1; i <= MAX_WAITING; i++) { queue.ask(job(`g${i}`, `p${i}`)); }
+	clock.t += LEFT_MS;
+	assert.deepEqual(queue.ask(job("new0", "p0")), { state: "full" }); // THE RUNNING JOB GIVES NO PLACE BACK
+	assert.equal(queue.ask(job("new1", "p1")).state, "queued"); // g1'S PLACE
+	await finish();
+	assert.equal(saved[0].gameId, "g0");
+});
+
+test("a job left during its last try doesn't mark its game failed", async () => {
+	const { queue, release, finish, job } = setup({ hold: true, fails: { fen0: 4 } });
+	queue.ask(job("g1", "p1"));
+	for (let i = 0; i < 3; i++) { await flush(); release(); }
+	await flush(); // THE FOURTH TRY IS ASKED
+	queue.forget("p1");
+	await finish();
+	assert.equal(queue.ask(job("g1", "p1")).state, "queued");
+	await finish();
+});
+
+test("a job the opponent still follows is not dropped for the first player's new game", async () => {
+	const { queue, clock, saved, finish, job } = setup({ hold: true });
+	queue.ask(job("g1", "p1"));
+	clock.t += LEFT_MS;
+	queue.ask(job("g1", "p2")); // THE OPPONENT'S PAGE
+	assert.deepEqual(queue.ask(job("new", "p1")), { state: "busy" });
+	await finish();
+	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g1"]);
+});
+
+test("a position that fails every try fails the job: nothing saved, failed for 10 s, then queued again", async () => {
+	const { queue, clock, saved, counts, failures, sleeps, job } = setup({ fails: { fen1: 4 } });
 	queue.ask(job("g1", "p1"));
 	await flush();
-	assert.equal(counts.calls, 3); // fen0, fen1, fen1 AGAIN; fen2 NEVER
+	assert.equal(counts.calls, 5); // fen0, fen1 FOUR TIMES; fen2 NEVER
+	assert.deepEqual(sleeps, [1000, 4000, 10000]);
+	assert.equal(FAIL_WAIT_MS, 10000);
 	assert.equal(saved.length, 0);
-	assert.deepEqual(failures, ["engine down"]); // ONCE, FOR THE RETRY
+	assert.deepEqual(failures, ["engine down"]); // ONCE, FOR THE LAST TRY
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
 	assert.equal(queue.size(), 0);
 	clock.t += FAIL_WAIT_MS - 1;
@@ -143,24 +194,54 @@ test("a position that fails twice fails the job: nothing saved, failed for 60 s,
 	assert.equal(saved.length, 1);
 });
 
-test("a position that fails once is retried and the job still finishes", async () => {
-	const { queue, saved, counts, failures, job } = setup({ fails: { fen1: 1 } });
+test("a position that fails until its last try is retried after 1, 4 & 10 s and the job still finishes", async () => {
+	const { queue, saved, counts, failures, sleeps, job } = setup({ fails: { fen1: 3 } });
 	queue.ask(job("g1", "p1"));
 	await flush();
-	assert.equal(counts.calls, 4);
+	assert.equal(counts.calls, 6);
+	assert.deepEqual(sleeps, [1000, 4000, 10000]);
 	assert.deepEqual(failures, []); // A BLIP THE RETRY RECOVERED RAISES NO ALARM
 	assert.equal(saved.length, 1);
 	assert.equal(queue.ask(job("g1", "p1")).state, "done");
 });
 
-test("a failed save fails the job and the next job still runs", async () => {
+test("a save that throws or answers a non-200 is tried again after the same waits, with no second analysis", async () => {
+	const answers = [() => Promise.reject(new Error("table down")), () => Promise.resolve({ status: 503 }), () => Promise.resolve({ status: 200 })];
+	const { queue, saved, counts, sleeps, saveFailures, job } = setup({ saveAnswer: () => answers.shift()() });
+	queue.ask(job("g1", "p1"));
+	await flush();
+	assert.equal(saved.length, 3);
+	assert.deepEqual(saved[2], saved[0]);
+	assert.equal(counts.calls, 3);
+	assert.deepEqual(sleeps, [1000, 4000]);
+	assert.deepEqual(saveFailures, []);
+	assert.equal(queue.ask(job("g1", "p1")).state, "done");
+});
+
+test("a job dropped during a wait stops when the wait ends: no more tries, nothing saved, no alarm", async () => {
+	for (const options of [{ fails: { fen1: 4 } }, { throttles: { fen1: 100 } }, { saveAnswer: () => Promise.reject(new Error("table down")) }]) {
+		const fakes = setup({ ...options, onSleep: () => fakes.queue.forget("p1") });
+		fakes.queue.ask(fakes.job("g1", "p1"));
+		await flush();
+		assert.equal(fakes.sleeps.length, 1);
+		assert.equal(fakes.counts.calls, options.saveAnswer ? 3 : 2);
+		assert.equal(fakes.saved.length, options.saveAnswer ? 1 : 0);
+		assert.deepEqual([...fakes.failures, ...fakes.saveFailures], []);
+		assert.equal(fakes.queue.size(), 0);
+		assert.equal(fakes.queue.ask(fakes.job("g1", "p1")).state, "queued"); // NOT failed
+		await flush();
+	}
+});
+
+test("a save that keeps failing fails the job, is reported once with its game, and the next job still runs", async () => {
 	const answers = { g1: () => Promise.reject(new Error("table down")), g2: () => Promise.resolve({ status: 500 }) };
-	const { queue, saved, failures, job } = setup({ saveAnswer: (gameId) => (answers[gameId] ? answers[gameId]() : Promise.resolve()) });
+	const { queue, saved, failures, saveFailures, job } = setup({ saveAnswer: (gameId) => (answers[gameId] ? answers[gameId]() : Promise.resolve()) });
 	queue.ask(job("g1", "p1"));
 	queue.ask(job("g2", "p2"));
 	queue.ask(job("g3", "p3"));
 	await flush();
-	assert.deepEqual(saved.map(({ gameId }) => gameId), ["g1", "g2", "g3"]);
+	assert.deepEqual(saved.map(({ gameId }) => gameId), [...Array(4).fill("g1"), ...Array(4).fill("g2"), "g3"]);
+	assert.deepEqual(saveFailures, ["g1: table down", "g2: review not saved: 500"]);
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
 	assert.deepEqual(queue.ask(job("g2", "p2")), { state: "failed" });
 	assert.equal(queue.ask(job("g3", "p3")).state, "done"); // AN undefined ANSWER IS SAVED
@@ -250,22 +331,14 @@ test("a 429's Retry-After is the wait", async () => {
 	assert.equal(saved.length, 1);
 });
 
-test("an engine that keeps answering 429 fails the review after the retry's waits too, with one alarm", async () => {
+test("an engine that keeps answering 429 fails the review after every try's own waits, with one alarm", async () => {
 	const { queue, saved, failures, sleeps, job } = setup({ throttles: { fen1: 100 } });
 	queue.ask(job("g1", "p1"));
 	await flush();
-	assert.equal(sleeps.length, 2 * THROTTLE_TRIES); // THE FIRST TRY'S WAITS, THEN THE RETRY'S
+	assert.equal(sleeps.length, (RETRY_WAITS_MS.length + 1) * THROTTLE_TRIES + RETRY_WAITS_MS.length); // EACH TRY'S 429 WAITS, & THE WAITS BETWEEN THE TRIES
 	assert.deepEqual(failures, ["Engine answered 429"]);
 	assert.equal(saved.length, 0);
 	assert.deepEqual(queue.ask(job("g1", "p1")), { state: "failed" });
-});
-
-test("any other engine failure is retried at once, with no wait", async () => {
-	const { queue, saved, sleeps, job } = setup({ fails: { fen1: 1 } });
-	queue.ask(job("g1", "p1"));
-	await flush();
-	assert.deepEqual(sleeps, []);
-	assert.equal(saved.length, 1);
 });
 
 test("positions the engine answered are spaced PACE_MS apart, cached ones & the last aren't", async () => {

@@ -76,10 +76,8 @@
 	overflow-wrap: anywhere;
 }
 
-/* THE GRID: ONE COLUMN, IN DOM ORDER (THE SIGNED-IN HOME SETS ITS OWN ORDER, BELOW). --home-gap IS THE GAP BETWEEN BOXES AT EVERY LEVEL OF IT.
-   THE GUEST HOME, FROM 800px (TABLETS UP): THE MAIN COLUMN & THE RAIL SHARE TWO ROWS, THE WAYS TO PLAY BESIDE SIGN IN, RECENT GAMES BESIDE
-   ANALYSIS & PUZZLES. THE SHORTER SIDE OF A ROW STRETCHES, SO BOTH ROWS END ON ONE LINE; A BOX'S .boxBottom CONTROLS RIDE DOWN WITH IT.
-   THE SIGNED-IN HOME (.homeBand) HAS ITS OWN ROWS, BELOW */
+/* THE GRID: ONE COLUMN ON PHONES, ROWS FROM 800px (.homeBand, BELOW). --home-gap IS THE GAP BETWEEN BOXES AT EVERY LEVEL OF IT.
+   THE GUEST HOME IS .homeBand TOO, WITH ITS OWN BOXES' PLACES (.guestBand) */
 .homeGrid {
 	--home-gap: 12px;
 	display: grid;
@@ -87,9 +85,6 @@
 	gap: var(--home-gap);
 }
 
-.homeMain,
-.homeRailTop,
-.homeRailBottom,
 .homeGames {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -97,10 +92,8 @@
 	align-content: start;
 }
 
-.homeRailTop .box,
-.homeRailBottom .box,
 .homeGames .box {
-	min-height: 0; /* home.css GIVES BOXES 190px FROM 900px; THE WAITING LINE & A SHORT SIGN IN BOX STAY SHORT */
+	min-height: 0; /* home.css GIVES BOXES 190px FROM 900px; THE WAITING LINE STAYS SHORT */
 }
 
 #puzzlesBox {
@@ -111,23 +104,6 @@
 	.homeGrid {
 		--home-gap: 16px;
 		grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 440px); /* 280px ON A TABLET, UP TO 440px ON A BIG SCREEN */
-		grid-template-rows: auto auto;
-	}
-	.homeMain {
-		grid-column: 1;
-		grid-row: 1 / span 2;
-		grid-template-rows: subgrid; /* THE PLAY ROW IN ROW 1, RECENT GAMES IN ROW 2. A SIZE CONTAINER CAN'T BE A SUBGRID, SO THE PLAY ROW SPLITS BY flex-wrap (BELOW) */
-	}
-	.homeRailTop {
-		grid-column: 2;
-		grid-row: 1;
-		grid-template-rows: 1fr; /* SIGN IN TAKES THE ROW'S SPARE HEIGHT */
-		align-content: stretch;
-	}
-	.homeRailBottom {
-		grid-column: 2;
-		grid-row: 2;
-		align-content: stretch; /* ANALYSIS & PUZZLES FILL THE ROW */
 	}
 }
 
@@ -141,6 +117,7 @@
 	.homeBand #puzzlesBox { order: 3; }
 	.homeBand #games { order: 4; }
 	.homeBand #finished { order: 5; }
+	.guestBand > .box { order: 3; } /* ANALYSIS & SIGN IN FOLLOW PUZZLES */
 }
 
 /* FROM 800px EVERY ROW PAIRS A BOX OF A SET HEIGHT WITH ONE THAT STRETCHES TO IT, SO NO BOX IS LEFT HALF EMPTY:
@@ -174,17 +151,27 @@
 		flex: 1 1 auto;
 		max-height: 64px;
 	}
-	.homeBand .clockGrid { /* TWO, TWO & ONE AT EVERY WIDTH: THE ROWS GROW TO PLAY THE AI'S HEIGHT, WHERE FIVE IN A ROW LEFT A GAP OVER THEM */
+	.homeBand .aiBody { /* BESIDE A TALLER PUZZLES, THE SETTINGS SHARE THE SPARE HEIGHT, NO GAP UNDER THEM */
 		flex: 1;
+	}
+	.homeBand .aiSettings {
+		align-self: stretch;
+	}
+	.homeBand .aiSettings .field {
+		flex: 1;
+		justify-content: space-between;
+	}
+	.homeBand .clockGrid { /* TWO, TWO & ONE AT EVERY WIDTH: FIVE IN A ROW, GROWN TO PLAY THE AI'S HEIGHT, WOULD BE TALL & THIN */
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		grid-auto-rows: minmax(58px, 1fr);
 	}
 	.homeBand .clockGrid .btn:last-child {
 		grid-column: 1 / -1;
 	}
-	.homeBand #puzzleStart { /* START GAUNTLET & UNLIMITED SHARE A ROW WHEN BOTH FIT (A 280px RAIL, OR SPANISH, STACKS THEM) */
+	.homeBand #puzzleStart { /* START GAUNTLET & UNLIMITED SHARE A ROW WHEN BOTH FIT (A 280px RAIL STACKS THEM). BESIDE A TALLER BOX ITS ROWS SHARE THE SPARE HEIGHT, NO GAP UNDER THE HEAD */
+		flex: 1;
 		flex-direction: row;
 		flex-wrap: wrap;
+		align-content: space-between;
 	}
 	.homeBand #puzzleStart > * {
 		flex: 1 1 100%;
@@ -192,6 +179,7 @@
 	.homeBand #puzzleStart > .btn {
 		flex: 1 1 auto;
 		width: auto;
+		padding-inline: 12px; /* 22px STACKED THEM UP TO 1165px, WHICH LEFT A GAP UNDER PLAY THE AI */
 	}
 }
 
@@ -214,11 +202,49 @@
 	.homeBand .puzzlePair { /* ONE PICKER A ROW AT EVERY RAIL WIDTH, SO PUZZLES KEEPS PLAY THE AI'S HEIGHT */
 		grid-template-columns: minmax(0, 1fr);
 	}
+	.homeBand:not(:has(.boardPicture:not([hidden]))) .puzzlePair { /* NO OPEN AI GAME, SO PLAY THE AI IS SHORTER: SIDE BY SIDE THEY MATCH IT */
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
-/* THE THREE WAYS TO START A GAME: AI WIDE, ONLINE NARROW, FRIEND FULL WIDTH UNDER THEM.
+/* THE GUEST HOME (.homeBand.guestBand): NO OPEN OR RECENT GAMES, SO ANALYSIS & SIGN IN TAKE THEIR ROWS */
+@media (min-width: 800px) {
+	.guestBand {
+		grid-template-areas:
+			"play    play"
+			"puzzles analysis"
+			"signin  signin";
+	}
+	.guestBand #analysisBox {
+		grid-area: analysis;
+	}
+	.guestBand #signInBox {
+		grid-area: signin;
+	}
+	.guestBand #puzzleStart > .puzzlePick { /* DIFFICULTY & THEME SHARE A ROW IN THE WIDE COLUMN, SO PUZZLES IS AS SHORT AS ANALYSIS BESIDE IT; IN THE RAIL (FROM 1150px) THEY STACK */
+		flex: 1 1 200px;
+	}
+	.guestBand #puzzleStart > .btn { /* ITS ONE BUTTON KEEPS ITS OWN ROW UNDER THEM */
+		flex-basis: 100%;
+	}
+}
+
+@media (min-width: 1150px) {
+	.guestBand {
+		grid-template-areas:
+			"play     play   puzzles"
+			"analysis signin signin";
+	}
+}
+
+.homeBand .box > .note:empty { /* NO BLANK LINE AT A BOX'S FOOT; IT STAYS IN THE PAGE FOR SCREEN READERS */
+	position: absolute;
+}
+
+/* THE TWO WAYS TO START A GAME: AI WIDE, ONLINE NARROW.
    THE SPLIT GOES BY THE ROW'S OWN WIDTH, NOT THE SCREEN'S: BESIDE THE RAIL IT'S NARROWER THAN THE SCREEN SUGGESTS.
-   THE BASES ARE 7:4 LIKE THE GROWTH, SO SIDE BY SIDE AI STAYS 1.75x ONLINE; UNDER 448 + 256 + THE GAP (720px FROM 800px) THEY WRAP & EACH TAKES THE FULL WIDTH */
+   THE BASES ARE 7:4 LIKE THE GROWTH, SO SIDE BY SIDE AI STAYS 1.75x ONLINE; UNDER 462 + 264 + THE GAP (738px) THEY WRAP & EACH TAKES THE FULL WIDTH.
+   462: UNDER IT THE AI'S BOARD STACKS OVER ITS SETTINGS (.aiBody, BELOW), & ONLINE WOULD STRETCH TO TWICE ITS HEIGHT */
 .playRow {
 	display: flex;
 	flex-wrap: wrap;
@@ -230,15 +256,11 @@
 }
 
 #soloBox {
-	flex: 7 1 448px;
+	flex: 7 1 462px;
 }
 
 #onlineBox {
-	flex: 4 1 256px;
-}
-
-#friendBox {
-	flex: 1 1 100%;
+	flex: 4 1 264px;
 }
 
 /* PLAY THE AI: THE OPEN GAME'S BOARD ON THE LEFT, CONTINUE & THE SETTINGS ON THE RIGHT. NO GAME, THE SETTINGS TAKE THE BOX.
@@ -269,14 +291,17 @@
 	gap: 10px;
 }
 
-/* PLAY ONLINE: THE FIVE CLOCKS AS A GRID OF SHORT BUTTONS, ONE ROW OF FIVE WHEN THE BOX IS WIDE */
+/* PLAY ONLINE: THE FIVE CLOCKS AS A GRID OF SHORT BUTTONS, ONE ROW OF FIVE WHEN THE BOX IS WIDE. BESIDE PLAY THE AI THE ROWS GROW TO ITS HEIGHT,
+   AT ANY SCREEN WIDTH: THE TWO SIT SIDE BY SIDE FROM A 738px ROW, BELOW 800px TOO */
 #onlineBox {
 	container-type: inline-size;
 }
 
 .clockGrid {
+	flex: 1;
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: minmax(58px, 1fr);
 	gap: 10px;
 }
 
@@ -312,11 +337,7 @@
 	}
 }
 
-#puzzleNote:empty {
-	min-height: 0; /* NO BLANK LINE UNDER THE BUTTONS; IT STAYS IN THE PAGE FOR SCREEN READERS */
-}
-
-.friendActions { /* THE GUEST'S PLAY A FRIEND BOX & THE FRIENDS PAGE'S FORM (THE FORM'S OTHER RULES ARE IN friends.css) */
+.friendActions { /* THE FRIENDS PAGE'S FORM (ITS OTHER RULES ARE IN friends.css) */
 	grid-column: 1 / -1;
 	display: flex;
 	flex-wrap: wrap;
@@ -337,10 +358,26 @@
 }
 
 
-/* THE GUEST HOME'S SIGN IN BOX: WHAT AN ACCOUNT ADDS, ONE LINE EACH (guest.html) */
-.railList {
+/* THE GUEST HOME'S SIGN IN BOX: ITS HEAD & BUTTON ON ONE LINE, THEN WHAT AN ACCOUNT ADDS, IN TWO COLUMNS WHEN BOTH FIT (guest.html) */
+.signInTop {
 	display: flex;
-	flex-direction: column;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 24px;
+}
+
+.signInTop .boxHead { /* ON ONE LINE THE HEAD TAKES THE SPARE WIDTH; WRAPPED (A PHONE), THE BUTTON FILLS ITS OWN */
+	flex: 999 1 220px;
+}
+
+.signInTop .btn {
+	flex: 1 1 200px;
+}
+
+.railList {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+	column-gap: 28px;
 	list-style: none;
 }
 
@@ -351,7 +388,7 @@
 	min-height: 52px;
 }
 
-.railList li + li {
+.railList li {
 	border-top: 1px solid var(--rule, var(--line));
 }
 
@@ -367,32 +404,39 @@
 	pointer-events: none; /* A PRESS GOES THROUGH THE STATUS LINE (KEPT FROM THE OLD FRIEND LIST, WHOSE NAMES WERE LINKS) */
 }
 
-/* PUZZLES: A SMALL DRAWN BOARD WITH THE WINNING MOVE, DIFFICULTY, LENGTH & THEME, START GAUNTLET & UNLIMITED */
-.puzzleIntro,
-.markIntro { /* A DRAWN MARK BESIDE A BOX'S FIRST LINE: PUZZLES' BOARD, PLAY ONLINE'S CLOCK, RECENT GAMES' SCORE SHEET... */
-	display: flex;
-	align-items: center;
-	gap: 16px;
-}
-
-.markIntro .boxText {
-	min-width: 0;
-}
-
-.puzzleCopy {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	min-width: 0;
-}
-
 /* THE MARKS: A WALNUT TILE WITH A GOLD HAIRLINE, SHAPES IN MAPLE OVER WALNUT, ONE GOLD STROKE FOR WHAT MOVES & A MAPLE DOT WHERE IT
    STARTS. THEME COLOURS ONLY, SO EVERY THEME RECOLOURS THEM. aria-hidden: THE HEADING & TEXT SAY WHAT EACH BOX IS */
-.puzzleMark,
 .boxMark {
 	flex: none;
-	width: 64px;
-	height: 64px;
+	width: 48px;
+	height: 48px;
+}
+
+/* THE HEADS: THE MARK BESIDE TWO LINES AS TALL AS IT IS, THE HEADING OVER ITS QUIET LINE, SO THE MARK LEAVES NO GAP */
+.boxHead:has(> .boxMark) {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-content: center;
+	gap: 4px 12px;
+}
+
+.boxHead > .boxMark {
+	grid-row: 1 / span 2;
+	align-self: center;
+}
+
+.boxHead > .boxMark ~ .spec {
+	grid-column: 2;
+	text-align: left;
+}
+
+#games .boxHead > * { /* OPEN GAMES: ONE LINE, ITS COUNT AT THE RIGHT */
+	grid-row: 1;
+	align-self: center;
+}
+
+#games .boxHead > .gamesCount {
+	grid-column: 3;
 }
 
 .pmFrame {

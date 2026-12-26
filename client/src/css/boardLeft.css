@@ -318,7 +318,7 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):not(.below):has(#
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#chatTab:not([hidden]), #botAboutTitle:not(:empty)) {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-	grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto auto;
+	grid-template-rows: max-content auto auto auto minmax(84px, 1fr) auto auto max-content; /* 84PX: THE BOT'S NAME & TWO LINES OF ITS BIO STAY IN VIEW, THEN THE PANEL SCROLLS (WINDOWS UNDER ABOUT 430PX TALL). THE PLAYER ROWS: IN A SHORT PANEL auto WOULD SHRINK THEM TO THEIR min-height (60PX), & THE TAKEN PIECES CROSS THE LINE UNDER THEM */
 	grid-template-areas:
 		"top top"
 		"prompts prompts"
@@ -513,7 +513,7 @@ body.boardLeft #moveList:not(.below):not(.inMenu):has(#replayAnalyze:not([hidden
 body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyze:not([hidden])) {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-	grid-template-rows: auto auto auto auto auto auto auto 1fr auto auto auto; /* THE MOVES SPAN THE RIGHT COLUMN'S ROWS: THE 1FR TAKES WHAT THE REVIEW LEAVES */
+	grid-template-rows: max-content auto auto auto auto auto auto max-content 1fr auto auto max-content; /* THE PLAYER ROWS max-content, AS A GAME'S, & THE BIO: IT SCROLLS, SO IN A SHORT PANEL auto OR 1FR WOULD SQUEEZE IT TO ITS PADDING. THE MOVES SPAN THE RIGHT COLUMN'S ROWS: THE 1FR TAKES WHAT THE REVIEW LEAVES */
 	grid-template-areas:
 		"top top"
 		"prompts prompts"
@@ -523,7 +523,8 @@ body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu):has(#replayAnalyz
 		"rows link"
 		"rows explorer"
 		"rows bot"
-		"steps bot"
+		"rows ."
+		"steps ."
 		"status status"
 		"bottom bottom";
 }

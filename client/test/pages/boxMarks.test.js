@@ -1,7 +1,6 @@
 /*
  *  boxMarks.test.js  --  client tests
- *	The drawn marks beside a box's first line: Home keeps only the waiting line's (its boxes open on their controls);
- *	the guest home's Play online, Play a friend, Recent games, Sign in & Analysis keep theirs. Decorative, theme colours only
+ *	The drawn marks: beside each box's heading & its quiet line, on Home & the guest home. One size on both pages. Decorative, theme colours only
  *
  */
 
@@ -33,15 +32,21 @@ function box(html, id) {
 
 const marks = (html) => html.match(/<svg class="boxMark"[^>]*>[\s\S]*?<\/svg>/g) || [];
 
-test("Home: only the waiting line has a mark", () => {
+test("Home: every box has one mark, before its heading", () => {
 	assert.equal(marks(box(home, "waitingLink")).length, 1);
-	for (const id of ["soloBox", "games", "onlineBox", "finished", "puzzlesBox"]) { assert.equal(marks(box(home, id)).length, 0, id); }
-	assert.doesNotMatch(home, /markIntro|puzzleIntro|puzzleMark/);
+	for (const id of ["soloBox", "games", "onlineBox", "finished", "puzzlesBox"]) {
+		assert.equal(marks(box(home, id)).length, 1, id);
+		assert.match(box(home, id), /<div class="boxHead">\s*<svg class="boxMark"[\s\S]*?<\/svg>\s*<h2 class="label">/, id);
+	}
 });
 
-test("guest home: every box without a picture has one mark", () => {
-	for (const id of ["onlineBox", "friendBox", "finished", "signInBox", "analysisBox"]) { assert.equal(marks(box(guest, id)).length, 1, id); }
-	assert.equal(marks(box(guest, "soloBox")).length, 0);
+test("guest home: every box has one mark", () => {
+	for (const id of ["soloBox", "onlineBox", "puzzlesBox", "analysisBox", "signInBox"]) { assert.equal(marks(box(guest, id)).length, 1, id); }
+});
+
+test("a box both pages have carries the same mark on both", () => {
+	const drawing = (svg) => svg.replace(/<!--[\s\S]*?-->|\s+/g, "");
+	for (const id of ["soloBox", "onlineBox", "puzzlesBox"]) { assert.equal(drawing(marks(box(home, id))[0]), drawing(marks(box(guest, id))[0]), id); }
 });
 
 test("each mark is decorative, a 64-unit tile in the Puzzles mark's frame, drawn from pm classes", () => {
@@ -56,12 +61,11 @@ test("each mark is decorative, a 64-unit tile in the Puzzles mark's frame, drawn
 	}
 });
 
-test("a mark sits beside its box's first line, like Puzzles'", () => {
-	for (const [html, id] of [[guest, "onlineBox"], [guest, "friendBox"], [guest, "finished"], [guest, "signInBox"], [guest, "analysisBox"]]) {
-		assert.match(box(html, id), /<div class="markIntro">\s*<svg class="boxMark"[\s\S]*?<\/svg>\s*<p class="boxText">/, id);
+test("on the guest home too a mark comes before its box's heading & quiet line", () => {
+	for (const [html, id] of [[guest, "soloBox"], [guest, "onlineBox"], [guest, "puzzlesBox"], [guest, "analysisBox"], [guest, "signInBox"]]) {
+		assert.match(box(html, id), /<div class="boxHead">\s*<svg class="boxMark"[\s\S]*?<\/svg>\s*<h2 class="label">[^<]+<\/h2><span class="spec">/, id);
 	}
-	assert.match(layout, /\.puzzleIntro,\s*\.markIntro \{[^}]*display:\s*flex/);
-	assert.match(layout, /\.puzzleMark,\s*\.boxMark \{[^}]*width:\s*64px;[^}]*height:\s*64px/);
+	assert.match(layout, /\n\.boxMark \{[^}]*width:\s*48px;[^}]*height:\s*48px/);
 });
 
 test("the waiting line's mark comes first, before its text & arrow", () => {
@@ -76,7 +80,7 @@ test("the new marks' colours are theme tokens only", () => {
 });
 
 test("Home's quiet lines beside the headings have their Spanish, and the lines they replaced are gone", () => {
-	for (const line of ["Paired near your rating", "Kept 25 days after the last move", "A gauntlet keeps its card"]) { assert.equal(typeof es[line], "string", line); }
+	for (const line of ["Levels from about 600 Elo up", "Paired near your rating", "Kept 25 days after the last move", "A gauntlet keeps its card"]) { assert.equal(typeof es[line], "string", line); }
 	for (const line of ["Your finished games, kept 25 days after the last move. Open one to review it.", "Run a gauntlet and keep the card, or play on with no record.", "Paired with a player near your rating."]) {
 		assert.equal(es[line], undefined, line);
 	}

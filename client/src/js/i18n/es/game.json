@@ -232,6 +232,7 @@
 	"Evaluation graph": "Gráfica de la evaluación",
 	"Reviewing… {done} / {total}": "Revisando… {done} / {total}",
 	"The review couldn't be made. Try again later.": "No se pudo hacer la revisión. Vuelve a intentarlo más tarde.",
+	"Lost contact with the server. Press Review to carry on.": "Se perdió la conexión con el servidor. Pulsa Revisar para continuar.",
 	"Accuracy": "Precisión",
 	"Inaccuracies": "Imprecisiones",
 	"Mistakes": "Errores",

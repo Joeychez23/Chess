@@ -195,10 +195,10 @@ test("the docked keys keep style.css's 44px touch size", () => {
 	}
 });
 
-test("the chat & bot-bio grid is as it was", () => {
+test("the chat & bot-bio grid keeps its own areas, and room for two lines of the bio", () => {
 	const body = bodyOf(`body.boardLeft #moveList.twoColumns:not([hidden]):not(.inMenu)${CHAT}`);
 	assert.deepEqual(areas(body).map((row) => row.join(" ")), ["top top", "prompts prompts", "head head", "review review", "rows side", "explorer explorer", "status status", "bottom bottom"]);
-	assert.match(body, /grid-template-rows:\s*auto auto auto auto minmax\(0, 1fr\) auto auto auto;/);
+	assert.match(body, /grid-template-rows:\s*max-content auto auto auto minmax\(84px, 1fr\) auto auto max-content;/, "a short window keeps the bio's name and two lines in view: 14px padding, 16px name, 10px gap, 2 x 21px");
 	for (const rule of RULES.filter((r) => r.selector.includes(TOOLS))) {
 		for (const part of selectorList(rule.selector)) { assert.ok(!part.includes(CHAT), `"${part}" changes the chat's grid`); }
 	}

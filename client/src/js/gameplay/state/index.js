@@ -93,7 +93,7 @@ export const game = {
 	moveObj: [null, null], // MOVE BEING PLAYED { from, to, promotion }, THE AI'S ALSO HAS response
 	lastOpponentMove: null, // [from, to] OF THE OPPONENT'S LAST MOVE, HIGHLIGHTED BY drawLastMove(), null UNTIL THEY'VE MOVED
 	hint: null, // [from, to] OF THE HINT, HIGHLIGHTED BY drawHint() UNTIL THE NEXT MOVE, null WITHOUT ONE
-	engineArrow: null, // [from, to] OF THE ENGINE'S BEST MOVE: THE ANALYSIS BOARD'S (freeboard/enginePanel.js) OR A REPLAY'S REVIEW (replay/index.js), DRAWN BY drawAnnotations() (3D: syncArrow3D(), THE FLAT ARROW), NOT ONE OF THE PLAYER'S annotations
+	engineArrow: null, // [from, to] OF THE ENGINE'S BEST MOVE: THE ANALYSIS BOARD'S (freeboard/enginePanel.js, OR ITS LINE UNDER THE POINTER) OR A REPLAY'S REVIEW (replay/index.js), DRAWN BY drawAnnotations() (3D: syncArrow3D(), THE FLAT ARROW), NOT ONE OF THE PLAYER'S annotations
 	keyboardTile: null, // { x, y } SCREEN COLUMN & ROW OF REMOTE-ONLY MODE'S SELECT BOX, null BEFORE A KEY IS PRESSED OR WHILE IT'S ON THE MENU BUTTON. THE 3D BOARD RINGS IT (#431)
 	traysOnly: false, // 3D IS ON: THE 2D CANVAS LIES OVER THE 3D BOARD & DRAWS ONLY THE TAKEN PIECE TRAYS (gameplay/renderer)
 	cards3D: false, // THE 3D ROOM HAS ITS DECK & CARDS: THEY ARE THE PROMOTION PICKER

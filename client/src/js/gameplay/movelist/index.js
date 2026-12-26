@@ -38,6 +38,7 @@ const chatPane = document.getElementById("chatPane"); // THE CHAT, THE OTHER TAB
 const chatInput = document.getElementById("chatInput"); // WHILE IT HAS FOCUS A PHONE'S KEYBOARD IS UP: THE PANEL STAYS PUT
 
 const COLLAPSED_KEY = "MOVE_LIST"; // localStorage: "closed" WHEN THE PLAYER COLLAPSED IT, GUESTS TOO
+const TOOL_COLLAPSED_KEY = "FOLD_MOVES"; // THE SAME ON /analysis & /puzzles, WHERE THE MOVES START CLOSED LIKE THE FOLDS UNDER THEM (folds.js): "open" ONCE THE PLAYER OPENED THEM
 const GAP = 8; // SPACE BETWEEN THE PANEL & WHAT'S NEXT TO IT (PX)
 const STATUS_HEIGHT = 72; // THE PANEL STARTS UNDER THE MESSAGE AREA ON THE SIDE (PX)
 const MIN_WIDTH = 260; // UNDER THIS THE PANEL GOES INTO THE BOARD MENU (menu/tabs.js) (PX)
@@ -255,11 +256,13 @@ export function loadMoveList() {
 }
 
 /**
- * @description The saved collapsed setting
+ * @description The saved collapsed setting. Nothing saved: open in a game & a replay, closed on /analysis & /puzzles (game.freeBoard is both)
  * @return {[boolean]} collapsed
  */
 function savedCollapsed() {
-	try { return localStorage.getItem(COLLAPSED_KEY) == "closed"; } catch { return false; } // STORAGE BLOCKED (PRIVATE MODE)
+	try {
+		return game.freeBoard ? localStorage.getItem(TOOL_COLLAPSED_KEY) != "open" : localStorage.getItem(COLLAPSED_KEY) == "closed";
+	} catch { return game.freeBoard; } // STORAGE BLOCKED (PRIVATE MODE)
 }
 
 /**
@@ -268,7 +271,7 @@ function savedCollapsed() {
  */
 function saveCollapsed(collapsed) {
 	setCollapsed(collapsed);
-	try { localStorage.setItem(COLLAPSED_KEY, collapsed ? "closed" : "open"); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
+	try { localStorage.setItem(game.freeBoard ? TOOL_COLLAPSED_KEY : COLLAPSED_KEY, collapsed ? "closed" : "open"); } catch { } // NOT SAVED (PRIVATE MODE) -> ONLY UNTIL THE PAGE RELOADS
 }
 
 /**

@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeI18n } = require("../../src/js/i18n/index.js");
-const { createReview, POLL_MS, GRAPH_WIDTH, GRAPH_HEIGHT } = require("../../src/js/gameplay/review/index.js");
+const { createReview, POLL_MS, MAX_MISSES, GRAPH_WIDTH, GRAPH_HEIGHT } = require("../../src/js/gameplay/review/index.js");
 
 const { t } = makeI18n({ lang: "en", words: {} });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -103,8 +103,8 @@ test("a click on the graph jumps to the nearest ply", async () => {
 	assert.deepEqual(seen.plies, [1, 2]);
 });
 
-test("503 shows the server's message, enables the button and stops polling", async () => {
-	const { review, elements, seen } = setup([{ status: 503, message: "The review queue is full. Try again later." }]);
+test("a 503 that ended the review shows the server's message, enables the button and stops polling", async () => {
+	const { review, elements, seen } = setup([{ status: 503, ended: true, message: "The review queue is full. Try again later." }]);
 	review.start();
 	await flush();
 	assert.equal(elements.status.textContent, "The review queue is full. Try again later.");
@@ -115,13 +115,103 @@ test("503 shows the server's message, enables the button and stops polling", asy
 	assert.equal(seen.posts, 2); // A FAILED REVIEW CAN BE ASKED FOR AGAIN
 });
 
-test("a rejected post shows the fallback message and stops polling", async () => {
-	const { review, elements, seen } = setup([() => Promise.reject(new Error("offline"))]);
+// A MISS: NO ANSWER, OR ONE THAT SAYS NOTHING ABOUT THE REVIEW ITSELF. THE PAGE KEEPS ASKING, UP TO MAX_MISSES IN A ROW
+const RUNNING = { status: 202, done: 3, total: 81 };
+const LOST = "Lost contact with the server. Press Review to carry on.";
+const MISSES = {
+	"no answer": undefined,
+	"a rejected post": () => Promise.reject(new Error("offline")),
+	"a 503 without ended": { status: 503, message: "No connection" },
+	"a 500 whose body has no status": { error: "Something went wrong on our side.", serverError: true }, // server/middleware/serverError.js, MARKED BY validate/index.js request
+	"a 429": { status: 429, message: "Too many review requests. Try again in 12 seconds" },
+};
+
+/** Starts the review & runs every poll it sets, until it sets no more */
+async function runPolls({ review, seen }) {
 	review.start();
 	await flush();
-	assert.equal(elements.status.textContent, "The review couldn't be made. Try again later.");
+	for (let i = seen.timers.length - 1; i < seen.timers.length; i++) {
+		if (i < 0) { return; }
+		seen.timers[i].fn();
+		await flush();
+	}
+}
+
+for (const [name, miss] of Object.entries(MISSES)) {
+	test(`${name} between two progress answers keeps the line and polls on`, async () => {
+		const { review, elements, seen } = setup([RUNNING, miss, { status: 200, review: REVIEW }]);
+		review.start();
+		await flush();
+		seen.timers[0].fn();
+		await flush();
+		assert.equal(elements.status.textContent, "Reviewing… 3 / 81");
+		assert.equal(elements.button.disabled, true);
+		assert.equal(seen.timers.length, 2);
+		assert.equal(seen.timers[1].ms, POLL_MS);
+		seen.timers[1].fn();
+		await flush();
+		assert.equal(elements.panel.hidden, false);
+	});
+}
+
+test("ten misses in a row end the review, and Review starts a new count", async () => {
+	const made = setup(Array(20).fill(undefined));
+	await runPolls(made);
+	assert.equal(MAX_MISSES, 10);
+	assert.equal(made.seen.posts, 10);
+	assert.equal(made.seen.timers.length, 9);
+	assert.equal(made.elements.status.textContent, LOST);
+	assert.equal(made.elements.button.disabled, false);
+	await runPolls(made);
+	assert.equal(made.seen.posts, 20);
+});
+
+test("the misses running out show the last answer's message, if it had one", async () => {
+	const said = setup([...Array(9).fill(undefined), MISSES["a 429"]]);
+	await runPolls(said);
+	assert.equal(said.elements.status.textContent, MISSES["a 429"].message);
+	const silent = setup([...Array(9).fill(MISSES["a 429"]), MISSES["a rejected post"]]);
+	await runPolls(silent);
+	assert.equal(silent.elements.status.textContent, LOST);
+});
+
+test("a progress answer resets the count of misses", async () => {
+	const made = setup([...Array(9).fill(undefined), RUNNING, ...Array(9).fill(undefined), { status: 200, review: REVIEW }]);
+	await runPolls(made);
+	assert.equal(made.seen.posts, 20);
+	assert.equal(made.elements.panel.hidden, false);
+});
+
+test("a refusal ends the review at once, with the fallback when it has no message", async () => {
+	for (const answer of [{ status: 400 }, { status: 401 }, { status: 403 }, { status: 404 }, { status: 409 }, { status: 503, ended: true, serverError: true }]) {
+		const { review, elements, seen } = setup([answer]);
+		review.start();
+		await flush();
+		assert.equal(elements.status.textContent, "The review couldn't be made. Try again later.", String(answer.status));
+		assert.equal(elements.button.disabled, false);
+		assert.equal(seen.timers.length, 0);
+	}
+});
+
+test("stop cancels a miss's timer, and ignores a post that rejects after it", async () => {
+	const { review, elements, seen } = setup([undefined]);
+	review.start();
+	await flush();
+	review.stop();
+	assert.deepEqual(seen.cleared, [1]);
 	assert.equal(elements.button.disabled, false);
-	assert.equal(seen.timers.length, 0);
+	let reject;
+	const late = setup([() => new Promise((_, no) => { reject = no; })]);
+	late.review.start();
+	late.review.stop();
+	reject(new Error("offline"));
+	await flush();
+	assert.equal(late.seen.timers.length, 0);
+	assert.equal(late.elements.status.textContent, "");
+});
+
+test("the lost contact line has its Spanish", () => {
+	assert.ok(require("../../src/js/i18n/es/game.json")[LOST]); // SAID THROUGH A CONSTANT, WHICH coverage.test.js DOESN'T SEE
 });
 
 test("stop cancels the timer and a late answer changes nothing", async () => {
@@ -201,8 +291,16 @@ test("each progress line goes to the peek, with no Review button", async () => {
 	]);
 });
 
+test("a review queued again after a restart shows its progress as soon as it runs", async () => {
+	const { review, seen, peeks } = peekSetup([{ status: 202, waiting: 0, done: 0, total: 9 }, { status: 202, waiting: 1, done: 0, total: 9 }, { status: 202, waiting: 0, done: 0, total: 9 }]);
+	review.start();
+	await flush();
+	for (let i = 0; i < 2; i++) { seen.timers.at(-1).fn(); await flush(); }
+	assert.deepEqual(peeks.map(({ title }) => title), ["Reviewing… 0 / 9", "Waiting for other reviews…", "Reviewing… 0 / 9"]);
+});
+
 test("a failure goes to the peek with the Review button back", async () => {
-	const { review, peeks } = peekSetup([{ status: 503, message: "The review queue is full. Try again later." }]);
+	const { review, peeks } = peekSetup([{ status: 503, ended: true, message: "The review queue is full. Try again later." }]);
 	review.start();
 	await flush();
 	assert.deepEqual(peeks, [{ kind: "failed", title: "The review queue is full. Try again later.", detail: "", act: true }]);

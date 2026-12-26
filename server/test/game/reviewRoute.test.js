@@ -16,12 +16,13 @@ const testServer = require("../helpers/server.js");
 const { call, player, poke, engineWillPlay, engineWillScore, engineWillThrottle, engineCalls, dataServiceWillHandle } = testServer;
 const { until } = require("../helpers/testKit.js");
 const { finishedFriendGame } = require("../helpers/games.js");
-const { MAX_WAITING } = require("../../utils/reviewQueue.js");
+const { MAX_WAITING, RETRY_WAITS_MS } = require("../../utils/reviewQueue.js");
 const { json } = require("../helpers/standIn/respond.js");
 
 const stored = new Map(); // gameId -> THE REVIEW THE FAKE DATA SERVICE HOLDS: A SAVED ONE, OR ONE A TEST SEEDS ("unreadable" & "gone" FAIL ITS READ)
 const saves = []; // { gameId, review } THE SERVER SAVED
 const reads = []; // THE GAME IDS WHOSE REVIEW WAS READ (GET /games/:gameId/review)
+let saveDown; // true: THE FAKE DATA SERVICE REFUSES EVERY SAVE
 let server, alice;
 
 before(async () => { server = await testServer.start(); });
@@ -33,6 +34,7 @@ beforeEach(() => {
 	stored.clear();
 	saves.length = 0;
 	reads.length = 0;
+	saveDown = false;
 	fakeReviewSaves();
 });
 
@@ -49,6 +51,7 @@ function fakeReviewSaves() {
 		if (options.method == "POST") {
 			const { review } = JSON.parse(options.body);
 			saves.push({ gameId, review });
+			if (saveDown) { return json({ status: 500, message: "Save failed" }, 500); }
 			stored.set(gameId, review);
 			return json({ status: 200, review, message: "Review saved" });
 		}
@@ -89,6 +92,14 @@ const scoreEveryPosition = (wait) => {
 	engineWillScore(50, { from: "e7", to: "e5", eval: 0.2, mate: null });
 	engineWillScore(51, { from: "g1", to: "f3", eval: 0.25, mate: null });
 };
+
+/**
+ * @description The queue's waits between tries (1, 4 & 10 s) pass at once for this test, every other timer keeps its time
+ */
+function skipRetryWaits(t) {
+	const realSetTimeout = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => realSetTimeout(fn, RETRY_WAITS_MS.includes(ms) ? 0 : ms, ...args));
+}
 
 const queueEmpty = () => until(() => !reviewQueue.size(), { every: 5 });
 
@@ -161,6 +172,7 @@ describe("reviews", () => {
 		const response = await review(gameId);
 		assert.equal(response.status, 503);
 		assert.equal(response.message, "The review couldn't be made. Try again later.");
+		assert.equal(response.ended, undefined); // THE PAGE ASKS AGAIN
 		assert.equal(reviewQueue.size(), 0);
 	});
 
@@ -211,7 +223,8 @@ describe("reviews", () => {
 		assert.equal(log.mock.calls.filter((c) => String(c.arguments[0]).startsWith("STOCKFISH FAILED")).length, 0);
 	});
 
-	test("an engine that keeps failing answers 503, saves nothing & raises the alarm once, for the retry", async (t) => {
+	test("an engine that keeps failing answers 503, saves nothing & raises the alarm once, for the last try", async (t) => {
+		skipRetryWaits(t);
 		const gameId = await finishedGame();
 		const log = t.mock.method(console, "log", () => { });
 		// NOTHING QUEUED: THE ENGINE IS DOWN
@@ -221,9 +234,27 @@ describe("reviews", () => {
 		const failed = await review(gameId);
 		assert.equal(failed.status, 503);
 		assert.equal(failed.message, "The review couldn't be made. Try again later.");
+		assert.equal(failed.ended, true); // THE PAGE STOPS ASKING
 		assert.equal(saves.length, 0);
 		const alarms = log.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.startsWith("STOCKFISH FAILED, NO REVIEW"));
 		assert.equal(alarms.length, 1);
+	});
+
+	test("a save that keeps failing answers 503 ended & logs the reason once with the game id, not as an engine alarm", async (t) => {
+		skipRetryWaits(t);
+		const gameId = await finishedGame();
+		const log = t.mock.method(console, "log", () => { });
+		saveDown = true;
+		scoreEveryPosition();
+		assert.equal((await review(gameId)).status, 202);
+		await queueEmpty();
+
+		const failed = await review(gameId);
+		assert.deepEqual([failed.status, failed.ended], [503, true]);
+		assert.equal(saves.length, RETRY_WAITS_MS.length + 1);
+		const lines = log.mock.calls.map((call) => String(call.arguments[0]));
+		assert.equal(lines.filter((line) => line.startsWith(`Saving the review failed: ${gameId}: `)).length, 1);
+		assert.equal(lines.filter((line) => line.includes("STOCKFISH FAILED")).length, 0);
 	});
 
 	test("deleting the account drops the player's review: it stops before its next position and saves nothing", async () => {
@@ -239,7 +270,7 @@ describe("reviews", () => {
 		assert.equal(saves.length, 0);
 	});
 
-	test("a second game from the same player is 409, not the rate limit's 429", async () => {
+	test("a second game from the same player answers 202 as waiting while their first is followed", async () => {
 		const first = await finishedGame();
 		const second = await finishedGame();
 		const held = Promise.withResolvers();
@@ -247,8 +278,9 @@ describe("reviews", () => {
 		assert.equal((await review(first)).status, 202);
 
 		const busy = await review(second);
-		assert.equal(busy.status, 409);
-		assert.equal(busy.message, "One review at a time");
+		assert.equal(busy.http, 202, busy.message);
+		assert.deepEqual([busy.status, busy.done, busy.total, busy.waiting], [202, 0, 3, 1]);
+		assert.equal(reviewQueue.size(), 1); // NOT QUEUED YET
 
 		held.resolve();
 		await queueEmpty();
@@ -257,7 +289,7 @@ describe("reviews", () => {
 });
 
 describe("the queue between players", () => {
-	test("both players of one friend game follow the same job: one job, the same done & total, and the second ask isn't a 409", async () => {
+	test("both players of one friend game follow the same job: one job, the same done & total", async () => {
 		const { gameId, white, black } = await finishedFriendGame({ moves: [["e2", "e4"], ["e7", "e5"]] });
 		const first = Promise.withResolvers();
 		const second = Promise.withResolvers();
@@ -268,7 +300,7 @@ describe("the queue between players", () => {
 		const whiteAsks = await review(gameId, white);
 		assert.equal(whiteAsks.status, 202, whiteAsks.message);
 		const blackAsks = await review(gameId, black);
-		assert.equal(blackAsks.status, 202, blackAsks.message); // NOT "One review at a time": IT'S THE SAME GAME
+		assert.equal(blackAsks.status, 202, blackAsks.message);
 		assert.equal(reviewQueue.size(), 1);
 		assert.deepEqual([blackAsks.done, blackAsks.total, blackAsks.waiting], [whiteAsks.done, whiteAsks.total, whiteAsks.waiting]);
 
@@ -308,7 +340,8 @@ describe("the queue between players", () => {
 	});
 
 	test("with MAX_WAITING games waiting behind the running one, the next player's game answers 503 Reviews are busy", async (t) => {
-		t.mock.method(console, "log", () => { }); // THE WAITING JOBS FIND THE ENGINE DOWN ONCE IT'S RELEASED & FAIL ON PURPOSE: EVERY GAME ID IS NEW, SO THEIR 60 s IN THE FAILED LIST TOUCHES NO OTHER TEST
+		skipRetryWaits(t);
+		t.mock.method(console, "log", () => { }); // THE WAITING JOBS FIND THE ENGINE DOWN ONCE IT'S RELEASED & FAIL ON PURPOSE: EVERY GAME ID IS NEW, SO THEIR 10 s IN THE FAILED LIST TOUCHES NO OTHER TEST
 		const players = Array.from({ length: MAX_WAITING + 2 }, (_, i) => player(`reviewer${i}`));
 		const games = [];
 		for (const who of players) { games.push(await finishedGame(who)); } // EVERY AI MOVE BEFORE THE ENGINE IS HELD
@@ -325,6 +358,7 @@ describe("the queue between players", () => {
 		const full = await review(games[MAX_WAITING + 1], players[MAX_WAITING + 1]);
 		assert.equal(full.status, 503);
 		assert.equal(full.message, "Reviews are busy. Try again later.");
+		assert.equal(full.ended, true);
 		assert.equal(reviewQueue.size(), MAX_WAITING + 1);
 
 		held.resolve();

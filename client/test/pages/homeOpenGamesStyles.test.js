@@ -105,7 +105,6 @@ test("the waiting line is one row: Play a friend's mark, its text, then a gold a
 	assert.ok(find(".waitingLink .stripText", "").some(r => /flex:\s*1/.test(r.body) && /min-width:\s*0/.test(r.body)));
 	assert.ok(find(".waitingLink .spec", "").some(r => /overflow-wrap:\s*anywhere/.test(r.body)));
 	assert.ok(find(".waitingLink > svg:last-child", "").some(r => /stroke:\s*var\(--gold\)/.test(r.body)));
-	assert.ok(find(".waitingLink .boxMark", "").some(r => /width:\s*48px/.test(r.body) && /height:\s*48px/.test(r.body)));
 	assert.ok(!all.some(r => r.selector == ".waitingLink svg"), "the arrow's gold stroke stays off the mark");
 	assert.ok(find(".waitingLink:hover", "@media (hover: hover)").length > 0);
 });

@@ -12,13 +12,20 @@ const { graphPoints, plyAtX, graphKeyPly, summaryRows, arrowFor, graphMarks, mov
 // Global
 /* ---------------------------------------------------------------- */
 const POLL_MS = 2000;
+const MAX_MISSES = 10; // TEMPORARY ANSWERS IN A ROW BEFORE THE PAGE GIVES UP
 const GRAPH_WIDTH = 300;
 const GRAPH_HEIGHT = 80;
 const FALLBACK = "The review couldn't be made. Try again later.";
+const LOST = "Lost contact with the server. Press Review to carry on.";
 
 /* ---------------------------------------------------------------- */
 // Review
 /* ---------------------------------------------------------------- */
+/** NO ANSWER, THE RATE LIMIT OR A SERVER ERROR (ONE WITH NO status IN ITS BODY IS MARKED serverError, validate/index.js): ASKING AGAIN CAN WORK, UNLESS THE REVIEW ended */
+function isMiss(answer) {
+	return !answer || (!answer.ended && (answer.status === 429 || answer.status >= 500 || !!answer.serverError));
+}
+
 /**
  * @description The review button's flow & the review it shows
  * @param  {[object]} options [{ post, setMoveLabels, showEval, setArrow, goToPly, onStep, currentPly, playedAt, elements, t, createElement,
@@ -36,6 +43,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 	let shown = false; // THE REVIEW IS ON THE PAGE: start HAS NOTHING LEFT TO DO
 	let round = 0; // BUMPED BY stop, SO AN ANSWER FROM BEFORE IT IS IGNORED
 	let timer = null;
+	let misses = 0; // IN A ROW
 	let said = null; // THE done LAST SHOWN IN THE PROGRESS LINE
 
 	function ask() {
@@ -43,19 +51,29 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 		timer = null;
 		new Promise((resolve) => resolve(post())).then((answer) => {
 			if (mine !== round) { return; }
-			if (answer && answer.status === 202) {
-				if (answer.waiting > 0) { say(t("Waiting for other reviews…")); } // THE SERVER REVIEWS ONE GAME AT A TIME
+			if (isMiss(answer)) {
+				miss(answer);
+			} else if (answer.status === 202) {
+				misses = 0;
+				if (answer.waiting > 0) { said = null; say(t("Waiting for other reviews…")); } // THE SERVER REVIEWS ONE GAME AT A TIME
 				else if (said === null || answer.done < said || answer.done - said >= 10) { // EVERY 10 POSITIONS: THE LINE IS READ ALOUD (aria-live), NOT EVERY 2 SECONDS
 					said = answer.done;
 					say(t("Reviewing… {done} / {total}", { done: answer.done, total: answer.total }));
 				}
 				timer = setTimer(ask, POLL_MS);
-			} else if (answer && answer.status === 200 && answer.review) {
+			} else if (answer.status === 200 && answer.review) {
 				show(answer.review);
 			} else {
-				fail(answer && answer.message);
+				fail(answer.message);
 			}
-		}, () => { if (mine === round) { fail(); } });
+		}, () => { if (mine === round) { miss(); } });
+	}
+
+	/** THE LINE STAYS AS IT WAS WHILE THE PAGE ASKS AGAIN */
+	function miss(answer) {
+		misses++;
+		if (misses < MAX_MISSES) { timer = setTimer(ask, POLL_MS); }
+		else { fail((answer && answer.message) || LOST); }
 	}
 
 	function say(text) {
@@ -176,6 +194,7 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 			if (running || shown) { return; }
 			running = true;
 			said = null;
+			misses = 0;
 			button.disabled = true;
 			ask();
 		},
@@ -188,4 +207,4 @@ function createReview({ post, setMoveLabels, showEval, setArrow, goToPly, onStep
 	};
 }
 
-module.exports = { POLL_MS, GRAPH_WIDTH, GRAPH_HEIGHT, createReview };
+module.exports = { POLL_MS, MAX_MISSES, GRAPH_WIDTH, GRAPH_HEIGHT, createReview };

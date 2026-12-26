@@ -167,6 +167,16 @@ test("a replay in two columns: the last moves scroll clear of the stuck keys, an
 	assert.match(bodyOf(LEFT, KEYED), /scroll-padding-bottom:\s*calc\(var\(--steps-h\) \+ 3px\)/);
 });
 
+test("a replay in two columns: the bot's bio keeps its full height, the panel scrolls, not the bio", () => {
+	const grid = bodyOf(LEFT, REPLAY);
+	const rows = [...grid.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+	const tracks = grid.match(/grid-template-rows:\s*([^;]+);/)[1].split(" ");
+	assert.equal(tracks.length, rows.length, "a track for each row");
+	assert.equal(tracks[rows.indexOf("rows bot")], "max-content", "it scrolls (a game's rule), so auto or 1fr would let a short panel squeeze it to its padding");
+	assert.equal(rows.filter((row) => row.endsWith(" bot")).length, 1, "its own row, not the 1fr one too");
+	assert.equal(tracks[rows.indexOf("rows .")], "1fr", "the moves take what is left");
+});
+
 test("a replay in two columns: the stuck keys clear the slab's inlaid line, as in one column, the column's rule on the right", () => {
 	const steps = bodyOf(LEFT, `${REPLAY} #panelSteps`);
 	assert.match(steps, /position:\s*sticky/);

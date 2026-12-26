@@ -9,11 +9,12 @@ const guest = src("pages/guest/guest.html");
 const home = src("pages/home/home.html");
 const words = Object.assign({}, require("../../src/js/i18n/es/home.json"), require("../../src/js/i18n/es/pages.json"), require("../../src/js/i18n/es/game.json"));
 
-test("the guest home uses Home's grid, with the ways to play before the sign in rail", () => {
+test("the guest home uses Home's rows, with the ways to play & puzzles before Sign in", () => {
 	const at = (text) => guest.indexOf(text);
-	assert.ok(at('<div class="homeGrid">') > 0);
-	assert.ok(at('class="homeMain"') < at('class="homeRailTop"') && at('class="homeRailTop"') < at('class="homeRailBottom"'), "a phone shows Play the AI before Sign in");
-	for (const id of ["soloBox", "onlineBox", "friendBox", "finished", "signInBox", "analysisBox", "puzzlesBox", "loginNote", "aiLevel", "aiColor", "aiFen", "optNewSolo", "soloNote", "puzzleTheme"]) {
+	assert.ok(at('<div class="homeGrid homeBand guestBand">') > 0);
+	const order = [...guest.matchAll(/<div class="box [^"]*" id="(\w+)"/g)].map((m) => m[1]);
+	assert.deepEqual(order, ["soloBox", "onlineBox", "puzzlesBox", "analysisBox", "signInBox"], "a phone shows Play the AI first & Sign in last; friends & recent games are lines in Sign in");
+	for (const id of ["loginNote", "aiLevel", "aiColor", "aiFen", "optNewSolo", "soloNote", "puzzleTheme"]) {
 		assert.match(guest, new RegExp(`id="${id}"`), id);
 	}
 	assert.doesNotMatch(guest, /heroBoard|class="hero"/);
@@ -33,10 +34,9 @@ test("the guest Puzzles box is a plain GET to /puzzles with a range, a theme and
 	assert.match(box, /<select id="puzzleRange" name="range"/);
 	assert.match(box, /<select id="puzzleTheme" name="theme"/);
 	assert.match(box, /<button class="btn btnCream" type="submit">Start<\/button>/);
-	assert.match(box, /Find the best move\. Puzzles from Lichess\./);
+	assert.match(box, /Find the best move\. From Lichess\./);
 	assert.doesNotMatch(box.replace(/<svg[\s\S]*?<\/svg>/, ""), /rating|rated/i);
-	const head = /<div class="homeFacts">[\s\S]*?<\/div>/.exec(guest)[0];
-	assert.match(head, />Puzzles: no account needed</);
+	for (const line of ["Play friends", "Keep your games"]) { assert.ok(guest.includes(`<span>${line}</span>`), line); }
 	assert.match(guest, /<span>Puzzle gauntlets<\/span><span class="spec">Keep your best runs<\/span>/);
 	assert.doesNotMatch(guest, /A puzzle rating|Every solve counts|not rated|aren't rated/);
 	const script = src("pages/guest/index.js");
