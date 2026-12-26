@@ -22,14 +22,13 @@ test("Play the AI & Play online are size containers", () => {
 	}
 });
 
-test("on a phone & the guest Home, AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
+test("under 800px, AI & Online sit side by side, AI 1.75x as wide, only when the row is 720px or wider; under it they wrap to full width", () => {
 	const row = find(".playRow", "");
 	assert.ok(row.some(r => /display:\s*flex/.test(r.body) && /flex-wrap:\s*wrap/.test(r.body) && /gap:\s*var\(--home-gap\)/.test(r.body)), "the grid's gap: 16px from 800px");
 	assert.ok(find(".playRow > .box", "").some(r => /min-width:\s*0/.test(r.body)));
 	assert.ok(find("#soloBox", "").some(r => /flex:\s*7 1 448px/.test(r.body)), "7:4 bases & growth keep the 1.75 ratio");
 	assert.ok(find("#onlineBox", "").some(r => /flex:\s*4 1 256px/.test(r.body)), "448 + 256 + 16px gap = 720px");
-	assert.ok(find("#friendBox", "").some(r => /flex:\s*1 1 100%/.test(r.body)));
-	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split of the bare row (the signed-in Home's is .homeBand .playRow)");
+	assert.ok(!all.some(r => r.selector == ".playRow" && /grid-template-columns|flex/.test(r.body) && r.media.startsWith("@")), "no screen-width or container split of the bare row (from 800px it's .homeBand .playRow)");
 });
 
 test("Play the AI keeps its board beside the settings from a 400px box, the board shrinking first", () => {

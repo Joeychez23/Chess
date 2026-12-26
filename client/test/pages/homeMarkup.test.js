@@ -64,7 +64,7 @@ test("an old challenge link goes to /friends", () => {
 // The layout after the redesign
 /* ---------------------------------------------------------------- */
 
-const BOXES = { soloBox: null, onlineBox: "Paired near your rating", puzzlesBox: "A gauntlet keeps its card", games: null, waitingLink: null, finished: "Kept 25 days after the last move" };
+const BOXES = { soloBox: "Levels from about 600 Elo up", onlineBox: "Paired near your rating", puzzlesBox: "A gauntlet keeps its card", games: null, waitingLink: null, finished: "Kept 25 days after the last move" };
 
 test("the hero picture is gone", () => {
 	assert.equal(byId("heroBoard").length, 0);
@@ -81,15 +81,16 @@ test("a quiet line sits beside each heading that has one, and no box carries a n
 		const spec = allNodes(one(id)).find((el) => el.tag === "span" && classes(el).includes("spec") && el.parent && classes(el.parent).includes("boxHead"));
 		assert.equal(textOf(spec).trim(), line, id);
 	}
-	const head = allNodes(one("soloBox")).find((el) => classes(el).includes("boxHead"));
-	assert.deepEqual(head.children.map((el) => el.tag), ["h2"], "Play the AI's heading stands alone");
 	assert.doesNotMatch(textOf(main), /No\. 0/);
 });
 
-test("Home's boxes open on their controls: no Play the AI paragraph and no drawn marks but the waiting line's", () => {
+test("Home's boxes open on their controls: no Play the AI paragraph, and each drawn mark is in its box's head", () => {
 	assert.ok(!allNodes(one("soloBox")).some((el) => classes(el).includes("boxText")));
-	for (const name of ["markIntro", "puzzleIntro", "puzzleMark"]) { assert.ok(!els.some((el) => classes(el).includes(name)), name); }
-	assert.deepEqual(els.filter((el) => classes(el).includes("boxMark")).map((el) => el.parent.attrs.id), ["waitingLink"]);
+	for (const id of Object.keys(BOXES)) {
+		const marks = allNodes(one(id)).filter((el) => classes(el).includes("boxMark"));
+		assert.equal(marks.length, 1, id);
+		assert.ok(id === "waitingLink" || classes(marks[0].parent).includes("boxHead"), id);
+	}
 });
 
 test("the grid holds the play row, Puzzles, Open games' wrapper and Recent games, in that order, each its own grid item", () => {
@@ -101,7 +102,7 @@ test("the grid holds the play row, Puzzles, Open games' wrapper and Recent games
 	assert.equal(playRow.tag, "section");
 	assert.deepEqual(playRow.children.map((el) => el.attrs.id), ["soloBox", "onlineBox"]);
 	for (const id of ["games", "waitingLink"]) { assert.ok(inside(one(id), games), id); }
-	for (const name of ["homeMain", "homeRailTop", "homeRailBottom"]) { assert.ok(!els.some((el) => classes(el).includes(name)), `${name} is the guest's`); }
+	assert.ok(!els.some((el) => classes(el).includes("guestBand")), "guestBand is the guest's");
 	for (const id of ["invites", "friendBox", "friends"]) { assert.equal(byId(id).length, 0, id); } // ON /friends NOW
 });
 
@@ -194,7 +195,7 @@ test("the headings are titles: Open Games and Recent Games", () => {
 
 test("Puzzles has its quiet line and a stacked form: Difficulty and Length side by side, Theme, Start gauntlet, Unlimited", () => {
 	const box = one("puzzlesBox");
-	assert.ok(!allNodes(box).some((el) => el.tag === "svg"));
+	assert.equal(allNodes(box).filter((el) => el.tag === "svg").length, 1, "only its mark");
 	assert.doesNotMatch(textOf(box), /rating|rated/i);
 	for (const id of ["puzzlesRating", "playerPuzzleRating"]) { assert.equal(byId(id).length, 0, id); }
 	const form = one("puzzleStart");

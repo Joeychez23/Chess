@@ -260,7 +260,7 @@ li:first-child > .gameCard { margin-top: -6px; }
 	min-height: 0;
 	flex-direction: row;
 	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center; /* THE NOTE MEETS THE MIDDLE OF THE MARK & HEADING */
 	gap: 4px 16px;
 	padding-block: 22px; /* CLEARS THE STRINGING LINE, 7px IN */
 }
@@ -294,7 +294,6 @@ li:first-child > .gameCard { margin-top: -6px; }
 .waitingLink .label { font-family: var(--font-title); font-size: 24px; font-weight: 400; line-height: 1; }
 .waitingLink .spec { overflow-wrap: anywhere; }
 .waitingLink > svg:last-child { flex: none; width: 18px; height: 18px; stroke: var(--gold); } /* THE ARROW */
-.waitingLink .boxMark { width: 48px; height: 48px; } /* PLAY A FRIEND'S PAWNS, SMALLER SO THE STRIP STAYS ONE ROW */
 
 @media (hover: hover) {
 	.waitingLink:hover { background-color: var(--walnut-2); }
